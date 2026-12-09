@@ -33,7 +33,7 @@ internal static class HexTravel
         int index = w.Characters.FindIndex(c => c.Id == i.ActorId);
         var actor = w.Characters[index]; var next = trip.Remaining[0];
         var tile = map.Tiles.SingleOrDefault(t => t.Coord == next);
-        if (tile is null || !HexNavigation.Passable(tile) || !HexNavigation.Position(map, actor).Neighbors().Contains(next)||!RegionGeometry.Allows(map,HexNavigation.Position(map,actor),next))
+        if (tile is null || !HexNavigation.Passable(tile) || !HexNavigation.Position(map, actor).IsAdjacentTo(next)||!RegionGeometry.Allows(map,HexNavigation.Position(map,actor),next))
         {
             map.Journeys.Remove(trip);
             var here = HexNavigation.Position(map, actor);

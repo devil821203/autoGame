@@ -14,6 +14,10 @@ public partial class HexMapCanvas : Control
     private bool dragging;
     private const float Radius = 26;
     public bool FollowPlayer { get; set; } = true;
+    public IReadOnlySet<HexCoord>? KnownCells { get; set; }
+    public bool ShowControl { get; set; } = true;
+    public bool ShowRoutes { get; set; } = true;
+    private bool IsKnown(HexCoord cell) => KnownCells?.Contains(cell) ?? true;
     public void CenterOn(HexCoord coord){pan+=Size/2-Center(coord);QueueRedraw();}
     public Vector2 PlayerScreenPosition => world?.HexMap is { } map ? Center(HexNavigation.Position(map,
         world.Characters.Single(c => c.Id == world.ControlledCharacterId))) : Vector2.Zero;
@@ -54,11 +58,13 @@ public partial class HexMapCanvas : Control
         {
             var p = Center(tile.Coord); if (p.X < -60 || p.Y < -60 || p.X > Size.X + 60 || p.Y > Size.Y + 60) continue;
             var polygon = Polygon(tile.Coord);
-            var color = tile.Mountain ? new Color("747e83") : tile.Terrain == HexTerrain.Lake ? new Color("407db2") :
+            var color = !IsKnown(tile.Coord) ? new Color("27302e") : tile.Mountain ? new Color("747e83") : tile.Terrain == HexTerrain.Lake ? new Color("407db2") :
                 tile.Terrain == HexTerrain.Desert ? new Color("c1a86b") : tile.Forest ? new Color("315e43") : new Color("809a59");
             DrawColoredPolygon(polygon, color);
             DrawPolyline(polygon.Append(polygon[0]).ToArray(), new Color("293e37"), 1, true);
-            if (tile.LocalOrganizationId is not null)
+            if (selected == tile.Coord) DrawPolyline(polygon.Append(polygon[0]).ToArray(), Colors.Gold, 3, true);
+            if (!IsKnown(tile.Coord)) continue;
+            if (ShowControl && tile.LocalOrganizationId is not null)
             {
                 var border = tile.LocalOrganizationId switch { "sect" => Colors.Cyan, "gang" => Colors.Orange, _ => Colors.IndianRed };
                 DrawPolyline(polygon.Select(v => p + (v - p) * .83f).Append(p + (polygon[0] - p) * .83f).ToArray(), border, 2, true);
@@ -70,18 +76,18 @@ public partial class HexMapCanvas : Control
             if (icon.Length > 0) Text(p + new Vector2(-8, 5), icon, Colors.White);
             foreach (var b in map.Buildings.Where(b => b.Coord == tile.Coord && b.Status != BuildingStatus.Cancelled))
                 DrawRect(new(p + new Vector2(7, -17) * zoom, new Vector2(9, 9) * zoom), b.Status == BuildingStatus.Complete ? Colors.White : Colors.Yellow);
-            if (selected == tile.Coord) DrawPolyline(polygon.Append(polygon[0]).ToArray(), Colors.Gold, 3, true);
         }
         var player = world.Characters.Single(c => c.Id == world.ControlledCharacterId);
         var position = HexNavigation.Position(map, player);
         var trip = map.Journeys.SingleOrDefault(t => t.ActorId == player.Id);
-        if (trip is not null)
+        if (ShowRoutes && trip is not null)
         {
-            var points = new[] { position }.Concat(trip.Remaining).Select(Center).ToArray();
+            var points = new[] { position }.Concat(trip.Remaining.TakeWhile(IsKnown)).Select(Center).ToArray();
             if (points.Length > 1) DrawPolyline(points, Colors.Gold, 3, true);
         }
-        if(map.Regional is {} topology)
-            foreach(var route in topology.Routes){DrawLine(Center(route.From),Center(route.To),route.Open?Colors.Gold:Colors.Red,4,true);}
+        if (ShowRoutes && map.Regional is { } topology)
+            foreach (var route in topology.Routes.Where(r => IsKnown(r.From) && IsKnown(r.To)))
+                DrawLine(Center(route.From), Center(route.To), route.Open ? Colors.Gold : Colors.Red, 4, true);
         DrawCircle(Center(position) + new Vector2(-10, -9), 6 * zoom, Colors.Gold);
     }
     private void Text(Vector2 position, string text, Color color) => DrawString(drawFont, position, text, fontSize: 16, modulate: color);

@@ -1,0 +1,9 @@
+{
+  "Id": "w8-test-facility",
+  "Name": "宗門施工測試工坊",
+  "Kind": "Sect",
+  "Cost": 100,
+  "Ticks": 8,
+  "Service": "grove",
+  "Materials": { "wood": 1, "mineral": 1 }
+}

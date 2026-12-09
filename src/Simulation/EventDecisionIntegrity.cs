@@ -19,8 +19,14 @@ public static class EventDecisionIntegrity
         if(mode.Ready.Values.Select(r=>r.Sequence).Distinct().Count()!=mode.Ready.Count||mode.Ready.Any(p=>p.Value is not {} r||p.Key!=r.ActorId||!ids.Contains(p.Key)||r.Sequence<1||r.Sequence>=mode.NextSequence||r.RequestedAt<0||r.RequestedAt>events.WorldTime||r.Reasons is null||r.Reasons.Count==0||r.Reasons.Any(x=>!Enum.IsDefined(x))))
             throw new InvalidDataException("Invalid R3 ready requests");
         foreach(var (id,trace) in mode.Traces)
+        {
             if(trace is null||!ids.Contains(id)||trace.ActorId!=id||trace.AtSeconds<0||trace.AtSeconds>events.WorldTime||trace.Reasons is null||trace.Reasons.Any(x=>!Enum.IsDefined(x))||trace.Knowledge is null||trace.Knowledge.Any(f=>f is null||f.ActorId!=id||f.ObservedAt>trace.AtSeconds||f.ExpiresAt<=trace.AtSeconds||f.Source!="observed:market:"+f.RegionId)||trace.Candidates is null||trace.Candidates.Any(c=>c is null||!double.IsFinite(c.Score)))
                 throw new InvalidDataException("Invalid R3 decision trace");
+            if (trace.LocalKnowledge is null || trace.LocalKnowledge.Any(f => f is null || !Enum.IsDefined(f.Kind) ||
+                string.IsNullOrWhiteSpace(f.SubjectId) || string.IsNullOrWhiteSpace(f.Source) ||
+                f.ObservedAt < 0 || f.ObservedAt > trace.AtSeconds || f.ExpiresAt <= trace.AtSeconds || f.Confidence is < 0 or > 1))
+                throw new InvalidDataException("Invalid R3 local knowledge provenance");
+        }
         foreach(var (id,facts) in mode.MarketKnowledge)
         {
             if(!ids.Contains(id)||facts is null)throw new InvalidDataException("Invalid R3 knowledge owner");

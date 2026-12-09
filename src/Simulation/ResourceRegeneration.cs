@@ -9,6 +9,15 @@ internal static class ResourceRegeneration
         long tick = eventTick ?? w.Clock.Tick;
         if (w.HerbRegeneration is not { } r || tick % r.IntervalTicks != 0) return;
         long space = Math.Max(0, r.Capacity - Inventory.Balance(w, "grove", "herb"));
+        if (w.HexMap is { HerbEnvironmentCell: { } cell } map)
+        {
+            var tile = map.Tiles.Single(t => t.Coord == cell);
+            if (!HexEnvironment.Supports(tile, HexResourceHabitat.Forest)) return;
+            long reserved = w.Time?.ActionRuntime?.Reservations.Values
+                .Where(reservation => reservation.OwnerId == "grove" && reservation.ResourceId == "herb")
+                .Sum(reservation => reservation.Remaining) ?? 0;
+            space = Math.Max(0, space - reserved);
+        }
         long amount = Math.Min(r.Amount, space);
         if (amount == 0) return;
         string id = "regeneration:" + tick;

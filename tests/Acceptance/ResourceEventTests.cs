@@ -16,6 +16,36 @@ internal static class ResourceEventTests
         return w;
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("W3 grove environment suppresses issuance until vegetation and water permit it", () =>
+        {
+            var world = World();
+            var map = world.HexMap!;
+            var grove = HexNavigation.Resolve(map, "grove")!.Value;
+            var cell = map.Tiles.First(tile => tile.Coord.IsAdjacentTo(grove) && tile.PlaceId is null && HexNavigation.Passable(tile) &&
+                RegionGeometry.At(map, grove)?.Id == RegionGeometry.At(map, tile.Coord)?.Id &&
+                !map.Sites.Any(site => site.Anchor == tile.Coord) &&
+                !world.Characters.Any(actor => actor.HexPosition == tile.Coord)).Coord;
+            map.HerbEnvironmentCell = cell;
+            int index = map.Tiles.FindIndex(tile => tile.Coord == cell);
+            var baseTile = map.Tiles[index];
+            var environment = new HexEnvironment(2, 3, []);
+            map.Tiles[index] = environment.Project(baseTile, 2, 3);
+            long before = Inventory.Balance(world, "grove", "herb");
+            var engine = new SimulationEngine(WorldCodec.Clone(world));
+            engine.AdvanceTo(1800);
+            var flooded = engine.Snapshot();
+            Check(Inventory.Balance(flooded, "grove", "herb") == before &&
+                flooded.Events.Count(e => e.Kind == "ResourceRegenerationResolved") == 1, "Flooding credited herbs or dropped the next period");
+            flooded.HexMap!.Tiles[index] = environment.Project(baseTile, 2, 0);
+            engine = new SimulationEngine(flooded);
+            engine.AdvanceTo(3600);
+            engine.AdvanceTo(3600);
+            var revived = engine.Snapshot();
+            Check(Inventory.Balance(revived, "grove", "herb") == before + world.HerbRegeneration!.Amount &&
+                revived.Ledger.Count(entry => entry.From == "$regeneration") == 1 &&
+                revived.Events.Count(e => e.Kind == "ResourceRegenerationResolved") == 2,
+                "Restored vegetation did not produce exactly one audited ledger credit");
+        }),
         ("Resource seconds preserve configured day conversion",()=>{
             var w=LifeEventScenario.Create();Check(w.Time!.ResourceRegenerationDueSeconds==w.HerbRegeneration!.IntervalTicks*DiscreteTime.SecondsPerStep(w),"Wrong unit conversion");
             Check(w.Time.DiscreteEvents!.Pending.Count(e=>e.Kind==SimulationEventKind.ResourceRegeneration)==1,"Missing initial event");

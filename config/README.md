@@ -483,3 +483,17 @@ R5核心8/8專項通過，整階段仍測試中；R6候選地區數／尺寸未�
 | SoakNpcCount／SoakYears | 正整數，NPC至多20000；年長沿世界年曆，不硬編天數 |
 
 每次輸出保存完整測試設定、種子、內容版本、硬體及實際推進範圍。工程預算為可調量測細節，未作遊戲平衡值。部分覆蓋、限時結束與不足多年必須明示未通過；Headless不產生畫面FPS證據。
+# 礦山獨立驗收設定
+
+`buildings/mine-test.json` 由 Acceptance 礦山案例載入。Cost 為組織靈石，須為正整數，測試值 100。Ticks 為相容模擬步，允許 1～100000，測試值 8。兩個測試值沿用藥園基準，正式礦山數值待確認。Service 為 `mine`，獨立情境用於施工與採掘。
+
+`buildings/mine-test-stock.json` 的 InitialMineral 為礦物份數。最後一份礦藏的驗收固定為 1，情境建立時入區域資源帳戶，採掘沿用既有預留及結算。一般開局仍載入 `buildings/definitions.json`，正式礦山與逐礦場儲量待確認。
+
+W3 獨立藥圃再生測試在世界快照指定同區的栽培格，沿用 `world/regeneration.json` 載入的再生量、容量及現行排程流程。測試為縮短時間覆寫快照週期。正式情境尚未配置栽培格。
+
+`buildings/w8-construction-test.json` 僅由 W8 Acceptance 載入。Cost 為正整數靈石，測試值 100；Ticks 為 1～100000 模擬步，測試值 8。Materials 的鍵須為已載入的材料 ItemId，數量為正整數份，測試使用木材及礦物各一份。已接入使用 R2 預留的施工、消耗和取消。一般開局的建築配方維持原配置。
+
+## W9 最終視窗驗收人口
+
+`testing/w9-acceptance.json` 的 `RenderNpcCounts` 是 Headless 匯出視窗測試快照允許的人口數，單位 NPC，須是基準產生器支援的正整數。使用者指定 1,000、3,000、5,000。一般新局人口及 R7 原有量測設定沿用各自來源。
+

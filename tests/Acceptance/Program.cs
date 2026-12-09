@@ -637,6 +637,8 @@ if(!args.Any(a=>a.EndsWith("-only",StringComparison.Ordinal)))allTests=allTests.
 if(args.Contains("--social-expiry-events-only"))allTests=SocialExpiryEventTests.Cases.ToArray();
 if(!args.Any(a=>a.EndsWith("-only",StringComparison.Ordinal)))allTests=allTests.Concat(R1OffGridBattleRegressionTests.Cases).ToArray();
 if(args.Contains("--r1-offgrid-battle-only"))allTests=R1OffGridBattleRegressionTests.Cases.ToArray();
+if(!args.Any(a=>a.EndsWith("-only",StringComparison.Ordinal)))allTests=allTests.Concat(R1WorldPeriodTests.Cases).ToArray();
+if(args.Contains("--r1-world-period-only"))allTests=R1WorldPeriodTests.Cases.ToArray();
 if (args.Contains("--r2-learning-only")) allTests=R2LearningIntegrationTests.Cases.ToArray();
 if (!args.Any(a=>a.EndsWith("-only",StringComparison.Ordinal))) allTests=allTests.Concat(GatherLifecycleTests.Cases).ToArray();
 if (args.Contains("--gather-lifecycle-only")) allTests=GatherLifecycleTests.Cases.ToArray();
@@ -646,6 +648,8 @@ if (!args.Any(a=>a.EndsWith("-only",StringComparison.Ordinal))) allTests=allTest
 if (args.Contains("--sect-gather-lifecycle-only")) allTests=SectGatherLifecycleTests.Cases.ToArray();
 if (!args.Any(a=>a.EndsWith("-only",StringComparison.Ordinal))) allTests=allTests.Concat(ConstructionLifecycleTests.Cases).ToArray();
 if (args.Contains("--construction-lifecycle-only")) allTests=ConstructionLifecycleTests.Cases.ToArray();
+if (args.Contains("--mine-test-only")) allTests = ConstructionLifecycleTests.Cases
+    .Concat(SettlementConstructionTests.Cases).Concat(HexEnvironmentTests.Cases).ToArray();
 if (!args.Any(a=>a.EndsWith("-only",StringComparison.Ordinal))) allTests=allTests.Concat(R2DeferredTradeTests.Cases).ToArray();
 if (args.Contains("--r2-deferred-trade-only")) allTests=R2DeferredTradeTests.Cases.ToArray();
 if (!args.Any(a=>a.EndsWith("-only",StringComparison.Ordinal))) allTests=allTests.Concat(R2DeferredMedicineTests.Cases).ToArray();
@@ -665,6 +669,36 @@ if (args.Contains("--r2-batch-integration-only")) allTests=R2BatchIntegrationTes
 if (!args.Any(a=>a.EndsWith("-only",StringComparison.Ordinal))) allTests=allTests.Concat(R301NotificationTests.Cases).ToArray();
 if (args.Contains("--r301-only")) allTests=EventDecisionTests.Cases.Concat(R301NotificationTests.Cases).ToArray();
 if (args.Contains("--r301-new-only")) allTests=R301NotificationTests.Cases.ToArray();
+if (args.Contains("--hex-geometry-only")) allTests = HexWorldTests.Cases.Concat(RegionalWorldTests.Cases).ToArray();
+if (!args.Any(a => a.EndsWith("-only", StringComparison.Ordinal))) allTests = allTests.Concat(HexChunkGenerationTests.Cases).ToArray();
+if (args.Contains("--hex-chunks-only")) allTests = HexChunkGenerationTests.Cases.Concat(RegionalWorldTests.Cases).ToArray();
+if (!args.Any(a => a.EndsWith("-only", StringComparison.Ordinal))) allTests = allTests.Concat(HexEnvironmentTests.Cases).ToArray();
+if (args.Contains("--hex-environment-only")) allTests = HexEnvironmentTests.Cases.Concat(GatherLifecycleTests.Cases).ToArray();
+if (args.Contains("--w4-only")) allTests = [HexSandboxTests.Ecology, HexSandboxTests.EcologySchedule];
+if (args.Contains("--w5-only")) allTests = [HexSandboxTests.Nodes, HexSandboxTests.SiteClosure];
+if (args.Contains("--w6-only")) allTests = [HexSandboxTests.Territory, HexSandboxTests.TerritoryTransfer];
+if (args.Contains("--w7-only")) allTests = [HexSandboxTests.TravelKnowledge, .. HexWorldTests.Cases, .. RegionalWorldTests.Cases];
+if (args.Contains("--w8-only")) allTests = [HexSandboxTests.Construction, HexSandboxTests.ConstructionNpc];
+if (args.Contains("--w9-only")) allTests = [.. HexIntegrationTests.Cases, HexSandboxTests.ScheduledConstructionNpc];
+if (args.Contains("--w9-performance-only")) allTests = HexIntegrationPerformance.Cases.ToArray();
+if (!args.Any(a => a.EndsWith("-only", StringComparison.Ordinal)))
+    allTests = [.. allTests, .. HexIntegrationTests.Cases, HexSandboxTests.ScheduledConstructionNpc];
+if (!args.Any(a => a.EndsWith("-only", StringComparison.Ordinal)))
+    allTests = allTests.Concat([HexSandboxTests.Ecology, HexSandboxTests.EcologySchedule, HexSandboxTests.Nodes, HexSandboxTests.SiteClosure, HexSandboxTests.Territory, HexSandboxTests.TerritoryTransfer, HexSandboxTests.TravelKnowledge, HexSandboxTests.Construction, HexSandboxTests.ConstructionNpc]).ToArray();
+if (args.Contains("--w9-current-saves"))
+{
+    var migrations = PersistenceMigrationTests.Cases.Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
+    var legacy = allTests.Where(t => migrations.Contains(t.Name) ||
+        t.Name.Contains("old save", StringComparison.OrdinalIgnoreCase) ||
+        t.Name.Contains("old country saves", StringComparison.OrdinalIgnoreCase) ||
+        t.Name.Contains("schema two", StringComparison.OrdinalIgnoreCase) ||
+        t.Name.Contains("legacy defaults", StringComparison.OrdinalIgnoreCase) ||
+        t.Name.Contains("legacy saves", StringComparison.OrdinalIgnoreCase) ||
+        t.Name.Contains("legacy money save", StringComparison.OrdinalIgnoreCase) ||
+        t.Name.Contains("old format", StringComparison.OrdinalIgnoreCase)).ToArray();
+    foreach (var test in legacy) Console.WriteLine("NOT_APPLICABLE " + test.Name);
+    allTests = allTests.Except(legacy).ToArray();
+}
 foreach (var test in allTests)
 {
     try { test.Body(); Console.WriteLine("PASS " + test.Name); }

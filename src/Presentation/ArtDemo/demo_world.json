@@ -1,0 +1,42 @@
+{
+  "walk_area": [0.14, 0.58, 0.65, 0.82],
+  "movement_per_second": 0.25,
+  "player_start": [0.43, 0.80],
+  "board_position": [0.73, 0.58],
+  "maps": {
+    "gate": {
+      "name": "青雲宗  /  山門",
+      "portals": [
+        {"label": "前往大殿", "target": "hall", "position": [0.35, 0.52]},
+        {"label": "前往洞府", "target": "cave", "position": [0.52, 0.52]},
+        {"label": "外出傳送點", "target": "outings", "position": [0.77, 0.76]}
+      ]
+    },
+    "hall": {
+      "name": "青雲宗  /  大殿",
+      "image": "res://assets/environment/scenes/qingyun_hall_v01.png",
+      "portals": [{"label": "返回山門", "target": "gate", "position": [0.73, 0.76]}]
+    },
+    "cave": {
+      "name": "青雲宗  /  洞府",
+      "image": "res://assets/environment/scenes/qingyun_cave_v01.png",
+      "portals": [{"label": "返回山門", "target": "gate", "position": [0.73, 0.76]}]
+    }
+  },
+  "actors": [
+    {
+      "name": "青雲宗弟子",
+      "appearance": "wanderer_female",
+      "tint": "#ffffff",
+      "route": [[0.29, 0.68], [0.35, 0.65]]
+    },
+    {
+      "name": "巡山弟子",
+      "appearance": "wanderer_male",
+      "tint": "#ebd5b3",
+      "route": [[0.53, 0.68], [0.60, 0.64]]
+    }
+  ],
+  "skills": ["青雲拳法｜入門", "打坐調息｜入門"],
+  "bulletin": ["委託：整理山門", "青雲宗正在召集弟子整理山門與庭院。", "此公告供 Demo 查閱。"]
+}

@@ -119,7 +119,7 @@ internal static class MissionActions
         // Local public board visibility matches the current observation rules.
         // Prior participants know their own contract even after moving or leaving the organization.
         foreach(var actor in w.Characters.Where(a=>a.MonsterKind==MonsterKind.None&&a.Health>0&&
-            (participants.Contains(a.Id)||a.RegionId==mission.RegionId&&(!mission.MembersOnly||a.OrganizationId==mission.OrganizationId)))
+            (participants.Contains(a.Id)||ActorKnowledge.CanSeeMission(a,mission)))
             .OrderBy(a=>a.Id,StringComparer.Ordinal))
             EventDecisions.Request(w,actor.Id,DecisionTrigger.KnownNotification);
     }

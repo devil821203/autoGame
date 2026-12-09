@@ -28,12 +28,14 @@ public sealed class GameConfiguration
     {
         try
         {
-            return JsonSerializer.Deserialize<T>(File.ReadAllText(Path.Combine(DirectoryPath, relativePath)), Options)
-                ?? throw new InvalidDataException("設定不可為null");
+            return Deserialize<T>(File.ReadAllText(Path.Combine(DirectoryPath, relativePath)));
         }
         catch (Exception e) when (e is IOException or JsonException or ArgumentException)
         { throw new InvalidDataException($"設定讀取失敗：{relativePath}：{e.Message}", e); }
     }
+    internal static T Deserialize<T>(string json) =>
+        JsonSerializer.Deserialize<T>(json, Options) ?? throw new InvalidDataException("設定不可為null");
+
     public T Patch<T>(string path, T original)
     {
         var node = JsonSerializer.SerializeToNode(original, Options)!.AsObject();

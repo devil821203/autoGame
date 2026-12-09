@@ -15,6 +15,36 @@ internal static class HexWorldTests
             ActionKind.ConstructBuilding, MissionId: w.HexMap.BuildingDefinitions[0].Id, OrganizationId: "sect");
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("W1 axial distance matches all six neighbors and never wraps at integer limits", () =>
+        {
+            var origin = new HexCoord(-2, 3);
+            var expected = new[] { new HexCoord(-1, 3), new(-1, 2), new(-2, 2), new(-3, 3), new(-3, 4), new(-2, 4) };
+            Check(origin.Neighbors().SequenceEqual(expected) && expected.All(cell => origin.DistanceTo(cell) == 1 &&
+                cell.IsAdjacentTo(origin)), "Invalid axial neighbors or distance");
+            Check(origin.DistanceTo(new(2, 5)) == 6 && origin.DistanceTo(origin) == 0, "Invalid axial distance");
+            var high = new HexCoord(int.MaxValue, int.MaxValue);
+            var low = new HexCoord(int.MinValue, int.MinValue);
+            Check(high.DistanceTo(low) == 8_589_934_590 && !high.IsAdjacentTo(low), "Axial distance overflow");
+            Check(high.Neighbors().All(high.IsAdjacentTo) && low.Neighbors().All(low.IsAdjacentTo), "Wrapped boundary neighbors");
+        }),
+        ("W1 chunk address uses floor division and local coordinates across zero", () =>
+        {
+            Check(HexChunkAddress.FromCell(new(-1, -1), 4, 3) == new HexChunkAddress(-1, -1, 3, 2), "Negative cell crossed into chunk zero");
+            Check(HexChunkAddress.FromCell(new(-4, -3), 4, 3) == new HexChunkAddress(-1, -1, 0, 0), "Negative boundary is off by one");
+            Check(HexChunkAddress.FromCell(new(4, 3), 4, 3) == new HexChunkAddress(1, 1, 0, 0), "Positive boundary is off by one");
+            for (int q = -9; q <= 9; q++)
+            for (int r = -7; r <= 7; r++)
+            {
+                var address = HexChunkAddress.FromCell(new(q, r), 4, 3);
+                Check(address.LocalQ is >= 0 and < 4 && address.LocalR is >= 0 and < 3 &&
+                    address.ChunkQ * 4 + address.LocalQ == q && address.ChunkR * 3 + address.LocalR == r, "Chunk round trip lost a cell");
+            }
+            Check(HexChunkAddress.FromCell(new(int.MinValue, int.MaxValue), 3, 7) ==
+                new HexChunkAddress(-715827883, 306783378, 1, 1), "Chunk overflow at integer limits");
+            try { HexChunkAddress.FromCell(default, 0, 3); }
+            catch (ArgumentOutOfRangeException) { return; }
+            throw new Exception("Zero-width chunk accepted");
+        }),
         ("Hex layout layers, weighted paths and blocked destinations", () =>
         {
             var w = HexWorldScenario.Create(); var map = w.HexMap!;

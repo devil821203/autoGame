@@ -32,7 +32,7 @@ public static class RegionalWorldIntegrity
             }
         }
         foreach(var route in t.Routes)
-            if(route is null||!route.From.Neighbors().Contains(route.To)||RegionGeometry.At(map,route.From)?.Id!=route.FromRegion||RegionGeometry.At(map,route.To)?.Id!=route.ToRegion||
+            if(route is null||!route.From.IsAdjacentTo(route.To)||RegionGeometry.At(map,route.From)?.Id!=route.FromRegion||RegionGeometry.At(map,route.To)?.Id!=route.ToRegion||
                 !map.Tiles.Any(tile=>tile.Coord==route.From&&HexNavigation.Passable(tile))||!map.Tiles.Any(tile=>tile.Coord==route.To&&HexNavigation.Passable(tile)))throw new InvalidDataException("Invalid regional route");
         foreach(var actor in w.Characters)
             if(RegionGeometry.At(map,HexNavigation.Position(map,actor))?.Id!=actor.RegionId)throw new InvalidDataException("Character region/hex disagree");

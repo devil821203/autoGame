@@ -47,6 +47,16 @@ Load以read-only及讀取交易開啟，檢查application／schema、quick_check
 
 ## 驗收紀錄
 
+### 2026-12-06 現行分支整合
+
+- 內容版本與 `content/manifest.json` 的 SHA-256 取自同一次讀取。全組設定仍採原始位元組雜湊，沿用既有 BOM 相容與版本驗證。
+- SQLite 暫存只在成功獨占建立後取得清理權。新增競爭同一路徑案例，驗證首份成功發佈的快照在後續寫入失敗後仍可讀取，且本次暫存均清除。
+- 加強 R3 知識追蹤與行動檢查點的實際存讀。Godot 驗收先讓存檔後的世界繼續運作，再讀檔確認世界、暫停與路徑還原；損壞檔案拒絕時檢查既有工作階段。
+- 先完成程式及案例，再執行驗收。Acceptance 及 Godot C# 建置零警告零錯誤，SQLite 專項 9/9，Godot 4.7.2 Mono 的 SQLite、JSON 選檔、另存及角色控制無視窗驗收通過。
+- 完整 Acceptance 597/597 通過，退出 0。人工桌面與跨平台未驗證。[完整回歸輸出](../../../document/evidence/r4-final-full-20261206.log)
+
+### 2026-10-31 初次驗收
+
 ```powershell
 dotnet run --project tests/Acceptance --no-restore -- --sqlite-only
 dotnet build src/Presentation/CultivationGame.csproj --no-restore

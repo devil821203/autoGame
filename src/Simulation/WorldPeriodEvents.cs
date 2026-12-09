@@ -13,15 +13,15 @@ internal static class WorldPeriodEvents
 
 	internal static void ProjectClock(WorldState w)
 	{
-		if (Enabled(w))
-		{
-			w.Clock = w.Clock with
-			{
-				Tick = w.Time!.DiscreteEvents!.WorldTime / DiscreteTime.SecondsPerStep(w)
-			};
+		if (!Enabled(w)) return;
+		var time = w.Time!;
+		long currentTick = time.DiscreteEvents!.WorldTime / DiscreteTime.SecondsPerStep(w);
+		if (currentTick != w.Clock.Tick) w.Clock = w.Clock with { Tick = currentTick };
+		w.Memories.RemoveAll(memory => memory.Tick < currentTick - w.Rules.MemoryTicks);
+		// AP changes at the day boundary or when the roster needs a budget row.
+		long day = currentTick / time.Rules.TicksPerDay;
+		if (time.Budgets.Count != w.Characters.Count || time.Budgets.Any(budget => budget.Day != day))
 			TimeActions.Refresh(w);
-			w.Memories.RemoveAll((ActionMemory m) => m.Tick < w.Clock.Tick - w.Rules.MemoryTicks);
-		}
 	}
 
 	internal static void EnableFresh(WorldState w)

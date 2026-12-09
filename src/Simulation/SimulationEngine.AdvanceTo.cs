@@ -83,6 +83,7 @@ public sealed partial class SimulationEngine
                 else if(item.Kind==SimulationEventKind.MissionExpiry){MissionActions.Expire(state,item.Detail!);ActionExecutor.Emit(state,item.CorrelationId,"MissionExpiryResolved",$"{item.DueAt}秒:{item.Detail}");}
                 else if(item.Kind==SimulationEventKind.SectPayroll)PayrollEvents.Resolve(state,item,queue);
                 else if(item.Kind==SimulationEventKind.ResourceRegeneration)ResourceEvents.Resolve(state,item,queue);
+                else if (item.Kind == SimulationEventKind.EcologyMigration) ResolveEcologyMigration(item);
                 else if(item.Kind==SimulationEventKind.RestRecovery)RecoveryEvents.Rest(state,item);
                 else if(item.Kind==SimulationEventKind.MedicinePulse)RecoveryEvents.Medicine(state,item);
                 else if(item.Kind==SimulationEventKind.ScheduledWork)CompleteScheduledEvent(item);
@@ -112,14 +113,21 @@ public sealed partial class SimulationEngine
         if (!WorldPeriodEvents.Enabled(state)) { EventDecisions.Drain(state, planner, queue, autonomous); return; }
         var events = state.Time!.DiscreteEvents!;
         var decisions = state.Time.EventDecisions;
-        if(decisions is null)return;
-        var deadlines=decisions.Ready.Values.Select(r=>EventDecisions.NextDrainAt(state,r,autonomous)).OfType<long>().ToArray();
-        if(deadlines.Length==0)return;
-        long due=deadlines.Min();
+        if (decisions is null || decisions.Ready.Count == 0 || (!autonomous && !state.PlayerAutoSchedule)) return;
         var pending=events.Pending.SingleOrDefault(e=>e.CorrelationId=="$decision-drain"&&e.Version==events.Versions[e.CorrelationId]);
+        long now = events.WorldTime;
+        if (pending?.DueAt == now) return;
+        var actors = state.Characters.ToDictionary(actor => actor.Id, StringComparer.Ordinal);
+        long? due = null;
+        foreach (string actorId in decisions.Ready.Keys)
+        {
+            if (EventDecisions.NextDrainAt(state, actors[actorId], autonomous) is not { } candidate) continue;
+            if (due is null || candidate < due.Value) due = candidate;
+            if (due == now) break;
+        }
         // A completion can make an older request ready before a previously queued budget wake.
-        if(pending is not null&&pending.DueAt<=due)return;
-        queue.Schedule(due, SimulationEventKind.DecisionDrain, "$decision-drain");
+        if (due is null || pending is not null && pending.DueAt <= due.Value) return;
+        queue.Schedule(due.Value, SimulationEventKind.DecisionDrain, "$decision-drain");
     }
 
     private void SyncTrainingEvents(EventScheduler queue)

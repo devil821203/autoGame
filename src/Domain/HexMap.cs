@@ -2,12 +2,48 @@ namespace Cultivation.Domain;
 
 public readonly record struct HexCoord(int Q, int R)
 {
+    private static readonly (int Q, int R)[] NeighborOffsets = [(1, 0), (1, -1), (0, -1), (-1, 0), (-1, 1), (0, 1)];
+
     public IEnumerable<HexCoord> Neighbors()
     {
-        foreach (var d in new (int Q, int R)[] { (1, 0), (1, -1), (0, -1), (-1, 0), (-1, 1), (0, 1) })
-            yield return new(Q + d.Q, R + d.R);
+        foreach (var offset in NeighborOffsets)
+        {
+            long q = (long)Q + offset.Q;
+            long r = (long)R + offset.R;
+            if (q is >= int.MinValue and <= int.MaxValue && r is >= int.MinValue and <= int.MaxValue)
+                yield return new((int)q, (int)r);
+        }
     }
+
+    public long DistanceTo(HexCoord other)
+    {
+        long dq = (long)Q - other.Q;
+        long dr = (long)R - other.R;
+        return (Math.Abs(dq) + Math.Abs(dr) + Math.Abs(dq + dr)) / 2;
+    }
+
+    public bool IsAdjacentTo(HexCoord other) => DistanceTo(other) == 1;
+
     public override string ToString() => $"hex:{Q}:{R}";
+}
+
+// Chunk coordinates address storage, independently of the world's gameplay regions.
+public readonly record struct HexChunkAddress(int ChunkQ, int ChunkR, int LocalQ, int LocalR)
+{
+    public static HexChunkAddress FromCell(HexCoord cell, int width, int height)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        var (q, localQ) = SplitAxis(cell.Q, width);
+        var (r, localR) = SplitAxis(cell.R, height);
+        return new(q, r, localQ, localR);
+    }
+
+    private static (int Chunk, int Local) SplitAxis(int coordinate, int size)
+    {
+        int chunk = Math.DivRem(coordinate, size, out int local);
+        return local < 0 ? (chunk - 1, local + size) : (chunk, local);
+    }
 }
 public enum HexTerrain { Plains, Desert, Lake }
 // Keep existing numeric IDs: removed country kind 0 is deliberately not reused.
@@ -19,6 +55,18 @@ public sealed record HexMovementRules(int PlainsTicks = 1, int ForestTicks = 2, 
 public sealed class HexMapState
 {
     public RegionalWorldState? Regional { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public HexCoord? HerbEnvironmentCell { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public HexEcologySnapshot? Ecology { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, string>? EcologyCombatants { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<HexWorldNode>? NodeHistory { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<LocalConstructionSnapshot>? LocalSites { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<SiteConstructionOffer>? ConstructionOffers { get; set; }
     public List<SceneSite> Sites { get; set; } = [];
     public int Version { get; set; } = 1;
     public HexMovementRules Movement { get; set; } = new();
@@ -28,7 +76,9 @@ public sealed class HexMapState
     public List<HexBuilding> Buildings { get; set; } = [];
 }
 public sealed record HexJourney(string ActorId, string IntentId, string TargetId, List<HexCoord> Remaining);
-public sealed record BuildingDefinition(string Id, string Name, OrganizationKind Kind, long Cost, long Ticks, string? Service = null);
+public sealed record BuildingDefinition(string Id, string Name, OrganizationKind Kind, long Cost, long Ticks, string? Service = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    Dictionary<string, long>? Materials = null);
 public enum BuildingStatus { Constructing, Complete, Cancelled, Suspended }
 public sealed record HexBuilding(string Id, string DefinitionId, string OrganizationId, HexCoord Coord,
     BuildingStatus Status, long DueTick = 0, string? IntentId = null);

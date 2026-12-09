@@ -1,0 +1,1 @@
+{ "Id": "sect-mine-test", "Name": "宗門測試礦山", "Kind": "Sect", "Cost": 100, "Ticks": 8, "Service": "mine" }

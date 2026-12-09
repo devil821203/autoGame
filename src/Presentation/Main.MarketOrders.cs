@@ -1,0 +1,177 @@
+using System.Globalization;
+using Cultivation.Domain;
+using Cultivation.Simulation;
+using Godot;
+
+namespace Cultivation.Presentation;
+
+public partial class Main
+{
+    private Window? marketOrderWindow;
+    private OptionButton marketItem = null!, marketOwner = null!, marketOpenOrder = null!;
+    private LineEdit marketQuantity = null!, marketPrice = null!;
+    private Button marketBuy = null!, marketSell = null!, marketCancel = null!;
+    private RichTextLabel marketBook = null!;
+    private string[] marketItems = [], marketOwners = [], marketOpenIds = [];
+
+    private void CreateMarketOrderWorld()
+    {
+        CreateContentWorld();
+        var world = engine.Snapshot();
+        MarketOrders.EnableFresh(world);
+        engine = new(world);
+        pump = new(engine, TimeSpan.FromMilliseconds(250), autonomous: true);
+        Render();
+        notice.Text = "R5 區域訂單簿已啟用。請在本區城鎮查詢及操作。";
+    }
+
+    private void OpenMarketOrderWindow()
+    {
+        if (marketOrderWindow is null)
+        {
+            marketOrderWindow = new Window { Title = "區域訂單簿" };
+            AddChild(marketOrderWindow);
+            marketOrderWindow.CloseRequested += marketOrderWindow.Hide;
+            var panel = new VBoxContainer();
+            marketOrderWindow.AddChild(panel);
+            panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            var entry = new HBoxContainer();
+            panel.AddChild(entry);
+            marketItem = new OptionButton();
+            marketOwner = new OptionButton();
+            marketQuantity = new LineEdit { Text = "1", PlaceholderText = "數量", CustomMinimumSize = new Vector2(80, 0) };
+            marketPrice = new LineEdit { PlaceholderText = "每件限價", CustomMinimumSize = new Vector2(110, 0) };
+            entry.AddChild(marketItem);
+            entry.AddChild(marketOwner);
+            entry.AddChild(marketQuantity);
+            entry.AddChild(marketPrice);
+            marketBuy = new Button { Text = "掛買單" };
+            marketSell = new Button { Text = "掛賣單" };
+            entry.AddChild(marketBuy);
+            entry.AddChild(marketSell);
+            marketBuy.Pressed += () => PlaceMarketOrder(ActionKind.PlaceMarketBuy);
+            marketSell.Pressed += () => PlaceMarketOrder(ActionKind.PlaceMarketSell);
+            marketItem.ItemSelected += _ => RefreshMarketOrderWindow(engine.Snapshot());
+            marketOwner.ItemSelected += _ => RefreshMarketOrderWindow(engine.Snapshot());
+            var cancellation = new HBoxContainer();
+            panel.AddChild(cancellation);
+            marketOpenOrder = new OptionButton { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            marketCancel = new Button { Text = "取消所選訂單" };
+            cancellation.AddChild(marketOpenOrder);
+            cancellation.AddChild(marketCancel);
+            marketCancel.Pressed += CancelMarketOrder;
+            marketBook = new RichTextLabel { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+            panel.AddChild(marketBook);
+        }
+        RefreshMarketOrderWindow(engine.Snapshot());
+        if (DisplayServer.GetName() == "headless") marketOrderWindow.Show();
+        else marketOrderWindow.PopupCentered(new Vector2I(760, 470));
+    }
+
+    private static MarketVenue? LocalMarket(WorldState world, CharacterState actor) =>
+        world.Time?.MarketOrders?.Settings.Rules.Venues.FirstOrDefault(venue =>
+            venue.RegionId == actor.RegionId && venue.LocationId == actor.DemoLocationId);
+
+    private void RefreshMarketOrderWindow(WorldState world)
+    {
+        var actor = world.Characters.Single(a => a.Id == world.ControlledCharacterId);
+        var state = world.Time?.MarketOrders;
+        var venue = LocalMarket(world, actor);
+        string[] items = state?.Settings.BasePrices.Keys.Where(id => id is not ("spirit-stone" or "contribution" or "pill"))
+            .Order(StringComparer.Ordinal).ToArray() ?? [];
+        string[] owners = world.Organizations.Where(o => o.Id == actor.OrganizationId && o.LeaderId == actor.Id)
+            .Select(o => o.Id).Prepend(actor.Id).ToArray();
+        UpdateMarketOptions(marketItem, ref marketItems, items, id => world.Items.Single(item => item.Id == id).Name);
+        UpdateMarketOptions(marketOwner, ref marketOwners, owners,
+            id => id == actor.Id ? "個人" : world.Organizations.Single(o => o.Id == id).Name);
+        string? resource = marketItem.Selected >= 0 ? marketItems[marketItem.Selected] : null;
+        string owner = marketOwner.Selected >= 0 ? marketOwners[marketOwner.Selected] : actor.Id;
+        bool canOrder = venue is not null && resource is not null && !PlayerControl.NeedsSelection(world);
+        var orders = venue is null || state is null ? [] : state.Orders.Values
+            .Where(order => order.VenueId == venue.Id && order.OwnerId == owner)
+            .OrderBy(order => order.Sequence).ToArray();
+        UpdateMarketOptions(marketOpenOrder, ref marketOpenIds,
+            orders.Where(order => order.Phase == MarketOrderPhase.Open).Select(order => order.Id).ToArray(),
+            id => FormatOrder(state!.Orders[id]));
+        marketBuy.Disabled = marketSell.Disabled = !canOrder;
+        marketCancel.Disabled = !canOrder || marketOpenIds.Length == 0;
+        if (venue is null || resource is null || state is null)
+        {
+            marketBook.Text = state is null ? "此世界未啟用區域訂單簿。" : "抵達本區城鎮後可查詢及操作。";
+            return;
+        }
+        var book = MarketOrders.Observe(world, actor.Id, venue.Id, resource)!;
+        string Levels(IEnumerable<PublicOrderQuote> quotes) =>
+            string.Join("\n", quotes.Select(quote => $"單價 {quote.Price}｜數量 {quote.Quantity}").DefaultIfEmpty("無"));
+        var fills = state.Fills.Where(fill => fill.VenueId == venue.Id && fill.ResourceId == resource).TakeLast(10);
+        marketBook.Text = $"{venue.RegionId}｜參考價 {book.ReferencePrice}\n買單\n{Levels(book.Bids)}\n賣單\n{Levels(book.Asks)}\n\n" +
+            "所選帳戶訂單\n" + string.Join("\n", orders.Select(FormatOrder).DefaultIfEmpty("無")) + "\n\n最近成交\n" +
+            string.Join("\n", fills.Select(fill => $"{fill.AtSeconds} 秒｜單價 {fill.UnitPrice}｜數量 {fill.Quantity}").DefaultIfEmpty("無"));
+    }
+
+    private static string FormatOrder(MarketOrder order) =>
+        $"{order.ResourceId}｜{order.Side} {order.Phase}｜限價 {order.LimitPrice}｜餘量 {order.Remaining}/{order.Quantity}｜到期 {order.ExpiresAt} 秒";
+
+    private static void UpdateMarketOptions(OptionButton button, ref string[] previous, string[] ids, Func<string, string> display)
+    {
+        if (previous.SequenceEqual(ids) && ids.Select(display).SequenceEqual(
+            Enumerable.Range(0, button.ItemCount).Select(button.GetItemText))) return;
+        string? selected = button.Selected >= 0 ? previous[button.Selected] : null;
+        button.Clear();
+        previous = ids;
+        foreach (string id in ids) button.AddItem(display(id));
+        if (ids.Length > 0) button.Select(Math.Max(0, Array.IndexOf(ids, selected)));
+    }
+
+    private void PlaceMarketOrder(ActionKind kind)
+    {
+        var world = engine.Snapshot();
+        RefreshMarketOrderWindow(world);
+        var actor = world.Characters.Single(a => a.Id == world.ControlledCharacterId);
+        if (marketBuy.Disabled || LocalMarket(world, actor) is not { } venue) return;
+        if (!long.TryParse(marketQuantity.Text, NumberStyles.None, CultureInfo.InvariantCulture, out long quantity) ||
+            !long.TryParse(marketPrice.Text, NumberStyles.None, CultureInfo.InvariantCulture, out long price) ||
+            quantity <= 0 || price <= 0)
+        {
+            marketBook.Text = "數量與限價須為正整數。";
+            return;
+        }
+        string owner = marketOwners[marketOwner.Selected];
+        SubmitTracked(new("ui-market:" + world.NextSequence, actor.Id, venue.Id, marketItems[marketItem.Selected],
+            quantity, 0, DecisionSource.Player, kind, OrganizationId: owner == actor.Id ? null : owner, LimitPrice: price));
+        Render();
+    }
+
+    private void CancelMarketOrder()
+    {
+        var world = engine.Snapshot();
+        RefreshMarketOrderWindow(world);
+        if (marketCancel.Disabled || marketOpenOrder.Selected < 0) return;
+        var order = world.Time!.MarketOrders!.Orders[marketOpenIds[marketOpenOrder.Selected]];
+        string actor = world.ControlledCharacterId;
+        SubmitTracked(new("ui-market:" + world.NextSequence, actor, order.Id, order.ResourceId, 1, 0,
+            DecisionSource.Player, ActionKind.CancelMarketOrder, OrganizationId: order.OwnerId == actor ? null : order.OwnerId));
+        Render();
+    }
+
+    private void MarketOrderSmokeTest()
+    {
+        try
+        {
+            CreateMarketOrderWorld();
+            OpenMarketOrderWindow();
+            marketItem.Select(Array.IndexOf(marketItems, "herb"));
+            marketPrice.Text = "1";
+            marketBuy.EmitSignal(Button.SignalName.Pressed);
+            var order = engine.Snapshot().Time!.MarketOrders!.Orders.Values.Single();
+            if (order.Phase != MarketOrderPhase.Open || marketOpenOrder.ItemCount != 1)
+                throw new InvalidOperationException("Order failed to appear as open");
+            marketCancel.EmitSignal(Button.SignalName.Pressed);
+            if (engine.Snapshot().Time!.MarketOrders!.Orders[order.Id].Phase != MarketOrderPhase.Cancelled)
+                throw new InvalidOperationException("UI cancellation did not settle");
+            GD.Print("MARKET_ORDERS_UI_SMOKE_PASS");
+            GetTree().Quit();
+        }
+        catch (Exception error) { GD.PrintErr(error); GetTree().Quit(1); }
+    }
+}

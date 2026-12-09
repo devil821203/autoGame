@@ -28,9 +28,10 @@ internal static class SqlitePersistenceTests
             Console.WriteLine("R4_SQLITE_PROVIDER "+SqliteWorldStore.ProviderVersion);
         }),
         ("R4 live batch pending decisions RNG and event versions resume identically",()=>{
-            using var files=new Files();var e=new SimulationEngine(Fresh());e.Submit(Train());e.AdvanceTo(600);
+            using var files=new Files();var e=new SimulationEngine(Fresh());e.Submit(Train());e.AdvanceTo(600,true);
             e.ScheduleWorldSignal(1020,"retained","exact seconds");e.ScheduleWorldSignal(1100,"cancelled","must not run");e.CancelWorldSignal("cancelled");
             var before=e.Snapshot();string path=files.PathFor("live.sqlite");new SqliteWorldStore().Save(path,before);var copy=new SqliteWorldStore().Load(path);
+            Check(before.Time!.EventDecisions!.Traces.Values.Any(trace => trace.LocalKnowledge.Length > 0), "Fixture did not capture R3 knowledge provenance");
             Check(WorldCodec.Digest(before)==WorldCodec.Digest(copy),"Queue/AI/RNG/checkpoint lost");
             var restored=new SimulationEngine(copy);e.AdvanceTo(3600,true);restored.AdvanceTo(3600,true);
             Check(WorldCodec.Digest(e.Snapshot())==WorldCodec.Digest(restored.Snapshot()),"Continued results differ");
@@ -65,6 +66,30 @@ internal static class SqlitePersistenceTests
             }
             string missing=files.PathFor("missing.sqlite");Reject(()=>store.Load(missing),"Missing save opened");Check(!File.Exists(missing),"Read created missing database");
             string broken=files.PathFor("broken.sqlite");File.WriteAllText(broken,"not a database");Reject(()=>store.Load(broken),"Non-SQLite accepted");
+        }),
+        ("R4 concurrent publication preserves the first complete snapshot", () =>
+        {
+            using var files = new Files();
+            string path = files.PathFor("contended.sqlite");
+            var earlierWriter = Fresh();
+            var published = WorldCodec.Clone(earlierWriter);
+            int index = published.Characters.FindIndex(actor => actor.Id == published.ControlledCharacterId);
+            published.Characters[index] = published.Characters[index] with { Name = "率先發佈" };
+            var store = new SqliteWorldStore();
+            bool competingSavePublished = false;
+            try
+            {
+                new SqliteWorldStore(stage =>
+                {
+                    if (stage != "AfterCommit") return;
+                    store.Save(path, published);
+                    competingSavePublished = true;
+                }).Save(path, earlierWriter);
+                throw new Exception("Second publication replaced the first save");
+            }
+            catch (IOException) when (competingSavePublished) { }
+            Check(WorldCodec.Digest(store.Load(path)) == WorldCodec.Digest(published), "First publication changed");
+            Check(Directory.GetFiles(files.DirectoryPath).SequenceEqual(new[] { path }), "Writer left private staging files");
         }),
         ("R4 unknown content in internally consistent database is rejected",()=>{
             using var files=new Files();string path=files.PathFor("future.sqlite");new SqliteWorldStore().Save(path,Fresh());using(var db=new NativeSqlite(path,false)){

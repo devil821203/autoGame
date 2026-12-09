@@ -4,6 +4,7 @@ using Cultivation.Persistence;
 
 internal static class ConstructionLifecycleTests
 {
+    private sealed record MineTestStock(long InitialMineral);
     private static void Check(bool value,string message){if(!value)throw new Exception(message);}
     private static (WorldState,ActionIntent) Fixture(){
         var w=LifeEventScenario.Create();var def=w.HexMap!.BuildingDefinitions.First(d=>d.Kind==OrganizationKind.Sect);int n=w.HexMap.BuildingDefinitions.IndexOf(def);w.HexMap.BuildingDefinitions[n]=def with {Ticks=10};w.Time!.Costs[ActionKind.ConstructBuilding]=10;
@@ -12,6 +13,62 @@ internal static class ConstructionLifecycleTests
     }
     private static SimulationEngine Start(WorldState w,ActionIntent i){var e=new SimulationEngine(w);e.AdvanceTo(1020);e.Submit(i);e.AdvanceTo(1020);return e;}
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("W3 isolated mine builds, extracts its finite deposit and cannot issue twice", () =>
+        {
+            var world = LifeEventScenario.Create();
+            var map = world.HexMap!;
+            var configuration = GameConfiguration.Find();
+            var mine = configuration.Read<BuildingDefinition>("buildings/mine-test.json");
+            var stock = configuration.Read<MineTestStock>("buildings/mine-test-stock.json");
+            Check(stock.InitialMineral == 1, "Depletion fixture requires the last unit of mineral");
+            world.Items.Add(configuration.Read<List<ItemDefinition>>("settlements/items.json")
+                .Single(item => item.Id == "mineral"));
+            map.BuildingDefinitions.Add(mine);
+            var tile = map.Tiles.First(t => t.LocalOrganizationId == "sect" && HexNavigation.Passable(t) &&
+                !map.Buildings.Any(b => b.Coord == t.Coord));
+            int player = world.Characters.FindIndex(actor => actor.Id == "player");
+            var region = map.Regional!.Regions.Single(r => r.Id == world.Characters[player].RegionId);
+            world.Ledger.Add(new(world.NextSequence++, 0, "w3-deposit", "$genesis", region.ResourceOwner,
+                "mineral", stock.InitialMineral, "Genesis"));
+            var intent = new ActionIntent("w3-test-mine", "player", tile.Coord.ToString(), "spirit-stone",
+                mine.Cost, 0, DecisionSource.Player, ActionKind.ConstructBuilding, MissionId: mine.Id, OrganizationId: "sect");
+            var gather = new ActionIntent("w3-extract", "player", intent.Id, "mineral", 1, 0,
+                DecisionSource.Player, ActionKind.Gather);
+            var engine = Start(world, intent);
+            var pending = engine.Snapshot();
+            Check(pending.HexMap!.Buildings.Single(b => b.Id == intent.Id).Status == BuildingStatus.Constructing &&
+                pending.Time!.ActionRuntime!.Reservations[intent.Id + ":building-funds"].Remaining == mine.Cost,
+                "Mine did not reserve construction funds");
+            long due = pending.Scheduled.Single(t => t.Intent.Id == intent.Id).DueAtSeconds!.Value;
+            engine.AdvanceTo(due);
+            var complete = engine.Snapshot();
+            Check(complete.HexMap!.Buildings.Single(b => b.Id == intent.Id).Status == BuildingStatus.Complete &&
+                complete.Ledger.Count(entry => entry.ActionId == intent.Id && entry.Reason == "BuildingConsumed") == 1,
+                "Mine did not complete and settle exactly once");
+            Check(ActionValidator.Validate(complete, gather) is not null, "Mining was allowed from a remote tile");
+            player = complete.Characters.FindIndex(actor => actor.Id == "player");
+            complete.Characters[player] = complete.Characters[player] with { HexPosition = tile.Coord, DemoLocationId = tile.Coord.ToString() };
+            long initialInventory = Inventory.Balance(complete, "player", "mineral");
+            engine = new SimulationEngine(WorldCodec.Clone(complete));
+            engine.Submit(gather);
+            engine.AdvanceTo(due);
+            var extracting = engine.Snapshot();
+            long extractDue = extracting.Scheduled.Single(t => t.Intent.Id == gather.Id).DueAtSeconds!.Value;
+            Check(Inventory.Balance(extracting, region.ResourceOwner, "mineral") == 0 &&
+                Inventory.Balance(extracting, "player", "mineral") == initialInventory &&
+                extracting.Time!.ActionRuntime!.Reservations[gather.Id + ":gather-resource"].Remaining == 1,
+                "The last mineral was not reserved before delivery");
+            engine.AdvanceTo(extractDue);
+            engine.Submit(gather);
+            engine.Submit(gather with { Id = "w3-depleted" });
+            engine.AdvanceTo(extractDue);
+            var exhausted = engine.Snapshot();
+            Check(Inventory.Balance(exhausted, "player", "mineral") == initialInventory + 1 &&
+                Inventory.Balance(exhausted, region.ResourceOwner, "mineral") == 0 &&
+                exhausted.Ledger.Count(entry => entry.ActionId == gather.Id && entry.Reason == "Gathered") == 1 &&
+                !exhausted.Time!.ActionRuntime!.Actions.ContainsKey("w3-depleted"), "Mine overproduced or delivered twice");
+            WorldIntegrity.Validate(exhausted);
+        }),
         ("R2 historical construction remains in old mode",()=>{
             var w=RegionalWorldScenario.Create();var def=w.HexMap!.BuildingDefinitions.First(d=>d.Kind==OrganizationKind.Sect);var tile=w.HexMap.Tiles.First(t=>t.LocalOrganizationId=="sect"&&HexNavigation.Passable(t)&&!w.HexMap.Buildings.Any(b=>b.Coord==t.Coord));
             var i=new ActionIntent("legacy-building","player",tile.Coord.ToString(),"spirit-stone",def.Cost,0,DecisionSource.Player,ActionKind.ConstructBuilding,MissionId:def.Id,OrganizationId:"sect");

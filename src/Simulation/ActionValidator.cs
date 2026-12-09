@@ -72,10 +72,11 @@ public static class ActionValidator
         if (intent.Kind == ActionKind.Travel) return TravelActions.Validate(world, intent);
         if (HexBuildingActions.Handles(intent.Kind)) return HexBuildingActions.Validate(world, intent);
         if (intent.Kind == ActionKind.Transfer && intent.ResourceId == "contribution") return "Contribution is non-transferable";
-        if (world.SectFacilities is not null && (intent.Kind is ActionKind.Gather or ActionKind.Brew) && !(intent.Kind==ActionKind.Gather&&world.HexMap?.Regional is {} topology&&world.Characters.Single(a=>a.Id==intent.ActorId).RegionId!=topology.Regions[0].Id)) return "Sect facilities require accepted sect work";
+        bool mining = HexBuildingActions.CanMine(world, intent);
+        if (!mining && world.SectFacilities is not null && (intent.Kind is ActionKind.Gather or ActionKind.Brew) && !(intent.Kind==ActionKind.Gather&&world.HexMap?.Regional is {} topology&&world.Characters.Single(a=>a.Id==intent.ActorId).RegionId!=topology.Regions[0].Id)) return "Sect facilities require accepted sect work";
         if (checkLocation && world.DemoMapEnabled && TravelActions.RequiredLocation(intent.Kind) is { } location &&
             world.Characters.Single(c => c.Id == intent.ActorId).DemoLocationId != location &&
-            !HexBuildingActions.HasService(world, intent.ActorId, location)) return "Action requires demo location: " + location;
+            !mining && !HexBuildingActions.HasService(world, intent.ActorId, location)) return "Action requires demo location: " + location;
         if (intent.Kind == ActionKind.ExploreDungeon) return DungeonActions.Validate(world, intent);
         if (PartyActions.Handles(intent.Kind)) return PartyActions.Validate(world, intent);
         if (intent.Kind == ActionKind.AcceptHunt) return HuntActions.Validate(world, intent);

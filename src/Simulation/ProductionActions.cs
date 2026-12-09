@@ -24,7 +24,9 @@ internal static class ProductionActions
         if (Duration(w, i.Kind) > long.MaxValue - w.Clock.Tick) return "Duration overflow";
         long Balance(string owner, string item) => Inventory.Balance(w, owner, item);
         if (i.Kind == ActionKind.Gather)
-            return i.TargetId == "grove" && i.ResourceId == "herb" && actor.Health >= 30 && Balance(ResourceOwner(w,actor), "herb") > 0 && InventoryCapacity.CanReceive(w, actor.Id, "herb", 1) ? null : "No gatherable herbs, capacity or safe health";
+            return ((i.TargetId == "grove" && i.ResourceId == "herb") || HexBuildingActions.CanMine(w, i)) &&
+                actor.Health >= 30 && Balance(ResourceOwner(w, actor), i.ResourceId) > 0 &&
+                InventoryCapacity.CanReceive(w, actor.Id, i.ResourceId, 1) ? null : "No gatherable resources, capacity or safe health";
         if (i.Kind == ActionKind.Brew)
             return i.TargetId == i.ActorId && i.ResourceId == "herb" && actor.AlchemyChance > 0 && Balance(i.ActorId, "herb") >= w.Rules.HerbsPerPill && InventoryCapacity.CanReceive(w, actor.Id, "pill", 1) ? null : "Missing skill, capacity or ingredients";
         if (i.Kind == ActionKind.Cultivate)
@@ -54,6 +56,8 @@ internal static class ProductionActions
             ActionExecutor.Transfer(w, i with { ResourceId = "spirit-stone", Quantity = price }, buyer, seller, "Payment");
             ActionExecutor.Emit(w, i.Id, "Trade", $"{i.ActorId}:{i.Kind}:{i.ResourceId}@{price}");
             w.Trades.Add(new(i.Id, w.Clock.Tick, i.ActorId, "market", i.Kind, i.ResourceId, 1, price));
+            if (w.Time?.EventDecisions is not null)
+                EventDecisions.MarketChanged(w, w.Organizations.Single(o => o.Id == "market").RegionId, "town");
             var nextQuote = MarketPricing.Quote(w, i.ResourceId);
             if (quote.BuyPrice != nextQuote.BuyPrice || quote.SellPrice != nextQuote.SellPrice)
                 ActionExecutor.Emit(w, i.Id, "PriceChanged", $"market:valley:{i.ResourceId}:{quote.BuyPrice}->{nextQuote.BuyPrice}");
@@ -89,7 +93,9 @@ internal static class ProductionActions
             int index = w.Characters.FindIndex(c => c.Id == i.ActorId);
             var actor = w.Characters[index];
             w.Characters[index] = actor with { GatheringExperience = CharacterDevelopment.GainExperience(actor.GatheringExperience, StaminaCalculator.Growth(w, actor, w.Rules.ExperiencePerAction)) };
-            w.Memories.Add(new(i.ActorId, w.Clock.Tick, i.Kind, true, "herb", 0, 1, w.HexMap?.Regional is null?"grove:valley":"resource:"+ResourceOwner(w,actor)+":"+actor.RegionId));
+            string source = i.ResourceId == "mineral" ? "mine:" + i.TargetId :
+                w.HexMap?.Regional is null ? "grove:valley" : "resource:" + ResourceOwner(w, actor) + ":" + actor.RegionId;
+            w.Memories.Add(new(i.ActorId, w.Clock.Tick, i.Kind, true, i.ResourceId, 0, 1, source));
             if (w.Time?.ActionRuntime is not null && WorldPeriodEvents.Enabled(w)) { ActionLifecycle.Checkpoint(w,i.Id); ActionLifecycle.Finish(w,i.Id,ActionPhase.Completed,"採集完成"); }
         }
         else

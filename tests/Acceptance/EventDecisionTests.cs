@@ -349,6 +349,23 @@ internal static class EventDecisionTests
             var copy=new SimulationEngine(WorldCodec.Clone(e.Snapshot()),p);copy.AdvanceTo(retry,true);
             Check(p.Calls>first,"Retry lost on snapshot");
         }),
+        ("R3 player autonomy toggle leaves ordinary NPC decisions enabled", () =>
+        {
+            var world = Fresh();
+            var planner = new EmptyPlanner();
+            var engine = new SimulationEngine(world, planner);
+            engine.AdvanceTo(0, true);
+            Check(planner.Actors.Contains("npc") && !planner.Actors.Contains(world.ControlledCharacterId),
+                "Player auto-scheduling was active while disabled");
+            engine.SetPlayerAutonomy(true);
+            engine.AdvanceTo(0, true);
+            Check(planner.Actors.Count(id => id == world.ControlledCharacterId) == 1,
+                "Player autonomy did not perform one targeted evaluation");
+            engine.SetPlayerAutonomy(false);
+            engine.AdvanceTo(DiscreteTime.SecondsPerStep(world) * world.Time!.ActionDriven!.IdleRetryTicks, true);
+            Check(planner.Actors.Count(id => id == world.ControlledCharacterId) == 1 && planner.Actors.Count(id => id == "npc") > 1,
+                "Disabling player autonomy left a pending player retry or disabled an ordinary NPC");
+        }),
         ("R3 directed notifications merge and leave unrelated actors asleep",()=>{
             var w=Fresh();var p=new EmptyPlanner();var e=new SimulationEngine(w,p);e.AdvanceTo(0,true);w=e.Snapshot();
             string id=w.Characters.First(a=>a.Id!=w.ControlledCharacterId).Id;
@@ -368,6 +385,35 @@ internal static class EventDecisionTests
             Check(ActorKnowledge.ReadMarket(w,"player","herb")==fact,"Cached fact changed");
             w.Time!.DiscreteEvents!.WorldTime=fact!.ExpiresAt;
             Check(ActorKnowledge.ReadMarket(w,"player","herb") is null,"Expired fact returned");
+        }),
+        ("R3 regional shop observations use the local public stock", () =>
+        {
+            var w = RegionalWorldScenario.Create();
+            // Exercise the shop path, independently of the region scenario's order book.
+            w.Time!.MarketOrders = null;
+            string actorId = w.ControlledCharacterId;
+            MoveRemote(w, actorId);
+            var actor = w.Characters.Single(a => a.Id == actorId);
+            var region = w.HexMap!.Regional!.Regions.Single(r => r.Id == actor.RegionId);
+            var expected = MarketPricing.Quote(w, "herb", region.MarketOwner);
+            var observed = ActorKnowledge.ReadMarket(w, actorId, "herb");
+            Check(observed?.Quote == expected, "Local observation read another region's market");
+        }),
+        ("R3 local announcement provenance survives a snapshot", () =>
+        {
+            var w = GovernanceWorld();
+            var council = w.Organizations.Single(o => o.Id == "sect");
+            EventDecisions.Request(w, "npc:00", DecisionTrigger.KnownNotification);
+            var engine = new SimulationEngine(w, new EmptyPlanner());
+            engine.AdvanceTo(0, true);
+            var snapshot = engine.Snapshot();
+            var trace = snapshot.Time!.EventDecisions!.Traces["npc:00"];
+            var notice = trace.LocalKnowledge.Single(f => f.Kind == DecisionKnowledgeKind.Admission && f.SubjectId == council.Id);
+            Check(notice.Source == $"admission:{council.Id}:{council.RegionId}" && notice.ObservedAt == trace.AtSeconds &&
+                notice.ExpiresAt > trace.AtSeconds && notice.Confidence == 1, "Missing public notice provenance");
+            var restored = WorldCodec.Clone(snapshot);
+            Check(restored.Time!.EventDecisions!.Traces[trace.ActorId].LocalKnowledge.SequenceEqual(trace.LocalKnowledge),
+                "Local observations changed across snapshot");
         }),
         ("R3 decision budget preserves FIFO requests and deterministic continuation",()=>{
             var w=Fresh(true);w.Rules=w.Rules with {DecisionBudget=1};

@@ -23,7 +23,11 @@ public partial class EventJournalPanel : VBoxContainer
     public void Refresh()
     {
         if (entries is null) return;
-        var world = ReadWorld();
+        Refresh(ReadWorld());
+    }
+    public void Refresh(WorldState world)
+    {
+        if (entries is null) return;
         var received = world.Notifications.Where(n => n.RecipientId == world.ControlledCharacterId).Select(n => n.EventSequence).ToHashSet();
         var matches = world.Events.Where(e => (!mine.ButtonPressed || received.Contains(e.Sequence)) && (kind.Text.Length == 0 || e.Kind.Equals(kind.Text, StringComparison.OrdinalIgnoreCase)) &&
             (search.Text.Length == 0 || (e.ActionId + " " + e.Detail).Contains(search.Text, StringComparison.OrdinalIgnoreCase))).ToArray();

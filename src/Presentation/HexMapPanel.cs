@@ -7,15 +7,26 @@ namespace Cultivation.Presentation;
 public partial class HexMapPanel : VBoxContainer
 {
     public Func<WorldState> ReadWorld { get; set; } = null!;
+    public Func<WorldState, IReadOnlySet<HexCoord>>? ReadKnownCells { get; set; }
     public event Action<ActionIntent>? Requested;
     public event Action? EnterSect;
     public event Action<string>? EnterSite;
+    public event Action<HexCoord>? EstablishSiteRequested;
+    public event Action<string>? CloseSiteRequested;
+    public event Action<HexCoord, string>? TransferOffered;
+    public event Action<HexCoord, bool>? TransferResponded;
+    private OptionButton transferRecipient = null!;
+    private Button transferOffer = null!, transferAccept = null!, transferDecline = null!;
+    private string[] transferIds = [];
     private OptionButton siteChoices = null!;
     private Button siteEnter = null!;
+    private Button siteEstablish = null!;
+    private Button siteClose = null!;
     private List<string> siteIds = [];
     private OptionButton regions=null!;
     private List<string> regionIds=[];
     private CheckBox followBox=null!;
+    private CheckBox knowledgeBox = null!;
     public HexCoord? Selection { get; private set; }
     private HexMapCanvas canvas = null!;
     private Label details = null!;
@@ -30,15 +41,34 @@ public partial class HexMapPanel : VBoxContainer
     public override void _Ready()
     {
         AddChild(new Label { Text = "六角世界｜左鍵選地塊、滾輪縮放、中鍵拖曳｜青／橙／紅：宗門／幫派／山寨" });
+        var transferRow = new HFlowContainer();
+        AddChild(transferRow);
         var row = new HFlowContainer(); AddChild(row);
         var follow = new CheckBox { Text = "視角跟隨主角色（關閉後可中鍵拖曳）", ButtonPressed = true }; followBox=follow;row.AddChild(follow);
         follow.Toggled += enabled => { canvas.FollowPlayer = enabled; Refresh(ReadWorld()); };
         regions=new OptionButton();row.AddChild(regions);regions.ItemSelected+=index=>ChooseRegion(regionIds[(int)index]);
+        var controlLayer = new CheckBox { Text = "領地", ButtonPressed = true };
+        var routeLayer = new CheckBox { Text = "路線", ButtonPressed = true };
+        row.AddChild(controlLayer); row.AddChild(routeLayer);
+        knowledgeBox = new CheckBox { Text = "角色情報" };
+        row.AddChild(knowledgeBox);
+        knowledgeBox.Toggled += _ => Refresh(ReadWorld());
+        controlLayer.Toggled += visible => { canvas.ShowControl = visible; canvas.QueueRedraw(); };
+        routeLayer.Toggled += visible => { canvas.ShowRoutes = visible; canvas.QueueRedraw(); };
         travel = Add(row, "旅行至選取地塊", Travel);
         enter = Add(row, "舊版青雲宗操作場景", () => EnterSect?.Invoke());
         siteChoices = new OptionButton(); row.AddChild(siteChoices);
         siteChoices.ItemSelected += _ => Refresh(ReadWorld());
         siteEnter = Add(row, "進入選取場景", EnterSelectedSite);
+        siteEstablish = Add(row, "建立組織據點", EstablishSelectedSite);
+        siteClose = Add(row, "關閉選取據點", CloseSelectedSite);
+        transferRecipient = new OptionButton(); transferRow.AddChild(transferRecipient);
+        transferOffer = Add(transferRow, "提出移交", () => {
+            if (Selection is { } cell && transferRecipient.Selected is var index && index >= 0 && index < transferIds.Length)
+                TransferOffered?.Invoke(cell, transferIds[index]);
+        });
+        transferAccept = Add(transferRow, "確認移交", () => Respond(true));
+        transferDecline = Add(transferRow, "拒絕移交", () => Respond(false));
         definitions = new OptionButton(); row.AddChild(definitions); definitions.ItemSelected += _ => Refresh(ReadWorld());
         build = Add(row, "宗門興建", Build); cancel = Add(row, "取消選取地塊施工", Cancel);
         details = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart }; AddChild(details);
@@ -48,6 +78,29 @@ public partial class HexMapPanel : VBoxContainer
     private static Button Add(Container row, string text, Action action)
     { var button = new Button { Text = text }; row.AddChild(button); button.Pressed += action; return button; }
     public void Select(HexCoord coord) { Selection = coord; Refresh(ReadWorld()); }
+    private void Respond(bool accept)
+    {
+        if (Selection is { } cell && IsKnown(ReadWorld(), cell)) TransferResponded?.Invoke(cell, accept);
+    }
+
+    private void RefreshTransfer(WorldState world, HexTile? tile)
+    {
+        var actor = world.ControlledCharacterId;
+        var offer = tile is null ? null : SimulationEngine.PendingHexTransfer(world, tile.Coord);
+        var choices = tile?.LocalOrganizationId is { } owner &&
+            world.Organizations.Any(org => org.Id == owner && org.LeaderId == actor)
+            ? world.Organizations.Where(org => org.Id != owner && org.LeaderId is not null).ToArray() : [];
+        if (!transferIds.SequenceEqual(choices.Select(org => org.Id)))
+        {
+            transferIds = choices.Select(org => org.Id).ToArray();
+            transferRecipient.Clear();
+            foreach (var organization in choices) transferRecipient.AddItem(organization.Name);
+        }
+        transferRecipient.Visible = transferOffer.Visible = choices.Length > 0;
+        transferOffer.Disabled = offer is not null;
+        transferAccept.Visible = offer?.ToLeaderId == actor;
+        transferDecline.Visible = offer is not null && (offer.ToLeaderId == actor || offer.FromLeaderId == actor);
+    }
     public void ChooseRegion(string id)
     {
         var world=ReadWorld();var region=world.HexMap?.Regional?.Regions.SingleOrDefault(r=>r.Id==id);if(region is null)return;
@@ -58,15 +111,46 @@ public partial class HexMapPanel : VBoxContainer
         var world = ReadWorld();
         if (siteChoices.Selected < 0 || siteChoices.Selected >= siteIds.Count) return;
         var site = world.HexMap?.Sites.SingleOrDefault(s => s.Id == siteIds[siteChoices.Selected]);
-        if (site is not null && SceneSites.CanEnter(world, site)) EnterSite?.Invoke(site.Id);
+        if (site is not null && IsKnown(world, site.Anchor) && SceneSites.CanEnter(world, site)) EnterSite?.Invoke(site.Id);
     }
     public void ChooseSite(string id)
     {
         var world = ReadWorld(); var site = world.HexMap?.Sites.SingleOrDefault(s => s.Id == id);
-        if (site is null) return;
+        if (site is null || !IsKnown(world, site.Anchor)) return;
         Select(site.Anchor); int index = siteIds.IndexOf(id);
         if (index >= 0) { siteChoices.Select(index); Refresh(world); }
     }
+
+    public void EstablishSelectedSite()
+    {
+        var world = ReadWorld();
+        if (Selection is { } cell && IsKnown(world, cell) && MayEstablish(world, cell))
+            EstablishSiteRequested?.Invoke(cell);
+    }
+
+    public void CloseSelectedSite()
+    {
+        var world = ReadWorld();
+        if (siteChoices.Selected < 0 || siteChoices.Selected >= siteIds.Count) return;
+        var site = world.HexMap?.Sites.SingleOrDefault(s => s.Id == siteIds[siteChoices.Selected]);
+        if (site is not null && IsKnown(world, site.Anchor) && MayClose(world, site))
+            CloseSiteRequested?.Invoke(site.Id);
+    }
+
+    private static bool MayEstablish(WorldState world, HexCoord cell)
+    {
+        if (world.HexMap is not { } map) return false;
+        var actor = world.Characters.Single(c => c.Id == world.ControlledCharacterId);
+        return HexNavigation.Position(map, actor) == cell &&
+            world.Organizations.Any(o => o.Id == actor.OrganizationId && o.LeaderId == actor.Id) &&
+            map.Sites.Any(s => s.OrganizationId == actor.OrganizationId && s.OrganizationId is not null) &&
+            !map.Sites.Any(s => s.Anchor == cell && s.OrganizationId is not null) &&
+            map.Tiles.Any(t => t.Coord == cell && t.LocalOrganizationId == actor.OrganizationId && HexNavigation.Passable(t));
+    }
+
+    private static bool MayClose(WorldState world, SceneSite site) =>
+        world.Organizations.Any(o => o.Id == site.OrganizationId && o.LeaderId == world.ControlledCharacterId) &&
+        world.HexMap?.NodeHistory?.Any(node => node.SourceId == site.Id && node.ClosedAt is null) == true;
     private ActionIntent Intent(ActionKind kind, string target, long quantity = 1, string? definition = null)
     {
         var w = ReadWorld(); var actor = w.Characters.Single(c => c.Id == w.ControlledCharacterId);
@@ -74,28 +158,50 @@ public partial class HexMapPanel : VBoxContainer
             DecisionSource.Player, kind, MissionId: definition, OrganizationId: kind == ActionKind.Travel ? null : actor.OrganizationId);
     }
     private string Target(WorldState w) => w.HexMap!.Regional is not null?Selection!.Value.ToString():w.HexMap.Tiles.Single(t => t.Coord == Selection).PlaceId ?? Selection!.Value.ToString();
-    public void Travel() { if (Selection is not null && ReadWorld().HexMap is not null) Requested?.Invoke(Intent(ActionKind.Travel, Target(ReadWorld()))); }
+    private IReadOnlySet<HexCoord>? KnownCells(WorldState world) => ReadKnownCells?.Invoke(world) ??
+        (knowledgeBox.ButtonPressed ? HexTravelKnowledge.Observe(world, world.ControlledCharacterId) : null);
+    private bool IsKnown(WorldState world, HexCoord cell) => KnownCells(world)?.Contains(cell) ?? true;
+    private static bool IsKnownRoute(WorldState world, HexCoord destination, IReadOnlySet<HexCoord> known)
+    {
+        var map = world.HexMap!;
+        var actor = world.Characters.Single(c => c.Id == world.ControlledCharacterId);
+        return known.Contains(destination) &&
+            HexNavigation.Path(map, HexNavigation.Position(map, actor), destination) is { } route &&
+            route.All(known.Contains);
+    }
+    public void Travel()
+    {
+        var world = ReadWorld();
+        if (Selection is { } cell && world.HexMap is not null &&
+            (KnownCells(world) is not { } known || IsKnownRoute(world, cell, known)))
+            Requested?.Invoke(Intent(ActionKind.Travel, Target(world)));
+    }
     public void Build()
     {
-        var w = ReadWorld(); if (Selection is null || w.HexMap is null || definitions.Selected < 0) return;
+        var w = ReadWorld(); if (Selection is not { } cell || w.HexMap is null || definitions.Selected < 0 || !IsKnown(w, cell)) return;
         var d = w.HexMap.BuildingDefinitions.Single(d => d.Id == definitionIds[definitions.Selected]);
         Requested?.Invoke(Intent(ActionKind.ConstructBuilding, Selection.Value.ToString(), d.Cost, d.Id));
     }
     public void Cancel()
     {
-        var w = ReadWorld(); var b = w.HexMap?.Buildings.FirstOrDefault(b => b.Coord == Selection && b.Status is BuildingStatus.Constructing or BuildingStatus.Suspended);
+        var w = ReadWorld();
+        if (Selection is not { } cell || !IsKnown(w, cell)) return;
+        var b = w.HexMap?.Buildings.FirstOrDefault(b => b.Coord == Selection && b.Status is BuildingStatus.Constructing or BuildingStatus.Suspended);
         if (b is not null) Requested?.Invoke(Intent(ActionKind.CancelBuilding, b.Id));
     }
     public void Refresh(WorldState w)
     {
         var map = w.HexMap;
-        var areaList=map?.Regional?.Regions??[];
+        canvas.KnownCells = KnownCells(w);
+        var areaList = (map?.Regional?.Regions ?? []).Where(r => canvas.KnownCells?.Contains(r.Town) ?? true).ToList();
         if(!regionIds.SequenceEqual(areaList.Select(r=>r.Id))){regions.Clear();regionIds=areaList.Select(r=>r.Id).ToList();foreach(var area in areaList)regions.AddItem(area.Name);}
         regions.Visible=areaList.Count>0;
         if (map is null)
         {
+            RefreshTransfer(w, null);
             details.Text = "請按上方「六角世界／領地測試」建立新世界（請先保存目前進度）。";
             travel.Disabled = enter.Disabled = build.Disabled = cancel.Disabled = siteEnter.Disabled = true;
+            siteEstablish.Disabled = siteClose.Disabled = true;
             siteChoices.Clear(); siteIds.Clear(); reason.Text = ""; canvas.Refresh(w, null); return;
         }
         var labels = map.BuildingDefinitions.Select(d => $"{d.Name} {d.Cost}錢財／{GameTimeDisplay.Duration(w,d.Ticks)}").ToArray();
@@ -107,13 +213,27 @@ public partial class HexMapPanel : VBoxContainer
         }
         if (Selection is null || !map.Tiles.Any(t => t.Coord == Selection)) Selection = HexNavigation.Position(map, w.Characters.Single(c => c.Id == w.ControlledCharacterId));
         var tile = map.Tiles.Single(t => t.Coord == Selection);
+        if (canvas.KnownCells?.Contains(tile.Coord) == false)
+        {
+            RefreshTransfer(w, null);
+            siteChoices.Clear(); siteIds.Clear();
+            travel.Disabled = enter.Disabled = build.Disabled = cancel.Disabled = siteEnter.Disabled = true;
+            siteEstablish.Disabled = siteClose.Disabled = true;
+            details.Text = $"選取 {tile.Coord}｜未知";
+            reason.Text = "";
+            canvas.Refresh(w, Selection);
+            return;
+        }
         var sites = SceneSites.At(w, tile.Coord).ToArray();
+        RefreshTransfer(w, tile);
         if (!siteIds.SequenceEqual(sites.Select(s => s.Id)))
         {
             siteChoices.Clear(); siteIds = sites.Select(s => s.Id).ToList();
             foreach (var site in sites) siteChoices.AddItem(site.Name);
         }
         siteEnter.Disabled = siteChoices.Selected < 0 || !SceneSites.CanEnter(w, sites[siteChoices.Selected]);
+        siteEstablish.Disabled = !MayEstablish(w, tile.Coord);
+        siteClose.Disabled = siteChoices.Selected < 0 || !MayClose(w, sites[siteChoices.Selected]);
         string TerrainName(HexTerrain terrain) => terrain switch { HexTerrain.Lake => "湖泊", HexTerrain.Desert => "沙漠", _ => "平原" };
         string StatusName(BuildingStatus status) => status switch { BuildingStatus.Constructing => "施工中", BuildingStatus.Complete => "已完工", BuildingStatus.Suspended => "停工", _ => "已取消" };
         string Org(string? id) => id is null ? "無" : w.Organizations.Single(o => o.Id == id).Name;
@@ -124,8 +244,15 @@ public partial class HexMapPanel : VBoxContainer
             $"組織領地：{Org(tile.LocalOrganizationId)}｜玩家位置 {HexNavigation.Position(map, actor)}" +
             (trip is null ? "" : $"｜旅行剩餘 {trip.Remaining.Count} 格") + "\n建築：" +
             string.Join("、", buildings.Select(b => map.BuildingDefinitions.Single(d => d.Id == b.DefinitionId).Name + " " + StatusName(b.Status)));
-        if(map.Regional is {} topology)details.Text=$"地區 {RegionGeometry.At(map,tile.Coord)?.Name}｜玩家 {actor.RegionId}｜Seed {topology.Seed}｜連線 {topology.Routes.Count}\n"+details.Text;
-        string? travelError = ActionValidator.Validate(w, Intent(ActionKind.Travel, Target(w)));
+        if (map.Regional is { } topology)
+        {
+            int routes = topology.Routes.Count(r => canvas.KnownCells is not { } known || known.Contains(r.From) && known.Contains(r.To));
+            string seed = canvas.KnownCells is null ? $"｜Seed {topology.Seed}" : "";
+            details.Text = $"地區 {RegionGeometry.At(map, tile.Coord)?.Name}｜玩家 {actor.RegionId}{seed}｜連線 {routes}\n" + details.Text;
+        }
+        string? travelError = canvas.KnownCells is { } travelKnowledge && !IsKnownRoute(w, tile.Coord, travelKnowledge)
+            ? "尚無已知路線"
+            : ActionValidator.Validate(w, Intent(ActionKind.Travel, Target(w)));
         travel.Disabled = travelError is not null;
         enter.Disabled = actor.DemoLocationId != "sect" || trip is not null || tile.PlaceId != "sect";
         string? buildError = "無建築設定";

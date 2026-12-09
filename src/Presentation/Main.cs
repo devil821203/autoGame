@@ -55,8 +55,8 @@ public partial class Main : Control
         var panel = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         scroll.AddChild(panel);
         panel.AddChild(new Label { Text = "自主修仙世界｜模擬與開發者觀察" });
-        characterJournal = new CharacterJournalWindow(); AddChild(characterJournal);
-        characterAttributes = new CharacterAttributesWindow(); AddChild(characterAttributes);
+        characterJournal = new CharacterJournalWindow { Visible = false }; AddChild(characterJournal);
+        characterAttributes = new CharacterAttributesWindow { Visible = false }; AddChild(characterAttributes);
         settlementWindow=new SettlementManagementWindow(){ReadWorld=()=>engine.Snapshot(),Visible=false};AddChild(settlementWindow);
         settlementWindow.Requested+=intent=>{SubmitTracked(intent);if (!engine.ActionDrivenTimeEnabled) notice.Text="聚落指令已排隊，推進Tick查看結果。";};
         settlementWindow.TickRequested+=()=>StepTicks(1);
@@ -72,7 +72,7 @@ public partial class Main : Control
         buttons.AddChild(newSave); newSave.Pressed += () => StartNewSave();
         AddButton(buttons, "讀取本次存檔", Load);
         AddButton(buttons, "選取存檔…", () => { savePicker.CurrentDir = ProjectSettings.GlobalizePath("user://saves"); savePicker.PopupCentered(new Vector2I(800, 500)); });
-        savePicker = new FileDialog { FileMode = FileDialog.FileModeEnum.OpenFile, Access = FileDialog.AccessEnum.Filesystem, Filters = new[] { "*.json ; JSON世界存檔", "*.sqlite ; SQLite世界存檔", "*.db ; SQLite世界存檔" }, Title = "選取世界存檔" };
+        savePicker = new FileDialog { Visible = false, FileMode = FileDialog.FileModeEnum.OpenFile, Access = FileDialog.AccessEnum.Filesystem, Filters = new[] { "*.json ; JSON世界存檔", "*.sqlite ; SQLite世界存檔", "*.db ; SQLite世界存檔" }, Title = "選取世界存檔" };
         AddChild(savePicker);
         savePicker.FileSelected += path => { LoadFromPath(path); Render(); };
         waitTenButton = AddButton(buttons, "等待／前進十步", () => StepTicks(10));
@@ -125,7 +125,14 @@ public partial class Main : Control
         hexMap.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "六角地圖指令已排隊，請推進 Tick 查看結果。"; };
         hexMap.EnterSect += () => tabs.CurrentTab = tabs.GetTabIdxFromControl(sectScene);
         siteScene = new SiteScenePanel { Name = "獨立場景", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(siteScene);
+        siteScene.ConstructionRequested += intent => SubmitTracked(intent);
+        siteScene.ConstructionRegistered += layout => engine.SaveLocalConstruction(layout);
+        siteScene.ConstructionOfferRequested += (site, offer) => engine.PublishConstructionOffer(site, engine.Snapshot().ControlledCharacterId, offer);
         hexMap.EnterSite += id => { if (siteScene.Enter(id)) tabs.CurrentTab = tabs.GetTabIdxFromControl(siteScene); };
+        hexMap.EstablishSiteRequested += EstablishSelectedHexSite;
+        hexMap.CloseSiteRequested += CloseSelectedHexSite;
+        hexMap.TransferOffered += (cell, recipient) => { notice.Text = engine.OfferHexTransfer(cell, recipient) ?? "已提出移交，等待對方確認。"; Render(); };
+        hexMap.TransferResponded += (cell, accepted) => { notice.Text = engine.RespondToHexTransfer(cell, accepted) ?? (accepted ? "領地已移交。" : "領地移交已拒絕。"); Render(); };
         siteScene.BackToMap += () => tabs.CurrentTab = tabs.GetTabIdxFromControl(hexMap);
         siteScene.OpenService += id => tabs.CurrentTab = tabs.GetTabIdxFromControl(id switch
         { "missions" => missionPanel, "exchange" => sectFacilities, _ => gameplay });
@@ -188,6 +195,7 @@ public partial class Main : Control
         if (OS.GetCmdlineUserArgs().Contains("--action-lifecycle-smoke")) ActionLifecycleSmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--event-decisions-smoke")) EventDecisionSmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--sqlite-smoke")) SqliteSmokeTest();
+        if (OS.GetCmdlineUserArgs().Contains("--market-orders-smoke")) MarketOrderSmokeTest();
         if(OS.GetCmdlineUserArgs().Contains("--regional-world-smoke"))RegionalWorldSmokeTest();
         if(OS.GetCmdlineUserArgs().Contains("--player-control-smoke"))PlayerControlSmokeTest();
         if(OS.GetCmdlineUserArgs().Contains("--equipment-repair-smoke"))RepairSmokeTest();
@@ -213,6 +221,14 @@ public partial class Main : Control
         if (OS.GetCmdlineUserArgs().Contains("--sect-scene-smoke")) SectSceneSmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--hex-world-smoke")) HexWorldSmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--site-scenes-smoke")) SiteScenesSmokeTest();
+        if (OS.GetCmdlineUserArgs().Contains("--w9-visible-smoke")) CompareVisibleConstruction();
+        if (OS.GetCmdlineUserArgs().Contains("--w9-governance-smoke")) CheckSiteGovernanceUi();
+        if (OS.GetCmdlineUserArgs().Contains("--w9-transfer-smoke")) CheckTransferUi();
+        if (OS.GetCmdlineUserArgs().Contains("--w9-layout-smoke")) CheckW9Layout();
+        if (OS.GetCmdlineUserArgs().Contains("--w9-running-fps")) MeasureRunningConstruction();
+        if (OS.GetCmdlineUserArgs().Contains("--w8-construction-demo") ||
+            OS.GetCmdlineUserArgs().Contains("--w8-construction-smoke"))
+            OpenConstructionScenario(OS.GetCmdlineUserArgs().Contains("--w8-construction-smoke"));
         if (OS.GetCmdlineUserArgs().Contains("--phase1-smoke")) SmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--phase2-smoke")) MissionSmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--growth-smoke")) AdvancementSmokeTest();
@@ -1027,9 +1043,10 @@ public partial class Main : Control
         finally { if (invalid is not null && System.IO.File.Exists(invalid)) System.IO.File.Delete(invalid); }
     }
 
-    private void ObserveCharacter()
+    private void ObserveCharacter() => ObserveCharacter(engine.Snapshot());
+
+    private void ObserveCharacter(WorldState world)
     {
-        var world = engine.Snapshot();
         characterJournal.Observe(world, engine);
         characterAttributes.Refresh(world, engine);
     }
@@ -1043,13 +1060,21 @@ public partial class Main : Control
     }
     private void Render()
     {
-        ObserveCharacter();
+        ulong start = renderSamples is null ? 0 : Time.GetTicksUsec();
+        RefreshWorldPanels();
+        if (renderSamples is { } samples) samples.Add((Time.GetTicksUsec() - start) / 1000d);
+    }
+
+    private void RefreshWorldPanels()
+    {
+        var snapshot = RenderSnapshot();
+        ObserveCharacter(snapshot);
         demoMap.QueueRedraw();
-        journal.Refresh();
-        var snapshot = engine.Snapshot();
+        journal.Refresh(snapshot);
         if(engine.RequiresControlSelection)paused=true;
         RefreshPlayerControlControls(snapshot);
         RefreshRepair(snapshot);
+        if (marketOrderWindow?.Visible == true) RefreshMarketOrderWindow(snapshot);
         autonomousPlayerToggle?.SetPressedNoSignal(snapshot.PlayerAutoSchedule);
         waitOneButton.Text = "等待" + GameTimeDisplay.Duration(snapshot, 1);
         waitTenButton.Text = "等待" + GameTimeDisplay.Duration(snapshot, 10);
@@ -1088,7 +1113,7 @@ public partial class Main : Control
         if (snapshot.MedicineOnly) status.Text = "藥物測試：煉丹及原耗丹行動已暫停，丹藥已移除。\n" + status.Text;
         if (snapshot.Time?.DiscreteEvents is { } eventClock) status.Text = $"R1事件時間 {eventClock.WorldTime}秒｜相容步進 {snapshot.Clock.Tick}｜停止原因 {engine.LastAdvance?.Reason.ToString() ?? "等待指令"}\n" + status.Text;
         if (snapshot.Time?.ActionRuntime is { } runtime) status.Text = $"R2行動 {runtime.Actions.Count}｜進行中 {runtime.Actions.Values.Count(a=>a.Phase==ActionPhase.Running)}｜有效資產預留 {runtime.Reservations.Values.Count(r=>r.Remaining>0)}\n"+status.Text;
-        if (snapshot.Time?.EventDecisions is { } decisions) status.Text = $"R3待決策 {decisions.Ready.Count}｜評估 {decisions.Evaluations}｜Planner {decisions.PlannerCalls}\n"+status.Text;
+        RenderEventDecisionStatus(snapshot);
         if(snapshot.Time?.PlayerControl is not null)status.Text=(engine.RequiresControlSelection?"R6b等待有效控制角色":"R6b目前控制 "+snapshot.Characters.Single(a=>a.Id==snapshot.ControlledCharacterId).Name)+"\n"+status.Text;
         var actor = snapshot.Characters[Math.Clamp(actors.Selected, 0, snapshot.Characters.Count - 1)];
         if (snapshot.Time is { } time)
@@ -1114,7 +1139,7 @@ public partial class Main : Control
             $"服務：{string.Join("、", CharacterDevelopment.Services(actor))}｜治療 {needs.Healing:F2}｜安全 {needs.Safety:F2}｜聲望 {actor.Reputation}\n" +
             $"計畫：{(plan is null ? "重新評估／無計畫" : plan.Goal + " → " + string.Join(" → ", plan.Steps))}";
         var decision = snapshot.Events.LastOrDefault(e => e.Kind == "Decision" && (e.ActionId.StartsWith("ai:" + actor.Id + ":", StringComparison.Ordinal) || e.ActionId.StartsWith("player-auto:" + actor.Id + ":", StringComparison.Ordinal)));
-        log.Text = "角色決策\n" + (decision?.Detail ?? "尚無決策") + "\n\n事件\n" + string.Join("\n", snapshot.Events.TakeLast(8).Select(e => $"[{e.Tick}] {e.ActionId}: {e.Kind} {e.Detail}")) +
+        log.Text = "角色決策\n" + (EventDecisionDetails(snapshot, actor.Id) ?? decision?.Detail ?? "尚無決策") + "\n\n事件\n" + string.Join("\n", snapshot.Events.TakeLast(8).Select(e => $"[{e.Tick}] {e.ActionId}: {e.Kind} {e.Detail}")) +
             "\n\n帳本（含初始來源與保留帳戶）\n" + string.Join("\n", snapshot.Ledger.TakeLast(12).Select(e => $"[{e.Tick}] {e.From} → {e.To}: {e.Quantity} {e.ResourceId} ({e.Reason})"));
     }
 }

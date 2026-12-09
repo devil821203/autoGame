@@ -6,6 +6,63 @@ using Cultivation.Headless;
 
 try
 {
+    if (args.Length == 3 && args[0] == "--w9-render-fixture")
+    {
+        var configuration = GameConfiguration.Find();
+        var rules = configuration.Read<DiscreteBenchmarkRules>("testing/r7-benchmark.json");
+        int count = int.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture);
+        var renderCounts = configuration.Read<Dictionary<string, int[]>>("testing/w9-acceptance.json")["RenderNpcCounts"];
+        if (!renderCounts.Contains(count) || File.Exists(args[2]))
+            throw new ArgumentException("Choose a configured NPC tier and a new fixture path.");
+        var world = DiscretePerformanceBenchmark.Create(count, rules, configuration);
+        var map = world.HexMap!;
+        var crossing = map.Regional!.Routes.First(route => route.Open);
+        map.Ecology = new HexEcology([new("west", "wolf", crossing.From, 4, 8),
+            new("east", "wolf", crossing.To, 1, 8)], []).Snapshot();
+        var fixtureEngine = new SimulationEngine(world);
+        fixtureEngine.ScheduleEcologyMigration("w9-render", DiscreteTime.SecondsPerStep(world), "west", "east", 2);
+        new SqliteWorldStore().Save(args[2], fixtureEngine.Snapshot());
+        return 0;
+    }
+    if (args.Length == 1 && args[0] == "--w9-new-world-audit")
+    {
+        foreach (var (entry, world) in new[]
+        {
+            ("default", TestScenarioCatalog.CreateDefault()),
+            ("regional", RegionalWorldScenario.Create()),
+            ("life-event", LifeEventScenario.Create())
+        })
+        {
+            WorldIntegrity.Validate(world);
+            Console.WriteLine("W9_NEW_WORLD " + System.Text.Json.JsonSerializer.Serialize(new
+            {
+                Entry = entry, Seed = world.HexMap?.Regional?.Seed,
+                Monsters = world.Characters.Count(actor => actor.MonsterKind != MonsterKind.None),
+                Bindings = world.HexMap?.EcologyCombatants?.Count ?? 0
+            }));
+        }
+        return 0;
+    }
+    if (args.Length is >= 2 and <= 4 && args[0] == "--r7-benchmark")
+    {
+        DiscretePerformanceBenchmark.Run(args[1], args.Length >= 3 ? int.Parse(args[2]) : null,
+            args.Length == 4 ? double.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture) : null);
+        return 0;
+    }
+    if (args.Length is 2 or 3 && args[0] == "--r7-soak")
+    {
+        DiscretePerformanceBenchmark.Run(args[1], wallSeconds: args.Length == 3
+            ? double.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture)
+            : null, soakOnly: true);
+        return 0;
+    }
+    if (args.Length is 3 or 4 && args[0] == "--r7-resume")
+    {
+        DiscretePerformanceBenchmark.Run(args[1], wallSeconds: args.Length == 4
+            ? double.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture)
+            : null, checkpoint: args[2]);
+        return 0;
+    }
     if (args.Length == 3 && args[0] == "--settlement-organization-report")
     { SettlementGrowthReport.Run(int.Parse(args[1]), args[2], residentOrganization:true); return 0; }
     if (args.Length == 3 && args[0] == "--settlement-growth-report")

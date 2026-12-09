@@ -178,6 +178,7 @@ public sealed partial class SimulationEngine
     }
     private static void StartTimedBattle(WorldState w, string id, string initiator, string defender, bool chargeInitiator)
     {
+        EcologyCombat.Start(w, id, defender);
         var previousBoard = w.BoardBattle;
         MortalTrainingActions.Interrupt(w, initiator); MortalTrainingActions.Interrupt(w, defender);
           EquipmentRepairActions.InterruptActor(w,initiator); EquipmentRepairActions.InterruptActor(w,defender);
@@ -220,6 +221,7 @@ public sealed partial class SimulationEngine
         w.Time.BattleTime.Add(new(b.Id, player ? w.Time.Rules.BattleActionPoints : 0));
         string initiator = b.Fighters.First(f => f.Side == BattleSide.Left).ActorId;
         string defender = b.Fighters.First(f => f.Side == BattleSide.Right).ActorId;
+        EcologyCombat.Finish(w, b.Id, defender, w.Characters.Single(c => c.Id == defender).Health <= 0);
         var allies = b.Fighters.Where(f => f.Side == BattleSide.Left && f.ActorId != initiator).Select(f => f.ActorId).ToList();
         string? winner = b.Winner is null ? null : b.Winner == BattleSide.Left ? initiator : defender;
         var history = new CombatEncounter(b.Id, initiator, defender, w.Clock.Tick, w.Clock.Tick, b.Round,

@@ -51,6 +51,12 @@ public static class WorldIntegrity
         if (world.Dungeon is { } dungeon && (!world.DemoMapEnabled || world.CombatRules is null || new[] { dungeon.EncounterChance, dungeon.WolfChance, dungeon.BanditStoneChance, dungeon.BanditPillChance, dungeon.HerbSuccessChance }.Any(p => !double.IsFinite(p) || p < 0 || p > 1))) throw new InvalidDataException("Invalid dungeon rules");
         if (world.SectPayroll is { } payroll && (payroll.IntervalTicks <= 0 || payroll.StonesPerMember <= 0 || !world.Organizations.Any(o => o.Id == payroll.OrganizationId))) throw new InvalidDataException("Invalid sect payroll rules");
         if (world.HerbRegeneration is { } regeneration && (regeneration.IntervalTicks <= 0 || regeneration.Amount <= 0 || regeneration.Capacity <= 0 || !world.Organizations.Any(o => o.Id == "grove"))) throw new InvalidDataException("Invalid regeneration rules");
+        if (world.HexMap is { HerbEnvironmentCell: { } herbCell } herbMap &&
+            (world.HerbRegeneration is null || HexNavigation.Resolve(herbMap, "grove") is not { } grove ||
+             herbCell != grove && !herbCell.IsAdjacentTo(grove) ||
+             !herbMap.Tiles.Any(tile => tile.Coord == herbCell) ||
+             RegionGeometry.At(herbMap, herbCell)?.Id != RegionGeometry.At(herbMap, grove)?.Id))
+            throw new InvalidDataException("Herb environment must reference a local cultivation plot.");
         if (world.SchemaVersion != WorldState.CurrentSchemaVersion || world.Clock.Tick < 0 || world.Clock.SimulatedSecondsPerTick <= 0 || world.RandomState == 0)
             throw new InvalidDataException("Unsupported schema or invalid clock/random state.");
         var owners = world.Characters.Select(c => c.Id).Concat(world.Organizations.Select(o => o.Id)).ToArray();
@@ -216,7 +222,8 @@ public static class WorldIntegrity
                 continue;
             }
             if ((task.DueAtSeconds is {} deadline?deadline<world.Time!.DiscreteEvents!.WorldTime:task.DueTick<=world.Clock.Tick) || !world.ProcessedIntentIds.Contains(task.Intent.Id) ||
-                task.Intent.Kind != ActionKind.ConstructBuilding && !owners.Contains(task.Intent.TargetId) || task.Intent.Quantity <= 0 ||
+                task.Intent.Kind != ActionKind.ConstructBuilding && !owners.Contains(task.Intent.TargetId) &&
+                HexBuildingActions.CompletedMine(world, task.Intent) is null || task.Intent.Quantity <= 0 ||
                 Inventory.Balance(world, ActionExecutor.Escrow(task.Intent.Id), task.Intent.ResourceId) != task.Intent.Quantity)
                 throw new InvalidDataException("Invalid scheduled reservation.");
         }

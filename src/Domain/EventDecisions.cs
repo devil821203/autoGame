@@ -3,10 +3,17 @@ namespace Cultivation.Domain;
 public enum DecisionTrigger { Startup, ActionCompleted, Interrupted, RestCompleted, KnownNotification, IdleRetry, StateChanged, PlayerAutonomy }
 public sealed record DecisionRequest(string ActorId,long Sequence,long RequestedAt,HashSet<DecisionTrigger> Reasons);
 public sealed record DecisionCandidate(ActionKind Kind,string TargetId,double Score,string Reason,string? Rejected);
+public enum DecisionKnowledgeKind { Mission, Admission, Sight, Invitation, Gathering }
+public sealed record DecisionKnowledge(DecisionKnowledgeKind Kind, string SubjectId, string Source,
+    long ObservedAt, long ExpiresAt, decimal Confidence)
+{
+    public string? Detail { get; init; }
+}
 public sealed record DecisionTrace(string ActorId,long AtSeconds,DecisionTrigger[] Reasons,bool Evaluated,string? SelectedAction,
     DecisionCandidate[] Candidates,string Detail)
 {
     public KnownMarketFact[] Knowledge { get; init; } = [];
+    public DecisionKnowledge[] LocalKnowledge { get; init; } = [];
 }
 public sealed record KnownMarketFact(string ActorId,string RegionId,string LocationId,MarketQuote Quote,long ObservedAt,long ExpiresAt,decimal Confidence,string Source);
 public sealed class EventDecisionState

@@ -1,6 +1,6 @@
 namespace Cultivation.Domain;
 
-public enum SimulationEventKind { CompatibilityStep, MortalTraining, Signal, DecisionRetry, MarketCommand, MarketOrderExpiry, EquipmentRepair, LifeWork, ScheduledWork, DeferredWork, RestRecovery, MedicinePulse, ResourceRegeneration, SectPayroll, MissionExpiry, SocialExpiry, CalendarDay, SettlementSettlement, ProcurementPurchase, ProcurementReview, SectPublication, MemberReview, HuntPublication, PartyExpiry, DecisionDrain, BattleCatchup, BattleRelease }
+public enum SimulationEventKind { CompatibilityStep, MortalTraining, Signal, DecisionRetry, MarketCommand, MarketOrderExpiry, EquipmentRepair, LifeWork, ScheduledWork, DeferredWork, RestRecovery, MedicinePulse, ResourceRegeneration, SectPayroll, MissionExpiry, SocialExpiry, CalendarDay, SettlementSettlement, ProcurementPurchase, ProcurementReview, SectPublication, MemberReview, HuntPublication, PartyExpiry, DecisionDrain, BattleCatchup, BattleRelease, EcologyMigration }
 public enum AdvanceStopReason { TargetReached, ImportantEvent, EventBudget, SameTimeBudget, PlayerBattle, ControlRequired }
 public sealed record EventQueueRules(string TimeUnit, int MaximumEventsPerAdvance, int MaximumEventsAtSameTime);
 public sealed record SimulationEvent(long EventId, long DueAt, long SequenceId, SimulationEventKind Kind,

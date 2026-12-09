@@ -7,6 +7,42 @@ internal static class HexIntegrity
     internal static void Validate(WorldState w)
     {
         var map = w.HexMap!;
+        if (map.Ecology is { } ecology)
+        {
+            _ = new HexEcology(ecology);
+            if (ecology.Populations.Any(p => !map.Tiles.Any(tile => tile.Coord == p.Cell)) ||
+                ecology.Individuals.Any(m => !map.Tiles.Any(tile => tile.Coord == m.Cell)))
+                throw new InvalidDataException("Ecology references a missing cell.");
+        }
+        if (map.EcologyCombatants is { } combatants && (map.Ecology is null ||
+            combatants.Any(pair => !w.Characters.Any(c => c.Id == pair.Key && c.Hostile) ||
+                !map.Ecology.Populations.Any(population => population.Id == pair.Value))))
+            throw new InvalidDataException("Invalid ecology combatant binding.");
+        if (map.NodeHistory is { } history)
+        {
+            _ = new HexWorldNodes(history);
+            if (history.Any(node => node.CreatedAt > w.Clock.Tick || node.ClosedAt > w.Clock.Tick ||
+                !map.Tiles.Any(t => t.Coord == node.Anchor) ||
+                node.Kind == HexWorldNodeKind.OrganizationSite && node.ClosedAt is null &&
+                !map.Sites.Any(site => site.Id == node.SourceId && site.Anchor == node.Anchor && site.OrganizationId == node.OwnerId)))
+                throw new InvalidDataException("Node history references missing world data.");
+        }
+        if (map.LocalSites is { } localSites)
+        {
+            if (localSites.Select(site => site.SiteId).Distinct(StringComparer.Ordinal).Count() != localSites.Count ||
+                localSites.Any(local => !map.Sites.Any(site => site.Id == local.SiteId)))
+                throw new InvalidDataException("Invalid local construction sites.");
+            foreach (var site in localSites) _ = new LocalConstruction(w, site);
+        }
+        if (map.ConstructionOffers is { } offers &&
+            (offers.Select(o => o.Offer.Blueprint.Id).Distinct(StringComparer.Ordinal).Count() != offers.Count ||
+             offers.Any(o => string.IsNullOrWhiteSpace(o.Offer.Blueprint.Id) || !double.IsFinite(o.Offer.ExpectedBenefit) ||
+                map.LocalSites?.Any(s => s.SiteId == o.SiteId) != true ||
+                !map.BuildingDefinitions.Any(d => d.Id == o.Offer.Blueprint.DefinitionId) ||
+                !map.Tiles.Any(t => t.Coord == o.Offer.Blueprint.Worksite) ||
+                map.Buildings.Any(b => b.IntentId == o.Offer.Blueprint.Id))))
+            throw new InvalidDataException("Invalid construction offers.");
+        SimulationEngine.ValidateEcologyEvents(w);
         if (!w.DemoMapEnabled || map.Version != 1 || w.Organizations.Any(o => !Enum.IsDefined(o.Kind)) || map.Tiles.Count is < 1 or > 16384 ||
             map.Movement.PlainsTicks is < 1 or > 1000 || map.Movement.ForestTicks is < 1 or > 1000 || map.Movement.DesertTicks is < 1 or > 1000 ||
             map.Tiles.Select(t => t.Coord).Distinct().Count() != map.Tiles.Count ||
@@ -37,7 +73,7 @@ internal static class HexIntegrity
             var at = HexNavigation.Position(map, actor);
             foreach (var next in trip.Remaining)
             {
-                if (!at.Neighbors().Contains(next) || !map.Tiles.Any(t => t.Coord == next && HexNavigation.Passable(t))) throw new InvalidDataException("Invalid hex route");
+                if (!at.IsAdjacentTo(next) || !map.Tiles.Any(t => t.Coord == next && HexNavigation.Passable(t))) throw new InvalidDataException("Invalid hex route");
                 at = next;
             }
         }

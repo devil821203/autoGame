@@ -19,16 +19,27 @@ public static class ContentProfile
     }
     internal static ContentManifest Capture(GameConfiguration config)
     {
-        var identity=config.Read<ContentIdentity>("content/manifest.json");
-        if(identity.SchemaVersion!=SchemaVersion||!Supported(identity.ContentVersion))throw new InvalidDataException("config/content/manifest.json: unsupported SchemaVersion/ContentVersion");
+        const string manifestPath = "content/manifest.json";
+        ContentIdentity? identity = null;
         var hashes=new SortedDictionary<string,string>(StringComparer.Ordinal);
         foreach(var path in Directory.EnumerateFiles(config.DirectoryPath,"*.json",SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
-            byte[] bytes=File.ReadAllBytes(path);
-            try{using var reader=new StreamReader(new MemoryStream(bytes),Encoding.UTF8,detectEncodingFromByteOrderMarks:true);using var json=JsonDocument.Parse(reader.ReadToEnd());}
-            catch(JsonException error){throw new InvalidDataException($"Invalid config JSON: {Path.GetRelativePath(config.DirectoryPath,path)}",error);}
-            hashes.Add(Path.GetRelativePath(config.DirectoryPath,path).Replace('\\','/'),Convert.ToHexString(SHA256.HashData(bytes)));
+            string relativePath = Path.GetRelativePath(config.DirectoryPath, path).Replace('\\', '/');
+            byte[] bytes = File.ReadAllBytes(path);
+            try
+            {
+                using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                string text = reader.ReadToEnd();
+                if (relativePath == manifestPath)
+                    identity = GameConfiguration.Deserialize<ContentIdentity>(text);
+                else
+                    using (JsonDocument.Parse(text)) { }
+            }
+            catch(JsonException error){throw new InvalidDataException($"Invalid config JSON: {relativePath}",error);}
+            hashes.Add(relativePath,Convert.ToHexString(SHA256.HashData(bytes)));
         }
+        if (identity is null || identity.SchemaVersion != SchemaVersion || !Supported(identity.ContentVersion))
+            throw new InvalidDataException($"config/{manifestPath}: missing or unsupported SchemaVersion/ContentVersion");
         return new(identity.SchemaVersion,identity.ContentVersion,hashes);
     }
     public static string Fingerprint(ContentManifest content)=>Hash(JsonSerializer.Serialize(content with {FileHashes=new(content.FileHashes,StringComparer.Ordinal)}));

@@ -55,7 +55,12 @@ internal static class TimeActions
     {
         if (w.Time is null || IsBattleCommand(i.Kind) || w.Time.CompletingActionId == i.Id) return null;
         var b = Budget(w, i.ActorId);
-        if (b.BusyThroughTick > w.Clock.Tick || w.Time.Deferred.Any(d => d.Intent.ActorId == i.ActorId)) return "Actor busy in timed action";
+        bool cancellingOwnConstruction = i.Kind == ActionKind.CancelBuilding &&
+            w.HexMap?.Buildings.Any(building => building.Id == i.TargetId &&
+                w.Scheduled.Any(task => task.Intent.Id == building.IntentId &&
+                    task.Intent.ActorId == i.ActorId && task.Intent.Kind == ActionKind.ConstructBuilding)) == true;
+        if (b.BusyThroughTick > w.Clock.Tick && !cancellingOwnConstruction ||
+            w.Time.Deferred.Any(d => d.Intent.ActorId == i.ActorId)) return "Actor busy in timed action";
         int cost;
         try { cost = Cost(w, i); } catch (Exception e) when (e is InvalidOperationException or OverflowException or ArgumentException) { return "Invalid timed action cost or route"; }
         int remaining = b.Day == Day(w) ? b.Remaining : w.Time.Rules.DailyActionPoints;

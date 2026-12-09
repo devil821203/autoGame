@@ -27,6 +27,8 @@ public partial class Main
         AddButton(row, "R2行動／預留測試（重建）", CreateActionLifecycleWorld);
         AddButton(row, "R3事件決策測試（重建）", CreateEventDecisionWorld);
         AddButton(row, "R4內容／SQLite測試（重建）", CreateContentWorld);
+        AddButton(row, "R5訂單簿測試（重建）", CreateMarketOrderWorld);
+        AddButton(row, "區域訂單簿", OpenMarketOrderWindow);
         regionalSeed=new LineEdit {Text=GameConfiguration.Find().Read<Cultivation.Domain.RegionalGenerationRules>("world/regions-demo.json").Seed.ToString(System.Globalization.CultureInfo.InvariantCulture),PlaceholderText="R6a Seed"};row.AddChild(regionalSeed);
         AddButton(row,"R6a多地區測試（重建）",CreateRegionalWorld);
         AddButton(row,"R6b控制資格測試（重建）",CreatePlayerControlWorld);
@@ -59,6 +61,8 @@ public partial class Main
     private async void ScenarioCatalogSmokeTest()
     {
         try {
+            if (characterAttributes.Visible || characterJournal.Visible || settlementWindow.Visible || savePicker.Visible)
+                throw new InvalidOperationException("A menu opened before any user interaction.");
             foreach (var entry in TestScenarioCatalog.Read().Scenarios) {
                 RebuildCurrentScenario(entry.Id); var w = engine.Snapshot();
                 if (w.Clock.Tick != 0 || !paused || !notice.Text.StartsWith("已依目前config")) throw new Exception("Scenario rebuild failed: " + entry.Id);

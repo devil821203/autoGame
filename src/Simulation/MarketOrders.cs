@@ -114,10 +114,8 @@ public static class MarketOrders
         Notify(w,w.Time.MarketOrders!.Settings.Rules.Venues.Single(v=>v.Id==order.VenueId));
     }
     internal static void Move(WorldState w,string id,string from,string to,string resource,long amount,string reason)=>ActionExecutor.Transfer(w,new(id,from,to,resource,amount,0,DecisionSource.Npc),from,to,reason);
-    private static void Notify(WorldState w,MarketVenue venue)
-    {
-        foreach(var actor in w.Characters.Where(a=>a.RegionId==venue.RegionId&&a.DemoLocationId==venue.LocationId&&a.MonsterKind==MonsterKind.None))EventDecisions.Request(w,actor.Id,DecisionTrigger.KnownNotification);
-    }
+    private static void Notify(WorldState w,MarketVenue venue) =>
+        EventDecisions.MarketChanged(w, venue.RegionId, venue.LocationId);
     public static decimal Reference(WorldState w,string venue,string resource)
     {
         var m=w.Time!.MarketOrders!;var fills=m.Fills.Where(f=>f.VenueId==venue&&f.ResourceId==resource).TakeLast(m.Settings.Rules.ReferenceTradeWindow).ToArray();

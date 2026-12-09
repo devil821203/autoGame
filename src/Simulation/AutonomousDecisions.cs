@@ -18,7 +18,6 @@ internal static class AutonomousDecisions
         var spatial = new WorldSpatialIndex(w);
         var byId = spatial.ById;
         var stamps = w.AiUpdates.ToDictionary(s => s.ActorId, StringComparer.Ordinal);
-        var enemies = w.Characters.Where(c => c.Hostile && c.Health >= (w.CombatRules?.MinimumEngageHealth ?? 30)).ToArray();
         var relations = w.Relationships.ToLookup(r => r.FromId, StringComparer.Ordinal);
         var invitations = w.SocialOffers.Where(o => o.Status == SocialOfferStatus.Pending).ToLookup(o => o.ToId, StringComparer.Ordinal);
         var memberCounts = w.Characters.Where(c => c.OrganizationId is not null).ToLookup(c => c.OrganizationId!);
@@ -39,35 +38,37 @@ internal static class AutonomousDecisions
             if (w.MortalTrainingWork.Any(t => t.Intent.ActorId == actor.Id) || spatial.ScheduledActors.Contains(actor.Id) || w.Pending.Any(t => t.Intent.ActorId == actor.Id) ||
                 w.Time is not null && TimeActions.Budget(w, actor.Id).BusyThroughTick > w.Clock.Tick || requestedActors is null&&!AiLodScheduling.Due(w, actor, stamps, spatial.LatestNotifications)) continue;
             if (actor.Stamina is { Resting: true } || w.Time?.ApRestingActors.Contains(actor.Id) == true || w.LifeSystem?.Work.Any(t => t.Intent.ActorId == actor.Id || t.Service?.ClientId == actor.Id) == true) continue;
+            EventDecisions.RecordEvaluation(w, actor.Id);
             if (TimeActions.NeedsApRest(w, actor.Id) && TimeActions.Budget(w, actor.Id).Remaining == 0) {
                 var rest = new ActionIntent("ap-rest:" + actor.Id + ":" + w.Clock.Tick, actor.Id, actor.Id, "stamina", 1, 0, source, ActionKind.Rest, "AP不足，休息回復行動能力");
-                if (ActionValidator.Validate(w, rest) is null) { w.Pending.Add(new(w.NextSequence++, rest)); evaluated++; continue; }
+                if (QueuePriority(rest, "Recover action points")) { evaluated++; continue; }
             }
             bool canRequestHealing = PaidLifeServices.Evaluate(w, actor, source).Any(c => c.Intent.ResourceId is "medical" or "severe-injury" && ActionValidator.Validate(w, c.Intent) is null);
             if (w.StaminaRules is { } stamina && !actor.SeverelyInjured && (actor.Stamina!.Current < stamina.ActivityCost || stamina.HealthRecoveryPerTick > 0 && actor.Health is > 0 and < 100 && !canRequestHealing) && CombatActions.Active(w, actor.Id) is null)
             {
                 var rest = new ActionIntent("rest:" + actor.Id + ":" + w.Clock.Tick, actor.Id, actor.Id, "stamina", 1, 0, source, ActionKind.Rest, "體力不足或受傷，先休息回復" );
-                if (ActionValidator.Validate(w, rest) is null) w.Pending.Add(new(w.NextSequence++, rest));
+                QueuePriority(rest, "Recover stamina or health");
                 evaluated++; continue;
             }
             evaluated++;
             AiLodScheduling.Mark(w, actor);
             if(EquipmentRepairActions.Decide(w,actor,source) is {} repair){
-                if(ActionValidator.Validate(w,repair) is null)w.Pending.Add(new(w.NextSequence++,repair));
+                QueuePriority(repair, "Repair damaged equipment");
                 continue;
             }
-            var development = ExternalMarketDecisions.Choose(w, actor) ?? OrganizationLaborDecisions.Choose(w,actor) ?? OrganizationDevelopmentDecisions.Choose(w, actor);
+            var development = LocalConstruction.ChooseScheduledWork(w, actor) ?? ExternalMarketDecisions.Choose(w, actor) ??
+                OrganizationLaborDecisions.Choose(w,actor) ?? OrganizationDevelopmentDecisions.Choose(w, actor);
             if (development is not null)
             {
                 w.Plans.RemoveAll(p => p.ActorId == actor.Id);
-                w.Pending.Add(new(w.NextSequence++, development));
+                QueuePriority(development, development.DecisionDetail ?? "Manage the actor's organization");
                 continue;
             }
             if (actor.RegionId != "valley")
             {
                 var remote = AiLodScheduling.RemoteChoice(w, actor);
-                if (remote is not null && ActionValidator.Validate(w, remote.Intent with { Source = source }) is null)
-                    w.Pending.Add(new(w.NextSequence++, remote.Intent with { Source = source, DecisionDetail = remote.Reason }));
+                if (remote is not null)
+                    QueuePriority(remote.Intent with { Source = source, DecisionDetail = remote.Reason }, remote.Reason, remote.Score);
                 continue;
             }
             bool eventMode=w.Time?.EventDecisions is not null;
@@ -91,11 +92,12 @@ internal static class AutonomousDecisions
             }
             long Own(string item) => Inventory.Balance(w, actor.Id, item);
             var observation = new LocalObservation(actor, w.Clock.Tick, Own("spirit-stone"), Own("herb"), Own("pill"),
-                Inventory.Balance(w, "grove", "herb"), eventMode?Math.Max(knownHerb?.Quote.SellPrice??0,knownPill?.Quote.SellPrice??0):Inventory.Balance(w, "market", "spirit-stone"),
+                eventMode ? ActorKnowledge.Gatherable(w, actor) : Inventory.Balance(w, "grove", "herb"),
+                eventMode?Math.Max(knownHerb?.Quote.SellPrice??0,knownPill?.Quote.SellPrice??0):Inventory.Balance(w, "market", "spirit-stone"),
                 eventMode?herbQuote.Stock:Inventory.Balance(w, "market", "herb"), eventMode?pillQuote.Stock:Inventory.Balance(w, "market", "pill"), w.Rules with { HerbPrice = herbQuote.BuyPrice, PillPrice = pillQuote.BuyPrice }, "market:valley", w.Clock.Tick,
                 w.Memories.Count(m => m.ActorId == actor.Id && m.Kind == ActionKind.Brew && !m.Success),
                 w.Memories.Where(m => m.ActorId == actor.Id).ToArray(),
-                w.Missions.Where(m => m.RegionId == actor.RegionId && m.Status == MissionStatus.Active && m.DeadlineTick > w.Clock.Tick + 1 && (!m.MembersOnly || actor.OrganizationId == m.OrganizationId))
+                w.Missions.Where(m => ActorKnowledge.CanSeeMission(actor, m) && m.Status == MissionStatus.Active && m.DeadlineTick > w.Clock.Tick + 1)
                     .Select(m => new MissionObservation(m.Id, m.OrganizationId, m.ResourceId, m.Required - m.Delivered, m.UnitPrice, m.DeadlineTick, m.Participants.Contains(actor.Id), $"board:{m.OrganizationId}:{m.RegionId}", w.Clock.Tick, MissionRelationship(m))).ToArray(),
                 herbQuote.SellPrice, pillQuote.SellPrice, w.MarketListings.Count > 0,
                 w.Advancement, w.Advancement is null ? 0 : EquipmentDurabilityActions.LegacyStock(w,actor.Id,w.Advancement.WeaponId), w.CombatRules,
@@ -110,15 +112,15 @@ internal static class AutonomousDecisions
                 {
                     var other = byId[r.ToId];
                     return new KnownContact(other.Id, r.Cooperating, actor.MentorId == other.Id,
-                        r.Cooperating && other.AlchemyChance > 0 && Inventory.Balance(w, other.Id, "herb") < w.Rules.HerbsPerPill,
+                        !eventMode && r.Cooperating && other.AlchemyChance > 0 && Inventory.Balance(w, other.Id, "herb") < w.Rules.HerbsPerPill,
                         other.MethodId is not null && (actor.MethodId is null || actor.MethodExperience < other.MethodExperience),
                         r.Trust, r.Grudge, "contact:" + actor.Id, w.Clock.Tick,
-                        w.SocialRules is null ? null : SocialPricing.Lesson(w.SocialRules, relations[other.Id].FirstOrDefault(t => t.ToId == actor.Id)?.Trust ?? 0));
+                        eventMode || w.SocialRules is null ? null : SocialPricing.Lesson(w.SocialRules, relations[other.Id].FirstOrDefault(t => t.ToId == actor.Id)?.Trust ?? 0));
                 }).ToArray(),
                 admissionNotices.Where(n => n.organization.RegionId == actor.RegionId).Select(n =>
                 {
                     var relation = relations[actor.Id].FirstOrDefault(r => r.ToId == n.organization.LeaderId);
-                    var opportunity = membershipRewards[n.organization.Id].Where(m => m.RegionId == actor.RegionId)
+                    var opportunity = membershipRewards[n.organization.Id].Where(m => m.RegionId == actor.RegionId && (!eventMode || ActorKnowledge.CanSeeMission(actor, m)))
                         .OrderByDescending(m => m.UnitPrice).ThenByDescending(m => m.DeadlineTick).ThenBy(m => m.Id, StringComparer.Ordinal).FirstOrDefault();
                     return new OrganizationObservation(n.policy, n.organization.RegionId, memberCounts[n.organization.Id].Count(),
                         relation?.Trust ?? 0, relation?.Grudge ?? 0, $"admission:{n.organization.Id}:{actor.RegionId}", w.Clock.Tick,
@@ -148,7 +150,9 @@ internal static class AutonomousDecisions
                 w.SectFacilities is { } facilities && actor.OrganizationId == facilities.OrganizationId ? new SectWorkObservation(facilities,
                     w.SectWorkAssignments.Any(t => t.ActorId == actor.Id && t.ProductId == "herb"),
                     w.SectWorkAssignments.Any(t => t.ActorId == actor.Id && t.ProductId == "pill"),
-                    Math.Max(0, Inventory.Balance(w, facilities.OrganizationId, "herb") - facilities.ReservedHerbs), Inventory.Balance(w, facilities.OrganizationId, "pill"), Own("contribution"),
+                    eventMode ? (Inventory.Balance(w, facilities.OrganizationId, "herb") - facilities.ReservedHerbs >= w.Rules.HerbsPerPill ? w.Rules.HerbsPerPill : 0)
+                        : Math.Max(0, Inventory.Balance(w, facilities.OrganizationId, "herb") - facilities.ReservedHerbs),
+                    eventMode ? Math.Min(1, Inventory.Balance(w, facilities.OrganizationId, "pill")) : Inventory.Balance(w, facilities.OrganizationId, "pill"), Own("contribution"),
                     $"sect-work:{facilities.OrganizationId}:{actor.RegionId}", w.Clock.Tick) : null, w.Aspirations, ExpeditionObservations.Observe(w, actor), CharacterGrowthCalculator.Modifiers(w, actor).CombinedMultiplier);
             var candidates = (w.Methods?.TrainingFocusActors?.Contains(actor.Id) == true ? MethodTraining.Evaluate(w, actor, source).Concat(LifeDecisions.Evaluate(w, actor, source)) : actor.TestProfession != TestProfession.None && w.SpecialistRules is not null ? SpecialistDecisions.Evaluate(w, actor, source) : planner.Evaluate(observation).Where(c => w.AlchemyEnabled || !(c.Intent.Kind is ActionKind.Brew or ActionKind.SectBrew || c.Intent.Kind == ActionKind.AcceptSectWork && c.Intent.ResourceId == "pill" || c.Intent.Kind == ActionKind.Buy && c.Intent.ResourceId == "herb")).Concat(LifeDecisions.Evaluate(w, actor, source)).Concat(MortalTrainingActions.Evaluate(w, actor, source))).Concat(PaidLifeServices.Evaluate(w, actor, source)).OrderByDescending(c => c.Score).ThenBy(c => c.Intent.Kind).Select(c => c with { Intent = c.Intent with {
                 Source = source, Id = source == DecisionSource.Player ? $"player-auto:{actor.Id}:{w.Clock.Tick}" : c.Intent.Id } }).ToArray();
@@ -177,12 +181,14 @@ internal static class AutonomousDecisions
                 choice = feasible.FirstOrDefault();
                 oldPlan = null;
             }
-            EventDecisions.RecordCandidates(w,actor.Id,candidates,choice?.Intent);
+            if (eventMode)
+                EventDecisions.RecordCandidates(w, actor.Id, candidates, choice?.Intent,
+                    [.. new[] { knownHerb, knownPill }.OfType<KnownMarketFact>()], ActorKnowledge.Describe(w, observation));
             if (choice is null) {
                 if (TimeActions.NeedsApRest(w, actor.Id)) {
                     var rest = new ActionIntent("ap-recover:" + actor.Id + ":" + w.Clock.Tick, actor.Id, actor.Id, "stamina", 1, 0, source, ActionKind.Rest,
                         "目前無可行活動且AP未滿，先休息恢復");
-                    if (ActionValidator.Validate(w, rest) is null) { w.Pending.Add(new(w.NextSequence++, rest)); continue; }
+                    if (QueuePriority(rest, "Recover action points when no other action is feasible")) continue;
                 }
                 if (w.Time?.ActionDriven is { } driven) w.Time.IdleDecisions[actor.Id] =
                     new(w.Clock.Tick, checked(w.Clock.Tick + driven.IdleRetryTicks), actor.Health, actor.DemoLocationId);
@@ -193,6 +199,15 @@ internal static class AutonomousDecisions
             w.Pending.Add(new(w.NextSequence++, choice.Intent with { Plan = plan, DecisionDetail = source == DecisionSource.Player ? "玩家自動排程；" + details : details }));
         }
         ActionExecutor.Emit(w, "autonomy", "DecisionBudget", evaluated.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+        bool QueuePriority(ActionIntent intent, string reason, double score = 0)
+        {
+            string? rejection = ActionValidator.Validate(w, intent);
+            EventDecisions.RecordPriorityCandidate(w, intent, reason, rejection, score);
+            if (rejection is not null) return false;
+            w.Pending.Add(new(w.NextSequence++, intent));
+            return true;
+        }
     }
 
     private static NpcPlan BuildPlan(LocalObservation o, ActionIntent intent)

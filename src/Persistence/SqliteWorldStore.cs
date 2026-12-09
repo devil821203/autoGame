@@ -16,10 +16,12 @@ public sealed class SqliteWorldStore:IWorldStore
         var content=snapshot.Time?.Content??throw new InvalidOperationException("SQLite新存檔需要R4內容版本；請建立R4新情境，舊檔不轉換");
         string payload=SaveMigration.Write(snapshot),full=Path.GetFullPath(path),temporary=full+"."+Guid.NewGuid().ToString("N")+".tmp";
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        bool ownsTemporaryFile = false;
         try
         {
             // Reserve our own filename exclusively; the destination is never opened for writing.
-            using(new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None)){}
+            using (new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                ownsTemporaryFile = true;
             using(var db=new NativeSqlite(temporary,false))
             {
                 db.Exec("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; BEGIN IMMEDIATE;");
@@ -37,7 +39,11 @@ public sealed class SqliteWorldStore:IWorldStore
         finally
         {
             // Only remove this operation's private temporary files, never the user's destination.
-            foreach(string suffix in new[]{"","-journal"})if(File.Exists(temporary+suffix))File.Delete(temporary+suffix);
+            if (ownsTemporaryFile)
+            {
+                foreach (string pathToClean in new[] { temporary + "-journal", temporary })
+                    if (File.Exists(pathToClean)) File.Delete(pathToClean);
+            }
         }
     }
     public WorldState Load(string path)

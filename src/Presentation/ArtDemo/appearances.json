@@ -1,0 +1,26 @@
+{
+  "scene": "res://assets/environment/scenes/qingyun_gate_v01.png",
+  "appearances": [
+    {
+      "id": "wanderer_male",
+      "name": "行者・男",
+      "outfit": "墨青短袍",
+      "image": "res://assets/characters/portraits/wanderer_male_v01.png",
+      "animation": {
+        "atlas": "res://assets/characters/animations/wanderer_four_way_placeholder_v01.png",
+        "status": "placeholder",
+        "rows": ["down", "left", "right", "up"],
+        "cell": 128,
+        "foot_y": 118,
+        "walk_frames": 6,
+        "walk_fps": 10
+      }
+    },
+    {
+      "id": "wanderer_female",
+      "name": "行者・女",
+      "outfit": "玉青外袍",
+      "image": "res://assets/characters/portraits/wanderer_female_v01.png"
+    }
+  ]
+}

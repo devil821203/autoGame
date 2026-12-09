@@ -25,15 +25,37 @@ public partial class Main
         try
         {
             CreateRegionalWorld();var initial=engine.Snapshot();var topology=initial.HexMap?.Regional??throw new Exception("R6a world not created");
-            var destination=topology.Regions[1];hexMap.ChooseRegion(destination.Id);hexMap.Travel();Render();
+            var destination=topology.Regions[1];
+            var startingPlayer = initial.Characters.Single(a => a.Id == initial.ControlledCharacterId);
+            var origin = HexNavigation.Position(initial.HexMap!, startingPlayer);
+            hexMap.ReadKnownCells = world => HexTravelKnowledge.Observe(world, world.ControlledCharacterId);
+            hexMap.Select(destination.Town);
+            hexMap.Travel();
+            if (hexMap.Canvas.KnownCells?.Contains(destination.Town) != false ||
+                WorldCodec.Digest(engine.Snapshot()) != WorldCodec.Digest(initial))
+                throw new Exception("W7 unknown destination was disclosed or submitted");
+            hexMap.ReadKnownCells = null;
+            hexMap.Refresh(initial);
+            hexMap.ChooseRegion(destination.Id);hexMap.Travel();Render();
             var arrived=engine.Snapshot();var player=arrived.Characters.Single(a=>a.Id==arrived.ControlledCharacterId);
             if(player.RegionId!=destination.Id||player.HexPosition!=destination.Town||!paused)throw new Exception("R6a map travel did not arrive/pause");
+            hexMap.ReadKnownCells = world => HexTravelKnowledge.Observe(world, world.ControlledCharacterId);
+            hexMap.Refresh(arrived);
+            var known = hexMap.Canvas.KnownCells ?? throw new Exception("W7 role knowledge missing");
+            if (!known.Contains(destination.Town) || !known.Overlaps(origin.Neighbors()))
+                throw new Exception("W7 travel did not reveal visited cells");
+            OpenMarketOrderWindow();
+            if (marketBuy.Disabled || !marketBook.Text.StartsWith(destination.Id + "｜", StringComparison.Ordinal))
+                throw new Exception("R6a arrival did not select the destination's order book");
+            marketOrderWindow!.Hide();
             hexMap.ChooseSite("region:"+destination.Id+":settlement");hexMap.EnterSelectedSite();
             SaveSqlite();string path=lastSave??throw new Exception("R6a save missing");var saved=engine.Snapshot();LoadFromPath(path);
             if(WorldCodec.Digest(saved)!=WorldCodec.Digest(engine.Snapshot()))throw new Exception("R6a UI save changed world");
+            if (!known.SetEquals(HexTravelKnowledge.Observe(engine.Snapshot(), player.Id)))
+                throw new Exception("W7 SQLite load changed role knowledge");
             string digest=WorldCodec.Digest(engine.Snapshot());regionalSeed.Text="invalid";CreateRegionalWorld();
             if(WorldCodec.Digest(engine.Snapshot())!=digest||!notice.Text.Contains("建立失敗"))throw new Exception("Invalid seed reset world");
-            GD.Print("REGIONAL_WORLD_UI_SMOKE_PASS: region map selection, real action-driven travel, local scene, SQLite, invalid seed isolation");GetTree().Quit();
+            GD.Print("REGIONAL_WORLD_UI_SMOKE_PASS: role knowledge, region map selection, real action-driven travel, local scene, SQLite, invalid seed isolation");GetTree().Quit();
         }
         catch(Exception error){GD.PrintErr("REGIONAL_WORLD_UI_SMOKE_FAIL: "+error);GetTree().Quit(1);}
     }

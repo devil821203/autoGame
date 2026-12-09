@@ -6,6 +6,13 @@ namespace Cultivation.Simulation;
 public static class EventDecisions
 {
     internal static string RetryKey(string actor)=>"$decision:"+actor;
+    internal static void MarketChanged(WorldState world, string regionId, string locationId)
+    {
+        if (world.Time?.EventDecisions is null) return;
+        foreach (var actor in world.Characters.Where(a => a.RegionId == regionId && a.DemoLocationId == locationId &&
+            a.MonsterKind == MonsterKind.None && a.Health > 0).OrderBy(a => a.Id, StringComparer.Ordinal))
+            Request(world, actor.Id, DecisionTrigger.KnownNotification);
+    }
     internal static void OrganizationChanged(WorldState w,string organizationId)
     {
         if(w.Time?.EventDecisions is null)return;
@@ -44,13 +51,32 @@ public static class EventDecisions
         mode.Ready.Add(actorId,new(actorId,sequence,w.Time.DiscreteEvents!.WorldTime,[reason]));
         new EventScheduler(w.Time.DiscreteEvents).Cancel(RetryKey(actorId));
     }
-    internal static void RecordCandidates(WorldState w,string actorId,IReadOnlyList<ScoredAction> candidates,ActionIntent? selected)
+    internal static void RecordCandidates(WorldState w,string actorId,IReadOnlyList<ScoredAction> candidates,ActionIntent? selected,
+        KnownMarketFact[] marketKnowledge, DecisionKnowledge[] localKnowledge)
     {
         if(w.Time?.EventDecisions is not {} mode)return;
-        var reasons=mode.Traces.TryGetValue(actorId,out var old)?old.Reasons:[];
+        mode.Traces.TryGetValue(actorId, out var previous);
+        var reasons = previous?.Reasons ?? [];
         mode.Traces[actorId]=new(actorId,w.Time.DiscreteEvents!.WorldTime,reasons,true,selected?.Id,
-            candidates.Select(c=>new DecisionCandidate(c.Intent.Kind,c.Intent.TargetId,c.Score,c.Reason,ActionValidator.Validate(w,c.Intent))).ToArray(),"Shared utility/validator; scores unchanged")
-            {Knowledge=mode.MarketKnowledge.GetValueOrDefault(actorId)?.Values.Where(f=>f.ExpiresAt>w.Time.DiscreteEvents.WorldTime).ToArray()??[]};
+            [.. previous?.Candidates ?? [], .. candidates.Select(c => new DecisionCandidate(c.Intent.Kind, c.Intent.TargetId,
+                c.Score, c.Reason, ActionValidator.Validate(w, c.Intent)))], "Evaluated shared utility candidates")
+            {Knowledge=marketKnowledge,LocalKnowledge=localKnowledge};
+    }
+    internal static void RecordPriorityCandidate(WorldState world, ActionIntent intent, string reason, string? rejection, double score = 0)
+    {
+        if (world.Time?.EventDecisions is not { } mode || !mode.Traces.TryGetValue(intent.ActorId, out var trace))
+            return;
+        mode.Traces[intent.ActorId] = trace with
+        {
+            Candidates = [.. trace.Candidates, new(intent.Kind, intent.TargetId, score, reason, rejection)]
+        };
+    }
+    internal static void RecordEvaluation(WorldState world, string actorId)
+    {
+        if (world.Time?.EventDecisions is not { } mode || !mode.Traces.TryGetValue(actorId, out var trace))
+            return;
+        mode.Evaluations = checked(mode.Evaluations + 1);
+        mode.Traces[actorId] = trace with { Evaluated = true };
     }
     private sealed class CountedPlanner(IActionPlanner inner,EventDecisionState state):IActionPlanner
     {
@@ -58,9 +84,9 @@ public static class EventDecisions
     }
     // A running action already owns its completion wake; keep the request without polling.
     // AP-only occupancy instead has a known first available decision window.
-    internal static long? NextDrainAt(WorldState w,DecisionRequest request,bool autonomous)
+    internal static long? NextDrainAt(WorldState w,CharacterState actor,bool autonomous)
     {
-        var mode=w.Time!.EventDecisions!;var actor=w.Characters.Single(a=>a.Id==request.ActorId);
+        var mode=w.Time!.EventDecisions!;
         if(PlayerControl.IsControlled(w,actor.Id)?!w.PlayerAutoSchedule:!autonomous)return null;
         bool busy=WorldPeriodEvents.Enabled(w) && (w.Time.BattleTime.Any(b=>b.RemainingTicks>0) || w.Time.DiscreteEvents!.BattleReleaseDeadlines.ContainsKey(actor.Id)) || EquipmentRepairActions.Busy(w,actor.Id)||w.Time.MarketOrders?.Commands.Any(c=>c.Intent.ActorId==actor.Id)==true||w.MortalTrainingWork.Any(t=>t.Intent.ActorId==actor.Id)||w.Scheduled.Any(t=>t.Intent.ActorId==actor.Id)||
             w.LifeSystem?.Work.Any(t=>t.Intent.ActorId==actor.Id||t.Service?.ClientId==actor.Id)==true||
@@ -86,28 +112,34 @@ public static class EventDecisions
         var selected=new List<DecisionRequest>();
         foreach(var request in mode.Ready.Values.OrderBy(r=>r.Sequence).ToArray())
         {
-            if(NextDrainAt(w,request,autonomous) is not {} due||due>now)continue;
+            if(NextDrainAt(w,index[request.ActorId],autonomous) is not {} due||due>now)continue;
             selected.Add(request);if(selected.Count==remaining)break;
         }
         if(selected.Count==0)return;
         foreach(var request in selected)
         {
             mode.Ready.Remove(request.ActorId);
-            mode.Traces[request.ActorId]=new(request.ActorId,now,request.Reasons.Order().ToArray(),true,null,[],"Evaluating targeted request");
+            mode.Traces[request.ActorId]=new(request.ActorId,now,request.Reasons.Order().ToArray(),false,null,[],"Decision request processed");
         }
-        mode.Evaluations=checked(mode.Evaluations+selected.Count);mode.BudgetUsed+=selected.Count;
+        mode.BudgetUsed+=selected.Count;
         AutonomousDecisions.Queue(w,new CountedPlanner(planner,mode),requestedActors:selected.Select(r=>r.ActorId).ToArray());
         foreach(var request in selected)
         {
             var pending=w.Pending.LastOrDefault(p=>p.Intent.ActorId==request.ActorId);
             var trace=mode.Traces[request.ActorId];
-            if(pending is not null)mode.Traces[request.ActorId]=trace with {SelectedAction=pending.Intent.Id,Detail=pending.Intent.DecisionDetail??trace.Detail};
+            if(pending is not null)
+            {
+                var candidates = trace.Candidates;
+                if (!candidates.Any(c => c.Kind == pending.Intent.Kind && c.TargetId == pending.Intent.TargetId))
+                    candidates = [.. candidates, new(pending.Intent.Kind, pending.Intent.TargetId, 0, pending.Intent.DecisionDetail ?? "Selected by a priority rule", null)];
+                mode.Traces[request.ActorId]=trace with {SelectedAction=pending.Intent.Id,Candidates=candidates,Detail=pending.Intent.DecisionDetail??trace.Detail};
+            }
             else
             {
                 int ticks=w.Time.ActionDriven!.IdleRetryTicks;
                 if(w.Performance is {} lod)ticks=Math.Max(ticks,index[request.ActorId].RegionId!=index[w.ControlledCharacterId].RegionId?lod.RemoteIntervalTicks:lod.RegionalIntervalTicks);
                 queue.Schedule(checked(now+checked(ticks*step)),SimulationEventKind.DecisionRetry,RetryKey(request.ActorId),request.ActorId);
-                mode.Traces[request.ActorId]=trace with {Detail="No action selected; scheduled retry"};
+                mode.Traces[request.ActorId]=trace with {Detail=trace.Evaluated ? "No action selected; scheduled retry" : "Actor unavailable; scheduled retry"};
             }
         }
     }

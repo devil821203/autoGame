@@ -12,6 +12,9 @@ internal static class DiscreteBenchmarkTests
             var a=DiscretePerformanceBenchmark.Create(100,rules,config);var b=DiscretePerformanceBenchmark.Create(100,rules,config);
             Check(a.Characters.Count(c=>c.Id!=a.ControlledCharacterId&&c.MonsterKind==MonsterKind.None)==100,"Incorrect requested population");
             Check(a.HexMap!.Regional!.Regions.Count==3&&a.Time!.PlayerControl is not null&&a.Time.DiscreteEvents is not null,"Replaced real scenario with legacy fixture");
+            Check(a.Time!.DiscreteEvents!.IndependentWorldEvents &&
+                !a.Time.DiscreteEvents.Pending.Any(item => item.Kind == SimulationEventKind.CompatibilityStep),
+                "R7 must measure the independent R1 queue");
             Check(WorldCodec.Digest(a)==WorldCodec.Digest(b),"Fixture is not reproducible");
             var clones=a.Characters.Where(c=>c.Id.StartsWith("r7-npc:",StringComparison.Ordinal)).ToArray();
             Check(clones.Select(c=>c.RegionId).Distinct().Count()==3&&clones.All(c=>c.OrganizationId is null),"Incorrect region or membership distribution");

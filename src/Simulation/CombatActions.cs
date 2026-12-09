@@ -26,7 +26,7 @@ internal static class CombatActions
             if (w.LifeSystem?.Work.Any(t=>t.Intent.ActorId==actor.Id||t.Intent.ActorId==target.Id)==true) return "Combat participant busy in life work";
             if (battle is not null || Active(w, target.Id) is not null || w.Scheduled.Any(t => t.Intent.ActorId == actor.Id || t.Intent.ActorId == target.Id)) return "Combat participant busy";
             if (rules.RoundTicks > long.MaxValue - w.Clock.Tick) return "Combat time overflow";
-            return null;
+            return EcologyCombat.Validate(w, i, target);
         }
         if (battle is null || i.TargetId != (battle.InitiatorId == actor.Id ? battle.DefenderId : battle.InitiatorId)) return "No matching active combat";
         if ((battle.InitiatorId == actor.Id ? battle.InitiatorCommandTick : battle.DefenderCommandTick) == w.Clock.Tick) return "Already issued combat command this tick";
@@ -42,6 +42,7 @@ internal static class CombatActions
         var rules = w.CombatRules!;
         if (i.Kind == ActionKind.Engage)
         {
+            if (w.Time is null) EcologyCombat.Start(w, i.Id, i.TargetId);
             w.Combats.Add(new(i.Id, i.ActorId, i.TargetId, w.Clock.Tick, checked(w.Clock.Tick + rules.RoundTicks)));
             w.Plans.RemoveAll(p => p.ActorId == i.ActorId || p.ActorId == i.TargetId);
             ActionExecutor.Emit(w, i.Id, "CombatStarted", $"{i.ActorId}:{i.TargetId}");
@@ -60,6 +61,7 @@ internal static class CombatActions
             w.RandomState = random.State;
             if (success)
             {
+                EcologyCombat.Finish(w, battle.Id, battle.DefenderId, false);
                 battle = battle with { Status = CombatStatus.Retreated, EndedTick = w.Clock.Tick };
                 w.Plans.RemoveAll(p => p.ActorId == battle.InitiatorId || p.ActorId == battle.DefenderId);
             }
@@ -115,6 +117,7 @@ internal static class CombatActions
             battle = updated;
             ActionExecutor.Emit(w, battle.Id, "CombatRound", $"{rounds}: {a.Id}傷害{aDamage} / {b.Id}傷害{bDamage}");
             if (!done) continue;
+            EcologyCombat.Finish(w, battle.Id, battle.DefenderId, bLost);
             w.Plans.RemoveAll(p => p.ActorId == a.Id || p.ActorId == b.Id);
             if (winner is not null) Reward(w, updated, winner, winner == a.Id ? b.Id : a.Id);
             HuntActions.Record(w, updated);

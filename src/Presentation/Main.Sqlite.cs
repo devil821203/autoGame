@@ -27,15 +27,25 @@ public partial class Main
         try
         {
             CreateContentWorld();engine.Submit(new("r4-ui","player","player","method:QingyunFist",6,0,DecisionSource.Player,ActionKind.TrainMortalAttribute));
-            engine.AdvanceTo(600);var before=engine.Snapshot();SaveSqlite();
+            engine.AdvanceTo(600);var before=engine.Snapshot();lastSave=null;SaveSqlite();
             string path=lastSave??throw new Exception("SQLite save missing");
             if(!path.EndsWith(".sqlite",StringComparison.Ordinal))throw new Exception("Not a SQLite save");
-            LoadFromPath(path);Render();
-            if(WorldCodec.Digest(before)!=WorldCodec.Digest(engine.Snapshot()))throw new Exception("SQLite UI snapshot mismatch");
+            engine.AdvanceTo(1200);
+            if (WorldCodec.Digest(before) == WorldCodec.Digest(engine.Snapshot()))
+                throw new Exception("SQLite UI fixture did not advance after saving");
+            paused=false;lastSave=null;LoadFromPath(path);Render();
+            if(!paused||lastSave!=path||WorldCodec.Digest(before)!=WorldCodec.Digest(engine.Snapshot()))
+                throw new Exception("SQLite UI did not restore and pause the saved world");
             engine.AdvanceTo(3600);Render();
             if(engine.Snapshot().Time!.ActionRuntime!.Actions["r4-ui"].Phase!=ActionPhase.Completed)throw new Exception("SQLite checkpoint did not resume");
-            var valid=engine.Snapshot();string invalid=path+".bad.sqlite";System.IO.File.WriteAllText(invalid,"broken");LoadFromPath(invalid);
-            if(WorldCodec.Digest(valid)!=WorldCodec.Digest(engine.Snapshot())||!notice.Text.Contains("讀檔失敗"))throw new Exception("Failed load replaced current world");
+            var valid=engine.Snapshot();string invalid=path+".bad.sqlite";paused=false;
+            try
+            {
+                System.IO.File.WriteAllText(invalid,"broken");LoadFromPath(invalid);
+                if(paused||lastSave!=path||WorldCodec.Digest(valid)!=WorldCodec.Digest(engine.Snapshot())||!notice.Text.Contains("讀檔失敗"))
+                    throw new Exception("Failed load changed the active session");
+            }
+            finally { System.IO.File.Delete(invalid); }
             GD.Print("SQLITE_UI_SMOKE_PASS: SQLite "+SqliteWorldStore.ProviderVersion+", active checkpoint, picker loader, resume, invalid file preserves world");GetTree().Quit();
         }
         catch(Exception error){GD.PrintErr("SQLITE_UI_SMOKE_FAIL: "+error);GetTree().Quit(1);}

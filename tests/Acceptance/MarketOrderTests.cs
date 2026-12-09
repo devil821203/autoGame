@@ -1,10 +1,17 @@
 using Cultivation.Domain;
+using Cultivation.AI;
 using Cultivation.Simulation;
 using Cultivation.Persistence;
 using System.Text.Json.Nodes;
 
 internal static class MarketOrderTests
 {
+    private sealed class HerbSeller : IActionPlanner
+    {
+        public IReadOnlyList<ScoredAction> Evaluate(LocalObservation observation) =>
+            [new(new("r5-auto-sell", observation.Actor.Id, "market", "herb", 1, 0, DecisionSource.Npc, ActionKind.Sell),
+                10000, "Exercise the NPC order routing")];
+    }
     private static void Check(bool ok,string message){if(!ok)throw new Exception(message);}
     internal static WorldState Fresh()
     {
@@ -21,6 +28,28 @@ internal static class MarketOrderTests
     private static void Start(SimulationEngine e,ActionIntent i){Check(ActionValidator.Validate(e.Snapshot(),i) is null,"Invalid fixture: "+ActionValidator.Validate(e.Snapshot(),i));e.Submit(i);e.AdvanceTo(e.WorldTimeSeconds!.Value);Check(e.Snapshot().Time!.ActionRuntime!.Actions.ContainsKey(i.Id),"Command rejected");}
     private static void Finish(SimulationEngine e)=>e.AdvanceTo(e.WorldTimeSeconds!.Value+600);
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("R5 NPC candidate routes through local order submission and settles against a player bid", () =>
+        {
+            var world = Fresh();
+            world.Time!.EventDecisions!.Ready.Clear();
+            var engine = new SimulationEngine(world);
+            Start(engine, Post("r5-player-bid", "player", true, 9));
+            Finish(engine);
+            world = engine.Snapshot();
+            world.Time!.EventDecisions!.Ready.Clear();
+            EventDecisions.Request(world, "npc:03", DecisionTrigger.KnownNotification);
+            engine = new SimulationEngine(world, new HerbSeller());
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value, true);
+            Finish(engine);
+            var saved = engine.Snapshot();
+            var market = saved.Time!.MarketOrders!;
+            var order = market.Orders["r5-auto-sell"];
+            var fill = market.Fills.Single();
+            Check(order.OwnerId == "npc:03" && order.Phase == MarketOrderPhase.Filled &&
+                fill.BuyOrderId == "r5-player-bid" && fill.SellOrderId == order.Id && fill.UnitPrice == 9,
+                "NPC did not use the local public bid and settle through the shared order book");
+            WorldIntegrity.Validate(saved);
+        }),
         ("R5 posting reserves real assets before activation and retains escrow after operation",()=>{
             var w=Fresh();long cash=Inventory.Balance(w,"player","spirit-stone");var e=new SimulationEngine(w);Start(e,Post("bid","player",true,8,5));w=e.Snapshot();
             Check(w.Time!.MarketOrders!.Orders["bid"].Phase==MarketOrderPhase.Submitting&&Inventory.Balance(w,"player","spirit-stone")==cash-40,"Not reserved at start");
