@@ -18,7 +18,8 @@ internal static class AutonomousDecisions
                 .Concat(actors.Where(c => string.CompareOrdinal(c.Id, w.DecisionCursor) <= 0).OrderBy(c => c.Id, StringComparer.Ordinal)).ToArray();
         int evaluated = 0;
         var byId = spatial.ById;
-        var stamps = w.AiUpdates.ToDictionary(s => s.ActorId, StringComparer.Ordinal);
+        var latestNotifications = requestedActors is null ? WorldSpatialIndex.LatestNotifications(w) : null;
+        var stamps = requestedActors is null ? w.AiUpdates.ToDictionary(s => s.ActorId, StringComparer.Ordinal) : null;
         var relations = w.Relationships.ToLookup(r => r.FromId, StringComparer.Ordinal);
         var invitations = w.SocialOffers.Where(o => o.Status == SocialOfferStatus.Pending).ToLookup(o => o.ToId, StringComparer.Ordinal);
         var memberCounts = w.Characters.Where(c => c.OrganizationId is not null).ToLookup(c => c.OrganizationId!);
@@ -34,10 +35,10 @@ internal static class AutonomousDecisions
             if (evaluated >= w.Rules.DecisionBudget) break;
             var source = PlayerControl.IsControlled(w,actor.Id) ? DecisionSource.Player : DecisionSource.Npc;
             w.DecisionCursor = actor.Id;
-            if (requestedActors is null&&!NpcDecisionTiming.Ready(w, actor, spatial.LatestNotifications.GetValueOrDefault(actor.Id, -1))) continue;
+            if (requestedActors is null&&!NpcDecisionTiming.Ready(w, actor, latestNotifications!.GetValueOrDefault(actor.Id, -1))) continue;
             w.Time?.IdleDecisions.Remove(actor.Id);
             if (w.MortalTrainingWork.Any(t => t.Intent.ActorId == actor.Id) || spatial.ScheduledActors.Contains(actor.Id) || w.Pending.Any(t => t.Intent.ActorId == actor.Id) ||
-                w.Time is not null && TimeActions.Budget(w, actor.Id).BusyThroughTick > w.Clock.Tick || requestedActors is null&&!AiLodScheduling.Due(w, actor, stamps, spatial.LatestNotifications)) continue;
+                w.Time is not null && TimeActions.Budget(w, actor.Id).BusyThroughTick > w.Clock.Tick || requestedActors is null&&!AiLodScheduling.Due(w, actor, stamps!, latestNotifications!)) continue;
             if (actor.Stamina is { Resting: true } || w.Time?.ApRestingActors.Contains(actor.Id) == true || w.LifeSystem?.Work.Any(t => t.Intent.ActorId == actor.Id || t.Service?.ClientId == actor.Id) == true) continue;
             EventDecisions.RecordEvaluation(w, actor.Id);
             if (TimeActions.NeedsApRest(w, actor.Id) && TimeActions.Budget(w, actor.Id).Remaining == 0) {
