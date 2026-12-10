@@ -144,3 +144,9 @@ internal static class RegionalWorldTests
         })
     };
 }
+            engine.AdvanceTo(24*3600L,autonomous:true);
+            var end=engine.Snapshot();
+            var recipe=end.LifeSystem!.Recipes.FirstOrDefault(r=>r.Skill==LifeSkillKind.Pharmacy &&
+                Inventory.Balance(end,buyer.Id,r.Output)>0);
+            Check(recipe is not null && Inventory.Balance(end,buyer.Id,"herb")==need-recipe.Inputs["herb"],
+                "The remote pharmacist did not turn the purchased herbs into one batch of medicine");

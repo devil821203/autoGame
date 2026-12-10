@@ -72,6 +72,13 @@ internal static class AutonomousDecisions
             }
             if (actor.RegionId != "valley")
             {
+                if (w.HexMap?.Regional?.Frontier is not null && actor.TestProfession != TestProfession.None)
+                {
+                    var work = LifeDecisions.Evaluate(w, actor, source)
+                        .OrderByDescending(candidate => candidate.Score).ThenBy(candidate => candidate.Intent.Kind);
+                    if (work.Any(candidate => QueuePriority(candidate.Intent with { DecisionDetail = candidate.Reason },
+                            candidate.Reason, candidate.Score))) continue;
+                }
                 var remote = AiLodScheduling.RemoteChoice(w, actor);
                 if (remote is not null)
                     QueuePriority(remote.Intent with { Source = source, DecisionDetail = remote.Reason }, remote.Reason, remote.Score);
