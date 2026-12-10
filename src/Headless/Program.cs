@@ -23,6 +23,11 @@ try
         }
         return 0;
     }
+    if (args is ["--demo-snapshot-benchmark", var snapshotPath])
+    {
+        DemoSnapshotBenchmark.Run(snapshotPath);
+        return 0;
+    }
     if (args.Length == 4 && args[0] == "--demo-soak-audit")
     {
         DemoSoakAudit.Run(args[1], ulong.Parse(args[2]), int.Parse(args[3]));

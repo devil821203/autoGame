@@ -119,6 +119,14 @@ internal static class RegionalWorldTests
             try
             {
                 var store=new SqliteWorldStore();
+                var previewState=WorldCodec.Clone(midpoint);
+                string originalDigest=WorldCodec.Digest(midpoint);
+                var previewAction=previewState.Time!.ActionRuntime!.Actions.Values.First(a=>a.Transitions.Count>0);
+                previewAction.Phase=ActionPhase.Cancelled;
+                previewAction.Transitions.Clear();
+                previewState.Time.ActionRuntime.Actions.Clear();
+                previewState.Time.Charges.Clear();
+                Check(WorldCodec.Digest(midpoint)==originalDigest,"Editing action history mutated the source snapshot");
                 store.Save(path,midpoint);
                 var resumed=new SimulationEngine(store.Load(path));
                 resumed.AdvanceTo(86400,autonomous:true);

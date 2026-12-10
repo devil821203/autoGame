@@ -23,6 +23,12 @@ public static class WorldCodec
                     .ShouldSerialize = static (_,_) => false;
                 return;
             }
+            if (info.Type == typeof(ActionRuntimeState) || info.Type == typeof(WorldTimeState))
+            {
+                string collection = info.Type == typeof(ActionRuntimeState) ? nameof(ActionRuntimeState.Actions) : nameof(WorldTimeState.Charges);
+                info.Properties.Single(property => property.Name == collection).ShouldSerialize = static (_,_) => false;
+                return;
+            }
             if (info.Type != typeof(WorldState)) return;
             foreach (var property in info.Properties)
                 if (property.Name is nameof(WorldState.Events) or nameof(WorldState.Ledger) or nameof(WorldState.ProcessedIntentIds) or nameof(WorldState.Characters))
@@ -39,7 +45,16 @@ public static class WorldCodec
         clone.Events = world.Events is null ? null! : new(world.Events);
         clone.Ledger = world.Ledger is null ? null! : new(world.Ledger);
         clone.ProcessedIntentIds = world.ProcessedIntentIds is null ? null! : new(world.ProcessedIntentIds);
+
         clone.Characters = world.Characters is null ? null! : world.Characters.Select(CloneCharacter).ToList();
+        if (world.Time is { } time)
+        {
+            clone.Time!.Charges = time.Charges is null ? null! : new(time.Charges);
+            if (time.ActionRuntime is { } runtime)
+                clone.Time.ActionRuntime!.Actions = runtime.Actions?.ToDictionary(pair => pair.Key, pair =>
+                    pair.Value is { } action ? action with { Transitions = action.Transitions is null ? null! : new(action.Transitions) } : null!,
+                    StringComparer.Ordinal)!;
+        }
         if (world.HexMap is { } map)
             clone.HexMap!.Tiles = map.Tiles is null ? null! : new(map.Tiles);
         return clone;
