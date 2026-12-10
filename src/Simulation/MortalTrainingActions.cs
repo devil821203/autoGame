@@ -25,6 +25,8 @@ internal static class MortalTrainingActions
     {
         int duration = MethodTraining.IsMethod(i) ? w.Methods!.Catalog.TrainingRules.DurationTicks : w.MortalActionRules!.DurationTicks;
         w.MortalTrainingWork.Add(CreateWork(w, i, duration, checked((int)i.Quantity)));
+        if(MethodTraining.Skill(w,i) is { } skill && w.Methods!.Learners.GetValueOrDefault(i.ActorId)?.ContainsKey(skill.Id)!=true)
+            ActionExecutor.Emit(w,i.Id,"MethodStudyStarted",MethodTraining.ManualId(skill.Id));
         ActionExecutor.Emit(w, i.Id, "MortalTrainingStarted", $"{i.ActorId}:{i.ResourceId}:{i.Quantity}次:{GameTimeDisplay.Duration(w, checked(duration * i.Quantity))}");
     }
 
@@ -54,7 +56,8 @@ internal static class MortalTrainingActions
             w.MortalTrainingWork.Remove(work);
             var methodRules = MethodTraining.IsMethod(i) ? w.Methods!.Catalog.TrainingRules : null;
             int staminaCost = methodRules?.StaminaCost ?? w.MortalTrainingRules!.StaminaCostPerAction;
-            if (a.Health <= 0 || a.SeverelyInjured || BoardBattleActions.Participant(w, a.Id) || CombatActions.Active(w, a.Id) is not null ||
+            if (methodRules is not null && MethodTraining.Validate(w,i) is not null ||
+                a.Health <= 0 || a.SeverelyInjured || BoardBattleActions.Participant(w, a.Id) || CombatActions.Active(w, a.Id) is not null ||
                 a.Stamina!.Current < staminaCost)
             { ReleaseBusyTime(w, a.Id); ActionLifecycle.Finish(w,i.Id,ActionPhase.Interrupted,"結算資格失效"); ActionExecutor.Emit(w, i.Id, "MortalTrainingInterrupted", a.Id); continue; }
             var s = a.MortalCultivation!; var r = w.MortalTrainingRules!; var options = w.MortalActionRules!;
@@ -99,7 +102,10 @@ internal static class MortalTrainingActions
             if (methodRules is not null)
             {
                 var skill = MethodTraining.Skill(w, i)!;
-                var learned = w.Methods!.Learners[a.Id];
+                var learners=w.Methods!.Learners;
+                if(!learners.TryGetValue(a.Id,out var learned)) learners[a.Id]=learned=[];
+                if(learned.TryAdd(skill.Id,0))
+                    ActionExecutor.Emit(w,i.Id,"MethodLearnedFromManual",skill.Name);
                 decimal skillGain = checked(methodRules.BaseSkillProficiency * multiplier);
                 learned[skill.Id] = checked(learned[skill.Id] + skillGain);
                 ActionExecutor.Emit(w, i.Id, "MethodTrainingCompleted", $"{a.Id}:{skill.Id}:熟練+{skillGain}:累計{learned[skill.Id]}:層{MethodTraining.Layer(w, a.Id, skill.Id)}");

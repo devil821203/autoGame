@@ -5,6 +5,10 @@ namespace Cultivation.Simulation;
 
 public static class MethodTraining
 {
+    public static string ManualId(string skillId) => "manual:"+skillId;
+    public static bool HasManual(WorldState w,string actorId,string skillId) =>
+        Inventory.Balance(w,actorId,ManualId(skillId))>0;
+
     public static bool IsMethod(ActionIntent i) => i.ResourceId.StartsWith("method:", StringComparison.Ordinal);
     public static MethodSkillDefinition? Skill(WorldState w, ActionIntent i) => IsMethod(i) ?
         w.Methods?.Catalog.Methods.SelectMany(m => m.Skills).SingleOrDefault(s => "method:" + s.Id == i.ResourceId) : null;
@@ -22,10 +26,12 @@ public static class MethodTraining
             if (level >= gate.Layer && (Value(MortalAttribute.Strength) < gate.Strength || Value(MortalAttribute.Constitution) < gate.Constitution)) return gate.Layer - 1;
         return level;
     }
-    internal static string? Validate(WorldState w, ActionIntent i)
+    internal static string? Validate(WorldState w, ActionIntent i,bool pending=false)
     {
-        if (w.Methods is not { } state || Skill(w, i) is not { } skill ||
-            !state.Learners.TryGetValue(i.ActorId, out var learned) || !learned.ContainsKey(skill.Id)) return "Method skill not learned";
+        if (w.Methods is not { } state || Skill(w, i) is not { } skill) return "Unknown method skill";
+        bool learned=state.Learners.TryGetValue(i.ActorId,out var skills) && skills.ContainsKey(skill.Id);
+        if (!learned && !(pending ? StartedWithManual(w,i,skill.Id) : HasManual(w,i.ActorId,skill.Id)))
+            return "Method skill not learned and no manual available";
         if ((i.Kind == ActionKind.MeditateQi) != (skill.CultivationTarget == "QiOrAwakeningEntry")) return "Invalid method training kind";
         var method = state.Catalog.Methods.Single(m => m.Skills.Any(s => s.Id == skill.Id));
         var a = w.Characters.Single(a => a.Id == i.ActorId).MortalCultivation!;
@@ -33,11 +39,20 @@ public static class MethodTraining
         if (method.EntryRequirements is { } r && (Value(MortalAttribute.Strength) < r.Strength || Value(MortalAttribute.Constitution) < r.Constitution)) return "Method entry attributes insufficient";
         return null;
     }
+    private static bool StartedWithManual(WorldState w,ActionIntent intent,string skillId)
+    {
+        string manual=ManualId(skillId);
+        var start=w.Events.SingleOrDefault(e=>e.ActionId==intent.Id && e.Kind=="MethodStudyStarted" && e.Detail==manual);
+        return start is not null && w.Ledger.Where(e=>e.ResourceId==manual && e.Sequence<start.Sequence)
+            .Sum(e=>e.To==intent.ActorId ? e.Quantity : e.From==intent.ActorId ? -e.Quantity : 0)>0;
+    }
+
     internal static IEnumerable<ScoredAction> Evaluate(WorldState w, CharacterState a, DecisionSource source)
     {
-        if (w.Methods is not { } state || !state.Learners.TryGetValue(a.Id, out var learned)) yield break;
+        if (w.Methods is not { } state) yield break;
+        var learned=state.Learners.GetValueOrDefault(a.Id);
         foreach (var method in state.Catalog.Methods)
-        foreach (var skill in method.Skills.Where(s => learned.ContainsKey(s.Id)))
+        foreach (var skill in method.Skills.Where(s => learned?.ContainsKey(s.Id)==true || HasManual(w,a.Id,s.Id)))
         {
             var kind = skill.CultivationTarget == "QiOrAwakeningEntry" ? ActionKind.MeditateQi : ActionKind.TrainMortalAttribute;
             var intent = new ActionIntent($"method:{a.Id}:{w.Clock.Tick}:{skill.Id}", a.Id, a.Id, "method:" + skill.Id, 1, 0, source, kind);
@@ -68,7 +83,7 @@ public static class MethodTraining
             throw new InvalidDataException("Invalid method learner/proficiency");
         if (state.TrainingFocusActors?.Any(id => !state.Learners.ContainsKey(id) || id == w.ControlledCharacterId&&w.Time?.PlayerControl is null) == true)
             throw new InvalidDataException("Invalid method training focus actor");
-        if (work.Any(t => Validate(w, t.Intent) is not null || t.DueTick > w.Clock.Tick + state.Catalog.TrainingRules.DurationTicks + (w.Time.DiscreteEvents is null ? 0 : 1)))
+        if (work.Any(t => Validate(w, t.Intent,pending:true) is not null || t.DueTick > w.Clock.Tick + state.Catalog.TrainingRules.DurationTicks + (w.Time.DiscreteEvents is null ? 0 : 1)))
             throw new InvalidDataException("Invalid method training work");
     }
 }

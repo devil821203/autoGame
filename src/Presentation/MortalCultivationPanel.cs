@@ -81,10 +81,20 @@ public partial class MortalCultivationPanel : VBoxContainer
         UpdateBatchInfo(w);
         train.Disabled = meditate.Disabled = w.MortalActionRules is null;
         details.Text = Describe(w, w.Characters.Single(a => a.Id == w.ControlledCharacterId));
-        string[] next = w.Methods?.Learners.GetValueOrDefault(w.ControlledCharacterId)?.Keys.ToArray() ?? [];
+        var known=w.Methods?.Learners.GetValueOrDefault(w.ControlledCharacterId);
+        string[] next=w.Methods?.Catalog.Methods.SelectMany(m=>m.Skills)
+            .Where(s=>known?.ContainsKey(s.Id)==true || MethodTraining.HasManual(w,w.ControlledCharacterId,s.Id))
+            .Select(s=>s.Id).ToArray() ?? [];
         if (!next.SequenceEqual(skillIds)) {
             skillIds = next; methodSkills.Clear();
             foreach (string id in skillIds) methodSkills.AddItem(w.Methods!.Catalog.Methods.SelectMany(m => m.Skills).Single(s => s.Id == id).Name);
+        }
+        for(int n=0;n<skillIds.Length;n++)
+        {
+            string id=skillIds[n];
+            var skill=w.Methods!.Catalog.Methods.SelectMany(m=>m.Skills).Single(s=>s.Id==id);
+            string label=known?.ContainsKey(id)==true ? skill.Name : skill.Name+"（研讀秘籍）";
+            if(methodSkills.GetItemText(n)!=label) methodSkills.SetItemText(n,label);
         }
         methodTrain.Disabled = skillIds.Length == 0;
     }
