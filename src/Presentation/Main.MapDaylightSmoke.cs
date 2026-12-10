@@ -48,6 +48,29 @@ public partial class Main
                 if (capture.SavePng(path)!=Error.Ok) throw new IOException($"Unable to save {path}");
                 GD.Print($"MAP_DAYLIGHT_CAPTURE {path}");
             }
+            var lake = map.Tiles.First(tile => tile.Terrain == HexTerrain.Lake);
+            canvas.FollowPlayer = false;
+            canvas.CenterOn(lake.Coord);
+            async Task<byte[]> WaterPixels(long seconds)
+            {
+                sample.Time.DiscreteEvents.WorldTime = seconds;
+                canvas.Refresh(sample, null);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                using var image = viewport.GetTexture().GetImage();
+                using var patch = image.GetRegion(new Rect2I(434, 229, 32, 6));
+                return patch.GetData();
+            }
+            long midday = daySeconds / 2;
+            var first = await WaterPixels(midday);
+            var moved = await WaterPixels(midday + 13);
+            var repeated = await WaterPixels(midday);
+            if (first.SequenceEqual(moved) || !first.SequenceEqual(repeated))
+                throw new InvalidOperationException("Visible lake ripple did not advance and replay");
+            canvas.KnownCells = new HashSet<HexCoord> { at };
+            var hidden = await WaterPixels(midday);
+            if (!hidden.SequenceEqual(await WaterPixels(midday + 13)))
+                throw new InvalidOperationException("Fog revealed water movement");
+            GD.Print($"MAP_LAKE_RIPPLE_PASS cell={lake.Coord} replay=true fog=true");
             GD.Print($"MAP_DAYLIGHT_PASS midnight={night.Visible.ToHtml()} noon={noon.Visible.ToHtml()} fog={noon.Fog.ToHtml()} restored=true");
             GetTree().Quit();
         }

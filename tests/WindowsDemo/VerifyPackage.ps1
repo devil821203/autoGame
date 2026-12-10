@@ -25,13 +25,15 @@ $cases = [ordered]@{
     'settlement-smoke' = 'SETTLEMENT_MAP_INFLUENCE_VISIBILITY_PASS'
     'expedition-smoke' = 'EXPEDITION_PLAYER_VISIBILITY_PASS'
     'map-daylight-smoke' = 'MAP_DAYLIGHT_PASS'
+    'mission-visibility-smoke' = 'MISSION_VISIBILITY_PASS'
+    'phase2-smoke' = 'PHASE2_UI_SMOKE_PASS'
 }
 try {
     foreach ($name in $cases.Keys) {
         $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox ('profile-' + $name))).FullName
         $log = Join-Path $logs ($name + '.log')
         if (Test-Path -LiteralPath $log) { throw "測試證據已存在，請指定新的輸出目錄：$log" }
-        $developerCase = $name -in @('market-orders-smoke', 'settlement-smoke')
+        $developerCase = $name -in @('market-orders-smoke', 'settlement-smoke', 'phase2-smoke')
         $resolution = if ($developerCase) { '1920x1080' } else { '1280x720' }
         $arguments = @('--log-file', ('"' + $log + '"'), '--resolution', $resolution, '--quit-after', '1800', '--')
         if ($developerCase) { $arguments += '--developer-mode' }

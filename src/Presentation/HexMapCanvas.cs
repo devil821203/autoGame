@@ -154,6 +154,20 @@ public partial class HexMapCanvas : Control
         return new Color(0.55f,0.64f,0.82f).Lerp(Colors.White,sunlight);
     }
 
+    private void DrawLakeRipples(HexCoord cell, Vector2 center, long seconds, Color daylight)
+    {
+        // Offset adjacent lakes so each ripple keeps its phase while the camera pans.
+        float phase = Mathf.Tau * ((seconds % 37) / 37f + cell.Q * .13f + cell.R * .21f);
+        var tint = new Color("9cd0e1") * daylight;
+        for (int row = 0; row < 2; row++)
+        {
+            float offset = Mathf.Sin(phase + row * 2) * 4;
+            var start = center + new Vector2(-9 + offset, -8 + row * 16) * zoom;
+            DrawLine(start, start + new Vector2(6, -1) * zoom, tint, zoom, true);
+            DrawLine(start + new Vector2(6, -1) * zoom, start + new Vector2(13, 0) * zoom, tint, zoom, true);
+        }
+    }
+
     public override void _Draw()
     {
         Follow();
