@@ -46,6 +46,16 @@ internal static class AutonomousDecisions
             }
             bool canRequestHealing = actor.Health is > 0 and < 100 && !actor.SeverelyInjured &&
                 PaidLifeServices.Evaluate(w, actor, source).Any(c => c.Intent.ResourceId == "medical" && ActionValidator.Validate(w, c.Intent) is null);
+            if (w.HexMap?.Regional?.Frontier is not null && !canRequestHealing && !actor.SeverelyInjured &&
+                actor.Health is >0 and <100 && Inventory.Balance(w,actor.Id,"ointment")>0)
+            {
+                var selfCare=LifeDecisions.Evaluate(w,actor,source).FirstOrDefault(choice=>choice.Intent.Kind==ActionKind.UseMedicine);
+                if(selfCare is not null && QueuePriority(selfCare.Intent,selfCare.Reason,selfCare.Score))
+                {
+                    evaluated++;
+                    continue;
+                }
+            }
             if (w.StaminaRules is { } stamina && !actor.SeverelyInjured && (actor.Stamina!.Current < stamina.ActivityCost || stamina.HealthRecoveryPerTick > 0 && actor.Health is > 0 and < 100 && !canRequestHealing) && CombatActions.Active(w, actor.Id) is null)
             {
                 var rest = new ActionIntent("rest:" + actor.Id + ":" + w.Clock.Tick, actor.Id, actor.Id, "stamina", 1, 0, source, ActionKind.Rest, "體力不足或受傷，先休息回復" );

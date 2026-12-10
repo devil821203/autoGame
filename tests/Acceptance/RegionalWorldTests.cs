@@ -15,6 +15,22 @@ internal static class RegionalWorldTests
         var i=Travel("regional-trip",target);Check(ActionValidator.Validate(w,i) is null,"Travel rejected: "+ActionValidator.Validate(w,i));var e=new SimulationEngine(w);e.Submit(i);e.AdvanceTo(0);return e;
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("D07 injured remote supplier without a treatment fee uses an owned ointment",()=>{
+            var role=GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r=>r.Id=="wanderer");
+            var world=PlayableDemoScenario.Create("居民自用藥物",73420,role);
+            var region=world.HexMap!.Regional!.Regions[1];
+            int index=world.Characters.FindIndex(a=>a.RegionId==region.Id && a.TestProfession==TestProfession.None &&
+                Inventory.Balance(world,a.Id,"herb")==6);
+            var patient=world.Characters[index] with {Health=55};
+            world.Characters[index]=patient;
+            var source=world.Characters.First(a=>a.Id!=patient.Id && Inventory.Balance(world,a.Id,"ointment")>0);
+            world.Ledger.Add(new(world.NextSequence++,0,"care:personal-stock",source.Id,patient.Id,"ointment",1,"FixtureTransfer"));
+            var engine=new SimulationEngine(world);
+            engine.AdvanceTo(7200,autonomous:true);
+            var result=engine.Snapshot();
+            Check(result.Events.Any(e=>e.Kind=="MedicineUsed" && e.Detail==patient.Id+":ointment") &&
+                result.Characters.Single(a=>a.Id==patient.Id).Health>55,"Remote resident never used the available medicine");
+        }),
         ("D07 local physician purchases a finished ointment from the pharmacist for severe care",()=>{
             var role=GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r=>r.Id=="wanderer");
             var world=PlayableDemoScenario.Create("重傷用藥",73420,role);
