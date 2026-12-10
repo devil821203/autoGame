@@ -50,6 +50,7 @@ public partial class SiteScenePanel : VBoxContainer
         placementRow=new HFlowContainer { Visible=false };
         AddChild(placementRow);
         cellChoice.Name="RoomAnchor";
+        definitionChoice.Name="ConstructionDefinition";
         worksiteChoice.Name="Worksite";
         facingChoice.Name="RoomFacing";
         roomWidth.Name="RoomWidth";
@@ -345,6 +346,21 @@ public partial class SiteScenePanel : VBoxContainer
             _ => published ? "工單已發布" :
                 error ?? $"藍圖預覽｜占地 {blueprint.Footprint.Count} 格｜入口 ({blueprint.Entry.X}, {blueprint.Entry.Y})"
         };
+        if(published && placementRow.Visible && world.HexMap!.Sites.Single(s=>s.Id==ActiveSiteId).OrganizationId is { } owner &&
+            world.HexMap.BuildingDefinitions.Single(d=>d.Id==blueprint.DefinitionId).Materials is {Count:>0} costs)
+        {
+            var missing=new List<string>();
+            foreach(var (item,required) in costs.OrderBy(p=>p.Key,StringComparer.Ordinal))
+            {
+                long shortage=required-Inventory.Balance(world,owner,item);
+                if(shortage<=0) continue;
+                decimal contracted=world.Missions.Where(m=>m.OrganizationId==owner && m.ResourceId==item && m.Status==MissionStatus.Active)
+                    .Sum(m=>(decimal)m.Required-m.Delivered);
+                string name=world.Items.Single(i=>i.Id==item).Name;
+                missing.Add($"{name}缺 {shortage}（宗門待收 {contracted}）");
+            }
+            if(missing.Count>0) constructionStatus.Text+="｜"+string.Join("、",missing);
+        }
     }
     public void Refresh(WorldState world)
     {

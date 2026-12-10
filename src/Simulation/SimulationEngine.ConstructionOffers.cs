@@ -35,9 +35,15 @@ public sealed partial class SimulationEngine
                 planned.Add(blueprint);
                 batch.Add(new(siteId,offer with {Blueprint=blueprint}));
             }
-            map.ConstructionOffers ??= [];
-            map.ConstructionOffers.AddRange(batch);
-            EventDecisions.Request(state, publisherId, DecisionTrigger.StateChanged);
+            var updated=WorldCodec.Clone(state);
+            Inventory.BeginFrame(updated);
+            updated.HexMap!.ConstructionOffers ??= [];
+            updated.HexMap.ConstructionOffers.AddRange(batch);
+            SectDuties.RequestConstructionMaterials(updated,organization);
+            if(updated.Time?.IndependentMissionExpiryEvents==true)
+                MissionExpiryEvents.Sync(updated,new EventScheduler(updated.Time.DiscreteEvents!));
+            EventDecisions.Request(updated,publisherId,DecisionTrigger.StateChanged);
+            state=updated;
             return true;
         }
     }

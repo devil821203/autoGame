@@ -1,0 +1,9 @@
+{
+  "Id": "sect-quarry",
+  "Name": "宗門採礦場",
+  "Kind": "Sect",
+  "Cost": 100,
+  "Ticks": 8,
+  "Service": "mine",
+  "Materials": { "wood": 2, "mineral": 1 }
+}

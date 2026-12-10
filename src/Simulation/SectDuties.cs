@@ -1,4 +1,5 @@
 using Cultivation.Domain;
+using Cultivation.AI;
 
 namespace Cultivation.Simulation;
 
@@ -46,6 +47,7 @@ internal static class SectDuties
             ActionExecutor.Emit(w, member.Id, "DutyReviewed", $"{org.Id}:fulfilled={fulfilled},misses={misses}");
         }
         if (!publish || w.Clock.Tick % r.MissionIntervalTicks != 0 || org.LeaderId is null) return;
+        RequestConstructionMaterials(w,org.Id);
         Publish(w.MedicineOnly ? "herb" : "pill", r.PillQuantity, r.PillReward); Publish("beast-hide", r.HideQuantity, r.HideReward);
         void Publish(string item, long quantity, long reward)
         {
@@ -60,6 +62,75 @@ internal static class SectDuties
             string? error = MissionActions.Validate(w, intent);
             if (error is null) { MissionActions.Execute(w, intent); ActionExecutor.Emit(w, id, "AutoMissionPublished", item); }
             else ActionExecutor.Emit(w, id, "AutoMissionSkipped", error);
+        }
+    }
+
+    internal static void RequestConstructionMaterials(WorldState w,string organization)
+    {
+        var map=w.HexMap;
+        if(map?.Regional?.Frontier is null || map.ConstructionOffers is not {Count:>0} offers ||
+            w.SectDuty is not { } rules || rules.OrganizationId!=organization ||
+            w.Organizations.Single(o=>o.Id==organization).LeaderId is not { } leader) return;
+        var sites=map.Sites.Where(s=>s.OrganizationId==organization).Select(s=>s.Id).ToHashSet();
+        var definitions=offers.Where(o=>sites.Contains(o.SiteId))
+            .Select(o=>map.BuildingDefinitions.Single(d=>d.Id==o.Offer.Blueprint.DefinitionId)).ToArray();
+        decimal available=Inventory.Balance(w,organization,"spirit-stone")-definitions.Sum(d=>(decimal)d.Cost);
+        long lifetime=rules.MissionLifetimeTicks>0 ? rules.MissionLifetimeTicks : rules.MissionIntervalTicks;
+        if(available<=0 || lifetime>long.MaxValue-w.Clock.Tick) return;
+        foreach(var group in definitions.Where(d=>d.Materials is not null).SelectMany(d=>d.Materials!)
+            .GroupBy(p=>p.Key).OrderBy(g=>g.Key,StringComparer.Ordinal))
+        {
+            string item=group.Key;
+            if(w.SettlementRules is not { } economy || economy.Prices.SingleOrDefault(p=>p.Item==item) is not { } quote ||
+                economy.DailyWage>long.MaxValue-quote.Sell) continue;
+            long price=quote.Sell+economy.DailyWage;
+            decimal pending=w.Missions.Where(m=>m.OrganizationId==organization && m.ResourceId==item && m.Status==MissionStatus.Active)
+                .Sum(m=>(decimal)m.Required-m.Delivered);
+            decimal shortage=group.Sum(p=>(decimal)p.Value)-Inventory.Balance(w,organization,item)-pending;
+            if(shortage<=0) continue;
+            long quantity=(long)Math.Min(shortage,decimal.Floor(available/price));
+            if(quantity<=0) continue;
+            string id=$"construction-supply:{organization}:{item}:{w.NextSequence}";
+            long budget=quantity*price;
+            var intent=new ActionIntent(id,leader,organization,item,quantity,0,DecisionSource.Npc,ActionKind.PublishMission,
+                Offer:new(id,quantity,price,w.Clock.Tick+lifetime,budget));
+            if(MissionActions.Validate(w,intent) is not null) continue;
+            MissionActions.Execute(w,intent);
+            available-=budget;
+        }
+    }
+
+    internal static IEnumerable<ScoredAction> ConstructionDeliveries(WorldState w,CharacterState actor,DecisionSource source)
+    {
+        if(w.HexMap?.Regional?.Frontier is null || w.HexMap.ConstructionOffers is not {Count:>0}) yield break;
+        foreach(var mission in w.Missions.Where(m=>m.Status==MissionStatus.Active && m.Id.StartsWith("construction-supply:",StringComparison.Ordinal) &&
+            ActorKnowledge.CanSeeMission(actor,m) && m.DeadlineTick>w.Clock.Tick+1))
+        {
+            long quantity=Math.Min(mission.Required-mission.Delivered,Inventory.Balance(w,actor.Id,mission.ResourceId));
+            if(quantity<=0)
+            {
+                if(w.SettlementRules?.Prices.SingleOrDefault(p=>p.Item==mission.ResourceId) is not { } quote ||
+                    quote.Sell>=mission.UnitPrice) continue;
+                foreach(var settlement in w.Settlements.Where(s=>SceneSites.IsAt(w.HexMap,actor,w.HexMap.Sites.Single(t=>t.Id==s.SiteId).Anchor)))
+                {
+                    var buy=new ActionIntent($"ai:{actor.Id}:{w.Clock.Tick}",actor.Id,settlement.Id,mission.ResourceId,1,0,source,ActionKind.SettlementBuy);
+                    if(SettlementOperations.Shop(w,settlement,buy) is not { } shop) continue;
+                    string owner=SettlementOperations.Owner(w,settlement,shop);
+                    long units=Math.Min(mission.Required-mission.Delivered,Math.Min(
+                        SettlementDailyEconomy.Available(w,settlement,owner,mission.ResourceId),
+                        SettlementDailyEconomy.Available(w,settlement,actor.Id,"spirit-stone")/quote.Sell));
+                    if(units<=0) continue;
+                    yield return new(buy with {Quantity=units},(double)units*(mission.UnitPrice-quote.Sell)*(actor.WealthWeight+actor.SocialWeight),
+                        $"當地商店有施工用料，採購 {units} 份後可運至宗門交貨。");
+                }
+                continue;
+            }
+            bool accepted=mission.Participants.Contains(actor.Id);
+            var action=accepted ? ActionKind.DeliverMission : ActionKind.AcceptMission;
+            string reason=$"施工缺料，攜帶 {quantity} 份 {mission.ResourceId} 可交付，單價 {mission.UnitPrice}。";
+            yield return new(new($"ai:{actor.Id}:{w.Clock.Tick}",actor.Id,mission.OrganizationId,mission.ResourceId,
+                accepted ? quantity : 1,0,source,action,reason,MissionId:mission.Id),
+                (double)quantity*mission.UnitPrice*(actor.WealthWeight+actor.SocialWeight),reason);
         }
     }
 }

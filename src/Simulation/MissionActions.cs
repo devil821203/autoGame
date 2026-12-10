@@ -9,7 +9,9 @@ internal static class MissionActions
 
     internal static string? Validate(WorldState w, ActionIntent i)
     {
-        if (i.DurationTicks != 0 || i.Quantity <= 0 || i.ResourceId is not ("pill" or "herb" or "beast-hide")) return "Invalid mission action";
+        if (i.DurationTicks != 0 || i.Quantity <= 0 || i.ResourceId is not ("pill" or "herb" or "beast-hide") &&
+            !(w.HexMap?.Regional?.Frontier is not null && w.HexMap.BuildingDefinitions.Any(d=>d.Materials?.ContainsKey(i.ResourceId)==true)))
+            return "Invalid mission action";
         var actor = w.Characters.Single(c => c.Id == i.ActorId);
         var organization = w.Organizations.SingleOrDefault(o => o.Id == i.TargetId);
         if (organization is null || organization.RegionId != actor.RegionId) return "No local mission board";
