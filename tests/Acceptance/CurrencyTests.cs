@@ -6,6 +6,23 @@ internal static class CurrencyTests
 {
     private static void Check(bool ok, string message) { if (!ok) throw new Exception(message); }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[] {
+        ("D03 market payments, refunds and mission escrow conserve circulating money", () => {
+            var world=DemoWorld.Create();
+            world.Ledger=[];
+            void Move(string from,string to,long amount,string reason) =>
+                world.Ledger.Add(new(world.NextSequence++,0,"audit",from,to,"spirit-stone",amount,reason));
+            Move("$genesis","player",100,"Genesis");
+            Move("player","$order:bid",50,"OrderReserved");
+            Move("$order:bid","merchant",20,"OrderPayment");
+            Move("$order:bid","player",5,"OrderPriceImprovement");
+            Move("merchant","$mission:delivery",12,"MissionReserved");
+            Move("player","$escrow:service-fee",4,"ServiceReserved");
+            Move("player","consumed",3,"ConstructionCost");
+            var totals=Cultivation.Headless.DemoResourceAudit.ResourceReport(world).Single();
+            Check(totals.Sources.Count==1 && totals.Sources["$genesis"]==100 && totals.Consumed["ConstructionCost"]==3,
+                "Transfers changed external money flow");
+            Check(totals.Reserved==41 && totals.Available==56 && totals.Circulating==97,"Reserved money lost or double counted");
+        }),
         ("Currency catalog separates active money from pending spirit stones", () => {
             var w = DemoWorld.Create();
             Check(w.Currencies!.Single(c => c.Kind == CurrencyKind.Money) is { Enabled: true, ResourceId: "spirit-stone", Name: "錢財" }, "Money mapping lost");
