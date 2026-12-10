@@ -22,6 +22,35 @@ internal static class MortalCultivationTests
 
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("D04 vitality covers every threshold, exhaustion, natural death and extension",()=>{
+            var rules=GameConfiguration.Find().Read<DemoVitalityRules>(DemoVitalityRules.ConfigurationPath);
+            var example=new DemoLifeSpan(20,100,80);
+            Check(rules.TrainingMultiplier(example)==1.3m && example.RemainingLife==80 &&
+                example.RemainingVitality==60 && example.Extend(10)==new DemoLifeSpan(20,110,90),"Vitality example failed");
+            for(int percent=10;percent<=90;percent+=10)
+            {
+                var boundary=new DemoLifeSpan(1000-percent*10,1100,1000);
+                decimal expected=0.6m+percent/100m;
+                Check(rules.TrainingMultiplier(boundary)==expected &&
+                    rules.TrainingMultiplier(boundary with {Age=boundary.Age+1})==expected-0.1m,"Wrong vitality threshold");
+            }
+            Check(rules.TrainingMultiplier(new(0,100,100))==1.5m && rules.TrainingMultiplier(new(99,100,100))==0.6m &&
+                rules.TrainingMultiplier(new(10,100,0))==0.5m && !new DemoLifeSpan(80,100,80).NaturalDeath &&
+                new DemoLifeSpan(100,100,80).NaturalDeath,"Incorrect exhaustion or death");
+            Reject(()=>rules.TrainingMultiplier(new(20,60,80)),"vitality");
+        }),
+        ("D04 candidate thresholds use exact ceiling, compound across layers and exceed machine integers",()=>{
+            var curves=GameConfiguration.Find().Read<DemoExperienceCurve[]>(DemoExperienceCurve.ConfigurationPath);
+            Check(curves.Length==2,"Missing Demo comparison curve");
+            foreach(var curve in curves)
+            {
+                var values=curve.Thresholds(10).Take(200).ToArray();
+                Check(values[0]==100 && values.Zip(values.Skip(1)).All(p=>p.Second>p.First),"Non-increasing threshold");
+                Check(values[10]==(curve.Name=="A"?2758:109952),"Incorrect first cross-layer threshold");
+                Check(values[^1]>long.MaxValue,"Curve overflowed at high level");
+            }
+            Reject(()=>{_=(curves[0] with {LevelDenominator=0}).Thresholds(10).First();},"ratio");
+        }),
         ("Mortal configured rules and independent layer thresholds", () =>
         {
             var r = Rules;

@@ -1,0 +1,7 @@
+﻿{
+  "ExhaustedMultiplier":0.5,
+  "PositiveMinimumMultiplier":0.6,
+  "StepPercent":10,
+  "StepMultiplier":0.1,
+  "HighestStep":9
+}

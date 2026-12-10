@@ -1,0 +1,4 @@
+﻿[
+  {"Name":"A","BaseExperience":100,"LevelNumerator":13,"LevelDenominator":10,"LayerNumerator":2,"LayerDenominator":1},
+  {"Name":"B","BaseExperience":100,"LevelNumerator":16,"LevelDenominator":10,"LayerNumerator":10,"LayerDenominator":1}
+]

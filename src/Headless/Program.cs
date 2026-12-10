@@ -6,6 +6,23 @@ using Cultivation.Headless;
 
 try
 {
+    if (args is ["--demo-experience-curves"])
+    {
+        var config=GameConfiguration.Find();
+        var training=MortalCultivationConfiguration.Read(config).Training;
+        int count=checked((int)training.LevelsPerLayer);
+        Console.WriteLine("candidate,layer,level,experience");
+        foreach(var curve in config.Read<DemoExperienceCurve[]>(DemoExperienceCurve.ConfigurationPath))
+        {
+            int index=0;
+            foreach(var value in curve.Thresholds(count).Take(3*count))
+            {
+                Console.WriteLine($"{curve.Name},{index/count+1},{index%count+1},{value}");
+                index++;
+            }
+        }
+        return 0;
+    }
     if (args.Length == 3 && args[0] == "--w9-render-fixture")
     {
         var configuration = GameConfiguration.Find();
