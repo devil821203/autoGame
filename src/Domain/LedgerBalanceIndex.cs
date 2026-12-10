@@ -6,13 +6,17 @@ internal sealed class LedgerBalanceIndex(List<LedgerEntry> ledger)
     private readonly List<LedgerEntry> source = ledger;
     private readonly Dictionary<(string, string), long> balances = [];
     private int cursor;
+    internal static bool Supports(string owner) => !owner.StartsWith('$') ||
+        owner.StartsWith("$escrow:",StringComparison.Ordinal) || owner.StartsWith("$mission:",StringComparison.Ordinal) ||
+        owner.StartsWith("$order:",StringComparison.Ordinal);
+
     internal long Balance(List<LedgerEntry> rows, string owner, string item)
     {
         if (!ReferenceEquals(rows, source) || rows.Count < cursor) throw new InvalidOperationException("Transaction ledger must remain append-only");
         while (cursor < rows.Count)
         {
             var e = rows[cursor++];
-            if (!e.From.StartsWith('$') || e.From.StartsWith("$escrow:", StringComparison.Ordinal) || e.From.StartsWith("$mission:", StringComparison.Ordinal))
+            if (Supports(e.From))
                 balances[(e.From, e.ResourceId)] = checked(balances.GetValueOrDefault((e.From, e.ResourceId)) - e.Quantity);
             balances[(e.To, e.ResourceId)] = checked(balances.GetValueOrDefault((e.To, e.ResourceId)) + e.Quantity);
         }

@@ -203,7 +203,7 @@ public static class Inventory
     // The ledger is the only source of balances in phase 0.
     public static long Balance(WorldState world, string owner, string resource)
     {
-        if (world.BalanceIndex is { } index && (!owner.StartsWith('$') || owner.StartsWith("$escrow:", StringComparison.Ordinal) || owner.StartsWith("$mission:", StringComparison.Ordinal))) return index.Balance(world.Ledger, owner, resource);
+        if (world.BalanceIndex is { } index && LedgerBalanceIndex.Supports(owner)) return index.Balance(world.Ledger, owner, resource);
         long balance = 0;
         foreach (var entry in world.Ledger.Where(e => e.ResourceId == resource))
         {

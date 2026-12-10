@@ -28,6 +28,19 @@ internal static class MarketOrderTests
     private static void Start(SimulationEngine e,ActionIntent i){Check(ActionValidator.Validate(e.Snapshot(),i) is null,"Invalid fixture: "+ActionValidator.Validate(e.Snapshot(),i));e.Submit(i);e.AdvanceTo(e.WorldTimeSeconds!.Value);Check(e.Snapshot().Time!.ActionRuntime!.Actions.ContainsKey(i.Id),"Command rejected");}
     private static void Finish(SimulationEngine e)=>e.AdvanceTo(e.WorldTimeSeconds!.Value+600);
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("D11 market escrow index matches ledger after reservation, partial fill and refund",()=>{
+            var w=new WorldState();
+            const string order="$order:partial",item="spirit-stone";
+            w.Ledger.Add(new(1,0,"initial","$genesis","buyer",item,15,"Genesis"));
+            w.Ledger.Add(new(2,0,"bid","buyer",order,item,15,"OrderReserved"));
+            Inventory.BeginFrame(w);
+            Check(Inventory.Balance(w,order,item)==15,"Indexed bid missing");
+            w.Ledger.Add(new(3,1,"fill",order,"seller",item,6,"MarketFill"));
+            Check(Inventory.Balance(w,order,item)==9,"Indexed bid missed debit");
+            w.Ledger.Add(new(4,2,"cancel",order,"buyer",item,9,"OrderRefund"));
+            Check(Inventory.Balance(w,order,item)==0 && Inventory.Balance(w,"buyer",item)==9 &&
+                Inventory.Balance(w,"seller",item)==6 && Inventory.Balance(w,"$genesis",item)==-15,"Indexed refund or issuance mismatch");
+        }),
         ("R5 NPC candidate routes through local order submission and settles against a player bid", () =>
         {
             var world = Fresh();
