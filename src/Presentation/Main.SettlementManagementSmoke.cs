@@ -46,6 +46,14 @@ public partial class Main
                 throw new Exception("Read-only remote query bypassed permissions");
             Save();Load();Render();
             if(p.SelectedSettlementId!=s.Id||WorldCodec.Digest(engine.Snapshot())!=digest)throw new Exception("Reload failed to reset view or preserve world");
+            var historyFixture = engine.Snapshot();
+            for (int n = 0; n < 55; n++)
+                historyFixture.Events.Add(new(historyFixture.NextSequence++, n, $"settlement-day:{s.Id}:{n}", "SettlementStopped", "排序驗收" + n));
+            historyFixture.Ledger.Add(new(historyFixture.NextSequence++, Math.Max(55, historyFixture.Clock.Tick), "history-ui-fixture",
+                s.ResidentsAccountId, s.OrganizationId, "spirit-stone", 1, "最新帳本驗收"));
+            p.Refresh(historyFixture, engine);
+            if (!p.QueryText.Contains("最新帳本驗收")) throw new Exception("Older stoppages displaced a newer ledger entry");
+            GD.Print("SETTLEMENT_HISTORY_ORDER_PASS");
             settlementWindow.Hide();
             GD.Print("SETTLEMENT_MANAGEMENT_UI_SMOKE_PASS: window, public/private ownership query, trade, feedback, ledger filter, multiple settlements, read-only/remote restrictions, save/load reset");
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);GetTree().Quit();

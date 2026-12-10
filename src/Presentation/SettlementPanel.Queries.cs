@@ -202,10 +202,8 @@ public partial class SettlementPanel
             $"實物生產稅率：{w.SettlementTaxRules?.ProductionRate.ToString("P0")??"未啟用"}｜已收生產稅 {w.SettlementDays.Where(d=>d.SettlementId==s.Id).Sum(d=>d.TaxQuantity)} 份\n"+
             $"居民消費累計收入：{w.SettlementConsumption.Where(c=>c.SettlementId==s.Id).Sum(c=>c.Income)} 錢財\n"+
             "以下顯示最近50筆符合篩選的帳本；商品收入不等於扣除工資後的淨利。";
-        var records=ledger.OrderByDescending(e=>e.Sequence).Select(e=>$"Tick {e.Tick}｜{Reason(e.Reason)}｜{AccountName(w,e.From)} → {AccountName(w,e.To)}｜{ItemName(w,e.ResourceId)} {e.Quantity}").ToList();
-        records.InsertRange(0,w.Events.Where(e=>e.Kind=="SettlementStopped"&&e.ActionId.StartsWith("settlement-day:"+s.Id+":",StringComparison.Ordinal))
-            .OrderByDescending(e=>e.Sequence).Select(e=>$"Tick {e.Tick}｜停工｜工資不足：{e.Detail}"));
-        records.InsertRange(0,w.SettlementPopulationGrowth.Where(p=>p.SettlementId==s.Id).OrderByDescending(p=>p.Tick).Select(p=>$"Tick {p.Tick}｜人口成長｜完整消耗{p.ConsumedGroups}組／最低{p.MinimumGroups}組｜增長值{p.Delta:+0;-0;0}→{p.ProgressAfter}｜人口{p.PopulationBefore}→{p.PopulationAfter}"));
+        string LedgerLine(LedgerEntry e) => $"Tick {e.Tick}｜{Reason(e.Reason)}｜{AccountName(w,e.From)} → {AccountName(w,e.To)}｜{ItemName(w,e.ResourceId)} {e.Quantity}";
+        IEnumerable<string> records;
         if (PlayerKnowledgeOnly && !w.Organizations.Any(org=>org.Id==s.OrganizationId && org.LeaderId==actor.Id))
         {
             var accessibleAccounts=w.Organizations.Where(org=>org.LeaderId==actor.Id)
@@ -213,7 +211,7 @@ public partial class SettlementPanel
             accounts.Text="本人與所管理組織的當地收支";
             records=ledger.Where(e=>accessibleAccounts.Contains(e.From)||accessibleAccounts.Contains(e.To))
                 .OrderByDescending(e=>e.Sequence)
-                .Select(e=>$"Tick {e.Tick}｜{Reason(e.Reason)}｜{AccountName(w,e.From)} → {AccountName(w,e.To)}｜{ItemName(w,e.ResourceId)} {e.Quantity}").ToList();
+                .Select(LedgerLine);
             overview.Text=$"{site.Name}｜{(present?"已抵達":"已知聚落")}｜等級 {s.Level}";
             summary.Text=overview.Text;
             stocks.Text="物品｜角色持有｜收購／販售\n"+string.Join("\n",r.Prices.Select(p=>
@@ -221,12 +219,30 @@ public partial class SettlementPanel
             workforce.Text=string.Join("\n",s.Buildings.Select(b=>accessibleAccounts.Contains(SettlementOperations.Owner(w,s,b))
                 ? $"{BuildingName(b.Kind)}｜僱員 {b.EmployeeCount}/{b.EmployeeLimit}" : BuildingName(b.Kind)));
         }
+        else
+        {
+            // Only the first 50 matches of each source can appear in the combined history.
+            IEnumerable<(long Tick, string Text)> Matches(IEnumerable<(long Tick, string Text)> entries) =>
+                entries.Where(entry => entry.Text.Contains(querySearch.Text, StringComparison.OrdinalIgnoreCase)).Take(50);
+            var transactions = ledger.OrderByDescending(e => e.Tick).ThenByDescending(e => e.Sequence)
+                .Select(e => (e.Tick, LedgerLine(e)));
+            var stops = w.Events.Where(e => e.Kind == "SettlementStopped" &&
+                    e.ActionId.StartsWith("settlement-day:" + s.Id + ":", StringComparison.Ordinal))
+                .OrderByDescending(e => e.Tick).ThenByDescending(e => e.Sequence)
+                .Select(e => (e.Tick, $"Tick {e.Tick}｜停工｜工資不足：{e.Detail}"));
+            var growthEvents = w.SettlementPopulationGrowth.Where(p => p.SettlementId == s.Id)
+                .OrderByDescending(p => p.Tick)
+                .Select(p => (p.Tick, $"Tick {p.Tick}｜人口成長｜完整消耗{p.ConsumedGroups}組／最低{p.MinimumGroups}組｜增長值{p.Delta:+0;-0;0}→{p.ProgressAfter}｜人口{p.PopulationBefore}→{p.PopulationAfter}"));
+            records = Matches(growthEvents).Concat(Matches(stops)).Concat(Matches(transactions))
+                .OrderByDescending(row => row.Tick).Select(row => row.Text);
+        }
+        var orderFeedback = new List<string>();
         foreach(var key in pendingOrders.Where(p=>p.Value.Settlement==s.Id).ToArray()){
             var ev=w.Events.LastOrDefault(e=>e.ActionId==key.Key&&e.Kind is "Rejected" or "TimedCompletionRejected" or "SettlementActionCompleted" or "Completed");
             string result=ev is null?"已排隊，等待Tick":ev.Kind is "Rejected" or "TimedCompletionRejected"?"失敗："+Explain(ev.Detail):"已完成";
-            records.Insert(0,$"操作｜{key.Value.Name}｜{result}");if(feedbackOrderId==key.Key)feedback.Text=key.Value.Name+"："+result;
+            orderFeedback.Insert(0,$"操作｜{key.Value.Name}｜{result}");if(feedbackOrderId==key.Key)feedback.Text=key.Value.Name+"："+result;
         }
-        history.Text=string.Join("\n",records.Where(line=>line.Contains(querySearch.Text,StringComparison.OrdinalIgnoreCase)).Take(50));
+        history.Text=string.Join("\n",orderFeedback.Concat(records).Where(line=>line.Contains(querySearch.Text,StringComparison.OrdinalIgnoreCase)).Take(50));
         if(history.Text.Length==0)history.Text="沒有符合條件的紀錄。";
         foreach(var pair in actionButtons){
             var intent=CreateIntent(w,s,pair.Key);var error=ActionValidator.Validate(w,intent);
