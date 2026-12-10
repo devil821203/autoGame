@@ -99,8 +99,16 @@ public static class HexNavigation
     public static HexCoord Position(HexMapState map, CharacterState actor) => actor.HexPosition ?? Resolve(map, actor.DemoLocationId)
         ?? throw new InvalidDataException("Missing hex position");
     // Stable Dijkstra search: deterministic ties; all costs are positive integer Ticks.
-    public static List<HexCoord>? Path(HexMapState map, HexCoord from, HexCoord to)
+    public static List<HexCoord>? Path(HexMapState map, HexCoord from, HexCoord to) =>
+        Path(map,from,to,out _);
+
+    public static List<HexCoord>? Path(HexMapState map, HexCoord from, HexCoord to, out long duration) =>
+        Path(map,from,to,out duration,null);
+
+    public static List<HexCoord>? Path(HexMapState map, HexCoord from, HexCoord to, out long duration,
+        IReadOnlySet<HexCoord>? avoid)
     {
+        duration = long.MaxValue;
         var tiles = map.Tiles.ToDictionary(t => t.Coord);
         if (!tiles.ContainsKey(from) || !tiles.TryGetValue(to, out var goal) || !Passable(goal)) return null;
         var frontier = new PriorityQueue<HexCoord, (long Cost, int Q, int R)>();
@@ -112,13 +120,14 @@ public static class HexNavigation
             if (priority.Cost != costs[at]) continue;
             if (at == to)
             {
+                duration = priority.Cost;
                 var path = new List<HexCoord>();
                 while (at != from) { path.Add(at); at = previous[at]; }
                 path.Reverse(); return path;
             }
             foreach (var next in at.Neighbors())
             {
-                if (!tiles.TryGetValue(next, out var tile) || !Passable(tile)||!RegionGeometry.Allows(map,at,next)) continue;
+                if (avoid?.Contains(next) == true || !tiles.TryGetValue(next, out var tile) || !Passable(tile)||!RegionGeometry.Allows(map,at,next)) continue;
                 long cost = checked(costs[at] + Cost(map, tile));
                 if (costs.TryGetValue(next, out long old) && old <= cost) continue;
                 costs[next] = cost; previous[next] = at; frontier.Enqueue(next, (cost, next.Q, next.R));

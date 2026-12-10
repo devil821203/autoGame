@@ -57,6 +57,17 @@ internal static class HexWorldTests
             var shortMap = new HexMapState { Movement = new(1, 8, 9), Tiles = [new(new(0,0)), new(new(1,0), Forest: true), new(new(2,0)), new(new(0,1)), new(new(1,1))] };
             Check(!HexNavigation.Path(shortMap, new(0,0), new(2,0))!.Contains(new(1,0)), "Ignored weighted movement");
         }),
+        ("D03 civilian routing detours around occupied cells and declines isolated jobs", () =>
+        {
+            var map = new HexMapState { Movement = new(1,1,1), Tiles = [
+                new(new(0,0)),new(new(1,0)),new(new(2,0)),new(new(0,1)),new(new(1,1))] };
+            var occupied = new HashSet<HexCoord> {new(1,0)};
+            var detour = HexNavigation.Path(map,new(0,0),new(2,0),out long cost,occupied);
+            Check(detour is {Count:3} && cost==3 && !detour.Any(occupied.Contains),"No safe detour");
+            occupied.Add(new(0,1));
+            Check(HexNavigation.Path(map,new(0,0),new(2,0),out _,occupied) is null,"Unsafe migration route accepted");
+            Check(HexNavigation.Path(map,new(0,0),new(2,0))!.Count==2,"Civilian avoidance changed regular travel");
+        }),
         ("Hex travel progresses one cell, preserves busy rules and resumes exactly", () =>
         {
             var w = HexWorldScenario.Create(); var engine = new SimulationEngine(w);
