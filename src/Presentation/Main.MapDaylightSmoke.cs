@@ -51,7 +51,7 @@ public partial class Main
             var lake = map.Tiles.First(tile => tile.Terrain == HexTerrain.Lake);
             canvas.FollowPlayer = false;
             canvas.CenterOn(lake.Coord);
-            async Task<byte[]> WaterPixels(long seconds)
+            async Task<byte[]> TerrainPixels(long seconds)
             {
                 sample.Time.DiscreteEvents.WorldTime = seconds;
                 canvas.Refresh(sample, null);
@@ -61,16 +61,36 @@ public partial class Main
                 return patch.GetData();
             }
             long midday = daySeconds / 2;
-            var first = await WaterPixels(midday);
-            var moved = await WaterPixels(midday + 13);
-            var repeated = await WaterPixels(midday);
+            var first = await TerrainPixels(midday);
+            var moved = await TerrainPixels(midday + 13);
+            var repeated = await TerrainPixels(midday);
             if (first.SequenceEqual(moved) || !first.SequenceEqual(repeated))
                 throw new InvalidOperationException("Visible lake ripple did not advance and replay");
             canvas.KnownCells = new HashSet<HexCoord> { at };
-            var hidden = await WaterPixels(midday);
-            if (!hidden.SequenceEqual(await WaterPixels(midday + 13)))
+            var hidden = await TerrainPixels(midday);
+            if (!hidden.SequenceEqual(await TerrainPixels(midday + 13)))
                 throw new InvalidOperationException("Fog revealed water movement");
             GD.Print($"MAP_LAKE_RIPPLE_PASS cell={lake.Coord} replay=true fog=true");
+            var forest = map.Tiles.First(tile => tile.Forest && tile.Terrain != HexTerrain.Lake && tile.Coord.DistanceTo(at) > 1);
+            canvas.CenterOn(forest.Coord);
+            canvas.KnownCells = null;
+            var canopy = await TerrainPixels(midday);
+            if (canopy.SequenceEqual(await TerrainPixels(midday + 13)) || !canopy.SequenceEqual(await TerrainPixels(midday)))
+                throw new InvalidOperationException("Visible forest failed movement or replay check");
+            using (var forestCapture = viewport.GetTexture().GetImage())
+            {
+                string path = ProjectSettings.GlobalizePath("user://forest-noon.png");
+                if (forestCapture.SavePng(path) != Error.Ok) throw new IOException("Forest screenshot save failed");
+                GD.Print($"MAP_FOREST_CAPTURE {path}");
+            }
+            canvas.ShowTerrain = false;
+            var layerOff = await TerrainPixels(midday);
+            if (!layerOff.SequenceEqual(await TerrainPixels(midday + 13))) throw new InvalidOperationException("Hidden terrain layer exposed forest movement");
+            canvas.ShowTerrain = true;
+            canvas.KnownCells = new HashSet<HexCoord> { at, forest.Coord };
+            var lastSeen = await TerrainPixels(midday);
+            if (!lastSeen.SequenceEqual(await TerrainPixels(midday + 13))) throw new InvalidOperationException("Out-of-sight forest exposed movement");
+            GD.Print($"MAP_FOREST_PASS cell={forest.Coord} replay=true layer=true sight=true");
             GD.Print($"MAP_DAYLIGHT_PASS midnight={night.Visible.ToHtml()} noon={noon.Visible.ToHtml()} fog={noon.Fog.ToHtml()} restored=true");
             GetTree().Quit();
         }

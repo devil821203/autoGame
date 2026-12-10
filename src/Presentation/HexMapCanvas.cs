@@ -179,6 +179,19 @@ public partial class HexMapCanvas : Control
         }
     }
 
+    private void DrawForest(HexCoord cell, Vector2 center, long seconds, Color daylight)
+    {
+        float phase = Mathf.Tau * ((seconds % 43) / 43f + cell.Q * .17f + cell.R * .09f);
+        for (int tree = 0; tree < 2; tree++)
+        {
+            var root = center + new Vector2(-11 + 18 * tree, -3 - 3 * tree) * zoom;
+            var crown = root + new Vector2(2 * Mathf.Sin(phase + tree), -5) * zoom;
+            DrawLine(root, crown, new Color("775e40") * daylight, 2 * zoom, true);
+            DrawCircle(crown, 4 * zoom, new Color("477953") * daylight);
+            DrawCircle(crown + new Vector2(-1, -1) * zoom, 2 * zoom, new Color("77a365") * daylight);
+        }
+    }
+
     public override void _Draw()
     {
         Follow();
