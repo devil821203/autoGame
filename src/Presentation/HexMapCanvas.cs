@@ -109,7 +109,18 @@ public partial class HexMapCanvas : Control
         sprite.Scale=Vector2.One*(2*Radius*zoom/sprite.Get("cell_size").AsInt32());
     }
     private Vector2 Center(HexCoord c) => new Vector2(Mathf.Sqrt(3) * Radius * (c.Q + c.R / 2f), Radius * 1.5f * c.R) * zoom + pan;
-    private Vector2[] Polygon(HexCoord c) => Enumerable.Range(0, 6).Select(i => Center(c) + Vector2.FromAngle(Mathf.DegToRad(60 * i - 30)) * Radius * zoom).ToArray();
+    private static readonly Vector2[] CornerOffsets = Enumerable.Range(0, 6)
+        .Select(i => Vector2.FromAngle(Mathf.DegToRad(60 * i - 30)) * Radius).ToArray();
+    private readonly Vector2[] polygon = new Vector2[6];
+    private readonly Vector2[] outline = new Vector2[7];
+
+    private Vector2[] SetPolygon(Vector2 center)
+    {
+        for (int i = 0; i < CornerOffsets.Length; i++)
+            outline[i] = polygon[i] = center + CornerOffsets[i] * zoom;
+        outline[6] = polygon[0];
+        return polygon;
+    }
     public void Refresh(WorldState snapshot, HexCoord? selection)
     {
         UpdateAvatar(snapshot);
@@ -131,7 +142,7 @@ public partial class HexMapCanvas : Control
             }
             if (button.Pressed && button.ButtonIndex == MouseButton.Left && world?.HexMap is { } map)
             {
-                var tile = map.Tiles.FirstOrDefault(t => Geometry2D.IsPointInPolygon(button.Position, Polygon(t.Coord)));
+                var tile = map.Tiles.FirstOrDefault(t => Geometry2D.IsPointInPolygon(button.Position, SetPolygon(Center(t.Coord))));
                 if (tile is not null) Selected?.Invoke(tile.Coord); AcceptEvent();
             }
         }
@@ -177,11 +188,11 @@ public partial class HexMapCanvas : Control
         foreach (var tile in map.Tiles)
         {
             var p = Center(tile.Coord); if (p.X < -60 || p.Y < -60 || p.X > Size.X + 60 || p.Y > Size.Y + 60) continue;
-            var polygon = Polygon(tile.Coord);
+            SetPolygon(p);
             var color = !IsKnown(tile.Coord) ? new Color("27302e") : TerrainColor(tile,daylight);
             DrawColoredPolygon(polygon, color);
-            DrawPolyline(polygon.Append(polygon[0]).ToArray(), new Color("293e37"), 1, true);
-            if (selected == tile.Coord) DrawPolyline(polygon.Append(polygon[0]).ToArray(), Colors.Gold, 3, true);
+            DrawPolyline(outline, new Color("293e37"), 1, true);
+            if (selected == tile.Coord) DrawPolyline(outline, Colors.Gold, 3, true);
             if (!IsKnown(tile.Coord)) continue;
             if (ShowInfluence && SettlementInfluence.ContainsKey(tile.Coord))
                 DrawCircle(p + new Vector2(-12, 11) * zoom, 4 * zoom, Colors.Violet);
