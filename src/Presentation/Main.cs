@@ -1170,16 +1170,19 @@ public partial class Main : Control
         boardBattlePanel.Refresh(snapshot);
         socialPanel.Refresh(snapshot);
         governancePanel.Refresh(snapshot);
-        status.Text = $"Tick {snapshot.Clock.Tick}｜{(paused ? "暫停" : "運作中")}｜{speed}倍速（1倍每秒4 Tick）｜待提交 {snapshot.Pending.Count}｜排程 {snapshot.Scheduled.Count}\n" +
-            $"NPC {snapshot.Characters.Count - 1}｜交易 {snapshot.Events.Count(e => e.Kind == "Trade")}｜煉丹成功 {snapshot.Events.Count(e => e.Kind == "BrewSucceeded")}｜失敗 {snapshot.Events.Count(e => e.Kind == "BrewFailed")}" +
-            $"　青雲宗: {Inventory.Balance(snapshot, "sect", "spirit-stone")}";
-        if (snapshot.MedicineOnly) status.Text = "藥物測試：煉丹及原耗丹行動已暫停，丹藥已移除。\n" + status.Text;
-        if (snapshot.Time?.DiscreteEvents is { } eventClock) status.Text = $"R1事件時間 {eventClock.WorldTime}秒｜相容步進 {snapshot.Clock.Tick}｜停止原因 {engine.LastAdvance?.Reason.ToString() ?? "等待指令"}\n" + status.Text;
-        if (snapshot.Time?.ActionRuntime is { } runtime) status.Text = $"R2行動 {runtime.Actions.Count}｜進行中 {runtime.Actions.Values.Count(a=>a.Phase==ActionPhase.Running)}｜有效資產預留 {runtime.Reservations.Values.Count(r=>r.Remaining>0)}\n"+status.Text;
-        RenderEventDecisionStatus(snapshot);
-        if(snapshot.Time?.PlayerControl is not null)status.Text=(engine.RequiresControlSelection?"R6b等待有效控制角色":"R6b目前控制 "+snapshot.Characters.Single(a=>a.Id==snapshot.ControlledCharacterId).Name)+"\n"+status.Text;
         if (journal.PlayerKnowledgeOnly)
             status.Text = $"{(paused ? "暫停" : "運作中")}｜{speed}倍速";
+        else
+        {
+            status.Text = $"Tick {snapshot.Clock.Tick}｜{(paused ? "暫停" : "運作中")}｜{speed}倍速（1倍每秒4 Tick）｜待提交 {snapshot.Pending.Count}｜排程 {snapshot.Scheduled.Count}\n" +
+                $"NPC {snapshot.Characters.Count - 1}｜交易 {snapshot.Events.Count(e => e.Kind == "Trade")}｜煉丹成功 {snapshot.Events.Count(e => e.Kind == "BrewSucceeded")}｜失敗 {snapshot.Events.Count(e => e.Kind == "BrewFailed")}" +
+                $"　青雲宗: {Inventory.Balance(snapshot, "sect", "spirit-stone")}";
+            if (snapshot.MedicineOnly) status.Text = "藥物測試：煉丹及原耗丹行動已暫停，丹藥已移除。\n" + status.Text;
+            if (snapshot.Time?.DiscreteEvents is { } eventClock) status.Text = $"R1事件時間 {eventClock.WorldTime}秒｜相容步進 {snapshot.Clock.Tick}｜停止原因 {engine.LastAdvance?.Reason.ToString() ?? "等待指令"}\n" + status.Text;
+            if (snapshot.Time?.ActionRuntime is { } runtime) status.Text = $"R2行動 {runtime.Actions.Count}｜進行中 {runtime.Actions.Values.Count(a=>a.Phase==ActionPhase.Running)}｜有效資產預留 {runtime.Reservations.Values.Count(r=>r.Remaining>0)}\n"+status.Text;
+            RenderEventDecisionStatus(snapshot);
+            if(snapshot.Time?.PlayerControl is not null)status.Text=(engine.RequiresControlSelection?"R6b等待有效控制角色":"R6b目前控制 "+snapshot.Characters.Single(a=>a.Id==snapshot.ControlledCharacterId).Name)+"\n"+status.Text;
+        }
         if (snapshot.Time is { } time)
         {
             var date = CalendarCalculator.Date(snapshot.Clock.Tick, time.Rules);
@@ -1196,13 +1199,21 @@ public partial class Main : Control
             status.Text = $"第{date.Year}年 {date.Season}季{date.Day}日 {clock}｜{actor.Name} AP {ap.Remaining}/{time.Rules.DailyActionPoints}｜忙碌剩餘 {GameTimeDisplay.Duration(snapshot, Math.Max(0, ap.BusyThroughTick - snapshot.Clock.Tick))}\n" +
                 (battlePaused ? $"玩家戰鬥：世界時間凍結，戰後補{GameTimeDisplay.Duration(snapshot, time.Rules.BattleActionPoints)}\n" : "") + status.Text;
         }
+        if (journal.PlayerKnowledgeOnly)
+        {
+            string aspiration = snapshot.Aspirations.SingleOrDefault(a => a.Id == actor.Aspiration)?.Name ?? actor.Aspiration.ToString();
+            string condition = actor.Stamina?.Unconscious == true ? "昏厥" : actor.Stamina?.Resting == true ? "休息中" :
+                snapshot.StaminaRules is { } rules && StaminaCalculator.Fatigued(actor,rules) ? "疲勞" : "";
+            actorDetails.Text = $"{actor.Name}｜志向 {aspiration}｜生命 {actor.Health}｜體力 {actor.Stamina?.Current.ToString() ?? "未啟用"} {condition}｜修為 {actor.Cultivation}\n" +
+                $"錢財 {Inventory.Balance(snapshot,actor.Id,"spirit-stone")}｜藥材 {Inventory.Balance(snapshot,actor.Id,"herb")}｜聲望 {actor.Reputation}";
+            return;
+        }
         var needs = CharacterDevelopment.Needs(actor, Inventory.Balance(snapshot, actor.Id, "spirit-stone"), Inventory.Balance(snapshot, actor.Id, "herb"), Inventory.Balance(snapshot, actor.Id, "pill"), snapshot.Rules);
         var plan = snapshot.Plans.SingleOrDefault(p => p.ActorId == actor.Id);
         actorDetails.Text = $"{actor.Name}｜志向 {snapshot.Aspirations.SingleOrDefault(a => a.Id == actor.Aspiration)?.Name ?? actor.Aspiration.ToString()}｜體力 {actor.Stamina?.Current.ToString() ?? "未啟用"}{(actor.Stamina?.Unconscious == true ? " 昏厥" : actor.Stamina?.Resting == true ? " 休息中" : snapshot.StaminaRules is { } sr && StaminaCalculator.Fatigued(actor, sr) ? " 疲勞" : "")}｜生命 {actor.Health}｜修為 {actor.Cultivation}｜煉丹熟練 {actor.AlchemyExperience}\n" +
             $"錢財 {Inventory.Balance(snapshot, actor.Id, "spirit-stone")}｜藥材 {Inventory.Balance(snapshot, actor.Id, "herb")}｜丹藥 {Inventory.Balance(snapshot, actor.Id, "pill")}｜財富需求 {needs.Wealth:F2}｜成長需求 {needs.Growth:F2}\n" +
             $"服務：{string.Join("、", CharacterDevelopment.Services(actor))}｜治療 {needs.Healing:F2}｜安全 {needs.Safety:F2}｜聲望 {actor.Reputation}\n" +
             $"計畫：{(plan is null ? "重新評估／無計畫" : plan.Goal + " → " + string.Join(" → ", plan.Steps))}";
-        if (journal.PlayerKnowledgeOnly) return;
         var decision = snapshot.Events.LastOrDefault(e => e.Kind == "Decision" && (e.ActionId.StartsWith("ai:" + actor.Id + ":", StringComparison.Ordinal) || e.ActionId.StartsWith("player-auto:" + actor.Id + ":", StringComparison.Ordinal)));
         log.Text = "角色決策\n" + (EventDecisionDetails(snapshot, actor.Id) ?? decision?.Detail ?? "尚無決策") + "\n\n事件\n" + string.Join("\n", snapshot.Events.TakeLast(8).Select(e => $"[{e.Tick}] {e.ActionId}: {e.Kind} {e.Detail}")) +
             "\n\n帳本（含初始來源與保留帳戶）\n" + string.Join("\n", snapshot.Ledger.TakeLast(12).Select(e => $"[{e.Tick}] {e.From} → {e.To}: {e.Quantity} {e.ResourceId} ({e.Reason})"));

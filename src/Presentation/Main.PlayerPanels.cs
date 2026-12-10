@@ -36,6 +36,8 @@ public partial class Main
         {
             if(playableDemoMenu is not null) playableDemoMenu.Hide();
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            if(!actorDetails.Text.Contains("生命") || actorDetails.Text.Contains("煉丹") || actorDetails.Text.Contains("計畫") || status.Text.Contains("相容步進"))
+                throw new InvalidOperationException("Player summary includes developer details or lacks health");
             float original=tabs.Size.Y;
             split.SplitOffsets=[(int)details.Size.Y+48];
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
