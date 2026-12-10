@@ -62,11 +62,16 @@ public static class WorldIntegrity
             throw new InvalidDataException("Unsupported schema or invalid clock/random state.");
         var owners = world.Characters.Select(c => c.Id).Concat(world.Organizations.Select(o => o.Id)).ToArray();
         var ownerSet = owners.ToHashSet(StringComparer.Ordinal);
-        var notificationEvents = world.Events.ToLookup(e => e.Sequence);
         var characters = world.Characters.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
-        if (world.Notifications.Distinct().Count() != world.Notifications.Count || world.Notifications.Any(n =>
-            !characters.Contains(n.RecipientId) || notificationEvents[n.EventSequence].Count() != 1 ||
-            notificationEvents[n.EventSequence].Single().Kind != "ResourceRegenerated")) throw new InvalidDataException("Invalid world notification source or recipient");
+        if (world.Notifications.Count > 0)
+        {
+            var notifiedSequences = world.Notifications.Select(n => n.EventSequence).ToHashSet();
+            var notificationEvents = world.Events.Where(e => notifiedSequences.Contains(e.Sequence)).ToLookup(e => e.Sequence);
+            if (world.Notifications.Distinct().Count() != world.Notifications.Count || world.Notifications.Any(n =>
+                !characters.Contains(n.RecipientId) || notificationEvents[n.EventSequence].Count() != 1 ||
+                notificationEvents[n.EventSequence].Single().Kind != "ResourceRegenerated"))
+                throw new InvalidDataException("Invalid world notification source or recipient");
+        }
         var rules = world.Rules;
         if (world.Characters.Any(c => !double.IsFinite(c.SectAffinity) || c.SectAffinity is < 0 or > 1)) throw new InvalidDataException("Invalid sect affinity.");
         if (rules.HealingPerPill <= 0 || rules.HealingPerPill > 100 || rules.MemoryTicks <= 0 || rules.PlanLifetimeTicks <= 0 || rules.DecisionBudget <= 0 || rules.GatheringExperiencePerSpeedLevel <= 0 ||

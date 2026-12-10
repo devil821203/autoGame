@@ -11,20 +11,25 @@ internal static class ActionRuntimeIntegrity
             throw new InvalidDataException("Invalid R2 runtime/version; seconds mode required");
         if(runtime.Actions.Values.Any(a=>a is null)||runtime.Reservations.Values.Any(r=>r is null)||runtime.Capacities.Values.Any(p=>p is null))
             throw new InvalidDataException("Null entry in R2 action/reservation/capacity snapshot");
-        bool Owner(string id)=>w.Characters.Any(a=>a.Id==id)||w.Organizations.Any(o=>o.Id==id);
+        var actors=w.Characters.ToDictionary(c=>c.Id,StringComparer.Ordinal);
+        var owners=actors.Keys.Concat(w.Organizations.Select(o=>o.Id)).ToHashSet(StringComparer.Ordinal);
+        var processed=w.ProcessedIntentIds.ToHashSet(StringComparer.Ordinal);
+        var charges=w.Time.Charges.ToLookup(c=>c.ActionId,StringComparer.Ordinal);
+        var actionEvents=w.Events.Where(e=>runtime.Actions.ContainsKey(e.ActionId)).ToLookup(e=>e.ActionId,StringComparer.Ordinal);
+        bool Owner(string id)=>owners.Contains(id);
         foreach(var pair in runtime.Actions)
         {
             var a=pair.Value;
-            if(pair.Key!=a.Id||string.IsNullOrWhiteSpace(a.Id)||string.IsNullOrWhiteSpace(a.ResourceId)||!Owner(a.ActorId)||!w.Characters.Any(c=>c.Id==a.WorkerId)||
-                !ActionLifecycle.Supports(a.Kind)||!w.ProcessedIntentIds.Contains(a.Id)||!Enum.IsDefined(a.Phase)||
+            if(pair.Key!=a.Id||string.IsNullOrWhiteSpace(a.Id)||string.IsNullOrWhiteSpace(a.ResourceId)||!Owner(a.ActorId)||!actors.ContainsKey(a.WorkerId)||
+                !ActionLifecycle.Supports(a.Kind)||!processed.Contains(a.Id)||!Enum.IsDefined(a.Phase)||
                 a.Phase is ActionPhase.Proposed or ActionPhase.Validated or ActionPhase.Reserved||a.StartedAt<0||a.StartedAt>events.WorldTime||a.DueAt<a.StartedAt||
                 a.TotalSegments<=0||a.CompletedSegments<0||a.CompletedSegments>a.TotalSegments||a.StaminaConsumed<0||a.StaminaAtStart<0||
                 a.ApPolicy!=ConsumptionPolicy.PaidUpfrontNoRefund||a.StaminaPolicy!=(MortalTrainingActions.Handles(a.Kind)?ConsumptionPolicy.PerCompletedSegment:ConsumptionPolicy.PaidUpfrontNoRefund)||
                 !(a.Kind==ActionKind.Wait && w.Time.ActionDriven?.WaitActionPoints==0 &&
-                  !w.Time.Charges.Any(c=>c.ActionId==a.Id&&c.ActorId==a.ActorId) || a.Kind==ActionKind.Rest && w.Time.ActionDriven?.RestActionPointsPerStep is > 0 &&
-                  !w.Time.Charges.Any(c=>c.ActionId==a.Id&&c.ActorId==a.ActorId)) &&
-                  !w.Time.Charges.Any(c=>c.ActionId==a.Id&&c.ActorId==a.ActorId&&c.Cost>0)||
-                a.ActionPointsPaid!=ActionLifecycle.PaidActionPoints(w,a)||
+                  !charges[a.Id].Any(c=>c.ActorId==a.ActorId) || a.Kind==ActionKind.Rest && w.Time.ActionDriven?.RestActionPointsPerStep is > 0 &&
+                  !charges[a.Id].Any(c=>c.ActorId==a.ActorId)) &&
+                  !charges[a.Id].Any(c=>c.ActorId==a.ActorId&&c.Cost>0)||
+                a.ActionPointsPaid!=ActionLifecycle.PaidActionPoints(w,a,charges)||
                 !events.Versions.TryGetValue(a.Id,out long version)||version!=a.Version||a.Transitions is null||
                 a.Transitions.Any(t=>t is null)||a.Transitions.Count!=(ActionLifecycle.Terminal(a.Phase)?5:4)||
                 !a.Transitions.Take(4).Select(t=>t.Phase).SequenceEqual(new[]{ActionPhase.Proposed,ActionPhase.Validated,ActionPhase.Reserved,ActionPhase.Running})||
@@ -74,8 +79,8 @@ internal static class ActionRuntimeIntegrity
                 string eventKind=a.Kind is ActionKind.EquipCraftedItem or ActionKind.UnequipCraftedItem?"LifeEquipmentChanged":"Completed";
                 if(a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Failed) ||
                     a.Phase==ActionPhase.Running && (deferred is null || deferred.Intent.Kind!=a.Kind || deferred.Intent.ActorId!=a.ActorId || deferred.Intent.TargetId!=a.ActorId || deferred.Intent.ResourceId!=a.ResourceId || deferred.DueAtSeconds!=a.DueAt) ||
-                    a.Phase==ActionPhase.Completed && w.Events.Count(e=>e.ActionId==a.Id&&e.Kind==eventKind)!=1 ||
-                    a.Phase==ActionPhase.Failed && w.Events.Any(e=>e.ActionId==a.Id&&e.Kind==eventKind))
+                    a.Phase==ActionPhase.Completed && actionEvents[a.Id].Count(e=>e.Kind==eventKind)!=1 ||
+                    a.Phase==ActionPhase.Failed && actionEvents[a.Id].Any(e=>e.Kind==eventKind))
                     throw new InvalidDataException("R2 equipment change mismatch: "+a.Id);
             }
             if (a.Kind is ActionKind.PublishMission or ActionKind.AcceptMission or ActionKind.CancelMission)
@@ -84,8 +89,8 @@ internal static class ActionRuntimeIntegrity
                 string eventKind=a.Kind switch {ActionKind.PublishMission=>"MissionPublished",ActionKind.AcceptMission=>"MissionAccepted",_=>"MissionCancelled"};
                 if(a.TargetId is null || !w.Organizations.Any(o=>o.Id==a.TargetId) || a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Failed) ||
                     a.Phase==ActionPhase.Running && (deferred is null || deferred.Intent.Kind!=a.Kind || deferred.Intent.ActorId!=a.ActorId || deferred.Intent.TargetId!=a.TargetId || deferred.Intent.ResourceId!=a.ResourceId || deferred.DueAtSeconds!=a.DueAt) ||
-                    a.Phase==ActionPhase.Completed && w.Events.Count(e=>e.ActionId==a.Id&&e.Kind==eventKind)!=1 ||
-                    a.Phase==ActionPhase.Failed && w.Events.Any(e=>e.ActionId==a.Id&&e.Kind==eventKind))
+                    a.Phase==ActionPhase.Completed && actionEvents[a.Id].Count(e=>e.Kind==eventKind)!=1 ||
+                    a.Phase==ActionPhase.Failed && actionEvents[a.Id].Any(e=>e.Kind==eventKind))
                     throw new InvalidDataException("R2 mission command mismatch: "+a.Id);
             }
             if (a.Kind == ActionKind.DeliverMission)
@@ -99,11 +104,11 @@ internal static class ActionRuntimeIntegrity
             }
             if (a.Kind == ActionKind.Rest)
             {
-                var actor=w.Characters.Single(c=>c.Id==a.ActorId);
+                var actor=actors[a.ActorId];
                 bool resting=actor.Stamina?.Resting==true||w.Time.ApRestingActors.Contains(a.ActorId);
                 if(a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Interrupted) ||
                     a.Phase==ActionPhase.Running && (!resting || actor.Health<=0 || !w.Time.RestDueSeconds.TryGetValue(a.ActorId,out long due) || due!=a.DueAt) ||
-                    a.Phase==ActionPhase.Completed && w.Events.Count(e=>e.ActionId==a.Id&&e.Kind=="RestStarted")!=1)
+                    a.Phase==ActionPhase.Completed && actionEvents[a.Id].Count(e=>e.Kind=="RestStarted")!=1)
                     throw new InvalidDataException("R2 rest action mismatch: "+a.Id);
             }
             if (ActionLifecycle.AdditionalDeferred(a.Kind))
@@ -111,8 +116,8 @@ internal static class ActionRuntimeIntegrity
                 var deferred=w.Time.Deferred.SingleOrDefault(t=>t.Intent.Id==a.Id);
                 if(a.TargetId is null || a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Failed) ||
                     a.Phase==ActionPhase.Running && (deferred is null || deferred.Intent.Kind!=a.Kind || deferred.Intent.ActorId!=a.ActorId || deferred.Intent.TargetId!=a.TargetId || deferred.Intent.ResourceId!=a.ResourceId || deferred.DueAtSeconds!=a.DueAt) ||
-                    a.Phase==ActionPhase.Completed && (w.Events.Count(e=>e.ActionId==a.Id&&e.Kind=="DeferredWorkResolved")!=1 || w.Events.Any(e=>e.ActionId==a.Id&&e.Kind=="TimedCompletionRejected")) ||
-                    a.Phase==ActionPhase.Failed && (w.Events.Count(e=>e.ActionId==a.Id&&e.Kind=="DeferredWorkResolved")!=1 || w.Events.Count(e=>e.ActionId==a.Id&&e.Kind=="TimedCompletionRejected")!=1))
+                    a.Phase==ActionPhase.Completed && (actionEvents[a.Id].Count(e=>e.Kind=="DeferredWorkResolved")!=1 || actionEvents[a.Id].Any(e=>e.Kind=="TimedCompletionRejected")) ||
+                    a.Phase==ActionPhase.Failed && (actionEvents[a.Id].Count(e=>e.Kind=="DeferredWorkResolved")!=1 || actionEvents[a.Id].Count(e=>e.Kind=="TimedCompletionRejected")!=1))
                     throw new InvalidDataException("R2 deferred command mismatch: "+a.Id);
             }
             if (ActionLifecycle.PartyHuntCommand(a.Kind))
@@ -121,8 +126,8 @@ internal static class ActionRuntimeIntegrity
                 string eventKind=a.Kind==ActionKind.AcceptHunt?"HuntAccepted":a.Kind==ActionKind.WaitParty?"PartyWaiting":"Party"+a.Kind;
                 if(string.IsNullOrWhiteSpace(a.TargetId) || a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Failed) ||
                     a.Phase==ActionPhase.Running && (deferred is null || deferred.Intent.Kind!=a.Kind || deferred.Intent.ActorId!=a.ActorId || deferred.Intent.TargetId!=a.TargetId || deferred.Intent.ResourceId!=a.ResourceId || deferred.DueAtSeconds!=a.DueAt) ||
-                    a.Phase==ActionPhase.Completed && w.Events.Count(e=>e.ActionId==a.Id&&e.Kind==eventKind)!=1 ||
-                    a.Phase==ActionPhase.Failed && w.Events.Any(e=>e.ActionId==a.Id&&e.Kind==eventKind))
+                    a.Phase==ActionPhase.Completed && actionEvents[a.Id].Count(e=>e.Kind==eventKind)!=1 ||
+                    a.Phase==ActionPhase.Failed && actionEvents[a.Id].Any(e=>e.Kind==eventKind))
                     throw new InvalidDataException("R2 party/hunt command mismatch: "+a.Id);
             }
             if (ActionLifecycle.SectCommand(a.Kind))
@@ -131,8 +136,8 @@ internal static class ActionRuntimeIntegrity
                 string eventKind=a.Kind switch {ActionKind.AcceptSectWork=>"SectWorkAccepted",ActionKind.SetSectStockReservation=>"SectStockReservationChanged",_=>"ContributionExchange"};
                 if(a.TargetId is null || !w.Organizations.Any(o=>o.Id==a.TargetId) || a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Failed) ||
                     a.Phase==ActionPhase.Running && (deferred is null || deferred.Intent.Kind!=a.Kind || deferred.Intent.ActorId!=a.ActorId || deferred.Intent.TargetId!=a.TargetId || deferred.Intent.ResourceId!=a.ResourceId || deferred.DueAtSeconds!=a.DueAt) ||
-                    a.Phase==ActionPhase.Completed && w.Events.Count(e=>e.ActionId==a.Id&&e.Kind==eventKind)!=1 ||
-                    a.Phase==ActionPhase.Failed && w.Events.Any(e=>e.ActionId==a.Id&&e.Kind==eventKind) ||
+                    a.Phase==ActionPhase.Completed && actionEvents[a.Id].Count(e=>e.Kind==eventKind)!=1 ||
+                    a.Phase==ActionPhase.Failed && actionEvents[a.Id].Any(e=>e.Kind==eventKind) ||
                     a.Phase==ActionPhase.Completed && a.Kind==ActionKind.BuyContribution && (w.Ledger.Count(e=>e.ActionId==a.Id&&e.Reason=="ContributionPurchasePayment")!=1||w.Ledger.Count(e=>e.ActionId==a.Id&&e.Reason=="ContributionPurchased")!=1) ||
                     a.Phase==ActionPhase.Completed && a.Kind==ActionKind.RedeemContribution && (w.Ledger.Count(e=>e.ActionId==a.Id&&e.Reason=="ContributionSpent")!=1||w.Ledger.Count(e=>e.ActionId==a.Id&&e.Reason=="ContributionRedemption")!=1))
                     throw new InvalidDataException("R2 sect command mismatch: "+a.Id);

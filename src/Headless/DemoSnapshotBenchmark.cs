@@ -7,7 +7,7 @@ namespace Cultivation.Headless;
 
 public static class DemoSnapshotBenchmark
 {
-    public static void Run(string path)
+    public static void Run(string path, bool validateOnly = false)
     {
         var world = WorldStores.ForPath(path).Load(path);
         string digest = WorldCodec.Digest(world);
@@ -18,17 +18,20 @@ public static class DemoSnapshotBenchmark
         {
             long initialBytes = GC.GetAllocatedBytesForCurrentThread();
             long start = Stopwatch.GetTimestamp();
-            var copy = WorldCodec.Clone(world);
+            var copy = world;
+            if (validateOnly) WorldIntegrity.Validate(world);
+            else copy = WorldCodec.Clone(world);
             double milliseconds = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             long allocated = GC.GetAllocatedBytesForCurrentThread() - initialBytes;
             if (WorldCodec.Digest(copy) != digest)
-                throw new InvalidDataException("World snapshot changed during cloning");
+                throw new InvalidDataException("World snapshot changed during benchmark");
             if (i < warmup) continue;
             elapsed.Add(milliseconds);
             bytes += allocated;
         }
         elapsed.Sort();
         Console.WriteLine(JsonSerializer.Serialize(new {
+            Operation = validateOnly ? "Validate" : "Clone",
             WorldSeconds = world.Time?.DiscreteEvents?.WorldTime, Digest = digest, Samples = measured,
             MedianMilliseconds = (elapsed[measured/2-1] + elapsed[measured/2])/2,
             MeanAllocatedBytes = bytes/measured
