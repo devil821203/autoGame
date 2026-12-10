@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Cultivation.Domain;
@@ -37,8 +36,24 @@ public static class WorldCodec
         clone.ProcessedIntentIds = world.ProcessedIntentIds is null ? null! : new(world.ProcessedIntentIds);
         return clone;
     }
+    private static readonly JsonSerializerOptions DigestOptions = CreateDigestOptions();
+
+    private static JsonSerializerOptions CreateDigestOptions()
+    {
+        var resolver = new DefaultJsonTypeInfoResolver();
+        resolver.Modifiers.Add(info =>
+        {
+            if (info.Type != typeof(EventDecisionState)) return;
+            // Restoring a dictionary compacts removed entries. The queue's persisted sequence defines its order.
+            var ready = info.Properties.Single(property => property.Name == nameof(EventDecisionState.Ready));
+            ready.Get = obj => ((EventDecisionState)obj).Ready?.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        });
+        return new JsonSerializerOptions { TypeInfoResolver = resolver };
+    }
+
     public static string Digest(WorldState world) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Serialize(world))));
+        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(world,DigestOptions)));
 }
 
 public interface IRandomSource

@@ -15,6 +15,32 @@ internal static class RegionalWorldTests
         var i=Travel("regional-trip",target);Check(ActionValidator.Validate(w,i) is null,"Travel rejected: "+ActionValidator.Validate(w,i));var e=new SimulationEngine(w);e.Submit(i);e.AdvanceTo(0);return e;
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("D02 D07 fixed-seed town orders and paid production replay across a SQLite checkpoint",()=>{
+            var role=GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r=>r.Id=="wanderer");
+            SimulationEngine NewGame()=>new(PlayableDemoScenario.Create("市鎮重播",73420,role));
+            var uninterrupted=NewGame();
+            var replay=NewGame();
+            Check(WorldCodec.Digest(uninterrupted.Snapshot())==WorldCodec.Digest(replay.Snapshot()),
+                "New worlds with identical seed and role differ before time advances");
+            uninterrupted.AdvanceTo(86400,autonomous:true);
+            replay.AdvanceTo(3600,autonomous:true);
+            var midpoint=replay.Snapshot();
+            Check(midpoint.Time!.MarketOrders!.Orders.Values.Any(o=>o.Phase==MarketOrderPhase.Open ||
+                o.Phase==MarketOrderPhase.Submitting),"Checkpoint must include an unsettled market order");
+            string path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".sqlite");
+            try
+            {
+                var store=new SqliteWorldStore();
+                store.Save(path,midpoint);
+                var resumed=new SimulationEngine(store.Load(path));
+                resumed.AdvanceTo(86400,autonomous:true);
+                var end=resumed.Snapshot();
+                Check(end.Time!.MarketOrders!.Fills.Count>0 && end.PaidServiceReceipts.Any(r=>r.Success) &&
+                    WorldCodec.Digest(end)==WorldCodec.Digest(uninterrupted.Snapshot()),
+                    "Restoring an active town changed the final orders, jobs, assets or event schedule");
+            }
+            finally { if(File.Exists(path)) File.Delete(path); }
+        }),
         ("D07 remote town specialists and suppliers match finite local materials without player orders",()=>{
             var role=GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r=>r.Id=="wanderer");
             var w=PlayableDemoScenario.Create("遠方交易",73420,role);
