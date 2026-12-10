@@ -18,6 +18,7 @@ $cases = [ordered]@{
     'patrol-crowd-smoke' = 'PATROL_CROWD_PASS'
     'playable-demo-smoke' = 'PLAYABLE_DEMO_ENTRY_SMOKE_PASS'
     'demo-den-smoke' = 'DEMO_DEN_UI_PASS exploration, local target, battle board, SQLite, autonomous round'
+    'demo-sound-smoke' = 'DEMO_SOUND_PASS'
 }
 try {
     foreach ($name in $cases.Keys) {

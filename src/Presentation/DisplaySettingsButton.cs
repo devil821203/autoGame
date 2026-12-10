@@ -6,6 +6,8 @@ public partial class DisplaySettingsButton : MenuButton
 {
     private static readonly int[] Percentages = [75, 100, 125, 150];
     private const int Fullscreen = 0;
+    private const int Sound = 1;
+    private DemoSoundscape? Soundscape => GetTree().GetFirstNodeInGroup(DemoSoundscape.GroupName) as DemoSoundscape;
     private const string PreviousMode = "cultivation_windowed_mode";
 
     public override void _Ready()
@@ -16,6 +18,12 @@ public partial class DisplaySettingsButton : MenuButton
         menu.AddSeparator();
         foreach (int percentage in Percentages)
             menu.AddRadioCheckItem($"介面縮放 {percentage}%", percentage);
+        if (Soundscape is not null)
+        {
+            Text = "顯示與聲音設定";
+            menu.AddSeparator();
+            menu.AddCheckItem("遊戲聲音",Sound);
+        }
         menu.AboutToPopup += RefreshChecks;
         menu.IdPressed += ApplySetting;
     }
@@ -25,6 +33,7 @@ public partial class DisplaySettingsButton : MenuButton
         var window = GetTree().Root;
         var menu = GetPopup();
         menu.SetItemChecked(menu.GetItemIndex(Fullscreen), IsFullscreen(window));
+        if (Soundscape is {} sound) menu.SetItemChecked(menu.GetItemIndex(Sound),!sound.Muted);
         foreach (int percentage in Percentages)
             menu.SetItemChecked(menu.GetItemIndex(percentage),
                 Mathf.IsEqualApprox(window.ContentScaleFactor, percentage / 100f));
@@ -35,6 +44,7 @@ public partial class DisplaySettingsButton : MenuButton
 
     private void ApplySetting(long id)
     {
+        if (id==Sound) { Soundscape?.ToggleMute(); return; }
         var window = GetTree().Root;
         if (id == Fullscreen)
         {

@@ -66,12 +66,20 @@ public partial class Main : Control
         bool playerView = !launchOptions.Contains("--developer-mode") &&
             (OS.HasFeature("playable_demo") || launchOptions.Contains("--playable-demo") ||
              launchOptions.Contains("--playable-demo-smoke"));
+        if (OS.HasFeature("playable_demo") || launchOptions.Contains("--playable-demo") || launchOptions.Contains("--playable-demo-smoke"))
+        {
+            demoSound=new DemoSoundscape();
+            AddChild(demoSound);
+        }
         pump = new(engine, TimeSpan.FromMilliseconds(250), autonomous: true);
         var scroll = new ScrollContainer(); AddChild(scroll); scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var panel = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         scroll.AddChild(panel);
         panel.AddChild(new Label { Text = "自主修仙世界｜模擬與開發者觀察" });
-        panel.AddChild(new DisplaySettingsButton { SizeFlagsHorizontal = SizeFlags.ShrinkBegin });
+        var settingsButton=new DisplaySettingsButton { SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        panel.AddChild(settingsButton);
+        if (demoSound is {} sound && launchOptions.Contains("--demo-sound-smoke"))
+            Callable.From(()=>sound.Verify(settingsButton)).CallDeferred();
         characterJournal = new CharacterJournalWindow { Visible = false }; AddChild(characterJournal);
         characterAttributes = new CharacterAttributesWindow { Visible = false, PlayerKnowledgeOnly = playerView }; AddChild(characterAttributes);
         settlementWindow=new SettlementManagementWindow(){ReadWorld=()=>engine.Snapshot(),Visible=false};AddChild(settlementWindow);
@@ -1097,8 +1105,10 @@ public partial class Main : Control
         characterJournal.Observe(world, engine);
         characterAttributes.Refresh(world, engine);
     }
+    private DemoSoundscape? demoSound;
     private void SubmitTracked(ActionIntent intent)
     {
+        demoSound?.Operate();
         ObserveCharacter(); var world = engine.Snapshot(); characterJournal.Track(intent, world.ControlledCharacterId);
         if (world.Time?.ActionDriven is not null) {
             try { var result = engine.ExecutePlayerActivity(intent); paused = true; notice.Text = result.Accepted ? "指令已執行，請查看結果並下達下一個指令。" : result.Reason; ObserveCharacter(); }
@@ -1115,6 +1125,7 @@ public partial class Main : Control
     private void RefreshWorldPanels()
     {
         var snapshot = RenderSnapshot();
+        demoSound?.Observe(snapshot,engine);
         ObserveCharacter(snapshot);
         demoMap.QueueRedraw();
         journal.Refresh(snapshot);
