@@ -10,21 +10,43 @@ func configure(atlas: Texture2D, definition: Dictionary) -> bool:
 	sprite_frames = null
 	var cell := int(definition.get("cell", 0))
 	var walk_frames := int(definition.get("walk_frames", 0))
-	var rows: Array = definition.get("rows", [])
-	if atlas == null or cell <= 0 or walk_frames <= 1 or rows.size() != 4 or \
+	var rows: Variant = definition.get("rows", [])
+	var fps := float(definition.get("walk_fps", 10))
+	var foot_y := float(definition.get("foot_y", cell))
+	if atlas == null or cell <= 0 or walk_frames <= 1 or not rows is Array or rows.size() != 4 or \
+			not is_finite(fps) or fps <= 0 or not is_finite(foot_y) or foot_y < 0 or foot_y > cell or \
 			atlas.get_width() < cell * (walk_frames + 1) or atlas.get_height() < cell * rows.size():
 		return false
+	var seen := {}
+	for direction in rows:
+		if not direction is String or direction not in ["down", "up", "left", "right"] or seen.has(direction):
+			return false
+		seen[direction] = true
+	var layouts: Dictionary = atlas.get_meta(&"cultivation_four_way_frames", {})
+	var key := [cell, walk_frames, fps, rows.duplicate()]
+	var existing: WeakRef = layouts.get(key)
+	var frames: SpriteFrames = existing.get_ref() if existing else null
+	if frames == null:
+		frames = build_frames(atlas, cell, walk_frames, fps, rows)
+		layouts[key] = weakref(frames)
+		atlas.set_meta(&"cultivation_four_way_frames", layouts)
+	sprite_frames = frames
+	cell_size = cell
+	centered = false
+	offset = -Vector2(cell * 0.5, foot_y)
+	reset_facing()
+	return true
+
+func build_frames(atlas: Texture2D, cell: int, walk_frames: int, fps: float, rows: Array) -> SpriteFrames:
 	var frames := SpriteFrames.new()
 	frames.remove_animation("default")
 	for row in range(rows.size()):
 		var direction: String = rows[row]
-		if direction not in ["down", "up", "left", "right"] or frames.has_animation("idle_" + direction):
-			return false
-		var idle := "idle_" + direction
-		var walk := "walk_" + direction
+		var idle: String = "idle_" + direction
+		var walk: String = "walk_" + direction
 		frames.add_animation(idle)
 		frames.add_animation(walk)
-		frames.set_animation_speed(walk, float(definition.get("walk_fps", 10)))
+		frames.set_animation_speed(walk, fps)
 		frames.set_animation_loop(walk, true)
 		for column in range(walk_frames + 1):
 			var tile := AtlasTexture.new()
@@ -32,12 +54,7 @@ func configure(atlas: Texture2D, definition: Dictionary) -> bool:
 			tile.region = Rect2(column * cell, row * cell, cell, cell)
 			tile.filter_clip = true
 			frames.add_frame(idle if column == 0 else walk, tile)
-	sprite_frames = frames
-	cell_size = cell
-	centered = false
-	offset = -Vector2(cell * 0.5, float(definition.get("foot_y", cell)))
-	reset_facing()
-	return true
+	return frames
 
 func reset_facing() -> void:
 	facing = "down"

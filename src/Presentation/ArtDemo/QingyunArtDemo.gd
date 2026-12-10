@@ -621,11 +621,20 @@ func verify_animation() -> bool:
 	var second := FOUR_WAY_AVATAR.new()
 	figure.add_child(second)
 	second.hide()
-	second.sprite_frames = animated_figure.sprite_frames
+	var animation_definition: Dictionary = appearances[0]["animation"].duplicate()
+	var atlas := load_texture(animation_definition["atlas"])
+	animation_definition["foot_y"] -= 1
+	if not second.configure(atlas, animation_definition) or second.sprite_frames != animated_figure.sprite_frames or second.offset == animated_figure.offset:
+		second.queue_free()
+		return false
 	second.update_motion(Vector2.LEFT * 30, false)
 	var independent := second.animation == "walk_left" and animated_figure.animation == "walk_down"
+	animation_definition["walk_fps"] += 1
+	var distinct_layout := second.configure(atlas, animation_definition) and second.sprite_frames != animated_figure.sprite_frames
+	animation_definition["foot_y"] = float(animation_definition["cell"]) + 1
+	var rejected := not second.configure(load_texture(animation_definition["atlas"]), animation_definition) and second.sprite_frames == null
 	second.queue_free()
-	if not independent:
+	if not independent or not rejected or not distinct_layout:
 		return false
 	switch_map("hall")
 	var reset := animated_figure.animation == "idle_down"
