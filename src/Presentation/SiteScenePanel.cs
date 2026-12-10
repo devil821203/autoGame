@@ -13,6 +13,7 @@ public partial class SiteScenePanel : VBoxContainer
     public event Action<LocalConstructionSnapshot>? ConstructionRegistered;
     public event Func<string, LocalConstructionOffer, bool>? ConstructionOfferRequested;
     public event Func<string,IReadOnlyList<LocalConstructionOffer>,bool>? ConstructionBatchRequested;
+    public event Func<string,string,bool>? ConstructionWithdrawalRequested;
     private readonly List<LocalBlueprint> batchDrafts=[];
     private readonly Button publishBatch=new();
     public string? ActiveSiteId { get; private set; }
@@ -255,6 +256,12 @@ public partial class SiteScenePanel : VBoxContainer
         var world = ReadWorld();
         try
         {
+            if(ActiveSiteId is { } siteId && world.HexMap?.ConstructionOffers?.Any(o=>o.SiteId==siteId && o.Offer.Blueprint.Id==blueprint.Id)==true)
+            {
+                if(ConstructionWithdrawalRequested?.Invoke(siteId,blueprint.Id)==true) Enter(siteId);
+                else constructionStatus.Text="工單未撤回，請確認宗門權限與施工狀態。";
+                return;
+            }
             var intent = construction.RequestCancellation(world, blueprint.Id, "ui-local-cancel:" + world.NextSequence,
                 world.ControlledCharacterId, DecisionSource.Player);
             ConstructionRequested?.Invoke(intent);
@@ -336,7 +343,8 @@ public partial class SiteScenePanel : VBoxContainer
         startConstruction.Disabled = status is not null || error is not null;
         bool published = world.HexMap?.ConstructionOffers?.Any(o => o.Offer.Blueprint.Id == blueprint.Id) == true;
         publishConstruction.Disabled = status is not null || published;
-        cancelConstruction.Disabled = status is not (BuildingStatus.Constructing or BuildingStatus.Suspended);
+        cancelConstruction.Text=published ? "撤回工單" : "取消施工";
+        cancelConstruction.Disabled = !published && status is not (BuildingStatus.Constructing or BuildingStatus.Suspended);
         constructionStatus.Text = status switch
         {
             BuildingStatus.Constructing => "施工中",

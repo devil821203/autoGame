@@ -7,7 +7,7 @@ internal static class MissionActions
     internal static string Account(string id) => "$mission:" + id;
     internal static bool IsMission(ActionKind kind) => kind is ActionKind.PublishMission or ActionKind.AcceptMission or ActionKind.DeliverMission or ActionKind.CancelMission;
 
-    internal static string? Validate(WorldState w, ActionIntent i)
+    internal static string? Validate(WorldState w, ActionIntent i,bool constructionSupply=false)
     {
         if (i.DurationTicks != 0 || i.Quantity <= 0 || i.ResourceId is not ("pill" or "herb" or "beast-hide") &&
             !(w.HexMap?.Regional?.Frontier is not null && w.HexMap.BuildingDefinitions.Any(d=>d.Materials?.ContainsKey(i.ResourceId)==true)))
@@ -21,6 +21,8 @@ internal static class MissionActions
             if (!GovernanceActions.CanManageMissions(w, actor, organization)) return "Only authorized organization officers may publish";
             if (offer is null || string.IsNullOrWhiteSpace(offer.Id) || offer.Id.StartsWith('$') || w.Missions.Any(m => m.Id == offer.Id) ||
                 offer.Quantity <= 0 || offer.UnitPrice <= 0 || offer.DeadlineTick <= w.Clock.Tick || offer.MaximumBudget <= 0) return "Invalid mission offer";
+            if(!constructionSupply && offer.Id.StartsWith("construction-supply:",StringComparison.Ordinal))
+                return "此識別碼保留給施工補料委託";
             try
             {
                 if(w.Time?.IndependentMissionExpiryEvents==true&&checked(offer.DeadlineTick*DiscreteTime.SecondsPerStep(w))<=w.Time.DiscreteEvents!.WorldTime)return "Mission deadline already reached";
@@ -104,7 +106,7 @@ internal static class MissionActions
             Close(w, mission, MissionStatus.Expired, "expire:" + mission.Id);
     }
 
-    private static void Close(WorldState w, MissionState mission, MissionStatus status, string actionId)
+    internal static void Close(WorldState w, MissionState mission, MissionStatus status, string actionId)
     {
         long refund = mission.ReservedBudget - checked(mission.Delivered * mission.UnitPrice);
         if (refund > 0)

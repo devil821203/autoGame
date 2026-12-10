@@ -94,9 +94,30 @@ internal static class SectDuties
             long budget=quantity*price;
             var intent=new ActionIntent(id,leader,organization,item,quantity,0,DecisionSource.Npc,ActionKind.PublishMission,
                 Offer:new(id,quantity,price,w.Clock.Tick+lifetime,budget));
-            if(MissionActions.Validate(w,intent) is not null) continue;
+            if(MissionActions.Validate(w,intent,constructionSupply:true) is not null) continue;
             MissionActions.Execute(w,intent);
             available-=budget;
+        }
+    }
+
+    internal static void ReleaseUnusedConstructionFunds(WorldState w,string organization)
+    {
+        var map=w.HexMap!;
+        var pending=map.ConstructionOffers!.Where(o=>map.Sites.Any(s=>s.Id==o.SiteId && s.OrganizationId==organization))
+            .Select(o=>map.BuildingDefinitions.Single(d=>d.Id==o.Offer.Blueprint.DefinitionId))
+            .Where(d=>d.Materials is not null).SelectMany(d=>d.Materials!)
+            .GroupBy(p=>p.Key).ToDictionary(g=>g.Key,g=>g.Sum(p=>(decimal)p.Value));
+        var supply=w.Missions.Where(m=>m.OrganizationId==organization && m.Status==MissionStatus.Active &&
+            m.Id.StartsWith("construction-supply:",StringComparison.Ordinal)).ToArray();
+        foreach(var group in supply.GroupBy(m=>m.ResourceId))
+        {
+            decimal shortage=pending.GetValueOrDefault(group.Key)-Inventory.Balance(w,organization,group.Key);
+            foreach(var mission in group.OrderByDescending(m=>m.Participants.Count>0))
+            {
+                long outstanding=mission.Required-mission.Delivered;
+                if(outstanding<=shortage) shortage-=outstanding;
+                else MissionActions.Close(w,mission,MissionStatus.Cancelled,"withdraw:"+mission.Id);
+            }
         }
     }
 

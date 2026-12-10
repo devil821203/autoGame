@@ -4,6 +4,29 @@ namespace Cultivation.Simulation;
 
 public sealed partial class SimulationEngine
 {
+    public bool WithdrawConstructionOffer(string siteId,string publisherId,string blueprintId)
+    {
+        lock(gate)
+        {
+            var map=state.HexMap;
+            var site=map?.Sites.SingleOrDefault(s=>s.Id==siteId);
+            if(site?.OrganizationId is not { } org || !state.Organizations.Any(o=>o.Id==org && o.LeaderId==publisherId) ||
+                !state.Characters.Any(c=>c.Id==publisherId && c.OrganizationId==org && c.Health>0) ||
+                map!.ConstructionOffers?.Any(o=>o.SiteId==siteId && o.Offer.Blueprint.Id==blueprintId)!=true) return false;
+            var updated=WorldCodec.Clone(state);
+            Inventory.BeginFrame(updated);
+            updated.HexMap!.ConstructionOffers!.RemoveAll(o=>o.SiteId==siteId && o.Offer.Blueprint.Id==blueprintId);
+            SectDuties.ReleaseUnusedConstructionFunds(updated,org);
+            SectDuties.RequestConstructionMaterials(updated,org);
+            if(updated.Time?.IndependentMissionExpiryEvents==true)
+                MissionExpiryEvents.Sync(updated,new EventScheduler(updated.Time.DiscreteEvents!));
+            ActionExecutor.Emit(updated,blueprintId,"ConstructionOfferWithdrawn",siteId);
+            EventDecisions.Request(updated,publisherId,DecisionTrigger.StateChanged);
+            state=updated;
+            return true;
+        }
+    }
+
     public bool PublishConstructionOffer(string siteId, string publisherId, LocalConstructionOffer offer)
         => PublishConstructionOffers(siteId,publisherId,[offer]);
 
