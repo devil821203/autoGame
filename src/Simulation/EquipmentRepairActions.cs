@@ -9,13 +9,15 @@ public static class EquipmentRepairActions
     private static bool Equipped(CharacterState c,string id)=>c.EquippedWeaponId==id||c.CraftedWeaponId==id||c.EquippedArmorId==id;
     private static string Slot(WorldState w,string id)=>w.EquipmentDurability!.LegacyWeapons.Any(g=>g.Id==id)?"weapon":w.LifeSystem!.Equipment.Single(g=>g.Id==id).Slot;
     private static bool Battle(WorldState w,string actor)=>BoardBattleActions.Participant(w,actor)||CombatActions.Active(w,actor) is not null;
+    public static bool SameLocation(CharacterState owner, CharacterState worker) =>
+        worker.RegionId == owner.RegionId && worker.DemoLocationId == owner.DemoLocationId && worker.HexPosition == owner.HexPosition;
     public static string? Validate(WorldState w,ActionIntent i)
     {
         if(w.Time?.EquipmentRepair is not {} repair)return "Equipment repair not enabled";
         if(i.Quantity!=1||i.DurationTicks!=0||i.MissionId is not null)return "Invalid repair request";
         var owner=w.Characters.Single(c=>c.Id==i.ActorId);var worker=w.Characters.SingleOrDefault(c=>c.Id==i.TargetId);
         if(worker is null||worker.Health<=0||worker.SeverelyInjured||Battle(w,owner.Id)||Battle(w,worker.Id)||worker.Hostile!=owner.Hostile)return "Repair participants unavailable";
-        if(worker.Id!=owner.Id&&(worker.TestProfession!=TestProfession.Smith||worker.RegionId!=owner.RegionId||worker.DemoLocationId!=owner.DemoLocationId||worker.HexPosition!=owner.HexPosition))return "Repair requires a same-location smith";
+        if(worker.Id!=owner.Id&&(worker.TestProfession!=TestProfession.Smith||!SameLocation(owner,worker)))return "Repair requires a same-location smith";
         if(PaidLifeServices.Busy(w,owner.Id)||PaidLifeServices.Busy(w,worker.Id)||w.Time.ActionRuntime!.Actions.Values.Any(a=>!ActionLifecycle.Terminal(a.Phase)&&(a.WorkerId==worker.Id||a.ActorId==worker.Id))||worker.Stamina is {Resting:true} or {Unconscious:true}||w.Time.ApRestingActors.Contains(worker.Id))return "Repair participant busy";
         bool known=w.EquipmentDurability!.LegacyWeapons.Any(g=>g.Id==i.ResourceId)||w.LifeSystem!.Equipment.Any(g=>g.Id==i.ResourceId);
         if(!known||Inventory.Balance(w,owner.Id,i.ResourceId)!=1||Locked(w,i.ResourceId)||Equipped(owner,i.ResourceId))return "Own an unequipped, unlocked equipment instance first";
@@ -41,7 +43,7 @@ public static class EquipmentRepairActions
         var s=w.Time?.EquipmentRepair;var work=s?.Work.SingleOrDefault(t=>t.Intent.Id==id);if(work is null)return;
         var i=work.Intent;var owner=w.Characters.Single(a=>a.Id==i.ActorId);var worker=w.Characters.Single(a=>a.Id==i.TargetId);
         bool success=!interrupt&&owner.Health>0&&worker.Health>0&&!Battle(w,owner.Id)&&!Battle(w,worker.Id)&&
-            (i.ActorId==i.TargetId||owner.RegionId==worker.RegionId&&owner.DemoLocationId==worker.DemoLocationId&&owner.HexPosition==worker.HexPosition);
+            (i.ActorId==i.TargetId||SameLocation(owner,worker));
         ActionLifecycle.RequireRunning(w,id);int before=EquipmentCondition.Remaining(w,i.ResourceId)!.Value;
         int after=success?Math.Min(w.EquipmentDurability!.Rules.Maximum,checked(before+s!.Rules.RestoredDurability)):before;
         if(success){
