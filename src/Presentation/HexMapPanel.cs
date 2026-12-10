@@ -151,9 +151,9 @@ public partial class HexMapPanel : VBoxContainer
     private static bool MayClose(WorldState world, SceneSite site) =>
         world.Organizations.Any(o => o.Id == site.OrganizationId && o.LeaderId == world.ControlledCharacterId) &&
         world.HexMap?.NodeHistory?.Any(node => node.SourceId == site.Id && node.ClosedAt is null) == true;
-    private ActionIntent Intent(ActionKind kind, string target, long quantity = 1, string? definition = null)
+    private static ActionIntent Intent(WorldState w, ActionKind kind, string target, long quantity = 1, string? definition = null)
     {
-        var w = ReadWorld(); var actor = w.Characters.Single(c => c.Id == w.ControlledCharacterId);
+        var actor = w.Characters.Single(c => c.Id == w.ControlledCharacterId);
         return new("ui-hex:" + w.NextSequence, actor.Id, target, kind == ActionKind.Travel ? "travel" : "spirit-stone", quantity, 0,
             DecisionSource.Player, kind, MissionId: definition, OrganizationId: kind == ActionKind.Travel ? null : actor.OrganizationId);
     }
@@ -174,20 +174,20 @@ public partial class HexMapPanel : VBoxContainer
         var world = ReadWorld();
         if (Selection is { } cell && world.HexMap is not null &&
             (KnownCells(world) is not { } known || IsKnownRoute(world, cell, known)))
-            Requested?.Invoke(Intent(ActionKind.Travel, Target(world)));
+            Requested?.Invoke(Intent(world, ActionKind.Travel, Target(world)));
     }
     public void Build()
     {
         var w = ReadWorld(); if (Selection is not { } cell || w.HexMap is null || definitions.Selected < 0 || !IsKnown(w, cell)) return;
         var d = w.HexMap.BuildingDefinitions.Single(d => d.Id == definitionIds[definitions.Selected]);
-        Requested?.Invoke(Intent(ActionKind.ConstructBuilding, Selection.Value.ToString(), d.Cost, d.Id));
+        Requested?.Invoke(Intent(w, ActionKind.ConstructBuilding, Selection.Value.ToString(), d.Cost, d.Id));
     }
     public void Cancel()
     {
         var w = ReadWorld();
         if (Selection is not { } cell || !IsKnown(w, cell)) return;
         var b = w.HexMap?.Buildings.FirstOrDefault(b => b.Coord == Selection && b.Status is BuildingStatus.Constructing or BuildingStatus.Suspended);
-        if (b is not null) Requested?.Invoke(Intent(ActionKind.CancelBuilding, b.Id));
+        if (b is not null) Requested?.Invoke(Intent(w, ActionKind.CancelBuilding, b.Id));
     }
     public void Refresh(WorldState w)
     {
@@ -252,18 +252,18 @@ public partial class HexMapPanel : VBoxContainer
         }
         string? travelError = canvas.KnownCells is { } travelKnowledge && !IsKnownRoute(w, tile.Coord, travelKnowledge)
             ? "尚無已知路線"
-            : ActionValidator.Validate(w, Intent(ActionKind.Travel, Target(w)));
+            : ActionValidator.Validate(w, Intent(w, ActionKind.Travel, Target(w)));
         travel.Disabled = travelError is not null;
         enter.Disabled = actor.DemoLocationId != "sect" || trip is not null || tile.PlaceId != "sect";
         string? buildError = "無建築設定";
         if (definitions.Selected >= 0)
         {
             var d = map.BuildingDefinitions[definitions.Selected];
-            buildError = ActionValidator.Validate(w, Intent(ActionKind.ConstructBuilding, tile.Coord.ToString(), d.Cost, d.Id));
+            buildError = ActionValidator.Validate(w, Intent(w, ActionKind.ConstructBuilding, tile.Coord.ToString(), d.Cost, d.Id));
         }
         build.Disabled = buildError is not null;
         var current = buildings.FirstOrDefault(b => b.Status is BuildingStatus.Constructing or BuildingStatus.Suspended);
-        cancel.Disabled = current is null || ActionValidator.Validate(w, Intent(ActionKind.CancelBuilding, current.Id)) is not null;
+        cancel.Disabled = current is null || ActionValidator.Validate(w, Intent(w, ActionKind.CancelBuilding, current.Id)) is not null;
         reason.Text = $"旅行：{travelError ?? "可前往"}｜建造：{buildError ?? "可興建，從組織庫存保留錢財"}";
         canvas.Refresh(w, Selection);
     }

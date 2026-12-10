@@ -33,6 +33,7 @@ public sealed partial class SimulationEngine
         long evaluationsBefore=state.Time!.EventDecisions?.Evaluations??0;
         int tradesBefore=state.Trades.Count;
         state = WorldCodec.Clone(state); Inventory.BeginFrame(state);
+        double cloneMilliseconds=watch.Elapsed.TotalMilliseconds;
         try
         {
             var events = state.Time!.DiscreteEvents!;
@@ -100,8 +101,10 @@ public sealed partial class SimulationEngine
             },()=>PlayerBattle()||PlayerControl.NeedsSelection(state));
             WorldPeriodEvents.ProjectClock(state);
             if(PlayerControl.NeedsSelection(state)){state.PlayerAutoSchedule=false;progress=progress with {Reason=AdvanceStopReason.ControlRequired,Detail="目前角色無法控制，請選擇合格角色"};}
+            double validationStart=watch.Elapsed.TotalMilliseconds;
             WorldIntegrity.Validate(state);
-            if(state.Time!.EventDecisions is {} decisions)LastDiagnostics=new(state.Clock.Tick,watch.Elapsed.TotalMilliseconds,0,0,0,
+            double elapsed=watch.Elapsed.TotalMilliseconds;
+            if(state.Time!.EventDecisions is {} decisions)LastDiagnostics=new(state.Clock.Tick,elapsed,cloneMilliseconds,0,elapsed-validationStart,
                 checked((int)(decisions.Evaluations-evaluationsBefore)),events.Pending.Count,state.Trades.Count-tradesBefore,
                 state.Characters.Count-1,GC.GetAllocatedBytesForCurrentThread()-allocation,GC.GetTotalMemory(false));
             return LastAdvance = progress;
@@ -116,14 +119,16 @@ public sealed partial class SimulationEngine
         if (decisions is null || decisions.Ready.Count == 0 || (!autonomous && !state.PlayerAutoSchedule)) return;
         var pending=events.Pending.SingleOrDefault(e=>e.CorrelationId=="$decision-drain"&&e.Version==events.Versions[e.CorrelationId]);
         long now = events.WorldTime;
-        if (pending?.DueAt == now) return;
+        long earliest = decisions.BudgetTick == state.Clock.Tick && decisions.BudgetUsed >= state.Rules.DecisionBudget
+            ? Math.Max(now,checked((state.Clock.Tick + 1) * DiscreteTime.SecondsPerStep(state))) : now;
+        if (pending is not null && pending.DueAt <= earliest) return;
         var actors = state.Characters.ToDictionary(actor => actor.Id, StringComparer.Ordinal);
         long? due = null;
         foreach (string actorId in decisions.Ready.Keys)
         {
             if (EventDecisions.NextDrainAt(state, actors[actorId], autonomous) is not { } candidate) continue;
             if (due is null || candidate < due.Value) due = candidate;
-            if (due == now) break;
+            if (due == earliest) break;
         }
         // A completion can make an older request ready before a previously queued budget wake.
         if (due is null || pending is not null && pending.DueAt <= due.Value) return;

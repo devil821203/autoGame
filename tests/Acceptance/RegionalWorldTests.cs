@@ -15,13 +15,35 @@ internal static class RegionalWorldTests
         var i=Travel("regional-trip",target);Check(ActionValidator.Validate(w,i) is null,"Travel rejected: "+ActionValidator.Validate(w,i));var e=new SimulationEngine(w);e.Submit(i);e.AdvanceTo(0);return e;
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("D11 regional connectivity validation rejects an isolated forest resource",()=>{
+            var world=RegionalWorldScenario.Create();
+            var map=world.HexMap!;
+            var resource=map.Regional!.Regions[1].Resource;
+            var neighbors=resource.Neighbors().ToHashSet();
+            for(int index=0;index<map.Tiles.Count;index++)
+                if(neighbors.Contains(map.Tiles[index].Coord))
+                    map.Tiles[index]=map.Tiles[index] with {Mountain=true};
+            Check(HexNavigation.Path(map,map.Regional.Regions[1].Town,resource) is null,"Fixture resource is reachable");
+            try { RegionalWorldIntegrity.Validate(world); }
+            catch(InvalidDataException) { return; }
+            throw new Exception("A settlement with an unreachable supply passed world integrity");
+        }),
         ("D02 D07 fixed-seed town orders and paid production replay across a SQLite checkpoint",()=>{
             var role=GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r=>r.Id=="wanderer");
             SimulationEngine NewGame()=>new(PlayableDemoScenario.Create("市鎮重播",73420,role));
             var uninterrupted=NewGame();
             var replay=NewGame();
+            var isolated=replay.Snapshot();
+            var character=isolated.Characters.Single(c=>c.Id==isolated.ControlledCharacterId);
+            character.DemoRole!.Stock!.Clear();
+            character.MortalCultivation!.BaseAttributes.Clear();
+            character.CurrentAttributeModifiers["preview"]=[];
+            var preview=isolated.HexMap!;
+            var originalTile=preview.Tiles[0];
+            preview.Tiles[0]=originalTile with {Forest=!originalTile.Forest};
+            preview.Tiles.RemoveAt(preview.Tiles.Count-1);
             Check(WorldCodec.Digest(uninterrupted.Snapshot())==WorldCodec.Digest(replay.Snapshot()),
-                "New worlds with identical seed and role differ before time advances");
+                "Editing a map snapshot altered the original or identical new worlds disagree");
             uninterrupted.AdvanceTo(86400,autonomous:true);
             replay.AdvanceTo(3600,autonomous:true);
             var midpoint=replay.Snapshot();

@@ -17,9 +17,15 @@ public static class WorldCodec
         var resolver = new DefaultJsonTypeInfoResolver();
         resolver.Modifiers.Add(info =>
         {
+            if (info.Type == typeof(HexMapState))
+            {
+                info.Properties.Single(property => property.Name == nameof(HexMapState.Tiles))
+                    .ShouldSerialize = static (_,_) => false;
+                return;
+            }
             if (info.Type != typeof(WorldState)) return;
             foreach (var property in info.Properties)
-                if (property.Name is nameof(WorldState.Events) or nameof(WorldState.Ledger) or nameof(WorldState.ProcessedIntentIds))
+                if (property.Name is nameof(WorldState.Events) or nameof(WorldState.Ledger) or nameof(WorldState.ProcessedIntentIds) or nameof(WorldState.Characters))
                     property.ShouldSerialize = static (_,_) => false;
         });
         return new JsonSerializerOptions { TypeInfoResolver = resolver };
@@ -27,14 +33,34 @@ public static class WorldCodec
 
     public static WorldState Clone(WorldState world)
     {
-        // These three collections contain only strings or sealed records of primitive values and strings.
-        // Copy their lists independently so rollback and external snapshots can safely edit their own histories.
+        // These lists hold immutable records or strings. Each snapshot owns its list.
         var clone = JsonSerializer.Deserialize<WorldState>(JsonSerializer.SerializeToUtf8Bytes(world,CloneOptions))
             ?? throw new InvalidDataException("Empty world.");
         clone.Events = world.Events is null ? null! : new(world.Events);
         clone.Ledger = world.Ledger is null ? null! : new(world.Ledger);
         clone.ProcessedIntentIds = world.ProcessedIntentIds is null ? null! : new(world.ProcessedIntentIds);
+        clone.Characters = world.Characters is null ? null! : world.Characters.Select(CloneCharacter).ToList();
+        if (world.HexMap is { } map)
+            clone.HexMap!.Tiles = map.Tiles is null ? null! : new(map.Tiles);
         return clone;
+    }
+
+    private static CharacterState CloneCharacter(CharacterState actor)
+    {
+        if (actor is null) return null!;
+        var cultivation=actor.MortalCultivation;
+        return actor with
+        {
+            CurrentAttributeModifiers=actor.CurrentAttributeModifiers?.ToDictionary(pair=>pair.Key,
+                pair=>pair.Value is null ? null! : new Dictionary<MortalAttribute,long>(pair.Value),StringComparer.Ordinal)!,
+            MortalCultivation=cultivation is null ? null : cultivation with
+            {
+                Experience=cultivation.Experience is null ? null! : new(cultivation.Experience),
+                AttributeGrowth=cultivation.AttributeGrowth is null ? null! : new(cultivation.AttributeGrowth),
+                BaseAttributes=cultivation.BaseAttributes is null ? null! : new(cultivation.BaseAttributes)
+            },
+            DemoRole=actor.DemoRole is { Stock: { } stock } role ? role with { Stock=new(stock,StringComparer.Ordinal) } : actor.DemoRole
+        };
     }
     private static readonly JsonSerializerOptions DigestOptions = CreateDigestOptions();
 

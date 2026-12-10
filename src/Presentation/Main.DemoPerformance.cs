@@ -1,0 +1,83 @@
+using Cultivation.Domain;
+using Cultivation.Simulation;
+using Godot;
+using System.Diagnostics;
+
+namespace Cultivation.Presentation;
+
+public partial class Main
+{
+    private async void MeasureDemoPerformance(DemoStartingRole role)
+    {
+        try
+        {
+            if (DisplayServer.GetName() == "headless" || GetWindow().Size != new Vector2I(1920,1080))
+                throw new InvalidOperationException("D11 requires a rendered 1920x1080 window");
+            int residents = OS.GetCmdlineUserArgs().Contains("--stress-1000") ? 1000 : 500;
+            int multiplier = OS.GetCmdlineUserArgs().Contains("--demo-performance-4x") ? 4 : 1;
+            var world = PlayableDemoScenario.CreatePerformanceFixture(73419,role,residents);
+            if (world.Characters.Count(actor => actor.Id != world.ControlledCharacterId && actor.MonsterKind == MonsterKind.None) != residents)
+                throw new InvalidOperationException("Unexpected benchmark population");
+            ActionIntent? frontierTrip = null;
+            if (residents == 1000)
+            {
+                var map = world.HexMap!;
+                var edge = map.Tiles.First(t => t.Coord.Q == 0 && t.Coord.R is > 1 and < 14 && HexNavigation.Passable(t) &&
+                    map.Tiles.Any(n => n.Coord == new HexCoord(1,t.Coord.R) && HexNavigation.Passable(n)));
+                var start = new HexCoord(1,edge.Coord.R);
+                int player = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+                world.Characters[player] = world.Characters[player] with
+                {
+                    HexPosition = start, RegionId = RegionGeometry.At(map,start)!.Id,
+                    DemoLocationId = RegionGeometry.LocalPlace(map,start)
+                };
+                frontierTrip = new("d11-frontier-trip",world.ControlledCharacterId,edge.Coord.ToString(),"travel",1,0,
+                    DecisionSource.Player,ActionKind.Travel);
+            }
+            engine = new(world);
+            paused = true;
+            playableDemoMenu!.Hide();
+            var tabs = (TabContainer)hexMap.GetParent();
+            tabs.CurrentTab = tabs.GetTabIdxFromControl(hexMap);
+            Render();
+            var tree = GetTree();
+            for (int i=0; i<30; i++) await ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+            var frames = new double[240];
+            var updates = new List<double>();
+            var transactionClones = new List<double>();
+            var validations = new List<double>();
+            renderSamples=[];
+            renderSnapshotSamples=[];
+            long last = Stopwatch.GetTimestamp();
+            using var process = Process.GetCurrentProcess();
+            for (int i=0; i<frames.Length; i++)
+            {
+                if (i % 30 == 0)
+                {
+                    long start = Stopwatch.GetTimestamp();
+                    if (i == 0 && frontierTrip is not null) engine.Submit(frontierTrip);
+                    engine.AdvanceTo(engine.WorldTimeSeconds!.Value + 600L * multiplier, autonomous:true);
+                    updates.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+                    if(engine.LastDiagnostics is { } diagnostic)
+                    {
+                        transactionClones.Add(diagnostic.CloneMilliseconds);
+                        validations.Add(diagnostic.ValidationMilliseconds);
+                    }
+                }
+                await ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+                long now = Stopwatch.GetTimestamp();
+                frames[i] = Stopwatch.GetElapsedTime(last,now).TotalMilliseconds;
+                last = now;
+            }
+            Array.Sort(frames);
+            var finalMap = engine.Snapshot().HexMap!;
+            int published = finalMap.Regional!.Frontier!.Published.Count;
+            if (frontierTrip is not null && published == 0) throw new InvalidOperationException("Stress run did not publish a frontier chunk");
+            GD.Print($"D11_MAP cells={finalMap.Tiles.Count} frontier_chunks={published} simulation_multiplier={multiplier}");
+            GD.Print(FormattableString.Invariant($"D11_FRAME_COST renders={renderSamples.Count} render_sum_ms={renderSamples.Sum():F2} render_snapshot_sum_ms={renderSnapshotSamples.Sum():F2} simulation_clone_sum_ms={transactionClones.Sum():F2} validation_sum_ms={validations.Sum():F2}"));
+            GD.Print(FormattableString.Invariant($"D11_MEASURE residents={residents} seed=73419 resolution=1920x1080 renderer={RenderingServer.GetVideoAdapterName()} frames={frames.Length} avg_fps={1000/frames.Average():F2} p99_frame_ms={frames[(int)Math.Ceiling(frames.Length*0.99)-1]:F2} max_frame_ms={frames[^1]:F2} simulation_mean_ms={updates.Average():F2} simulation_max_ms={updates.Max():F2} world_seconds={engine.WorldTimeSeconds} peak_working_bytes={process.PeakWorkingSet64}"));
+            tree.Quit();
+        }
+        catch (Exception error) { GD.PrintErr("D11_MEASURE_FAIL " + error); GetTree().Quit(1); }
+    }
+}

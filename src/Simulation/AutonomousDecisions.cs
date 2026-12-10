@@ -7,7 +7,8 @@ internal static class AutonomousDecisions
 {
     internal static void Queue(WorldState w, IActionPlanner planner, bool playerOnly = false, IReadOnlyList<string>? requestedActors = null)
     {
-        IEnumerable<CharacterState> sourceActors=requestedActors is null?w.Characters:requestedActors.Select(id=>w.Characters.Single(c=>c.Id==id));
+        var spatial = new WorldSpatialIndex(w);
+        IEnumerable<CharacterState> sourceActors=requestedActors is null?w.Characters:requestedActors.Select(id=>spatial.ById[id]);
         bool regionalDecisions=w.Performance is not null || w.HexMap?.Regional?.Frontier is not null;
         var actors = sourceActors.Where(c => (PlayerControl.IsControlled(w,c.Id) ? w.PlayerAutoSchedule : !playerOnly) && !(w.BoardBattle is { Phase: BoardBattlePhase.Active } activeBoard && activeBoard.Fighters.Any(f => f.ActorId == c.Id)) && (c.RegionId == "valley" || regionalDecisions) && c.MonsterKind == MonsterKind.None).ToArray();
         // R3 owns FIFO ordering; the legacy cursor must not reorder accepted requests.
@@ -16,7 +17,6 @@ internal static class AutonomousDecisions
             : actors.Where(c => string.CompareOrdinal(c.Id, w.DecisionCursor) > 0).OrderBy(c => c.Id, StringComparer.Ordinal)
                 .Concat(actors.Where(c => string.CompareOrdinal(c.Id, w.DecisionCursor) <= 0).OrderBy(c => c.Id, StringComparer.Ordinal)).ToArray();
         int evaluated = 0;
-        var spatial = new WorldSpatialIndex(w);
         var byId = spatial.ById;
         var stamps = w.AiUpdates.ToDictionary(s => s.ActorId, StringComparer.Ordinal);
         var relations = w.Relationships.ToLookup(r => r.FromId, StringComparer.Ordinal);
