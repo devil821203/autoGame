@@ -17,6 +17,7 @@ public sealed record SettlementDailyEconomyRules(List<SettlementResidentConsumpt
     public SettlementPopulationGrowthRules? PopulationGrowth { get; init; }
 }
 public sealed record SettlementAgeRules(int WorkingAge,int RetirementAge,int MaximumAge,SortedDictionary<int,int> InitialAgeWeights);
+public sealed record SettlementMigration(long Tick,string Origin,string Destination,int Age,string BuildingId,long HouseholdMoney);
 public sealed record PopulationIncomeRules(int DaysPerPeriod,int MoneyPerResident,int ControllerPercent);
 public sealed record PopulationIncomeReceipt(long Period,long Tick,int Population,string? ControllerId);
 public sealed record SettlementConsumptionReceipt(string Id, string SettlementId, long Tick, int Population,

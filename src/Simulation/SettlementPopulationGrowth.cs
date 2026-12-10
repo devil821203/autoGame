@@ -58,6 +58,7 @@ internal static class SettlementPopulationGrowth
                 p.PopulationAfter!=p.PopulationBefore+result.Added-p.NaturalDeaths||p.ProgressAfter!=result.Progress)
                 throw new InvalidDataException("Invalid settlement population threshold result");
         }
+        var moves=SettlementMigrationActions.Validate(w);
         foreach(var s in w.Settlements)
         {
             long progress=rules.InitialValue;int? population=null;
@@ -70,7 +71,7 @@ internal static class SettlementPopulationGrowth
                     population=checked(investment.PopulationBefore+investment.AddedPopulation);investments.Remove(investment);
                 }
                 if(p.ProgressBefore!=progress||population is { } previous&&p.PopulationBefore!=previous)throw new InvalidDataException("Population growth history mismatch");
-                progress=p.ProgressAfter;population=p.PopulationAfter;
+                progress=p.ProgressAfter;population=checked(p.PopulationAfter+moves.GetValueOrDefault((s.Id,p.Tick)));
             }
             foreach(var investment in investments)
             {

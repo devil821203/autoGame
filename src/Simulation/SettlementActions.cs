@@ -128,6 +128,7 @@ internal static class SettlementActions
     {
         if(w.SettlementOperationRules is not null){SettlementOperations.Advance(w);return;}
         if (w.SettlementRules is not { } r || w.Time is null || w.Clock.Tick == 0) return;
+        bool advanced = false;
         foreach (var s in w.Settlements.OrderBy(s => s.Id, StringComparer.Ordinal))
         {
             if (s.LastPayrollTick >= w.Clock.Tick) continue;
@@ -148,7 +149,10 @@ internal static class SettlementActions
                 w.SettlementDays.Add(new(id, s.Id, b.Id, w.Clock.Tick, b.EmployeeCount, wages, output, quantity));
                 ActionExecutor.Emit(w, id, "SettlementDayCompleted", $"{b.Id}:wages={wages}:{output}={quantity}");
             }
+            if (w.Clock.Tick % w.Time.Rules.TicksPerDay == 0) SettlementDailyEconomy.Advance(w,s);
             s.LastPayrollTick = w.Clock.Tick;
+            advanced = true;
         }
+        if (advanced) SettlementMigrationActions.Advance(w);
     }
 }

@@ -100,6 +100,8 @@ public sealed class WorldState
     public List<LaborPayrollReceipt> LaborPayroll { get; set; } = [];
     public List<MemberRecruitmentReceipt> MemberRecruitments { get; set; } = [];
     public SettlementDailyEconomyRules? SettlementDailyEconomy { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<SettlementMigration>? SettlementMigrations { get; set; }
     public List<SettlementConsumptionReceipt> SettlementConsumption { get; set; } = [];
     public List<SettlementPopulationReceipt> SettlementPopulationGrowth { get; set; } = [];
     public List<SettlementBuildingRule>? SettlementBuildingRules { get; set; }
