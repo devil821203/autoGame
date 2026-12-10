@@ -1,11 +1,14 @@
 using Cultivation.Domain;
 using Godot;
+using Cultivation.Simulation;
 
 namespace Cultivation.Presentation;
 
 public partial class ExpeditionPanel : VBoxContainer
 {
     public Func<WorldState> ReadWorld { get; set; } = null!;
+    public bool PlayerKnowledgeOnly { get; init; }
+    public string DisplayText => details.Text;
     public event Action<ActionIntent>? Requested;
     private OptionButton contacts = null!, invitations = null!, hunts = null!;
     private RichTextLabel details = null!;
@@ -44,14 +47,23 @@ public partial class ExpeditionPanel : VBoxContainer
     public void Refresh(WorldState w)
     {
         var a = w.Characters.Single(c => c.Id == w.ControlledCharacterId);
-        contactIds = w.Characters.Where(c => c.Id != a.Id && !c.Hostile && c.OrganizationId is not null && c.OrganizationId == a.OrganizationId && c.RegionId == a.RegionId && c.DemoLocationId == a.DemoLocationId).Select(c => c.Id).ToArray();
+        contactIds = w.Characters.Where(c => PartyActions.Nearby(w,a,c)).Select(c => c.Id).ToArray();
         invitationIds = w.PartyInvitations.Where(v => v.ToId == a.Id && v.Status == PartyInviteStatus.Pending && v.ExpiresTick > w.Clock.Tick).Select(v => v.Id).ToArray();
         huntIds = w.Hunts.Where(h => h.OrganizationId == a.OrganizationId && h.Kills < h.Required && h.DeadlineTick > w.Clock.Tick && !h.Participants.Contains(a.Id)).Select(h => h.Id).ToArray();
         string Name(string id) => w.Characters.Single(c => c.Id == id).Name;
         Fill(contacts, contactIds, Name); Fill(invitations, invitationIds, id => Name(w.PartyInvitations.Single(v => v.Id == id).FromId));
         Fill(hunts, huntIds, id => w.Hunts.Single(h => h.Id == id).Target == MonsterKind.Wolf ? "清剿狼" : "清剿山匪");
-        details.Text = "小隊\n" + string.Join("\n", w.Parties.Select(p => $"隊長{Name(p.LeaderId)}：" + string.Join("、", p.Members.Select(id => $"{Name(id)}（{w.Characters.Single(c => c.Id == id).Health}血／{w.Characters.Single(c => c.Id == id).DemoLocationId}）")))) +
-            "\n\n宗門清剿\n" + string.Join("\n", w.Hunts.TakeLast(6).Select(h => $"{(h.Target == MonsterKind.Wolf ? "狼" : "山匪")} {h.Kills}/{h.Required}，每隻{h.RewardPerKill}點，期限Tick {h.DeadlineTick} {(h.DeadlineTick <= w.Clock.Tick ? "已到期" : "")}")) +
-            "\n\n近期事件\n" + string.Join("\n", w.Events.Where(e => e.Kind.StartsWith("Party") || e.Kind.StartsWith("Hunt")).TakeLast(20).Select(e => $"[{e.Tick}] {e.Kind} {e.Detail}"));
+        var parties = PlayerKnowledgeOnly ? w.Parties.Where(p => p.Members.Contains(a.Id)) : w.Parties;
+        var knownHunts = PlayerKnowledgeOnly ? w.Hunts.Where(h => h.OrganizationId == a.OrganizationId || h.Participants.Contains(a.Id)) : w.Hunts;
+        var received = PlayerKnowledgeOnly ? w.Notifications.Where(n => n.RecipientId == a.Id).Select(n => n.EventSequence).ToHashSet() : null;
+        string Member(string id)
+        {
+            var member = w.Characters.Single(c => c.Id == id);
+            if (PlayerKnowledgeOnly && id != a.Id && !PartyActions.Nearby(w,a,member)) return member.Name;
+            return $"{member.Name}（{member.Health}血／{member.DemoLocationId}）";
+        }
+        details.Text = "小隊\n" + string.Join("\n", parties.Select(p => $"隊長{Name(p.LeaderId)}：" + string.Join("、",p.Members.Select(Member)))) +
+            "\n\n宗門清剿\n" + string.Join("\n", knownHunts.TakeLast(6).Select(h => $"{(h.Target == MonsterKind.Wolf ? "狼" : "山匪")} {h.Kills}/{h.Required}，每隻{h.RewardPerKill}點，期限Tick {h.DeadlineTick} {(h.DeadlineTick <= w.Clock.Tick ? "已到期" : "")}")) +
+            "\n\n近期事件\n" + string.Join("\n", w.Events.Where(e => (e.Kind.StartsWith("Party") || e.Kind.StartsWith("Hunt")) && (received is null || received.Contains(e.Sequence))).TakeLast(20).Select(e => $"[{e.Tick}] {e.Kind} {e.Detail}"));
     }
 }

@@ -180,7 +180,7 @@ public partial class Main : Control
         sectEconomy = new SectEconomyPanel { Name = "宗門運作", CustomMinimumSize = new(0, 420) }; tabs.AddChild(sectEconomy);
         sectFacilities = new SectFacilityPanel { Name = "宗門設施與兌換", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(sectFacilities);
         sectFacilities.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "宗門工作／兌換指令已排隊，前進Tick查看；須到對應據點且符合資格。"; };
-        expeditions = new ExpeditionPanel { Name = "副本組隊與清剿", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(expeditions);
+        expeditions = new ExpeditionPanel { Name = "副本組隊與清剿", ReadWorld = () => engine.Snapshot(), PlayerKnowledgeOnly = playerView }; tabs.AddChild(expeditions);
         expeditions.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "組隊／清剿指令已排隊，推進Tick查看結果。"; };
         developer = new DeveloperPanel { Name = "開發者" }; tabs.AddChild(developer);
         demoMap = new DemoMapPanel { Name = "地圖Demo", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(demoMap);
@@ -1041,6 +1041,20 @@ public partial class Main : Control
             for (int n = 0; n < 20 && engine.Snapshot().Combats.Any(b => b.Status == CombatStatus.Active); n++) engine.Step();
             Render(); w = engine.Snapshot();
             if (w.Hunts.Sum(h => h.Kills) != 1 || w.HuntReceipts.Sum(r => r.Contribution) != 10 || w.PartyLoot.Sum(l => l.Quantity) != 1) throw new InvalidOperationException("Party hunt reward or loot failed");
+            if (expeditions.PlayerKnowledgeOnly)
+            {
+                var away=w.Characters.Single(c=>c.Id=="npc:10") with {RegionId="away", DemoLocationId="私密地點"};
+                w.Characters[w.Characters.FindIndex(c=>c.Id==away.Id)]=away;
+                w.Events.Add(new(w.NextSequence++,w.Clock.Tick,"unobserved", "HuntResolved","未送達的清剿情報"));
+                var knownEvent=new WorldEvent(w.NextSequence++,w.Clock.Tick,"observed","HuntResolved","已送達的清剿情報");
+                w.Events.Add(knownEvent);
+                w.Notifications.Add(new(knownEvent.Sequence,w.ControlledCharacterId));
+                expeditions.Refresh(w);
+                if(!expeditions.DisplayText.Contains(away.Name) || !expeditions.DisplayText.Contains("已送達的清剿情報") ||
+                    expeditions.DisplayText.Contains("私密地點") || expeditions.DisplayText.Contains("未送達的清剿情報"))
+                    throw new InvalidOperationException("Expedition panel disclosed remote member or event");
+                GD.Print("EXPEDITION_PLAYER_VISIBILITY_PASS");
+            }
             GD.Print("EXPEDITION_UI_SMOKE_PASS: invitation, consent, hunt, team combat, shared rewards and loot, mid-combat save/load"); GetTree().Quit();
         }
         catch (Exception error) { GD.PrintErr("EXPEDITION_UI_SMOKE_FAIL: " + error); GetTree().Quit(1); }
