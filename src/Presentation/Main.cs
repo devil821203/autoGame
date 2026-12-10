@@ -109,7 +109,11 @@ public partial class Main : Control
         AddButton(actions, "玩家裝備武器", () => SubmitAction(ActionKind.EquipWeapon, "player", engine.Snapshot().Advancement?.WeaponId ?? "iron-sword"));
         AddButton(actions, "玩家卸下武器", () => SubmitAction(ActionKind.UnequipWeapon, "player", engine.Snapshot().Advancement?.WeaponId ?? "iron-sword"));
         AddButton(actions, "探索打怪副本", () => SubmitAction(ActionKind.ExploreDungeon, "dungeon", "combat"));
-        CreateCurrentScenarioControls(panel);
+        var launchOptions = OS.GetCmdlineUserArgs();
+        bool playerView = !launchOptions.Contains("--developer-mode") &&
+            (OS.HasFeature("playable_demo") || launchOptions.Contains("--playable-demo") ||
+             launchOptions.Contains("--playable-demo-smoke"));
+        CreateCurrentScenarioControls(panel, playerView);
         var showHistory = new CheckButton { Text = "顯示歷史／專項情境" }; panel.AddChild(showHistory);
         var scenarios = AddButtonGroup(panel, "歷史／專項情境（重建目前世界，請先存檔）");
         var historyFrame = scenarios.GetParent().GetParent() as Control;
@@ -189,7 +193,14 @@ public partial class Main : Control
         organizationLabor.Requested+=intent=>{SubmitTracked(intent);if (!engine.ActionDrivenTimeEnabled) notice.Text="人口／組織人力指令已排隊。";};
         externalMarket.Requested+=intent=>{SubmitTracked(intent);if (!engine.ActionDrivenTimeEnabled) notice.Text="額外市場交易已排隊，推進Tick結算。";};
         settlements.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "聚落指令已排隊，推進Tick查看結果。"; };
-        journal = new EventJournalPanel { Name = "事件查詢", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(journal);
+        journal = new EventJournalPanel { Name = "事件查詢", ReadWorld = () => engine.Snapshot(), PlayerKnowledgeOnly = playerView }; tabs.AddChild(journal);
+        if (playerView)
+        {
+            actors.Hide();
+            showHistory.Hide();
+            foreach (Control diagnostic in new Control[] { developer, performance, log, demoMap })
+                tabs.SetTabHidden(tabs.GetTabIdxFromControl(diagnostic), true);
+        }
         missionPanel = new MissionPanel { Name = "宗門任務", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(missionPanel);
         missionPanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "已排隊：" + intent.Kind + "；推進 Tick 後查看任務或事件結果。"; };
         combatPanel = new CombatPanel { Name = "戰鬥", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(combatPanel);
@@ -201,6 +212,24 @@ public partial class Main : Control
         governancePanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "治理指令已排隊，推進 Tick 查看結果。"; };
         socialPanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "已排隊：" + intent.Kind + "；推進 Tick 後查看社交結果，NPC 不會被強制接受。"; };
         Render();
+        if (launchOptions.Contains("--journal-visibility-smoke"))
+        {
+            var sample = engine.Snapshot();
+            long first = sample.NextSequence;
+            sample.Events.Add(new(first, 0, "public", "ScopeTest", "已收到通知"));
+            sample.Events.Add(new(first + 1, 0, "private", "ScopeTest", "未送達通知"));
+            sample.Notifications.Add(new(first, sample.ControlledCharacterId));
+            journal.OnlyPlayerNotifications(false);
+            journal.Filter("ScopeTest", "");
+            journal.Refresh(sample);
+            bool passed = journal.DisplayText.Contains("已收到通知") &&
+                journal.DisplayText.Contains("未送達通知") == !playerView &&
+                tabs.IsTabHidden(tabs.GetTabIdxFromControl(developer)) == playerView &&
+                actors.Visible == !playerView && revokeControl.Visible == !playerView;
+            GD.Print($"JOURNAL_VISIBILITY_{(passed ? "PASS" : "FAIL")} playerView={playerView}");
+            GetTree().Quit(passed ? 0 : 1);
+            return;
+        }
         if (OS.GetCmdlineUserArgs().Contains("--settlement-demo")) { CreateSettlementWorld(); OpenSettlementManagement(); }
         if (OS.GetCmdlineUserArgs().Contains("--village-organization-demo")) { CreateVillageOrganizationWorld(); OpenSettlementManagement(); }
         if (OS.GetCmdlineUserArgs().Contains("--player-auto-schedule-smoke")) PlayerAutoScheduleSmokeTest();
@@ -1116,8 +1145,11 @@ public partial class Main : Control
             int selected = actors.Selected; actors.Clear(); foreach (var character in snapshot.Characters) actors.AddItem(character.Name);
             actors.Select(Math.Clamp(selected, 0, snapshot.Characters.Count - 1));
         }
-        gameplay.Refresh(snapshot, snapshot.Characters[Math.Clamp(actors.Selected, 0, snapshot.Characters.Count - 1)].Id);
-        developer.Refresh(snapshot, snapshot.Characters[Math.Clamp(actors.Selected, 0, snapshot.Characters.Count - 1)].Id);
+        var actor = journal.PlayerKnowledgeOnly
+            ? snapshot.Characters.Single(character => character.Id == snapshot.ControlledCharacterId)
+            : snapshot.Characters[Math.Clamp(actors.Selected, 0, snapshot.Characters.Count - 1)];
+        gameplay.Refresh(snapshot, actor.Id);
+        if (!journal.PlayerKnowledgeOnly) developer.Refresh(snapshot, actor.Id);
         missionPanel.Refresh(snapshot);
         combatPanel.Refresh(snapshot);
         boardBattlePanel.Refresh(snapshot);
@@ -1131,7 +1163,8 @@ public partial class Main : Control
         if (snapshot.Time?.ActionRuntime is { } runtime) status.Text = $"R2行動 {runtime.Actions.Count}｜進行中 {runtime.Actions.Values.Count(a=>a.Phase==ActionPhase.Running)}｜有效資產預留 {runtime.Reservations.Values.Count(r=>r.Remaining>0)}\n"+status.Text;
         RenderEventDecisionStatus(snapshot);
         if(snapshot.Time?.PlayerControl is not null)status.Text=(engine.RequiresControlSelection?"R6b等待有效控制角色":"R6b目前控制 "+snapshot.Characters.Single(a=>a.Id==snapshot.ControlledCharacterId).Name)+"\n"+status.Text;
-        var actor = snapshot.Characters[Math.Clamp(actors.Selected, 0, snapshot.Characters.Count - 1)];
+        if (journal.PlayerKnowledgeOnly)
+            status.Text = $"{(paused ? "暫停" : "運作中")}｜{speed}倍速";
         if (snapshot.Time is { } time)
         {
             var date = CalendarCalculator.Date(snapshot.Clock.Tick, time.Rules);
@@ -1154,6 +1187,7 @@ public partial class Main : Control
             $"錢財 {Inventory.Balance(snapshot, actor.Id, "spirit-stone")}｜藥材 {Inventory.Balance(snapshot, actor.Id, "herb")}｜丹藥 {Inventory.Balance(snapshot, actor.Id, "pill")}｜財富需求 {needs.Wealth:F2}｜成長需求 {needs.Growth:F2}\n" +
             $"服務：{string.Join("、", CharacterDevelopment.Services(actor))}｜治療 {needs.Healing:F2}｜安全 {needs.Safety:F2}｜聲望 {actor.Reputation}\n" +
             $"計畫：{(plan is null ? "重新評估／無計畫" : plan.Goal + " → " + string.Join(" → ", plan.Steps))}";
+        if (journal.PlayerKnowledgeOnly) return;
         var decision = snapshot.Events.LastOrDefault(e => e.Kind == "Decision" && (e.ActionId.StartsWith("ai:" + actor.Id + ":", StringComparison.Ordinal) || e.ActionId.StartsWith("player-auto:" + actor.Id + ":", StringComparison.Ordinal)));
         log.Text = "角色決策\n" + (EventDecisionDetails(snapshot, actor.Id) ?? decision?.Detail ?? "尚無決策") + "\n\n事件\n" + string.Join("\n", snapshot.Events.TakeLast(8).Select(e => $"[{e.Tick}] {e.ActionId}: {e.Kind} {e.Detail}")) +
             "\n\n帳本（含初始來源與保留帳戶）\n" + string.Join("\n", snapshot.Ledger.TakeLast(12).Select(e => $"[{e.Tick}] {e.From} → {e.To}: {e.Quantity} {e.ResourceId} ({e.Reason})"));

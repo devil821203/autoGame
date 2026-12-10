@@ -6,7 +6,7 @@ namespace Cultivation.Presentation;
 public partial class Main
 {
     private CheckButton? autonomousPlayerToggle;
-    private void CreateCurrentScenarioControls(VBoxContainer panel)
+    private void CreateCurrentScenarioControls(VBoxContainer panel, bool playerView)
     {
         var settings = TestScenarioCatalog.Read();
         var row = AddButtonGroup(panel, "目前測試情境（重新建立會重設目前世界，請先存檔）");
@@ -28,13 +28,23 @@ public partial class Main
         AddButton(row, "R3事件決策測試（重建）", CreateEventDecisionWorld);
         AddButton(row, "R4內容／SQLite測試（重建）", CreateContentWorld);
         AddButton(row, "R5訂單簿測試（重建）", CreateMarketOrderWorld);
-        AddButton(row, "區域訂單簿", OpenMarketOrderWindow);
+        var market = AddButton(row, "區域訂單簿", OpenMarketOrderWindow);
         regionalSeed=new LineEdit {Text=GameConfiguration.Find().Read<Cultivation.Domain.RegionalGenerationRules>("world/regions-demo.json").Seed.ToString(System.Globalization.CultureInfo.InvariantCulture),PlaceholderText="R6a Seed"};row.AddChild(regionalSeed);
         AddButton(row,"R6a多地區測試（重建）",CreateRegionalWorld);
         AddButton(row,"R6b控制資格測試（重建）",CreatePlayerControlWorld);
         CreatePlayerControlControls(panel);
         AddButton(row,"R8裝備修理測試（重建）",CreateRepairWorld);
         CreateRepairControls(panel);
+        if (playerView)
+        {
+            revokeControl.Hide();
+            var playerControls = new HBoxContainer();
+            panel.AddChild(playerControls);
+            autoPlayer.Reparent(playerControls, false);
+            market.Reparent(playerControls, false);
+            row.GetParent<Control>().GetParent<Control>().Hide();
+            description.Hide();
+        }
     }
     private void CreateDiscreteEventWorld()
     {
