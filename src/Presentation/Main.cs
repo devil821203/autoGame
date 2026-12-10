@@ -75,7 +75,7 @@ public partial class Main : Control
         var scroll = new ScrollContainer(); AddChild(scroll); scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var panel = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         scroll.AddChild(panel);
-        panel.AddChild(new Label { Text = "自主修仙世界｜模擬與開發者觀察" });
+        panel.AddChild(new Label { Text = playerView ? "自主修仙世界" : "自主修仙世界｜模擬與開發者觀察" });
         var settingsButton=new DisplaySettingsButton { SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
         panel.AddChild(settingsButton);
         if (demoSound is {} sound && launchOptions.Contains("--demo-sound-smoke"))
@@ -106,11 +106,12 @@ public partial class Main : Control
         rate.ItemSelected += index => { speed = index switch { 1 => 2, 2 => 4, _ => 1 }; Render(); };
         buttons.AddChild(rate);
         status = new Label(); panel.AddChild(status);
-        notice = new Label { Text = "初始暫停｜凡人專職測試：醫師、藥師、鍛造師與性／命／炁修練者各1位；到青雲宗可委託有償服務。" }; panel.AddChild(notice);
+        notice = new Label { Text = playerView ? "世界已暫停" : "初始暫停｜凡人專職測試：醫師、藥師、鍛造師與性／命／炁修練者各1位；到青雲宗可委託有償服務。" }; panel.AddChild(notice);
         actors = new OptionButton(); panel.AddChild(actors);
         foreach (var actor in engine.Snapshot().Characters) actors.AddItem(actor.Name);
         actors.ItemSelected += _ => Render();
-        actorDetails = new Label(); panel.AddChild(actorDetails);
+        actorDetails = new Label();
+        if (!playerView) panel.AddChild(actorDetails);
         var actions = AddButtonGroup(panel, "玩家行動");
         AddButton(actions, "轉移 10 錢財", SubmitPlayer);
         AddButton(actions, "玩家採藥", () => SubmitAction(ActionKind.Gather, "grove", "herb"));
@@ -145,7 +146,8 @@ public partial class Main : Control
         AddButton(scenarios, "階段7 雙陣地測試", CreateBoardBattleWorld);
         AddButton(scenarios, "休息（玩家）", () => { var w = engine.Snapshot(); SubmitTracked(new ActionIntent("player-rest:" + w.NextSequence, w.ControlledCharacterId, w.ControlledCharacterId, "stamina", 1, 0, DecisionSource.Player, ActionKind.Rest)); if (!engine.ActionDrivenTimeEnabled) notice.Text = "休息已排隊，請推進Tick。"; });
         AddButton(scenarios, "階段5 效能情境（100 NPC）", CreatePerformanceWorld);
-        var tabs = new TabContainer { CustomMinimumSize = new Vector2(0, 440), SizeFlagsVertical = SizeFlags.ExpandFill }; panel.AddChild(tabs);
+        var tabs = new TabContainer { CustomMinimumSize = new Vector2(0, playerView ? 320 : 440), SizeFlagsVertical = SizeFlags.ExpandFill };
+        if (playerView) AddPlayerPanels(panel,tabs); else panel.AddChild(tabs);
         hexMap = new HexMapPanel { Name = "六角世界", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(hexMap);
         hexMap.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "六角地圖指令已排隊，請推進 Tick 查看結果。"; };
         hexMap.EnterSect += () => tabs.CurrentTab = tabs.GetTabIdxFromControl(sectScene);

@@ -1,4 +1,4 @@
-﻿param(
+param(
     [Parameter(Mandatory)][string]$Archive,
     [Parameter(Mandatory)][string]$EvidenceDirectory
 )
@@ -19,6 +19,7 @@ $cases = [ordered]@{
     'playable-demo-smoke' = 'PLAYABLE_DEMO_ENTRY_SMOKE_PASS'
     'demo-den-smoke' = 'DEMO_DEN_UI_PASS exploration, local target, battle board, SQLite, autonomous round'
     'demo-sound-smoke' = 'DEMO_SOUND_PASS'
+    'player-panels-smoke' = 'PLAYER_PANELS_PASS'
 }
 try {
     foreach ($name in $cases.Keys) {

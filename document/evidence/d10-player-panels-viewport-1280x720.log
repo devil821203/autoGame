@@ -1,0 +1,12 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+ERROR: System.InvalidOperationException: No pane resizing 437->437
+   at Cultivation.Presentation.Main.VerifyPlayerPanels(VSplitContainer split, FoldableContainer details, ScrollContainer tabs) in G:\git\autoGame\src\Presentation\Main.PlayerPanels.cs:line 44
+   at: void Cultivation.Presentation.Main+<VerifyPlayerPanels>d__197.MoveNext() (res://Main.PlayerPanels.cs:44)
+   C# backtrace (most recent call first):
+       [0] void Godot.GD.PushError(string) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/GD.cs:366)
+       [1] void Cultivation.Presentation.Main+<VerifyPlayerPanels>d__197.MoveNext() (G:\git\autoGame\src\Presentation\Main.PlayerPanels.cs:44)
+       [2] void System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, object)
+       [3] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1.MoveNext(System.Threading.Thread)
+       [4] void Godot.SignalAwaiter.SignalCallback(nint, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_bool*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/SignalAwaiter.cs:65)
