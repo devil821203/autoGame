@@ -1,0 +1,131 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+PLAYABLE_DEMO_ROLE_PASS mortal
+PLAYABLE_DEMO_ROLE_ACTIVITY_PASS mortal
+PLAYABLE_DEMO_ROLE_PASS wanderer
+D09_MAP_AVATAR_PASS wanderer hex:2:3 -> hex:2:4 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:2:4 -> hex:2:3 idle_up
+D09_MAP_AVATAR_PASS wanderer hex:2:3 -> hex:2:4 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:2:4 -> hex:2:5 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:2:5 -> hex:2:6 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:2:6 -> hex:2:7 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:2:7 -> hex:2:8 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:2:8 -> hex:2:9 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:2:9 -> hex:2:10 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:2:10 -> hex:3:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:3:10 -> hex:2:10 idle_left
+D09_MAP_AVATAR_PASS wanderer hex:2:10 -> hex:3:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:3:10 -> hex:4:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:4:10 -> hex:5:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:5:10 -> hex:6:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:6:10 -> hex:7:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:7:10 -> hex:8:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:8:10 -> hex:9:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:9:10 -> hex:10:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:10:10 -> hex:11:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:11:10 -> hex:12:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:12:10 -> hex:13:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:13:10 -> hex:14:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:14:10 -> hex:15:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:15:10 -> hex:16:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:16:10 -> hex:16:11 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:11 -> hex:16:12 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:12 -> hex:16:13 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:13 -> hex:16:14 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:14 -> hex:16:15 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:15 -> hex:16:16 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:16 -> hex:16:17 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:17 -> hex:16:18 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:18 -> hex:16:19 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:19 -> hex:16:20 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:20 -> hex:16:21 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:21 -> hex:16:22 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:22 -> hex:16:23 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:23 -> hex:16:24 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:24 -> hex:16:25 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:25 -> hex:16:26 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:26 -> hex:16:27 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:27 -> hex:16:28 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:28 -> hex:16:29 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:29 -> hex:16:30 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:30 -> hex:16:31 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:31 -> hex:16:32 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:32 -> hex:16:33 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:33 -> hex:16:34 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:34 -> hex:17:34 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:17:34 -> hex:18:34 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:18:34 -> hex:19:34 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:19:34 -> hex:20:34 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:20:34 -> hex:21:34 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:21:34 -> hex:22:34 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:22:34 -> hex:23:34 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:23:34 -> hex:24:34 idle_right
+PLAYABLE_DEMO_ROLE_ACTIVITY_PASS wanderer
+PLAYABLE_DEMO_ROLE_PASS disciple
+PLAYABLE_DEMO_ROLE_ACTIVITY_PASS disciple
+PLAYABLE_DEMO_ROLE_PASS sect-leader
+PLAYABLE_DEMO_ROLE_ACTIVITY_PASS sect-leader
+PLAYABLE_DEMO_ROLE_PASS merchant
+D09_MAP_AVATAR_PASS merchant hex:2:3 -> hex:2:4 idle_down
+D09_MAP_AVATAR_PASS merchant hex:2:4 -> hex:2:5 idle_down
+D09_MAP_AVATAR_PASS merchant hex:2:5 -> hex:2:6 idle_down
+D09_MAP_AVATAR_PASS merchant hex:2:6 -> hex:2:7 idle_down
+D09_MAP_AVATAR_PASS merchant hex:2:7 -> hex:2:8 idle_down
+D09_MAP_AVATAR_PASS merchant hex:2:8 -> hex:2:9 idle_down
+D09_MAP_AVATAR_PASS merchant hex:2:9 -> hex:2:10 idle_down
+D09_MAP_AVATAR_PASS merchant hex:2:10 -> hex:3:10 idle_right
+D09_MAP_AVATAR_PASS merchant hex:3:10 -> hex:4:10 idle_right
+D09_MAP_AVATAR_PASS merchant hex:4:10 -> hex:5:10 idle_right
+D09_MAP_AVATAR_PASS merchant hex:5:10 -> hex:6:10 idle_right
+D09_MAP_AVATAR_PASS merchant hex:6:10 -> hex:7:10 idle_right
+D09_MAP_AVATAR_PASS merchant hex:7:10 -> hex:8:10 idle_right
+D09_MAP_AVATAR_PASS merchant hex:8:10 -> hex:9:10 idle_right
+D09_MAP_AVATAR_PASS merchant hex:9:10 -> hex:10:10 idle_right
+D09_MAP_AVATAR_PASS merchant hex:10:10 -> hex:11:10 idle_right
+D09_MAP_AVATAR_PASS merchant hex:11:10 -> hex:12:10 idle_right
+D09_MAP_AVATAR_PASS merchant hex:12:10 -> hex:13:10 idle_right
+D09_MAP_AVATAR_PASS merchant hex:13:10 -> hex:14:10 idle_right
+D09_MAP_AVATAR_PASS merchant hex:14:10 -> hex:15:10 idle_right
+D09_MAP_AVATAR_PASS merchant hex:15:10 -> hex:16:10 idle_right
+D09_MAP_AVATAR_PASS merchant hex:16:10 -> hex:16:11 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:11 -> hex:16:12 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:12 -> hex:16:13 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:13 -> hex:16:14 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:14 -> hex:16:15 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:15 -> hex:16:16 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:16 -> hex:16:17 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:17 -> hex:16:18 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:18 -> hex:16:19 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:19 -> hex:16:20 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:20 -> hex:16:21 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:21 -> hex:16:22 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:22 -> hex:16:23 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:23 -> hex:16:24 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:24 -> hex:16:25 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:25 -> hex:16:26 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:26 -> hex:16:27 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:27 -> hex:16:28 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:28 -> hex:16:29 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:29 -> hex:16:30 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:30 -> hex:16:31 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:31 -> hex:16:32 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:32 -> hex:16:33 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:33 -> hex:16:34 idle_down
+D09_MAP_AVATAR_PASS merchant hex:16:34 -> hex:17:34 idle_right
+D09_MAP_AVATAR_PASS merchant hex:17:34 -> hex:18:34 idle_right
+D09_MAP_AVATAR_PASS merchant hex:18:34 -> hex:19:34 idle_right
+D09_MAP_AVATAR_PASS merchant hex:19:34 -> hex:20:34 idle_right
+D09_MAP_AVATAR_PASS merchant hex:20:34 -> hex:21:34 idle_right
+D09_MAP_AVATAR_PASS merchant hex:21:34 -> hex:22:34 idle_right
+D09_MAP_AVATAR_PASS merchant hex:22:34 -> hex:23:34 idle_right
+D09_MAP_AVATAR_PASS merchant hex:23:34 -> hex:24:34 idle_right
+PLAYABLE_DEMO_ROLE_ACTIVITY_PASS merchant
+PLAYABLE_DEMO_ROLE_PASS physician
+PLAYABLE_DEMO_MEDICAL_FIXTURE_PASS
+PLAYABLE_DEMO_ROLE_ACTIVITY_PASS physician
+PLAYABLE_DEMO_ROLE_PASS pharmacist
+PLAYABLE_DEMO_ROLE_ACTIVITY_PASS pharmacist
+PLAYABLE_DEMO_ROLE_PASS smith
+PLAYABLE_DEMO_ROLE_ACTIVITY_PASS smith
+PLAYABLE_DEMO_ENTRY_SMOKE_PASS
