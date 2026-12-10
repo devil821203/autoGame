@@ -11,11 +11,14 @@ internal static class ActionRuntimeIntegrity
             throw new InvalidDataException("Invalid R2 runtime/version; seconds mode required");
         if(runtime.Actions.Values.Any(a=>a is null)||runtime.Reservations.Values.Any(r=>r is null)||runtime.Capacities.Values.Any(p=>p is null))
             throw new InvalidDataException("Null entry in R2 action/reservation/capacity snapshot");
-        var actors=w.Characters.ToDictionary(c=>c.Id,StringComparer.Ordinal);
+        var actors=new Dictionary<string,CharacterState>(StringComparer.Ordinal);
+        foreach (var actor in w.Characters)
+            if (actor is null || string.IsNullOrWhiteSpace(actor.Id) || !actors.TryAdd(actor.Id,actor))
+                throw new InvalidDataException("Invalid or duplicate R2 character ID");
         var owners=actors.Keys.Concat(w.Organizations.Select(o=>o.Id)).ToHashSet(StringComparer.Ordinal);
         var processed=w.ProcessedIntentIds.ToHashSet(StringComparer.Ordinal);
         var charges=w.Time.Charges.ToLookup(c=>c.ActionId,StringComparer.Ordinal);
-        var actionEvents=w.Events.Where(e=>runtime.Actions.ContainsKey(e.ActionId)).ToLookup(e=>e.ActionId,StringComparer.Ordinal);
+        var actionEvents=w.Events.Where(e=>e.ActionId is not null && runtime.Actions.ContainsKey(e.ActionId)).ToLookup(e=>e.ActionId,StringComparer.Ordinal);
         bool Owner(string id)=>owners.Contains(id);
         foreach(var pair in runtime.Actions)
         {
@@ -104,7 +107,8 @@ internal static class ActionRuntimeIntegrity
             }
             if (a.Kind == ActionKind.Rest)
             {
-                var actor=actors[a.ActorId];
+                if (!actors.TryGetValue(a.ActorId,out var actor))
+                    throw new InvalidDataException("Rest requires a character: "+a.Id);
                 bool resting=actor.Stamina?.Resting==true||w.Time.ApRestingActors.Contains(a.ActorId);
                 if(a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Interrupted) ||
                     a.Phase==ActionPhase.Running && (!resting || actor.Health<=0 || !w.Time.RestDueSeconds.TryGetValue(a.ActorId,out long due) || due!=a.DueAt) ||

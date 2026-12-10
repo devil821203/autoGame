@@ -22,6 +22,19 @@ internal static class ActionLifecycleTests
     private static ActionIntent Service(WorldState w,ServiceMaterialSource source)=>new("medical","player",w.Characters.Single(a=>a.TestProfession==TestProfession.Physician).Id,"medical",1,0,
         DecisionSource.Player,ActionKind.RequestLifeService,LimitPrice:PaidLifeServices.Quote(w,"medical",source),ServiceMaterials:source);
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("R2 indexed integrity rejects duplicate character IDs and notifications without their source",()=>{
+            var valid=World();
+            foreach(bool duplicateActor in new[]{true,false})
+            {
+                var altered=WorldCodec.Clone(valid);
+                if(duplicateActor) altered.Characters.Add(altered.Characters[0] with {});
+                else altered.Notifications.Add(new(altered.NextSequence+1,altered.ControlledCharacterId));
+                bool rejected=false;
+                try { WorldIntegrity.Validate(altered); }
+                catch(InvalidDataException) { rejected=true; }
+                Check(rejected,"Corrupt action owner or missing delivered event was accepted");
+            }
+        }),
         ("R2 independent scheduled gathering rejects missing or mismatched action",()=>{
             var w=LifeEventScenario.Create();
             var region=w.HexMap!.Regional!.Regions[1];
