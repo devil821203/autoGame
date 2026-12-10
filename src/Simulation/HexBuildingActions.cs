@@ -43,7 +43,7 @@ internal static class HexBuildingActions
         var actor = w.Characters.Single(c => c.Id == intent.ActorId);
         return mine.OrganizationId == actor.OrganizationId && actor.HexPosition == mine.Coord && Owns(w, mine);
     }
-    internal static string? Validate(WorldState w, ActionIntent i)
+    internal static string? Validate(WorldState w, ActionIntent i,bool checkLocation=true)
     {
         var map = w.HexMap; var actor = w.Characters.Single(c => c.Id == i.ActorId);
         var org = w.Organizations.SingleOrDefault(o => o.Id == i.OrganizationId);
@@ -54,7 +54,7 @@ internal static class HexBuildingActions
             w.Time?.ActionRuntime is null || w.SettlementRules is not {DailyWage:>0} ||
             actor.Position is not (OrganizationPosition.Member or OrganizationPosition.Elder) ||
             map.ConstructionOffers?.SingleOrDefault(o=>o.Offer.Blueprint.Id==i.Id) is not { } order ||
-            !map.Sites.Any(s=>s.Id==order.SiteId && s.OrganizationId==org.Id && SceneSites.IsAt(map,actor,s.Anchor))))
+            !map.Sites.Any(s=>s.Id==order.SiteId && s.OrganizationId==org.Id && (!checkLocation || SceneSites.IsAt(map,actor,s.Anchor)))))
             return "僅能在所屬宗門承接已發布的工單";
         if (i.Kind == ActionKind.CancelBuilding)
         {

@@ -70,7 +70,7 @@ public static class ActionValidator
         if (ExternalMarketActions.Handles(intent.Kind)) return ExternalMarketActions.Validate(world,intent);
         if (SettlementActions.Handles(intent.Kind)) return SettlementActions.Validate(world, intent);
         if (intent.Kind == ActionKind.Travel) return TravelActions.Validate(world, intent);
-        if (HexBuildingActions.Handles(intent.Kind)) return HexBuildingActions.Validate(world, intent);
+        if (HexBuildingActions.Handles(intent.Kind)) return HexBuildingActions.Validate(world, intent,checkLocation);
         if (intent.Kind == ActionKind.Transfer && intent.ResourceId == "contribution") return "Contribution is non-transferable";
         bool mining = HexBuildingActions.CanMine(world, intent);
         if (!mining && world.SectFacilities is not null && (intent.Kind is ActionKind.Gather or ActionKind.Brew) && !(intent.Kind==ActionKind.Gather&&world.HexMap?.Regional is {} topology&&world.Characters.Single(a=>a.Id==intent.ActorId).RegionId!=topology.Regions[0].Id)) return "Sect facilities require accepted sect work";

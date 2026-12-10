@@ -103,19 +103,29 @@ public sealed class LocalConstruction
             CombatActions.Active(world, actorId) is not null) return null;
         ActionIntent? best = null;
         double bestScore = 0;
+        if(world.HexMap is not { } map || map.Sites.SingleOrDefault(s=>s.Id==siteId) is not { } site) return null;
+        bool mustTravel=map.Regional?.Frontier is not null && !SceneSites.IsAt(map,actor,site.Anchor);
         foreach (var offer in offers.OrderBy(offer => offer.Blueprint.Id, StringComparer.Ordinal))
         {
-            if (!double.IsFinite(offer.ExpectedBenefit) ||
-                ValidateProposal(world, offer.Blueprint, actorId, DecisionSource.Npc, out var intent) is not null)
-                continue;
+            if (!double.IsFinite(offer.ExpectedBenefit)) continue;
+            string? error=ValidateProposal(world,offer.Blueprint,actorId,DecisionSource.Npc,out var intent);
+            if(intent is null || error is not null && (!mustTravel || ActionValidator.ValidateForTravel(world,intent) is not null)) continue;
             var definition = world.HexMap!.BuildingDefinitions.Single(d => d.Id == offer.Blueprint.DefinitionId);
             double score = offer.ExpectedBenefit * actor.SectAffinity - definition.Ticks * actor.Caution;
             if(world.HexMap.Regional?.Frontier is not null && world.SettlementRules is not null &&
                 world.Organizations.Any(o=>o.Id==actor.OrganizationId && o.LeaderId!=actor.Id))
                 score+=(double)HexBuildingActions.QuotedWage(world,definition)*actor.WealthWeight;
+            if(mustTravel)
+            {
+                var trip=new ActionIntent($"construction-trip:{actor.Id}:{world.NextSequence}",actor.Id,site.Anchor.ToString(),
+                    "travel",1,0,DecisionSource.Npc,ActionKind.Travel);
+                if(ActionValidator.Validate(world,trip) is not null) continue;
+                score-=HexNavigation.Duration(world,actor,trip.TargetId)*actor.Caution;
+                intent=trip;
+            }
             if (!double.IsFinite(score) || score <= bestScore) continue;
             bestScore = score;
-            best = intent! with { DecisionDetail = FormattableString.Invariant($"自主承接施工，效用 {score:F2}") };
+            best = intent with { DecisionDetail = FormattableString.Invariant($"{(mustTravel ? "返回宗門評估" : "承接")}工單 {offer.Blueprint.Id}，效用 {score:F2}") };
         }
         return best;
     }

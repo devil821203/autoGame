@@ -7,22 +7,34 @@ public partial class CourtyardPlacementGrid : Control
 {
     private const int Pitch=20;
     private LocalConstructionSnapshot? layout;
-    private IReadOnlyList<LocalCell> occupied=[];
+    private readonly HashSet<LocalCell> occupied=[];
+    private readonly HashSet<LocalCell> reserved=[];
     private LocalBlueprint? preview;
     private LocalCell origin;
     private LocalCell? start;
     private LocalCell end;
     public event Action<LocalCell,LocalCell>? Dragged;
 
-    public void Bind(LocalConstructionSnapshot value,IReadOnlyList<LocalCell> buildings)
+    public void Bind(LocalConstructionSnapshot value)
     {
         layout=value;
-        occupied=buildings;
+        occupied.Clear();
+        reserved.Clear();
         preview=null;
         start=null;
         origin=new(value.Walkable.Min(c=>c.X),value.Walkable.Min(c=>c.Y));
         CustomMinimumSize=new((value.Walkable.Max(c=>c.X)-origin.X+1)*Pitch,
             (value.Walkable.Max(c=>c.Y)-origin.Y+1)*Pitch);
+        QueueRedraw();
+    }
+
+    public void UpdateOccupancy(IEnumerable<LocalCell> buildings,IEnumerable<LocalCell> offers)
+    {
+        if(occupied.SetEquals(buildings) && reserved.SetEquals(offers)) return;
+        occupied.Clear();
+        occupied.UnionWith(buildings);
+        reserved.Clear();
+        reserved.UnionWith(offers);
         QueueRedraw();
     }
 
@@ -59,6 +71,7 @@ public partial class CourtyardPlacementGrid : Control
         foreach(var cell in layout.Walkable)
         {
             var color=cell==layout.Entrance ? Colors.Gold : occupied.Contains(cell) ? Colors.SlateGray : Colors.DarkSeaGreen;
+            if(reserved.Contains(cell)) color=Colors.MediumPurple;
             if(preview?.Footprint.Contains(cell)==true) color=Colors.SkyBlue;
             if(preview?.Entry==cell) color=Colors.Coral;
             if(start is { } first && cell.X>=Math.Min(first.X,end.X) && cell.X<=Math.Max(first.X,end.X) &&

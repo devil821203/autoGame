@@ -22,7 +22,7 @@ public partial class SiteCourtyard : Node2D
             var button = AddButton(unlocked ? $"建築格 {slot.Id}\n可用空地" : $"建築格 {slot.Id}\n主建築Lv.{slot.RequiredLevel}解鎖",
                 new(85 + i % 4 * 175, 190 + i / 4 * 65), new(155, 55), slot.Id);
             button.Modulate = unlocked ? Colors.White : new Color("8b9292");
-            button.TooltipText = unlocked ? "目前為建築用地呈現，尚未開放內部施工" : "主建築等級不足，不能使用";
+            button.TooltipText = unlocked ? "查看此建築格" : "主建築等級不足，不能使用";
             button.Disabled = !unlocked;
         }
         QueueRedraw();

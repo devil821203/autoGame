@@ -47,13 +47,13 @@ internal static class SectDuties
             ActionExecutor.Emit(w, member.Id, "DutyReviewed", $"{org.Id}:fulfilled={fulfilled},misses={misses}");
         }
         if (!publish || w.Clock.Tick % r.MissionIntervalTicks != 0 || org.LeaderId is null) return;
-        RequestConstructionMaterials(w,org.Id);
+        decimal constructionBudget=RequestConstructionMaterials(w,org.Id);
         Publish(w.MedicineOnly ? "herb" : "pill", r.PillQuantity, r.PillReward); Publish("beast-hide", r.HideQuantity, r.HideReward);
         void Publish(string item, long quantity, long reward)
         {
             if (w.Missions.Any(m => m.OrganizationId == org.Id && m.ResourceId == item && m.Status == MissionStatus.Active)) return;
             string id = $"sect-auto:{org.Id}:{item}:{w.Clock.Tick}";
-            long available = Inventory.Balance(w, org.Id, "spirit-stone");
+            long available = (long)Math.Max(0,Inventory.Balance(w,org.Id,"spirit-stone")-constructionBudget);
             quantity = Math.Min(quantity, available / reward);
             long lifetime = r.MissionLifetimeTicks > 0 ? r.MissionLifetimeTicks : r.MissionIntervalTicks;
             if (quantity == 0 || lifetime > long.MaxValue - w.Clock.Tick) { ActionExecutor.Emit(w, id, "AutoMissionSkipped", "Insufficient funds or time"); return; }
@@ -65,20 +65,19 @@ internal static class SectDuties
         }
     }
 
-    internal static void RequestConstructionMaterials(WorldState w,string organization)
+    internal static decimal RequestConstructionMaterials(WorldState w,string organization)
     {
         var map=w.HexMap;
         if(map?.Regional?.Frontier is null || map.ConstructionOffers is not {Count:>0} offers ||
             w.SectDuty is not { } rules || rules.OrganizationId!=organization ||
-            w.Organizations.Single(o=>o.Id==organization).LeaderId is not { } leader) return;
+            w.Organizations.Single(o=>o.Id==organization).LeaderId is not { } leader || w.SettlementRules is null) return 0;
         var sites=map.Sites.Where(s=>s.OrganizationId==organization).Select(s=>s.Id).ToHashSet();
         var definitions=offers.Where(o=>sites.Contains(o.SiteId))
             .Select(o=>map.BuildingDefinitions.Single(d=>d.Id==o.Offer.Blueprint.DefinitionId)).ToArray();
-        if(w.SettlementRules is null) return;
-        decimal available=Inventory.Balance(w,organization,"spirit-stone")-
-            definitions.Sum(d=>d.Cost+HexBuildingActions.QuotedWage(w,d));
+        decimal constructionBudget=definitions.Sum(d=>d.Cost+HexBuildingActions.QuotedWage(w,d));
+        decimal available=Inventory.Balance(w,organization,"spirit-stone")-constructionBudget;
         long lifetime=rules.MissionLifetimeTicks>0 ? rules.MissionLifetimeTicks : rules.MissionIntervalTicks;
-        if(available<=0 || lifetime>long.MaxValue-w.Clock.Tick) return;
+        if(available<=0 || lifetime>long.MaxValue-w.Clock.Tick) return constructionBudget;
         foreach(var group in definitions.Where(d=>d.Materials is not null).SelectMany(d=>d.Materials!)
             .GroupBy(p=>p.Key).OrderBy(g=>g.Key,StringComparer.Ordinal))
         {
@@ -100,6 +99,7 @@ internal static class SectDuties
             MissionActions.Execute(w,intent);
             available-=budget;
         }
+        return constructionBudget;
     }
 
     internal static void ReleaseUnusedConstructionFunds(WorldState w,string organization)
