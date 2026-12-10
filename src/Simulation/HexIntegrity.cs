@@ -43,7 +43,7 @@ internal static class HexIntegrity
                 map.Buildings.Any(b => b.IntentId == o.Offer.Blueprint.Id))))
             throw new InvalidDataException("Invalid construction offers.");
         SimulationEngine.ValidateEcologyEvents(w);
-        if (!w.DemoMapEnabled || map.Version != 1 || w.Organizations.Any(o => !Enum.IsDefined(o.Kind)) || map.Tiles.Count is < 1 or > 16384 ||
+        if (!w.DemoMapEnabled || map.Version != 1 || w.Organizations.Any(o => !Enum.IsDefined(o.Kind)) || map.Tiles.Count < 1 || (map.Regional?.Frontier is null && map.Tiles.Count > 16384) ||
             map.Movement.PlainsTicks is < 1 or > 1000 || map.Movement.ForestTicks is < 1 or > 1000 || map.Movement.DesertTicks is < 1 or > 1000 ||
             map.Tiles.Select(t => t.Coord).Distinct().Count() != map.Tiles.Count ||
             map.Tiles.Where(t => t.PlaceId is not null).Select(t => t.PlaceId).Distinct().Count() != map.Tiles.Count(t => t.PlaceId is not null))
@@ -51,7 +51,7 @@ internal static class HexIntegrity
         foreach (var p in new[] { "town", "sect", "grove", "alchemy", "dungeon" })
             if (map.Tiles.SingleOrDefault(t => t.PlaceId == p) is not { } tile || !HexNavigation.Passable(tile)) throw new InvalidDataException("Missing or blocked hex place");
         foreach (var t in map.Tiles)
-            if (!Enum.IsDefined(t.Terrain) || t.Coord.Q is < -128 or > 128 || t.Coord.R is < -128 or > 128 ||
+            if (!Enum.IsDefined(t.Terrain) || (map.Regional?.Frontier is null && (t.Coord.Q is < -128 or > 128 || t.Coord.R is < -128 or > 128)) ||
                 t.LocalOrganizationId is not null && !w.Organizations.Any(o => o.Id == t.LocalOrganizationId))
                 throw new InvalidDataException("Invalid hex territory");
         if (map.Journeys.Select(t => t.ActorId).Distinct().Count() != map.Journeys.Count) throw new InvalidDataException("Duplicate hex journeys");

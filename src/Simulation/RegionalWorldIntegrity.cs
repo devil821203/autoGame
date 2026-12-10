@@ -14,8 +14,12 @@ public static class RegionalWorldIntegrity
     {
         if(w.HexMap?.Regional is not {} t)return;
         ValidateRules(t.Rules);var map=w.HexMap;
+        RegionalFrontierGeneration.Validate(t);
+        long expectedTiles = (long)t.Rules.Width * t.Rules.Height * t.Rules.Regions.Length;
+        if (t.Frontier is { } frontier)
+            expectedTiles += (long)frontier.Published.Count * frontier.Rules.ChunkSize * frontier.Rules.ChunkSize;
         if(w.Time?.Content is null||t.GeneratorVersion!=1||t.Regions is null||t.Routes is null||t.Regions.Count!=t.Rules.Regions.Length||t.InitialResourceHerbs<=0||t.InitialMarketStock is null||t.InitialMarketStock.Any(p=>p.Value<=0||!w.Items.Any(i=>i.Id==p.Key))||
-            t.Regions.Any(r=>r is null)||t.Routes.Any(r=>r is null)||map.Tiles.Count!=t.Rules.Width*t.Rules.Height*t.Regions.Count||map.Tiles.Any(tile=>RegionGeometry.At(map,tile.Coord) is null)||t.Routes.Count!=t.Regions.Count-1||t.Routes.Select(r=>r.Id).Distinct().Count()!=t.Routes.Count)
+            t.Regions.Any(r=>r is null)||t.Routes.Any(r=>r is null)||map.Tiles.Count!=expectedTiles||map.Tiles.Any(tile=>RegionGeometry.At(map,tile.Coord) is null)||t.Routes.Count!=t.Regions.Count-1||t.Routes.Select(r=>r.Id).Distinct().Count()!=t.Routes.Count)
             throw new InvalidDataException("Invalid generated region snapshot");
         for(int index=0;index<t.Regions.Count;index++)
         {

@@ -12,10 +12,11 @@ public static class RegionalWorldScenario
         ulong value=BinaryPrimitives.ReadUInt64LittleEndian(SHA256.HashData(Encoding.UTF8.GetBytes($"r6a:1:{seed}:{id}")));
         return value==0?1:value;
     }
-    public static WorldState Create(string name="行者",ulong? seed=null,GameConfiguration? configuration=null)
+    public static WorldState Create(string name="行者",ulong? seed=null,GameConfiguration? configuration=null,
+        RegionalGenerationRules? generationRules=null, bool enableTestProcurement=true)
     {
         name=name.Trim();if(name.Length is <1 or >24||name.Any(char.IsControl))throw new ArgumentException("角色名稱須為1–24字且無控制字元");
-        var config=configuration??GameConfiguration.Find();var rules=config.Read<RegionalGenerationRules>("world/regions-demo.json");
+        var config=configuration??GameConfiguration.Find();var rules=generationRules??config.Read<RegionalGenerationRules>("world/regions-demo.json");
         RegionalWorldIntegrity.ValidateRules(rules);
         var w=TestScenarioCatalog.Create("methods",name,config);var map=w.HexMap!;
         var t=new RegionalWorldState{Seed=seed??rules.Seed,Rules=rules,InitialResourceHerbs=Inventory.Balance(w,"grove","herb"),InitialMarketStock=w.Items.Select(i=>(i.Id,Amount:Inventory.Balance(w,"market",i.Id))).Where(p=>p.Amount>0).ToDictionary(p=>p.Id,p=>p.Amount)};
@@ -62,6 +63,7 @@ public static class RegionalWorldScenario
         }
         w.Characters=w.Characters.Select(a=>a with {RegionId=t.Regions[0].Id,HexPosition=HexNavigation.Resolve(map,a.DemoLocationId)}).ToList();
         w.RandomState=Stream(t.Seed,"simulation");
+        if (!enableTestProcurement) w.TestProcurement = null;
         DiscreteTime.EnableFresh(w,config);ActionLifecycle.EnableFresh(w);EventDecisions.EnableFresh(w);ContentProfile.EnableFresh(w,config);MarketOrders.EnableFresh(w,config);
         w.Time!.MarketOrders!.Settings=w.Time.MarketOrders.Settings with {Rules=w.Time.MarketOrders.Settings.Rules with {Venues=t.Regions.Select(r=>new MarketVenue(r.MarketOwner,r.Id,"town")).ToArray()}};
         WorldIntegrity.Validate(w);return w;

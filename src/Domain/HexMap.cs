@@ -86,8 +86,13 @@ public sealed record HexBuilding(string Id, string DefinitionId, string Organiza
 public static class HexNavigation
 {
     public static bool Passable(HexTile tile) => !tile.Mountain && tile.Terrain != HexTerrain.Lake;
-    public static int Cost(HexMapState map, HexTile tile) => tile.Forest ? map.Movement.ForestTicks :
-        tile.Terrain == HexTerrain.Desert ? map.Movement.DesertTicks : map.Movement.PlainsTicks;
+    public static int Cost(HexMapState map, HexTile tile)
+    {
+        int terrain = tile.Forest ? map.Movement.ForestTicks :
+            tile.Terrain == HexTerrain.Desert ? map.Movement.DesertTicks : map.Movement.PlainsTicks;
+        return map.Regional?.Frontier?.Rules.RoadTicks is int road && RegionGeometry.HasRoad(map,tile)
+            ? Math.Min(terrain,road) : terrain;
+    }
     public static HexCoord? Resolve(HexMapState map, string id)
     {
         var place = map.Tiles.FirstOrDefault(t => t.PlaceId == id);
@@ -96,6 +101,8 @@ public static class HexNavigation
         return parts.Length == 3 && parts[0] == "hex" && int.TryParse(parts[1], out int q) && int.TryParse(parts[2], out int r)
             && map.Tiles.Any(t => t.Coord == new HexCoord(q, r)) ? new(q, r) : null;
     }
+    public static int StepCost(HexMapState map,HexCoord from,HexTile to) =>
+        Cost(map,to) + (RegionGeometry.HasRiverEdge(map,from,to.Coord) ? map.Regional!.Frontier!.Rules.Rivers!.CrossingTicks : 0);
     public static HexCoord Position(HexMapState map, CharacterState actor) => actor.HexPosition ?? Resolve(map, actor.DemoLocationId)
         ?? throw new InvalidDataException("Missing hex position");
     // Stable Dijkstra search: deterministic ties; all costs are positive integer Ticks.
@@ -128,7 +135,7 @@ public static class HexNavigation
             foreach (var next in at.Neighbors())
             {
                 if (avoid?.Contains(next) == true || !tiles.TryGetValue(next, out var tile) || !Passable(tile)||!RegionGeometry.Allows(map,at,next)) continue;
-                long cost = checked(costs[at] + Cost(map, tile));
+                long cost = checked(costs[at] + StepCost(map, at, tile));
                 if (costs.TryGetValue(next, out long old) && old <= cost) continue;
                 costs[next] = cost; previous[next] = at; frontier.Enqueue(next, (cost, next.Q, next.R));
             }
@@ -138,7 +145,8 @@ public static class HexNavigation
     public static long Duration(WorldState world, CharacterState actor, string target)
     {
         if (world.HexMap is not { } map) return DemoMap.TravelTicks(actor.DemoLocationId, target, world.MapRules);
-        if (RegionGeometry.Resolve(map,actor,target) is not { } to || Path(map, Position(map, actor), to) is not { } path) return long.MaxValue;
-        return path.Sum(c => (long)Cost(map, map.Tiles.Single(t => t.Coord == c)));
+        if (RegionGeometry.Resolve(map,actor,target) is not { } to) return long.MaxValue;
+        Path(map,Position(map,actor),to,out long duration);
+        return duration;
     }
 }
