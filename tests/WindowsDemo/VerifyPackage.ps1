@@ -23,6 +23,8 @@ $cases = [ordered]@{
     'save-preview-smoke' = 'SAVE_PREVIEW_PASS'
     'market-orders-smoke' = 'MARKET_EXCHANGE_RATE_UI_PASS'
     'settlement-smoke' = 'SETTLEMENT_MAP_INFLUENCE_VISIBILITY_PASS'
+    'expedition-smoke' = 'EXPEDITION_PLAYER_VISIBILITY_PASS'
+    'map-daylight-smoke' = 'MAP_DAYLIGHT_PASS'
 }
 try {
     foreach ($name in $cases.Keys) {
