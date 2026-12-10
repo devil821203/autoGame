@@ -24,6 +24,7 @@ public partial class SiteScenePanel : VBoxContainer
     private HFlowContainer placementRow = null!;
     private readonly OptionButton definitionChoice=new(), worksiteChoice=new(), cellChoice=new(), facingChoice=new();
     private readonly SpinBox roomWidth=new(), roomDepth=new();
+    private readonly CourtyardPlacementGrid placementGrid=new();
     private string[] definitionIds=[];
     private HexCoord[] worksiteCells=[];
     private LocalCell[] localCells=[];
@@ -53,6 +54,7 @@ public partial class SiteScenePanel : VBoxContainer
         {
             placementRow.AddChild(new Label {Text=label});
             placementRow.AddChild(choice);
+            choice.ItemSelected+=_=>InvalidateDraft();
         }
         foreach(string direction in new[]{"北","東","南","西"}) facingChoice.AddItem(direction);
         foreach(var (label,size) in new[]{("房間寬",roomWidth),("房間深",roomDepth)})
@@ -62,8 +64,13 @@ public partial class SiteScenePanel : VBoxContainer
             size.MinValue=1;
             size.Step=1;
             size.Value=1;
+            size.ValueChanged+=_=>InvalidateDraft();
         }
         Add(placementRow,"預覽藍圖",()=>PreviewPlacement());
+        placementGrid.Name="PlacementGrid";
+        placementGrid.TooltipText="拖曳兩個角落預覽房間。金色為庭院入口，灰色為已占用地格，藍色為選取範圍，橘色為房間入口。";
+        placementRow.AddChild(placementGrid);
+        placementGrid.Dragged+=PreviewRectangle;
         constructionRow = new HFlowContainer { Visible = false }; AddChild(constructionRow);
         blueprintChoices = new OptionButton(); constructionRow.AddChild(blueprintChoices);
         blueprintChoices.ItemSelected += _ => RefreshConstruction(ReadWorld());
@@ -121,6 +128,45 @@ public partial class SiteScenePanel : VBoxContainer
         roomWidth.MaxValue=roomDepth.MaxValue=span;
         cellChoice.Clear();
         foreach(var cell in localCells) cellChoice.AddItem($"({cell.X}, {cell.Y})");
+        placementGrid.Bind(layout,layout.Blueprints.Where(b=>construction?.Status(world,b.Id)!=BuildingStatus.Cancelled)
+            .SelectMany(b=>b.Footprint).ToArray());
+    }
+
+    private void PreviewRectangle(LocalCell first,LocalCell last)
+    {
+        int left=Math.Min(first.X,last.X), right=Math.Max(first.X,last.X);
+        int top=Math.Min(first.Y,last.Y), bottom=Math.Max(first.Y,last.Y);
+        int facing=facingChoice.Selected;
+        var anchor=new LocalCell(facing is 1 or 2 ? right : left,facing is 2 or 3 ? bottom : top);
+        int width=facing%2==0 ? right-left+1 : bottom-top+1;
+        int depth=facing%2==0 ? bottom-top+1 : right-left+1;
+        InvalidateDraft();
+        int index=Array.IndexOf(localCells,anchor);
+        if(index<0 || width>roomWidth.MaxValue || depth>roomDepth.MaxValue)
+        {
+            blueprintChoices.Select(-1);
+            RefreshConstruction(ReadWorld());
+            constructionStatus.Text="拖曳範圍超出可施工地格。";
+            return;
+        }
+        cellChoice.Select(index);
+        roomWidth.Value=width;
+        roomDepth.Value=depth;
+        PreviewPlacement();
+    }
+
+    private void InvalidateDraft()
+    {
+        if(ActiveSiteId is not { } siteId || !placementRow.Visible || SelectedBlueprint is not { } selected) return;
+        var world=ReadWorld();
+        var map=world.HexMap!;
+        var layout=map.LocalSites!.Single(s=>s.SiteId==siteId);
+        var offers=map.ConstructionOffers?.Where(o=>o.SiteId==siteId).Select(o=>o.Offer.Blueprint) ?? [];
+        var existing=layout.Blueprints.Concat(offers).DistinctBy(b=>b.Id).ToArray();
+        if(existing.Any(b=>b.Id==selected.Id)) return;
+        BindConstruction(siteId,new LocalConstruction(world,layout),existing);
+        blueprintChoices.Select(-1);
+        RefreshConstruction(world);
     }
 
     public bool PreviewPlacement()
@@ -227,6 +273,7 @@ public partial class SiteScenePanel : VBoxContainer
         constructionRow.Visible = construction is not null && ActiveSiteId == constructionSiteId;
         placementRow.Visible=constructionRow.Visible && world.HexMap?.Regional?.Frontier is not null &&
             world.HexMap.Sites.Any(site=>site.Id==ActiveSiteId && world.Organizations.Any(o=>o.Id==site.OrganizationId && o.LeaderId==world.ControlledCharacterId));
+        placementGrid.ShowPreview(placementRow.Visible ? SelectedBlueprint : null);
         if (!constructionRow.Visible || construction is null) return;
         if(SelectedBlueprint is not { } blueprint)
         {
