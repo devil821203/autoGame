@@ -123,6 +123,13 @@ internal static class RegionalWorldTests
             w.Characters[index]=customer with {HexPosition=region.Resource};
             Check(ReferenceEquals(remembered,MarketOrders.Observe(w,customer.Id,venue.Id,"herb")) &&
                 ActionValidator.Validate(w,bid) is not null,"Leaving the venue refreshed quotes or allowed a live order");
+            w.Time!.EventDecisions!.Ready.Remove(customer.Id);
+            EventDecisions.MarketChanged(w,venue.RegionId,venue.LocationId);
+            Check(!w.Time.EventDecisions.Ready.ContainsKey(customer.Id),"A remote quote change woke the absent customer");
+            w.Characters[index]=customer;
+            EventDecisions.MarketChanged(w,venue.RegionId,venue.LocationId);
+            Check(w.Time.EventDecisions.Ready[customer.Id].Reasons.Contains(DecisionTrigger.KnownNotification),
+                "Observed local market changes did not wake the present customer");
         }),
         ("D05 overlapping veins decay by hex distance and devices share actual available energy",()=>{
             SpiritVein[] veins = [new(new(0,0),4), new(new(3,-3),5)];

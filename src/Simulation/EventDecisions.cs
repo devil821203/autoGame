@@ -8,10 +8,12 @@ public static class EventDecisions
     internal static string RetryKey(string actor)=>"$decision:"+actor;
     internal static void MarketChanged(WorldState world, string regionId, string locationId)
     {
-        if (world.Time?.EventDecisions is null) return;
+        if (world.Time?.EventDecisions is not {} mode) return;
+        var venue=world.Time.MarketOrders?.Settings.Rules.Venues.FirstOrDefault(v=>
+            v.RegionId==regionId && v.LocationId==locationId);
         foreach (var actor in world.Characters.Where(a => a.RegionId == regionId && a.DemoLocationId == locationId &&
-            a.MonsterKind == MonsterKind.None && a.Health > 0).OrderBy(a => a.Id, StringComparer.Ordinal))
-            Request(world, actor.Id, DecisionTrigger.KnownNotification);
+            a.MonsterKind == MonsterKind.None && a.Health > 0 && (venue is null || MarketOrders.IsAtVenue(world,a,venue))).OrderBy(a => a.Id, StringComparer.Ordinal))
+            Request(world,mode,actor,DecisionTrigger.KnownNotification);
     }
     internal static void OrganizationChanged(WorldState w,string organizationId)
     {
@@ -43,13 +45,20 @@ public static class EventDecisions
         if(w.Time?.EventDecisions is not {} mode)return;
         if(!Enum.IsDefined(reason))throw new ArgumentException("Invalid decision trigger");
         var actor=w.Characters.SingleOrDefault(a=>a.Id==actorId)??throw new ArgumentException("Unknown decision recipient");
+        Request(w,mode,actor,reason);
+    }
+
+    private static void Request(WorldState w,EventDecisionState mode,CharacterState actor,DecisionTrigger reason)
+    {
+        string actorId=actor.Id;
         // Capture wakes even while the compatibility adapter temporarily suppresses player AI.
         // Drain alone decides whether the player is currently autonomous.
         if(actor.MonsterKind!=MonsterKind.None)return;
         if(mode.Ready.TryGetValue(actorId,out var existing)){existing.Reasons.Add(reason);return;}
         long sequence=mode.NextSequence;mode.NextSequence=checked(sequence+1);
-        mode.Ready.Add(actorId,new(actorId,sequence,w.Time.DiscreteEvents!.WorldTime,[reason]));
-        new EventScheduler(w.Time.DiscreteEvents).Cancel(RetryKey(actorId));
+        var events=w.Time!.DiscreteEvents!;
+        mode.Ready.Add(actorId,new(actorId,sequence,events.WorldTime,[reason]));
+        EventScheduler.Cancel(events,RetryKey(actorId));
     }
     internal static void RecordCandidates(WorldState w,string actorId,IReadOnlyList<ScoredAction> candidates,ActionIntent? selected,
         KnownMarketFact[] marketKnowledge, DecisionKnowledge[] localKnowledge)

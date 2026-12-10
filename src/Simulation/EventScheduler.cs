@@ -29,7 +29,10 @@ public sealed class EventScheduler
         state.Pending.Add(item); heap.Enqueue(item, Priority(item));
         return item;
     }
-    public void Cancel(string correlationId)
+    public void Cancel(string correlationId) => Cancel(state,correlationId);
+
+    // Cancellation invalidates persisted versions; the active heap discards matching entries when popped.
+    internal static void Cancel(DiscreteEventState state, string correlationId)
     {
         if (string.IsNullOrWhiteSpace(correlationId)) throw new ArgumentException("Missing correlation id");
         state.Versions[correlationId] = checked(state.Versions.GetValueOrDefault(correlationId) + 1);
