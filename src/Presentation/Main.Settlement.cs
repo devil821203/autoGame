@@ -82,11 +82,49 @@ public partial class Main
                 w.SettlementBuildingUpgrades.Single().OwnerId!=s.OrganizationId)throw new Exception("Paid building upgrade UI failed");
             string digest=WorldCodec.Digest(w); Save(); Load(); Render();
             if(WorldCodec.Digest(engine.Snapshot())!=digest) throw new Exception("Settlement save/load changed");
+            VerifyMapInfluenceVisibility();
             GD.Print("SETTLEMENT_UI_SMOKE_PASS: automatic public buildings, public shop, organization branch, owned construction, quota, paid building upgrade, capacity, influence, save/load");
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame); await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             GetTree().Quit();
         }
         catch(Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); }
+    }
+
+    private void VerifyMapInfluenceVisibility()
+    {
+        var roles = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath);
+        var sample = PlayableDemoScenario.Create("聚落訪客", 73419, roles.Single(role => role.Id == "wanderer"));
+        var map = sample.HexMap!;
+        int index = sample.Characters.FindIndex(actor => actor.Id == sample.ControlledCharacterId);
+        var visitor = sample.Characters[index];
+        var village = sample.Settlements.First(s => map.Sites.Single(site => site.Id == s.SiteId).Anchor.DistanceTo(HexNavigation.Position(map, visitor)) > 1);
+        var site = map.Sites.Single(entry => entry.Id == village.SiteId);
+        village.Influence["sect"] = 137;
+        var readWorld = hexMap.ReadWorld;
+        try
+        {
+            hexMap.ReadWorld = () => sample;
+            void Check(bool expected)
+            {
+                hexMap.Select(site.Anchor);
+                bool hasMarker = hexMap.Canvas.SettlementInfluence.ContainsKey(site.Anchor);
+                bool hasDetails = hexMap.FindChildren("*", "Label", true, false).OfType<Label>()
+                    .Any(label => label.Text.Contains("聚落影響力") && label.Text.Contains("137"));
+                if (hasMarker != expected || hasDetails != expected)
+                    throw new InvalidOperationException($"聚落影響力能見度錯誤：預期 {expected}，地圖 {hasMarker}、說明 {hasDetails}");
+            }
+            Check(false);
+            sample.Characters[index] = visitor with { HexPosition = site.Anchor, RegionId = RegionGeometry.At(map, site.Anchor)!.Id };
+            Check(true);
+            sample.Characters[index] = visitor;
+            Check(false);
+            GD.Print("SETTLEMENT_MAP_INFLUENCE_VISIBILITY_PASS remote, visit, departure");
+        }
+        finally
+        {
+            hexMap.ReadWorld = readWorld;
+            hexMap.Refresh(readWorld());
+        }
     }
 
     // Finite test fixture only: stock for exercising trade/build buttons despite daily consumption.
