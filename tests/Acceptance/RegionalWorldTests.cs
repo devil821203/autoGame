@@ -15,6 +15,33 @@ internal static class RegionalWorldTests
         var i=Travel("regional-trip",target);Check(ActionValidator.Validate(w,i) is null,"Travel rejected: "+ActionValidator.Validate(w,i));var e=new SimulationEngine(w);e.Submit(i);e.AdvanceTo(0);return e;
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("D07 local herb supplier travels, gathers from finite regional stock and resells after running out",()=>{
+            var role=GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r=>r.Id=="wanderer");
+            var w=PlayableDemoScenario.Create("補貨往返",73420,role);
+            var region=w.HexMap!.Regional!.Regions[1];
+            var buyer=w.Characters.Single(a=>a.RegionId==region.Id && a.TestProfession==TestProfession.Pharmacist);
+            var seller=w.Characters.Single(a=>a.RegionId==region.Id && a.TestProfession==TestProfession.None && Inventory.Balance(w,a.Id,"herb")==6);
+            w.Ledger.Add(new(w.NextSequence++,0,"fixture:smaller-lot",seller.Id,region.ResourceOwner,"herb",3,"FixtureTransfer"));
+            w.Ledger.Add(new(w.NextSequence++,0,"fixture:working-funds",region.MarketOwner,buyer.Id,"spirit-stone",30,"FixtureTransfer"));
+            var engine=new SimulationEngine(w);
+            for(int day=1;day<=5;day++)
+            {
+                engine.AdvanceTo(day*86400L,autonomous:true);
+                var end=engine.Snapshot();
+                var market=end.Time!.MarketOrders!;
+                var fills=market.Fills.Where(f=>f.VenueId==region.MarketOwner && f.ResourceId=="herb" &&
+                    market.Orders[f.SellOrderId].OwnerId==seller.Id).ToArray();
+                var gathered=end.Ledger.Where(e=>e.To==seller.Id && e.ResourceId=="herb" && e.Reason=="Gathered").ToArray();
+                if(fills.Sum(f=>f.Quantity)<=3 || gathered.Length==0) continue;
+                Check(gathered.All(g=>end.Ledger.Any(e=>e.ActionId==g.ActionId && e.From==region.ResourceOwner &&
+                    e.ResourceId=="herb" && e.Quantity==g.Quantity)),"Restock did not reserve its actual local source");
+                Check(end.Events.Any(e=>e.Kind=="HexArrived" && e.Detail==seller.Id+":"+region.Resource) &&
+                    end.Events.Any(e=>e.Kind=="HexArrived" && e.Detail==seller.Id+":"+region.Town),
+                    "Seller obtained materials without travelling between resource and town");
+                return;
+            }
+            throw new Exception("No sale of gathered local herbs within five days");
+        }),
         ("D11 regional connectivity validation rejects an isolated forest resource",()=>{
             var world=RegionalWorldScenario.Create();
             var map=world.HexMap!;
@@ -34,6 +61,8 @@ internal static class RegionalWorldTests
             var uninterrupted=NewGame();
             var replay=NewGame();
             var isolated=replay.Snapshot();
+            Check(isolated.Characters.All(a=>a.Aspiration!=Aspiration.Alchemy && a.Identity!=CharacterIdentity.Alchemist),
+                "Fresh regional residents restored a retired identity or aspiration");
             var character=isolated.Characters.Single(c=>c.Id==isolated.ControlledCharacterId);
             character.DemoRole!.Stock!.Clear();
             character.MortalCultivation!.BaseAttributes.Clear();
@@ -57,6 +86,11 @@ internal static class RegionalWorldTests
                 var resumed=new SimulationEngine(store.Load(path));
                 resumed.AdvanceTo(86400,autonomous:true);
                 var end=resumed.Snapshot();
+                Check(end.Characters.Any(a=>a.RegionId!="valley" && a.Aspiration==Aspiration.Cultivation &&
+                    a.Id.StartsWith("demo-resident:",StringComparison.Ordinal) && a.MortalCultivation is {} progress &&
+                    (progress.Experience.Values.Any(value=>value>0) || progress.SpiritLevel>0 || progress.BodyLevel>0 ||
+                        progress.QiInitiationExperience>0 || progress.QiLevel>0)),
+                    "Off-screen residents with cultivation aspirations never completed personal training");
                 Check(end.Time!.MarketOrders!.Fills.Count>0 && end.PaidServiceReceipts.Any(r=>r.Success) &&
                     WorldCodec.Digest(end)==WorldCodec.Digest(uninterrupted.Snapshot()),
                     "Restoring an active town changed the final orders, jobs, assets or event schedule");
@@ -92,6 +126,8 @@ internal static class RegionalWorldTests
             engine.AdvanceTo(24*3600L,autonomous:true);
             var end=engine.Snapshot();
             var life=end.LifeSystem!;
+            Console.WriteLine("D07_LOCAL_RECEIPTS "+string.Join(",",end.PaidServiceReceipts.Where(r=>r.Contract.ClientId==seller.Id ||
+                r.Contract.ProviderId==buyer.Id).Select(r=>$"{r.Contract.ClientId}/{r.Contract.ProviderId}/{r.Contract.ServiceId}/{r.Success}")));
             var service=end.PaidServiceReceipts.Single(r=>r.Success && r.Contract.ClientId==seller.Id &&
                 r.Contract.ProviderId==buyer.Id && r.Contract.ServiceId=="ointment");
             var ownBatches=life.Receipts.Where(r=>r.ActorId==buyer.Id &&

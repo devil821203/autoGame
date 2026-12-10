@@ -213,7 +213,8 @@ public static class PlayableDemoScenario
             throw new InvalidDataException($"{path}: invalid NpcCount {target}");
         target = performanceResidents ?? target;
         var templates = config.Read<CharacterState[]>("characters/autonomous.json")
-            .Where(a => a.Id != "player" && a.MonsterKind == MonsterKind.None && a.OrganizationId is null).ToArray();
+            .Where(a => a.Id != "player" && a.MonsterKind == MonsterKind.None && a.OrganizationId is null &&
+                a.Identity != CharacterIdentity.Alchemist && world.Aspirations.Any(rule=>rule.Id==a.Aspiration)).ToArray();
         if (templates.Length == 0)
             throw new InvalidDataException("characters/autonomous.json: no independent residents");
         var regions = world.HexMap!.Regional!.Regions;

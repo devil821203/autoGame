@@ -5,6 +5,37 @@ namespace Cultivation.Simulation;
 
 internal static class MarketOrderDecisions
 {
+    internal static ActionIntent? RestockHerbs(WorldState w,CharacterState actor,DecisionSource source)
+    {
+        if (actor.TestProfession!=TestProfession.None || actor.Hostile || actor.Health<=0 ||
+            w.HexMap?.Regional is not {Frontier:not null} topology || w.Time?.MarketOrders is not {} market ||
+            market.Fills.Count==0 || actor.RegionId==topology.Regions[0].Id) return null;
+        var region=topology.Regions.Single(r=>r.Id==actor.RegionId);
+        var position=HexNavigation.Position(w.HexMap,actor);
+        if(position!=region.Town && position!=region.Resource) return null;
+        var previous=market.Fills.LastOrDefault(fill=>fill.ResourceId=="herb" && fill.VenueId==region.MarketOwner &&
+            market.Orders[fill.SellOrderId].OwnerId==actor.Id);
+        if(previous is null) return null;
+        long herbs=Inventory.Balance(w,actor.Id,"herb");
+        ActionIntent Travel(HexCoord destination,string reason)=>new($"herb-trip:{actor.Id}:{w.NextSequence}",
+            actor.Id,destination.ToString(),"travel",1,0,source,ActionKind.Travel,reason);
+        if(position==region.Resource)
+        {
+            if(herbs<previous.Quantity && actor.DemoLocationId=="grove")
+            {
+                var gather=new ActionIntent($"herb-restock:{actor.Id}:{w.NextSequence}",actor.Id,"grove","herb",1,0,
+                    source,ActionKind.Gather,"採集本區實有藥材，補足上次交貨量");
+                if(ActionValidator.Validate(w,gather) is null) return gather;
+            }
+            return herbs>0 ? Travel(region.Town,"攜帶已採的藥材返回市集") : null;
+        }
+        if(actor.DemoLocationId!="town" || herbs!=0 || Inventory.Balance(w,actor.Id,"spirit-stone")>=actor.DesiredStones ||
+            !market.Orders.Values.Any(o=>o.VenueId==region.MarketOwner && o.Side==MarketOrderSide.Buy &&
+                o.ResourceId=="herb" && o.Phase==MarketOrderPhase.Open && o.ExpiresAt>MarketOrders.Now(w) && o.OwnerId!=actor.Id))
+            return null;
+        return Travel(region.Resource,"已在本地市集看見藥草需求，前往本區藥地補貨");
+    }
+
     internal static ActionIntent? LocalMaterialOrder(WorldState w, CharacterState actor, DecisionSource source)
     {
         if (w.HexMap?.Regional?.Frontier is null || w.Time?.MarketOrders is not { } market ||

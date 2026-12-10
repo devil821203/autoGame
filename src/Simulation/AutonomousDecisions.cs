@@ -66,7 +66,7 @@ internal static class AutonomousDecisions
                 QueuePriority(development, development.DecisionDetail ?? "Manage the actor's organization");
                 continue;
             }
-            if (MarketOrderDecisions.LocalMaterialOrder(w,actor,source) is { } materialOrder &&
+            if ((MarketOrderDecisions.LocalMaterialOrder(w,actor,source) ?? MarketOrderDecisions.RestockHerbs(w,actor,source)) is { } materialOrder &&
                 QueuePriority(materialOrder,materialOrder.DecisionDetail!))
             {
                 continue;
@@ -77,8 +77,18 @@ internal static class AutonomousDecisions
                 {
                     IEnumerable<ScoredAction> choices = actor.TestProfession == TestProfession.None
                         ? [] : LifeDecisions.Evaluate(w, actor, source);
-                    if (Inventory.Balance(w,actor.Id,"spirit-stone") > 0)
-                        choices = choices.Concat(PaidLifeServices.Evaluate(w, actor, source));
+                    var services=Inventory.Balance(w,actor.Id,"spirit-stone")>0
+                        ? PaidLifeServices.Evaluate(w,actor,source).ToArray() : [];
+                    if (actor.Aspiration==Aspiration.Cultivation)
+                    {
+                        bool needsMedicine=actor.Health<100 || (Inventory.Balance(w,actor.Id,"ointment")==0 &&
+                            Inventory.Balance(w,actor.Id,"bleeding-powder")==0);
+                        bool canBuyMedicine=needsMedicine && services.Any(c=>
+                            c.Intent.ResourceId is "medical" or "severe-injury" or "ointment" or "bleeding-powder" &&
+                            ActionValidator.Validate(w,c.Intent) is null);
+                        if (!canBuyMedicine) choices=choices.Concat(MortalTrainingActions.Evaluate(w,actor,source));
+                    }
+                    choices=choices.Concat(services);
                     var work = choices.OrderByDescending(candidate => candidate.Score).ThenBy(candidate => candidate.Intent.Kind);
                     if (work.Any(candidate => QueuePriority(candidate.Intent with { DecisionDetail = candidate.Reason },
                             candidate.Reason, candidate.Score))) continue;
