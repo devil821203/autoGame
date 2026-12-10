@@ -82,7 +82,12 @@ internal static class SpecialistServiceTests
             var doctor = w.Characters.Single(c => c.Id == i.TargetId);
             string attacker = w.Characters.First(c => c.Id != i.ActorId && c.Id != i.TargetId && c.MonsterKind == MonsterKind.None).Id;
             w.Characters = w.Characters.Select(c => c.Id == doctor.Id ? c with { Hostile = true } : c.Id == attacker ? c with { Health = 100, BaseAttack = 100, RegionId = doctor.RegionId, DemoLocationId = doctor.DemoLocationId, HexPosition = doctor.HexPosition } : c).ToList();
-            e = new(w); e.Submit(new("service-assault", attacker, doctor.Id, "combat", 1, 0, DecisionSource.Npc, ActionKind.Engage));
+            var assault = new ActionIntent("service-assault", attacker, doctor.Id, "combat", 1, 0, DecisionSource.Npc, ActionKind.Engage);
+            string before = WorldCodec.Digest(w);
+            Check(ActionValidator.Validate(w,assault with {Quantity=2}) is not null &&
+                ActionValidator.Validate(w,assault) is null && WorldCodec.Digest(w)==before,
+                "Evaluating combat changed active service or escrow");
+            e = new(w); e.Submit(assault);
             Check(e.Step().Single().Accepted, "Busy provider became immune to attack"); var final = e.Snapshot();
             Check(final.PaidServiceReceipts.Single().Success == false && Inventory.Balance(final, i.ActorId, "spirit-stone") == stones && Inventory.Balance(final, i.ActorId, "herb") == herbs, "Attack refund incomplete");
         }),

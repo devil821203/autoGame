@@ -17,13 +17,12 @@ internal static class CombatActions
         if (battle?.Allies is { Count: > 0 }) return PartyCombat.ValidateCommand(w, i, battle);
         if (i.Kind == ActionKind.Engage)
         {
-            PaidLifeServices.Interrupt(w, i.ActorId); PaidLifeServices.Interrupt(w, i.TargetId);
             var target = w.Characters.SingleOrDefault(c => c.Id == i.TargetId);
             if (target is null || target.Id == actor.Id || target.RegionId != actor.RegionId || (!target.Hostile && !actor.Hostile)) return "No visible hostile target";
             if (w.DemoMapEnabled && target.DemoLocationId != actor.DemoLocationId) return "Combat target at another location";
             if (actor.SeverelyInjured || target.SeverelyInjured) return "Severe injury requires medical treatment before combat";
             if (i.ResourceId != "combat" || actor.Health < rules.MinimumEngageHealth || target.Health < rules.MinimumEngageHealth) return "Health insufficient for engagement";
-            if (w.LifeSystem?.Work.Any(t=>t.Intent.ActorId==actor.Id||t.Intent.ActorId==target.Id)==true) return "Combat participant busy in life work";
+            if (w.LifeSystem?.Work.Any(t=>t.Service is null && (t.Intent.ActorId==actor.Id||t.Intent.ActorId==target.Id))==true) return "Combat participant busy in life work";
             if (battle is not null || Active(w, target.Id) is not null || w.Scheduled.Any(t => t.Intent.ActorId == actor.Id || t.Intent.ActorId == target.Id)) return "Combat participant busy";
             if (rules.RoundTicks > long.MaxValue - w.Clock.Tick) return "Combat time overflow";
             return EcologyCombat.Validate(w, i, target);
@@ -42,7 +41,12 @@ internal static class CombatActions
         var rules = w.CombatRules!;
         if (i.Kind == ActionKind.Engage)
         {
-            if (w.Time is null) EcologyCombat.Start(w, i.Id, i.TargetId);
+            if (w.Time is null)
+            {
+                PaidLifeServices.Interrupt(w,i.ActorId);
+                PaidLifeServices.Interrupt(w,i.TargetId);
+                EcologyCombat.Start(w, i.Id, i.TargetId);
+            }
             w.Combats.Add(new(i.Id, i.ActorId, i.TargetId, w.Clock.Tick, checked(w.Clock.Tick + rules.RoundTicks)));
             w.Plans.RemoveAll(p => p.ActorId == i.ActorId || p.ActorId == i.TargetId);
             ActionExecutor.Emit(w, i.Id, "CombatStarted", $"{i.ActorId}:{i.TargetId}");
