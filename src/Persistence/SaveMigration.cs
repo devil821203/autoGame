@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization.Metadata;
 using Cultivation.Domain;
 using Cultivation.Simulation;
 
@@ -16,15 +17,33 @@ internal static class SaveMigration
     internal const int ControlSaveVersion = 10;
     internal const int RepairSaveVersion = 11;
     internal const int LifeEventSaveVersion = 23;
-    internal static string Write(WorldState world)
+    private static readonly JsonSerializerOptions SaveOptions = BuildSaveOptions();
+
+    private static JsonSerializerOptions BuildSaveOptions()
     {
-        if (world.Time?.DiscreteEvents is null) return WorldCodec.Serialize(world);
-        var root = JsonSerializer.SerializeToNode(world)!.AsObject();
-        // Wire schema 4 prevents an old schema-3 engine from silently dropping the seconds queue.
-        // The detached in-memory WorldState schema remains unchanged for legacy systems.
-        root["SchemaVersion"] = world.Time.IndependentLifeEvents?LifeEventSaveVersion:world.Time.EquipmentRepair is not null?RepairSaveVersion:world.Time.PlayerControl is not null ? ControlSaveVersion : world.HexMap?.Regional is not null ? RegionSaveVersion : world.Time.MarketOrders is not null ? OrderSaveVersion : world.Time.Content is not null ? ContentSaveVersion : world.Time.EventDecisions is not null ? DecisionSaveVersion : world.Time.ActionRuntime is null ? DiscreteSaveVersion : LifecycleSaveVersion;
-        return root.ToJsonString();
+        var resolver = new DefaultJsonTypeInfoResolver();
+        resolver.Modifiers.Add(info =>
+        {
+            if (info.Type == typeof(WorldState))
+                info.Properties.Single(p => p.Name == nameof(WorldState.SchemaVersion)).Get = value => WireVersion((WorldState)value);
+        });
+        return new JsonSerializerOptions { TypeInfoResolver = resolver };
     }
+
+    private static int WireVersion(WorldState world)
+    {
+        if (world.Time?.DiscreteEvents is null) return world.SchemaVersion;
+        if (world.Time.IndependentLifeEvents) return LifeEventSaveVersion;
+        if (world.Time.EquipmentRepair is not null) return RepairSaveVersion;
+        if (world.Time.PlayerControl is not null) return ControlSaveVersion;
+        if (world.HexMap?.Regional is not null) return RegionSaveVersion;
+        if (world.Time.MarketOrders is not null) return OrderSaveVersion;
+        if (world.Time.Content is not null) return ContentSaveVersion;
+        if (world.Time.EventDecisions is not null) return DecisionSaveVersion;
+        return world.Time.ActionRuntime is null ? DiscreteSaveVersion : LifecycleSaveVersion;
+    }
+
+    internal static string Write(WorldState world) => JsonSerializer.Serialize(world,SaveOptions);
     internal static WorldState Read(string json)
     {
         try

@@ -20,6 +20,15 @@ internal static class SqlitePersistenceTests
     private static ActionIntent Train()=>new("r4-batch","player","player","method:QingyunFist",6,0,DecisionSource.Player,ActionKind.TrainMortalAttribute);
     private static void Reject(Action action,string message){try{action();throw new Exception(message);}catch(InvalidDataException){}}
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("Wire version serialization preserves the entire previous payload without changing the world",()=>{
+            foreach (var (world,version) in new[]{(DemoWorld.Create(),WorldState.CurrentSchemaVersion),(Fresh(),SaveMigration.ContentSaveVersion)})
+            {
+                var expected=System.Text.Json.JsonSerializer.SerializeToNode(world)!.AsObject();
+                expected["SchemaVersion"]=version;
+                Check(SaveMigration.Write(world)==expected.ToJsonString(),"Save bytes changed");
+                Check(world.SchemaVersion==WorldState.CurrentSchemaVersion,"Saving changed live schema");
+            }
+        }),
         ("R4 native SQLite provider writes a real Unicode database without packages",()=>{
             using var files=new Files();string path=files.PathFor("存檔's.sqlite");var w=Fresh();int index=w.Characters.FindIndex(a=>a.Id=="player");w.Characters[index]=w.Characters[index] with {Name="行者'); DROP TABLE snapshot;--"};
             var store=new SqliteWorldStore();store.Save(path,w);
