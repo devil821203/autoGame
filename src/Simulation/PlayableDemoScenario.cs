@@ -23,7 +23,7 @@ public static class PlayableDemoScenario
         topology.Frontier = new() { Rules = config.Read<FrontierRules>(RegionalFrontierGeneration.RulesPath) };
         RegionalFrontierGeneration.Validate(topology);
         PopulateWolfDen(world,config);
-        PopulateRegions(world, config, performanceResidents);
+        PopulateRegions(world, config, performanceResidents, role);
         PopulateSettlements(world,config);
         PopulateCourtyards(world,config);
         world.HexMap.BuildingDefinitions.Add(config.Read<BuildingDefinition>("buildings/playable-demo-quarry.json"));
@@ -203,7 +203,7 @@ public static class PlayableDemoScenario
         }
     }
 
-    private static void PopulateRegions(WorldState world, GameConfiguration config, int? performanceResidents)
+    private static void PopulateRegions(WorldState world, GameConfiguration config, int? performanceResidents, DemoStartingRole playerRole)
     {
         const string path = "characters/playable-demo-population.json";
         var setup = config.Read<PopulationSetup>(path);
@@ -217,11 +217,12 @@ public static class PlayableDemoScenario
         if (templates.Length == 0)
             throw new InvalidDataException("characters/autonomous.json: no independent residents");
         var regions = world.HexMap!.Regional!.Regions;
+        var player = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
         var roles = config.Read<DemoStartingRole[]>(RolesPath).ToDictionary(role => role.Id);
         if (setup.TownHouseholds is null || setup.TownHouseholds.Length > (target-existing)/regions.Count)
             throw new InvalidDataException($"{path}: invalid TownHouseholds count");
         foreach (var household in setup.TownHouseholds)
-            if (household is null || !roles.ContainsKey(household.RoleId) || household.Stock is null ||
+            if (household is null || string.IsNullOrWhiteSpace(household.RoleId) || !roles.ContainsKey(household.RoleId) || household.Stock is null ||
                 household.Stock.Any(entry => entry.Value <= 0 || !world.Items.Any(item => item.Id == entry.Key)))
                 throw new InvalidDataException($"{path}: invalid TownHouseholds role or Stock");
         for (int i = 0; i < target - existing; i++)
@@ -230,6 +231,9 @@ public static class PlayableDemoScenario
             var template = templates[i % templates.Length];
             int family = i / regions.Count;
             var household = family < setup.TownHouseholds.Length ? setup.TownHouseholds[family] : null;
+            // The physician opening already supplies the town's attending physician and first patient.
+            if (playerRole.Id == "physician" && household?.RoleId == playerRole.Id && region.Id == player.RegionId)
+                household = null;
             var role = household is null ? null : roles[household.RoleId];
             var actor = template with
             {
