@@ -1,0 +1,5 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+PATROL_RENDER frames=120 visible_npcs=2 animated_npcs=1 viewport=(1280.0, 720.0) fps=60.4962202465725 engine_static_bytes=71238418.0
+ART_DEMO_SMOKE_PASS actors=3 animation=four-way-idle-walk maps=3 portals=roundtrip gather=settled buy=settled autonomy=return-continue-stop layouts=1280x720,1920x1080

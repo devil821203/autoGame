@@ -178,6 +178,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if get_tree().paused:
 		animated_figure.update_motion(Vector2.ZERO, true)
+		for actor in patrols:
+			if actor.sprite != null:
+				actor.sprite.update_motion(Vector2.ZERO, true)
 		return
 	if movement_speed <= 0.0:
 		return
@@ -197,6 +200,8 @@ func _process(delta: float) -> void:
 		var destination := as_point(route[actor["next"]])
 		var current: Vector2 = actor["position"]
 		actor["position"] = current.move_toward(destination, movement_speed * 0.4 * delta)
+		if actor.sprite != null and actor.art.visible and delta > 0:
+			actor.sprite.update_motion((Vector2(actor.position) - current) * size / delta, false)
 		if actor["position"] == destination:
 			actor["next"] = (int(actor["next"]) + 1) % route.size()
 	if delta > 0.0:
@@ -223,10 +228,19 @@ func create_demo_actors() -> void:
 	player_target = player_position
 	for entry: Dictionary in demo["actors"]:
 		var art := make_texture()
+		var sprite: AnimatedSprite2D
 		art.modulate = Color(entry["tint"])
 		for appearance: Dictionary in appearances:
 			if appearance["id"] == entry["appearance"]:
 				art.texture = load_texture(appearance["image"])
+				if appearance.has("animation"):
+					var avatar := FOUR_WAY_AVATAR.new()
+					if avatar.configure_appearance(entry["appearance"]):
+						sprite = avatar
+						art.add_child(sprite)
+						art.self_modulate.a = 0
+					else:
+						avatar.free()
 				break
 		add_child(art)
 		move_child(art, figure.get_index())
@@ -236,7 +250,7 @@ func create_demo_actors() -> void:
 		caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		art.add_child(caption)
 		caption.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-		patrols.append({"art": art, "position": as_point(entry["route"][0]), "route": entry["route"], "next": 1})
+		patrols.append({"art": art, "sprite": sprite, "position": as_point(entry["route"][0]), "route": entry["route"], "next": 1})
 
 func layout_courtyard() -> void:
 	place_figure(figure, player_position, 0.25)
@@ -244,6 +258,9 @@ func layout_courtyard() -> void:
 	animated_figure.scale = Vector2.ONE * (figure.size.y / animated_figure.cell_size)
 	for actor in patrols:
 		place_figure(actor["art"], actor["position"], 0.20)
+		if actor.sprite != null:
+			actor.sprite.position = Vector2(actor.art.size.x / 2, actor.art.size.y)
+			actor.sprite.scale = Vector2.ONE * actor.art.size.y / actor.sprite.cell_size
 	if not demo.is_empty():
 		board_button.position = as_point(demo["board_position"]) * size - board_button.size / 2
 	for portal in portals:
@@ -367,6 +384,10 @@ func switch_map(destination: String) -> void:
 	board_button.visible = destination == "gate"
 	for actor in patrols:
 		actor["art"].visible = destination == "gate"
+		if actor.sprite != null:
+			actor.sprite.reset_facing()
+			if destination != "gate":
+				actor.sprite.pause()
 	for portal in portals:
 		portal["button"].queue_free()
 	portals.clear()
@@ -461,6 +482,23 @@ func verify_demo() -> void:
 		push_error("ART_DEMO: four-way animation verification failed")
 		get_tree().quit(1)
 		return
+	if patrols.size() != 2 or patrols[0].sprite != null or patrols[1].sprite == null or patrols[1].sprite.sprite_frames != animated_figure.sprite_frames:
+		push_error("ART_DEMO: patrol appearance fallback or shared frames failed")
+		get_tree().quit(1)
+		return
+	if OS.get_cmdline_user_args().has("--measure-patrol"):
+		var start_usec := Time.get_ticks_usec()
+		var moved := false
+		for sample in range(120):
+			await RenderingServer.frame_post_draw
+			moved = moved or String(patrols[1].sprite.animation).begins_with("walk_")
+		if not moved:
+			push_error("ART_DEMO: visible patrol never walked")
+			get_tree().quit(1)
+			return
+		print("PATROL_RENDER frames=120 visible_npcs=2 animated_npcs=1 viewport=", get_viewport_rect().size,
+			" fps=", 120000000.0 / (Time.get_ticks_usec() - start_usec),
+			" engine_static_bytes=", Performance.get_monitor(Performance.MEMORY_STATIC))
 	appearance_button.pressed.emit()
 	if not appearance_panel.visible:
 		push_error("ART_DEMO: menu did not open")
