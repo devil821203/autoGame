@@ -20,9 +20,11 @@ internal static class SettlementPopulationGrowth
         long minimum=checked(s.Population*w.SettlementDailyEconomy.Consumption.Single(c=>c.ResourceId=="food").UnitsPerResident);
         long delta=checked((groups-minimum)*r.PointsPerGroup);
         var result=Result(r,s.Population,s.PopulationCapacity,s.GrowthProgress,delta);
-        w.SettlementPopulationGrowth.Add(new(id,s.Id,w.Clock.Tick,s.Population,s.PopulationCapacity,s.GrowthProgress,groups,minimum,delta,
-            result.Added,checked(s.Population+result.Added),result.Progress));
-        s.Population=checked(s.Population+result.Added);s.WorkingPopulation=checked(s.WorkingPopulation+result.Added);s.GrowthProgress=result.Progress;
+        int before=s.Population;
+        int deaths=SettlementDemographics.AdvanceYear(w,s);
+        w.SettlementPopulationGrowth.Add(new(id,s.Id,w.Clock.Tick,before,s.PopulationCapacity,s.GrowthProgress,groups,minimum,delta,
+            result.Added,checked(s.Population+result.Added),result.Progress){NaturalDeaths=deaths});
+        SettlementDemographics.Add(w,s,result.Added,newborn:true);s.GrowthProgress=result.Progress;
         ActionExecutor.Emit(w,id,"SettlementPopulationGrowth",$"{s.Id}:groups={groups}:delta={delta}:progress={result.Progress}:added={result.Added}");
         if(result.Added>0)EventDecisions.SettlementPlanningChanged(w,s);
     }
@@ -51,7 +53,9 @@ internal static class SettlementPopulationGrowth
                 p.Delta!=checked((p.ConsumedGroups-p.MinimumGroups)*rules.PointsPerGroup))
                 throw new InvalidDataException("Invalid settlement population consumption backing");
             var result=Result(rules,p.PopulationBefore,p.Capacity,p.ProgressBefore,p.Delta);
-            if(p.AddedPopulation!=result.Added||p.PopulationAfter!=p.PopulationBefore+result.Added||p.ProgressAfter!=result.Progress)
+            if(p.AddedPopulation!=result.Added||p.NaturalDeaths<0||p.NaturalDeaths>p.PopulationBefore||
+                p.NaturalDeaths>0&&(w.SettlementDailyEconomy.Ages is null||!SettlementDemographics.YearEnds(w,p.Tick))||
+                p.PopulationAfter!=p.PopulationBefore+result.Added-p.NaturalDeaths||p.ProgressAfter!=result.Progress)
                 throw new InvalidDataException("Invalid settlement population threshold result");
         }
         foreach(var s in w.Settlements)

@@ -31,6 +31,7 @@ public static class SettlementIntegrity
             throw new InvalidDataException("Duplicate settlement identity, account or scene");
         foreach (var s in w.Settlements)
         {
+            SettlementDemographics.Validate(w,s);
             var site = w.HexMap.Sites.SingleOrDefault(site => site.Id == s.SiteId);
             if (string.IsNullOrWhiteSpace(s.Id) || !w.Organizations.Any(o => o.Id == s.OrganizationId) ||
                 site is null || site.Kind is not (SiteKind.Village or SiteKind.Town or SiteKind.City) ||

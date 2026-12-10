@@ -28,7 +28,7 @@ internal static class PopulationInvestmentActions
         bool success=random.NextUInt32()/((decimal)uint.MaxValue+1)<r.SuccessProbability;w.RandomState=random.State;
         int added=success?r.PopulationPerSuccess:0;
         w.PopulationInvestments.Add(new(i.Id,s.Id,owner,w.Clock.Tick,w.NextSequence++,s.Population,s.PopulationCapacity,success,added,before,random.State,points));
-        s.Population=checked(s.Population+added);s.WorkingPopulation=checked(s.WorkingPopulation+added);
+        SettlementDemographics.Add(w,s,added,newborn:false);
         if(owner!=s.OrganizationId)
         {
             s.Influence[owner]=checked(s.Influence.GetValueOrDefault(owner)+points);

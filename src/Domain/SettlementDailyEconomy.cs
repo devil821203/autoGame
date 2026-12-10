@@ -10,10 +10,21 @@ public sealed record SettlementPopulationGrowthRules(long InitialValue, long Min
     long PointsPerGroup, int PopulationPerThreshold);
 public sealed record SettlementDailyEconomyRules(List<SettlementResidentConsumption> Consumption)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public PopulationIncomeRules? Income { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SettlementAgeRules? Ages { get; init; }
     public SettlementPopulationGrowthRules? PopulationGrowth { get; init; }
 }
+public sealed record SettlementAgeRules(int WorkingAge,int RetirementAge,int MaximumAge,SortedDictionary<int,int> InitialAgeWeights);
+public sealed record PopulationIncomeRules(int DaysPerPeriod,int MoneyPerResident,int ControllerPercent);
+public sealed record PopulationIncomeReceipt(long Period,long Tick,int Population,string? ControllerId);
 public sealed record SettlementConsumptionReceipt(string Id, string SettlementId, long Tick, int Population,
     int SettlementLevel, string ResourceId, long StockBefore, long ReservedQuantity, long Quantity, long Income);
 public sealed record SettlementPopulationReceipt(string Id, string SettlementId, long Tick, int PopulationBefore,
     int Capacity, long ProgressBefore, long ConsumedGroups, long MinimumGroups, long Delta,
-    int AddedPopulation, int PopulationAfter, long ProgressAfter);
+    int AddedPopulation, int PopulationAfter, long ProgressAfter)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int NaturalDeaths { get; init; }
+}

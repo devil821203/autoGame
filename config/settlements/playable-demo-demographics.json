@@ -1,0 +1,6 @@
+{
+  "WorkingAge": 16,
+  "RetirementAge": 65,
+  "MaximumAge": 85,
+  "InitialAgeWeights": { "8": 2, "20": 5, "35": 5, "50": 5, "62": 1, "70": 2 }
+}

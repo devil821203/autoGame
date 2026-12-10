@@ -21,6 +21,10 @@ public sealed class SettlementState
     public string OrganizationId { get; set; } = "";
     public string ResidentsAccountId { get; set; } = "";
     public long LastPayrollTick { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<PopulationIncomeReceipt>? PopulationIncome { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SortedDictionary<int,int>? ResidentsByAge { get; set; }
     public Dictionary<string, long> Influence { get; set; } = [];
     public int Level { get; set; }
     public decimal Happiness { get; set; }
