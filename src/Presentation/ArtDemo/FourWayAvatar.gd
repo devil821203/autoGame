@@ -5,6 +5,17 @@ var movement_threshold := 4.0
 var direction_hysteresis := 0.10
 var cell_size := 1
 
+func configure_appearance(appearance_id: String) -> bool:
+	var catalog: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://ArtDemo/appearances.json"))
+	if not catalog is Dictionary:
+		return false
+	for entry in catalog.get("appearances", []):
+		if entry.get("id", "") == appearance_id:
+			var definition: Dictionary = entry.get("animation", {})
+			var path: String = definition.get("atlas", "")
+			return not path.is_empty() and configure(load(path) as Texture2D, definition)
+	return false
+
 func configure(atlas: Texture2D, definition: Dictionary) -> bool:
 	stop()
 	sprite_frames = null

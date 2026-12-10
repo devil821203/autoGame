@@ -13,6 +13,17 @@ public partial class HexMapCanvas : Control
     private Vector2 pan = new(55, 45);
     private bool dragging;
     private const float Radius = 26;
+    private AnimatedSprite2D? playerAvatar;
+    private HexCoord walkFrom;
+    private HexCoord walkTo;
+    private float walkFraction=1;
+    private float walkDuration;
+    private bool avatarPositionValid;
+    public void ResetAvatarPosition()
+    {
+        avatarPositionValid = false;
+        SetProcess(false);
+    }
     public bool FollowPlayer { get; set; } = true;
     public IReadOnlySet<HexCoord>? KnownCells { get; set; }
     public bool ShowControl { get; set; } = true;
@@ -27,10 +38,85 @@ public partial class HexMapCanvas : Control
         var point = HexNavigation.Position(map, world.Characters.Single(c => c.Id == world.ControlledCharacterId));
         pan += Size / 2 - Center(point);
     }
-    public override void _Ready() { CustomMinimumSize = new(850, 430); ClipContents = true; MouseFilter = MouseFilterEnum.Stop; }
+    public override void _Ready()
+    {
+        CustomMinimumSize = new(850, 430);
+        ClipContents = true;
+        MouseFilter = MouseFilterEnum.Stop;
+        SetProcess(false);
+    }
+
+    private void UpdateAvatar(WorldState snapshot)
+    {
+        if(snapshot.HexMap?.Regional?.Frontier is null)
+        {
+            if(playerAvatar is not null) playerAvatar.Hide();
+            SetProcess(false);
+            return;
+        }
+        if(playerAvatar is null)
+        {
+            playerAvatar=GD.Load<GDScript>("res://ArtDemo/FourWayAvatar.gd").New().As<AnimatedSprite2D>();
+            playerAvatar.Name="WorldPlayerAvatar";
+            AddChild(playerAvatar);
+            if(!playerAvatar.Call("configure_appearance","wanderer_male").AsBool()) return;
+        }
+        if(playerAvatar.SpriteFrames is null) return;
+        playerAvatar.Show();
+        var actor=snapshot.Characters.Single(c=>c.Id==snapshot.ControlledCharacterId);
+        var next=HexNavigation.Position(snapshot.HexMap,actor);
+        bool sameActor=avatarPositionValid && world?.HexMap?.Regional?.Frontier is not null &&
+            world.HexMap.Regional.Seed==snapshot.HexMap.Regional.Seed && world.ControlledCharacterId==actor.Id &&
+            snapshot.Time?.DiscreteEvents?.WorldTime >= world.Time?.DiscreteEvents?.WorldTime;
+        avatarPositionValid = true;
+        if(sameActor && next==walkTo) return;
+        walkFrom=walkTo;
+        walkTo=next;
+        if(sameActor && walkFrom.DistanceTo(next)==1)
+        {
+            playerAvatar.Call("update_motion",(Center(next)-Center(walkFrom)).Normalized()*Radius,false);
+            walkDuration=playerAvatar.SpriteFrames.GetFrameCount(playerAvatar.Animation)/
+                (float)playerAvatar.SpriteFrames.GetAnimationSpeed(playerAvatar.Animation);
+            walkFraction=0;
+            SetProcess(true);
+        }
+        else
+        {
+            playerAvatar.Call("reset_facing");
+            walkFraction=1;
+            SetProcess(false);
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!avatarPositionValid || walkFraction >= 1) return;
+        walkFraction=Math.Min(1,walkFraction+(float)delta/walkDuration);
+        if(walkFraction>=1)
+        {
+            playerAvatar!.Call("update_motion",Vector2.Zero,false);
+            SetProcess(false);
+        }
+        PositionAvatar();
+    }
+
+    private void PositionAvatar()
+    {
+        if(playerAvatar is not {Visible:true} sprite || sprite.SpriteFrames is null) return;
+        sprite.Position=Center(walkFrom).Lerp(Center(walkTo),walkFraction);
+        sprite.Scale=Vector2.One*(2*Radius*zoom/sprite.Get("cell_size").AsInt32());
+    }
     private Vector2 Center(HexCoord c) => new Vector2(Mathf.Sqrt(3) * Radius * (c.Q + c.R / 2f), Radius * 1.5f * c.R) * zoom + pan;
     private Vector2[] Polygon(HexCoord c) => Enumerable.Range(0, 6).Select(i => Center(c) + Vector2.FromAngle(Mathf.DegToRad(60 * i - 30)) * Radius * zoom).ToArray();
-    public void Refresh(WorldState snapshot, HexCoord? selection) { world = snapshot; selected = selection; Follow(); QueueRedraw(); }
+    public void Refresh(WorldState snapshot, HexCoord? selection)
+    {
+        UpdateAvatar(snapshot);
+        world = snapshot;
+        selected = selection;
+        Follow();
+        PositionAvatar();
+        QueueRedraw();
+    }
     public override void _GuiInput(InputEvent input)
     {
         if (input is InputEventMouseButton button)
@@ -88,7 +174,8 @@ public partial class HexMapCanvas : Control
         if (ShowRoutes && map.Regional is { } topology)
             foreach (var route in topology.Routes.Where(r => IsKnown(r.From) && IsKnown(r.To)))
                 DrawLine(Center(route.From), Center(route.To), route.Open ? Colors.Gold : Colors.Red, 4, true);
-        DrawCircle(Center(position) + new Vector2(-10, -9), 6 * zoom, Colors.Gold);
+        if(playerAvatar is {Visible:true,SpriteFrames:not null}) PositionAvatar();
+        else DrawCircle(Center(position) + new Vector2(-10, -9), 6 * zoom, Colors.Gold);
     }
     private void Text(Vector2 position, string text, Color color) => DrawString(drawFont, position, text, fontSize: 16, modulate: color);
 }

@@ -1003,6 +1003,7 @@ public partial class Main : Control
         {
             var restored = new SimulationEngine(WorldStores.ForPath(path).Load(path));
             engine = restored;
+            hexMap.Canvas.ResetAvatarPosition();
             pump = new(engine, TimeSpan.FromMilliseconds(250), autonomous: true);
             actors.Clear();
             developer.ResetHistory();
