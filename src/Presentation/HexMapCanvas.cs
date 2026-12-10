@@ -26,6 +26,8 @@ public partial class HexMapCanvas : Control
     }
     public bool FollowPlayer { get; set; } = true;
     public IReadOnlySet<HexCoord>? KnownCells { get; set; }
+    public Dictionary<HexCoord, string> SettlementInfluence { get; } = new();
+    public bool ShowInfluence { get; set; } = true;
     public bool ShowControl { get; set; } = true;
     public bool ShowRoutes { get; set; } = true;
     private bool IsKnown(HexCoord cell) => KnownCells?.Contains(cell) ?? true;
@@ -150,6 +152,8 @@ public partial class HexMapCanvas : Control
             DrawPolyline(polygon.Append(polygon[0]).ToArray(), new Color("293e37"), 1, true);
             if (selected == tile.Coord) DrawPolyline(polygon.Append(polygon[0]).ToArray(), Colors.Gold, 3, true);
             if (!IsKnown(tile.Coord)) continue;
+            if (ShowInfluence && SettlementInfluence.ContainsKey(tile.Coord))
+                DrawCircle(p + new Vector2(-12, 11) * zoom, 4 * zoom, Colors.Violet);
             if (ShowControl && tile.LocalOrganizationId is not null)
             {
                 var border = tile.LocalOrganizationId switch { "sect" => Colors.Cyan, "gang" => Colors.Orange, _ => Colors.IndianRed };

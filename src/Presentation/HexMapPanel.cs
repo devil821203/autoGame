@@ -47,6 +47,9 @@ public partial class HexMapPanel : VBoxContainer
         var follow = new CheckBox { Text = "視角跟隨主角色（關閉後可中鍵拖曳）", ButtonPressed = true }; followBox=follow;row.AddChild(follow);
         follow.Toggled += enabled => { canvas.FollowPlayer = enabled; Refresh(ReadWorld()); };
         regions=new OptionButton();row.AddChild(regions);regions.ItemSelected+=index=>ChooseRegion(regionIds[(int)index]);
+        var influenceLayer = new CheckBox { Text = "影響力", ButtonPressed = true };
+        row.AddChild(influenceLayer);
+        influenceLayer.Toggled += visible => { canvas.ShowInfluence = visible; Refresh(ReadWorld()); };
         var controlLayer = new CheckBox { Text = "領地", ButtonPressed = true };
         var routeLayer = new CheckBox { Text = "路線", ButtonPressed = true };
         row.AddChild(controlLayer); row.AddChild(routeLayer);
@@ -193,6 +196,19 @@ public partial class HexMapPanel : VBoxContainer
     {
         var map = w.HexMap;
         canvas.KnownCells = KnownCells(w);
+        canvas.SettlementInfluence.Clear();
+        if (map is not null && canvas.ShowInfluence)
+        {
+            var settlements = canvas.KnownCells is null ? w.Settlements : PlayerKnowledge.Settlements(w);
+            var entries = from settlement in settlements
+                          join site in map.Sites on settlement.SiteId equals site.Id
+                          from score in settlement.Influence
+                          where score.Value > 0
+                          orderby site.Name, score.Value descending, score.Key
+                          select (site.Anchor, Label: $"{site.Name}／{w.Organizations.FirstOrDefault(o => o.Id == score.Key)?.Name ?? score.Key} {score.Value}");
+            foreach (var group in entries.GroupBy(entry => entry.Anchor))
+                canvas.SettlementInfluence[group.Key] = string.Join("、", group.Select(entry => entry.Label));
+        }
         var areaList = (map?.Regional?.Regions ?? []).Where(r => canvas.KnownCells?.Contains(r.Town) ?? true).ToList();
         if(!regionIds.SequenceEqual(areaList.Select(r=>r.Id))){regions.Clear();regionIds=areaList.Select(r=>r.Id).ToList();foreach(var area in areaList)regions.AddItem(area.Name);}
         regions.Visible=areaList.Count>0;
@@ -244,6 +260,8 @@ public partial class HexMapPanel : VBoxContainer
             $"組織領地：{Org(tile.LocalOrganizationId)}｜玩家位置 {HexNavigation.Position(map, actor)}" +
             (trip is null ? "" : $"｜旅行剩餘 {trip.Remaining.Count} 格") + "\n建築：" +
             string.Join("、", buildings.Select(b => map.BuildingDefinitions.Single(d => d.Id == b.DefinitionId).Name + " " + StatusName(b.Status)));
+        if (canvas.SettlementInfluence.TryGetValue(tile.Coord, out var influence))
+            details.Text += $"\n聚落影響力（紫點）：{influence}";
         if (map.Regional is { } topology)
         {
             int routes = topology.Routes.Count(r => canvas.KnownCells is not { } known || known.Contains(r.From) && known.Contains(r.To));

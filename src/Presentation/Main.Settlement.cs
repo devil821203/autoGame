@@ -61,6 +61,15 @@ public partial class Main
             settlements.ChooseOrganizationSite(OrganizationSiteKind.Branch);settlements.Command(ActionKind.CreateOrganizationSite);engine.Step();Render();
             w=engine.Snapshot();int capacity=w.Settlements.Single().PopulationCapacity;
             var anchor=w.HexMap!.Sites.Single(t=>t.Id==s.SiteId).Anchor;
+            hexMap.Select(anchor);
+            var influenceToggle = hexMap.FindChildren("*", "CheckBox", true, false).OfType<CheckBox>().Single(c => c.Text == "影響力");
+            if (!hexMap.Canvas.SettlementInfluence.TryGetValue(anchor, out var score) ||
+                !score.Contains(w.Organizations.Single(o => o.Id == "sect").Name + " " + w.Settlements.Single().Influence["sect"]))
+                throw new Exception("Settlement map influence missing after support");
+            influenceToggle.ButtonPressed = false;
+            if (hexMap.Canvas.SettlementInfluence.Count != 0) throw new Exception("Hidden influence remained visible");
+            influenceToggle.ButtonPressed = true;
+            if (!hexMap.Canvas.SettlementInfluence.ContainsKey(anchor)) throw new Exception("Influence toggle failed to restore data");
             settlements.ChooseBuild(SettlementBuildingKind.Housing,anchor);settlements.Command(ActionKind.BuildSettlement);engine.Step();Render();
             w=engine.Snapshot();
             if(w.OrganizationSites.Count!=1||w.SettlementConstruction.Count!=1||w.Settlements.Single().Buildings.Last().OwnerOrganizationId!="sect"||w.Settlements.Single().PopulationCapacity!=capacity+w.SettlementRules!.HousingCapacity||
