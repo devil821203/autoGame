@@ -43,6 +43,19 @@ internal static class OrganizationLaborTests
             Check(WorldCodec.Digest(after)==WorldCodec.Digest(resumed.Snapshot()),"Recruitment startup continuation differs");
             WorldIntegrity.Validate(after);
         }),
+        ("Recruited member starts in the hiring settlement region regardless of template origin",()=>{
+            var w=Fixture();
+            var rules=w.MemberRecruitmentRules!;
+            w.MemberRecruitmentRules=rules with {Template=rules.Template with {RegionId="template-origin"}};
+            var engine=new SimulationEngine(w);
+            Site(engine);Build(engine,SettlementBuildingKind.SeniorDormitory);
+            var after=Act(engine,ActionKind.RecruitOrganizationMember);
+            var member=after.Characters.Single(c=>c.Id==after.MemberRecruitments.Single().MemberId);
+            var site=after.HexMap!.Sites.Single(t=>t.Id==after.Settlements.Single().SiteId);
+            Check(member.HexPosition==site.Anchor && member.RegionId==after.Characters.Single(c=>c.Id==after.ControlledCharacterId).RegionId,
+                "Recruit inherited template region instead of physical hiring location");
+            WorldIntegrity.Validate(WorldCodec.Deserialize(WorldCodec.Serialize(after)));
+        }),
         ("R3 abstract labor recruitment creates no actor or startup request",()=>{
             var e=new SimulationEngine(EventFixture());Site(e);Build(e,SettlementBuildingKind.Dormitory);
             var w=e.Snapshot();int count=w.Characters.Count;w.Time!.EventDecisions!.Ready.Clear();e=new(w);
