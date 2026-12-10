@@ -51,6 +51,10 @@ internal static class SaveMigration
             var root = JsonNode.Parse(json) as JsonObject ?? throw new InvalidDataException("存檔根節點必須是物件。");
             if (root["SchemaVersion"] is not JsonValue versionNode || !versionNode.TryGetValue<int>(out int version))
                 throw new InvalidDataException("存檔缺少有效的SchemaVersion。");
+            if (version is not (1 or 2 or WorldState.CurrentSchemaVersion or DiscreteSaveVersion or LifecycleSaveVersion or
+                DecisionSaveVersion or ContentSaveVersion or OrderSaveVersion or RegionSaveVersion or ControlSaveVersion or
+                RepairSaveVersion or LifeEventSaveVersion))
+                throw new InvalidDataException($"不支援存檔版本 {version}。");
             bool discrete = root["Time"] is JsonObject time && time["DiscreteEvents"] is JsonObject;
             bool lifecycle = root["Time"] is JsonObject lifeTime && lifeTime["ActionRuntime"] is JsonObject;
             bool decisions = root["Time"] is JsonObject decisionTime && decisionTime["EventDecisions"] is JsonObject;
@@ -124,8 +128,6 @@ internal static class SaveMigration
                 root["SchemaVersion"] = WorldState.CurrentSchemaVersion;
             }
             else if (version == 2) root["SchemaVersion"] = WorldState.CurrentSchemaVersion;
-            else if (version != WorldState.CurrentSchemaVersion)
-                throw new InvalidDataException($"不支援存檔版本 {version}，目前支援1、2、{WorldState.CurrentSchemaVersion}與格式{DiscreteSaveVersion}／{LifecycleSaveVersion}／{DecisionSaveVersion}／{ContentSaveVersion}。");
             bool RemovedCountry(JsonNode? kind) => kind is JsonValue value &&
                 (value.TryGetValue<int>(out int number) && number == 0 || value.TryGetValue<string>(out string? name) && name == "State");
             if (root["Organizations"] is JsonArray organizations && organizations.OfType<JsonObject>().Any(o => RemovedCountry(o["Kind"])) ||

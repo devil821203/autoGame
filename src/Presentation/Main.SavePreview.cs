@@ -84,6 +84,16 @@ public partial class Main
                     !preview.Text.Contains(saved.Time!.Content!.ContentVersion) || before != WorldCodec.Digest(engine.Snapshot()))
                     throw new InvalidOperationException(preview.Text);
             }
+            string futurePath=path+".future.json";
+            var future=System.Text.Json.Nodes.JsonNode.Parse(System.IO.File.ReadAllText(path+".json"))!.AsObject();
+            future["SchemaVersion"]=int.MaxValue;
+            string futureContents=future.ToJsonString();
+            System.IO.File.WriteAllText(futurePath,futureContents);
+            dialog.CurrentPath=futurePath;
+            await PressAndWait();
+            if(!preview.Text.StartsWith("無法預覽") || !preview.Text.Contains(int.MaxValue.ToString()) ||
+                System.IO.File.ReadAllText(futurePath)!=futureContents || before!=WorldCodec.Digest(engine.Snapshot()))
+                throw new InvalidOperationException("Incompatible save was not safely rejected: "+preview.Text);
             dialog.CurrentPath = path+".missing.json";
             await PressAndWait();
             if (!preview.Text.StartsWith("無法預覽") || before != Cultivation.Simulation.WorldCodec.Digest(engine.Snapshot()))
@@ -96,7 +106,7 @@ public partial class Main
             while (button.Disabled) await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             if (preview.Text != "" || before != WorldCodec.Digest(engine.Snapshot()))
                 throw new InvalidOperationException("A closed preview overwrote the reopened selection");
-            GD.Print("SAVE_PREVIEW_PASS JSON and SQLite role, seed, content version and missing selection preserve current world");
+            GD.Print("SAVE_PREVIEW_PASS JSON and SQLite role, seed, content version, incompatible file and missing selection preserve current world");
             GetTree().Quit();
         }
         catch(Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
