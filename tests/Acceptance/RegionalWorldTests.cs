@@ -15,6 +15,19 @@ internal static class RegionalWorldTests
         var i=Travel("regional-trip",target);Check(ActionValidator.Validate(w,i) is null,"Travel rejected: "+ActionValidator.Validate(w,i));var e=new SimulationEngine(w);e.Submit(i);e.AdvanceTo(0);return e;
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("D05 overlapping veins decay by hex distance and devices share actual available energy",()=>{
+            SpiritVein[] veins = [new(new(0,0),4), new(new(3,-3),5)];
+            for (int distance=0; distance<=4; distance++)
+                Check(SpiritualEnergy.BaseLevel(new(-distance,distance),veins)==4-distance,"Grade four attenuation failed");
+            Check(SpiritualEnergy.BaseLevel(new(1,-1),veins)==3,"Overlapping veins must take the maximum");
+            Check(SpiritualEnergy.BaseLevel(new(3,-3),veins)==5,"Vein center lost its grade");
+            Check(SpiritualEnergy.BaseLevel(new(int.MinValue,int.MaxValue),veins)==0,"Distant cell received energy");
+            var batch=SpiritualEnergy.Settle(6,10,2,3,[4,4]);
+            Check(batch.Remaining==3 && batch.Drawn.SequenceEqual(new long[]{4,1}),"Devices exceeded shared reserve");
+            Check(SpiritualEnergy.Settle(batch.Remaining,10,long.MaxValue,3,[]).Remaining==10,"Idle recovery exceeded capacity");
+            var overflow=SpiritualEnergy.Settle(10,10,long.MaxValue,3,[long.MaxValue,long.MaxValue]);
+            Check(overflow.Remaining==3 && overflow.Drawn.SequenceEqual(new long[]{7,0}),"Overflow recovery funded phantom withdrawals");
+        }),
         ("R6a same seed content and independent generation streams reproduce world",()=>{
             var a=RegionalWorldScenario.Create(seed:12345);var b=RegionalWorldScenario.Create(seed:12345);var c=RegionalWorldScenario.Create(seed:98765);
             Check(WorldCodec.Digest(a)==WorldCodec.Digest(b),"Same seed changed initial world");
