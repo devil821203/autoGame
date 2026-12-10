@@ -20,12 +20,21 @@ public static class MarketOrders
     internal static string? Eligibility(WorldState w,ActionIntent i,MarketVenue venue)
     {
         var actor=w.Characters.Single(a=>a.Id==i.ActorId);
-        if(actor.Health<=0||actor.RegionId!=venue.RegionId||actor.DemoLocationId!=venue.LocationId||BoardBattleActions.Participant(w,actor.Id)||CombatActions.Active(w,actor.Id) is not null)return "Order requires a living actor in the same-region town outside combat";
+        if(actor.Health<=0||!IsAtVenue(w,actor,venue)||BoardBattleActions.Participant(w,actor.Id)||CombatActions.Active(w,actor.Id) is not null)return "Order requires a living actor in the same-region town outside combat";
         if(i.OrganizationId is {} org&&(!w.Organizations.Any(o=>o.Id==org&&o.LeaderId==actor.Id)||actor.OrganizationId!=org))return "Organization order requires its own leader";
         return null;
     }
     internal static string? Validate(WorldState w,ActionIntent i)
     {
+    public static bool IsAtVenue(WorldState w, CharacterState actor, MarketVenue venue)
+    {
+        if (actor.RegionId != venue.RegionId || actor.DemoLocationId != venue.LocationId) return false;
+        if (w.HexMap?.Regional?.Frontier is null) return true;
+        var location=venue.LocationId=="town" ? w.HexMap.Regional.Regions.SingleOrDefault(r=>r.Id==venue.RegionId)?.Town :
+            RegionGeometry.Resolve(w.HexMap, actor, venue.LocationId);
+        return location.HasValue &&
+            HexNavigation.Position(w.HexMap, actor) == location;
+    }
         if(w.Time?.MarketOrders is not {} market)return "R5 order book not enabled";
         if(i.DurationTicks!=0||i.MissionId is not null||i.Offer is not null||i.Policy is not null||i.StockReservation is not null||i.SocialOfferId is not null)return "Unexpected order payload";
         if(market.Commands.Any(c=>c.Intent.ActorId==i.ActorId))return "Actor busy submitting market command";
@@ -126,7 +135,7 @@ public static class MarketOrders
         var m=w.Time?.MarketOrders??throw new InvalidOperationException("R5 not enabled");var actor=w.Characters.Single(a=>a.Id==actorId);var venue=m.Settings.Rules.Venues.SingleOrDefault(v=>v.Id==venueId);
         if(venue is null||!m.Settings.BasePrices.ContainsKey(resource))return null;
         string key=venueId+":"+resource;
-        if(actor.RegionId==venue.RegionId&&actor.DemoLocationId==venue.LocationId)
+        if(IsAtVenue(w,actor,venue))
         {
             var orders=m.Orders.Values.Where(o=>o.VenueId==venueId&&o.ResourceId==resource&&o.Phase==MarketOrderPhase.Open&&o.ExpiresAt>Now(w)).ToArray();
             PublicOrderQuote[] Quotes(MarketOrderSide side)=>orders.Where(o=>o.Side==side).GroupBy(o=>o.LimitPrice).OrderBy(g=>side==MarketOrderSide.Buy?-g.Key:g.Key).Select(g=>new PublicOrderQuote(g.Key,g.Sum(o=>o.Remaining))).ToArray();

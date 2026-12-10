@@ -15,6 +15,52 @@ internal static class RegionalWorldTests
         var i=Travel("regional-trip",target);Check(ActionValidator.Validate(w,i) is null,"Travel rejected: "+ActionValidator.Validate(w,i));var e=new SimulationEngine(w);e.Submit(i);e.AdvanceTo(0);return e;
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("D07 remote town specialists and suppliers match finite local materials without player orders",()=>{
+            var role=GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r=>r.Id=="wanderer");
+            var w=PlayableDemoScenario.Create("遠方交易",73420,role);
+            var region=w.HexMap!.Regional!.Regions[1];
+            var locals=w.Characters.Where(c=>c.Id.StartsWith("demo-resident:",StringComparison.Ordinal) && c.RegionId==region.Id).Take(2).ToArray();
+            var buyer=locals[0] with {TestProfession=TestProfession.Pharmacist};
+            var seller=locals[1] with {TestProfession=TestProfession.None,DesiredStones=100};
+            w.Characters[w.Characters.FindIndex(c=>c.Id==buyer.Id)]=buyer;
+            w.Characters[w.Characters.FindIndex(c=>c.Id==seller.Id)]=seller;
+            long price=w.Time!.MarketOrders!.Settings.BasePrices["herb"];
+            long need=w.LifeSystem!.Recipes.Where(r=>r.Skill==LifeSkillKind.Pharmacy).Max(r=>r.Inputs.GetValueOrDefault("herb"));
+            w.Ledger.Add(new(w.NextSequence++,0,"fixture-production-funds","$genesis",buyer.Id,"spirit-stone",need*price,"Genesis"));
+            w.Ledger.Add(new(w.NextSequence++,0,"fixture-surplus-herb","$genesis",seller.Id,"herb",need,"Genesis"));
+            var engine=new SimulationEngine(w);
+            for (int hour=1;hour<=12;hour++)
+            {
+                engine.AdvanceTo(hour*3600L,autonomous:true);
+                if (engine.Snapshot().Time!.MarketOrders!.Fills.Any(fill=>fill.VenueId==region.MarketOwner)) break;
+            }
+            var result=engine.Snapshot();
+            var market=result.Time!.MarketOrders!;
+            if (!market.Fills.Any(f=>f.VenueId==region.MarketOwner))
+                throw new InvalidOperationException($"Local orders={string.Join(",",market.Orders.Values.Where(o=>o.ActorId==buyer.Id||o.ActorId==seller.Id).Select(o=>$"{o.ActorId}/{o.Side}/{o.Phase}"))}; buyer={result.Time.EventDecisions!.Traces.GetValueOrDefault(buyer.Id)?.Detail}; seller={result.Time.EventDecisions.Traces.GetValueOrDefault(seller.Id)?.Detail}");
+            var fill=market.Fills.Single(f=>f.VenueId==region.MarketOwner && f.ResourceId=="herb");
+            Check(market.Orders[fill.BuyOrderId].ActorId==buyer.Id && market.Orders[fill.SellOrderId].ActorId==seller.Id &&
+                fill.Quantity==need && fill.UnitPrice==price && Inventory.Balance(result,seller.Id,"spirit-stone")==need*price,
+                "The unattended local fill did not conserve the supplier's payment");
+        }),
+        ("D02 market observation and orders require the actual local town hex",()=>{
+            var role=GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r=>r.Id=="merchant");
+            var w=PlayableDemoScenario.Create("在地訂單",73419,role);
+            var region=w.HexMap!.Regional!.Regions[0];
+            var venue=w.Time!.MarketOrders!.Settings.Rules.Venues.Single(v=>v.RegionId==region.Id);
+            int index=w.Characters.FindIndex(c=>c.Id==w.ControlledCharacterId);
+            var customer=w.Characters[index] with {RegionId=region.Id,DemoLocationId=venue.LocationId,HexPosition=region.Town};
+            var bid=new ActionIntent("local-bid",customer.Id,venue.Id,"herb",1,0,DecisionSource.Player,ActionKind.PlaceMarketBuy,LimitPrice:1);
+            w.Characters[index]=customer with {HexPosition=region.Resource};
+            Check(MarketOrders.Observe(w,customer.Id,venue.Id,"herb") is null && ActionValidator.Validate(w,bid) is not null,
+                "A town label exposed live offers or enabled remote orders");
+            w.Characters[index]=customer;
+            var remembered=MarketOrders.Observe(w,customer.Id,venue.Id,"herb");
+            Check(remembered is not null && ActionValidator.Validate(w,bid) is null,"The actual market rejected a local customer");
+            w.Characters[index]=customer with {HexPosition=region.Resource};
+            Check(ReferenceEquals(remembered,MarketOrders.Observe(w,customer.Id,venue.Id,"herb")) &&
+                ActionValidator.Validate(w,bid) is not null,"Leaving the venue refreshed quotes or allowed a live order");
+        }),
         ("D05 overlapping veins decay by hex distance and devices share actual available energy",()=>{
             SpiritVein[] veins = [new(new(0,0),4), new(new(3,-3),5)];
             for (int distance=0; distance<=4; distance++)

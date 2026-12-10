@@ -70,7 +70,7 @@ public partial class Main
 
     private static MarketVenue? LocalMarket(WorldState world, CharacterState actor) =>
         world.Time?.MarketOrders?.Settings.Rules.Venues.FirstOrDefault(venue =>
-            venue.RegionId == actor.RegionId && venue.LocationId == actor.DemoLocationId);
+            MarketOrders.IsAtVenue(world,actor,venue));
 
     private void RefreshMarketOrderWindow(WorldState world)
     {

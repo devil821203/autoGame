@@ -8,7 +8,8 @@ internal static class AutonomousDecisions
     internal static void Queue(WorldState w, IActionPlanner planner, bool playerOnly = false, IReadOnlyList<string>? requestedActors = null)
     {
         IEnumerable<CharacterState> sourceActors=requestedActors is null?w.Characters:requestedActors.Select(id=>w.Characters.Single(c=>c.Id==id));
-        var actors = sourceActors.Where(c => (PlayerControl.IsControlled(w,c.Id) ? w.PlayerAutoSchedule : !playerOnly) && !(w.BoardBattle is { Phase: BoardBattlePhase.Active } activeBoard && activeBoard.Fighters.Any(f => f.ActorId == c.Id)) && (c.RegionId == "valley" || w.Performance is not null) && c.MonsterKind == MonsterKind.None).ToArray();
+        bool regionalDecisions=w.Performance is not null || w.HexMap?.Regional?.Frontier is not null;
+        var actors = sourceActors.Where(c => (PlayerControl.IsControlled(w,c.Id) ? w.PlayerAutoSchedule : !playerOnly) && !(w.BoardBattle is { Phase: BoardBattlePhase.Active } activeBoard && activeBoard.Fighters.Any(f => f.ActorId == c.Id)) && (c.RegionId == "valley" || regionalDecisions) && c.MonsterKind == MonsterKind.None).ToArray();
         // R3 owns FIFO ordering; the legacy cursor must not reorder accepted requests.
         var ordered = requestedActors is not null
             ? actors
@@ -62,6 +63,11 @@ internal static class AutonomousDecisions
             {
                 w.Plans.RemoveAll(p => p.ActorId == actor.Id);
                 QueuePriority(development, development.DecisionDetail ?? "Manage the actor's organization");
+                continue;
+            }
+            if (MarketOrderDecisions.LocalMaterialOrder(w,actor,source) is { } materialOrder &&
+                QueuePriority(materialOrder,materialOrder.DecisionDetail!))
+            {
                 continue;
             }
             if (actor.RegionId != "valley")
