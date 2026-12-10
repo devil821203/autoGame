@@ -7,6 +7,7 @@ namespace Cultivation.Presentation;
 
 public partial class CharacterAttributesWindow : Window
 {
+    public bool PlayerKnowledgeOnly { get; init; }
     public override void _ExitTree() => details.Clear();
     private OptionButton characters = null!;
     private RichTextLabel details = null!;
@@ -27,7 +28,7 @@ public partial class CharacterAttributesWindow : Window
         Title = "角色完整屬性"; Size = new(620,650); MinSize = new(380,300); CloseRequested += Hide;
         var margin = new MarginContainer(); AddChild(margin); margin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var column = new VBoxContainer(); margin.AddChild(column);
-        column.AddChild(new Label { Text = "唯讀觀察：預設主角色；選取NPC不會改變玩家操控角色。" });
+        column.AddChild(new Label { Text = PlayerKnowledgeOnly ? "選擇本人或視野內的角色。" : "唯讀觀察：預設主角色；選取NPC不會改變玩家操控角色。" });
         characters = new OptionButton(); column.AddChild(characters);
         characters.ItemSelected += n => SelectActor(ids[(int)n]);
         details = new RichTextLabel { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; column.AddChild(details);
@@ -41,11 +42,16 @@ public partial class CharacterAttributesWindow : Window
     {
         if (!ReferenceEquals(session,identity)) { session = identity; selectedId = world.ControlledCharacterId; }
         snapshot = world;
-        var nextIds = world.Characters.Select(c=>c.Id).ToArray(); var nextNames = world.Characters.Select(c=>c.Name).ToArray();
+        var player = world.Characters.Single(c => c.Id == world.ControlledCharacterId);
+        var visible = PlayerKnowledgeOnly ? world.Characters.Where(c=>c.Id==player.Id ||
+            c.RegionId==player.RegionId && (world.HexMap is { } map
+                ? HexNavigation.Position(map,c).DistanceTo(HexNavigation.Position(map,player))<=1
+                : c.DemoLocationId==player.DemoLocationId)).ToList() : world.Characters;
+        var nextIds = visible.Select(c=>c.Id).ToArray(); var nextNames = visible.Select(c=>c.Name).ToArray();
         if (!ids.SequenceEqual(nextIds) || !names.SequenceEqual(nextNames))
         {
             ids = nextIds; names = nextNames; characters.Clear();
-            foreach(var c in world.Characters) characters.AddItem($"{c.Name} ({c.Id})");
+            foreach(var c in visible) characters.AddItem(PlayerKnowledgeOnly ? c.Name : $"{c.Name} ({c.Id})");
         }
         if (!ids.Contains(selectedId)) selectedId = world.ControlledCharacterId;
         characters.Select(Array.IndexOf(ids,selectedId)); Render();
@@ -55,6 +61,12 @@ public partial class CharacterAttributesWindow : Window
         if (snapshot is not { } w || selectedId is null) return;
         var a = w.Characters.Single(c=>c.Id==selectedId); var lines = new List<string> { $"{a.Name}｜目前Tick {w.Clock.Tick}" };
         Title = "角色完整屬性 — " + a.Name;
+        if (PlayerKnowledgeOnly && a.Id!=w.ControlledCharacterId)
+        {
+            Title="觀察角色 — "+a.Name;
+            details.Text=$"{a.Name}｜{(a.Hostile?"敵對":"非敵對")}\n所在位置：{a.HexPosition?.ToString() ?? a.DemoLocationId}";
+            return;
+        }
         string Value(object? value) => value switch {
             MortalCultivationState => "見下方凡人修為明細",
             LifeSkills life => $"醫術熟練 {life.MedicineExperience}／製藥熟練 {life.PharmacyExperience}／鍛造熟練 {life.SmithingExperience}",

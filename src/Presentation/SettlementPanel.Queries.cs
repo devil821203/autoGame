@@ -66,17 +66,8 @@ public partial class SettlementPanel
         employees.ValueChanged+=_=>UpdateFromControls();quantity.ValueChanged+=_=>UpdateFromControls();querySearch.TextChanged+=_=>UpdateFromControls();
     }
     public bool PlayerKnowledgeOnly { get; set; }
-    private IEnumerable<SettlementState> ObservableSettlements(WorldState w)
-    {
-        if (!PlayerKnowledgeOnly) return w.Settlements;
-        if (w.HexMap is not { } map) return [];
-        var player = w.Characters.Single(c => c.Id == w.ControlledCharacterId);
-        var sites = map.Sites.Where(site => SceneSites.IsAt(map, player, site.Anchor))
-            .Select(site => site.Id).ToHashSet(StringComparer.Ordinal);
-        var managed = w.Organizations.Where(org => org.LeaderId == player.Id)
-            .Select(org => org.Id).ToHashSet(StringComparer.Ordinal);
-        return w.Settlements.Where(s => sites.Contains(s.SiteId) || managed.Contains(s.OrganizationId));
-    }
+    private IEnumerable<SettlementState> ObservableSettlements(WorldState w) =>
+        PlayerKnowledgeOnly ? PlayerKnowledge.Settlements(w) : w.Settlements;
     private SettlementState? Selection(WorldState w)
     {
         var observable = ObservableSettlements(w);

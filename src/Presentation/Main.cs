@@ -62,6 +62,10 @@ public partial class Main : Control
             }).CallDeferred();
             return;
         }
+        var launchOptions = OS.GetCmdlineUserArgs();
+        bool playerView = !launchOptions.Contains("--developer-mode") &&
+            (OS.HasFeature("playable_demo") || launchOptions.Contains("--playable-demo") ||
+             launchOptions.Contains("--playable-demo-smoke"));
         pump = new(engine, TimeSpan.FromMilliseconds(250), autonomous: true);
         var scroll = new ScrollContainer(); AddChild(scroll); scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var panel = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -69,7 +73,7 @@ public partial class Main : Control
         panel.AddChild(new Label { Text = "自主修仙世界｜模擬與開發者觀察" });
         panel.AddChild(new DisplaySettingsButton { SizeFlagsHorizontal = SizeFlags.ShrinkBegin });
         characterJournal = new CharacterJournalWindow { Visible = false }; AddChild(characterJournal);
-        characterAttributes = new CharacterAttributesWindow { Visible = false }; AddChild(characterAttributes);
+        characterAttributes = new CharacterAttributesWindow { Visible = false, PlayerKnowledgeOnly = playerView }; AddChild(characterAttributes);
         settlementWindow=new SettlementManagementWindow(){ReadWorld=()=>engine.Snapshot(),Visible=false};AddChild(settlementWindow);
         settlementWindow.Requested+=intent=>{SubmitTracked(intent);if (!engine.ActionDrivenTimeEnabled) notice.Text="聚落指令已排隊，推進Tick查看結果。";};
         settlementWindow.TickRequested+=()=>StepTicks(1);
@@ -109,10 +113,6 @@ public partial class Main : Control
         AddButton(actions, "玩家裝備武器", () => SubmitAction(ActionKind.EquipWeapon, "player", engine.Snapshot().Advancement?.WeaponId ?? "iron-sword"));
         AddButton(actions, "玩家卸下武器", () => SubmitAction(ActionKind.UnequipWeapon, "player", engine.Snapshot().Advancement?.WeaponId ?? "iron-sword"));
         AddButton(actions, "探索打怪副本", () => SubmitAction(ActionKind.ExploreDungeon, "dungeon", "combat"));
-        var launchOptions = OS.GetCmdlineUserArgs();
-        bool playerView = !launchOptions.Contains("--developer-mode") &&
-            (OS.HasFeature("playable_demo") || launchOptions.Contains("--playable-demo") ||
-             launchOptions.Contains("--playable-demo-smoke"));
         CreateCurrentScenarioControls(panel, playerView);
         var showHistory = new CheckButton { Text = "顯示歷史／專項情境" }; panel.AddChild(showHistory);
         var scenarios = AddButtonGroup(panel, "歷史／專項情境（重建目前世界，請先存檔）");
@@ -190,7 +190,7 @@ public partial class Main : Control
         settlements = new SettlementPanel { Name = "聚落營運", ReadWorld = () => engine.Snapshot(), PlayerKnowledgeOnly = playerView }; tabs.AddChild(settlements);
         settlementWindow.Panel.PlayerKnowledgeOnly = playerView;
         externalMarket=new ExternalMarketPanel {Name="額外市場",ReadWorld=()=>engine.Snapshot()};tabs.AddChild(externalMarket);
-        organizationLabor=new OrganizationLaborPanel{Name="人口與組織人力",ReadWorld=()=>engine.Snapshot()};tabs.AddChild(organizationLabor);
+        organizationLabor=new OrganizationLaborPanel{Name="人口與組織人力",ReadWorld=()=>engine.Snapshot(),PlayerKnowledgeOnly=playerView};tabs.AddChild(organizationLabor);
         organizationLabor.Requested+=intent=>{SubmitTracked(intent);if (!engine.ActionDrivenTimeEnabled) notice.Text="人口／組織人力指令已排隊。";};
         externalMarket.Requested+=intent=>{SubmitTracked(intent);if (!engine.ActionDrivenTimeEnabled) notice.Text="額外市場交易已排隊，推進Tick結算。";};
         settlements.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "聚落指令已排隊，推進Tick查看結果。"; };

@@ -7,6 +7,7 @@ namespace Cultivation.Presentation;
 public partial class OrganizationLaborPanel : VBoxContainer
 {
     public Func<WorldState>? ReadWorld {get;set;}
+    public bool PlayerKnowledgeOnly {get;init;}
     public event Action<ActionIntent>? Requested;
     private readonly OptionButton places=new(),owners=new(),buildings=new();
     private readonly SpinBox workers=new(){MinValue=0,MaxValue=int.MaxValue,Step=1};
@@ -58,14 +59,15 @@ public partial class OrganizationLaborPanel : VBoxContainer
         rendering=true;
         try
         {
-            Options(places,placeIds,w.Settlements.Select(s=>(s.Id,w.HexMap!.Sites.Single(t=>t.Id==s.SiteId).Name)));
+            var available=PlayerKnowledgeOnly ? PlayerKnowledge.Settlements(w) : w.Settlements;
+            Options(places,placeIds,available.Select(s=>(s.Id,w.HexMap!.Sites.Single(t=>t.Id==s.SiteId).Name)));
             Options(owners,ownerIds,w.Organizations.Where(o=>o.LeaderId==w.ControlledCharacterId).Select(o=>(o.Id,o.Name)));
             var s=w.Settlements.SingleOrDefault(s=>s.Id==placeIds.ElementAtOrDefault(places.Selected));
             string? owner=ownerIds.ElementAtOrDefault(owners.Selected);
             Options(buildings,buildingIds,s?.Buildings.Where(b=>b.OwnerOrganizationId==owner&&(w.SettlementRules!.Outputs.ContainsKey(b.Kind)||b.Kind is SettlementBuildingKind.Dormitory or SettlementBuildingKind.SeniorDormitory))
                 .Select(b=>(b.Id,$"{b.Kind} Lv.{b.Level}｜居民{b.EmployeeCount}＋雜役{b.LaborCount}/{b.EmployeeLimit}"))??[]);
             if(w.OrganizationLaborRules is not { } r||w.MemberRecruitmentRules is null||s is null||owner is null)
-                overview.Text="尚未啟用組織人力，請新建聚落情境；舊存檔保留原規則。";
+                overview.Text=PlayerKnowledgeOnly ? "須有可查詢的聚落與本人管理的組織，才能查看人力配置。" : "尚未啟用組織人力，請新建聚落情境；舊存檔保留原規則。";
             else
             {
                 var investment=w.PopulationInvestmentRules!;
