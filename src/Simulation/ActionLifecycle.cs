@@ -20,7 +20,7 @@ public static class ActionLifecycle
     }
     internal static void Begin(WorldState w, ActionIntent i)
     {
-        if (w.Time?.ActionRuntime is not { } runtime || !Supports(i.Kind) || (i.Kind == ActionKind.Rest || AdditionalDeferred(i.Kind) || PartyHuntCommand(i.Kind) || SectCommand(i.Kind) || EquipmentChange(i.Kind) || i.Kind == ActionKind.Transfer || i.Kind == ActionKind.Gather || i.Kind == ActionKind.SectGather || i.Kind == ActionKind.ConstructBuilding || i.Kind == ActionKind.LearnMethod || i.Kind == ActionKind.Buy || i.Kind == ActionKind.Sell || i.Kind == ActionKind.UseMedicine || MissionActions.IsMission(i.Kind)) && w.Time.DiscreteEvents?.IndependentWorldEvents != true) return;
+        if (w.Time?.ActionRuntime is not { } runtime || !Supports(i.Kind) || (i.Kind == ActionKind.Rest || AdditionalDeferred(i.Kind) || PartyHuntCommand(i.Kind) || SectCommand(i.Kind) || EquipmentChange(i.Kind) || i.Kind == ActionKind.Transfer || i.Kind == ActionKind.Gather || i.Kind == ActionKind.SectGather || i.Kind == ActionKind.ConstructBuilding && !HexBuildingActions.IsDemoOrder(w,i.Id) || i.Kind == ActionKind.LearnMethod || i.Kind == ActionKind.Buy || i.Kind == ActionKind.Sell || i.Kind == ActionKind.UseMedicine || MissionActions.IsMission(i.Kind)) && w.Time.DiscreteEvents?.IndependentWorldEvents != true) return;
         if (runtime.Actions.ContainsKey(i.Id)) throw new InvalidOperationException("Action instance already exists");
         long now = w.Time.DiscreteEvents!.WorldTime;
         var job = i.Kind == ActionKind.RequestLifeService ? PaidLifeServices.ProviderIntent(i) : i.Kind==ActionKind.RepairEquipment?i with{ActorId=i.TargetId}:i;
@@ -28,6 +28,8 @@ public static class ActionLifecycle
             LifeActions.IsWork(job.Kind) ? LifeActions.Cost(w, job) : TimeActions.Cost(w, i);
         if(i.Kind==ActionKind.Wait && w.Time.ActionDriven?.WaitDurationTicks is { } waitDuration)duration=waitDuration;
         if(i.Kind==ActionKind.Rest)duration=1;
+        if(i.Kind==ActionKind.ConstructBuilding && HexBuildingActions.IsDemoOrder(w,i.Id))
+            duration=w.HexMap!.BuildingDefinitions.Single(d=>d.Id==i.MissionId).Ticks;
         long due = checked(now + checked(duration * DiscreteTime.SecondsPerStep(w)));
         if(i.Kind==ActionKind.RepairEquipment)due=checked(now+w.Time.EquipmentRepair!.Rules.DurationMinutes*60L);
         var action = new ActionInstance(i.Id, i.ActorId, job.ActorId, i.Kind, now, due,

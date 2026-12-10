@@ -231,7 +231,9 @@ public static class WorldIntegrity
             if ((task.DueAtSeconds is {} deadline?deadline<world.Time!.DiscreteEvents!.WorldTime:task.DueTick<=world.Clock.Tick) || !world.ProcessedIntentIds.Contains(task.Intent.Id) ||
                 task.Intent.Kind != ActionKind.ConstructBuilding && !owners.Contains(task.Intent.TargetId) &&
                 HexBuildingActions.CompletedMine(world, task.Intent) is null || task.Intent.Quantity <= 0 ||
-                Inventory.Balance(world, ActionExecutor.Escrow(task.Intent.Id), task.Intent.ResourceId) != task.Intent.Quantity)
+                Inventory.Balance(world, ActionExecutor.Escrow(task.Intent.Id), task.Intent.ResourceId) !=
+                    (decimal)task.Intent.Quantity+(task.Intent.Kind==ActionKind.ConstructBuilding ?
+                        world.Time?.ActionRuntime?.Reservations.GetValueOrDefault(task.Intent.Id+":construction-wage")?.Remaining ?? 0 : 0))
                 throw new InvalidDataException("Invalid scheduled reservation.");
         }
         foreach (var pair in balances.Where(p => p.Key.Item1.StartsWith("$escrow:", StringComparison.Ordinal) && p.Value != 0))

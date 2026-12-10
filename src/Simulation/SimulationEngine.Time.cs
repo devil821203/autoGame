@@ -141,7 +141,9 @@ public sealed partial class SimulationEngine
             else if (cost == 0) ActionExecutor.Execute(w, i);
             else
             {
-                TimeActions.Spend(w, i.Id, i.ActorId, cost);
+                int duration=i.Kind==ActionKind.ConstructBuilding && HexBuildingActions.IsDemoOrder(w,i.Id)
+                    ? checked((int)w.HexMap!.BuildingDefinitions.Single(d=>d.Id==i.MissionId).Ticks) : cost;
+                TimeActions.Spend(w, i.Id, i.ActorId, cost,duration);
                 if(i.Kind==ActionKind.RepairEquipment)EquipmentRepairActions.Start(w,i);
                 else if(MarketOrders.Handles(i.Kind))MarketOrders.Start(w,i);
                 else if (i.Kind == ActionKind.Engage)
@@ -155,11 +157,11 @@ public sealed partial class SimulationEngine
                     if (i.Kind != ActionKind.Travel || w.HexMap is null)
                     {
                         int n = w.Scheduled.FindIndex(t => t.Intent.Id == i.Id);
-                        if (n >= 0) w.Scheduled[n] = w.Scheduled[n] with { DueTick = checked(w.Clock.Tick + cost) };
+                        if (n >= 0) w.Scheduled[n] = w.Scheduled[n] with { DueTick = checked(w.Clock.Tick + duration) };
                         if (i.Kind == ActionKind.ConstructBuilding && w.HexMap is { } map)
                         {
                             int building = map.Buildings.FindIndex(b => b.IntentId == i.Id);
-                            if (building >= 0) map.Buildings[building] = map.Buildings[building] with { DueTick = checked(w.Clock.Tick + cost) };
+                            if (building >= 0) map.Buildings[building] = map.Buildings[building] with { DueTick = checked(w.Clock.Tick + duration) };
                         }
                     }
                 }

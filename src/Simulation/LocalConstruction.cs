@@ -110,6 +110,9 @@ public sealed class LocalConstruction
                 continue;
             var definition = world.HexMap!.BuildingDefinitions.Single(d => d.Id == offer.Blueprint.DefinitionId);
             double score = offer.ExpectedBenefit * actor.SectAffinity - definition.Ticks * actor.Caution;
+            if(world.HexMap.Regional?.Frontier is not null && world.SettlementRules is not null &&
+                world.Organizations.Any(o=>o.Id==actor.OrganizationId && o.LeaderId!=actor.Id))
+                score+=(double)HexBuildingActions.QuotedWage(world,definition)*actor.WealthWeight;
             if (!double.IsFinite(score) || score <= bestScore) continue;
             bestScore = score;
             best = intent! with { DecisionDetail = FormattableString.Invariant($"自主承接施工，效用 {score:F2}") };
@@ -120,7 +123,8 @@ public sealed class LocalConstruction
     internal static ActionIntent? ChooseScheduledWork(WorldState world, CharacterState actor)
     {
         if (world.HexMap is not { ConstructionOffers: { Count: > 0 } offers, LocalSites: { } layouts } map ||
-            !world.Organizations.Any(o => o.Id == actor.OrganizationId && o.LeaderId == actor.Id))
+            !world.Organizations.Any(o => o.Id == actor.OrganizationId && (o.LeaderId == actor.Id ||
+                map.Regional?.Frontier is not null && actor.Position is OrganizationPosition.Member or OrganizationPosition.Elder)))
             return null;
         foreach (var layout in layouts.OrderBy(site => site.SiteId, StringComparer.Ordinal))
         {

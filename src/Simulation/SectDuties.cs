@@ -74,7 +74,9 @@ internal static class SectDuties
         var sites=map.Sites.Where(s=>s.OrganizationId==organization).Select(s=>s.Id).ToHashSet();
         var definitions=offers.Where(o=>sites.Contains(o.SiteId))
             .Select(o=>map.BuildingDefinitions.Single(d=>d.Id==o.Offer.Blueprint.DefinitionId)).ToArray();
-        decimal available=Inventory.Balance(w,organization,"spirit-stone")-definitions.Sum(d=>(decimal)d.Cost);
+        if(w.SettlementRules is null) return;
+        decimal available=Inventory.Balance(w,organization,"spirit-stone")-
+            definitions.Sum(d=>d.Cost+HexBuildingActions.QuotedWage(w,d));
         long lifetime=rules.MissionLifetimeTicks>0 ? rules.MissionLifetimeTicks : rules.MissionIntervalTicks;
         if(available<=0 || lifetime>long.MaxValue-w.Clock.Tick) return;
         foreach(var group in definitions.Where(d=>d.Materials is not null).SelectMany(d=>d.Materials!)

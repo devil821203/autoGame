@@ -14,6 +14,12 @@ internal static class HexBuildingActions
             yield return (resource, amount);
     }
     private static bool Tracked(WorldState w, string actionId) => w.Time?.ActionRuntime?.Actions.ContainsKey(actionId) == true;
+    internal static bool IsDemoOrder(WorldState w,string id)=>w.HexMap?.Regional?.Frontier is not null &&
+        w.HexMap.ConstructionOffers?.Any(o=>o.Offer.Blueprint.Id==id)==true;
+    private static string WageId(string id)=>id+":construction-wage";
+    private static ResourceReservation? Wage(WorldState w,string id)=>w.Time?.ActionRuntime?.Reservations.GetValueOrDefault(WageId(id));
+    internal static decimal QuotedWage(WorldState w,BuildingDefinition d)=>
+        decimal.Ceiling((decimal)d.Ticks*w.SettlementRules!.DailyWage/w.Time!.Rules.TicksPerDay);
 
     internal static bool Handles(ActionKind kind) => kind is ActionKind.ConstructBuilding or ActionKind.CancelBuilding;
     internal static bool HasService(WorldState w, string actorId, string service)
@@ -41,14 +47,22 @@ internal static class HexBuildingActions
     {
         var map = w.HexMap; var actor = w.Characters.Single(c => c.Id == i.ActorId);
         var org = w.Organizations.SingleOrDefault(o => o.Id == i.OrganizationId);
-        if (map is null || org is null || org.LeaderId != actor.Id || actor.OrganizationId != org.Id || actor.RegionId != org.RegionId ||
-            i.ResourceId != "spirit-stone" || i.DurationTicks != 0) return "須由所屬組織首領操作，並使用組織錢財";
+        if (map is null || org is null || actor.OrganizationId != org.Id || actor.RegionId != org.RegionId ||
+            i.ResourceId != "spirit-stone" || i.DurationTicks != 0) return "須使用所屬組織的施工工單及錢財";
+        bool employee=org.LeaderId!=actor.Id;
+        if(employee && (i.Kind!=ActionKind.ConstructBuilding || map.Regional?.Frontier is null ||
+            w.Time?.ActionRuntime is null || w.SettlementRules is not {DailyWage:>0} ||
+            actor.Position is not (OrganizationPosition.Member or OrganizationPosition.Elder) ||
+            map.ConstructionOffers?.SingleOrDefault(o=>o.Offer.Blueprint.Id==i.Id) is not { } order ||
+            !map.Sites.Any(s=>s.Id==order.SiteId && s.OrganizationId==org.Id && SceneSites.IsAt(map,actor,s.Anchor))))
+            return "僅能在所屬宗門承接已發布的工單";
         if (i.Kind == ActionKind.CancelBuilding)
         {
             var building = map.Buildings.SingleOrDefault(b => b.Id == i.TargetId && b.OrganizationId == org.Id);
             return i.Quantity == 1 && i.MissionId is null && building is not null && building.Status is BuildingStatus.Constructing or BuildingStatus.Suspended &&
                 Costs(map.BuildingDefinitions.Single(d => d.Id == building.DefinitionId))
-                    .All(cost => InventoryCapacity.CanReceive(w, org.Id, cost.Resource, cost.Amount))
+                    .All(cost => InventoryCapacity.CanReceive(w, org.Id, cost.Resource, cost.Amount+
+                        (cost.Resource=="spirit-stone" ? Wage(w,building.IntentId!)?.Remaining ?? 0 : 0)))
                 ? null : "僅可取消尚未完工的己方建築，且組織須能收回退款";
         }
         var def = map.BuildingDefinitions.SingleOrDefault(d => d.Id == i.MissionId);
@@ -59,7 +73,7 @@ internal static class HexBuildingActions
                 !offers.Any(o=>o.Offer.Blueprint.Id==i.Id) ||
             w.Scheduled.Any(t => t.Intent.ActorId == actor.Id) || def.Ticks > long.MaxValue - w.Clock.Tick ||
             Costs(def).Any(cost => Inventory.Balance(w, org.Id, cost.Resource) < cost.Amount) ||
-            def.Materials is { Count: > 0 } && (w.Time?.ActionRuntime is null || !WorldPeriodEvents.Enabled(w)))
+            def.Materials is { Count: > 0 } && (w.Time?.ActionRuntime is null || !WorldPeriodEvents.Enabled(w) && !IsDemoOrder(w,i.Id)))
             return "建築類型、領地或槽位不符，或角色忙碌／組織建材不足";
         if (map.ConstructionOffers?.SingleOrDefault(o => o.Offer.Blueprint.Id == i.Id) is { } offer)
         {
@@ -70,6 +84,9 @@ internal static class HexBuildingActions
                 return "施工指令與已保存藍圖不符";
             if (new LocalConstruction(w, layout).Preview(w, blueprint) is { } error) return error;
         }
+        if(employee && (QuotedWage(w,def)>Inventory.Balance(w,org.Id,"spirit-stone")-def.Cost ||
+            !InventoryCapacity.CanReceive(w,actor.Id,"spirit-stone",(long)QuotedWage(w,def))))
+            return "施工工資不足或承接人無法收款";
         return null;
     }
     internal static void Execute(WorldState w, ActionIntent i)
@@ -86,6 +103,12 @@ internal static class HexBuildingActions
                 ActionLifecycle.RequireRunning(w, b.IntentId!);
                 foreach (var (resource, amount) in Costs(d))
                     ReservationService.Settle(w, ReservationId(b.IntentId!, resource), amount, false, b.OrganizationId, "BuildingRefund");
+                if(Wage(w,b.IntentId!) is { } wage)
+                {
+                    ReservationService.Settle(w,wage.Id,wage.Remaining,false,b.OrganizationId,"ConstructionWageRefund");
+                    int indexBudget=w.Time!.Budgets.FindIndex(p=>p.ActorId==original.ActorId && p.BusyThroughTick==b.DueTick);
+                    if(indexBudget>=0) w.Time.Budgets[indexBudget]=w.Time.Budgets[indexBudget] with {BusyThroughTick=w.Clock.Tick};
+                }
                 ActionLifecycle.Finish(w, b.IntentId!, ActionPhase.Cancelled, "建造取消，原預留全額退回");
             }
             else ActionExecutor.Transfer(w, original, ActionExecutor.Escrow(b.IntentId!), b.OrganizationId, "BuildingRefund");
@@ -100,6 +123,9 @@ internal static class HexBuildingActions
                 ReservationService.Reserve(w, i with { ResourceId = resource, Quantity = amount }, ReservationId(i.Id, resource),
                     i.OrganizationId!, ActionExecutor.Escrow(i.Id), "BuildingReserved");
         else ActionExecutor.Transfer(w, i, i.OrganizationId!, ActionExecutor.Escrow(i.Id), "BuildingReserved");
+        if(w.Organizations.Single(o=>o.Id==i.OrganizationId).LeaderId!=i.ActorId)
+            ReservationService.Reserve(w,i with {Quantity=(long)QuotedWage(w,definition)},WageId(i.Id),i.OrganizationId!,
+                ActionExecutor.Escrow(i.Id),"ConstructionWageReserved");
         long due = checked(w.Clock.Tick + definition.Ticks);
         map.Buildings.Add(new(i.Id, definition.Id, i.OrganizationId!, coord, BuildingStatus.Constructing, due, i.Id));
         if (map.ConstructionOffers?.SingleOrDefault(o => o.Offer.Blueprint.Id == i.Id) is { } offer)
@@ -130,6 +156,8 @@ internal static class HexBuildingActions
             var definition = map.BuildingDefinitions.Single(d => d.Id == b.DefinitionId);
             foreach (var (resource, amount) in Costs(definition))
                 ReservationService.Settle(w, ReservationId(i.Id, resource), amount, true, "consumed", "BuildingConsumed");
+            if(Wage(w,i.Id) is { } wage)
+                ReservationService.Settle(w,wage.Id,wage.Remaining,true,i.ActorId,"ConstructionWagePaid");
             ActionLifecycle.Checkpoint(w, i.Id);
             ActionLifecycle.Finish(w, i.Id, ActionPhase.Completed, "建造完成");
         }
@@ -176,7 +204,23 @@ internal static class HexBuildingActions
                 b.Status == BuildingStatus.Cancelled && reservation.Released != cost.Amount))
                 throw new InvalidDataException("Invalid tracked construction materials.");
             var tasks = w.Scheduled.Where(t => t.Intent.Id == b.IntentId).ToArray();
-            if (costs.Any(cost => Inventory.Balance(w, escrow, cost.Resource) != (pending ? cost.Amount : 0)) ||
+            var wage=Wage(w,b.IntentId);
+            if(wage is null && entries.Any(e=>e.Reason is "ConstructionWageReserved" or "ConstructionWagePaid" or "ConstructionWageRefund"))
+                throw new InvalidDataException("Construction wage receipt has no reservation.");
+            if(wage is not null)
+            {
+                var worker=w.Time!.ActionRuntime!.Actions[b.IntentId].ActorId;
+                string reason=pending ? "ConstructionWageReserved" : b.Status==BuildingStatus.Cancelled ? "ConstructionWageRefund" : "ConstructionWagePaid";
+                string recipient=pending ? escrow : b.Status==BuildingStatus.Cancelled ? b.OrganizationId : worker;
+                if(w.SettlementRules is null || wage.OwnerId!=b.OrganizationId || wage.Account!=escrow || wage.ResourceId!="spirit-stone" ||
+                    wage.Amount!=QuotedWage(w,d) || !entries.Any(e=>e.Reason=="ConstructionWageReserved" && e.From==b.OrganizationId && e.To==escrow && e.Quantity==wage.Amount) ||
+                    (pending ? wage.Remaining : b.Status==BuildingStatus.Cancelled ? wage.Released : wage.Consumed)!=wage.Amount ||
+                    entries.Count(e=>e.Reason==reason && e.ResourceId=="spirit-stone" && e.To==recipient &&
+                        e.From==(pending ? b.OrganizationId : escrow) && e.Quantity==wage.Amount)!=1)
+                    throw new InvalidDataException("Invalid construction wage settlement.");
+            }
+            if (costs.Any(cost => Inventory.Balance(w, escrow, cost.Resource) != (pending ? cost.Amount+
+                    (cost.Resource=="spirit-stone" ? wage?.Remaining ?? 0 : 0) : 0)) ||
                 tasks.Length != (pending ? 1 : 0) || pending &&
                 (tasks[0].Intent.Kind != ActionKind.ConstructBuilding || tasks[0].Intent.MissionId != d.Id || tasks[0].Intent.OrganizationId != b.OrganizationId || tasks[0].Intent.Quantity != d.Cost || tasks[0].Intent.ResourceId != "spirit-stone" ||
                 HexNavigation.Resolve(map, tasks[0].Intent.TargetId) != b.Coord || tasks[0].Intent.DurationTicks != 0 || b.Status == BuildingStatus.Constructing && tasks[0].DueTick != b.DueTick))
