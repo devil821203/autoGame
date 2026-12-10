@@ -99,6 +99,7 @@ public partial class Main : Control
         AddButton(buttons, "選取存檔…", () => { savePicker.CurrentDir = ProjectSettings.GlobalizePath("user://saves"); savePicker.PopupCentered(new Vector2I(800, 500)); });
         savePicker = new FileDialog { Visible = false, FileMode = FileDialog.FileModeEnum.OpenFile, Access = FileDialog.AccessEnum.Filesystem, Filters = new[] { "*.json ; JSON世界存檔", "*.sqlite ; SQLite世界存檔", "*.db ; SQLite世界存檔" }, Title = "選取世界存檔" };
         AddChild(savePicker);
+        AddSavePreview(savePicker);
         savePicker.FileSelected += path => { LoadFromPath(path); Render(); };
         waitTenButton = AddButton(buttons, "等待／前進十步", () => StepTicks(10));
         rate = new OptionButton();
