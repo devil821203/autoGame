@@ -301,6 +301,7 @@ public partial class Main : Control
         if (OS.GetCmdlineUserArgs().Contains("--sect-economy-smoke")) SectEconomySmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--sect-facility-smoke")) SectFacilitySmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--new-save-smoke")) NewSaveSmokeTest();
+        if (OS.GetCmdlineUserArgs().Contains("--map-daylight-smoke")) VerifyMapDaylight();
         if (OS.GetCmdlineUserArgs().Contains("--expedition-smoke")) ExpeditionSmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--performance-smoke")) PerformanceSmokeTest();
         var args = OS.GetCmdlineUserArgs();

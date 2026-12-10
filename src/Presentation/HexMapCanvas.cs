@@ -137,17 +137,34 @@ public partial class HexMapCanvas : Control
         }
         if (input is InputEventMouseMotion motion && dragging && !FollowPlayer) { pan += motion.Relative; QueueRedraw(); AcceptEvent(); }
     }
+    private static Color TerrainColor(HexTile tile, Color daylight)
+    {
+        var color = tile.Mountain ? new Color("747e83") : tile.Terrain == HexTerrain.Lake ? new Color("407db2") :
+            tile.Terrain == HexTerrain.Desert ? new Color("c1a86b") : tile.Forest ? new Color("315e43") : new Color("809a59");
+        return color * daylight;
+    }
+
+    private static Color TerrainDaylight(WorldState world)
+    {
+        if (world.Time?.DiscreteEvents is not { } clock || world.Time.ActionDriven?.MinutesPerDay is not > 0)
+            return Colors.White;
+        long daySeconds = world.Time.ActionDriven.MinutesPerDay.Value * 60L;
+        double phase = (double)(clock.WorldTime % daySeconds) / daySeconds;
+        float sunlight = (float)(0.5 - 0.5 * Math.Cos(phase * 2 * Math.PI));
+        return new Color(0.55f,0.64f,0.82f).Lerp(Colors.White,sunlight);
+    }
+
     public override void _Draw()
     {
         Follow();
         DrawRect(new(Vector2.Zero, Size), new Color("182625"));
         if (world?.HexMap is not { } map) { Text(new(20, 40), "請建立「六角世界／領地測試」情境", Colors.White); return; }
+        var daylight = TerrainDaylight(world);
         foreach (var tile in map.Tiles)
         {
             var p = Center(tile.Coord); if (p.X < -60 || p.Y < -60 || p.X > Size.X + 60 || p.Y > Size.Y + 60) continue;
             var polygon = Polygon(tile.Coord);
-            var color = !IsKnown(tile.Coord) ? new Color("27302e") : tile.Mountain ? new Color("747e83") : tile.Terrain == HexTerrain.Lake ? new Color("407db2") :
-                tile.Terrain == HexTerrain.Desert ? new Color("c1a86b") : tile.Forest ? new Color("315e43") : new Color("809a59");
+            var color = !IsKnown(tile.Coord) ? new Color("27302e") : TerrainColor(tile,daylight);
             DrawColoredPolygon(polygon, color);
             DrawPolyline(polygon.Append(polygon[0]).ToArray(), new Color("293e37"), 1, true);
             if (selected == tile.Coord) DrawPolyline(polygon.Append(polygon[0]).ToArray(), Colors.Gold, 3, true);

@@ -1,0 +1,56 @@
+using Cultivation.Domain;
+using Cultivation.Simulation;
+using Godot;
+
+namespace Cultivation.Presentation;
+
+public partial class Main
+{
+    private async void VerifyMapDaylight()
+    {
+        try
+        {
+            var role=GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();
+            var sample=PlayableDemoScenario.Create("日夜驗收",73420,role);
+            var viewport=new SubViewport { Size=new(900,480), RenderTargetUpdateMode=SubViewport.UpdateMode.Always };
+            AddChild(viewport);
+            var canvas=new HexMapCanvas { Size=viewport.Size, ShowRoutes=false, ShowControl=false };
+            viewport.AddChild(canvas);
+            var map=sample.HexMap!;
+            var player=sample.Characters.Single(c=>c.Id==sample.ControlledCharacterId);
+            var at=HexNavigation.Position(map,player);
+            canvas.KnownCells=new HashSet<HexCoord>{at};
+            async Task<(Color Visible,Color Fog)> RenderAt(WorldState frame)
+            {
+                canvas.Refresh(frame,null);
+                await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                using var image=viewport.GetTexture().GetImage();
+                var center=(Vector2I)canvas.PlayerScreenPosition;
+                return (image.GetPixel(center.X+13,center.Y+8),image.GetPixel(center.X+45,center.Y+8));
+            }
+            long daySeconds=sample.Time!.ActionDriven!.MinutesPerDay!.Value*60L;
+            var night=await RenderAt(sample);
+            sample.Time.DiscreteEvents!.WorldTime=daySeconds/2;
+            var noon=await RenderAt(sample);
+            var saved=WorldCodec.Deserialize(WorldCodec.Serialize(sample));
+            var restored=await RenderAt(saved);
+            sample.Time.DiscreteEvents.WorldTime=daySeconds;
+            var nextNight=await RenderAt(sample);
+            if (noon.Visible.Luminance<=night.Visible.Luminance || night.Fog!=noon.Fog ||
+                noon!=restored || night!=nextNight) throw new InvalidOperationException($"Inconsistent daylight: {night} / {noon} / {restored} / {nextNight}");
+            canvas.KnownCells=null;
+            foreach (var (label,seconds) in new[]{("noon",daySeconds/2),("midnight",0L)})
+            {
+                sample.Time.DiscreteEvents.WorldTime=seconds;
+                await RenderAt(sample);
+                using var capture=viewport.GetTexture().GetImage();
+                string path=ProjectSettings.GlobalizePath($"user://daylight-{label}.png");
+                if (capture.SavePng(path)!=Error.Ok) throw new IOException($"Unable to save {path}");
+                GD.Print($"MAP_DAYLIGHT_CAPTURE {path}");
+            }
+            GD.Print($"MAP_DAYLIGHT_PASS midnight={night.Visible.ToHtml()} noon={noon.Visible.ToHtml()} fog={noon.Fog.ToHtml()} restored=true");
+            GetTree().Quit();
+        }
+        catch(Exception error){ GD.PushError(error.ToString()); GetTree().Quit(1); }
+    }
+}
