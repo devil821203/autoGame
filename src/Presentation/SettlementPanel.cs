@@ -96,8 +96,10 @@ public partial class SettlementPanel : VBoxContainer
         ResetSession(identity);
         RefreshSettlements(w);
         if (w.SettlementRules is not { } r || Selection(w) is not { } s)
-        { summary.Text = "尚未啟用聚落。請按上方「聚落營運測試」建立情境。"; buildCost.Text=""; managementTabs.Visible=false; sharedControls.Visible=false;
-          foreach(var b in actionButtons.Values){b.Disabled=true;b.TooltipText="請先建立聚落情境。";} return; }
+        { summary.Text = PlayerKnowledgeOnly ? "抵達聚落後可查詢當地情況。" : "尚未啟用聚落。請按上方「聚落營運測試」建立情境。"; buildCost.Text=""; managementTabs.Visible=false; sharedControls.Visible=false;
+          if (PlayerKnowledgeOnly)
+              foreach (var field in new[] { overview, workforce, stocks, accounts, history, organizationInfo }) field.Text="";
+          foreach(var b in actionButtons.Values){b.Disabled=true;b.TooltipText=summary.Text;} return; }
         managementTabs.Visible=true; sharedControls.Visible=true;
         var bs = s.Buildings.Where(b => w.SettlementBuildingRules!.Single(d => d.Kind == b.Kind).RequiresEmployees).ToList();
         if (!buildingIds.SequenceEqual(bs.Select(b => b.Id)))

@@ -65,7 +65,23 @@ public partial class SettlementPanel
         foreach(var option in new[]{items,donors,buildTypes,buildTiles})option.ItemSelected+=_=>UpdateFromControls();
         employees.ValueChanged+=_=>UpdateFromControls();quantity.ValueChanged+=_=>UpdateFromControls();querySearch.TextChanged+=_=>UpdateFromControls();
     }
-    private SettlementState? Selection(WorldState w)=>w.Settlements.SingleOrDefault(s=>s.Id==selectedSettlement)??w.Settlements.FirstOrDefault();
+    public bool PlayerKnowledgeOnly { get; set; }
+    private IEnumerable<SettlementState> ObservableSettlements(WorldState w)
+    {
+        if (!PlayerKnowledgeOnly) return w.Settlements;
+        if (w.HexMap is not { } map) return [];
+        var player = w.Characters.Single(c => c.Id == w.ControlledCharacterId);
+        var sites = map.Sites.Where(site => SceneSites.IsAt(map, player, site.Anchor))
+            .Select(site => site.Id).ToHashSet(StringComparer.Ordinal);
+        var managed = w.Organizations.Where(org => org.LeaderId == player.Id)
+            .Select(org => org.Id).ToHashSet(StringComparer.Ordinal);
+        return w.Settlements.Where(s => sites.Contains(s.SiteId) || managed.Contains(s.OrganizationId));
+    }
+    private SettlementState? Selection(WorldState w)
+    {
+        var observable = ObservableSettlements(w);
+        return observable.FirstOrDefault(s => s.Id == selectedSettlement) ?? (PlayerKnowledgeOnly ? null : observable.FirstOrDefault());
+    }
     public void SelectSettlement(string id)
     {
         if(!settlementIds.Contains(id))return;selectedSettlement=id;settlementChoices.Select(settlementIds.IndexOf(id));
@@ -85,10 +101,11 @@ public partial class SettlementPanel
     }
     private void RefreshSettlements(WorldState w)
     {
-        var ids=w.Settlements.Select(s=>s.Id).ToList();
+        var observable=ObservableSettlements(w).ToList();
+        var ids=observable.Select(s=>s.Id).ToList();
         if(!settlementIds.SequenceEqual(ids)){
             settlementIds.Clear();settlementIds.AddRange(ids);settlementChoices.Clear();
-            foreach(var s in w.Settlements)settlementChoices.AddItem(w.HexMap!.Sites.Single(t=>t.Id==s.SiteId).Name);
+            foreach(var s in observable)settlementChoices.AddItem(w.HexMap!.Sites.Single(t=>t.Id==s.SiteId).Name);
         }
         if(!settlementIds.Contains(selectedSettlement??""))selectedSettlement=settlementIds.FirstOrDefault();
         if(selectedSettlement is not null)settlementChoices.Select(settlementIds.IndexOf(selectedSettlement));
@@ -198,6 +215,21 @@ public partial class SettlementPanel
         records.InsertRange(0,w.Events.Where(e=>e.Kind=="SettlementStopped"&&e.ActionId.StartsWith("settlement-day:"+s.Id+":",StringComparison.Ordinal))
             .OrderByDescending(e=>e.Sequence).Select(e=>$"Tick {e.Tick}｜停工｜工資不足：{e.Detail}"));
         records.InsertRange(0,w.SettlementPopulationGrowth.Where(p=>p.SettlementId==s.Id).OrderByDescending(p=>p.Tick).Select(p=>$"Tick {p.Tick}｜人口成長｜完整消耗{p.ConsumedGroups}組／最低{p.MinimumGroups}組｜增長值{p.Delta:+0;-0;0}→{p.ProgressAfter}｜人口{p.PopulationBefore}→{p.PopulationAfter}"));
+        if (PlayerKnowledgeOnly && !w.Organizations.Any(org=>org.Id==s.OrganizationId && org.LeaderId==actor.Id))
+        {
+            var accessibleAccounts=w.Organizations.Where(org=>org.LeaderId==actor.Id)
+                .Select(org=>org.Id).Append(actor.Id).ToHashSet(StringComparer.Ordinal);
+            accounts.Text="本人與所管理組織的當地收支";
+            records=ledger.Where(e=>accessibleAccounts.Contains(e.From)||accessibleAccounts.Contains(e.To))
+                .OrderByDescending(e=>e.Sequence)
+                .Select(e=>$"Tick {e.Tick}｜{Reason(e.Reason)}｜{AccountName(w,e.From)} → {AccountName(w,e.To)}｜{ItemName(w,e.ResourceId)} {e.Quantity}").ToList();
+            overview.Text=$"{site.Name}｜{(present?"已抵達":"已知聚落")}｜等級 {s.Level}";
+            summary.Text=overview.Text;
+            stocks.Text="物品｜角色持有｜收購／販售\n"+string.Join("\n",r.Prices.Select(p=>
+                $"{ItemName(w,p.Item)}｜{Inventory.Balance(w,actor.Id,p.Item)}｜{p.Buy}／{p.Sell}"));
+            workforce.Text=string.Join("\n",s.Buildings.Select(b=>accessibleAccounts.Contains(SettlementOperations.Owner(w,s,b))
+                ? $"{BuildingName(b.Kind)}｜僱員 {b.EmployeeCount}/{b.EmployeeLimit}" : BuildingName(b.Kind)));
+        }
         foreach(var key in pendingOrders.Where(p=>p.Value.Settlement==s.Id).ToArray()){
             var ev=w.Events.LastOrDefault(e=>e.ActionId==key.Key&&e.Kind is "Rejected" or "TimedCompletionRejected" or "SettlementActionCompleted" or "Completed");
             string result=ev is null?"已排隊，等待Tick":ev.Kind is "Rejected" or "TimedCompletionRejected"?"失敗："+Explain(ev.Detail):"已完成";

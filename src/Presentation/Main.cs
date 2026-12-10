@@ -187,7 +187,8 @@ public partial class Main : Control
         paidServices.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "服務委託已排隊，請推進Tick結算；成功才付款交付。"; };
         lifeSkills = new LifeSkillPanel {Name="生活技能",ReadWorld=()=>engine.Snapshot()}; tabs.AddChild(lifeSkills);
         lifeSkills.Requested += intent=>{SubmitTracked(intent);if (!engine.ActionDrivenTimeEnabled) notice.Text="生活指令已排隊，推進Tick後查看材料、進度及結果。";};
-        settlements = new SettlementPanel { Name = "聚落營運", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(settlements);
+        settlements = new SettlementPanel { Name = "聚落營運", ReadWorld = () => engine.Snapshot(), PlayerKnowledgeOnly = playerView }; tabs.AddChild(settlements);
+        settlementWindow.Panel.PlayerKnowledgeOnly = playerView;
         externalMarket=new ExternalMarketPanel {Name="額外市場",ReadWorld=()=>engine.Snapshot()};tabs.AddChild(externalMarket);
         organizationLabor=new OrganizationLaborPanel{Name="人口與組織人力",ReadWorld=()=>engine.Snapshot()};tabs.AddChild(organizationLabor);
         organizationLabor.Requested+=intent=>{SubmitTracked(intent);if (!engine.ActionDrivenTimeEnabled) notice.Text="人口／組織人力指令已排隊。";};
