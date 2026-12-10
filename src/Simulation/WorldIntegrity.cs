@@ -30,6 +30,7 @@ public static class WorldIntegrity
         SocialExpiryEvents.Validate(world);
         ExternalMarketActions.ValidateWorld(world);
         SettlementDailyEconomy.Validate(world);
+        SettlementPopulationIncome.Validate(world);
         SettlementPopulationGrowth.Validate(world);
         MortalCultivationIntegrity.Validate(world);
         MethodTraining.ValidateWorld(world);
@@ -95,6 +96,8 @@ public static class WorldIntegrity
         var balances = new Dictionary<(string, string), long>();
         var ledgerByAction = world.Ledger.ToLookup(e => e.ActionId, StringComparer.Ordinal);
         var eventsByAction = world.Events.ToLookup(e => e.ActionId, StringComparer.Ordinal);
+        var settlementDays = world.SettlementDays.ToLookup(d=>d.Id,StringComparer.Ordinal);
+        var consumption = world.SettlementConsumption.ToLookup(d=>d.Id,StringComparer.Ordinal);
         var workByAction = world.SectWorkReceipts.ToLookup(r => r.Id, StringComparer.Ordinal);
         var huntsByAction = world.HuntReceipts.ToLookup(r => r.Id, StringComparer.Ordinal);
         var procurementByAction = world.ProcurementReceipts.ToLookup(r => r.Id, StringComparer.Ordinal);
@@ -107,7 +110,7 @@ public static class WorldIntegrity
             if (entry.Quantity <= 0 || string.IsNullOrWhiteSpace(entry.ResourceId) || entry.Tick < 0 || entry.Tick > world.Clock.Tick && !exactResourceBoundary || entry.From == entry.To)
                 throw new InvalidDataException("Invalid ledger entry.");
             bool Known(string owner) => ownerSet.Contains(owner) || owner.StartsWith("$escrow:", StringComparison.Ordinal) || world.Missions.Any(m => MissionActions.Account(m.Id) == owner)||world.Time?.MarketOrders?.Orders.Values.Any(o=>MarketOrders.Account(o.Id)==owner)==true;
-            if (!Known(entry.To) || (!Known(entry.From) && entry.From != "$genesis" && entry.From != "$alchemy" && entry.From != "$regeneration" && entry.From != "$dungeon" && entry.From != "$test-procurement" && entry.From != "$dungeon-herb" && entry.From != "$contribution" && entry.From != "$life-production" && entry.From != "$settlement-production" && entry.From != "$settlement-residents" && entry.From != "$external-market" && entry.From != "$recruitment" && entry.From != "$equipment-instance"))
+            if (!Known(entry.To) || (!Known(entry.From) && entry.From != "$genesis" && entry.From != "$alchemy" && entry.From != "$regeneration" && entry.From != "$dungeon" && entry.From != "$test-procurement" && entry.From != "$dungeon-herb" && entry.From != "$contribution" && entry.From != "$life-production" && entry.From != "$settlement-production" && entry.From != SettlementPopulationIncome.Source && entry.From != "$settlement-residents" && entry.From != "$external-market" && entry.From != "$recruitment" && entry.From != "$equipment-instance"))
                 throw new InvalidDataException("Unknown ledger account.");
             if (entry.From == "$equipment-instance")
             {
@@ -125,9 +128,13 @@ public static class WorldIntegrity
             {
                 if (entry.Tick != 0 || entry.Reason != "Genesis") throw new InvalidDataException("Invalid issuance.");
             }
+            else if (entry.From == SettlementPopulationIncome.Source)
+            {
+                // The period, recipient and amount were verified together by SettlementPopulationIncome.Validate.
+            }
             else if (entry.From == "$settlement-residents")
             {
-                var receipt = world.SettlementConsumption.SingleOrDefault(r => r.Id == entry.ActionId);
+                var receipt = consumption[entry.ActionId].SingleOrDefault();
                 if (world.SettlementDailyEconomy is null || receipt is null || entry.Reason != "SettlementConsumptionIncome" ||
                     entry.Tick != receipt.Tick || entry.ResourceId != "spirit-stone" || entry.Quantity != receipt.Income ||
                     !world.Settlements.Any(s => s.Id == receipt.SettlementId && s.OrganizationId == entry.To))
@@ -137,7 +144,7 @@ public static class WorldIntegrity
             {
                 if(world.SettlementOperationRules is not null)
                 {
-                    var receipt=world.SettlementDays.SingleOrDefault(d=>d.Id==entry.ActionId);
+                    var receipt=settlementDays[entry.ActionId].SingleOrDefault();
                     var settlement=world.Settlements.SingleOrDefault(s=>s.Id==receipt?.SettlementId);
                     if(receipt is null||settlement is null||entry.Tick!=receipt.Tick||entry.ResourceId!=receipt.Output||
                         !(entry.Reason=="SettlementProduced"&&entry.To==receipt.OwnerId&&entry.Quantity==receipt.Quantity||
@@ -147,7 +154,7 @@ public static class WorldIntegrity
                 else
                 {
                 if (world.SettlementRules is null || entry.Reason != "SettlementProduced" ||
-                    world.SettlementDays.Count(d => d.Id == entry.ActionId && d.Tick == entry.Tick && d.Output == entry.ResourceId &&
+                    settlementDays[entry.ActionId].Count(d => d.Tick == entry.Tick && d.Output == entry.ResourceId &&
                         d.Quantity == entry.Quantity && world.Settlements.Any(s => s.Id == d.SettlementId && s.OrganizationId == entry.To)) != 1 ||
                     ledgerByAction[entry.ActionId].Count(e => e.From == "$settlement-production") != 1)
                     throw new InvalidDataException("Invalid settlement production issuance");

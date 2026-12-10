@@ -53,6 +53,7 @@ public static class SettlementEconomyIntegrity
             w.SettlementDays.Select(d => (d.SettlementId,d.BuildingId,d.Tick)).Distinct().Count() != w.SettlementDays.Count ||
             w.SettlementInfluence.Select(d => d.Id).Distinct().Count() != w.SettlementInfluence.Count)
             throw new InvalidDataException("Duplicate settlement receipt");
+        var ledgerByAction=w.Ledger.Where(e=>e.Reason is "SettlementWages" or "SettlementProduced" or "SettlementSupport").ToLookup(e=>e.ActionId);
         foreach (var d in w.SettlementDays)
         {
             if(w.SettlementOperationRules is not null)continue;
@@ -62,9 +63,9 @@ public static class SettlementEconomyIntegrity
                 d.Tick <= 0 || d.Tick > w.Clock.Tick || d.Wages != checked(d.Employees * r.DailyWage) ||
                 d.Output != r.Outputs.GetValueOrDefault(b.Kind) ||
                 d.Quantity != (d.Output is null ? 0 : checked(d.Employees * r.DailyOutput(b!.Kind))) ||
-                w.Ledger.Count(e => e.ActionId == d.Id && e.Tick == d.Tick && e.From == s.OrganizationId &&
+                ledgerByAction[d.Id].Count(e => e.Tick == d.Tick && e.From == s.OrganizationId &&
                     e.To == s.ResidentsAccountId && e.ResourceId == "spirit-stone" && e.Quantity == d.Wages && e.Reason == "SettlementWages") != 1 ||
-                (d.Quantity > 0 && w.Ledger.Count(e => e.ActionId == d.Id && e.From == "$settlement-production" &&
+                (d.Quantity > 0 && ledgerByAction[d.Id].Count(e => e.From == "$settlement-production" &&
                     e.To == s.OrganizationId && e.Tick == d.Tick && e.ResourceId == d.Output && e.Quantity == d.Quantity && e.Reason == "SettlementProduced") != 1))
                 throw new InvalidDataException("Invalid settlement payroll/production receipt");
         }
@@ -84,7 +85,7 @@ public static class SettlementEconomyIntegrity
                 continue;
             }
             if (d.ResourceId is not ("wood" or "mineral") || d.Quantity <= 0 || d.Points != checked(d.Quantity * r.MaterialInfluence) ||
-                !w.Settlements.Any(s => s.Id == d.SettlementId && w.Ledger.Count(e => e.ActionId == d.Id &&
+                !w.Settlements.Any(s => s.Id == d.SettlementId && ledgerByAction[d.Id].Count(e =>
                     e.From == d.OrganizationId && e.To == s.OrganizationId && e.ResourceId == d.ResourceId && e.Quantity == d.Quantity && e.Reason == "SettlementSupport") == 1))
                 throw new InvalidDataException("Invalid settlement influence source");
         }

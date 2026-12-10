@@ -39,8 +39,9 @@ internal static class SettlementPopulationGrowth
             rules.PointsPerGroup<=0||rules.PointsPerGroup>long.MaxValue/(int.MaxValue*w.SettlementDailyEconomy.Consumption.Max(c=>c.MaximumUnits))||rules.PopulationPerThreshold<=0||
             w.SettlementDailyEconomy.Consumption.Select(c=>c.UnitsPerResident).Distinct().Count()!=1)
             throw new InvalidDataException("settlements/daily-economy.json: invalid PopulationGrowth initial/minimum/threshold/points/population increment or unequal minimum consumption");
+        var growthDays=w.SettlementPopulationGrowth.Select(p=>(p.SettlementId,p.Tick)).ToHashSet();
         if(w.SettlementPopulationGrowth.Select(p=>p.Id).Distinct().Count()!=w.SettlementPopulationGrowth.Count||
-            w.SettlementPopulationGrowth.Select(p=>(p.SettlementId,p.Tick)).Distinct().Count()!=w.SettlementPopulationGrowth.Count)
+            growthDays.Count!=w.SettlementPopulationGrowth.Count)
             throw new InvalidDataException("Duplicate settlement population settlement");
         var days=w.SettlementConsumption.ToLookup(c=>(c.SettlementId,c.Tick));
         foreach(var p in w.SettlementPopulationGrowth)
@@ -81,7 +82,7 @@ internal static class SettlementPopulationGrowth
             if(s.GrowthProgress!=progress||s.Population>s.PopulationCapacity||population is { } end&&s.Population!=end)
                 throw new InvalidDataException("Population growth state mismatch");
         }
-        if(w.SettlementConsumption.GroupBy(c=>(c.SettlementId,c.Tick)).Any(g=>!w.SettlementPopulationGrowth.Any(p=>p.SettlementId==g.Key.SettlementId&&p.Tick==g.Key.Tick)))
+        if(days.Any(day=>!growthDays.Contains(day.Key)))
             throw new InvalidDataException("Missing daily population growth receipt");
     }
 }
