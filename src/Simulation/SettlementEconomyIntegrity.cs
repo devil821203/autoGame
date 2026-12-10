@@ -54,8 +54,14 @@ public static class SettlementEconomyIntegrity
             w.SettlementInfluence.Select(d => d.Id).Distinct().Count() != w.SettlementInfluence.Count)
             throw new InvalidDataException("Duplicate settlement receipt");
         var ledgerByAction=w.Ledger.Where(e=>e.Reason is "SettlementWages" or "SettlementProduced" or "SettlementSupport").ToLookup(e=>e.ActionId);
+        var shift=w.SettlementDailyEconomy?.Ages?.HoursPerShift;
+        var hoursByDay=new Dictionary<(string,long),long>();
         foreach (var d in w.SettlementDays)
         {
+            if(d.WorkerHours != (long?)shift*d.Employees || shift.HasValue && d.Tick%w.Time.Rules.TicksPerDay!=0)
+                throw new InvalidDataException("Invalid paid shift duration or day");
+            if(d.WorkerHours is long hours)
+                hoursByDay[(d.SettlementId,d.Tick)]=checked(hoursByDay.GetValueOrDefault((d.SettlementId,d.Tick))+hours);
             if(w.SettlementOperationRules is not null)continue;
             var s = w.Settlements.SingleOrDefault(s => s.Id == d.SettlementId);
             var b = s?.Buildings.SingleOrDefault(b => b.Id == d.BuildingId);
@@ -69,6 +75,14 @@ public static class SettlementEconomyIntegrity
                     e.To == s.OrganizationId && e.Tick == d.Tick && e.ResourceId == d.Output && e.Quantity == d.Quantity && e.Reason == "SettlementProduced") != 1))
                 throw new InvalidDataException("Invalid settlement payroll/production receipt");
         }
+        foreach(var population in w.SettlementPopulationGrowth)
+        {
+            hoursByDay.Remove((population.SettlementId,population.Tick),out long hours);
+            if(shift.HasValue != population.WorkingPopulationBefore.HasValue ||
+                population.WorkingPopulationBefore is int workers && (workers<0 || workers>population.PopulationBefore || hours>(long)workers*shift!.Value))
+                throw new InvalidDataException("Paid shifts exceed available settlement workforce");
+        }
+        if(hoursByDay.Count>0) throw new InvalidDataException("Missing workforce for paid shifts");
         foreach (var d in w.SettlementInfluence)
         {
             if(d.ResourceId=="population-investment")

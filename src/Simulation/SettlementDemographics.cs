@@ -8,6 +8,8 @@ internal static class SettlementDemographics
 
     private static void ValidateRules(SettlementAgeRules rules)
     {
+        if (rules.HoursPerShift is <= 0 or > 24)
+            throw new InvalidDataException($"{RulesPath}: HoursPerShift must be 1 through 24");
         if (rules.WorkingAge <= 0 || rules.RetirementAge <= rules.WorkingAge ||
             rules.MaximumAge <= rules.RetirementAge || rules.InitialAgeWeights is not { Count: > 0 } || rules.InitialAgeWeights.Any(p => p.Key < 0 || p.Key >= rules.MaximumAge || p.Value <= 0))
             throw new InvalidDataException($"{RulesPath}: invalid WorkingAge, RetirementAge or InitialAgeWeights");

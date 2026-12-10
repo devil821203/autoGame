@@ -16,7 +16,11 @@ public sealed record SettlementDailyEconomyRules(List<SettlementResidentConsumpt
     public SettlementAgeRules? Ages { get; init; }
     public SettlementPopulationGrowthRules? PopulationGrowth { get; init; }
 }
-public sealed record SettlementAgeRules(int WorkingAge,int RetirementAge,int MaximumAge,SortedDictionary<int,int> InitialAgeWeights);
+public sealed record SettlementAgeRules(int WorkingAge,int RetirementAge,int MaximumAge,SortedDictionary<int,int> InitialAgeWeights)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? HoursPerShift { get; init; }
+}
 public sealed record SettlementMigration(long Tick,string Origin,string Destination,int Age,string BuildingId,long HouseholdMoney);
 public sealed record PopulationIncomeRules(int DaysPerPeriod,int MoneyPerResident,int ControllerPercent);
 public sealed record PopulationIncomeReceipt(long Period,long Tick,int Population,string? ControllerId);
@@ -28,4 +32,6 @@ public sealed record SettlementPopulationReceipt(string Id, string SettlementId,
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public int NaturalDeaths { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? WorkingPopulationBefore { get; init; }
 }

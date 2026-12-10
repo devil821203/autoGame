@@ -15,7 +15,7 @@ internal static class SettlementActions
         if (s is null) return "Unknown settlement";
         var actor = w.Characters.Single(c => c.Id == i.ActorId);
         var anchor = w.HexMap!.Sites.Single(t => t.Id == s.SiteId).Anchor;
-        if (actor.RegionId != "valley" || HexNavigation.Position(w.HexMap, actor) != anchor)
+        if (!SceneSites.IsAt(w.HexMap,actor,anchor))
             return "Must arrive at settlement";
         bool manager = w.Organizations.Any(o => o.Id == s.OrganizationId && o.LeaderId == actor.Id);
         if ((i.Kind==ActionKind.UpgradeSettlement||i.Kind==ActionKind.SetSettlementEmployees&&w.SettlementOperationRules is null) && !manager)
@@ -128,6 +128,8 @@ internal static class SettlementActions
     {
         if(w.SettlementOperationRules is not null){SettlementOperations.Advance(w);return;}
         if (w.SettlementRules is not { } r || w.Time is null || w.Clock.Tick == 0) return;
+        int? shift=w.SettlementDailyEconomy?.Ages?.HoursPerShift;
+        if (shift.HasValue && w.Clock.Tick % w.Time.Rules.TicksPerDay != 0) return;
         bool advanced = false;
         foreach (var s in w.Settlements.OrderBy(s => s.Id, StringComparer.Ordinal))
         {
@@ -146,7 +148,8 @@ internal static class SettlementActions
                 string? output = r.Outputs.GetValueOrDefault(b.Kind);
                 long quantity = output is null ? 0 : checked(b.EmployeeCount * r.DailyOutput(b.Kind));
                 Move(w, id, "$settlement-production", s.OrganizationId, output ?? "", quantity, "SettlementProduced");
-                w.SettlementDays.Add(new(id, s.Id, b.Id, w.Clock.Tick, b.EmployeeCount, wages, output, quantity));
+                w.SettlementDays.Add(new(id, s.Id, b.Id, w.Clock.Tick, b.EmployeeCount, wages, output, quantity)
+                    {WorkerHours=(long?)shift*b.EmployeeCount});
                 ActionExecutor.Emit(w, id, "SettlementDayCompleted", $"{b.Id}:wages={wages}:{output}={quantity}");
             }
             if (w.Clock.Tick % w.Time.Rules.TicksPerDay == 0) SettlementDailyEconomy.Advance(w,s);

@@ -134,7 +134,7 @@ public partial class SettlementPanel
     private static string AccountName(WorldState w,string id)=>w.Organizations.SingleOrDefault(o=>o.Id==id)?.Name??
         w.Characters.SingleOrDefault(c=>c.Id==id)?.Name??(id=="consumed"?"消耗":id=="$genesis"?"初始配置":id=="$settlement-production"?"設施產出":id);
     private static string Reason(string id)=>id switch{
-        "SettlementWages"=>"居民工資","SettlementConstruction"=>"組織建造","SettlementSupport"=>"組織援助",
+        "PopulationIncome"=>"人口月結產幣","HouseholdMigration"=>"遷徙居民資金","SettlementWages"=>"居民工資","SettlementConstruction"=>"組織建造","SettlementSupport"=>"組織援助",
         "SettlementShopPayment"=>"商鋪成交款","SettlementShopGoods"=>"商鋪交貨","SettlementUpgrade"=>"聚落升級",
         "SettlementProduced"=>"設施產出","SettlementProductionTax"=>"實物生產稅","OrganizationSitePayment"=>"組織據點費用",
         "SettlementDailyConsumption"=>"居民每日消耗","SettlementConsumptionIncome"=>"居民消費收入",
@@ -142,7 +142,7 @@ public partial class SettlementPanel
     private void RefreshQueries(WorldState w,SettlementState s)
     {
         var r=w.SettlementRules!;var site=w.HexMap!.Sites.Single(t=>t.Id==s.SiteId);var actor=w.Characters.Single(c=>c.Id==w.ControlledCharacterId);
-        bool present=actor.RegionId=="valley"&&HexNavigation.Position(w.HexMap,actor)==site.Anchor;
+        bool present=SceneSites.IsAt(w.HexMap,actor,site.Anchor);
         var level=r.Levels.SingleOrDefault(l=>l.Level==s.Level+1);
         overview.Text=$"{site.Name}｜目前Tick {w.Clock.Tick}\n角色位置：{actor.HexPosition}；聚落位置：{site.Anchor}｜{(present?"已抵達":"遠端查詢，操作須到場")}\n"+
             $"公共資產：{AccountName(w,s.OrganizationId)}｜閒置可工作居民 {s.WorkingPopulation-s.Buildings.Sum(b=>b.EmployeeCount)}\n"+
@@ -152,14 +152,28 @@ public partial class SettlementPanel
             (w.SettlementDailyEconomy?.PopulationGrowth is not { } growth?"":$"人口增長值：{s.GrowthProgress}/{growth.Threshold}｜每完整糧食＋木材組相對最低需求增減{growth.PointsPerGroup}點；滿值增加{growth.PopulationPerThreshold}人，住房滿額保留進度。\n")+
             "組織影響力："+(s.Influence.Count==0?"尚無":string.Join("、",s.Influence.Select(p=>$"{AccountName(w,p.Key)} {p.Value}")))+"\n"+
             (w.SettlementDailyEconomy?.PopulationGrowth is null?"人口成長、幸福度效果、維護費及影響力用途尚未啟用。":"人口成長已啟用；幸福度效果、維護費及影響力用途尚未啟用。");
+        if (s.ResidentsByAge is { } cohorts && w.SettlementDailyEconomy?.Ages is { } ages)
+        {
+            int children=cohorts.Where(p=>p.Key<ages.WorkingAge).Sum(p=>p.Value);
+            int retired=cohorts.Where(p=>p.Key>=ages.RetirementAge).Sum(p=>p.Value);
+            overview.Text+=$"\n居民年齡分組　未達工作年齡 {children} 人｜工作年齡 {s.WorkingPopulation} 人｜退休 {retired} 人";
+        }
+        if (s.PopulationIncome?.LastOrDefault() is { } receipt && w.SettlementDailyEconomy?.Income is { } mintRules)
+            overview.Text+=$"\n最近人口月結　第 {receipt.Period} 期｜結算人口 {receipt.Population} 人｜產出 {(long)receipt.Population*mintRules.MoneyPerResident} 錢財";
         workforce.Text=string.Join("\n\n",s.Buildings.Select((b,n)=>{
-            var next=w.SettlementOperationRules?.FixedDailySettlement==true?
+            var next=w.SettlementOperationRules?.FixedDailySettlement==true || w.SettlementDailyEconomy?.Ages?.HoursPerShift is not null?
                 checked((w.Clock.Tick/w.Time!.Rules.TicksPerDay+1)*w.Time.Rules.TicksPerDay):b.PaidThroughTick+w.Time!.Rules.TicksPerDay;
             bool auto=SettlementOperations.Automatic(w,s,b);int effective=auto?b.EmployeeLimit:b.EmployeeCount;
             string state=b.Kind is SettlementBuildingKind.Smithy or SettlementBuildingKind.Pharmacy?"營運未開放":
                 !w.SettlementBuildingRules!.Single(d=>d.Kind==b.Kind).RequiresEmployees?"一般建築，不需僱員":auto?$"公有滿員自動營運｜下次 Tick {next}":b.EmployeeCount==0?"未僱用居民":$"下次結算 Tick {next}";
             return $"{n+1}. {BuildingName(b.Kind)} Lv.{b.Level??r.InitialLevel}｜{AccountName(w,SettlementOperations.Owner(w,s,b))}｜位置 {b.Position}\n實際員工 {b.EmployeeCount}/{b.EmployeeLimit}｜{state}\n"+
                 $"每期工資 {(auto?0:b.EmployeeCount*r.DailyWage)} 錢財"+(r.Outputs.TryGetValue(b.Kind,out var item)?$"｜稅前產出 {ItemName(w,item)} {effective*r.DailyOutput(b.Kind)}｜小數稅額累積 {b.TaxRemainder}":"");}));
+        if (w.SettlementDailyEconomy?.Ages?.HoursPerShift is int shiftHours)
+        {
+            long lastDay=s.LastPayrollTick/w.Time!.Rules.TicksPerDay*w.Time.Rules.TicksPerDay;
+            long paidHours=w.SettlementDays.Where(d=>d.SettlementId==s.Id && d.Tick==lastDay).Sum(d=>d.WorkerHours??0);
+            workforce.Text+=$"\n每班 {shiftHours} 小時｜最近日結實付 {paidHours} 人時";
+        }
         var shop=s.Buildings.SingleOrDefault(b=>b.Id==shopIds.ElementAtOrDefault(shops.Selected));string shopOwner=shop is null?s.OrganizationId:SettlementOperations.Owner(w,s,shop);
         stocks.Text=$"交易商鋪所屬：{AccountName(w,shopOwner)}\n物品｜聚落庫存｜商鋪庫存｜角色持有｜收購／販售\n"+string.Join("\n",r.Prices.Select(p=>
             $"{ItemName(w,p.Item)}｜{Inventory.Balance(w,s.OrganizationId,p.Item)}｜{Inventory.Balance(w,shopOwner,p.Item)}｜{Inventory.Balance(w,actor.Id,p.Item)}｜{p.Buy}／{p.Sell}"))+

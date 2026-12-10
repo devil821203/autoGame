@@ -9,11 +9,14 @@ public sealed record SceneSite(string Id, string Name, SiteKind Kind, HexCoord A
 public static class SceneSites
 {
     public static IEnumerable<SceneSite> At(WorldState w, HexCoord coord) => w.HexMap?.Sites.Where(s => s.Anchor == coord) ?? [];
+    public static bool IsAt(HexMapState map, CharacterState actor, HexCoord anchor) =>
+        (map.Regional is null ? actor.RegionId == "valley" : RegionGeometry.At(map,anchor)?.Id == actor.RegionId) &&
+        HexNavigation.Position(map,actor) == anchor;
     public static bool CanEnter(WorldState w, SceneSite site)
     {
         if (w.HexMap is not { } map || map.Sites.SingleOrDefault(s => s.Id == site.Id) is not { } actual) return false;
         var player = w.Characters.Single(c => c.Id == w.ControlledCharacterId);
-        return (map.Regional is null?player.RegionId == "valley":RegionGeometry.At(map,actual.Anchor)?.Id==player.RegionId) && HexNavigation.Position(map, player) == actual.Anchor &&
+        return IsAt(map,player,actual.Anchor) &&
             !w.Scheduled.Any(t => t.Intent.ActorId == player.Id && t.Intent.Kind == ActionKind.Travel);
     }
 }

@@ -16,6 +16,8 @@ public sealed record SettlementDemoLayout(string SiteId, HexCoord Forest, HexCoo
 public sealed record SettlementDayReceipt(string Id, string SettlementId, string BuildingId,
     long Tick, int Employees, long Wages, string? Output, long Quantity)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? WorkerHours { get; init; }
     public int Laborers { get; init; }
     public string? OwnerId { get; init; }
     public bool Automatic { get; init; }

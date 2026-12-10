@@ -21,9 +21,10 @@ internal static class SettlementPopulationGrowth
         long delta=checked((groups-minimum)*r.PointsPerGroup);
         var result=Result(r,s.Population,s.PopulationCapacity,s.GrowthProgress,delta);
         int before=s.Population;
+        int? workers=w.SettlementDailyEconomy.Ages?.HoursPerShift is null ? null : s.WorkingPopulation;
         int deaths=SettlementDemographics.AdvanceYear(w,s);
         w.SettlementPopulationGrowth.Add(new(id,s.Id,w.Clock.Tick,before,s.PopulationCapacity,s.GrowthProgress,groups,minimum,delta,
-            result.Added,checked(s.Population+result.Added),result.Progress){NaturalDeaths=deaths});
+            result.Added,checked(s.Population+result.Added),result.Progress){NaturalDeaths=deaths,WorkingPopulationBefore=workers});
         SettlementDemographics.Add(w,s,result.Added,newborn:true);s.GrowthProgress=result.Progress;
         ActionExecutor.Emit(w,id,"SettlementPopulationGrowth",$"{s.Id}:groups={groups}:delta={delta}:progress={result.Progress}:added={result.Added}");
         if(result.Added>0)EventDecisions.SettlementPlanningChanged(w,s);
