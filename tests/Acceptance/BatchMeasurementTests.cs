@@ -20,6 +20,27 @@ internal static class BatchMeasurementTests
         Clean(node);return node.ToJsonString();
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new(string,Action)[]{
+        ("Long history snapshots preserve every ledger row, event and processed ID with independent lists",()=>{
+            var original=DemoWorld.Create();
+            for(int i=0;i<20000;i++)
+            {
+                string id=$"history:{i}";
+                original.Events.Add(new(original.NextSequence++,i,id,"Decision","日常工作"));
+                original.Ledger.Add(new(original.NextSequence++,i,id,"$genesis","player","herb",1,"Genesis"));
+                original.ProcessedIntentIds.Add(id);
+            }
+            WorldCodec.Clone(DemoWorld.Create());
+            long before=GC.GetAllocatedBytesForCurrentThread();
+            var baseline=System.Text.Json.JsonSerializer.Deserialize<WorldState>(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(original))!;
+            long baselineBytes=GC.GetAllocatedBytesForCurrentThread()-before;
+            before=GC.GetAllocatedBytesForCurrentThread();
+            var copy=WorldCodec.Clone(original);
+            long cloneBytes=GC.GetAllocatedBytesForCurrentThread()-before;
+            Check(WorldCodec.Digest(copy)==WorldCodec.Digest(baseline),"Clone altered persisted data");
+            copy.Events.Clear();copy.Ledger.Clear();copy.ProcessedIntentIds.Clear();
+            Check(original.Events.Count>=20000 && original.Ledger.Count>=20000 && original.ProcessedIntentIds.Count>=20000,"Clone mutated original lists");
+            Console.WriteLine($"D11_CLONE managed_allocated_bytes baseline={baselineBytes} current={cloneBytes} history_rows_each=20000");
+        }),
         ("Validated batch rollback restores all state and diagnostics on a failed later tick",()=>{
             var e=new SimulationEngine(MortalCultivationScenario.Create(),new FailingPlanner());string before=WorldCodec.Digest(e.Snapshot());bool failed=false;
             try{e.StepValidatedBatch(10,10);}catch(InvalidOperationException error)when(error.Message.Contains("rollback probe")){failed=true;}

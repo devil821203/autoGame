@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Cultivation.Domain;
 
 namespace Cultivation.Simulation;
@@ -10,8 +11,32 @@ public static class WorldCodec
     public static string Serialize(WorldState world) => JsonSerializer.Serialize(world);
     public static WorldState Deserialize(string json) =>
         JsonSerializer.Deserialize<WorldState>(json) ?? throw new InvalidDataException("Empty world.");
-    public static WorldState Clone(WorldState world) => JsonSerializer.Deserialize<WorldState>(JsonSerializer.SerializeToUtf8Bytes(world))
-        ?? throw new InvalidDataException("Empty world.");
+    private static readonly JsonSerializerOptions CloneOptions = CreateCloneOptions();
+
+    private static JsonSerializerOptions CreateCloneOptions()
+    {
+        var resolver = new DefaultJsonTypeInfoResolver();
+        resolver.Modifiers.Add(info =>
+        {
+            if (info.Type != typeof(WorldState)) return;
+            foreach (var property in info.Properties)
+                if (property.Name is nameof(WorldState.Events) or nameof(WorldState.Ledger) or nameof(WorldState.ProcessedIntentIds))
+                    property.ShouldSerialize = static (_,_) => false;
+        });
+        return new JsonSerializerOptions { TypeInfoResolver = resolver };
+    }
+
+    public static WorldState Clone(WorldState world)
+    {
+        // These three collections contain only strings or sealed records of primitive values and strings.
+        // Copy their lists independently so rollback and external snapshots can safely edit their own histories.
+        var clone = JsonSerializer.Deserialize<WorldState>(JsonSerializer.SerializeToUtf8Bytes(world,CloneOptions))
+            ?? throw new InvalidDataException("Empty world.");
+        clone.Events = world.Events is null ? null! : new(world.Events);
+        clone.Ledger = world.Ledger is null ? null! : new(world.Ledger);
+        clone.ProcessedIntentIds = world.ProcessedIntentIds is null ? null! : new(world.ProcessedIntentIds);
+        return clone;
+    }
     public static string Digest(WorldState world) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Serialize(world))));
 }
