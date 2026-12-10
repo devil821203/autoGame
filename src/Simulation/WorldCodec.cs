@@ -17,6 +17,12 @@ public static class WorldCodec
         var resolver = new DefaultJsonTypeInfoResolver();
         resolver.Modifiers.Add(info =>
         {
+            if (info.Type == typeof(EventDecisionState))
+            {
+                info.Properties.Single(property => property.Name == nameof(EventDecisionState.Traces))
+                    .ShouldSerialize = static (_,_) => false;
+                return;
+            }
             if (info.Type == typeof(HexMapState))
             {
                 info.Properties.Single(property => property.Name == nameof(HexMapState.Tiles))
@@ -50,6 +56,15 @@ public static class WorldCodec
         if (world.Time is { } time)
         {
             clone.Time!.Charges = time.Charges is null ? null! : new(time.Charges);
+            if (time.EventDecisions is { } decisions)
+                clone.Time.EventDecisions!.Traces = decisions.Traces?.ToDictionary(pair => pair.Key,
+                    pair => pair.Value is { } trace ? trace with
+                    {
+                        Reasons = trace.Reasons?.ToArray()!,
+                        Candidates = trace.Candidates?.ToArray()!,
+                        Knowledge = trace.Knowledge?.ToArray()!,
+                        LocalKnowledge = trace.LocalKnowledge?.ToArray()!
+                    } : null!, StringComparer.Ordinal)!;
             if (time.ActionRuntime is { } runtime)
                 clone.Time.ActionRuntime!.Actions = runtime.Actions?.ToDictionary(pair => pair.Key, pair =>
                     pair.Value is { } action ? action with { Transitions = action.Transitions is null ? null! : new(action.Transitions) } : null!,

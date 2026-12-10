@@ -41,6 +41,29 @@ internal static class BatchMeasurementTests
             Check(original.Events.Count>=20000 && original.Ledger.Count>=20000 && original.ProcessedIntentIds.Count>=20000,"Clone mutated original lists");
             Console.WriteLine($"D11_CLONE managed_allocated_bytes baseline={baselineBytes} current={cloneBytes} history_rows_each=20000");
         }),
+        ("Decision trace clones isolate reasons, candidates and both knowledge arrays",()=>{
+            var world=MarketOrderTests.Fresh();
+            var decisions=world.Time!.EventDecisions!;
+            string actor=world.ControlledCharacterId;
+            var quote=new MarketQuote("market","herb",4,3,8,0,"fixture");
+            var trace=new DecisionTrace(actor,0,[DecisionTrigger.Startup],true,"Buy",
+                [new(ActionKind.Buy,"market",1,"fixture",null)],"fixture")
+            {
+                Knowledge=[new(actor,"valley","town",quote,0,10,1,"fixture")],
+                LocalKnowledge=[new(DecisionKnowledgeKind.Sight,"town","fixture",0,10,1)]
+            };
+            decisions.Traces[actor]=trace;
+            var copy=WorldCodec.Clone(world);
+            Check(WorldCodec.Digest(copy)==WorldCodec.Digest(world),"Decision clone changed world digest");
+            var cloned=copy.Time!.EventDecisions!.Traces[actor];
+            cloned.Reasons[0]=DecisionTrigger.IdleRetry;
+            cloned.Candidates[0]=cloned.Candidates[0] with {Score=0};
+            cloned.Knowledge[0]=cloned.Knowledge[0] with {ExpiresAt=1};
+            cloned.LocalKnowledge[0]=cloned.LocalKnowledge[0] with {SubjectId="away"};
+            copy.Time.EventDecisions.Traces.Clear();
+            Check(decisions.Traces[actor].Reasons[0]==DecisionTrigger.Startup && trace.Candidates[0].Score==1 &&
+                trace.Knowledge[0].ExpiresAt==10 && trace.LocalKnowledge[0].SubjectId=="town","Snapshot mutation leaked");
+        }),
         ("Validated batch rollback restores all state and diagnostics on a failed later tick",()=>{
             var e=new SimulationEngine(MortalCultivationScenario.Create(),new FailingPlanner());string before=WorldCodec.Digest(e.Snapshot());bool failed=false;
             try{e.StepValidatedBatch(10,10);}catch(InvalidOperationException error)when(error.Message.Contains("rollback probe")){failed=true;}
