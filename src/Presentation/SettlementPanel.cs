@@ -122,7 +122,7 @@ public partial class SettlementPanel : VBoxContainer
             buildCost.Text+=$" 出資組織現有：錢財{Inventory.Balance(w,donorIds[donors.Selected],"spirit-stone")}／木材{Inventory.Balance(w,donorIds[donors.Selected],"wood")}";
         var lines = new List<string> {
             $"聚落 Lv.{s.Level}｜人口 {s.Population}/{s.PopulationCapacity}｜幸福度 {s.Happiness}｜僱員 {s.Buildings.Sum(b=>b.EmployeeCount)}/{s.WorkingPopulation}",
-            $"聚落錢財 {Inventory.Balance(w,s.OrganizationId,"spirit-stone")}｜居民已領工資 {Inventory.Balance(w,s.ResidentsAccountId,"spirit-stone")}",
+            $"聚落錢財 {Inventory.Balance(w,s.OrganizationId,"spirit-stone")}｜居民現有錢財 {Inventory.Balance(w,s.ResidentsAccountId,"spirit-stone")}",
             string.Join("｜",r.Prices.Select(p=>$"{w.Items.Single(i=>i.Id==p.Item).Name} {Inventory.Balance(w,s.OrganizationId,p.Item)}（收{p.Buy}／售{p.Sell}）")) };
         lines.AddRange(s.Buildings.Select(b=>$"{BuildingName(b.Kind)}｜員工 {b.EmployeeCount}/{b.EmployeeLimit}｜位置 {b.Position}"));
         if (r.Levels.SingleOrDefault(l=>l.Level==s.Level+1) is { } level)

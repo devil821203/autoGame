@@ -79,6 +79,8 @@ public partial class SettlementPanel
         if(identity is null||ReferenceEquals(identity,session))return;
         session=identity;selectedSettlement=null;settlementIds.Clear();buildingIds.Clear();buildPositions.Clear();
         itemIds.Clear();donorIds.Clear();buildKinds.Clear();siteKindIds.Clear();shopIds.Clear();pendingOrders.Clear();feedbackOrderId=null;feedback.Text="尚無操作紀錄。";
+        foreach (var picker in new[]{settlementChoices,buildings,buildTiles,items,donors,buildTypes,siteKinds,shops})
+            picker.Clear();
         employees.Value=0;quantity.Value=1;querySearch.Text="";
     }
     private void RefreshSettlements(WorldState w)
