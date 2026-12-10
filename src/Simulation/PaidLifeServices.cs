@@ -98,10 +98,10 @@ public static class PaidLifeServices
         foreach (var task in w.LifeSystem?.Work.Where(t => t.Service is { } c && (c.ClientId == actorId || c.ProviderId == actorId)).ToArray() ?? [])
             LifeActions.CancelWork(w, task);
     }
-    internal static IEnumerable<ScoredAction> Evaluate(WorldState w, CharacterState a, DecisionSource source)
+    internal static IEnumerable<ScoredAction> Evaluate(WorldState w, CharacterState a, DecisionSource source, IEnumerable<CharacterState>? localActors = null)
     {
         if (w.PaidServiceRules is not { } rules || w.SpecialistRules is not { } specialist || a.Hostile || a.MonsterKind != MonsterKind.None) yield break;
-        foreach (var provider in w.Characters.Where(p => p.Id != a.Id && !p.Hostile && p.TestProfession is TestProfession.Physician or TestProfession.Pharmacist or TestProfession.Smith && Present(a, p)).OrderBy(p => p.Id, StringComparer.Ordinal))
+        foreach (var provider in (localActors ?? w.Characters).Where(p => p.Id != a.Id && !p.Hostile && p.TestProfession is TestProfession.Physician or TestProfession.Pharmacist or TestProfession.Smith && Present(a, p)).OrderBy(p => p.Id, StringComparer.Ordinal))
         foreach (string service in rules.LaborFees.Keys.Where(s => Matches(provider.TestProfession, s) && Need(w, a, s)))
         foreach (var materials in Enum.GetValues<ServiceMaterialSource>())
         {

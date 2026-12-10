@@ -33,6 +33,7 @@ internal static class AutonomousDecisions
         foreach (var actor in ordered)
         {
             if (evaluated >= w.Rules.DecisionBudget) break;
+            var localActors = spatial.ByLocation[(actor.RegionId, actor.DemoLocationId)];
             var source = PlayerControl.IsControlled(w,actor.Id) ? DecisionSource.Player : DecisionSource.Npc;
             w.DecisionCursor = actor.Id;
             if (requestedActors is null&&!NpcDecisionTiming.Ready(w, actor, latestNotifications!.GetValueOrDefault(actor.Id, -1))) continue;
@@ -46,7 +47,7 @@ internal static class AutonomousDecisions
                 if (QueuePriority(rest, "Recover action points")) { evaluated++; continue; }
             }
             bool canRequestHealing = actor.Health is > 0 and < 100 && !actor.SeverelyInjured &&
-                PaidLifeServices.Evaluate(w, actor, source).Any(c => c.Intent.ResourceId == "medical" && ActionValidator.Validate(w, c.Intent) is null);
+                PaidLifeServices.Evaluate(w, actor, source, localActors).Any(c => c.Intent.ResourceId == "medical" && ActionValidator.Validate(w, c.Intent) is null);
             if (w.HexMap?.Regional?.Frontier is not null && !canRequestHealing && !actor.SeverelyInjured &&
                 actor.Health is >0 and <100 && Inventory.Balance(w,actor.Id,"ointment")>0)
             {
@@ -89,7 +90,7 @@ internal static class AutonomousDecisions
                     IEnumerable<ScoredAction> choices = actor.TestProfession == TestProfession.None
                         ? [] : LifeDecisions.Evaluate(w, actor, source);
                     var services=Inventory.Balance(w,actor.Id,"spirit-stone")>0
-                        ? PaidLifeServices.Evaluate(w,actor,source).ToArray() : [];
+                        ? PaidLifeServices.Evaluate(w,actor,source,localActors).ToArray() : [];
                     if (actor.Aspiration==Aspiration.Cultivation)
                     {
                         bool needsMedicine=actor.Health<100 || (Inventory.Balance(w,actor.Id,"ointment")==0 &&
@@ -139,7 +140,7 @@ internal static class AutonomousDecisions
                     .Select(m => new MissionObservation(m.Id, m.OrganizationId, m.ResourceId, m.Required - m.Delivered, m.UnitPrice, m.DeadlineTick, m.Participants.Contains(actor.Id), $"board:{m.OrganizationId}:{m.RegionId}", w.Clock.Tick, MissionRelationship(m))).ToArray(),
                 herbQuote.SellPrice, pillQuote.SellPrice, w.MarketListings.Count > 0,
                 w.Advancement, w.Advancement is null ? 0 : EquipmentDurabilityActions.LegacyStock(w,actor.Id,w.Advancement.WeaponId), w.CombatRules,
-                (w.DemoMapEnabled ? spatial.ByLocation[(actor.RegionId, actor.DemoLocationId)] : spatial.ByRegion[actor.RegionId]).Where(c => c.Id != actor.Id && c.Hostile && c.Health >= (w.CombatRules?.MinimumEngageHealth ?? 30)).Take(3).Select(Observe).ToArray(), battleObservation,
+                (w.DemoMapEnabled ? localActors : spatial.ByRegion[actor.RegionId]).Where(c => c.Id != actor.Id && c.Hostile && c.Health >= (w.CombatRules?.MinimumEngageHealth ?? 30)).Take(3).Select(Observe).ToArray(), battleObservation,
                 w.SocialRules,
                 invitations[actor.Id].Where(i => byId[i.FromId].RegionId == actor.RegionId).Select(i =>
                 {
@@ -192,7 +193,7 @@ internal static class AutonomousDecisions
                         : Math.Max(0, Inventory.Balance(w, facilities.OrganizationId, "herb") - facilities.ReservedHerbs),
                     eventMode ? Math.Min(1, Inventory.Balance(w, facilities.OrganizationId, "pill")) : Inventory.Balance(w, facilities.OrganizationId, "pill"), Own("contribution"),
                     $"sect-work:{facilities.OrganizationId}:{actor.RegionId}", w.Clock.Tick) : null, w.Aspirations, ExpeditionObservations.Observe(w, actor), CharacterGrowthCalculator.Modifiers(w, actor).CombinedMultiplier);
-            var candidates = (w.Methods?.TrainingFocusActors?.Contains(actor.Id) == true ? MethodTraining.Evaluate(w, actor, source).Concat(LifeDecisions.Evaluate(w, actor, source)) : actor.TestProfession != TestProfession.None && w.SpecialistRules is not null ? SpecialistDecisions.Evaluate(w, actor, source) : planner.Evaluate(observation).Where(c => w.AlchemyEnabled || !(c.Intent.Kind is ActionKind.Brew or ActionKind.SectBrew || c.Intent.Kind == ActionKind.AcceptSectWork && c.Intent.ResourceId == "pill" || c.Intent.Kind == ActionKind.Buy && c.Intent.ResourceId == "herb" && !(c.Intent.MissionId is { } herbContract && observation.Missions!.Any(m => m.Id == herbContract && m.ResourceId == "herb")))).Concat(LifeDecisions.Evaluate(w, actor, source)).Concat(MortalTrainingActions.Evaluate(w, actor, source))).Concat(SectDuties.ConstructionDeliveries(w,actor,source)).Concat(PaidLifeServices.Evaluate(w, actor, source)).OrderByDescending(c => c.Score).ThenBy(c => c.Intent.Kind).Select(c => c with { Intent = c.Intent with {
+            var candidates = (w.Methods?.TrainingFocusActors?.Contains(actor.Id) == true ? MethodTraining.Evaluate(w, actor, source).Concat(LifeDecisions.Evaluate(w, actor, source)) : actor.TestProfession != TestProfession.None && w.SpecialistRules is not null ? SpecialistDecisions.Evaluate(w, actor, source) : planner.Evaluate(observation).Where(c => w.AlchemyEnabled || !(c.Intent.Kind is ActionKind.Brew or ActionKind.SectBrew || c.Intent.Kind == ActionKind.AcceptSectWork && c.Intent.ResourceId == "pill" || c.Intent.Kind == ActionKind.Buy && c.Intent.ResourceId == "herb" && !(c.Intent.MissionId is { } herbContract && observation.Missions!.Any(m => m.Id == herbContract && m.ResourceId == "herb")))).Concat(LifeDecisions.Evaluate(w, actor, source)).Concat(MortalTrainingActions.Evaluate(w, actor, source))).Concat(SectDuties.ConstructionDeliveries(w,actor,source)).Concat(PaidLifeServices.Evaluate(w, actor, source, localActors)).OrderByDescending(c => c.Score).ThenBy(c => c.Intent.Kind).Select(c => c with { Intent = c.Intent with {
                 Source = source, Id = source == DecisionSource.Player ? $"player-auto:{actor.Id}:{w.Clock.Tick}" : c.Intent.Id } }).ToArray();
             if(w.Time?.MarketOrders is not null)candidates=candidates.Select(c=>MarketOrderDecisions.Map(w,actor,c)).OfType<ScoredAction>().ToArray();
             if (w.DemoMapEnabled)
