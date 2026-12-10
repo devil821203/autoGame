@@ -1205,8 +1205,12 @@ public partial class Main : Control
             string aspiration = snapshot.Aspirations.SingleOrDefault(a => a.Id == actor.Aspiration)?.Name ?? actor.Aspiration.ToString();
             string condition = actor.Stamina?.Unconscious == true ? "昏厥" : actor.Stamina?.Resting == true ? "休息中" :
                 snapshot.StaminaRules is { } rules && StaminaCalculator.Fatigued(actor,rules) ? "疲勞" : "";
+            string funds = snapshot.Currencies is { } currencies
+                ? string.Join("｜", currencies.Where(c=>c.Enabled && c.ResourceId is not null).OrderBy(c=>c.Kind)
+                    .Select(c=>$"{c.Name} {Inventory.Balance(snapshot,actor.Id,c.ResourceId!)}"))
+                : $"錢財 {Inventory.Balance(snapshot,actor.Id,"spirit-stone")}";
             actorDetails.Text = $"{actor.Name}｜志向 {aspiration}｜生命 {actor.Health}｜體力 {actor.Stamina?.Current.ToString() ?? "未啟用"} {condition}｜修為 {actor.Cultivation}\n" +
-                $"錢財 {Inventory.Balance(snapshot,actor.Id,"spirit-stone")}｜藥材 {Inventory.Balance(snapshot,actor.Id,"herb")}｜聲望 {actor.Reputation}";
+                $"{funds}｜藥材 {Inventory.Balance(snapshot,actor.Id,"herb")}｜聲望 {actor.Reputation}";
             if (actor.DemoRole is { } role) actorDetails.Text += $"\n目前目標：{role.ActiveGoal}";
             if (snapshot.Time?.EventDecisions?.Traces.TryGetValue(actor.Id,out var ownDecision)==true &&
                 ownDecision.SelectedAction is not null)

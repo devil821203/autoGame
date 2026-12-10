@@ -42,11 +42,16 @@ public partial class Main
             var world=engine.Snapshot();
             var traces=world.Time!.EventDecisions!.Traces;
             string other=world.Characters.First(a=>a.Id!=world.ControlledCharacterId).Id;
+            var crystal=world.Currencies!.Single(c=>c.Kind==CurrencyKind.SpiritStone);
+            world.Ledger.Add(new(world.NextSequence++,0,"preview:own-funds","$genesis",world.ControlledCharacterId,crystal.ResourceId!,7,"Genesis"));
+            world.Ledger.Add(new(world.NextSequence++,0,"preview:other-funds","$genesis",other,crystal.ResourceId!,17,"Genesis"));
             traces[other]=new(other,0,[],true,"other-action",[],"他人未送達的原因");
             traces[world.ControlledCharacterId]=new(world.ControlledCharacterId,0,[],true,"own-action",[],"依本人已知藥價採買");
             engine=new SimulationEngine(world);
             Render();
-            if (!actorDetails.Text.Contains(role.ActiveGoal) || !actorDetails.Text.Contains("依本人已知藥價採買") ||
+            if (!actorDetails.Text.Contains($"{crystal.Name} {Inventory.Balance(world,world.ControlledCharacterId,crystal.ResourceId!)}｜") ||
+                !actorDetails.Text.Contains($"錢財 {Inventory.Balance(world,world.ControlledCharacterId,"spirit-stone")}｜") ||
+                !actorDetails.Text.Contains(role.ActiveGoal) || !actorDetails.Text.Contains("依本人已知藥價採買") ||
                 actorDetails.Text.Contains("他人未送達的原因"))
                 throw new InvalidOperationException("Player goal or personal decision attribution failed");
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
