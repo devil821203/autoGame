@@ -52,7 +52,11 @@ internal static class MarketOrderDecisions
         };
         var materials=life.Recipes.Where(recipe=>recipe.Skill==skill).SelectMany(recipe=>recipe.Inputs)
             .GroupBy(pair=>pair.Key,StringComparer.Ordinal).ToDictionary(group=>group.Key,group=>group.Max(pair=>pair.Value));
-        if (actor.TestProfession==TestProfession.Physician) materials["herb"]=life.Options.SevereHerbs;
+        if (actor.TestProfession==TestProfession.Physician)
+        {
+            materials["herb"]=Math.Max(w.LifeSkillRules!.TreatmentHerbs,life.Options.SevereHerbs);
+            materials["ointment"]=life.Options.SevereOintment;
+        }
         long cash=Inventory.Balance(w,actor.Id,"spirit-stone");
         foreach (var (item,needed) in materials.OrderBy(pair=>pair.Key,StringComparer.Ordinal))
         {
@@ -68,7 +72,8 @@ internal static class MarketOrderDecisions
                      o.Phase==MarketOrderPhase.Open && o.ExpiresAt>MarketOrders.Now(w) && o.OwnerId!=actor.Id)
                      .OrderByDescending(o=>o.LimitPrice).ThenBy(o=>o.Sequence))
         {
-            if (!life.Recipes.Any(recipe=>recipe.Inputs.ContainsKey(bid.ResourceId))) continue;
+            if (!life.Recipes.Any(recipe=>recipe.Inputs.ContainsKey(bid.ResourceId) ||
+                recipe.Skill==skill && recipe.Output==bid.ResourceId)) continue;
             long surplus=Inventory.Balance(w,actor.Id,bid.ResourceId)-materials.GetValueOrDefault(bid.ResourceId);
             if (surplus<=0) continue;
             var order=Offer(ActionKind.PlaceMarketSell,bid.ResourceId,Math.Min(surplus,bid.Remaining),bid.LimitPrice,"出售自用以外材料以滿足當地買單");

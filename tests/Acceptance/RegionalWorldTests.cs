@@ -15,6 +15,27 @@ internal static class RegionalWorldTests
         var i=Travel("regional-trip",target);Check(ActionValidator.Validate(w,i) is null,"Travel rejected: "+ActionValidator.Validate(w,i));var e=new SimulationEngine(w);e.Submit(i);e.AdvanceTo(0);return e;
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("D07 local physician purchases a finished ointment from the pharmacist for severe care",()=>{
+            var role=GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r=>r.Id=="wanderer");
+            var world=PlayableDemoScenario.Create("重傷用藥",73420,role);
+            var region=world.HexMap!.Regional!.Regions[1];
+            var doctor=world.Characters.Single(a=>a.RegionId==region.Id && a.TestProfession==TestProfession.Physician);
+            var pharmacist=world.Characters.Single(a=>a.RegionId==region.Id && a.TestProfession==TestProfession.Pharmacist);
+            long price=world.Time!.MarketOrders!.Settings.BasePrices["ointment"];
+            world.Ledger.Add(new(world.NextSequence++,0,"care:fund",region.MarketOwner,doctor.Id,"spirit-stone",price,"FixtureTransfer"));
+            world.Ledger.Add(new(world.NextSequence++,0,"care:product","$genesis",pharmacist.Id,"ointment",1,"Genesis"));
+            var engine=new SimulationEngine(world);
+            for(int hour=1;hour<=24;hour++)
+            {
+                engine.AdvanceTo(hour*3600L,autonomous:true);
+                var snapshot=engine.Snapshot();
+                var market=snapshot.Time!.MarketOrders!;
+                if(market.Fills.Any(f=>f.VenueId==region.MarketOwner && f.ResourceId=="ointment" &&
+                    market.Orders[f.BuyOrderId].OwnerId==doctor.Id && market.Orders[f.SellOrderId].OwnerId==pharmacist.Id &&
+                    f.UnitPrice==price && f.Quantity==1)) return;
+            }
+            throw new Exception("No local doctor and pharmacist settled the finished ointment order");
+        }),
         ("D07 local herb supplier travels, gathers from finite regional stock and resells after running out",()=>{
             var role=GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r=>r.Id=="wanderer");
             var w=PlayableDemoScenario.Create("補貨往返",73420,role);
