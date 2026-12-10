@@ -21,6 +21,12 @@ public partial class SiteScenePanel : VBoxContainer
     private SiteCourtyard? courtyard;
     private HFlowContainer services = null!;
     private HFlowContainer constructionRow = null!;
+    private HFlowContainer placementRow = null!;
+    private readonly OptionButton definitionChoice=new(), worksiteChoice=new(), cellChoice=new(), facingChoice=new();
+    private readonly SpinBox roomWidth=new(), roomDepth=new();
+    private string[] definitionIds=[];
+    private HexCoord[] worksiteCells=[];
+    private LocalCell[] localCells=[];
     private OptionButton blueprintChoices = null!;
     private Label constructionStatus = null!;
     private Button startConstruction = null!;
@@ -37,6 +43,27 @@ public partial class SiteScenePanel : VBoxContainer
         summary = new Label { Text = "請由世界地塊選單選擇場景，抵達入口後進入。", AutowrapMode = TextServer.AutowrapMode.WordSmart }; AddChild(summary);
         selection = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart }; AddChild(selection);
         services = new HFlowContainer(); AddChild(services);
+        placementRow=new HFlowContainer { Visible=false };
+        AddChild(placementRow);
+        cellChoice.Name="RoomAnchor";
+        facingChoice.Name="RoomFacing";
+        roomWidth.Name="RoomWidth";
+        roomDepth.Name="RoomDepth";
+        foreach(var (label,choice) in new[]{("建築",definitionChoice),("領地工址",worksiteChoice),("室內格",cellChoice),("入口朝向",facingChoice)})
+        {
+            placementRow.AddChild(new Label {Text=label});
+            placementRow.AddChild(choice);
+        }
+        foreach(string direction in new[]{"北","東","南","西"}) facingChoice.AddItem(direction);
+        foreach(var (label,size) in new[]{("房間寬",roomWidth),("房間深",roomDepth)})
+        {
+            placementRow.AddChild(new Label {Text=label});
+            placementRow.AddChild(size);
+            size.MinValue=1;
+            size.Step=1;
+            size.Value=1;
+        }
+        Add(placementRow,"預覽藍圖",()=>PreviewPlacement());
         constructionRow = new HFlowContainer { Visible = false }; AddChild(constructionRow);
         blueprintChoices = new OptionButton(); constructionRow.AddChild(blueprintChoices);
         blueprintChoices.ItemSelected += _ => RefreshConstruction(ReadWorld());
@@ -58,13 +85,80 @@ public partial class SiteScenePanel : VBoxContainer
         var world = ReadWorld(); var site = world.HexMap?.Sites.SingleOrDefault(s => s.Id == id);
         if (site is null || !SceneSites.CanEnter(world, site)) return false;
         ActiveSiteId = id;
-        if (world.HexMap?.LocalSites?.SingleOrDefault(layout => layout.SiteId == id) is { } saved &&
-            (constructionSiteId != id || construction is null))
-            BindConstruction(id, new LocalConstruction(world, saved), saved.Blueprints);
+        var saved=world.HexMap?.LocalSites?.SingleOrDefault(layout=>layout.SiteId==id);
+        if(saved is not null)
+        {
+            if(world.HexMap?.Regional?.Frontier is not null)
+            {
+                var offers=world.HexMap.ConstructionOffers?.Where(o=>o.SiteId==id).Select(o=>o.Offer.Blueprint) ?? [];
+                BindConstruction(id,new LocalConstruction(world,saved),saved.Blueprints.Concat(offers).DistinctBy(b=>b.Id).ToArray());
+                SetPlacementOptions(world,site,saved);
+            }
+            else if(constructionSiteId!=id || construction is null)
+                BindConstruction(id,new LocalConstruction(world,saved),saved.Blueprints);
+        }
         Refresh(world);
         return true;
     }
 
+    private void SetPlacementOptions(WorldState world,SceneSite site,LocalConstructionSnapshot layout)
+    {
+        var map=world.HexMap!;
+        var org=world.Organizations.Single(o=>o.Id==site.OrganizationId);
+        var definitions=map.BuildingDefinitions.Where(d=>d.Kind==org.Kind).OrderBy(d=>d.Id,StringComparer.Ordinal).ToArray();
+        definitionIds=definitions.Select(d=>d.Id).ToArray();
+        definitionChoice.Clear();
+        foreach(var definition in definitions) definitionChoice.AddItem(definition.Name);
+        worksiteCells=map.Tiles.Where(t=>t.LocalOrganizationId==org.Id && HexNavigation.Passable(t) &&
+            !map.Buildings.Any(b=>b.Coord==t.Coord && b.Status!=BuildingStatus.Cancelled))
+            .OrderBy(t=>site.Anchor.DistanceTo(t.Coord)).ThenBy(t=>t.Coord.Q).ThenBy(t=>t.Coord.R).Select(t=>t.Coord).ToArray();
+        worksiteChoice.Clear();
+        foreach(var cell in worksiteCells) worksiteChoice.AddItem(cell.ToString());
+        localCells=layout.Walkable.Where(cell=>cell!=layout.Entrance)
+            .OrderByDescending(cell=>layout.Walkable.Contains(cell with {Y=cell.Y-1})).ToArray();
+        int span=Math.Max(layout.Walkable.Max(c=>c.X)-layout.Walkable.Min(c=>c.X),
+            layout.Walkable.Max(c=>c.Y)-layout.Walkable.Min(c=>c.Y))+1;
+        roomWidth.MaxValue=roomDepth.MaxValue=span;
+        cellChoice.Clear();
+        foreach(var cell in localCells) cellChoice.AddItem($"({cell.X}, {cell.Y})");
+    }
+
+    public bool PreviewPlacement()
+    {
+        if(!placementRow.Visible || ActiveSiteId is not { } siteId || definitionChoice.Selected<0 ||
+            worksiteChoice.Selected<0 || cellChoice.Selected<0) return false;
+        var w=ReadWorld();
+        if(w.HexMap?.LocalSites?.SingleOrDefault(s=>s.SiteId==siteId) is not { } layout) return false;
+        var cell=localCells[cellChoice.Selected];
+        var entry=facingChoice.Selected switch
+        {
+            0=>cell with {Y=cell.Y-1},1=>cell with {X=cell.X+1},2=>cell with {Y=cell.Y+1},_=>cell with {X=cell.X-1}
+        };
+        var definition=definitionIds[definitionChoice.Selected];
+        var worksite=worksiteCells[worksiteChoice.Selected];
+        int inwardX=cell.X-entry.X, inwardY=cell.Y-entry.Y;
+        var footprint=new List<LocalCell>();
+        for(int depth=0;depth<(int)roomDepth.Value;depth++)
+            for(int width=0;width<(int)roomWidth.Value;width++)
+                footprint.Add(new(cell.X+depth*inwardX+width*inwardY,cell.Y+depth*inwardY-width*inwardX));
+        var proposal=new LocalBlueprint($"blueprint:{siteId}:{w.NextSequence}:{definition}:{worksite.Q}:{worksite.R}:{cell.X}:{cell.Y}:{facingChoice.Selected}:{(int)roomWidth.Value}:{(int)roomDepth.Value}",
+            definition,worksite,entry,footprint);
+        var planner=new LocalConstruction(w,layout);
+        var offers=w.HexMap.ConstructionOffers?.Where(o=>o.SiteId==siteId).Select(o=>o.Offer.Blueprint) ?? [];
+        var existing=layout.Blueprints.Concat(offers).DistinctBy(b=>b.Id).ToArray();
+        if(planner.Preview(w,proposal) is { } error)
+        {
+            BindConstruction(siteId,planner,existing);
+            blueprintChoices.Select(-1);
+            RefreshConstruction(w);
+            constructionStatus.Text=error;
+            return false;
+        }
+        BindConstruction(siteId,planner,existing.Where(b=>b.Id!=proposal.Id).Append(proposal).ToArray());
+        blueprintChoices.Select(blueprints.Count-1);
+        RefreshConstruction(w);
+        return true;
+    }
     public void BindConstruction(string siteId, LocalConstruction planner, IReadOnlyList<LocalBlueprint> choices)
     {
         constructionSiteId = siteId;
@@ -131,7 +225,15 @@ public partial class SiteScenePanel : VBoxContainer
     private void RefreshConstruction(WorldState world)
     {
         constructionRow.Visible = construction is not null && ActiveSiteId == constructionSiteId;
-        if (!constructionRow.Visible || construction is null || SelectedBlueprint is not { } blueprint) return;
+        placementRow.Visible=constructionRow.Visible && world.HexMap?.Regional?.Frontier is not null &&
+            world.HexMap.Sites.Any(site=>site.Id==ActiveSiteId && world.Organizations.Any(o=>o.Id==site.OrganizationId && o.LeaderId==world.ControlledCharacterId));
+        if (!constructionRow.Visible || construction is null) return;
+        if(SelectedBlueprint is not { } blueprint)
+        {
+            startConstruction.Disabled=publishConstruction.Disabled=cancelConstruction.Disabled=true;
+            constructionStatus.Text=placementRow.Visible ? "選擇工址、室內格與入口後預覽。" : "目前沒有施工藍圖。";
+            return;
+        }
         var status = construction.Status(world, blueprint.Id);
         if (status is BuildingStatus.Constructing or BuildingStatus.Complete or BuildingStatus.Suspended)
             construction.Register(world, blueprint);
@@ -168,7 +270,7 @@ public partial class SiteScenePanel : VBoxContainer
             courtyard = GD.Load<PackedScene>($"res://Scenes/Areas/{site.Kind}Site.tscn").Instantiate<SiteCourtyard>();
             holder.AddChild(courtyard); courtyard.Bind(site); courtyard.Selected += id => selection.Text = id == "main"
                 ? $"{site.MainBuilding} Lv.{site.MainLevel}｜此主建築只控制本場景建築格；升級操作尚未開放。"
-                : $"{site.Name}／建築格 {id}：尚未接入內部施工，不扣款、不新增產出。";
+                : $"{site.Name}／建築格 {id}"+(placementRow.Visible ? "｜在施工選單選擇工址、房間尺寸與入口。" : "");
             courtyard.ExitRequested += () => BackToMap?.Invoke();
             foreach (var child in services.GetChildren()) { services.RemoveChild(child); child.QueueFree(); }
             if (site.OrganizationId == "sect")
