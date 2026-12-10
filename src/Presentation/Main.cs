@@ -50,6 +50,18 @@ public partial class Main : Control
 
     public override void _Ready()
     {
+        if (OS.GetCmdlineUserArgs().Contains("--patrol-crowd-smoke"))
+        {
+            SetProcess(false);
+            Callable.From(() =>
+            {
+                var result = GetTree().ChangeSceneToFile("res://ArtDemo/QingyunArtDemo.tscn");
+                if (result == Error.Ok) return;
+                GD.PrintErr($"無法開啟山門巡走驗收場景：{result}");
+                GetTree().Quit(1);
+            }).CallDeferred();
+            return;
+        }
         pump = new(engine, TimeSpan.FromMilliseconds(250), autonomous: true);
         var scroll = new ScrollContainer(); AddChild(scroll); scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var panel = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
