@@ -67,6 +67,7 @@ public partial class Main : Control
         var panel = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         scroll.AddChild(panel);
         panel.AddChild(new Label { Text = "自主修仙世界｜模擬與開發者觀察" });
+        panel.AddChild(new DisplaySettingsButton { SizeFlagsHorizontal = SizeFlags.ShrinkBegin });
         characterJournal = new CharacterJournalWindow { Visible = false }; AddChild(characterJournal);
         characterAttributes = new CharacterAttributesWindow { Visible = false }; AddChild(characterAttributes);
         settlementWindow=new SettlementManagementWindow(){ReadWorld=()=>engine.Snapshot(),Visible=false};AddChild(settlementWindow);
