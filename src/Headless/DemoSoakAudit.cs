@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Cultivation.Domain;
+using Cultivation.Persistence;
 
 namespace Cultivation.Headless;
 
@@ -6,6 +8,27 @@ public static class DemoSoakAudit
 {
     private sealed record ClosingPrice(string Venue, string Resource, int FirstTradeDay, int LastTradeDay,
         long FirstPrice, long LatestPrice, long MinimumClosingPrice, long MaximumClosingPrice, int TradingDays);
+
+    public static void MarketSnapshot(string path)
+    {
+        var world = WorldStores.ForPath(path).Load(path);
+        var book = world.Time?.MarketOrders ?? throw new InvalidDataException("Missing order book");
+        Inventory.BeginFrame(world);
+        var orders = book.Orders.Values.GroupBy(order => (order.VenueId, order.ResourceId, order.Side, order.Phase))
+            .OrderBy(group => group.Key.VenueId, StringComparer.Ordinal)
+            .ThenBy(group => group.Key.ResourceId, StringComparer.Ordinal)
+            .ThenBy(group => group.Key.Side).ThenBy(group => group.Key.Phase)
+            .Select(group => new { group.Key.VenueId, group.Key.ResourceId, Side = group.Key.Side.ToString(),
+                Phase = group.Key.Phase.ToString(), Orders = group.Count(), Quantity = group.Sum(o => o.Quantity),
+                LastCreatedSeconds = group.Max(o => o.CreatedAt) });
+        var providers = world.Characters.Where(c => c.TestProfession is TestProfession.Physician or TestProfession.Pharmacist)
+            .OrderBy(c => c.Id, StringComparer.Ordinal)
+            .Select(c => new { c.Id, c.RegionId, c.DemoLocationId, Profession = c.TestProfession.ToString(),
+                c.Health, c.SeverelyInjured, Money = Inventory.Balance(world,c.Id,"spirit-stone"),
+                Herbs = Inventory.Balance(world,c.Id,"herb"), Ointment = Inventory.Balance(world,c.Id,"ointment") });
+        Console.WriteLine(JsonSerializer.Serialize(new { Orders = orders, Providers = providers,
+            FillCount = book.Fills.Count, FilledUnits = book.Fills.Sum(f => f.Quantity) }));
+    }
 
     public static void Run(string output, ulong seed, int days)
     {

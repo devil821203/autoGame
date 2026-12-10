@@ -28,6 +28,11 @@ try
         DemoSnapshotBenchmark.Run(snapshotPath,validateOnly:args[0]=="--demo-validation-benchmark");
         return 0;
     }
+    if (args is ["--demo-market-audit", var marketSnapshot])
+    {
+        DemoSoakAudit.MarketSnapshot(marketSnapshot);
+        return 0;
+    }
     if (args.Length == 4 && args[0] == "--demo-soak-audit")
     {
         DemoSoakAudit.Run(args[1], ulong.Parse(args[2]), int.Parse(args[3]));
