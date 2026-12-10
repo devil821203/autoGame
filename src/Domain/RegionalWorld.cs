@@ -68,8 +68,14 @@ public static class RegionGeometry
     public static WorldRegion? At(HexMapState map,HexCoord coord)
     {
         if (map.Regional is not { } topology) return null;
-        var region = topology.Regions.SingleOrDefault(r => coord.Q >= r.Origin.Q && coord.Q < r.Origin.Q+r.Width &&
-            coord.R >= r.Origin.R && coord.R < r.Origin.R+r.Height);
+        WorldRegion? region = null;
+        foreach (var candidate in topology.Regions)
+        {
+            if (coord.Q < candidate.Origin.Q || coord.Q >= (long)candidate.Origin.Q + candidate.Width ||
+                coord.R < candidate.Origin.R || coord.R >= (long)candidate.Origin.R + candidate.Height) continue;
+            if (region is not null) throw new InvalidOperationException("Overlapping regions at " + coord);
+            region = candidate;
+        }
         if (region is not null || topology.Frontier is not { } frontier) return region;
         var address = HexChunkAddress.FromCell(coord, frontier.Rules.ChunkSize, frontier.Rules.ChunkSize);
         return frontier.Published.TryGetValue(new HexCoord(address.ChunkQ,address.ChunkR).ToString(),out var id)

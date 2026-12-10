@@ -1,0 +1,14 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+D11_UPDATE frame=0 world_seconds=2400 frame_ms=482.94 advance_ms=476.46 clone_ms=24.02 validation_ms=32.56 decision_event_ms=336.99 decisions=60 pending=16 allocated_bytes=44497632
+D11_UPDATE frame=30 world_seconds=4800 frame_ms=101.27 advance_ms=94.15 clone_ms=10.81 validation_ms=26.70 decision_event_ms=44.89 decisions=48 pending=42 allocated_bytes=17157848
+D11_UPDATE frame=60 world_seconds=7200 frame_ms=100.33 advance_ms=78.90 clone_ms=3.72 validation_ms=16.45 decision_event_ms=52.08 decisions=48 pending=50 allocated_bytes=18264032
+D11_UPDATE frame=90 world_seconds=9600 frame_ms=83.65 advance_ms=76.41 clone_ms=4.36 validation_ms=14.47 decision_event_ms=51.43 decisions=48 pending=50 allocated_bytes=17776432
+D11_UPDATE frame=120 world_seconds=12000 frame_ms=75.67 advance_ms=67.82 clone_ms=3.36 validation_ms=14.21 decision_event_ms=44.17 decisions=48 pending=51 allocated_bytes=17080016
+D11_UPDATE frame=150 world_seconds=14400 frame_ms=77.22 advance_ms=69.73 clone_ms=3.32 validation_ms=21.01 decision_event_ms=39.21 decisions=48 pending=51 allocated_bytes=17838736
+D11_UPDATE frame=180 world_seconds=16800 frame_ms=92.10 advance_ms=84.22 clone_ms=3.42 validation_ms=19.22 decision_event_ms=54.12 decisions=48 pending=51 allocated_bytes=18773768
+D11_UPDATE frame=210 world_seconds=19200 frame_ms=80.38 advance_ms=72.66 clone_ms=3.70 validation_ms=15.34 decision_event_ms=46.96 decisions=48 pending=51 allocated_bytes=17519648
+D11_MAP cells=4352 frontier_chunks=1 simulation_multiplier=4
+D11_FRAME_COST renders=21 render_sum_ms=166.09 render_snapshot_sum_ms=132.73 simulation_clone_sum_ms=56.71 validation_sum_ms=159.95
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=48.45 p99_frame_ms=100.33 max_frame_ms=482.94 simulation_mean_ms=127.67 simulation_max_ms=477.39 world_seconds=19200 peak_working_bytes=491929600

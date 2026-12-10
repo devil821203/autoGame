@@ -1,0 +1,14 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+D11_UPDATE frame=0 world_seconds=600 frame_ms=192.72 advance_ms=186.08 clone_ms=5.00 validation_ms=31.74 decision_event_ms=110.99 decisions=24 pending=7 allocated_bytes=19539128
+D11_UPDATE frame=30 world_seconds=1200 frame_ms=52.25 advance_ms=45.03 clone_ms=2.94 validation_ms=20.50 decision_event_ms=16.82 decisions=12 pending=8 allocated_bytes=9931072
+D11_UPDATE frame=60 world_seconds=1800 frame_ms=76.88 advance_ms=38.80 clone_ms=2.84 validation_ms=15.60 decision_event_ms=14.60 decisions=12 pending=12 allocated_bytes=8812880
+D11_UPDATE frame=90 world_seconds=2400 frame_ms=27.93 advance_ms=20.67 clone_ms=2.80 validation_ms=9.32 decision_event_ms=4.32 decisions=12 pending=16 allocated_bytes=6605608
+D11_UPDATE frame=120 world_seconds=3000 frame_ms=40.69 advance_ms=22.66 clone_ms=7.12 validation_ms=7.87 decision_event_ms=6.27 decisions=12 pending=20 allocated_bytes=6819096
+D11_UPDATE frame=150 world_seconds=3600 frame_ms=34.18 advance_ms=27.06 clone_ms=2.89 validation_ms=11.83 decision_event_ms=11.37 decisions=12 pending=28 allocated_bytes=6523960
+D11_UPDATE frame=180 world_seconds=4200 frame_ms=26.51 advance_ms=19.55 clone_ms=2.34 validation_ms=12.38 decision_event_ms=3.94 decisions=12 pending=36 allocated_bytes=5572560
+D11_UPDATE frame=210 world_seconds=4800 frame_ms=22.36 advance_ms=15.21 clone_ms=2.44 validation_ms=7.82 decision_event_ms=3.86 decisions=12 pending=42 allocated_bytes=6506752
+D11_MAP cells=4096 frontier_chunks=0 simulation_multiplier=1
+D11_FRAME_COST renders=20 render_sum_ms=131.45 render_snapshot_sum_ms=89.20 simulation_clone_sum_ms=28.37 validation_sum_ms=117.06
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=55.77 p99_frame_ms=52.25 max_frame_ms=192.72 simulation_mean_ms=46.99 simulation_max_ms=186.85 world_seconds=4800 peak_working_bytes=469577728

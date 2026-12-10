@@ -134,9 +134,11 @@ public static class HexNavigation
             }
             foreach (var next in at.Neighbors())
             {
-                if (avoid?.Contains(next) == true || !tiles.TryGetValue(next, out var tile) || !Passable(tile)||!RegionGeometry.Allows(map,at,next)) continue;
-                long cost = checked(costs[at] + StepCost(map, at, tile));
-                if (costs.TryGetValue(next, out long old) && old <= cost) continue;
+                if (avoid?.Contains(next) == true || !tiles.TryGetValue(next, out var tile) || !Passable(tile)) continue;
+                bool visited = costs.TryGetValue(next, out long old);
+                if (visited && old <= priority.Cost || !RegionGeometry.Allows(map, at, next)) continue;
+                long cost = checked(priority.Cost + StepCost(map, at, tile));
+                if (visited && old <= cost) continue;
                 costs[next] = cost; previous[next] = at; frontier.Enqueue(next, (cost, next.Q, next.R));
             }
         }
