@@ -7,8 +7,10 @@ public partial class CourtyardPlacementGrid : Control
 {
     private const int Pitch=20;
     private LocalConstructionSnapshot? layout;
-    private readonly HashSet<LocalCell> occupied=[];
+    private Dictionary<LocalCell,BuildingStatus?> occupancy=[];
+    private Dictionary<LocalCell,BuildingStatus?> nextOccupancy=[];
     private readonly HashSet<LocalCell> reserved=[];
+    private int workPhase;
     private LocalBlueprint? preview;
     private LocalCell origin;
     private LocalCell? start;
@@ -18,7 +20,7 @@ public partial class CourtyardPlacementGrid : Control
     public void Bind(LocalConstructionSnapshot value)
     {
         layout=value;
-        occupied.Clear();
+        occupancy.Clear();
         reserved.Clear();
         preview=null;
         start=null;
@@ -28,16 +30,26 @@ public partial class CourtyardPlacementGrid : Control
         QueueRedraw();
     }
 
-    public void UpdateOccupancy(IEnumerable<LocalCell> buildings,IEnumerable<LocalCell> offers)
+    public void UpdateOccupancy(IEnumerable<(LocalCell Cell, BuildingStatus? Status)> buildings,
+        IEnumerable<LocalCell> offers, long tick)
     {
-        if(occupied.SetEquals(buildings) && reserved.SetEquals(offers)) return;
-        occupied.Clear();
-        occupied.UnionWith(buildings);
+        nextOccupancy.Clear();
+        bool building = false;
+        foreach (var (cell,status) in buildings)
+        {
+            if (status == BuildingStatus.Cancelled) continue;
+            nextOccupancy[cell] = status;
+            building |= status == BuildingStatus.Constructing;
+        }
+        int phase = building ? (int)(tick % 4) : 0;
+        if (phase == workPhase && occupancy.Count == nextOccupancy.Count && reserved.SetEquals(offers) &&
+            nextOccupancy.All(entry => occupancy.TryGetValue(entry.Key,out var prior) && prior == entry.Value)) return;
+        (occupancy,nextOccupancy) = (nextOccupancy,occupancy);
         reserved.Clear();
         reserved.UnionWith(offers);
+        workPhase = phase;
         QueueRedraw();
     }
-
     public void ShowPreview(LocalBlueprint? blueprint)
     {
         if(ReferenceEquals(preview,blueprint)) return;
@@ -70,13 +82,25 @@ public partial class CourtyardPlacementGrid : Control
         if(layout is null) return;
         foreach(var cell in layout.Walkable)
         {
-            var color=cell==layout.Entrance ? Colors.Gold : occupied.Contains(cell) ? Colors.SlateGray : Colors.DarkSeaGreen;
+            bool occupied = occupancy.TryGetValue(cell,out var status);
+            var color=cell==layout.Entrance ? Colors.Gold : occupied ? Colors.SlateGray : Colors.DarkSeaGreen;
             if(reserved.Contains(cell)) color=Colors.MediumPurple;
             if(preview?.Footprint.Contains(cell)==true) color=Colors.SkyBlue;
             if(preview?.Entry==cell) color=Colors.Coral;
             if(start is { } first && cell.X>=Math.Min(first.X,end.X) && cell.X<=Math.Max(first.X,end.X) &&
                 cell.Y>=Math.Min(first.Y,end.Y) && cell.Y<=Math.Max(first.Y,end.Y)) color=Colors.SkyBlue;
-            DrawRect(new Rect2((cell.X-origin.X)*Pitch,(cell.Y-origin.Y)*Pitch,Pitch-1,Pitch-1),color);
+            var corner = new Vector2((cell.X-origin.X)*Pitch,(cell.Y-origin.Y)*Pitch);
+            DrawRect(new Rect2(corner, new Vector2(Pitch-1,Pitch-1)),color);
+            if (status is BuildingStatus.Constructing or BuildingStatus.Suspended)
+            {
+                var timber = new Color("deb882");
+                DrawLine(corner+new Vector2(3,16),corner+new Vector2(3,4),timber,2);
+                DrawLine(corner+new Vector2(15,16),corner+new Vector2(15,4),timber,2);
+                DrawLine(corner+new Vector2(3,14),corner+new Vector2(15,6),timber,2);
+                DrawLine(corner+new Vector2(2,5),corner+new Vector2(16,5),timber,2);
+                if (status == BuildingStatus.Constructing)
+                    DrawCircle(corner+new Vector2(4+3*workPhase,4),2,Colors.Gold);
+            }
         }
     }
 }

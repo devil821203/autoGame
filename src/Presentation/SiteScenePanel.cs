@@ -81,7 +81,7 @@ public partial class SiteScenePanel : VBoxContainer
         publishBatch.Pressed+=PublishBatch;
         Add(placementRow,"清空批次",ClearBatch);
         placementGrid.Name="PlacementGrid";
-        placementGrid.TooltipText="拖曳兩個角落預覽房間。金色為庭院入口，灰色為建物，紫色為待施工工單，藍色為選取範圍，橘色為房間入口。";
+        placementGrid.TooltipText="拖曳兩個角落預覽房間。金色為庭院入口，灰色為建物，施工架上的金點表示施工中，停工時保留施工架。紫色為待施工工單，藍色為選取範圍，橘色為房間入口。";
         placementRow.AddChild(placementGrid);
         placementGrid.Dragged+=PreviewRectangle;
         constructionRow = new HFlowContainer { Visible = false }; AddChild(constructionRow);
@@ -328,8 +328,8 @@ public partial class SiteScenePanel : VBoxContainer
             world.HexMap.Sites.Any(site=>site.Id==ActiveSiteId && world.Organizations.Any(o=>o.Id==site.OrganizationId && o.LeaderId==world.ControlledCharacterId));
         placementGrid.ShowPreview(placementRow.Visible ? SelectedBlueprint : null);
         if(placementRow.Visible && world.HexMap!.LocalSites?.SingleOrDefault(s=>s.SiteId==ActiveSiteId) is { } layout)
-            placementGrid.UpdateOccupancy(layout.Blueprints.Where(b=>construction!.Status(world,b.Id)!=BuildingStatus.Cancelled).SelectMany(b=>b.Footprint),
-                world.HexMap.ConstructionOffers?.Where(o=>o.SiteId==ActiveSiteId).SelectMany(o=>o.Offer.Blueprint.Footprint) ?? []);
+            placementGrid.UpdateOccupancy(layout.Blueprints.Select(b=>(b.Footprint, Status:construction!.Status(world,b.Id))).SelectMany(b=>b.Footprint.Select(cell=>(cell,b.Status))),
+                world.HexMap.ConstructionOffers?.Where(o=>o.SiteId==ActiveSiteId).SelectMany(o=>o.Offer.Blueprint.Footprint) ?? [],world.Clock.Tick);
         if (!constructionRow.Visible || construction is null) return;
         if(SelectedBlueprint is not { } blueprint)
         {

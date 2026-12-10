@@ -19,10 +19,15 @@ public partial class Main
         return snapshot;
     }
 
-    private void OpenConstructionScenario(bool smoke)
+    private async void OpenConstructionScenario(bool smoke)
     {
         try
         {
+            if (smoke)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                playableDemoMenu?.Hide();
+            }
             var world = LifeEventScenario.Create();
             var map = world.HexMap!;
             var site = map.Sites.First(s => s.OrganizationId == "sect");
@@ -73,6 +78,32 @@ public partial class Main
                 after.HexMap!.ConstructionOffers?.Count != 0 ||
                 after.Ledger.Count(entry => entry.ActionId == blueprint.Id && entry.Reason == "BuildingConsumed") != definition.Materials.Count + 1)
                 throw new InvalidOperationException("The scene did not submit or show completed construction.");
+            if (DisplayServer.GetName() != "headless")
+            {
+                var previewViewport = new SubViewport { Size=new(40,20), RenderTargetUpdateMode=SubViewport.UpdateMode.Always };
+                AddChild(previewViewport);
+                var scaffold = new CourtyardPlacementGrid { Size=new(40,20) };
+                previewViewport.AddChild(scaffold);
+                var cell = new LocalCell(1,0);
+                scaffold.Bind(new("visual-check",new(0,0),[new(0,0),cell],[]));
+                async Task<byte[]> Pixels(BuildingStatus status,long tick)
+                {
+                    scaffold.UpdateOccupancy([(cell,status)],[],tick);
+                    await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                    using var image=previewViewport.GetTexture().GetImage();
+                    using var area=image.GetRegion(new Rect2I(20,0,19,19));
+                    return area.GetData();
+                }
+                var working=await Pixels(BuildingStatus.Constructing,0);
+                var advancing=await Pixels(BuildingStatus.Constructing,2);
+                var halted=await Pixels(BuildingStatus.Suspended,2);
+                var finished=await Pixels(BuildingStatus.Complete,2);
+                if (working.SequenceEqual(advancing) || halted.SequenceEqual(advancing) || halted.SequenceEqual(finished) ||
+                    !halted.SequenceEqual(await Pixels(BuildingStatus.Suspended,3)) || finished.SequenceEqual(await Pixels(BuildingStatus.Cancelled,2)))
+                    throw new InvalidOperationException("Construction scaffold status or animation mismatch");
+                GD.Print("D09_SCAFFOLD_PASS active, suspended, completed, cancelled");
+                previewViewport.QueueFree();
+            }
             GD.Print("W8_CONSTRUCTION_UI_SMOKE_PASS: preview, publish once, submit, materials and completion");
             GetTree().Quit();
         }

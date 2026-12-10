@@ -1,0 +1,7 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+D09_SCAFFOLD_PASS active, suspended, completed, cancelled
+W8_CONSTRUCTION_UI_SMOKE_PASS: preview, publish once, submit, materials and completion
+W8_CONSTRUCTION_UI_FAIL: System.InvalidOperationException: Viewport missed courtyard grid at (1251, 914).
+   at Cultivation.Presentation.Main.OpenConstructionScenario(Boolean smoke) in G:\git\autoGame\src\Presentation\Main.ConstructionScenario.cs:line 156
