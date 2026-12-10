@@ -497,3 +497,5 @@ W3 獨立藥圃再生測試在世界快照指定同區的栽培格，沿用 `wor
 
 `testing/w9-acceptance.json` 的 `RenderNpcCounts` 是 Headless 匯出視窗測試快照允許的人口數，單位 NPC，須是基準產生器支援的正整數。使用者指定 1,000、3,000、5,000。一般新局人口及 R7 原有量測設定沿用各自來源。
 
+
+Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的 TownHouseholds。每區每筆一戶，身分引用 playable-demo-roles.json 的 RoleId，Stock 以正整數列創世資產。候選藥師 15 錢、散修 6 藥草、鍛造師 2 鐵材、醫師 3 藥草。醫師玩家已擔任其開局市鎮的醫席。僅於新局建立，讀檔沿用原有居民及帳本。
