@@ -204,6 +204,8 @@ public sealed partial class SimulationEngine
         w.BoardRules = new(t.Rules.MaximumBattleRounds);
         w.BoardBattle = new() { Id = id, Fighters = members.Select((m, n) => new BoardFighter(m, BattleSide.Left, new(n, 0), 10, 1)).ToList() };
         w.BoardBattle.Fighters.Add(new(defender, BattleSide.Right, new(0, 0), 10, 1));
+        if (w.BoardBattle.Fighters.Any(f=>f.ActorId==w.ControlledCharacterId))
+            w.BoardBattle.PlayerAutoCombat=w.Characters.Single(c=>c.Id==w.ControlledCharacterId).DemoRole is not null;
         w.Plans.RemoveAll(p => members.Contains(p.ActorId) || p.ActorId == defender);
         ActionExecutor.Emit(w, id, "TimedBattleStarted", $"{initiator}->{defender}");
         if (!w.BoardBattle.Fighters.Any(f => f.ActorId == w.ControlledCharacterId))

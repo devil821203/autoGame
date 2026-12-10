@@ -207,6 +207,7 @@ public partial class Main : Control
         combatPanel = new CombatPanel { Name = "戰鬥", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(combatPanel);
         combatPanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "已排隊：" + intent.Kind + "；推進 Tick 後查看戰鬥結果。"; };
         boardBattlePanel = new BoardBattlePanel { Name = "雙陣地戰鬥", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(boardBattlePanel);
+        boardBattlePanel.AdvanceRound += () => StepTicks(1);
         boardBattlePanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "戰場指令已排隊，推進Tick結算本輪。"; };
         socialPanel = new SocialPanel { Name = "社交與招募", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(socialPanel);
         governancePanel = new GovernancePanel { Name = "組織治理", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(governancePanel);

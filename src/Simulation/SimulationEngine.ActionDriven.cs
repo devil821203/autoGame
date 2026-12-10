@@ -40,7 +40,9 @@ public sealed partial class SimulationEngine
                 if (!result.Accepted) { state = original; return result; }
                 for (int steps = 1; PlayerActivityBusy(state); steps++) {
                     if (state.Time.DiscreteEvents is not null && LastAdvance?.Reason is AdvanceStopReason.ImportantEvent or AdvanceStopReason.EventBudget or AdvanceStopReason.SameTimeBudget) break;
-                    if (state.BoardBattle is { Phase: BoardBattlePhase.Active } battle && battle.Fighters.Any(f => f.ActorId == state.ControlledCharacterId) && !battle.PlayerAutoCombat) break;
+                    if (state.BoardBattle is { Phase: BoardBattlePhase.Active } battle &&
+                        battle.Fighters.Any(f => f.ActorId == state.ControlledCharacterId) &&
+                        (!battle.PlayerAutoCombat || state.Characters.Single(c=>c.Id==state.ControlledCharacterId).DemoRole is not null)) break;
                     if (steps >= rules.MaximumAdvanceSteps) throw new InvalidOperationException("Activity exceeds time/action-driven.json MaximumAdvanceSteps");
                     bool playerBattleActive=state.BoardBattle is { Phase: BoardBattlePhase.Active } active && active.Fighters.Any(f=>f.ActorId==state.ControlledCharacterId);
                     if(preciseLife&&!playerBattleActive&&NextActivityDeadline(state,state.ControlledCharacterId) is {} due)AdvanceDiscrete(due,true,[]);

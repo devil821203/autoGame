@@ -8,6 +8,10 @@ public partial class BoardBattlePanel : VBoxContainer
 {
     public Func<WorldState> ReadWorld { get; set; } = null!;
     public event Action<ActionIntent>? Requested;
+    public event Action? AdvanceRound;
+    private Label guidance = null!;
+    private Button nextRound = null!;
+    private HFlowContainer manualOrders = null!;
     private readonly Dictionary<(BattleSide, int, int), Button> cells = [];
     private Label status = null!, selection = null!;
     private RichTextLabel log = null!;
@@ -22,7 +26,7 @@ public partial class BoardBattlePanel : VBoxContainer
     public string StatusText => status.Text;
     public override void _Ready()
     {
-        AddChild(new Label { Text = "選擇「普攻目標」並按「普攻」，或點棋盤敵人選目標；可先選移動。提交後推進Tick結算，未下令且未啟用自動戰鬥時等待。" });
+        guidance = new Label(); AddChild(guidance);
         autoCombat = new CheckButton { Text = "玩家自動戰鬥", TooltipText = "啟用後每輪自動移動與普攻，手動提交的當輪指令優先；仍需推進Tick。" };
         AddChild(autoCombat); autoCombat.Toggled += SetAutoCombat;
         status = new(); AddChild(status);
@@ -39,7 +43,9 @@ public partial class BoardBattlePanel : VBoxContainer
             }
         }
         selection = new(); AddChild(selection);
-        var controls = new HFlowContainer(); AddChild(controls);
+        var controls = manualOrders = new HFlowContainer(); AddChild(controls);
+        nextRound = new Button { Text = "觀看下一回合" }; AddChild(nextRound);
+        nextRound.Pressed += () => AdvanceRound?.Invoke();
         controls.AddChild(new Label { Text = "普攻目標：" });
         attackTargets = new OptionButton { CustomMinimumSize = new(180, 0) }; controls.AddChild(attackTargets);
         attackTargets.ItemSelected += index => { target = index > 0 && index <= enemyIds.Length ? enemyIds[index - 1] : null; Refresh(ReadWorld()); };
@@ -91,10 +97,31 @@ public partial class BoardBattlePanel : VBoxContainer
     public void Refresh(WorldState w)
     {
         if (status is null) return;
-        if (w.BoardBattle is not { } b) { status.Text = "請建立「階段7 雙陣地測試」"; autoCombat.Disabled = true; autoCombat.SetPressedNoSignal(false); submit.Disabled = true; attack.Disabled = true; attackTargets.Disabled = true; return; }
+        bool playable=w.Characters.Single(c=>c.Id==w.ControlledCharacterId).DemoRole is not null;
+        guidance.Text=playable ? "觀看雙方依站位、射程與生命狀態行動。" : "選擇普攻目標或點棋盤敵人，可先選移動。提交後推進 Tick 結算。";
+        manualOrders.Visible=!playable;
+        nextRound.Visible=playable;
+        nextRound.Disabled=w.BoardBattle is not {Phase:BoardBattlePhase.Active} active ||
+            !active.Fighters.Any(f=>f.ActorId==w.ControlledCharacterId);
+        foreach(var cell in cells.Values) cell.Disabled=playable;
+        if (w.BoardBattle is not { } b)
+        {
+            status.Text = playable ? "目前沒有戰鬥。" : "請建立「階段7 雙陣地測試」";
+            selection.Text=log.Text="";
+            if (displayedRound >= 0)
+            {
+                foreach (var (key,button) in cells) { button.Text=$"{key.Item2},{key.Item3}"; button.Modulate=Colors.White; }
+                enemyIds=[]; attackTargets.Clear(); move=null; target=null; displayedRound=-1;
+            }
+            autoCombat.Disabled = submit.Disabled = attack.Disabled = attackTargets.Disabled = true;
+            autoCombat.SetPressedNoSignal(false);
+            return;
+        }
         var pendingAuto = w.Pending.LastOrDefault(p => p.Intent.Kind == ActionKind.SetBoardAutoCombat && p.Intent.ActorId == w.ControlledCharacterId)?.Intent;
         autoCombat.SetPressedNoSignal(pendingAuto is null ? b.PlayerAutoCombat : pendingAuto.Quantity == 1);
         autoCombat.Text = pendingAuto is null ? "玩家自動戰鬥" : "玩家自動戰鬥（設定已排隊）";
+        autoCombat.TooltipText=playable ? "啟用後由角色選擇移動與普攻；關閉時角色原地等待。" :
+            "啟用後每輪自動移動與普攻，手動提交的當輪指令優先；仍需推進Tick。";
         autoCombat.Disabled = b.Phase != BoardBattlePhase.Active || w.Characters.Single(c => c.Id == w.ControlledCharacterId).Health == 0;
         if (displayedRound != b.Round) { displayedRound = b.Round; move = null; target = null; }
         var player = b.Fighters.SingleOrDefault(f => f.ActorId == w.ControlledCharacterId);
@@ -129,6 +156,13 @@ public partial class BoardBattlePanel : VBoxContainer
         attack.Text = move is null ? "普攻" : "移動後普攻";
         attack.TooltipText = target is null ? "先從選單選擇敵人，或點棋盤上的敵人。" : error ?? "提交玩家本輪的普通攻擊，推進Tick後結算；出手時重驗射程。";
         selection.Text = $"移動 {move?.ToString() ?? "原地"}｜目標 {target ?? "等待"}｜{error ?? "可提交，出手時重驗射程"}";
+        if (playable && player is not null)
+        {
+            var allies=b.Fighters.Where(f=>f.Side==player.Side && w.Characters.Single(c=>c.Id==f.ActorId).Health>0).ToArray();
+            var threatening=enemies.Where(f=>BoardBattleGeometry.CanTarget(f,player,allies))
+                .Select(f=>w.Characters.Single(c=>c.Id==f.ActorId).Name);
+            selection.Text="目前可攻擊你的敵人："+string.Join("、",threatening.DefaultIfEmpty("無"));
+        }
         log.Text = string.Join("\n", w.Events.Where(e => e.ActionId == b.Id).TakeLast(8).Select(e => $"[{e.Tick}] {e.Kind}: {e.Detail}"));
     }
 }
