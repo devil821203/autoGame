@@ -38,8 +38,8 @@ internal static class RegionalWorldTests
             var doctor=world.Characters.Single(a=>a.RegionId==region.Id && a.TestProfession==TestProfession.Physician);
             var pharmacist=world.Characters.Single(a=>a.RegionId==region.Id && a.TestProfession==TestProfession.Pharmacist);
             long price=world.Time!.MarketOrders!.Settings.BasePrices["ointment"];
-            world.Ledger.Add(new(world.NextSequence++,0,"care:fund",region.MarketOwner,doctor.Id,"spirit-stone",price,"FixtureTransfer"));
-            world.Ledger.Add(new(world.NextSequence++,0,"care:product","$genesis",pharmacist.Id,"ointment",1,"Genesis"));
+            Check(Inventory.Balance(world,doctor.Id,"spirit-stone")>=price,"Founding clinic cannot afford one treatment supply");
+            Check(Inventory.Balance(world,pharmacist.Id,"ointment")==0,"Expected a pharmacist who must obtain the product through work");
             var engine=new SimulationEngine(world);
             for(int hour=1;hour<=24;hour++)
             {
@@ -181,8 +181,11 @@ internal static class RegionalWorldTests
             var finalMarket=end.Time!.MarketOrders!;
             long purchased=finalMarket.Fills.Where(f=>f.ResourceId=="herb" &&
                 finalMarket.Orders[f.BuyOrderId].ActorId==buyer.Id).Sum(f=>f.Quantity);
+            long soldOintment=finalMarket.Fills.Where(f=>f.ResourceId=="ointment" && finalMarket.Orders[f.SellOrderId].OwnerId==buyer.Id).Sum(f=>f.Quantity);
+            long ownOintment=ownBatches.LongCount(b=>b.Output=="ointment");
             Check(used>0 && Inventory.Balance(end,buyer.Id,"herb")==purchased-used &&
-                Inventory.Balance(end,buyer.Id,"ointment")>0,"Purchased materials did not balance with personal production");
+                ownOintment>0 && Inventory.Balance(end,buyer.Id,"ointment")==ownOintment-soldOintment,
+                $"Purchased materials did not balance with personal production: purchased={purchased} used={used} herb={Inventory.Balance(end,buyer.Id,"herb")} made={ownOintment} sold={soldOintment} remaining={Inventory.Balance(end,buyer.Id,"ointment")}");
             Check(service.Contract.MaterialSource==ServiceMaterialSource.Client && Inventory.Balance(end,seller.Id,"ointment")>0 &&
                 end.Ledger.Any(e=>e.ActionId==service.ActionId && e.To==buyer.Id && e.Reason=="PaidServicePayment" &&
                     e.Quantity==service.Contract.Fee),"Local service did not deliver medicine and settle its fee");

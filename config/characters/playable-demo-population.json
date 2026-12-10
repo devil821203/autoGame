@@ -4,6 +4,6 @@
     { "RoleId": "pharmacist", "Stock": { "spirit-stone": 15 } },
     { "RoleId": "wanderer", "Stock": { "herb": 6 } },
     { "RoleId": "smith", "Stock": { "iron-material": 2 } },
-    { "RoleId": "physician", "Stock": { "herb": 3 } }
+    { "RoleId": "physician", "Stock": { "herb": 3, "spirit-stone": 12 } }
   ]
 }
