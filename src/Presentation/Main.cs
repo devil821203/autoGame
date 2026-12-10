@@ -213,7 +213,7 @@ public partial class Main : Control
             foreach (Control diagnostic in new Control[] { developer, performance, log, demoMap })
                 tabs.SetTabHidden(tabs.GetTabIdxFromControl(diagnostic), true);
         }
-        missionPanel = new MissionPanel { Name = "宗門任務", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(missionPanel);
+        missionPanel = new MissionPanel { PlayerKnowledgeOnly = playerView, Name = "宗門任務", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(missionPanel);
         missionPanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "已排隊：" + intent.Kind + "；推進 Tick 後查看任務或事件結果。"; };
         combatPanel = new CombatPanel { Name = "戰鬥", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(combatPanel);
         combatPanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "已排隊：" + intent.Kind + "；推進 Tick 後查看戰鬥結果。"; };
@@ -287,6 +287,7 @@ public partial class Main : Control
             OS.GetCmdlineUserArgs().Contains("--w8-construction-smoke"))
             OpenConstructionScenario(OS.GetCmdlineUserArgs().Contains("--w8-construction-smoke"));
         if (OS.GetCmdlineUserArgs().Contains("--phase1-smoke")) SmokeTest();
+        if (OS.GetCmdlineUserArgs().Contains("--mission-visibility-smoke")) MissionVisibilitySmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--phase2-smoke")) MissionSmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--growth-smoke")) AdvancementSmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--combat-smoke")) CombatSmokeTest();
@@ -757,15 +758,54 @@ public partial class Main : Control
         Render();
     }
 
+    private void MissionVisibilitySmokeTest()
+    {
+        try
+        {
+            CreateMissionWorld(); missionPanel.Publish(); engine.Step();
+            var board = engine.Snapshot();
+            var original = board.Missions[0];
+            board.Missions.Add(original with { Id = "remote-board-entry", RegionId = "remote" });
+            missionPanel.PlayerKnowledgeOnly = false;
+            missionPanel.Refresh(board);
+            if (!missionPanel.DetailsText.Contains("remote-board-entry")) throw new InvalidOperationException("Developer board omitted remote entry");
+            missionPanel.PlayerKnowledgeOnly = true;
+            missionPanel.Refresh(board);
+            if (!missionPanel.DetailsText.Contains(original.Id) || missionPanel.DetailsText.Contains("remote-board-entry")) throw new InvalidOperationException("Local board visibility failed");
+
+            if (!missionPanel.DetailsText.Contains("保留款")) throw new InvalidOperationException("Officer escrow missing");
+            board.ControlledCharacterId = board.Characters.First(c => c.Id != board.ControlledCharacterId && c.RegionId == original.RegionId && c.Position != OrganizationPosition.Elder).Id;
+            missionPanel.Refresh(board);
+            if (missionPanel.DetailsText.Contains("保留款")) throw new InvalidOperationException("Private escrow leaked");
+            board.Missions.Add(original with { Id = "members-only-private", MembersOnly = true, OrganizationId = "other" });
+            missionPanel.Refresh(board);
+            if (missionPanel.DetailsText.Contains("members-only-private")) throw new InvalidOperationException("Private member listing leaked");
+            int requests = 0;
+            missionPanel.Requested += _ => requests++;
+            missionPanel.ReadWorld = () => board;
+            board.Missions.Clear();
+            missionPanel.Respond(ActionKind.AcceptMission);
+            missionPanel.Cancel();
+            if (requests != 0) throw new InvalidOperationException("Stale board selection submitted an action");
+            GD.Print("MISSION_VISIBILITY_PASS"); GetTree().Quit();
+        }
+        catch (Exception error) { GD.PrintErr("MISSION_VISIBILITY_FAIL: " + error); GetTree().Quit(1); }
+    }
+
     private void MissionSmokeTest()
     {
         try
         {
-            CreateMissionWorld(); missionPanel.Publish(); engine.Step(true);
+            CreateMissionWorld();
+            // Exercise the historical 20 × 120 offer through the editable board fields.
+            var fields = missionPanel.GetChildren().OfType<HBoxContainer>().First().GetChildren().OfType<SpinBox>().ToArray();
+            fields[1].Value = 120;
+            fields[3].Value = 2400;
+            missionPanel.Publish(); engine.Step(true);
             for (int n = 0; n < 130; n++) engine.Step(true);
             Render();
             var w = engine.Snapshot();
-            if (w.Missions.Single().Delivered != 20 || w.Deliveries.Sum(d => d.Payment) != 2400 || !missionPanel.DetailsText.Contains("20/20")) throw new InvalidOperationException("Mission UI did not complete scenario");
+            if (w.Missions.Single().Delivered != 20 || w.Deliveries.Sum(d => d.Payment) != 2400 || !missionPanel.DetailsText.Contains("20/20")) throw new InvalidOperationException($"Mission UI did not complete scenario: {missionPanel.DetailsText}, payment={w.Deliveries.Sum(d => d.Payment)}, resource={w.Missions.Single().ResourceId}");
             string digest = WorldCodec.Digest(w); Save(); Load(); Render();
             if (WorldCodec.Digest(engine.Snapshot()) != digest) throw new InvalidOperationException("Mission UI save continuation changed world");
             missionPanel.Publish(); engine.Step(); Render(); missionPanel.Cancel(); engine.Step(); Render();

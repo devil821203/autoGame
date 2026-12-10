@@ -8,6 +8,13 @@ public static class ActorKnowledge
     internal static bool CanSeeMission(CharacterState actor, MissionState mission) =>
         actor.RegionId == mission.RegionId && (!mission.MembersOnly || actor.OrganizationId == mission.OrganizationId);
 
+    public static bool CanReadBoardEntry(WorldState world, CharacterState actor, MissionState mission) =>
+        CanSeeMission(actor, mission) && (!world.DemoMapEnabled || actor.DemoLocationId == "sect" ||
+            HexBuildingActions.HasService(world, actor.Id, "sect"));
+
+    public static bool CanInspectMissionBudget(WorldState world, CharacterState actor, MissionState mission) =>
+        world.Organizations.Any(org => org.Id == mission.OrganizationId && GovernanceActions.CanManageMissions(world, actor, org));
+
     // The regional gathering site advertises availability for travel planning.
     internal static long Gatherable(WorldState world, CharacterState actor)
     {

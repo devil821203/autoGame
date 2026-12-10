@@ -1,11 +1,13 @@
 using Cultivation.Domain;
 using Godot;
+using Cultivation.Simulation;
 
 namespace Cultivation.Presentation;
 
 public partial class MissionPanel : VBoxContainer
 {
     public Func<WorldState> ReadWorld { get; set; } = null!;
+    public bool PlayerKnowledgeOnly { get; set; }
     public event Action<ActionIntent>? Requested;
     private SpinBox quantity = null!;
     private SpinBox price = null!;
@@ -57,16 +59,25 @@ public partial class MissionPanel : VBoxContainer
     {
         if (missions.Selected < 0 || missions.Selected >= missionIds.Length) return;
         var w = ReadWorld();
-        var mission = w.Missions.Single(m => m.Id == missionIds[missions.Selected]);
+        var mission = VisibleMissions(w).SingleOrDefault(m => m.Id == missionIds[missions.Selected]);
+        if (mission is null) return;
         Requested?.Invoke(new("cancel:" + w.NextSequence, w.ControlledCharacterId, mission.OrganizationId, mission.ResourceId, 1, 0, DecisionSource.Player, ActionKind.CancelMission, MissionId: mission.Id));
     }
 
     public void Respond(ActionKind kind)
     {
         if (missions.Selected < 0 || missions.Selected >= missionIds.Length) return;
-        var w = ReadWorld(); var mission = w.Missions.Single(m => m.Id == missionIds[missions.Selected]);
+        var w = ReadWorld(); var mission = VisibleMissions(w).SingleOrDefault(m => m.Id == missionIds[missions.Selected]);
+        if (mission is null) return;
         Requested?.Invoke(new("ui-mission:" + w.NextSequence, w.ControlledCharacterId, mission.OrganizationId, mission.ResourceId, 1, 0,
             DecisionSource.Player, kind, MissionId: mission.Id));
+    }
+
+    private IEnumerable<MissionState> VisibleMissions(WorldState w)
+    {
+        if (!PlayerKnowledgeOnly) return w.Missions;
+        var actor = w.Characters.SingleOrDefault(c => c.Id == w.ControlledCharacterId);
+        return actor is null ? [] : w.Missions.Where(m => ActorKnowledge.CanReadBoardEntry(w, actor, m));
     }
 
     public void Refresh(WorldState w)
@@ -82,16 +93,21 @@ public partial class MissionPanel : VBoxContainer
         workTasks.Text = w.SectFacilities is { } f ? $"不限量貢獻工作：採藥每份{f.GatherContribution}點、煉丹成功每顆{f.BrewContribution}點。請到「宗門設施與兌換」接工作。" : "";
         if (!w.AlchemyEnabled && w.SectFacilities is { } herbs) workTasks.Text = $"採藥貢獻工作：每份{herbs.GatherContribution}點。煉丹停用，製藥請用生活技能（自有材料）。";
         if (w.HuntRules is { } huntRules) workTasks.Text += $"\n清剿狼／山匪：每輪各{huntRules.RequiredKills}隻，每隻{huntRules.RewardPerKill}點，組隊共用進度均分；到「副本組隊與清剿」接取。";
-        string[] ids = w.Missions.Select(m => m.Id).ToArray();
+        var visible = VisibleMissions(w).ToArray();
+        var viewer = w.Characters.SingleOrDefault(c => c.Id == w.ControlledCharacterId);
+        string[] ids = visible.Select(m => m.Id).ToArray();
         if (!ids.SequenceEqual(missionIds))
         {
+            string? selected = PlayerKnowledgeOnly && missions.Selected >= 0 && missions.Selected < missionIds.Length
+                ? missionIds[missions.Selected] : null;
             missionIds = ids; missions.Clear();
             foreach (var id in ids) missions.AddItem(id);
-            if (ids.Length > 0) missions.Select(ids.Length - 1);
+            int retained = Array.IndexOf(ids, selected);
+            if (ids.Length > 0) missions.Select(retained >= 0 ? retained : ids.Length - 1);
         }
-        details.Text = w.Missions.Count == 0 ? "尚無任務。發布後推進 Tick，才能完成預算保留。" : string.Join("\n\n", w.Missions.Select(m =>
+        details.Text = visible.Length == 0 ? "尚無任務。發布後推進 Tick，才能完成預算保留。" : string.Join("\n\n", visible.Select(m =>
             $"{m.Id}｜{m.Status}｜交付 {m.Delivered}/{m.Required}｜接單 {m.Participants.Count} 人\n" +
-            $"單價 {m.UnitPrice}｜已付款 {m.Delivered * m.UnitPrice}｜保留款 {Inventory.Balance(w, "$mission:" + m.Id, "spirit-stone")}｜預算 {m.ReservedBudget}\n" +
+            $"單價 {m.UnitPrice}" + (!PlayerKnowledgeOnly || viewer is not null && ActorKnowledge.CanInspectMissionBudget(w, viewer, m) ? $"｜已付款 {m.Delivered * m.UnitPrice}｜保留款 {Inventory.Balance(w, "$mission:" + m.Id, "spirit-stone")}｜預算 {m.ReservedBudget}" : "") + "\n" +
             $"截止 Tick {m.DeadlineTick}｜剩餘 {Math.Max(0, m.DeadlineTick - w.Clock.Tick)} Tick"));
     }
 }

@@ -109,6 +109,23 @@ public sealed class UtilityPlanner : IActionPlanner
             if (r.KeepGrowthPill && mission.ResourceId == "pill" && (a.Cultivation < a.DesiredCultivation || a.Health < 100) && o.Pills <= 1) continue;
             // Sect production outputs belong to the sect, so personal pill production cannot fulfill this order.
             if (o.SectWork is not null && mission.ResourceId == "pill" && o.Pills == 0 && !(o.ShopPills > 0 && o.Stones >= r.PillPrice && mission.UnitPrice > r.PillPrice)) continue;
+            if (mission.ResourceId == "herb")
+            {
+                if (mission.Source != $"board:{mission.OrganizationId}:{a.RegionId}" || mission.ObservedTick != o.Tick || mission.Remaining <= 0) continue;
+                bool inStock = o.Herbs > 0;
+                bool purchase = !inStock && o.ShopHerbs > 0 && o.Stones >= r.HerbPrice && mission.UnitPrice > r.HerbPrice;
+                bool gather = !inStock && !purchase && o.SectWork is null && o.Gatherable > 0 && a.Health >= 30;
+                if (!inStock && !purchase && !gather) continue;
+                double duration = (mission.Accepted ? 1 : 2) + (gather ? r.GatherTicks : purchase ? 1 : 0);
+                if (mission.DeadlineTick - o.Tick <= duration) continue;
+                double herbCost = purchase ? r.HerbPrice : inStock ? herbSell : 0;
+                double score = (mission.UnitPrice - herbCost) * wealth * need / duration;
+                if (score <= 0) continue;
+                var kind = !mission.Accepted ? ActionKind.AcceptMission : inStock ? ActionKind.DeliverMission : purchase ? ActionKind.Buy : ActionKind.Gather;
+                string target = kind == ActionKind.Buy ? "market" : kind == ActionKind.Gather ? "grove" : mission.OrganizationId;
+                choices.Add(new(new($"ai:{a.Id}:{o.Tick}", a.Id, target, "herb", 1, 0, DecisionSource.Npc, kind, MissionId: mission.Id), score, "依草藥庫存、取得成本與委託期限評估交貨"));
+                continue;
+            }
             if (mission.ResourceId == "beast-hide")
             {
                 if (mission.Source != $"board:{mission.OrganizationId}:{a.RegionId}" || mission.ObservedTick != o.Tick || mission.Remaining <= 0 || mission.DeadlineTick <= o.Tick + 2) continue;

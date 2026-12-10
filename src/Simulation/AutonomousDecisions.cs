@@ -254,14 +254,17 @@ internal static class AutonomousDecisions
         string goal = intent.Kind.ToString();
         if (intent.MissionId is not null)
         {
-            if (intent.Kind == ActionKind.Buy && intent.ResourceId == "herb")
+            var mission = o.Missions!.Single(m => m.Id == intent.MissionId);
+            if (mission.ResourceId == "herb" && intent.Kind is ActionKind.Buy or ActionKind.Gather)
+                steps.Add(ActionKind.DeliverMission);
+            else if (intent.Kind == ActionKind.Buy && intent.ResourceId == "herb")
             {
                 for (long n = o.Herbs + 1; n < o.Rules.HerbsPerPill && steps.Count < 32; n++) steps.Add(ActionKind.Buy);
                 steps.Add(ActionKind.Brew); steps.Add(ActionKind.DeliverMission);
             }
             else if (intent.Kind == ActionKind.Buy || intent.Kind == ActionKind.Brew) steps.Add(ActionKind.DeliverMission);
             else if (intent.Kind == ActionKind.Gather) { steps.Add(ActionKind.Brew); steps.Add(ActionKind.DeliverMission); }
-            var mission = o.Missions!.Single(m => m.Id == intent.MissionId);
+
             return new(o.Actor.Id, "Mission:" + mission.Id, steps, Math.Min(mission.DeadlineTick, checked(o.Tick + o.Rules.PlanLifetimeTicks)), mission.Id, o.Rules.HerbPrice, o.Rules.PillPrice);
         }
         if (intent.Kind == ActionKind.Buy && intent.ResourceId == "pill")
