@@ -4,6 +4,9 @@ namespace Cultivation.Headless;
 
 public static class DemoSoakAudit
 {
+    private sealed record ClosingPrice(string Venue, string Resource, int FirstTradeDay, int LastTradeDay,
+        long FirstPrice, long LatestPrice, long MinimumClosingPrice, long MaximumClosingPrice, int TradingDays);
+
     public static void Run(string output, ulong seed, int days)
     {
         if (days < 1) throw new ArgumentOutOfRangeException(nameof(days));
@@ -15,6 +18,7 @@ public static class DemoSoakAudit
         int? firstOrderFillDay = null, firstMarketTradeDay = null;
         int? lastOrderFillDay = null;
         int daysWithOrderFills = 0, longestOrderFillGap = 0;
+        var prices = new Dictionary<(string Venue,string Resource),ClosingPrice>();
         var resources = new SortedDictionary<string, DemoResourceAudit.ResourceTotals>(StringComparer.Ordinal);
         for (int day = 1; day <= days; day++)
         {
@@ -48,7 +52,21 @@ public static class DemoSoakAudit
                 {
                     long at = fill.GetProperty("AtSeconds").GetInt64();
                     if (at < 0 || at > seconds) throw new InvalidDataException($"Invalid fill time: {path}");
-                    tradedToday |= at > seconds - secondsPerDay || day == 1 && at == 0;
+                    if (at <= seconds-secondsPerDay && !(day==1 && at==0)) continue;
+                    tradedToday = true;
+                    string venue = fill.GetProperty("VenueId").GetString() ?? throw new InvalidDataException(path);
+                    string resource = fill.GetProperty("ResourceId").GetString() ?? throw new InvalidDataException(path);
+                    long price = fill.GetProperty("UnitPrice").GetInt64();
+                    if (price <= 0) throw new InvalidDataException($"Invalid closing price: {path}");
+                    var key = (venue,resource);
+                    if (prices.TryGetValue(key,out var prior))
+                    {
+                        if (prior.LastTradeDay == day) throw new InvalidDataException($"Duplicate closing quote: {path}");
+                        prices[key] = prior with {LastTradeDay=day, LatestPrice=price,
+                            MinimumClosingPrice=Math.Min(prior.MinimumClosingPrice,price),
+                            MaximumClosingPrice=Math.Max(prior.MaximumClosingPrice,price), TradingDays=prior.TradingDays+1};
+                    }
+                    else prices.Add(key,new(venue,resource,day,day,price,price,price,price,1));
                 }
                 if (tradedToday)
                 {
@@ -69,7 +87,9 @@ public static class DemoSoakAudit
             DaysWithoutPositiveEcologyGroup=daysWithoutEcologyGroups, FirstMarketTradeDay=firstMarketTradeDay,
             FirstOrderFillDay=firstOrderFillDay, LastOrderFillDay=lastOrderFillDay,
             DaysWithOrderFills=daysWithOrderFills, LongestConsecutiveDaysWithoutOrderFills=longestOrderFillGap,
-            ClosingDaysWithoutOrderFills=days-lastOrderFillDay.GetValueOrDefault(), ClosingResources=resources.Values
+            ClosingDaysWithoutOrderFills=days-lastOrderFillDay.GetValueOrDefault(),
+            OrderBookClosingPrices=prices.Values.OrderBy(p=>p.Venue,StringComparer.Ordinal).ThenBy(p=>p.Resource,StringComparer.Ordinal),
+            ClosingResources=resources.Values
         }));
     }
 }
