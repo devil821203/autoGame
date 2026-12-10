@@ -20,6 +20,15 @@ internal static class SqlitePersistenceTests
     private static ActionIntent Train()=>new("r4-batch","player","player","method:QingyunFist",6,0,DecisionSource.Player,ActionKind.TrainMortalAttribute);
     private static void Reject(Action action,string message){try{action();throw new Exception(message);}catch(InvalidDataException){}}
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("SQLite payload hash matches UTF8 for large text and invalid or split surrogate pairs",()=>{
+            foreach (var suffix in new[]{"", "界", "🌿", "\uD800", "\uDC00", "\uD800界"})
+            foreach (int length in new[]{0, 1023, 8190, 8191, 8192, 16383})
+            {
+                var text = new string('a',length) + suffix;
+                var expected = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+                Check(ContentProfile.Hash(text) == expected, $"UTF8 hash mismatch at {length} with suffix length {suffix.Length}");
+            }
+        }),
         ("Wire version serialization preserves the entire previous payload without changing the world",()=>{
             foreach (var (world,version) in new[]{(DemoWorld.Create(),WorldState.CurrentSchemaVersion),(Fresh(),SaveMigration.ContentSaveVersion)})
             {

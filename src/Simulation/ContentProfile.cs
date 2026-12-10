@@ -43,7 +43,25 @@ public static class ContentProfile
         return new(identity.SchemaVersion,identity.ContentVersion,hashes);
     }
     public static string Fingerprint(ContentManifest content)=>Hash(JsonSerializer.Serialize(content with {FileHashes=new(content.FileHashes,StringComparer.Ordinal)}));
-    public static string Hash(string text)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+    public static string Hash(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (text.Length < 1024)
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var encoder = Encoding.UTF8.GetEncoder();
+        ReadOnlySpan<char> remaining = text;
+        Span<byte> buffer = stackalloc byte[8192];
+        bool complete;
+        do
+        {
+            encoder.Convert(remaining, buffer, flush: true, out int charsUsed, out int bytesUsed, out complete);
+            hash.AppendData(buffer[..bytesUsed]);
+            remaining = remaining[charsUsed..];
+        } while (!complete);
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
     public static void Validate(WorldState w)
     {
         if(w.Time?.Content is not {} content)return;
