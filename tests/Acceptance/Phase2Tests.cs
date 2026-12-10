@@ -166,6 +166,21 @@ internal static class Phase2Tests
             Check(!planner.Evaluate(o with { Missions = new[] { task with { DeadlineTick = 1 } } }).Any(c => c.Intent.Kind == ActionKind.AcceptMission), "Ignored deadline");
             Check(!planner.Evaluate(o with { Actor = actor with { AlchemyChance = 0.05, Caution = 10 }, RecentFailures = 5 }).Any(c => c.Intent.Kind == ActionKind.AcceptMission), "Ignored failure risk");
         }),
+        ("Medicine-only NPC buys finite market herbs to deliver a funded herb contract", () =>
+        {
+            var w = MedicineOnlyProfile.ApplyFresh(MissionScenario.Create());
+            w.Ledger.RemoveAll(e => e.ResourceId == "herb" && e.To != "market");
+            var engine = new SimulationEngine(w);
+            var publish = MissionScenario.Publish(w, "herb-contract");
+            engine.Submit(publish with { Offer = publish.Offer! with { Quantity = 1, UnitPrice = 120, MaximumBudget = 120 } });
+            Check(engine.Step().Single().Accepted, "Funded herb contract failed to publish");
+            for (int step = 0; step < 30; step++) engine.Step(true);
+            var done = engine.Snapshot();
+            var delivery = done.Deliveries.SingleOrDefault(r => r.MissionId == "herb-contract");
+            Check(delivery is { Quantity: 1, Payment: 120 } && done.Trades.Any(t =>
+                t.ActorId == delivery.ActorId && t.Kind == ActionKind.Buy && t.ResourceId == "herb" && t.Tick <= delivery.Tick),
+                "Contractor failed to buy the herb and deliver it for the reserved payment");
+        }),
         ("Rejuvenation supply chain completes within budget and resumes identically", () =>
         {
             var initial = MissionScenario.Create();
