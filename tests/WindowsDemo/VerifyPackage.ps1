@@ -1,0 +1,40 @@
+﻿param(
+    [Parameter(Mandatory)][string]$Archive,
+    [Parameter(Mandatory)][string]$EvidenceDirectory
+)
+
+$ErrorActionPreference = 'Stop'
+$zip = (Get-Item -LiteralPath $Archive).FullName
+$logs = (New-Item -ItemType Directory -Force $EvidenceDirectory).FullName
+$sandbox = Join-Path ([IO.Path]::GetTempPath()) ('CultivationDemo-' + [guid]::NewGuid().ToString('N'))
+Expand-Archive -LiteralPath $zip -DestinationPath $sandbox
+$exe = (Get-Item -LiteralPath (Join-Path $sandbox 'CultivationDemo.exe')).FullName
+$previousProfile = $env:APPDATA
+$cases = [ordered]@{
+    'journal-visibility-smoke' = 'JOURNAL_VISIBILITY_PASS playerView=True'
+    'settlement-visibility-smoke' = 'SETTLEMENT_VISIBILITY_PASS'
+    'equipment-repair-smoke' = 'EQUIPMENT_REPAIR_UI_SMOKE_PASS playerKnowledgeOnly=True'
+    'display-settings-smoke' = 'DISPLAY_SETTINGS_PASS'
+    'patrol-crowd-smoke' = 'PATROL_CROWD_PASS'
+    'playable-demo-smoke' = 'PLAYABLE_DEMO_ENTRY_SMOKE_PASS'
+}
+try {
+    foreach ($name in $cases.Keys) {
+        $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox ('profile-' + $name))).FullName
+        $log = Join-Path $logs ($name + '.log')
+        if (Test-Path -LiteralPath $log) { throw "測試證據已存在，請指定新的輸出目錄：$log" }
+        $arguments = @('--log-file', ('"' + $log + '"'), '--resolution', '1280x720', '--quit-after', '1800', '--', ('--' + $name))
+        $process = Start-Process -FilePath $exe -WorkingDirectory $sandbox -ArgumentList $arguments -PassThru -WindowStyle Hidden
+        if (!$process.WaitForExit(300000)) {
+            $process.Kill()
+            throw "獨立版測試超過五分鐘：$name"
+        }
+        if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch $cases[$name])) {
+            throw "獨立版測試失敗：$name，結束碼 $($process.ExitCode)，請查看 $log"
+        }
+        Write-Output "PASS $name"
+    }
+    Get-FileHash -LiteralPath $zip -Algorithm SHA256
+} finally {
+    $env:APPDATA = $previousProfile
+}
