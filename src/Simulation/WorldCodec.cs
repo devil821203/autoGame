@@ -93,8 +93,14 @@ public static class WorldCodec
         return new JsonSerializerOptions { TypeInfoResolver = resolver };
     }
 
-    public static string Digest(WorldState world) =>
-        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(world,DigestOptions)));
+    public static string Digest(WorldState world)
+    {
+        using var hash=SHA256.Create();
+        using var stream=new CryptoStream(Stream.Null,hash,CryptoStreamMode.Write);
+        JsonSerializer.Serialize(stream,world,DigestOptions);
+        stream.FlushFinalBlock();
+        return Convert.ToHexString(hash.Hash!);
+    }
 }
 
 public interface IRandomSource
