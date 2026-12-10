@@ -128,6 +128,7 @@ public partial class Main : Control
         siteScene.ConstructionRequested += intent => SubmitTracked(intent);
         siteScene.ConstructionRegistered += layout => engine.SaveLocalConstruction(layout);
         siteScene.ConstructionOfferRequested += (site, offer) => engine.PublishConstructionOffer(site, engine.Snapshot().ControlledCharacterId, offer);
+        siteScene.ConstructionBatchRequested += (site, offers) => engine.PublishConstructionOffers(site,engine.Snapshot().ControlledCharacterId,offers);
         hexMap.EnterSite += id => { if (siteScene.Enter(id)) tabs.CurrentTab = tabs.GetTabIdxFromControl(siteScene); };
         hexMap.EstablishSiteRequested += EstablishSelectedHexSite;
         hexMap.CloseSiteRequested += CloseSelectedHexSite;

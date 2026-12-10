@@ -40,6 +40,15 @@ public sealed class LocalConstruction
 
     public string? Preview(WorldState world, LocalBlueprint blueprint)
     {
+        var offers=world.HexMap?.ConstructionOffers;
+        // Existing saves may contain competing offers. Keep the original execution order for those orders.
+        if(offers is null || offers.Any(o=>o.SiteId==siteId && o.Offer.Blueprint.Id==blueprint.Id))
+            return Preview(world,blueprint,[]);
+        return Preview(world,blueprint,offers.Where(o=>o.SiteId==siteId).Select(o=>o.Offer.Blueprint));
+    }
+
+    internal string? Preview(WorldState world, LocalBlueprint blueprint, IEnumerable<LocalBlueprint> planned)
+    {
         var footprint = blueprint.Footprint.ToHashSet();
         if (string.IsNullOrWhiteSpace(blueprint.Id) || blueprints.ContainsKey(blueprint.Id) || footprint.Count == 0 ||
             footprint.Count != blueprint.Footprint.Count || !footprint.IsSubsetOf(walkable) ||
@@ -48,7 +57,7 @@ public sealed class LocalConstruction
             return "藍圖超出可用地格，或入口無效";
         var occupied = new HashSet<LocalCell>(footprint);
         var entries = new List<LocalCell> { blueprint.Entry };
-        foreach (var existing in blueprints.Values.Where(b => Status(world, b.Id) != BuildingStatus.Cancelled))
+        foreach (var existing in blueprints.Values.Where(b => Status(world, b.Id) != BuildingStatus.Cancelled).Concat(planned))
         {
             if (existing.Worksite == blueprint.Worksite ||
                 existing.Footprint.Any(footprint.Contains)) return "已有藍圖或建築占用";
@@ -129,7 +138,7 @@ public sealed class LocalConstruction
         var building = map?.Buildings.SingleOrDefault(b => b.IntentId == blueprint.Id);
         if (building is null || site?.OrganizationId != building.OrganizationId || building.DefinitionId != blueprint.DefinitionId ||
             building.Coord != blueprint.Worksite || building.Status == BuildingStatus.Cancelled ||
-            Preview(world, blueprint) is not null) return false;
+            Preview(world, blueprint, []) is not null) return false;
         return blueprints.TryAdd(blueprint.Id, blueprint with { Footprint = Array.AsReadOnly(blueprint.Footprint.ToArray()) });
     }
 

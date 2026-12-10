@@ -310,6 +310,7 @@ internal static class HexSandboxTests
         if (scheduled)
         {
             map.LocalSites = [planner.Snapshot()];
+            CheckBatch(world,site.Id,actor.Id,offers[1]);
         }
         var engine = new SimulationEngine(world);
         if (scheduled)
@@ -336,5 +337,30 @@ internal static class HexSandboxTests
         long due = pending.Scheduled.Single(task => task.Intent.Id == blueprint.Id).DueAtSeconds!.Value;
         engine.AdvanceTo(due);
         Check(planner.CanUse(engine.Snapshot(), blueprint.Id), "NPC construction did not finish");
+    }
+
+    private static void CheckBatch(WorldState source,string siteId,string leader,LocalConstructionOffer first)
+    {
+        var world=WorldCodec.Clone(source);
+        var map=world.HexMap!;
+        var cells=from x in Enumerable.Range(0,4) from y in Enumerable.Range(0,3) select new LocalCell(x,y);
+        map.LocalSites=[new LocalConstruction(siteId,cells,new(0,0)).Snapshot()];
+        var nextTile=map.Tiles.First(t=>t.LocalOrganizationId=="sect" && HexNavigation.Passable(t) &&
+            t.Coord!=first.Blueprint.Worksite && !map.Buildings.Any(b=>b.Coord==t.Coord));
+        var second=first with {Blueprint=first.Blueprint with {Id="batch-second",Worksite=nextTile.Coord,
+            Entry=new(1,1),Footprint=[new(2,1)]}};
+        var engine=new SimulationEngine(world);
+        string before=WorldCodec.Digest(engine.Snapshot());
+        var overlap=second with {Blueprint=second.Blueprint with {Footprint=first.Blueprint.Footprint,Entry=first.Blueprint.Entry}};
+        Check(!engine.PublishConstructionOffers(siteId,leader,[first,overlap]) &&
+            !engine.PublishConstructionOffers(siteId,leader,[first,first]) &&
+            WorldCodec.Digest(engine.Snapshot())==before,"Rejected batch partially changed the world");
+        Check(engine.PublishConstructionOffers(siteId,leader,[first,second]),"Valid pair was rejected");
+        var restored=new SimulationEngine(WorldCodec.Clone(engine.Snapshot()));
+        string published=WorldCodec.Digest(restored.Snapshot());
+        Check(restored.Snapshot().HexMap!.ConstructionOffers!.Select(o=>o.Offer.Blueprint.Id)
+            .SequenceEqual(new[]{first.Blueprint.Id,second.Blueprint.Id}) &&
+            !restored.PublishConstructionOffers(siteId,leader,[first,second]) &&
+            WorldCodec.Digest(restored.Snapshot())==published,"Batch order or replay protection lost on restore");
     }
 }

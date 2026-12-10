@@ -55,6 +55,8 @@ internal static class HexBuildingActions
         if (def is null || def.Kind != org.Kind || i.Quantity != def.Cost || HexNavigation.Resolve(map, i.TargetId) is not { } coord ||
             !map.Tiles.Any(t => t.Coord == coord && t.LocalOrganizationId == org.Id && HexNavigation.Passable(t)) ||
             map.Buildings.Any(b => b.Coord == coord && b.Status != BuildingStatus.Cancelled) ||
+            map.ConstructionOffers is { } offers && offers.Any(o=>o.Offer.Blueprint.Worksite==coord) &&
+                !offers.Any(o=>o.Offer.Blueprint.Id==i.Id) ||
             w.Scheduled.Any(t => t.Intent.ActorId == actor.Id) || def.Ticks > long.MaxValue - w.Clock.Tick ||
             Costs(def).Any(cost => Inventory.Balance(w, org.Id, cost.Resource) < cost.Amount) ||
             def.Materials is { Count: > 0 } && (w.Time?.ActionRuntime is null || !WorldPeriodEvents.Enabled(w)))

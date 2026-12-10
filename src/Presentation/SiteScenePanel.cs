@@ -12,6 +12,9 @@ public partial class SiteScenePanel : VBoxContainer
     public event Action<ActionIntent>? ConstructionRequested;
     public event Action<LocalConstructionSnapshot>? ConstructionRegistered;
     public event Func<string, LocalConstructionOffer, bool>? ConstructionOfferRequested;
+    public event Func<string,IReadOnlyList<LocalConstructionOffer>,bool>? ConstructionBatchRequested;
+    private readonly List<LocalBlueprint> batchDrafts=[];
+    private readonly Button publishBatch=new();
     public string? ActiveSiteId { get; private set; }
     public int UnlockedSlots { get; private set; }
     private SceneSite? bound;
@@ -47,6 +50,7 @@ public partial class SiteScenePanel : VBoxContainer
         placementRow=new HFlowContainer { Visible=false };
         AddChild(placementRow);
         cellChoice.Name="RoomAnchor";
+        worksiteChoice.Name="Worksite";
         facingChoice.Name="RoomFacing";
         roomWidth.Name="RoomWidth";
         roomDepth.Name="RoomDepth";
@@ -67,6 +71,13 @@ public partial class SiteScenePanel : VBoxContainer
             size.ValueChanged+=_=>InvalidateDraft();
         }
         Add(placementRow,"預覽藍圖",()=>PreviewPlacement());
+        Add(placementRow,"加入批次",QueueBlueprint);
+        publishBatch.Text="發布批次 (0)";
+        publishBatch.Name="PublishBatch";
+        publishBatch.Disabled=true;
+        placementRow.AddChild(publishBatch);
+        publishBatch.Pressed+=PublishBatch;
+        Add(placementRow,"清空批次",ClearBatch);
         placementGrid.Name="PlacementGrid";
         placementGrid.TooltipText="拖曳兩個角落預覽房間。金色為庭院入口，灰色為已占用地格，藍色為選取範圍，橘色為房間入口。";
         placementRow.AddChild(placementGrid);
@@ -79,6 +90,7 @@ public partial class SiteScenePanel : VBoxContainer
         cancelConstruction = new Button { Text = "取消施工" }; constructionRow.AddChild(cancelConstruction);
         cancelConstruction.Pressed += CancelBlueprint;
         constructionBenefit = new SpinBox { AllowGreater = true, AllowLesser = false, Prefix = "預期效益" };
+        constructionBenefit.Name="ConstructionBenefit";
         constructionRow.AddChild(constructionBenefit);
         publishConstruction = new Button { Text = "發布施工工單" }; constructionRow.AddChild(publishConstruction);
         publishConstruction.Pressed += PublishBlueprint;
@@ -91,6 +103,7 @@ public partial class SiteScenePanel : VBoxContainer
     {
         var world = ReadWorld(); var site = world.HexMap?.Sites.SingleOrDefault(s => s.Id == id);
         if (site is null || !SceneSites.CanEnter(world, site)) return false;
+        ClearBatch();
         ActiveSiteId = id;
         var saved=world.HexMap?.LocalSites?.SingleOrDefault(layout=>layout.SiteId==id);
         if(saved is not null)
@@ -254,6 +267,39 @@ public partial class SiteScenePanel : VBoxContainer
     }
 
     public void PublishBlueprint() => PublishSelectedBlueprint(constructionBenefit.Value);
+
+    private void QueueBlueprint()
+    {
+        if(!placementRow.Visible || SelectedBlueprint is not { } blueprint || batchDrafts.Any(b=>b.Id==blueprint.Id)) return;
+        batchDrafts.Add(blueprint);
+        publishBatch.Text=$"發布批次 ({batchDrafts.Count})";
+        publishBatch.Disabled=false;
+    }
+
+    private void ClearBatch()
+    {
+        batchDrafts.Clear();
+        publishBatch.Text="發布批次 (0)";
+        publishBatch.Disabled=true;
+    }
+
+    private void PublishBatch()
+    {
+        if(!placementRow.Visible || ActiveSiteId is not { } siteId || batchDrafts.Count==0) return;
+        if(constructionBenefit.Value<=0)
+        {
+            constructionStatus.Text="請設定正數預期效益。";
+            return;
+        }
+        var offers=batchDrafts.Select(b=>new LocalConstructionOffer(b,constructionBenefit.Value)).ToArray();
+        if(ConstructionBatchRequested?.Invoke(siteId,offers)!=true)
+        {
+            constructionStatus.Text="批次未發布；請檢查工址、占地與入口是否衝突。";
+            return;
+        }
+        Enter(siteId);
+        constructionStatus.Text=$"已發布 {offers.Length} 張施工工單。";
+    }
 
     public bool PublishSelectedBlueprint(double expectedBenefit)
     {

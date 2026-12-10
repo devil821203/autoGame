@@ -5,26 +5,38 @@ namespace Cultivation.Simulation;
 public sealed partial class SimulationEngine
 {
     public bool PublishConstructionOffer(string siteId, string publisherId, LocalConstructionOffer offer)
+        => PublishConstructionOffers(siteId,publisherId,[offer]);
+
+    public bool PublishConstructionOffers(string siteId,string publisherId,IReadOnlyList<LocalConstructionOffer> offers)
     {
         lock (gate)
         {
             var map = state.HexMap;
             var site = map?.Sites.SingleOrDefault(s => s.Id == siteId);
             var layout = map?.LocalSites?.SingleOrDefault(s => s.SiteId == siteId);
-            var blueprint = offer.Blueprint;
-            if (map is null || site?.OrganizationId is not { } organization || layout is null ||
+            if (offers.Count==0 || map is null || site?.OrganizationId is not { } organization || layout is null ||
                 !state.Organizations.Any(o => o.Id == organization && o.LeaderId == publisherId) ||
-                !state.Characters.Any(c => c.Id == publisherId && c.OrganizationId == organization && c.Health > 0) ||
-                !double.IsFinite(offer.ExpectedBenefit) || state.ProcessedIntentIds.Contains(blueprint.Id) ||
-                map.ConstructionOffers?.Any(o => o.Offer.Blueprint.Id == blueprint.Id) == true ||
-                !map.Tiles.Any(t => t.Coord == blueprint.Worksite && t.LocalOrganizationId == organization &&
-                    HexNavigation.Passable(t)) ||
-                !map.BuildingDefinitions.Any(d => d.Id == blueprint.DefinitionId) ||
-                new LocalConstruction(state, layout).Preview(state, blueprint) is not null)
+                !state.Characters.Any(c => c.Id == publisherId && c.OrganizationId == organization && c.Health > 0))
                 return false;
+            var planner=new LocalConstruction(state,layout);
+            var planned=map.ConstructionOffers?.Where(o=>o.SiteId==siteId).Select(o=>o.Offer.Blueprint).ToList() ?? [];
+            var ids=map.ConstructionOffers?.Select(o=>o.Offer.Blueprint.Id).ToHashSet(StringComparer.Ordinal) ?? [];
+            var reserved=map.ConstructionOffers?.Select(o=>o.Offer.Blueprint.Worksite).ToHashSet() ?? [];
+            var batch=new List<SiteConstructionOffer>();
+            foreach(var offer in offers)
+            {
+                var blueprint=offer.Blueprint with {Footprint=Array.AsReadOnly(offer.Blueprint.Footprint.ToArray())};
+                if(!double.IsFinite(offer.ExpectedBenefit) || state.ProcessedIntentIds.Contains(blueprint.Id) ||
+                    !ids.Add(blueprint.Id) || !reserved.Add(blueprint.Worksite) ||
+                    map.Buildings.Any(b=>b.Coord==blueprint.Worksite && b.Status!=BuildingStatus.Cancelled) ||
+                    !map.Tiles.Any(t=>t.Coord==blueprint.Worksite && t.LocalOrganizationId==organization && HexNavigation.Passable(t)) ||
+                    !map.BuildingDefinitions.Any(d=>d.Id==blueprint.DefinitionId && d.Kind==state.Organizations.First(o=>o.Id==organization).Kind) ||
+                    planner.Preview(state,blueprint,planned) is not null) return false;
+                planned.Add(blueprint);
+                batch.Add(new(siteId,offer with {Blueprint=blueprint}));
+            }
             map.ConstructionOffers ??= [];
-            var saved = blueprint with { Footprint = Array.AsReadOnly(blueprint.Footprint.ToArray()) };
-            map.ConstructionOffers.Add(new(siteId, offer with { Blueprint = saved }));
+            map.ConstructionOffers.AddRange(batch);
             EventDecisions.Request(state, publisherId, DecisionTrigger.StateChanged);
             return true;
         }
