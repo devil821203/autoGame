@@ -14,7 +14,7 @@ public static class DemoSoakAudit
         int daysWithoutDecisions = 0, daysWithoutEcologyGroups = 0;
         int? firstOrderFillDay = null, firstMarketTradeDay = null;
         int? lastOrderFillDay = null;
-        int daysWithOrderFills = 0;
+        int daysWithOrderFills = 0, longestOrderFillGap = 0;
         var resources = new SortedDictionary<string, DemoResourceAudit.ResourceTotals>(StringComparer.Ordinal);
         for (int day = 1; day <= days; day++)
         {
@@ -38,7 +38,7 @@ public static class DemoSoakAudit
             minimumResidents = Math.Min(minimumResidents, residents);
             maximumResidents = Math.Max(maximumResidents, residents);
             if (row.GetProperty("Ecology") is { ValueKind: JsonValueKind.Array } ecology &&
-                !ecology.EnumerateArray().Any(group => group.GetProperty("Count").GetInt32() > 0))
+                !ecology.EnumerateArray().Any(group => group.GetProperty("Count").GetInt64() > 0))
                 daysWithoutEcologyGroups++;
             if (row.GetProperty("LastTrades").GetArrayLength() > 0) firstMarketTradeDay ??= day;
             if (row.GetProperty("LastOrderBookFills") is { ValueKind: JsonValueKind.Array } fills)
@@ -57,6 +57,7 @@ public static class DemoSoakAudit
                     daysWithOrderFills++;
                 }
             }
+            longestOrderFillGap = Math.Max(longestOrderFillGap, day - lastOrderFillDay.GetValueOrDefault());
             if (day == days)
                 foreach (var entry in row.GetProperty("Resources").Deserialize<DemoResourceAudit.ResourceTotals[]>()!)
                     resources.Add(entry.Item,entry);
@@ -67,7 +68,8 @@ public static class DemoSoakAudit
             SettlementPopulation=new { Minimum=minimumPopulation, Maximum=maximumPopulation },
             DaysWithoutPositiveEcologyGroup=daysWithoutEcologyGroups, FirstMarketTradeDay=firstMarketTradeDay,
             FirstOrderFillDay=firstOrderFillDay, LastOrderFillDay=lastOrderFillDay,
-            DaysWithOrderFills=daysWithOrderFills, ClosingResources=resources.Values
+            DaysWithOrderFills=daysWithOrderFills, LongestConsecutiveDaysWithoutOrderFills=longestOrderFillGap,
+            ClosingDaysWithoutOrderFills=days-lastOrderFillDay.GetValueOrDefault(), ClosingResources=resources.Values
         }));
     }
 }
