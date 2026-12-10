@@ -104,7 +104,7 @@ public partial class Main
         string Levels(IEnumerable<PublicOrderQuote> quotes) =>
             string.Join("\n", quotes.Select(quote => $"單價 {quote.Price}｜數量 {quote.Quantity}").DefaultIfEmpty("無"));
         var fills = state.Fills.Where(fill => fill.VenueId == venue.Id && fill.ResourceId == resource).TakeLast(10);
-        marketBook.Text = $"{venue.RegionId}｜參考價 {book.ReferencePrice}\n買單\n{Levels(book.Bids)}\n賣單\n{Levels(book.Asks)}\n\n" +
+        marketBook.Text = $"{venue.RegionId}｜{MarketReferenceText(world,resource,book.ReferencePrice)}\n買單\n{Levels(book.Bids)}\n賣單\n{Levels(book.Asks)}\n\n" +
             "所選帳戶訂單\n" + string.Join("\n", orders.Select(FormatOrder).DefaultIfEmpty("無")) + "\n\n最近成交\n" +
             string.Join("\n", fills.Select(fill => $"{fill.AtSeconds} 秒｜單價 {fill.UnitPrice}｜數量 {fill.Quantity}").DefaultIfEmpty("無"));
     }
@@ -154,6 +154,43 @@ public partial class Main
         Render();
     }
 
+    private static string MarketReferenceText(WorldState world, string resource, decimal price)
+    {
+        var crystal = world.Currencies?.FirstOrDefault(c => c.Kind == CurrencyKind.SpiritStone && c.Enabled);
+        if (crystal?.ResourceId == resource &&
+            world.Currencies?.FirstOrDefault(c => c.Kind == CurrencyKind.Money && c.Enabled) is { } money)
+            return price == 0 ? $"尚無本地{crystal.Name}成交，匯率未形成" :
+                $"本地成交匯率：1 {crystal.Name} = {price} {money.Name}";
+        return price == 0 ? "尚無本地成交" : $"參考價 {price}";
+    }
+
+    private void VerifyExchangeRateWindow()
+    {
+        var merchant = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r => r.Id == "merchant");
+        var world = PlayableDemoScenario.Create("匯率驗證",73419,merchant);
+        var region = world.HexMap!.Regional!.Regions[0];
+        string crystal = world.Currencies!.Single(c => c.Kind == CurrencyKind.SpiritStone && c.Enabled).ResourceId!;
+        string seller = world.ControlledCharacterId;
+        string buyer = world.Characters.First(a => a.Id != seller && !a.Hostile && a.MonsterKind == MonsterKind.None &&
+            Inventory.Balance(world,a.Id,"spirit-stone") >= 8).Id;
+        world.Characters = world.Characters.Select(a => a.Id == seller || a.Id == buyer
+            ? a with { RegionId = region.Id, HexPosition = region.Town, DemoLocationId = "town" } : a).ToList();
+        var exchange = new SimulationEngine(world);
+        RefreshMarketOrderWindow(world);
+        marketItem.Select(Array.IndexOf(marketItems,crystal));
+        RefreshMarketOrderWindow(world);
+        if (!marketBook.Text.Contains("匯率未形成")) throw new InvalidOperationException("Untraded currency had an exchange rate");
+        foreach (var (actor,side,price) in new[]{(seller,ActionKind.PlaceMarketSell,6L),(buyer,ActionKind.PlaceMarketBuy,8L)})
+        {
+            exchange.Submit(new("rate-test:"+actor,actor,region.MarketOwner,crystal,1,0,
+                actor == seller ? DecisionSource.Player : DecisionSource.Npc,side,LimitPrice:price));
+            exchange.AdvanceTo(exchange.WorldTimeSeconds!.Value + world.Time!.MarketOrders!.Settings.Rules.OperationMinutes * 60L);
+        }
+        RefreshMarketOrderWindow(exchange.Snapshot());
+        if (!marketBook.Text.Contains("1 靈石 = 6 錢財")) throw new InvalidOperationException("Executed local currency rate missing");
+        GD.Print("MARKET_EXCHANGE_RATE_UI_PASS");
+    }
+
     private void MarketOrderSmokeTest()
     {
         try
@@ -169,6 +206,7 @@ public partial class Main
             marketCancel.EmitSignal(Button.SignalName.Pressed);
             if (engine.Snapshot().Time!.MarketOrders!.Orders[order.Id].Phase != MarketOrderPhase.Cancelled)
                 throw new InvalidOperationException("UI cancellation did not settle");
+            VerifyExchangeRateWindow();
             GD.Print("MARKET_ORDERS_UI_SMOKE_PASS");
             GetTree().Quit();
         }
