@@ -13,6 +13,8 @@ public static class DemoSoakAudit
         int minimumResidents = int.MaxValue, maximumResidents = 0;
         int daysWithoutDecisions = 0, daysWithoutEcologyGroups = 0;
         int? firstOrderFillDay = null, firstMarketTradeDay = null;
+        int? lastOrderFillDay = null;
+        int daysWithOrderFills = 0;
         var resources = new SortedDictionary<string, DemoResourceAudit.ResourceTotals>(StringComparer.Ordinal);
         for (int day = 1; day <= days; day++)
         {
@@ -39,8 +41,22 @@ public static class DemoSoakAudit
                 !ecology.EnumerateArray().Any(group => group.GetProperty("Count").GetInt32() > 0))
                 daysWithoutEcologyGroups++;
             if (row.GetProperty("LastTrades").GetArrayLength() > 0) firstMarketTradeDay ??= day;
-            if (row.GetProperty("LastOrderBookFills") is { ValueKind: JsonValueKind.Array } fills && fills.GetArrayLength() > 0)
-                firstOrderFillDay ??= day;
+            if (row.GetProperty("LastOrderBookFills") is { ValueKind: JsonValueKind.Array } fills)
+            {
+                bool tradedToday = false;
+                foreach (var fill in fills.EnumerateArray())
+                {
+                    long at = fill.GetProperty("AtSeconds").GetInt64();
+                    if (at < 0 || at > seconds) throw new InvalidDataException($"Invalid fill time: {path}");
+                    tradedToday |= at > seconds - secondsPerDay || day == 1 && at == 0;
+                }
+                if (tradedToday)
+                {
+                    firstOrderFillDay ??= day;
+                    lastOrderFillDay = day;
+                    daysWithOrderFills++;
+                }
+            }
             if (day == days)
                 foreach (var entry in row.GetProperty("Resources").Deserialize<DemoResourceAudit.ResourceTotals[]>()!)
                     resources.Add(entry.Item,entry);
@@ -50,7 +66,8 @@ public static class DemoSoakAudit
             LivingResidents=new { Minimum=minimumResidents, Maximum=maximumResidents },
             SettlementPopulation=new { Minimum=minimumPopulation, Maximum=maximumPopulation },
             DaysWithoutPositiveEcologyGroup=daysWithoutEcologyGroups, FirstMarketTradeDay=firstMarketTradeDay,
-            FirstOrderFillDay=firstOrderFillDay, ClosingResources=resources.Values
+            FirstOrderFillDay=firstOrderFillDay, LastOrderFillDay=lastOrderFillDay,
+            DaysWithOrderFills=daysWithOrderFills, ClosingResources=resources.Values
         }));
     }
 }
