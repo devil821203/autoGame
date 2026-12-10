@@ -1,4 +1,6 @@
 using Godot;
+using Cultivation.Domain;
+using Cultivation.Simulation;
 
 namespace Cultivation.Presentation;
 
@@ -34,9 +36,21 @@ public partial class Main
     {
         try
         {
-            if(playableDemoMenu is not null) playableDemoMenu.Hide();
+            var role=GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(r=>r.Id=="wanderer") with {PlayerGoal="計畫尋找本地修行資源"};
+            StartPlayableDemo("角色近況測試",73419,role);
+            var world=engine.Snapshot();
+            var traces=world.Time!.EventDecisions!.Traces;
+            string other=world.Characters.First(a=>a.Id!=world.ControlledCharacterId).Id;
+            traces[other]=new(other,0,[],true,"other-action",[],"他人未送達的原因");
+            traces[world.ControlledCharacterId]=new(world.ControlledCharacterId,0,[],true,"own-action",[],"依本人已知藥價採買");
+            engine=new SimulationEngine(world);
+            Render();
+            if (!actorDetails.Text.Contains(role.ActiveGoal) || !actorDetails.Text.Contains("依本人已知藥價採買") ||
+                actorDetails.Text.Contains("他人未送達的原因"))
+                throw new InvalidOperationException("Player goal or personal decision attribution failed");
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
-            if(!actorDetails.Text.Contains("生命") || actorDetails.Text.Contains("煉丹") || actorDetails.Text.Contains("計畫") || status.Text.Contains("相容步進"))
+            if(!actorDetails.Text.Contains("生命") || actorDetails.Text.Contains("煉丹熟練") || actorDetails.Text.Contains("財富需求") || status.Text.Contains("相容步進"))
                 throw new InvalidOperationException("Player summary includes developer details or lacks health");
             float original=tabs.Size.Y;
             split.SplitOffsets=[(int)details.Size.Y+48];

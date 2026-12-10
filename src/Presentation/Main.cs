@@ -1207,6 +1207,10 @@ public partial class Main : Control
                 snapshot.StaminaRules is { } rules && StaminaCalculator.Fatigued(actor,rules) ? "疲勞" : "";
             actorDetails.Text = $"{actor.Name}｜志向 {aspiration}｜生命 {actor.Health}｜體力 {actor.Stamina?.Current.ToString() ?? "未啟用"} {condition}｜修為 {actor.Cultivation}\n" +
                 $"錢財 {Inventory.Balance(snapshot,actor.Id,"spirit-stone")}｜藥材 {Inventory.Balance(snapshot,actor.Id,"herb")}｜聲望 {actor.Reputation}";
+            if (actor.DemoRole is { } role) actorDetails.Text += $"\n目前目標：{role.ActiveGoal}";
+            if (snapshot.Time?.EventDecisions?.Traces.TryGetValue(actor.Id,out var ownDecision)==true &&
+                ownDecision.SelectedAction is not null)
+                actorDetails.Text += $"\n最近行動原因：{ownDecision.Detail}";
             return;
         }
         var needs = CharacterDevelopment.Needs(actor, Inventory.Balance(snapshot, actor.Id, "spirit-stone"), Inventory.Balance(snapshot, actor.Id, "herb"), Inventory.Balance(snapshot, actor.Id, "pill"), snapshot.Rules);
