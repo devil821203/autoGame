@@ -1,0 +1,7 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+SCRIPT ERROR: Parse Error: There is already a variable named "column" declared in this scope.
+   at: GDScript::reload (res://ArtDemo/QingyunArtDemo.gd:153)
+ERROR: Failed to load script "res://ArtDemo/QingyunArtDemo.gd" with error "Parse error".
+   at: load (modules/gdscript/gdscript_resource_format.cpp:46)

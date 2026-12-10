@@ -146,13 +146,53 @@ func _ready() -> void:
 		selector.select(0)
 		apply_appearance(0)
 	create_demo_controls()
+	var patrol_benchmark := OS.get_cmdline_user_args().has("--patrol-crowd-smoke")
+	if patrol_benchmark:
+		var sample: Dictionary = demo.actors[1]
+		for row in range(3):
+			for patrol_column in range(5):
+				var copy := sample.duplicate(true)
+				var x := 0.18 + patrol_column * 0.085
+				var y := 0.62 + row * 0.07
+				copy.route = [[x, y], [x + 0.06, y - 0.035]]
+				if (row + patrol_column) % 2 == 1:
+					copy.route.reverse()
+				demo.actors.append(copy)
 	create_demo_actors()
 	switch_map("gate")
 	refresh_activity()
 	resized.connect(layout_courtyard)
 	layout_courtyard()
+	if patrol_benchmark:
+		measure_patrol_crowd.call_deferred()
+		return
 	if OS.get_cmdline_user_args().has("--art-demo-smoke"):
 		verify_demo.call_deferred()
+
+func measure_patrol_crowd() -> void:
+	var start_usec := Time.get_ticks_usec()
+	for sample in range(120):
+		await RenderingServer.frame_post_draw
+	var directions := {}
+	var rendered := 0
+	for actor in patrols:
+		if actor.sprite == null:
+			continue
+		if not actor.sprite.is_visible_in_tree() or actor.sprite.sprite_frames != animated_figure.sprite_frames or not String(actor.sprite.animation).begins_with("walk_"):
+			push_error("PATROL_CROWD: visible animation or shared frames failed")
+			get_tree().quit(1)
+			return
+		rendered += 1
+		directions[actor.sprite.animation] = true
+	if rendered != 16 or directions.size() < 2:
+		push_error("PATROL_CROWD: independent movement failed")
+		get_tree().quit(1)
+		return
+	print("PATROL_CROWD_PASS frames=120 visible_npcs=", patrols.size(), " animated_npcs=", rendered,
+		" directions=", directions.keys(), " viewport=", get_viewport_rect().size,
+		" fps=", 120000000.0 / (Time.get_ticks_usec() - start_usec),
+		" engine_static_bytes=", Performance.get_monitor(Performance.MEMORY_STATIC))
+	get_tree().quit()
 
 func toggle_appearance_panel() -> void:
 	hide_details()
