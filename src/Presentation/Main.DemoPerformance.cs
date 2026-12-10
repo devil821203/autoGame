@@ -44,6 +44,7 @@ public partial class Main
             for (int i=0; i<30; i++) await ToSignal(tree,SceneTree.SignalName.ProcessFrame);
             var frames = new double[240];
             var updates = new List<double>();
+            var samples = new List<(int Frame, long Seconds, TickDiagnostics Diagnostics)>();
             var transactionClones = new List<double>();
             var validations = new List<double>();
             renderSamples=[];
@@ -60,6 +61,7 @@ public partial class Main
                     updates.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
                     if(engine.LastDiagnostics is { } diagnostic)
                     {
+                        samples.Add((i, engine.WorldTimeSeconds!.Value, diagnostic));
                         transactionClones.Add(diagnostic.CloneMilliseconds);
                         validations.Add(diagnostic.ValidationMilliseconds);
                     }
@@ -68,6 +70,11 @@ public partial class Main
                 long now = Stopwatch.GetTimestamp();
                 frames[i] = Stopwatch.GetElapsedTime(last,now).TotalMilliseconds;
                 last = now;
+            }
+            foreach (var sample in samples)
+            {
+                var d = sample.Diagnostics;
+                GD.Print(FormattableString.Invariant($"D11_UPDATE frame={sample.Frame} world_seconds={sample.Seconds} frame_ms={frames[sample.Frame]:F2} advance_ms={d.TotalMilliseconds:F2} clone_ms={d.CloneMilliseconds:F2} validation_ms={d.ValidationMilliseconds:F2} decision_event_ms={d.AiMilliseconds:F2} decisions={d.Decisions} pending={d.PendingEvents} allocated_bytes={d.AllocatedBytes}"));
             }
             Array.Sort(frames);
             var finalMap = engine.Snapshot().HexMap!;

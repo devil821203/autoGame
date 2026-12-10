@@ -205,7 +205,8 @@ internal static class AutonomousDecisions
                     return new ScoredAction(new(c.Intent.Id, actor.Id, destination, "travel", 1, 0, source, ActionKind.Travel),
                         c.Score / (1 + ticks / (double)w.Rules.PlanLifetimeTicks), $"為{c.Intent.Kind}前往{destination}，旅行{ticks} Tick；依計畫期限折算旅行成本，抵達後重評。{c.Reason}");
                 }).OrderByDescending(c => c.Score).ThenBy(c => c.Intent.Kind).ToArray();
-            var feasible = candidates.Where(c => ActionValidator.Validate(w, c.Intent) is null).ToArray();
+            var checkedCandidates = candidates.Select(c => (Candidate: c, Rejection: ActionValidator.Validate(w, c.Intent))).ToArray();
+            var feasible = checkedCandidates.Where(c => c.Rejection is null).Select(c => c.Candidate);
             var oldPlan = w.Plans.SingleOrDefault(p => p.ActorId == actor.Id);
             bool quotesChanged = w.MarketListings.Count > 0 && oldPlan is not null && (oldPlan.ObservedHerbPrice != herbQuote.BuyPrice || oldPlan.ObservedPillPrice != pillQuote.BuyPrice);
             var choice = oldPlan is not null && !quotesChanged && oldPlan.ExpiresTick > w.Clock.Tick && oldPlan.Steps.Count > 0 && actor.Health >= 50
@@ -220,7 +221,7 @@ internal static class AutonomousDecisions
                 oldPlan = null;
             }
             if (eventMode)
-                EventDecisions.RecordCandidates(w, actor.Id, candidates, choice?.Intent,
+                EventDecisions.RecordCandidates(w, actor.Id, checkedCandidates, choice?.Intent,
                     [.. new[] { knownHerb, knownPill }.OfType<KnownMarketFact>()], ActorKnowledge.Describe(w, observation));
             if (choice is null) {
                 if (TimeActions.NeedsApRest(w, actor.Id)) {
@@ -233,7 +234,7 @@ internal static class AutonomousDecisions
                 continue;
             }
             var plan = oldPlan ?? BuildPlan(observation, choice.Intent);
-            string details = w.Performance is { LogCandidateDetails: false } ? choice.Reason : string.Join("; ", candidates.Select(c => $"{c.Intent.Kind}={c.Score.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)}:{c.Reason}:{ActionValidator.Validate(w, c.Intent) ?? "feasible"}"));
+            string details = w.Performance is { LogCandidateDetails: false } ? choice.Reason : string.Join("; ", checkedCandidates.Select(c => $"{c.Candidate.Intent.Kind}={c.Candidate.Score.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)}:{c.Candidate.Reason}:{c.Rejection ?? "feasible"}"));
             w.Pending.Add(new(w.NextSequence++, choice.Intent with { Plan = plan, DecisionDetail = source == DecisionSource.Player ? "玩家自動排程；" + details : details }));
         }
         ActionExecutor.Emit(w, "autonomy", "DecisionBudget", evaluated.ToString(System.Globalization.CultureInfo.InvariantCulture));

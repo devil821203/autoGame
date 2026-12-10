@@ -60,15 +60,15 @@ public static class EventDecisions
         mode.Ready.Add(actorId,new(actorId,sequence,events.WorldTime,[reason]));
         EventScheduler.Cancel(events,RetryKey(actorId));
     }
-    internal static void RecordCandidates(WorldState w,string actorId,IReadOnlyList<ScoredAction> candidates,ActionIntent? selected,
+    internal static void RecordCandidates(WorldState w,string actorId,IReadOnlyList<(ScoredAction Candidate, string? Rejection)> candidates,ActionIntent? selected,
         KnownMarketFact[] marketKnowledge, DecisionKnowledge[] localKnowledge)
     {
         if(w.Time?.EventDecisions is not {} mode)return;
         mode.Traces.TryGetValue(actorId, out var previous);
         var reasons = previous?.Reasons ?? [];
         mode.Traces[actorId]=new(actorId,w.Time.DiscreteEvents!.WorldTime,reasons,true,selected?.Id,
-            [.. previous?.Candidates ?? [], .. candidates.Select(c => new DecisionCandidate(c.Intent.Kind, c.Intent.TargetId,
-                c.Score, c.Reason, ActionValidator.Validate(w, c.Intent)))], "Evaluated shared utility candidates")
+            [.. previous?.Candidates ?? [], .. candidates.Select(c => new DecisionCandidate(c.Candidate.Intent.Kind, c.Candidate.Intent.TargetId,
+                c.Candidate.Score, c.Candidate.Reason, c.Rejection))], "Evaluated shared utility candidates")
             {Knowledge=marketKnowledge,LocalKnowledge=localKnowledge};
     }
     internal static void RecordPriorityCandidate(WorldState world, ActionIntent intent, string reason, string? rejection, double score = 0)

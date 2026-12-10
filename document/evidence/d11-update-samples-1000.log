@@ -1,0 +1,14 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+D11_UPDATE frame=0 world_seconds=2400 frame_ms=608.79 advance_ms=601.40 clone_ms=11.60 validation_ms=33.65 decisions=60 pending=16 allocated_bytes=110970792
+D11_UPDATE frame=30 world_seconds=4800 frame_ms=202.69 advance_ms=194.88 clone_ms=10.61 validation_ms=18.03 decisions=48 pending=42 allocated_bytes=32461392
+D11_UPDATE frame=60 world_seconds=7200 frame_ms=175.50 advance_ms=167.86 clone_ms=3.54 validation_ms=19.06 decisions=48 pending=50 allocated_bytes=37546264
+D11_UPDATE frame=90 world_seconds=9600 frame_ms=169.64 advance_ms=161.64 clone_ms=3.31 validation_ms=16.18 decisions=48 pending=50 allocated_bytes=34920392
+D11_UPDATE frame=120 world_seconds=12000 frame_ms=153.84 advance_ms=145.50 clone_ms=3.42 validation_ms=14.52 decisions=48 pending=51 allocated_bytes=32014208
+D11_UPDATE frame=150 world_seconds=14400 frame_ms=157.18 advance_ms=149.11 clone_ms=3.42 validation_ms=14.50 decisions=48 pending=51 allocated_bytes=34875608
+D11_UPDATE frame=180 world_seconds=16800 frame_ms=167.24 advance_ms=159.63 clone_ms=3.42 validation_ms=22.91 decisions=48 pending=51 allocated_bytes=37813208
+D11_UPDATE frame=210 world_seconds=19200 frame_ms=157.24 advance_ms=149.60 clone_ms=3.46 validation_ms=15.08 decisions=48 pending=51 allocated_bytes=32428896
+D11_MAP cells=4352 frontier_chunks=1 simulation_multiplier=4
+D11_FRAME_COST renders=24 render_sum_ms=173.20 render_snapshot_sum_ms=133.30 simulation_clone_sum_ms=42.78 validation_sum_ms=153.93
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=42.57 p99_frame_ms=175.50 max_frame_ms=608.79 simulation_mean_ms=216.33 simulation_max_ms=602.34 world_seconds=19200 peak_working_bytes=499453952

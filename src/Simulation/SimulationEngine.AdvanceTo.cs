@@ -38,11 +38,23 @@ public sealed partial class SimulationEngine
         {
             var events = state.Time!.DiscreteEvents!;
             var queue = new EventScheduler(events);
+            long decisionTicks = 0;
+            void DrainReadyDecisions()
+            {
+                long started = System.Diagnostics.Stopwatch.GetTimestamp();
+                EventDecisions.Drain(state, planner, queue, autonomous);
+                decisionTicks += System.Diagnostics.Stopwatch.GetTimestamp() - started;
+            }
+            void DrainOrSchedule()
+            {
+                if (WorldPeriodEvents.Enabled(state)) ScheduleReadyDecisions(queue, autonomous);
+                else DrainReadyDecisions();
+            }
             bool PlayerBattle() => state.BoardBattle is { Phase: BoardBattlePhase.Active } b && b.Fighters.Any(f => f.ActorId == state.ControlledCharacterId);
             if (PlayerBattle()) return LastAdvance = new(events.WorldTime, 0, 0, AdvanceStopReason.PlayerBattle);
             TimedPending(state, actions, combatOnly: false);
             SyncTrainingEvents(queue);
-            DrainOrScheduleDecisions(queue,autonomous);
+            DrainOrSchedule();
             TimedPending(state,actions,combatOnly:false);
             SyncTrainingEvents(queue);
             if (PlayerBattle())
@@ -54,7 +66,7 @@ public sealed partial class SimulationEngine
             {
                 WorldPeriodEvents.ProjectClock(state);
                 if (WorldPeriodEvents.Handles(item.Kind)) { WorldPeriodEvents.Resolve(state,item,queue); }
-                else if (item.Kind == SimulationEventKind.DecisionDrain) { EventDecisions.Drain(state,planner,queue,autonomous); }
+                else if (item.Kind == SimulationEventKind.DecisionDrain) { DrainReadyDecisions(); }
                 else
                 if (item.Kind == SimulationEventKind.CompatibilityStep)
                 {
@@ -95,7 +107,7 @@ public sealed partial class SimulationEngine
                 else if(item.Kind==SimulationEventKind.MarketOrderExpiry)MarketOrders.Expire(state,item.Detail!);
                 else if(item.Kind==SimulationEventKind.DecisionRetry)EventDecisions.Request(state,item.ActorId!,DecisionTrigger.IdleRetry);
                 else ActionExecutor.Emit(state, item.CorrelationId, "WorldSignal", $"{item.DueAt}秒:{item.Detail}");
-                DrainOrScheduleDecisions(queue,autonomous);
+                DrainOrSchedule();
                 TimedPending(state,actions,combatOnly:false);
                 SyncTrainingEvents(queue);
             },()=>PlayerBattle()||PlayerControl.NeedsSelection(state));
@@ -104,16 +116,16 @@ public sealed partial class SimulationEngine
             double validationStart=watch.Elapsed.TotalMilliseconds;
             WorldIntegrity.Validate(state);
             double elapsed=watch.Elapsed.TotalMilliseconds;
-            if(state.Time!.EventDecisions is {} decisions)LastDiagnostics=new(state.Clock.Tick,elapsed,cloneMilliseconds,0,elapsed-validationStart,
+            if(state.Time!.EventDecisions is {} decisions)LastDiagnostics=new(state.Clock.Tick,elapsed,cloneMilliseconds,decisionTicks * 1000d / System.Diagnostics.Stopwatch.Frequency,elapsed-validationStart,
                 checked((int)(decisions.Evaluations-evaluationsBefore)),events.Pending.Count,state.Trades.Count-tradesBefore,
                 state.Characters.Count-1,GC.GetAllocatedBytesForCurrentThread()-allocation,GC.GetTotalMemory(false));
             return LastAdvance = progress;
         }
         catch { state = original; LastDiagnostics = diagnostics; throw; }
     }
-    private void DrainOrScheduleDecisions(EventScheduler queue, bool autonomous)
+    private void ScheduleReadyDecisions(EventScheduler queue, bool autonomous)
     {
-        if (!WorldPeriodEvents.Enabled(state)) { EventDecisions.Drain(state, planner, queue, autonomous); return; }
+
         var events = state.Time!.DiscreteEvents!;
         var decisions = state.Time.EventDecisions;
         if (decisions is null || decisions.Ready.Count == 0 || (!autonomous && !state.PlayerAutoSchedule)) return;
