@@ -159,7 +159,7 @@ public partial class Main
         var crystal = world.Currencies?.FirstOrDefault(c => c.Kind == CurrencyKind.SpiritStone && c.Enabled);
         if (crystal?.ResourceId == resource &&
             world.Currencies?.FirstOrDefault(c => c.Kind == CurrencyKind.Money && c.Enabled) is { } money)
-            return price == 0 ? $"尚無本地{crystal.Name}成交，匯率未形成" :
+            return price == 0 ? $"尚無本地成交，{crystal.Name}匯率未形成" :
                 $"本地成交匯率：1 {crystal.Name} = {price} {money.Name}";
         return price == 0 ? "尚無本地成交" : $"參考價 {price}";
     }

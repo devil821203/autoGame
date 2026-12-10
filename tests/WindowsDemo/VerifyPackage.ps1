@@ -21,13 +21,19 @@ $cases = [ordered]@{
     'demo-sound-smoke' = 'DEMO_SOUND_PASS'
     'player-panels-smoke' = 'PLAYER_PANELS_PASS'
     'save-preview-smoke' = 'SAVE_PREVIEW_PASS'
+    'market-orders-smoke' = 'MARKET_EXCHANGE_RATE_UI_PASS'
+    'settlement-smoke' = 'SETTLEMENT_MAP_INFLUENCE_VISIBILITY_PASS'
 }
 try {
     foreach ($name in $cases.Keys) {
         $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox ('profile-' + $name))).FullName
         $log = Join-Path $logs ($name + '.log')
         if (Test-Path -LiteralPath $log) { throw "測試證據已存在，請指定新的輸出目錄：$log" }
-        $arguments = @('--log-file', ('"' + $log + '"'), '--resolution', '1280x720', '--quit-after', '1800', '--', ('--' + $name))
+        $developerCase = $name -in @('market-orders-smoke', 'settlement-smoke')
+        $resolution = if ($developerCase) { '1920x1080' } else { '1280x720' }
+        $arguments = @('--log-file', ('"' + $log + '"'), '--resolution', $resolution, '--quit-after', '1800', '--')
+        if ($developerCase) { $arguments += '--developer-mode' }
+        $arguments += '--' + $name
         $process = Start-Process -FilePath $exe -WorkingDirectory $sandbox -ArgumentList $arguments -PassThru -WindowStyle Hidden
         if (!$process.WaitForExit(300000)) {
             $process.Kill()
