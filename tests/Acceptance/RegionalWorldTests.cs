@@ -54,30 +54,44 @@ internal static class RegionalWorldTests
         }),
         ("D07 local herb supplier travels, gathers from finite regional stock and resells after running out",()=>{
             var role=GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r=>r.Id=="wanderer");
-            var w=PlayableDemoScenario.Create("補貨往返",73420,role);
-            var region=w.HexMap!.Regional!.Regions[1];
-            var buyer=w.Characters.Single(a=>a.RegionId==region.Id && a.TestProfession==TestProfession.Pharmacist);
-            var seller=w.Characters.Single(a=>a.RegionId==region.Id && a.TestProfession==TestProfession.None && Inventory.Balance(w,a.Id,"herb")==6);
-            w.Ledger.Add(new(w.NextSequence++,0,"fixture:smaller-lot",seller.Id,region.ResourceOwner,"herb",3,"FixtureTransfer"));
-            w.Ledger.Add(new(w.NextSequence++,0,"fixture:working-funds",region.MarketOwner,buyer.Id,"spirit-stone",30,"FixtureTransfer"));
-            var engine=new SimulationEngine(w);
-            for(int day=1;day<=5;day++)
+            void VerifyRegion(int regionIndex)
             {
-                engine.AdvanceTo(day*86400L,autonomous:true);
-                var end=engine.Snapshot();
-                var market=end.Time!.MarketOrders!;
-                var fills=market.Fills.Where(f=>f.VenueId==region.MarketOwner && f.ResourceId=="herb" &&
-                    market.Orders[f.SellOrderId].OwnerId==seller.Id).ToArray();
-                var gathered=end.Ledger.Where(e=>e.To==seller.Id && e.ResourceId=="herb" && e.Reason=="Gathered").ToArray();
-                if(fills.Sum(f=>f.Quantity)<=3 || gathered.Length==0) continue;
-                Check(gathered.All(g=>end.Ledger.Any(e=>e.ActionId==g.ActionId && e.From==region.ResourceOwner &&
-                    e.ResourceId=="herb" && e.Quantity==g.Quantity)),"Restock did not reserve its actual local source");
-                Check(end.Events.Any(e=>e.Kind=="HexArrived" && e.Detail==seller.Id+":"+region.Resource) &&
-                    end.Events.Any(e=>e.Kind=="HexArrived" && e.Detail==seller.Id+":"+region.Town),
-                    "Seller obtained materials without travelling between resource and town");
-                return;
+                var w=PlayableDemoScenario.Create("補貨往返",73420,role);
+                var region=w.HexMap!.Regional!.Regions[regionIndex];
+                var buyer=w.Characters.Single(a=>a.Id.StartsWith("demo-resident:",StringComparison.Ordinal) && a.RegionId==region.Id && a.TestProfession==TestProfession.Pharmacist);
+                var seller=w.Characters.Single(a=>a.RegionId==region.Id && a.TestProfession==TestProfession.None && Inventory.Balance(w,a.Id,"herb")==6);
+                w.Ledger.Add(new(w.NextSequence++,0,"fixture:smaller-lot",seller.Id,region.ResourceOwner,"herb",3,"FixtureTransfer"));
+                w.Ledger.Add(new(w.NextSequence++,0,"fixture:working-funds",region.MarketOwner,buyer.Id,"spirit-stone",30,"FixtureTransfer"));
+                var engine=new SimulationEngine(w);
+                for(int day=1;day<=5;day++)
+                {
+                    engine.AdvanceTo(day*86400L,autonomous:true);
+                    var end=engine.Snapshot();
+                    var market=end.Time!.MarketOrders!;
+                    var fills=market.Fills.Where(f=>f.VenueId==region.MarketOwner && f.ResourceId=="herb" &&
+                        market.Orders[f.SellOrderId].OwnerId==seller.Id).ToArray();
+                    var gathered=end.Ledger.Where(e=>e.To==seller.Id && e.ResourceId=="herb" && e.Reason=="Gathered").ToArray();
+                    if (regionIndex == 0)
+                    {
+                        Check(gathered.Length == 0, "Unaffiliated supplier gathered from a restricted sect grove");
+                        Check(!end.Events.Any(e => e.Kind == "HexArrived" && e.Detail == seller.Id+":"+region.Resource &&
+                            e.ActionId.StartsWith("herb-trip:"+seller.Id+":",StringComparison.Ordinal)),
+                            "Supplier travelled to restock at a restricted sect grove");
+                        if (day == 5 && fills.Any()) return;
+                        continue;
+                    }
+                    if(fills.Sum(f=>f.Quantity)<=3 || gathered.Length==0) continue;
+                    Check(gathered.All(g=>end.Ledger.Any(e=>e.ActionId==g.ActionId && e.From==region.ResourceOwner &&
+                        e.ResourceId=="herb" && e.Quantity==g.Quantity)),"Restock did not reserve its actual local source");
+                    Check(end.Events.Any(e=>e.Kind=="HexArrived" && e.Detail==seller.Id+":"+region.Resource) &&
+                        end.Events.Any(e=>e.Kind=="HexArrived" && e.Detail==seller.Id+":"+region.Town),
+                        "Seller obtained materials without travelling between resource and town");
+                    return;
+                }
+                throw new Exception($"No sale of gathered local herbs within five days in {region.Id}");
             }
-            throw new Exception("No sale of gathered local herbs within five days");
+            VerifyRegion(0);
+            VerifyRegion(1);
         }),
         ("D11 regional connectivity validation rejects an isolated forest resource",()=>{
             var world=RegionalWorldScenario.Create();

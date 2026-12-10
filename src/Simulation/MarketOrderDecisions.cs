@@ -9,8 +9,9 @@ internal static class MarketOrderDecisions
     {
         if (actor.TestProfession!=TestProfession.None || actor.Hostile || actor.Health<=0 ||
             w.HexMap?.Regional is not {Frontier:not null} topology || w.Time?.MarketOrders is not {} market ||
-            market.Fills.Count==0 || actor.RegionId==topology.Regions[0].Id) return null;
-        var region=topology.Regions.Single(r=>r.Id==actor.RegionId);
+            market.Fills.Count==0) return null;
+        var region=topology.Regions.SingleOrDefault(r=>r.Id==actor.RegionId);
+        if (region is null || (region.Id == topology.Regions[0].Id && w.SectFacilities is not null)) return null;
         var position=HexNavigation.Position(w.HexMap,actor);
         if(position!=region.Town && position!=region.Resource) return null;
         var previous=market.Fills.LastOrDefault(fill=>fill.ResourceId=="herb" && fill.VenueId==region.MarketOwner &&
