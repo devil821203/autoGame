@@ -17,15 +17,6 @@ public static class MarketOrders
         MarketOrderIntegrity.Validate(w);
     }
     internal static long Duration(WorldState w)=>checked(w.Time!.MarketOrders!.Settings.Rules.OperationMinutes*60L);
-    internal static string? Eligibility(WorldState w,ActionIntent i,MarketVenue venue)
-    {
-        var actor=w.Characters.Single(a=>a.Id==i.ActorId);
-        if(actor.Health<=0||!IsAtVenue(w,actor,venue)||BoardBattleActions.Participant(w,actor.Id)||CombatActions.Active(w,actor.Id) is not null)return "Order requires a living actor in the same-region town outside combat";
-        if(i.OrganizationId is {} org&&(!w.Organizations.Any(o=>o.Id==org&&o.LeaderId==actor.Id)||actor.OrganizationId!=org))return "Organization order requires its own leader";
-        return null;
-    }
-    internal static string? Validate(WorldState w,ActionIntent i)
-    {
     public static bool IsAtVenue(WorldState w, CharacterState actor, MarketVenue venue)
     {
         if (actor.RegionId != venue.RegionId || actor.DemoLocationId != venue.LocationId) return false;
@@ -35,6 +26,15 @@ public static class MarketOrders
         return location.HasValue &&
             HexNavigation.Position(w.HexMap, actor) == location;
     }
+    internal static string? Eligibility(WorldState w,ActionIntent i,MarketVenue venue)
+    {
+        var actor=w.Characters.Single(a=>a.Id==i.ActorId);
+        if(actor.Health<=0||!IsAtVenue(w,actor,venue)||BoardBattleActions.Participant(w,actor.Id)||CombatActions.Active(w,actor.Id) is not null)return "Order requires a living actor in the same-region town outside combat";
+        if(i.OrganizationId is {} org&&(!w.Organizations.Any(o=>o.Id==org&&o.LeaderId==actor.Id)||actor.OrganizationId!=org))return "Organization order requires its own leader";
+        return null;
+    }
+    internal static string? Validate(WorldState w,ActionIntent i)
+    {
         if(w.Time?.MarketOrders is not {} market)return "R5 order book not enabled";
         if(i.DurationTicks!=0||i.MissionId is not null||i.Offer is not null||i.Policy is not null||i.StockReservation is not null||i.SocialOfferId is not null)return "Unexpected order payload";
         if(market.Commands.Any(c=>c.Intent.ActorId==i.ActorId))return "Actor busy submitting market command";

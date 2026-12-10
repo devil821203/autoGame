@@ -20,14 +20,13 @@ internal static class RegionalWorldTests
             var w=PlayableDemoScenario.Create("遠方交易",73420,role);
             var region=w.HexMap!.Regional!.Regions[1];
             var locals=w.Characters.Where(c=>c.Id.StartsWith("demo-resident:",StringComparison.Ordinal) && c.RegionId==region.Id).Take(2).ToArray();
-            var buyer=locals[0] with {TestProfession=TestProfession.Pharmacist};
-            var seller=locals[1] with {TestProfession=TestProfession.None,DesiredStones=100};
-            w.Characters[w.Characters.FindIndex(c=>c.Id==buyer.Id)]=buyer;
-            w.Characters[w.Characters.FindIndex(c=>c.Id==seller.Id)]=seller;
+            var buyer=locals[0];
+            var seller=locals[1];
             long price=w.Time!.MarketOrders!.Settings.BasePrices["herb"];
             long need=w.LifeSystem!.Recipes.Where(r=>r.Skill==LifeSkillKind.Pharmacy).Max(r=>r.Inputs.GetValueOrDefault("herb"));
-            w.Ledger.Add(new(w.NextSequence++,0,"fixture-production-funds","$genesis",buyer.Id,"spirit-stone",need*price,"Genesis"));
-            w.Ledger.Add(new(w.NextSequence++,0,"fixture-surplus-herb","$genesis",seller.Id,"herb",need,"Genesis"));
+            Check(buyer.TestProfession==TestProfession.Pharmacist && Inventory.Balance(w,buyer.Id,"herb")==0 &&
+                Inventory.Balance(w,buyer.Id,"spirit-stone")>=need*price && Inventory.Balance(w,seller.Id,"herb")>=need,
+                "The starting town has no funded pharmacist and local supplier");
             var engine=new SimulationEngine(w);
             for (int hour=1;hour<=12;hour++)
             {
@@ -42,6 +41,22 @@ internal static class RegionalWorldTests
             Check(market.Orders[fill.BuyOrderId].ActorId==buyer.Id && market.Orders[fill.SellOrderId].ActorId==seller.Id &&
                 fill.Quantity==need && fill.UnitPrice==price && Inventory.Balance(result,seller.Id,"spirit-stone")==need*price,
                 "The unattended local fill did not conserve the supplier's payment");
+            engine.AdvanceTo(24*3600L,autonomous:true);
+            var end=engine.Snapshot();
+            var life=end.LifeSystem!;
+            var service=end.PaidServiceReceipts.Single(r=>r.Success && r.Contract.ClientId==seller.Id &&
+                r.Contract.ProviderId==buyer.Id && r.Contract.ServiceId=="ointment");
+            var ownBatches=life.Receipts.Where(r=>r.ActorId==buyer.Id &&
+                !end.PaidServiceReceipts.Any(s=>s.ActionId==r.ActionId)).ToArray();
+            long used=ownBatches.Sum(batch=>life.Recipes.Single(r=>r.Id==batch.RecipeId).Inputs["herb"]);
+            var finalMarket=end.Time!.MarketOrders!;
+            long purchased=finalMarket.Fills.Where(f=>f.ResourceId=="herb" &&
+                finalMarket.Orders[f.BuyOrderId].ActorId==buyer.Id).Sum(f=>f.Quantity);
+            Check(used>0 && Inventory.Balance(end,buyer.Id,"herb")==purchased-used &&
+                Inventory.Balance(end,buyer.Id,"ointment")>0,"Purchased materials did not balance with personal production");
+            Check(service.Contract.MaterialSource==ServiceMaterialSource.Client && Inventory.Balance(end,seller.Id,"ointment")>0 &&
+                end.Ledger.Any(e=>e.ActionId==service.ActionId && e.To==buyer.Id && e.Reason=="PaidServicePayment" &&
+                    e.Quantity==service.Contract.Fee),"Local service did not deliver medicine and settle its fee");
         }),
         ("D02 market observation and orders require the actual local town hex",()=>{
             var role=GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r=>r.Id=="merchant");
@@ -144,9 +159,3 @@ internal static class RegionalWorldTests
         })
     };
 }
-            engine.AdvanceTo(24*3600L,autonomous:true);
-            var end=engine.Snapshot();
-            var recipe=end.LifeSystem!.Recipes.FirstOrDefault(r=>r.Skill==LifeSkillKind.Pharmacy &&
-                Inventory.Balance(end,buyer.Id,r.Output)>0);
-            Check(recipe is not null && Inventory.Balance(end,buyer.Id,"herb")==need-recipe.Inputs["herb"],
-                "The remote pharmacist did not turn the purchased herbs into one batch of medicine");

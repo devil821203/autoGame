@@ -1,0 +1,279 @@
+using Cultivation.Domain;
+
+namespace Cultivation.Simulation;
+
+public static class PlayableDemoScenario
+{
+    public const string RolesPath = "characters/playable-demo-roles.json";
+
+    public static WorldState Create(string name, ulong? seed, DemoStartingRole role,GameConfiguration? configuration=null)
+        => CreateWorld(name,seed,role,configuration ?? GameConfiguration.Find(),null);
+
+    public static WorldState CreatePerformanceFixture(ulong seed, DemoStartingRole role, int residents)
+    {
+        if (residents is not (500 or 1000)) throw new ArgumentOutOfRangeException(nameof(residents));
+        return CreateWorld("效能量測",seed,role,GameConfiguration.Find(),residents);
+    }
+
+    private static WorldState CreateWorld(string name, ulong? seed, DemoStartingRole role, GameConfiguration config, int? performanceResidents)
+    {
+        var rules = config.Read<RegionalGenerationRules>("world/playable-demo-regions.json");
+        var world = RegionalWorldScenario.Create(name, seed, config, rules, enableTestProcurement:false);
+        var topology = world.HexMap!.Regional!;
+        topology.Frontier = new() { Rules = config.Read<FrontierRules>(RegionalFrontierGeneration.RulesPath) };
+        RegionalFrontierGeneration.Validate(topology);
+        PopulateWolfDen(world,config);
+        PopulateRegions(world, config, performanceResidents);
+        PopulateSettlements(world,config);
+        PopulateCourtyards(world,config);
+        world.HexMap.BuildingDefinitions.Add(config.Read<BuildingDefinition>("buildings/playable-demo-quarry.json"));
+        int playerIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+        var player = world.Characters[playerIndex];
+        var organizationId = player.OrganizationId;
+        if (role.Position != OrganizationPosition.Leader && organizationId is not null)
+        {
+            int organizationIndex = world.Organizations.FindIndex(org => org.Id == organizationId && org.LeaderId == player.Id);
+            int successorIndex = world.Characters.FindIndex(actor => actor.Id != player.Id &&
+                actor.OrganizationId == organizationId && !actor.Hostile);
+            if (organizationIndex < 0 || successorIndex < 0)
+                throw new InvalidDataException("Demo starting sect has no eligible leader.");
+            var successor = world.Characters[successorIndex];
+            world.Organizations[organizationIndex] = world.Organizations[organizationIndex] with { LeaderId = successor.Id };
+            world.Characters[successorIndex] = successor with { Position = OrganizationPosition.Leader };
+        }
+
+        world.Characters[playerIndex] = player with
+        {
+            DemoRole = role,
+            Aspiration = role.Aspiration,
+            TestProfession = role.Profession,
+            Position = role.Position,
+            OrganizationId = role.Position == OrganizationPosition.None ? null : organizationId,
+            DemoLocationId = role.Position == OrganizationPosition.None ? player.DemoLocationId : "sect",
+            HexPosition = role.Position == OrganizationPosition.None ? player.HexPosition : HexNavigation.Resolve(world.HexMap!, "sect")
+        };
+
+        var crystal = config.Read<CurrencyDefinition>("items/playable-demo-spirit-stone.json");
+        if (crystal is not { Kind: CurrencyKind.SpiritStone, Enabled: true } ||
+            string.IsNullOrWhiteSpace(crystal.ResourceId) || string.IsNullOrWhiteSpace(crystal.Name) ||
+            world.Items.Any(item => item.Id == crystal.ResourceId))
+            throw new InvalidDataException("items/playable-demo-spirit-stone.json: invalid classification, name or resource ID");
+        world.Currencies = world.Currencies!.Select(currency => currency.Kind == crystal.Kind ? crystal : currency).ToList();
+        world.Items.Add(new(crystal.ResourceId,crystal.Name,"貨幣"));
+        if (role.Stock is not null)
+        {
+            foreach (var (item, amount) in role.Stock)
+            {
+                if (amount <= 0 || !world.Items.Any(definition => definition.Id == item))
+                    throw new InvalidDataException($"{RolesPath}: invalid starting stock {role.Id}/{item}");
+                world.Ledger.Add(new(world.NextSequence++, 0, $"demo-role:{role.Id}:{item}",
+                    "$genesis", player.Id, item, amount, "Genesis"));
+            }
+        }
+        if (role.Id == "disciple")
+            PublishStarterMission(world, organizationId!,config);
+        if (role.Id == "physician")
+        {
+            const string path = "characters/playable-demo-patient.json";
+            var setup = config.Read<StartingPatient>(path);
+            int index = world.Characters.FindIndex(actor => actor.Id == setup.ActorId && actor.Id != player.Id &&
+                !actor.Hostile && actor.MonsterKind == MonsterKind.None);
+            if (index < 0 || setup.Health is <= 0 or >= 100)
+                throw new InvalidDataException($"{path}: invalid ActorId or Health");
+            world.Characters[index] = world.Characters[index] with
+            {
+                Health = setup.Health, RegionId = player.RegionId,
+                DemoLocationId = player.DemoLocationId, HexPosition = player.HexPosition
+            };
+            EventDecisions.Request(world, setup.ActorId, DecisionTrigger.StateChanged);
+        }
+        WorldIntegrity.Validate(world);
+        return world;
+    }
+
+    private sealed record CourtyardRules(int Radius);
+
+    private static void PopulateCourtyards(WorldState world,GameConfiguration config)
+    {
+        const string path="buildings/playable-demo-courtyard.json";
+        int radius=config.Read<CourtyardRules>(path).Radius;
+        if(radius is <1 or >32) throw new InvalidDataException($"{path}: Radius must be 1 through 32");
+        var map=world.HexMap!;
+        map.LocalSites ??= [];
+        foreach(var site in map.Sites.Where(site=>site.OrganizationId is not null))
+        {
+            if(map.LocalSites.Any(layout=>layout.SiteId==site.Id)) continue;
+            var cells=map.Tiles.Where(tile=>site.Anchor.DistanceTo(tile.Coord)<=radius && HexNavigation.Passable(tile))
+                .Select(tile=>new LocalCell(tile.Coord.Q-site.Anchor.Q+radius,tile.Coord.R-site.Anchor.R+radius));
+            var planner=new LocalConstruction(site.Id,cells,new(radius,radius));
+            map.LocalSites.Add(planner.Snapshot());
+        }
+    }
+    private sealed record StartingPatient(string ActorId, int Health);
+
+    private sealed record StartingDen(string Location,int Health,int Attack,int Defense,long Herbs,string ManualSkill);
+
+    private static void PopulateWolfDen(WorldState world,GameConfiguration config)
+    {
+        const string path = "combat/playable-demo-den.json";
+        var rules = config.Read<StartingDen>(path);
+        var map = world.HexMap!;
+        if (rules.Location != "dungeon" || HexNavigation.Resolve(map,rules.Location) is not { } cell ||
+            rules.Health is < 1 or > 100 || rules.Attack < 0 || rules.Defense < 0 || rules.Herbs < 0)
+            throw new InvalidDataException($"{path}: invalid Location, Health, Attack, Defense or Herbs");
+        var pack = new MonsterPopulation("demo:dungeon:wolves","wolf",cell,1,1);
+        var wolf = new CharacterState("demo:dungeon:wolf","秘境灰狼")
+        {
+            Hostile = true, MonsterKind = MonsterKind.Wolf, Health = rules.Health,
+            BaseAttack = rules.Attack, BaseDefense = rules.Defense,
+            DemoLocationId = rules.Location, HexPosition = cell, RegionId = RegionGeometry.At(map,cell)!.Id,
+            Mindset = world.MindsetRules?.Initial, Stamina = world.StaminaRules is { } stamina ? new(stamina.Maximum) : null
+        };
+        world.Characters.Add(wolf);
+        map.Ecology = new HexEcology([pack],[]).Snapshot();
+        map.EcologyCombatants = new(StringComparer.Ordinal) { [wolf.Id] = pack.Id };
+        var nodes = new HexWorldNodes(map.NodeHistory ?? []);
+        if (!nodes.EstablishDen(world,pack,"demo:dungeon:den","demo:dungeon:den-founded"))
+            throw new InvalidDataException($"{path}: cannot establish den at Location");
+        map.NodeHistory = nodes.Snapshot();
+        const string account = "demo:dungeon:den";
+        world.Organizations.Add(new(account,"秘境資源",RegionId:wolf.RegionId));
+        var skill=world.Methods!.Catalog.Methods.SelectMany(m=>m.Skills).SingleOrDefault(s=>s.Id==rules.ManualSkill)
+            ?? throw new InvalidDataException($"{path}: unknown ManualSkill");
+        string manual=MethodTraining.ManualId(skill.Id);
+        world.Items.Add(new(manual,skill.Name+"秘籍","功法典籍"));
+        world.Ledger.Add(new(world.NextSequence++,0,"demo:den:manual","$genesis",account,manual,1,"Genesis"));
+        if (rules.Herbs > 0)
+            world.Ledger.Add(new(world.NextSequence++,0,"demo:den:herbs","$genesis",account,"herb",rules.Herbs,"Genesis"));
+    }
+
+    private sealed record TownHousehold(string RoleId, Dictionary<string,long> Stock);
+    private sealed record PopulationSetup(int NpcCount, TownHousehold[] TownHouseholds);
+
+    private static void PopulateSettlements(WorldState world,GameConfiguration config)
+    {
+        var map = world.HexMap!;
+        var rules = config.Read<SettlementRuntimeRules>("settlements/runtime.json");
+        SettlementEconomyIntegrity.ValidateRules(rules);
+        world.SettlementRules = rules;
+        world.SettlementDailyEconomy = config.Read<SettlementDailyEconomyRules>("settlements/daily-economy.json") with
+        {
+            Ages = config.Read<SettlementAgeRules>(SettlementDemographics.RulesPath),
+            Income = config.Read<PopulationIncomeRules>(SettlementPopulationIncome.RulesPath)
+        };
+        world.SettlementBuildingRules = SettlementIntegrity.ReadRules(config);
+        foreach (var item in config.Read<List<ItemDefinition>>("settlements/items.json"))
+            if (!world.Items.Any(existing => existing.Id == item.Id)) world.Items.Add(item);
+        world.SettlementMigrations = [];
+        var claimed = map.Sites.Select(site => site.Anchor).ToHashSet();
+        foreach (var site in map.Sites.Where(s => s.Kind is SiteKind.Village or SiteKind.Town or SiteKind.City))
+        {
+            var region = RegionGeometry.At(map,site.Anchor)!;
+            string treasury = site.Id + ":treasury", residents = site.Id + ":residents";
+            world.Organizations.Add(new(treasury,site.Name+"公庫",RegionId:region.Id));
+            world.Organizations.Add(new(residents,site.Name+"居民",RegionId:region.Id));
+            var settlement = new SettlementState
+            {
+                Id=site.Id,SiteId=site.Id,OrganizationId=treasury,ResidentsAccountId=residents,
+                Level=rules.InitialLevel,Population=rules.InitialPopulation,WorkingPopulation=rules.InitialPopulation,
+                Happiness=rules.InitialHappiness,PopulationCapacity=rules.HallCapacity,Territory=[site.Anchor],
+                GrowthProgress=world.SettlementDailyEconomy.PopulationGrowth?.InitialValue??0,PopulationIncome=[],
+                Buildings=[new("hall",SettlementBuildingKind.TownHall,site.Anchor,0,0)]
+            };
+            SettlementDemographics.Initialize(settlement,world.SettlementDailyEconomy.Ages!);
+            int remaining = settlement.WorkingPopulation;
+            foreach (var kind in new[]{SettlementBuildingKind.Farm,SettlementBuildingKind.Forestry})
+            {
+                var requirement = world.SettlementBuildingRules.Single(r => r.Kind == kind);
+                var tile = map.Tiles.Where(t => !claimed.Contains(t.Coord) && t.PlaceId is null &&
+                    t.LocalOrganizationId is null && RegionGeometry.At(map,t.Coord)?.Id == region.Id &&
+                    SettlementPlacement.Allows(requirement,t)).MinBy(t => (site.Anchor.DistanceTo(t.Coord),t.Coord.Q,t.Coord.R));
+                if (tile is null) continue;
+                claimed.Add(tile.Coord);
+                settlement.Territory.Add(tile.Coord);
+                int workers = Math.Min(remaining,rules.EmployeeLimit);
+                settlement.Buildings.Add(new(kind.ToString(),kind,tile.Coord,workers,rules.EmployeeLimit));
+                remaining -= workers;
+            }
+            settlement.Buildings.Add(new("shop",SettlementBuildingKind.Shop,site.Anchor,
+                Math.Min(remaining,rules.EmployeeLimit),rules.EmployeeLimit));
+            world.Settlements.Add(settlement);
+            if (rules.InitialStones > 0)
+                world.Ledger.Add(new(world.NextSequence++,0,site.Id+":founding","$genesis",treasury,"spirit-stone",rules.InitialStones,"Genesis"));
+        }
+    }
+
+    private static void PopulateRegions(WorldState world, GameConfiguration config, int? performanceResidents)
+    {
+        const string path = "characters/playable-demo-population.json";
+        var setup = config.Read<PopulationSetup>(path);
+        int target = setup.NpcCount;
+        int existing = world.Characters.Count(a => a.Id != world.ControlledCharacterId && a.MonsterKind == MonsterKind.None);
+        if (target is < 300 or > 500 || existing > target)
+            throw new InvalidDataException($"{path}: invalid NpcCount {target}");
+        target = performanceResidents ?? target;
+        var templates = config.Read<CharacterState[]>("characters/autonomous.json")
+            .Where(a => a.Id != "player" && a.MonsterKind == MonsterKind.None && a.OrganizationId is null).ToArray();
+        if (templates.Length == 0)
+            throw new InvalidDataException("characters/autonomous.json: no independent residents");
+        var regions = world.HexMap!.Regional!.Regions;
+        var roles = config.Read<DemoStartingRole[]>(RolesPath).ToDictionary(role => role.Id);
+        if (setup.TownHouseholds is null || setup.TownHouseholds.Length > (target-existing)/regions.Count)
+            throw new InvalidDataException($"{path}: invalid TownHouseholds count");
+        foreach (var household in setup.TownHouseholds)
+            if (household is null || !roles.ContainsKey(household.RoleId) || household.Stock is null ||
+                household.Stock.Any(entry => entry.Value <= 0 || !world.Items.Any(item => item.Id == entry.Key)))
+                throw new InvalidDataException($"{path}: invalid TownHouseholds role or Stock");
+        for (int i = 0; i < target - existing; i++)
+        {
+            var region = regions[i % regions.Count];
+            var template = templates[i % templates.Length];
+            int family = i / regions.Count;
+            var household = family < setup.TownHouseholds.Length ? setup.TownHouseholds[family] : null;
+            var role = household is null ? null : roles[household.RoleId];
+            var actor = template with
+            {
+                Id = $"demo-resident:{i}", Name = $"{region.Name}・{role?.Name ?? template.Name}（{i + 1}）",
+                TestProfession = role?.Profession ?? template.TestProfession,
+                Aspiration = role?.Aspiration ?? template.Aspiration,
+                RegionId = region.Id, DemoLocationId = "town", HexPosition = region.Town,
+                CurrentAttributeModifiers = [], Mindset = world.MindsetRules?.Initial,
+                Stamina = world.StaminaRules is { } stamina ? new(stamina.Maximum) : null,
+                LifeSkills = world.LifeSkillRules is null ? null : new(),
+                MortalCultivation = world.MortalActionRules is { } mortal ? new()
+                {
+                    BaseAttributes = Enum.GetValues<MortalAttribute>().ToDictionary(a => a, _ => mortal.InitialAttributeValue)
+                } : null
+            };
+            world.Characters.Add(actor);
+            if (household is not null)
+                foreach (var (item,amount) in household.Stock)
+                    world.Ledger.Add(new(world.NextSequence++,0,$"founding:{actor.Id}:{item}",
+                        "$genesis",actor.Id,item,amount,"Genesis"));
+            EventDecisions.Request(world, actor.Id, DecisionTrigger.Startup);
+        }
+        TimeActions.Refresh(world);
+    }
+
+    private static void PublishStarterMission(WorldState world, string organizationId,GameConfiguration config)
+    {
+        const string path = "organizations/playable-demo-starter-mission.json";
+        var template = config.Read<MissionTemplate>(path);
+        var organization = world.Organizations.Single(org => org.Id == organizationId);
+        int leaderIndex = world.Characters.FindIndex(actor => actor.Id == organization.LeaderId);
+        var leader = world.Characters[leaderIndex];
+        world.Characters[leaderIndex] = leader with
+        {
+            DemoLocationId = "sect",
+            HexPosition = HexNavigation.Resolve(world.HexMap!, "sect")
+        };
+        long deadline = checked(template.DeadlineDays * world.Time!.Rules.TicksPerDay);
+        var intent = new ActionIntent("demo-publish-starter-herbs", leader.Id, organization.Id, "herb", 1, 0,
+            DecisionSource.Npc, ActionKind.PublishMission,
+            Offer: new("demo-starter-herbs", template.Quantity, template.UnitPrice, deadline, template.MaximumBudget));
+        if (ActionValidator.Validate(world, intent) is { } error)
+            throw new InvalidDataException($"{path}: {error}");
+        ActionExecutor.Execute(world, intent);
+        MissionExpiryEvents.Sync(world, new EventScheduler(world.Time.DiscreteEvents!));
+    }
+}

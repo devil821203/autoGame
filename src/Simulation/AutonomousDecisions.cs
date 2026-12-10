@@ -44,7 +44,8 @@ internal static class AutonomousDecisions
                 var rest = new ActionIntent("ap-rest:" + actor.Id + ":" + w.Clock.Tick, actor.Id, actor.Id, "stamina", 1, 0, source, ActionKind.Rest, "AP不足，休息回復行動能力");
                 if (QueuePriority(rest, "Recover action points")) { evaluated++; continue; }
             }
-            bool canRequestHealing = PaidLifeServices.Evaluate(w, actor, source).Any(c => c.Intent.ResourceId is "medical" or "severe-injury" && ActionValidator.Validate(w, c.Intent) is null);
+            bool canRequestHealing = actor.Health is > 0 and < 100 && !actor.SeverelyInjured &&
+                PaidLifeServices.Evaluate(w, actor, source).Any(c => c.Intent.ResourceId == "medical" && ActionValidator.Validate(w, c.Intent) is null);
             if (w.StaminaRules is { } stamina && !actor.SeverelyInjured && (actor.Stamina!.Current < stamina.ActivityCost || stamina.HealthRecoveryPerTick > 0 && actor.Health is > 0 and < 100 && !canRequestHealing) && CombatActions.Active(w, actor.Id) is null)
             {
                 var rest = new ActionIntent("rest:" + actor.Id + ":" + w.Clock.Tick, actor.Id, actor.Id, "stamina", 1, 0, source, ActionKind.Rest, "體力不足或受傷，先休息回復" );
@@ -72,10 +73,13 @@ internal static class AutonomousDecisions
             }
             if (actor.RegionId != "valley")
             {
-                if (w.HexMap?.Regional?.Frontier is not null && actor.TestProfession != TestProfession.None)
+                if (w.HexMap?.Regional?.Frontier is not null)
                 {
-                    var work = LifeDecisions.Evaluate(w, actor, source)
-                        .OrderByDescending(candidate => candidate.Score).ThenBy(candidate => candidate.Intent.Kind);
+                    IEnumerable<ScoredAction> choices = actor.TestProfession == TestProfession.None
+                        ? [] : LifeDecisions.Evaluate(w, actor, source);
+                    if (Inventory.Balance(w,actor.Id,"spirit-stone") > 0)
+                        choices = choices.Concat(PaidLifeServices.Evaluate(w, actor, source));
+                    var work = choices.OrderByDescending(candidate => candidate.Score).ThenBy(candidate => candidate.Intent.Kind);
                     if (work.Any(candidate => QueuePriority(candidate.Intent with { DecisionDetail = candidate.Reason },
                             candidate.Reason, candidate.Score))) continue;
                 }
