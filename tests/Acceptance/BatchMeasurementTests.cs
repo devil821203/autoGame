@@ -99,6 +99,11 @@ internal static class BatchMeasurementTests
                 (row => row["LivingResidents"] = -1, "Invalid living population"),
                 (row => row["Settlements"]![0]!["WorkingPopulation"] = 6, "Invalid settlement population"),
                 (row => row["Ecology"]![0]!["Count"] = -1, "Invalid ecology population"),
+                (row => row.AsObject().Remove("Ecology"), "Missing or invalid ecology array"),
+                (row => row["Ecology"] = null, "Missing or invalid ecology array"),
+                (row => row["Ecology"] = new JsonObject(), "Missing or invalid ecology array"),
+                (row => row["LastOrderBookFills"] = null, "Invalid closing fills array"),
+                (row => row["LastOrderBookFills"] = new JsonObject(), "Invalid closing fills array"),
                 (row => row["Resources"]![0]!["Available"] = -1, "Resource conservation failed for herb"),
                 (row => row["Resources"]![0]!["Sources"]!["$genesis"] = 11, "Resource conservation failed for herb"),
                 (row => {

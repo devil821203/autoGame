@@ -233,20 +233,21 @@ public static class DemoSoakAudit
             maximumPopulation = Math.Max(maximumPopulation, population);
             minimumResidents = Math.Min(minimumResidents, residents);
             maximumResidents = Math.Max(maximumResidents, residents);
-            if (row.GetProperty("Ecology") is { ValueKind: JsonValueKind.Array } ecology)
+            if (!row.TryGetProperty("Ecology", out var ecology) || ecology.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException($"Missing or invalid ecology array: {path}");
+            bool hasPositivePopulation = false;
+            foreach (var group in ecology.EnumerateArray())
             {
-                bool hasPositivePopulation = false;
-                foreach (var group in ecology.EnumerateArray())
-                {
-                    long count = group.GetProperty("Count").GetInt64();
-                    if (count < 0 || count > group.GetProperty("Capacity").GetInt64())
-                        throw new InvalidDataException($"Invalid ecology population: {path}");
-                    hasPositivePopulation |= count > 0;
-                }
-                if (!hasPositivePopulation) daysWithoutEcologyGroups++;
+                long count = group.GetProperty("Count").GetInt64();
+                if (count < 0 || count > group.GetProperty("Capacity").GetInt64())
+                    throw new InvalidDataException($"Invalid ecology population: {path}");
+                hasPositivePopulation |= count > 0;
             }
+            if (!hasPositivePopulation) daysWithoutEcologyGroups++;
             if (row.GetProperty("LastTrades").GetArrayLength() > 0) firstMarketTradeDay ??= day;
-            var fills = legacy ? [] : orderBookFills.Deserialize<MarketFill[]>() ?? [];
+            if (!legacy && orderBookFills.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException($"Invalid closing fills array: {path}");
+            var fills = legacy ? [] : orderBookFills.Deserialize<MarketFill[]>()!;
             var currentFills = new Dictionary<(string Venue, string Resource), MarketFill>(fills.Length);
             bool tradedToday = false;
             foreach (var fill in fills)
