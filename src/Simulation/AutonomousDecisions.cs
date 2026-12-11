@@ -207,7 +207,12 @@ internal static class AutonomousDecisions
                     var trip = (actor.RegionId, actor.DemoLocationId, actor.HexPosition, destination);
                     if (!travelTimes.TryGetValue(trip, out long ticks))
                         travelTimes.Add(trip, ticks = HexNavigation.Duration(w, actor, destination));
-                    if (c.Intent.MissionId is { } missionId && w.Missions.Single(m => m.Id == missionId).DeadlineTick - w.Clock.Tick <= ticks + 2) return c;
+                    if (ticks == long.MaxValue) return c;
+                    if (c.Intent.MissionId is { } missionId)
+                    {
+                        long remaining = w.Missions.Single(m => m.Id == missionId).DeadlineTick - w.Clock.Tick;
+                        if (remaining <= 2 || ticks >= remaining - 2) return c;
+                    }
                     return new ScoredAction(new(c.Intent.Id, actor.Id, destination, "travel", 1, 0, source, ActionKind.Travel),
                         c.Score / (1 + ticks / (double)w.Rules.PlanLifetimeTicks), $"為{c.Intent.Kind}前往{destination}，旅行{ticks} Tick；依計畫期限折算旅行成本，抵達後重評。{c.Reason}");
                 }).OrderByDescending(c => c.Score).ThenBy(c => c.Intent.Kind).ToArray();

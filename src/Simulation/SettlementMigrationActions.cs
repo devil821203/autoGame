@@ -40,7 +40,7 @@ internal static class SettlementMigrationActions
             var destinations=w.Settlements.Where(s=>s!=origin && s.Population<s.PopulationCapacity &&
                 s.WorkingPopulation==s.Buildings.Sum(b=>b.EmployeeCount)).Select(s=>(Town:s,Job:Vacancy(w,s)))
                 .Where(p=>p.Job is not null)
-                .Select(p=>(p.Town,p.Job,Distance:HexNavigation.Path(map,anchors[origin.SiteId],anchors[p.Town.SiteId],out long cost,occupied) is null ? long.MaxValue : cost))
+                .Select(p=>(p.Town,p.Job,Distance:HexNavigation.Duration(map,anchors[origin.SiteId],anchors[p.Town.SiteId],occupied)))
                 .Where(p=>p.Distance<long.MaxValue).OrderBy(p=>p.Distance).ThenBy(p=>p.Town.Id,StringComparer.Ordinal);
             var choice=destinations.FirstOrDefault();
             if (choice.Town is not { } target || choice.Job is not { } job) continue;

@@ -10,8 +10,8 @@ internal static class HexTravel
         if (!w.DemoMapEnabled || (map.Regional is null&&actor.RegionId != "valley") || i.ResourceId != "travel" || i.Quantity != 1 || i.DurationTicks != 0 || i.MissionId is not null ||
             w.Scheduled.Any(t => t.Intent.ActorId == actor.Id) || RegionGeometry.Resolve(map,actor,i.TargetId) is not { } target)
             return "旅行條件不符：請確認角色可行動且目的地有效";
-        var path = HexNavigation.Path(map, HexNavigation.Position(map, actor), target,out long duration);
-        if (path is null || path.Count == 0) return "目的地無法抵達，或已位於該地塊";
+        long duration = HexNavigation.Duration(map, HexNavigation.Position(map, actor), target);
+        if (duration is long.MaxValue or 0) return "目的地無法抵達，或已位於該地塊";
         return duration > long.MaxValue - w.Clock.Tick ? "旅行時間超出上限" : null;
     }
     internal static void Start(WorldState w, ActionIntent i)

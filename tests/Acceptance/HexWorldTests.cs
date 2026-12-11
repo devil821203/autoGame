@@ -10,7 +10,8 @@ internal static class HexWorldTests
     {
         public IReadOnlyList<ScoredAction> Evaluate(LocalObservation o) =>
             [new(new("garden-plan", o.Actor.Id, "grove", "herb", 1, 0, DecisionSource.Player, ActionKind.SectGather),
-                1_000_000, "Use the completed local herb facility")];
+                1_000_000, "Use the completed local herb facility"),
+             new(new("fallback-transfer", o.Actor.Id, "sect", "spirit-stone", 1, 0, DecisionSource.Player, ActionKind.Transfer), 1, "Contribute one coin")];
     }
 
     private static void Check(bool condition, string message) { if (!condition) throw new Exception(message); }
@@ -62,6 +63,16 @@ internal static class HexWorldTests
             var from = HexNavigation.Resolve(map, "town")!.Value; var target = HexNavigation.Resolve(map, "dungeon")!.Value;
             Check(HexNavigation.Path(map, from, target)!.SequenceEqual(HexNavigation.Path(map, from, target)!), "Unstable path");
             Check(HexNavigation.Path(map, from, new(5, 1)) is null && HexNavigation.Path(map, from, new(1, 1)) is null, "Water or mountains traversed");
+            var player = w.Characters.Single(actor => actor.Id == w.ControlledCharacterId);
+            var here = HexNavigation.Position(map, player);
+            foreach (var blocked in new[] { new HexCoord(5, 1), new HexCoord(1, 1) })
+            {
+                Check(HexNavigation.Duration(map, blocked, blocked) == long.MaxValue, "Impassable origin received a zero-distance estimate");
+                Check(HexNavigation.Duration(map, here, blocked) == long.MaxValue, "Blocked destination received a travel estimate");
+                Check(HexTravel.Validate(w, Travel("unreachable", blocked.ToString())) is not null, "Blocked trip passed dispatch validation");
+            }
+            Check(HexNavigation.Duration(map, here, here) == 0 && HexTravel.Validate(w, Travel("already-here", here.ToString())) is not null,
+                "Zero-distance trip passed dispatch validation");
             var shortMap = new HexMapState { Movement = new(1, 8, 9), Tiles = [new(new(0,0)), new(new(1,0), Forest: true), new(new(2,0)), new(new(0,1)), new(new(1,1))] };
             Check(!HexNavigation.Path(shortMap, new(0,0), new(2,0))!.Contains(new(1,0)), "Ignored weighted movement");
         }),
@@ -71,9 +82,9 @@ internal static class HexWorldTests
                 new(new(0,0)),new(new(1,0)),new(new(2,0)),new(new(0,1)),new(new(1,1))] };
             var occupied = new HashSet<HexCoord> {new(1,0)};
             var detour = HexNavigation.Path(map,new(0,0),new(2,0),out long cost,occupied);
-            Check(detour is {Count:3} && cost==3 && !detour.Any(occupied.Contains),"No safe detour");
+            Check(detour is {Count:3} && cost==3 && HexNavigation.Duration(map,new(0,0),new(2,0),occupied)==cost && !detour.Any(occupied.Contains),"No safe detour");
             occupied.Add(new(0,1));
-            Check(HexNavigation.Path(map,new(0,0),new(2,0),out _,occupied) is null,"Unsafe migration route accepted");
+            Check(HexNavigation.Path(map,new(0,0),new(2,0),out _,occupied) is null && HexNavigation.Duration(map,new(0,0),new(2,0),occupied)==long.MaxValue,"Unsafe migration route accepted");
             Check(HexNavigation.Path(map,new(0,0),new(2,0))!.Count==2,"Civilian avoidance changed regular travel");
         }),
         ("Hex travel progresses one cell, preserves busy rules and resumes exactly", () =>
@@ -148,6 +159,17 @@ internal static class HexWorldTests
             engine.Submit(Build(w, "garden", new(4,3))); engine.Step(); for (int n = 0; n < 8; n++) engine.Step();
             engine.Submit(Travel("to-sect", "sect")); engine.Step(); for (int n = 0; n < 20; n++) engine.Step();
             engine.Submit(new("accept", "player", "sect", "herb", 1, 0, DecisionSource.Player, ActionKind.AcceptSectWork)); Check(engine.Step().Single().Accepted, "Work acceptance failed");
+            var isolated = engine.Snapshot();
+            var terrain = isolated.HexMap!;
+            var grove = HexNavigation.Resolve(terrain, "grove")!.Value;
+            for (int i = 0; i < terrain.Tiles.Count; i++)
+                if (terrain.Tiles[i].Coord.IsAdjacentTo(grove))
+                    terrain.Tiles[i] = terrain.Tiles[i] with { Mountain = true };
+            isolated.PlayerAutoSchedule = true;
+            AutonomousDecisions.Queue(isolated, new GatherAtGarden(), requestedActors: [isolated.ControlledCharacterId]);
+            var fallback = isolated.Pending.Single(p => p.Intent.ActorId == isolated.ControlledCharacterId).Intent;
+            Check(fallback.Kind == ActionKind.Transfer && fallback.DecisionDetail!.Contains("SectGather=") &&
+                !fallback.DecisionDetail.Contains("Travel="), "Unreachable grove was presented as a travel candidate: " + fallback.DecisionDetail);
             engine.Submit(Travel("to-garden", "hex:4:3")); engine.Step(); for (int n = 0; n < 10; n++) engine.Step();
             var auto = engine.Snapshot();
             auto.PlayerAutoSchedule = true;

@@ -127,6 +127,7 @@ public static class HexNavigation
     private static long Search(HexMapState map, HexCoord from, HexCoord to, IReadOnlySet<HexCoord>? avoid,
         Dictionary<HexCoord, HexCoord>? previous)
     {
+        if (from == to) return map.Tiles.FirstOrDefault(tile => tile.Coord == to) is { } start && Passable(start) ? 0 : long.MaxValue;
         var tiles = map.Tiles.ToDictionary(t => t.Coord);
         if (!tiles.ContainsKey(from) || !tiles.TryGetValue(to, out var goal) || !Passable(goal)) return long.MaxValue;
         var frontier = new PriorityQueue<HexCoord, (long Cost, int Q, int R)>();
@@ -150,10 +151,13 @@ public static class HexNavigation
         }
         return long.MaxValue;
     }
+    public static long Duration(HexMapState map, HexCoord from, HexCoord to, IReadOnlySet<HexCoord>? avoid = null) =>
+        Search(map, from, to, avoid, null);
+
     public static long Duration(WorldState world, CharacterState actor, string target)
     {
         if (world.HexMap is not { } map) return DemoMap.TravelTicks(actor.DemoLocationId, target, world.MapRules);
         if (RegionGeometry.Resolve(map,actor,target) is not { } to) return long.MaxValue;
-        return Search(map, Position(map,actor), to, null, null);
+        return Duration(map, Position(map,actor), to);
     }
 }
