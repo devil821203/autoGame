@@ -1,0 +1,8 @@
+﻿2026-12-12, dev base 23a28903520c76eaa2643c720d97f8caed2c3b61. Reused the verified WorldToolbar overlay.
+dotnet build .tools/d10-save-dialog-layout/checkout/src/Presentation/CultivationGame.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -v:q built with zero warnings and errors.
+Godot --path .tools/d10-save-dialog-layout/checkout/src/Presentation --resolution 1280x720 -- --playable-demo --world-toolbar-smoke reproduced the prior fixed-size FileDialog. At 150% the logical viewport was 853.33x480; the 800x500 embedded dialog began at (26, 36), with its Open button below the viewport.
+Main.SavePreview.cs sets the shared FileDialog maximum dimensions from the active viewport in AboutToPopup. The new dialog at the same scale was 767x432 at (43, 36), and the Preview and Open controls fit. Normal startup and in-world buttons each opened the same fitted dialog.
+ExportPackage.ps1 exported Windows x64 using Godot 4.7.2 Mono. VerifyPackage.ps1 -VerifyDisplayPreferences passed 43/43 rendered checks and retained zero test directories. Six placement assertions used both entry points at 1280x720, 1600x900 and 1920x1080. Save preview kept its existing complete functional smoke and the two-format restart cases passed.
+Core 685/685 from 679135a still applies. Runtime changes apply only when opening the picker. The prior toolbar package performance evidence remains applicable to the map benchmark, where the dialog stays closed.
+SHA256 2B8C138B4D89BF8D0447CDFEF2098DB04F3E676A50233D32DA69FB086166727A. Artifact document/evidence/CultivationDemo-SavePicker-Verified-Windows-x64.zip.
+Additional panels, target-machine visual review, long-play manual acceptance and pure Git release reproduction are pending.

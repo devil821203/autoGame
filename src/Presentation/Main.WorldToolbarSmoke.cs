@@ -33,15 +33,49 @@ public partial class Main
                     throw new InvalidOperationException($"{percentage}% {bounds.Size}，主工具列裁切：{string.Join("、", outside.Select(button => button.Text))}");
                 int rows = controls.Select(button => Mathf.RoundToInt(button.GlobalPosition.Y)).Distinct().Count();
                 GD.Print($"WORLD_TOOLBAR_SCALE_PASS scale={percentage} size={bounds.Size} controls={controls.Length} rows={rows}");
+                if (percentage == 150)
+                    await VerifySavePickerBounds(controls.Single(button => button.Text == "選取存檔…"), "world");
             }
 
             long before = engine.WorldTimeSeconds!.Value;
             waitOneButton.EmitSignal(BaseButton.SignalName.Pressed);
             if (engine.WorldTimeSeconds <= before)
                 throw new InvalidOperationException("工具列的前進一步未經既有入口推進。");
+
+            playableDemoMenu.Show();
+            var menuSettings = playableDemoMenu.FindChildren("*", "MenuButton", true, false).OfType<DisplaySettingsButton>().Single();
+            menuSettings.GetPopup().EmitSignal(PopupMenu.SignalName.IdPressed, 150L);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            var menuLoad = playableDemoMenu.FindChildren("*", "Button", true, false).OfType<Button>()
+                .Single(button => button.Text == "讀取存檔…");
+            await VerifySavePickerBounds(menuLoad, "startup");
             GD.Print("WORLD_TOOLBAR_LAYOUT_PASS");
             GetTree().Quit();
         }
         catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+    }
+
+    private async Task VerifySavePickerBounds(Button entry, string source)
+    {
+        entry.EmitSignal(BaseButton.SignalName.Pressed);
+        for (int frame = 0; frame < 3; frame++)
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+        var viewport = GetViewport().GetVisibleRect();
+        var window = new Rect2(savePicker.Position, savePicker.Size);
+        var preview = savePicker.FindChildren("*", "Button", true, false).OfType<Button>()
+            .Single(button => button.Text == "預覽所選世界");
+        var open = savePicker.GetOkButton();
+        foreach (var button in new[] { preview, open })
+        {
+            var rect = button.GetGlobalRect();
+            rect.Position += window.Position;
+            if (!button.IsVisibleInTree() || !window.Grow(1).Encloses(rect) || !viewport.Grow(1).Encloses(rect))
+                throw new InvalidOperationException($"{source}：選檔視窗的「{button.Text}」超出操作範圍。");
+        }
+        if (!viewport.Grow(1).Encloses(window))
+            throw new InvalidOperationException($"{source}：選檔視窗超出畫面。");
+        GD.Print($"SAVE_PICKER_LAYOUT_PASS source={source} viewport={viewport.Size} dialog={window}");
+        savePicker.Hide();
     }
 }
