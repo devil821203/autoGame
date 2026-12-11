@@ -8,7 +8,10 @@ public sealed partial class SimulationEngine
     private IReadOnlyList<ActionResult> StepTimed(bool autonomous, bool drainCatchup = true, bool cloneState = true, bool validate = true)
     {
         var watch = Stopwatch.StartNew(); long allocation = GC.GetAllocatedBytesForCurrentThread();
-        var w = cloneState ? WorldCodec.Clone(state) : state; Inventory.BeginFrame(w); TimeActions.Refresh(w);
+        var w = cloneState ? WorldCodec.Clone(state) : state;
+        // The discrete compatibility step runs inside AdvanceDiscrete's append-only ledger frame.
+        if (cloneState || w.Time!.DiscreteEvents is null) Inventory.BeginFrame(w);
+        TimeActions.Refresh(w);
         var results = new List<ActionResult>();
         bool PlayerBattle() => w.BoardBattle is { Phase: BoardBattlePhase.Active } b && b.Fighters.Any(f => f.ActorId == w.ControlledCharacterId);
         if (WorldPeriodEvents.Enabled(w) && !PlayerBattle()) throw new InvalidOperationException("R1 world time must advance through the seconds queue");
