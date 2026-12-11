@@ -1,0 +1,63 @@
+2026-12-11 Asia/Taipei | dev 9fa009a | Windows, PowerShell 5.1, Godot 4.7.2 .NET
+ExportPackage.ps1 -Archive <C: isolated destination> -EvidenceDirectory <G: isolated evidence> -ProjectDirectory .tools/d11-duration-batch/checkout/src/Presentation -ExportAppData .tools/d12-appdata (process NuGetAudit=false)
+First run retained in .tools/d12-atomic-archive/export/export-0870e4b874d8486b858bc1c28832c8b0. Default AppData lacked export templates. Retry completed.
+VerifyPackage.ps1 -Archive <C: isolated destination> -EvidenceDirectory .tools/d12-atomic-archive/verified -VerifyDisplayPreferences
+PowerShell isolated publish probe (real ZIP compression, synthetic destination collisions) results:
+baseline none completed=True same_directory=False nested_zip=False unchanged=True partial_files=0 detail=
+baseline directory completed=True same_directory=False nested_zip=True unchanged=True partial_files=0 detail=
+baseline file completed=False same_directory=False nested_zip=False unchanged=True partial_files=0 detail=Cannot create a file when that file already exists.
+
+candidate none completed=True same_directory=True nested_zip=False unchanged=True partial_files=0 detail=
+candidate directory completed=False same_directory=True nested_zip=False unchanged=True partial_files=0 detail=Exception calling "Move" with "2" argument(s): "Cannot create a file when that file already exists.
+"
+candidate file completed=False same_directory=True nested_zip=False unchanged=True partial_files=0 detail=Exception calling "Move" with "2" argument(s): "Cannot create a file when that file already exists.
+"
+Windows real-window results:
+PASS journal-visibility-smoke
+PASS journey-journal-smoke
+PASS settlement-visibility-smoke
+PASS equipment-repair-smoke
+PASS specialists-smoke
+PASS display-settings-smoke
+PASS patrol-crowd-smoke
+PASS playable-demo-smoke
+PASS demo-den-smoke
+PASS demo-sound-smoke
+PASS player-panels-smoke
+PASS save-preview-smoke
+PASS market-orders-smoke
+PASS external-market-smoke
+PASS social-smoke
+PASS governance-smoke
+PASS sect-facility-smoke
+PASS combat-smoke
+PASS character-follow-smoke
+PASS character-attributes-smoke
+PASS life-skills-smoke
+PASS settlement-smoke
+PASS expedition-smoke
+PASS map-daylight-smoke
+PASS mission-visibility-smoke
+PASS regional-world-smoke
+PASS method-smoke
+PASS board-battle-smoke
+PASS sect-scene-smoke
+PASS hex-world-smoke
+PASS phase2-smoke
+PASS settlement-management-smoke
+PASS organization-labor-smoke
+PASS w8-construction-smoke
+PASS display-preferences-write
+PASS display-preferences-read
+PASS display-preferences-invalid
+308 archive entries compared to DurationBatch: 298 identical, 10 differing DLL/PDB; same entry paths. Rebuilt archive verified independently.
+Windows candidate - 1080p, Seed 73419, 240 frames. --playable-demo --demo-performance; 1000 also --stress-1000 --demo-performance-4x
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=57.79 p99_frame_ms=30.54 max_frame_ms=165.16 simulation_mean_ms=35.49 simulation_max_ms=161.60 world_seconds=4800 peak_working_bytes=502521856
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=52.13 p99_frame_ms=67.08 max_frame_ms=297.41 simulation_mean_ms=91.82 simulation_max_ms=294.23 world_seconds=19200 peak_working_bytes=510025728
+Delivered SHA256 80F83A026D16B53BAA4E2268FC709B1B0E5CB02C073A9DD5F33918A0FA8B0FC0
+Pure Git attempt: git archive of 9fa009a (Directory.Build.props config src/Domain src/Simulation src/Persistence src/AI src/Headless), dotnet build src/Headless/Headless.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -v:q
+Exit 1, 4 CS0246 DemoStartingRole, 0 warnings. Isolated overlay Windows candidate built and verified, inclusion of existing local inputs still pending.
+Independent active-soak status:
+d11-town-services seed=73419 days=178 decisions=307596 days-without-decisions=0 longest-without-fills=177 days-without-positive-population=177
+d11-working-residents seed=73420 days=162 decisions=279948 days-without-decisions=0 longest-without-fills=155 days-without-positive-population=161
+d11-action-history-soak seed=73419 days=123 decisions=212556 days-without-decisions=0 longest-without-fills=116 days-without-positive-population=122

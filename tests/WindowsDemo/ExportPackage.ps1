@@ -67,7 +67,14 @@ foreach ($file in $requiredFiles) {
 }
 $guide = Join-Path $PSScriptRoot '../../開發方案/Demo/Windows_Demo_操作說明.md'
 Copy-Item -LiteralPath $guide -Destination $product
-$stagedArchive = Join-Path $run 'CultivationDemo.zip'
-Compress-Archive -Path (Join-Path $product '*') -DestinationPath $stagedArchive
-Move-Item -LiteralPath $stagedArchive -Destination $archivePath
+$archiveDirectory = Split-Path -Parent $archivePath
+$stagedArchive = Join-Path $archiveDirectory ('CultivationDemo-' + [guid]::NewGuid().ToString('N') + '.partial.zip')
+try {
+    Compress-Archive -Path (Join-Path $product '*') -DestinationPath $stagedArchive
+    [IO.File]::Move($stagedArchive, $archivePath)
+} finally {
+    if (Test-Path -LiteralPath $stagedArchive -PathType Leaf) {
+        Remove-Item -LiteralPath $stagedArchive
+    }
+}
 Get-FileHash -LiteralPath $archivePath -Algorithm SHA256
