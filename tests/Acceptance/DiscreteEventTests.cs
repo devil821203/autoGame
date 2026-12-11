@@ -21,6 +21,31 @@ internal static class DiscreteEventTests
         { Calls++; if (fail && Calls == 2) throw new InvalidOperationException("Injected decision failure"); return []; }
     }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[] {
+        ("DES validates exact actor IDs for both current and cancelled pending events", () => {
+            var world = TestScenarioCatalog.Create("methods");
+            DiscreteTime.EnableFresh(world);
+            var state = world.Time!.DiscreteEvents!;
+            var queue = new EventScheduler(state);
+            queue.Schedule(600, SimulationEventKind.Signal, "unattributed-marker");
+            queue.Schedule(600, SimulationEventKind.Signal, "known-marker", world.ControlledCharacterId);
+            DiscreteTime.Validate(world);
+            WorldIntegrity.Validate(world);
+
+            var bad = queue.Schedule(600, SimulationEventKind.Signal, "unknown-marker",
+                world.ControlledCharacterId.ToUpperInvariant() + ":unknown");
+            ExpectInvalid(DiscreteTime.Validate);
+            queue.Cancel(bad.CorrelationId);
+            ExpectInvalid(WorldIntegrity.Validate);
+            state.Pending.Remove(bad);
+            WorldIntegrity.Validate(world);
+
+            void ExpectInvalid(Action<WorldState> validate)
+            {
+                try { validate(world); }
+                catch (InvalidDataException error) when (error.Message.Contains("Invalid discrete clock", StringComparison.Ordinal)) { return; }
+                throw new InvalidOperationException("A pending event accepted an unknown actor");
+            }
+        }),
         ("World clone preserves independent event queues, versions and action sequences", () => {
             var world = TestScenarioCatalog.Create("methods");
             DiscreteTime.EnableFresh(world);

@@ -21,7 +21,9 @@ public static class DiscreteTime
         w.Time.DiscreteEvents = events;
         Validate(w);
     }
-    public static void Validate(WorldState w)
+    public static void Validate(WorldState w) => Validate(w, null);
+
+    internal static void Validate(WorldState w, IReadOnlySet<string>? characters)
     {
         if (w.Time?.DiscreteEvents is not { } events) return;
         EventScheduler.Validate(events);
@@ -32,7 +34,7 @@ public static class DiscreteTime
             (events.IndependentWorldEvents && events.Pending.Any(e => e.Kind == SimulationEventKind.CompatibilityStep && e.Version == events.Versions[e.CorrelationId])) ||
             events.Pending.Any(e => e.Kind == SimulationEventKind.CompatibilityStep && e.Version == events.Versions[e.CorrelationId] &&
                 (e.CorrelationId != "$compatibility" || e.DueAt / step != w.Clock.Tick + 1 || e.DueAt % step != 0)) ||
-            events.Pending.Any(e => e.ActorId is not null && !w.Characters.Any(a => a.Id == e.ActorId)) ||
+            events.Pending.Any(e => e.ActorId is { } actor && !KnownActor(actor)) ||
             w.MortalTrainingWork.Any(t => t.DueAtSeconds is not { } due || due < events.WorldTime ||
                 t.DueTick != due / step + (due % step == 0 ? 0 : 1)))
             throw new InvalidDataException("Invalid discrete clock, compatibility bridge or training deadline");
@@ -40,5 +42,11 @@ public static class DiscreteTime
             if (events.Pending.Count(e => e.Kind == SimulationEventKind.MortalTraining && e.CorrelationId == task.Intent.Id &&
                 e.ActorId == task.Intent.ActorId && e.DueAt == task.DueAtSeconds && e.Version == events.Versions[e.CorrelationId]) != 1)
                 throw new InvalidDataException("Training requires exactly one live completion event");
+
+        bool KnownActor(string actor)
+        {
+            characters ??= w.Characters.Select(character => character.Id).ToHashSet(StringComparer.Ordinal);
+            return characters.Contains(actor);
+        }
     }
 }

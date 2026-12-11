@@ -6,7 +6,8 @@ public static class WorldIntegrity
 {
     public static void Validate(WorldState world)
     {
-        DiscreteTime.Validate(world);
+        var characters = world.Characters.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        DiscreteTime.Validate(world, characters);
         WorldPeriodEvents.Validate(world);
         if (world.Time is { } time)
             ActionRuntimeIntegrity.Validate(world, TimeActions.IndexUniqueCharges(time.Charges));
@@ -39,7 +40,6 @@ public static class WorldIntegrity
         PaidLifeServiceIntegrity.Validate(world);
         LifeSkillIntegrity.Validate(world);
         LifeSystemIntegrity.Validate(world);
-        var characters = world.Characters.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
         TimeActions.ValidateWorld(world, characters);
         BoardBattleIntegrity.Validate(world);
         StaminaActions.ValidateWorld(world);
