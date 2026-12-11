@@ -1,4 +1,4 @@
-2026-12-12, dev baseline b. Windows inherited the RejectedPlan overlay.
+2026-12-12, dev baseline bf198be, implementation 6683ab563dbc4f72eb0f1761266bea891aa62fa5. Windows inherited the RejectedPlan overlay.
 A leader previously remained busy until the old construction deadline after their own order was cancelled. Busy time release no longer depends on a wage reservation. Cancellation releases a builder budget only when its deadline matches the tracked building deadline.
 The regression starts a normal timed construction and cancels it without editing its AP budget. The fixture checks an earlier cancellation deadline, JSON replay, immediate eligibility for a new action, retained construction and cancellation AP charges, and no consumption at the obsolete deadline.
 dotnet build .tools/d06-cancel-busy/checkout/tests/Acceptance/Acceptance.csproj -t:Rebuild -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o .tools/d06-cancel-busy/candidate -v:q, zero warnings/errors. Construction 6/7 -> 7/7, scheduled events 15/15, full 695/695.
