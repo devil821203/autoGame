@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Cultivation.Domain;
 using Cultivation.Persistence;
 using Cultivation.Simulation;
@@ -7,6 +8,34 @@ namespace Cultivation.Headless;
 
 public static class DemoSoakAudit
 {
+    public static void CheckpointReport(string checkpointPath, string reportPath)
+    {
+        var world = WorldStores.ForPath(checkpointPath).Load(checkpointPath);
+        if (world.HexMap?.Regional is not { } regional || world.Time?.DiscreteEvents is not { } events)
+            throw new InvalidDataException($"Missing Demo checkpoint metadata: {checkpointPath}");
+        long dayLength = checked(DiscreteTime.SecondsPerStep(world) * world.Time.Rules.TicksPerDay);
+        long seconds = events.WorldTime;
+        if (seconds <= 0 || seconds % dayLength != 0)
+            throw new InvalidDataException($"Checkpoint is not at a completed day boundary: {checkpointPath}");
+        long day = seconds / dayLength;
+        var expected = JsonNode.Parse(DemoSoak.SerializeDailyReport(regional.Seed, day, seconds, world))!.AsObject();
+        using var stream = File.OpenRead(reportPath);
+        using var report = JsonDocument.Parse(stream);
+        if (report.RootElement.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException($"Invalid checkpoint report: {reportPath}");
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var property in report.RootElement.EnumerateObject())
+        {
+            if (!seen.Add(property.Name) || !expected.TryGetPropertyValue(property.Name, out var value) ||
+                !JsonNode.DeepEquals(value, JsonNode.Parse(property.Value.GetRawText())))
+                throw new InvalidDataException($"Checkpoint report mismatch for {property.Name}: {reportPath}");
+        }
+        foreach (string property in expected.Select(entry => entry.Key))
+            if (!seen.Contains(property))
+                throw new InvalidDataException($"Checkpoint report missing {property}: {reportPath}");
+        Console.WriteLine($"D11_CHECKPOINT_AUDIT_PASS seed={regional.Seed} day={day} world_seconds={seconds}");
+    }
+
     private sealed record ClosingPrice(string Venue, string Resource, int FirstTradeDay, int LastTradeDay,
         long FirstPrice, long LatestPrice, long MinimumClosingPrice, long MaximumClosingPrice, int TradingDays);
     private sealed record LegacyResourceFlow(string Item, Dictionary<string, long> Sources,

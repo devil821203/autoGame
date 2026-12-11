@@ -41,12 +41,27 @@ internal static class SqlitePersistenceTests
             var store = new SqliteWorldStore();
             Check(store.Load(checkpoint).Time!.DiscreteEvents!.WorldTime == secondsPerDay,
                 "The daily checkpoint was lost when report publication failed");
+            string firstCheckpoint = Path.Combine(root, "first-checkpoint.sqlite");
+            File.Copy(checkpoint, firstCheckpoint);
 
             BlockPublication(secondReport);
             using var report = System.Text.Json.JsonDocument.Parse(File.ReadAllText(firstReport));
             var day = report.RootElement;
             Check(day.GetProperty("Seed").GetUInt64() == seed && day.GetProperty("Day").GetInt64() == 1 &&
                 day.GetProperty("WorldSeconds").GetInt64() == secondsPerDay, "Recovery did not publish the correct report");
+            DemoSoakAudit.CheckpointReport(firstCheckpoint, firstReport);
+            var edited = JsonNode.Parse(File.ReadAllText(firstReport))!;
+            var resource = edited["Resources"]![0]!;
+            var source = resource["Sources"]!.AsObject().First();
+            resource["Sources"]![source.Key] = source.Value!.GetValue<long>() + 1;
+            resource["Available"] = resource["Available"]!.GetValue<long>() + 1;
+            resource["Circulating"] = resource["Circulating"]!.GetValue<long>() + 1;
+            string editedReport = Path.Combine(root, "altered-report.json");
+            File.WriteAllText(editedReport, edited.ToJsonString());
+            Reject(() => DemoSoakAudit.CheckpointReport(firstCheckpoint, editedReport),
+                "Checkpoint audit accepted a balanced report with altered resources");
+            Reject(() => DemoSoakAudit.CheckpointReport(checkpoint, firstReport),
+                "Checkpoint audit accepted a report from a different day");
             Check(store.Load(checkpoint).Time!.DiscreteEvents!.WorldTime == 2 * secondsPerDay,
                 "The second checkpoint was lost when report publication failed");
 
@@ -94,7 +109,7 @@ internal static class SqlitePersistenceTests
 
                 Check(Directory.Exists(destination), "Soak modified the publication obstacle");
                 Check(Directory.EnumerateFiles(root).All(file =>
-                    Path.GetFileName(file) is "d11.lock" or "d11-current.sqlite" or "day-000001.json"),
+                    Path.GetFileName(file) is "d11.lock" or "d11-current.sqlite" or "day-000001.json" or "first-checkpoint.sqlite"),
                     "Soak left a staged checkpoint or report");
             }
             finally

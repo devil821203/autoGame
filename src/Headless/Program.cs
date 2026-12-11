@@ -43,6 +43,11 @@ try
         DemoSoakAudit.MarketSnapshot(marketSnapshot);
         return 0;
     }
+    if (args is ["--demo-checkpoint-audit", var checkpointPath, var reportPath])
+    {
+        DemoSoakAudit.CheckpointReport(checkpointPath, reportPath);
+        return 0;
+    }
     if (args is ["--demo-soak-audit" or "--demo-soak-audit-legacy", var auditDirectory, var auditSeed, var auditDays])
     {
         DemoSoakAudit.Run(auditDirectory, ulong.Parse(auditSeed), int.Parse(auditDays), allowLegacyReports: args[0] == "--demo-soak-audit-legacy");

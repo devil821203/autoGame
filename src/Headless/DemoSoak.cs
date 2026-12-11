@@ -99,7 +99,7 @@ public static class DemoSoak
         throw new InvalidDataException($"Daily report does not match the checkpoint: {path}");
     }
 
-    private static void PublishDailyReport(string root, ulong seed, long day, long time, WorldState sample)
+    internal static string SerializeDailyReport(ulong seed, long day, long time, WorldState sample)
     {
         var summary = new
         {
@@ -112,9 +112,14 @@ public static class DemoSoak
             LastOrderBookFills=sample.Time!.MarketOrders?.Fills.GroupBy(f=>(f.VenueId,f.ResourceId)).Select(g=>g.Last()),
             Decisions=sample.Time!.EventDecisions?.Evaluations
         };
+        return JsonSerializer.Serialize(summary);
+    }
+
+    private static void PublishDailyReport(string root, ulong seed, long day, long time, WorldState sample)
+    {
         string report = Path.Combine(root,$"day-{day:D6}.json");
         string staged = Path.Combine(root, $"d11-report-{Guid.NewGuid():N}.json");
-        string payload = JsonSerializer.Serialize(summary);
+        string payload = SerializeDailyReport(seed, day, time, sample);
         bool ownsStagingFile = false;
         try
         {
