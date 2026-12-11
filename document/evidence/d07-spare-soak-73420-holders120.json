@@ -1,0 +1,280 @@
+﻿{
+  "Seed": 73420,
+  "WorldSeconds": 10368000,
+  "MarketOwner": "market",
+  "Orders": [
+    {
+      "OwnerId": "demo-resident:12",
+      "Side": "Buy",
+      "Remaining": 1,
+      "LimitPrice": 12
+    }
+  ],
+  "UseableSupply": 0,
+  "Holders": [
+    {
+      "Id": "player",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 1000,
+      "DesiredStones": 30,
+      "Controlled": true
+    },
+    {
+      "Id": "npc:03",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 380,
+      "DesiredStones": 63,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:06",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 360,
+      "DesiredStones": 66,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:09",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 373,
+      "DesiredStones": 69,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:12",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 300,
+      "DesiredStones": 72,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:13",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 310,
+      "DesiredStones": 73,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:14",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 340,
+      "DesiredStones": 74,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:15",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 330,
+      "DesiredStones": 75,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:16",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 340,
+      "DesiredStones": 76,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:17",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 370,
+      "DesiredStones": 77,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:18",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 360,
+      "DesiredStones": 78,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:19",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 370,
+      "DesiredStones": 79,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:20",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 400,
+      "DesiredStones": 80,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:21",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 390,
+      "DesiredStones": 81,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:22",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 400,
+      "DesiredStones": 82,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:23",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 430,
+      "DesiredStones": 83,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:24",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 420,
+      "DesiredStones": 84,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:25",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 430,
+      "DesiredStones": 85,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:26",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 460,
+      "DesiredStones": 86,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:27",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 450,
+      "DesiredStones": 87,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:28",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 460,
+      "DesiredStones": 88,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:29",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 490,
+      "DesiredStones": 89,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:30",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 480,
+      "DesiredStones": 90,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:31",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 490,
+      "DesiredStones": 91,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:32",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 520,
+      "DesiredStones": 92,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:33",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 510,
+      "DesiredStones": 93,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:34",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 520,
+      "DesiredStones": 94,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:35",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 550,
+      "DesiredStones": 95,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:36",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 540,
+      "DesiredStones": 96,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:37",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 550,
+      "DesiredStones": 97,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:38",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 580,
+      "DesiredStones": 98,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:39",
+      "Profession": "None",
+      "Ointment": 3,
+      "Cash": 570,
+      "DesiredStones": 99,
+      "Controlled": false
+    },
+    {
+      "Id": "npc:method-trainee",
+      "Profession": "None",
+      "Ointment": 1,
+      "Cash": 409,
+      "DesiredStones": 63,
+      "Controlled": false
+    }
+  ]
+}
