@@ -69,7 +69,8 @@ public partial class HexMapPanel
         toggleBookmark.Visible = chooseBookmark.Visible = bookmarkPath is not null;
         var known = canvas.KnownCells;
         toggleBookmark.Disabled = bookmarkPath is null || selectedCell is not { } cell || known?.Contains(cell) == false;
-        toggleBookmark.Text = selectedCell is { } selected && bookmarks.Contains(selected) ? "移除此處標記" : "標記地塊";
+        toggleBookmark.Text = !toggleBookmark.Disabled && selectedCell is { } selected && bookmarks.Contains(selected)
+            ? "移除此處標記" : "標記地塊";
 
         HexCoord[] visible = bookmarks.Count == 0 || world.HexMap is not { } map
             ? []
@@ -118,8 +119,9 @@ public partial class HexMapPanel
     private void ChooseBookmark(long index)
     {
         var world = ReadWorld();
-        if (BookmarkOwner(world) == bookmarkOwner && index > 0 && index <= selectableBookmarks.Length)
-            Locate(world, selectableBookmarks[index - 1]);
+        if (BookmarkOwner(world) != bookmarkOwner || index <= 0 || index > selectableBookmarks.Length ||
+            !Locate(world, selectableBookmarks[index - 1]))
+            Refresh(world);
         chooseBookmark.Select(0);
     }
 }

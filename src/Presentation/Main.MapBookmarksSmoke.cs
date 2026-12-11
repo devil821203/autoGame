@@ -64,10 +64,13 @@ public partial class Main
         restored.Refresh(world);
         if (!choices.Disabled || choices.ItemCount != 1)
             throw new InvalidOperationException("An unavailable bookmark remained visible");
-        restored.ReadKnownCells = null;
         restored.Select(destination);
         var remove = restored.FindChild("ToggleMapBookmark", true, false) as Button
             ?? throw new InvalidOperationException("Bookmark removal control missing");
+        if (!remove.Disabled || remove.Text != "標記地塊")
+            throw new InvalidOperationException("The disabled button disclosed an unavailable bookmark");
+        restored.ReadKnownCells = null;
+        restored.Select(destination);
         remove.EmitSignal(BaseButton.SignalName.Pressed);
 
         var cleared = NewPanel();
