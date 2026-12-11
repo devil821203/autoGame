@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+MAP_DAYLIGHT_CAPTURE C:/Users/devil/AppData/Local/Temp/CultivationDemo-1d6adb12ce8541bea8d3eb928fdaaa32/profile-map-daylight-smoke/Godot/app_userdata/自主修仙世界 — 階段 1/daylight-noon.png
+MAP_DAYLIGHT_CAPTURE C:/Users/devil/AppData/Local/Temp/CultivationDemo-1d6adb12ce8541bea8d3eb928fdaaa32/profile-map-daylight-smoke/Godot/app_userdata/自主修仙世界 — 階段 1/daylight-midnight.png
+MAP_LAKE_RIPPLE_PASS cell=hex:10:32 replay=true fog=true
+MAP_FOREST_CAPTURE C:/Users/devil/AppData/Local/Temp/CultivationDemo-1d6adb12ce8541bea8d3eb928fdaaa32/profile-map-daylight-smoke/Godot/app_userdata/自主修仙世界 — 階段 1/forest-noon.png
+MAP_FOREST_PASS cell=hex:5:3 replay=true layer=true sight=true
+MAP_DAYLIGHT_PASS midnight=466249ff noon=809a59ff fog=27302eff restored=true

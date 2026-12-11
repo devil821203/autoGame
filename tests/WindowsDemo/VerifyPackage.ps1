@@ -29,13 +29,14 @@ $cases = [ordered]@{
     'phase2-smoke' = 'PHASE2_UI_SMOKE_PASS'
     'settlement-management-smoke' = 'SETTLEMENT_HISTORY_ORDER_PASS'
     'organization-labor-smoke' = 'ORGANIZATION_LABOR_UI_SMOKE_PASS'
+    'w8-construction-smoke' = 'D09_SCAFFOLD_PASS'
 }
 try {
     foreach ($name in $cases.Keys) {
         $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox ('profile-' + $name))).FullName
         $log = Join-Path $logs ($name + '.log')
         if (Test-Path -LiteralPath $log) { throw "測試證據已存在，請指定新的輸出目錄：$log" }
-        $developerCase = $name -in @('market-orders-smoke', 'settlement-smoke', 'phase2-smoke', 'settlement-management-smoke', 'organization-labor-smoke')
+        $developerCase = $name -in @('market-orders-smoke', 'settlement-smoke', 'phase2-smoke', 'settlement-management-smoke', 'organization-labor-smoke', 'w8-construction-smoke')
         $resolution = if ($developerCase) { '1920x1080' } else { '1280x720' }
         $arguments = @('--log-file', ('"' + $log + '"'), '--resolution', $resolution, '--quit-after', '1800', '--')
         if ($developerCase) { $arguments += '--developer-mode' }
