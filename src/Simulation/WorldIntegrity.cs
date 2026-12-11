@@ -77,8 +77,8 @@ public static class WorldIntegrity
             world.Characters.Any(c => c.Reputation < 0 || c.DesiredReputation < 0) ||
             world.Characters.Any(c => c.Health is < 0 or > 100 || !double.IsFinite(c.SocialWeight) || c.SocialWeight < 0 || !double.IsFinite(c.MarketAffinity) || c.MarketAffinity is < 0 or > 1))
             throw new InvalidDataException("Invalid needs or scheduling rules.");
-        if (world.Plans.Select(p => p.ActorId).Distinct().Count() != world.Plans.Count || world.Plans.Any(p => !world.Characters.Any(c => c.Id == p.ActorId) || p.Steps.Count == 0 || p.Steps.Any(s => !Enum.IsDefined(s))) ||
-            world.Memories.Any(m => !world.Characters.Any(c => c.Id == m.ActorId) || m.Tick < 0 || m.Tick > world.Clock.Tick || !Enum.IsDefined(m.Kind)))
+        if (world.Plans.Select(p => p.ActorId).Distinct().Count() != world.Plans.Count || world.Plans.Any(p => !characters.Contains(p.ActorId) || p.Steps.Count == 0 || p.Steps.Any(s => !Enum.IsDefined(s))) ||
+            world.Memories.Any(m => !characters.Contains(m.ActorId) || m.Tick < 0 || m.Tick > world.Clock.Tick || !Enum.IsDefined(m.Kind)))
             throw new InvalidDataException("Invalid plan or memory.");
         if (rules.ExperiencePerAction <= 0 || !double.IsFinite(rules.SkillChancePerExperience) || rules.SkillChancePerExperience < 0 ||
             !double.IsFinite(rules.MaximumSkillBonus) || rules.MaximumSkillBonus < 0 || rules.MaximumSkillBonus > 1 ||
@@ -101,7 +101,7 @@ public static class WorldIntegrity
             throw new InvalidDataException("Duplicate processed IDs.");
         var balances = new Dictionary<(string, string), long>();
         var ledgerByAction = world.Ledger.ToLookup(e => e.ActionId, StringComparer.Ordinal);
-        var eventsByAction = world.Events.ToLookup(e => e.ActionId, StringComparer.Ordinal);
+        ILookup<string, WorldEvent>? dungeonGatheringEvents = null;
         var settlementDays = world.SettlementDays.ToLookup(d=>d.Id,StringComparer.Ordinal);
         var consumption = world.SettlementConsumption.ToLookup(d=>d.Id,StringComparer.Ordinal);
         var workByAction = world.SectWorkReceipts.ToLookup(r => r.Id, StringComparer.Ordinal);
@@ -179,8 +179,10 @@ public static class WorldIntegrity
             }
             else if (entry.From == "$dungeon-herb")
             {
-                if (world.Dungeon is null || entry.ResourceId != "herb" || entry.Quantity != 1 || entry.Reason != "DungeonForaged" || !world.Characters.Any(c => c.Id == entry.To) ||
-                    !eventsByAction[entry.ActionId].Any(e => e.Tick == entry.Tick && e.Kind == "DungeonGathered" && e.Detail == entry.To) ||
+                var gatheringEvents = dungeonGatheringEvents ??= world.Events.Where(e => e.Kind == "DungeonGathered")
+                    .ToLookup(e => e.ActionId, StringComparer.Ordinal);
+                if (world.Dungeon is null || entry.ResourceId != "herb" || entry.Quantity != 1 || entry.Reason != "DungeonForaged" || !characters.Contains(entry.To) ||
+                    !gatheringEvents[entry.ActionId].Any(e => e.Tick == entry.Tick && e.Detail == entry.To) ||
                     ledgerByAction[entry.ActionId].Count(e => e.From == "$dungeon-herb") != 1) throw new InvalidDataException("Invalid dungeon gathering issuance");
             }
             else if (entry.From == "$test-procurement")

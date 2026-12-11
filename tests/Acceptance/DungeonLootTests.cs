@@ -28,6 +28,22 @@ internal static class DungeonLootTests
         throw new Exception("Invalid drop table accepted");
     }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[] {
+        ("Legacy dungeon forage issuance requires a matching gather event", () => {
+            var world = World(true);
+            world.Dungeon = world.Dungeon! with { EncounterChance = 0, HerbSuccessChance = 1 };
+            var saved = Explore(world).Snapshot();
+            var issuance = saved.Ledger.Single(entry => entry.From == "$dungeon-herb");
+            WorldIntegrity.Validate(saved);
+            int eventIndex = saved.Events.FindIndex(item => item.Kind == "DungeonGathered" && item.ActionId == issuance.ActionId);
+            var gathered = saved.Events[eventIndex];
+            foreach (var invalid in new[] { gathered with { Kind = "DungeonGatherFailed" }, gathered with { Detail = "npc:00" } })
+            {
+                saved.Events[eventIndex] = invalid;
+                try { WorldIntegrity.Validate(saved); }
+                catch (InvalidDataException error) when (error.Message == "Invalid dungeon gathering issuance") { continue; }
+                throw new Exception("Dungeon herb issuance accepted without matching evidence");
+            }
+        }),
         ("New worlds load drop quantities from config and retain them independently in saves", () => {
             string directory = Path.Combine(Path.GetTempPath(), "loot-config-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
