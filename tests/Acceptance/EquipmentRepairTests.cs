@@ -21,9 +21,55 @@ internal static class EquipmentRepairTests
         ("R8 commissioned repair pays same-location smith only after successful completion",()=>{
             var w=EquipmentRepairScenario.Create();var owner=w.Characters.Single(a=>a.Id=="player");int n=w.Characters.FindIndex(a=>a.TestProfession==TestProfession.Smith);var smith=w.Characters[n];
             w.Characters[n]=smith with{RegionId=owner.RegionId,DemoLocationId=owner.DemoLocationId,HexPosition=owner.HexPosition,Health=100};
-            long start=Inventory.Balance(w,smith.Id,"spirit-stone");var e=new SimulationEngine(w);e.Submit(Repair(w,smith:smith.Id));e.AdvanceTo(0);
+            var plan = new NpcPlan(owner.Id, "Repair before travelling", [ActionKind.RepairEquipment, ActionKind.Travel], 20);
+            var smithPlan = new NpcPlan(smith.Id, "Gather after work", [ActionKind.Gather], 20);
+            w.Plans.Add(smithPlan);
+            long start=Inventory.Balance(w,smith.Id,"spirit-stone");var e=new SimulationEngine(w);e.Submit(Repair(w,smith:smith.Id) with { Plan = plan });e.AdvanceTo(0);
             Check(Inventory.Balance(e.Snapshot(),smith.Id,"spirit-stone")==start&&EquipmentRepairActions.Busy(e.Snapshot(),smith.Id),"Fee paid early or provider not busy");
-            e.AdvanceTo(1800);Check(Inventory.Balance(e.Snapshot(),smith.Id,"spirit-stone")==start+5,"Smith not paid");
+            e.AdvanceTo(1800);var settled=e.Snapshot();Check(Inventory.Balance(settled,smith.Id,"spirit-stone")==start+5,"Smith not paid");
+            Check(settled.Plans.Single(p => p.ActorId == owner.Id).Steps.SequenceEqual([ActionKind.Travel]), "Repair did not advance the owner's plan");
+            Check(settled.Plans.Single(p => p.ActorId == smith.Id).Steps.SequenceEqual(smithPlan.Steps), "Repair changed the smith's separate plan");
+        }),
+        ("R8 a severely injured smith interrupts a saved repair and refunds escrow", () =>
+        {
+            var world = EquipmentRepairScenario.Create();
+            var owner = world.Characters.Single(actor => actor.Id == "player");
+            int index = world.Characters.FindIndex(actor => actor.TestProfession == TestProfession.Smith);
+            var smith = world.Characters[index] with
+            {
+                RegionId = owner.RegionId, DemoLocationId = owner.DemoLocationId,
+                HexPosition = owner.HexPosition, Health = 100, SeverelyInjured = false
+            };
+            world.Characters[index] = smith;
+            long cash = Inventory.Balance(world, owner.Id, "spirit-stone");
+            long smithCash = Inventory.Balance(world, smith.Id, "spirit-stone");
+            long material = Inventory.Balance(world, owner.Id, "iron-material");
+            var repair = Repair(world, smith: smith.Id) with
+            {
+                Plan = new(owner.Id, "Repair before travelling", [ActionKind.RepairEquipment, ActionKind.Travel], 20)
+            };
+            var engine = new SimulationEngine(world);
+            Check(ActionValidator.Validate(engine.Snapshot(), repair) is null, "Invalid repair fixture");
+            engine.Submit(repair);
+            engine.AdvanceTo(600);
+            var pending = engine.Snapshot();
+            long due = pending.Time!.EquipmentRepair!.Work.Single().DueAt;
+            pending.Characters[index] = pending.Characters[index] with { SeverelyInjured = true };
+            var direct = new SimulationEngine(pending);
+            var restored = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(pending)));
+            direct.AdvanceTo(due);
+            restored.AdvanceTo(due);
+
+            var settled = direct.Snapshot();
+            Check(WorldCodec.Digest(settled) == WorldCodec.Digest(restored.Snapshot()), "Interrupted repair diverged after reload");
+            Check(!settled.Time!.EquipmentRepair!.Receipts.Single().Completed && EquipmentCondition.Remaining(settled, repair.ResourceId) == 20,
+                "A severely injured smith completed the equipment repair");
+            Check(Inventory.Balance(settled, owner.Id, "spirit-stone") == cash &&
+                Inventory.Balance(settled, owner.Id, "iron-material") == material &&
+                Inventory.Balance(settled, smith.Id, "spirit-stone") == smithCash, "Interrupted repair did not refund material and fee");
+            Check(settled.Time.Charges.Single(c => c.ActionId == repair.Id).Cost == 3 &&
+                !EquipmentRepairActions.Locked(settled, repair.ResourceId) && settled.Plans.All(p => p.ActorId != owner.Id),
+                "Interrupted repair changed AP, retained the lock, or left its plan active");
         }),
         ("R8 interruption refunds escrow but retains paid AP and invalidates old event",()=>{
             var w=EquipmentRepairScenario.Create();long stock=Inventory.Balance(w,"player","iron-material");var e=new SimulationEngine(w);e.Submit(Repair(w));e.AdvanceTo(600);e.InterruptEquipmentRepair("player");

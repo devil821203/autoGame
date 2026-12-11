@@ -11,13 +11,19 @@ public static class EquipmentRepairActions
     private static bool Battle(WorldState w,string actor)=>BoardBattleActions.Participant(w,actor)||CombatActions.Active(w,actor) is not null;
     public static bool SameLocation(CharacterState owner, CharacterState worker) =>
         worker.RegionId == owner.RegionId && worker.DemoLocationId == owner.DemoLocationId && worker.HexPosition == owner.HexPosition;
+    private static bool ParticipantsAvailable(WorldState world, CharacterState owner, CharacterState worker) =>
+        owner.Health > 0 && worker.Health > 0 && !worker.SeverelyInjured && worker.Hostile == owner.Hostile &&
+        !Battle(world, owner.Id) && !Battle(world, worker.Id);
+    private static bool CanProvideRepair(CharacterState owner, CharacterState worker) =>
+        worker.Id == owner.Id || worker.TestProfession == TestProfession.Smith && SameLocation(owner, worker);
+
     public static string? Validate(WorldState w,ActionIntent i)
     {
         if(w.Time?.EquipmentRepair is not {} repair)return "Equipment repair not enabled";
         if(i.Quantity!=1||i.DurationTicks!=0||i.MissionId is not null)return "Invalid repair request";
         var owner=w.Characters.Single(c=>c.Id==i.ActorId);var worker=w.Characters.SingleOrDefault(c=>c.Id==i.TargetId);
-        if(worker is null||worker.Health<=0||worker.SeverelyInjured||Battle(w,owner.Id)||Battle(w,worker.Id)||worker.Hostile!=owner.Hostile)return "Repair participants unavailable";
-        if(worker.Id!=owner.Id&&(worker.TestProfession!=TestProfession.Smith||!SameLocation(owner,worker)))return "Repair requires a same-location smith";
+        if (worker is null || !ParticipantsAvailable(w, owner, worker)) return "Repair participants unavailable";
+        if (!CanProvideRepair(owner, worker)) return "Repair requires a same-location smith";
         if(PaidLifeServices.Busy(w,owner.Id)||PaidLifeServices.Busy(w,worker.Id)||w.Time.ActionRuntime!.Actions.Values.Any(a=>!ActionLifecycle.Terminal(a.Phase)&&(a.WorkerId==worker.Id||a.ActorId==worker.Id))||worker.Stamina is {Resting:true} or {Unconscious:true}||w.Time.ApRestingActors.Contains(worker.Id))return "Repair participant busy";
         bool known=w.EquipmentDurability!.LegacyWeapons.Any(g=>g.Id==i.ResourceId)||w.LifeSystem!.Equipment.Any(g=>g.Id==i.ResourceId);
         if(!known||Inventory.Balance(w,owner.Id,i.ResourceId)!=1||Locked(w,i.ResourceId)||Equipped(owner,i.ResourceId))return "Own an unequipped, unlocked equipment instance first";
@@ -42,8 +48,7 @@ public static class EquipmentRepairActions
     {
         var s=w.Time?.EquipmentRepair;var work=s?.Work.SingleOrDefault(t=>t.Intent.Id==id);if(work is null)return;
         var i=work.Intent;var owner=w.Characters.Single(a=>a.Id==i.ActorId);var worker=w.Characters.Single(a=>a.Id==i.TargetId);
-        bool success=!interrupt&&owner.Health>0&&worker.Health>0&&!Battle(w,owner.Id)&&!Battle(w,worker.Id)&&
-            (i.ActorId==i.TargetId||SameLocation(owner,worker));
+        bool success = !interrupt && ParticipantsAvailable(w, owner, worker) && CanProvideRepair(owner, worker);
         ActionLifecycle.RequireRunning(w,id);int before=EquipmentCondition.Remaining(w,i.ResourceId)!.Value;
         int after=success?Math.Min(w.EquipmentDurability!.Rules.Maximum,checked(before+s!.Rules.RestoredDurability)):before;
         if(success){
@@ -52,7 +57,11 @@ public static class EquipmentRepairActions
             w.EquipmentDurability!.Remaining[i.ResourceId]=after;ActionLifecycle.Checkpoint(w,id);
         }
         s!.Receipts.Add(new(id,i.ActorId,i.TargetId,i.ResourceId,w.Time!.DiscreteEvents!.WorldTime,w.NextSequence++,before,after,success,work.Material));
-        s.Work.Remove(work);ActionLifecycle.Finish(w,id,success?ActionPhase.Completed:ActionPhase.Interrupted,success?"Repair completed":"Repair interrupted; refund unused resources");
+        s.Work.Remove(work);
+        string reason = success ? "Repair completed" : "Repair interrupted; refund unused resources";
+        ActionLifecycle.Finish(w, id, success ? ActionPhase.Completed : ActionPhase.Interrupted, reason);
+        if (success) ActionPlans.Advance(w, i);
+        else ActionPlans.Invalidate(w, i, reason);
         foreach(string actor in new[]{i.ActorId,i.TargetId}.Distinct()){
             int n=w.Time.Budgets.FindIndex(b=>b.ActorId==actor);if(n>=0)w.Time.Budgets[n]=w.Time.Budgets[n] with{BusyThroughTick=w.Clock.Tick};
             LifeActions.RecomputeEquipment(w,actor);

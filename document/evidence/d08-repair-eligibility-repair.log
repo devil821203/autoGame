@@ -1,0 +1,12 @@
+PASS R8 self repair reserves material and equipment until exact completion
+PASS R8 commissioned repair pays same-location smith only after successful completion
+PASS R8 a severely injured smith interrupts a saved repair and refunds escrow
+PASS R8 interruption refunds escrow but retains paid AP and invalidates old event
+PASS R8 interrupted commission refunds fee and prevents simultaneous smith work
+PASS R8 attack interrupts repair through battle integration
+PASS R8 rejects missing materials nonowners equipped items and full durability
+PASS R8 SQLite JSON preserve pending repair and deterministic continuation
+PASS R8 NPC autonomously repairs finite stock and new game resets repair receipts
+PASS R8 broken crafted armor and weapon regain bonuses without replacing identity or quality
+PASS R8 forged durability or repair receipt is rejected
+11/11 passed
