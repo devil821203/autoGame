@@ -64,26 +64,56 @@ public static class DemoSoakAudit
         long now = world.Time!.DiscreteEvents!.WorldTime;
         var activeOrders = book.Orders.Values.Where(order => order.Phase == MarketOrderPhase.Open &&
             order.ExpiresAt > now).ToLookup(order => (order.VenueId, order.ResourceId));
-        var stockByMarket = activeOrders.OrderBy(group => group.Key.VenueId, StringComparer.Ordinal)
-            .ThenBy(group => group.Key.ResourceId, StringComparer.Ordinal).Select(group =>
+        var lastFills = book.Fills.GroupBy(fill => (fill.VenueId, fill.ResourceId))
+            .ToDictionary(group => group.Key, group => group.Last());
+        var baseGoods = book.Settings.BasePrices.Keys
+            .Where(item => item is not ("spirit-stone" or "contribution" or "pill")).ToArray();
+        var marketCoverage = book.Settings.Rules.Venues.OrderBy(venue => venue.Id, StringComparer.Ordinal)
+            .SelectMany(venue =>
             {
-                var venue = book.Settings.Rules.Venues.Single(candidate => candidate.Id == group.Key.VenueId);
                 var residents = world.Characters.Where(actor => actor.RegionId == venue.RegionId && actor.Health > 0 && !actor.Hostile)
-                    .Select(actor => (AtVenue: MarketOrders.IsAtVenue(world, actor, venue),
-                        Stock: Inventory.Balance(world, actor.Id, group.Key.ResourceId))).ToArray();
-                return new
+                    .Select(actor => (actor.Id, AtVenue: MarketOrders.IsAtVenue(world, actor, venue),
+                        Cash: Inventory.Balance(world, actor.Id, money))).ToArray();
+                var goods = baseGoods.Concat(activeOrders.Select(group => group.Key).Concat(lastFills.Keys)
+                    .Where(key => key.VenueId == venue.Id).Select(key => key.ResourceId))
+                    .Distinct(StringComparer.Ordinal).OrderBy(item => item, StringComparer.Ordinal);
+                return goods.Select(item =>
                 {
-                    group.Key.VenueId, group.Key.ResourceId,
-                    OpenBuyUnits = group.Where(order => order.Side == MarketOrderSide.Buy).Sum(order => order.Remaining),
-                    OpenSellUnits = group.Where(order => order.Side == MarketOrderSide.Sell).Sum(order => order.Remaining),
-                    ResidentStockAtVenue = residents.Where(actor => actor.AtVenue).Sum(actor => actor.Stock),
-                    ResidentStockAway = residents.Where(actor => !actor.AtVenue).Sum(actor => actor.Stock)
-                };
+                    var open = activeOrders[(venue.Id, item)];
+                    var bids = open.Where(order => order.Side == MarketOrderSide.Buy).ToArray();
+                    var asks = open.Where(order => order.Side == MarketOrderSide.Sell).ToArray();
+                    long? bestBid = bids.Select(order => (long?)order.LimitPrice).Max();
+                    long? bestAsk = asks.Select(order => (long?)order.LimitPrice).Min();
+                    decimal referencePrice = MarketOrders.Reference(world, venue.Id, item);
+                    decimal budgetPrice = bestAsk is long ask ? ask : decimal.Ceiling(referencePrice);
+                    return new
+                    {
+                        VenueId = venue.Id, ResourceId = item,
+                        OpenBuyUnits = bids.Sum(order => order.Remaining),
+                        OpenSellUnits = asks.Sum(order => order.Remaining),
+                        ResidentStockAtVenue = residents.Where(actor => actor.AtVenue)
+                            .Sum(actor => Inventory.Balance(world, actor.Id, item)),
+                        ResidentStockAway = residents.Where(actor => !actor.AtVenue)
+                            .Sum(actor => Inventory.Balance(world, actor.Id, item)),
+                        BestBid = bestBid, BestAsk = bestAsk, ReferencePrice = referencePrice,
+                        ResidentsAtVenue = residents.Count(actor => actor.AtVenue),
+                        ResidentsAtVenueWithCashAtBudgetPrice = budgetPrice > 0
+                            ? residents.Count(actor => actor.AtVenue && actor.Cash >= budgetPrice) : (int?)null,
+                        BudgetPrice = budgetPrice > 0 ? budgetPrice : (decimal?)null,
+                        LastFillAtSeconds = lastFills.GetValueOrDefault((venue.Id, item))?.AtSeconds
+                    };
+                });
+            }).ToArray();
+        var stockByMarket = marketCoverage.Where(group => group.OpenBuyUnits > 0 || group.OpenSellUnits > 0)
+            .Select(group => new
+            {
+                group.VenueId, group.ResourceId, group.OpenBuyUnits, group.OpenSellUnits,
+                group.ResidentStockAtVenue, group.ResidentStockAway
             });
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             Seed = world.HexMap?.Regional?.Seed, WorldSeconds = now,
-            Orders = orders, Providers = providers, StockByMarket = stockByMarket,
+            Orders = orders, Providers = providers, StockByMarket = stockByMarket, MarketCoverage = marketCoverage,
             FillCount = book.Fills.Count, FilledUnits = book.Fills.Sum(f => f.Quantity)
         }));
     }

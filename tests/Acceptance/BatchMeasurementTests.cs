@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Cultivation.AI;
 using Cultivation.Domain;
+using Cultivation.Persistence;
 using Cultivation.Simulation;
 
 internal static class BatchMeasurementTests
@@ -11,6 +12,51 @@ internal static class BatchMeasurementTests
             ? throw new InvalidOperationException("Intentional batch rollback probe") : [];
     }
     static void Check(bool ok,string message){if(!ok)throw new Exception(message);}
+
+    private static void VerifyMarketSnapshotCoverage()
+    {
+        var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+            .Single(candidate => candidate.Id == "wanderer");
+        var world = PlayableDemoScenario.Create("Market audit fixture", 73419, role);
+        var venue = world.Time!.MarketOrders!.Settings.Rules.Venues.Single(item => item.Id == "market");
+        var local = world.Characters.Where(actor => actor.Health > 0 && !actor.Hostile &&
+            MarketOrders.IsAtVenue(world, actor, venue)).ToArray();
+        decimal expectedPrice = decimal.Ceiling(MarketOrders.Reference(world, venue.Id, "herb"));
+        var temp = Directory.CreateTempSubdirectory("d11-market-coverage-");
+        string path = Path.Combine(temp.FullName, "world.sqlite");
+        try
+        {
+            new SqliteWorldStore().Save(path, world);
+            var stdout = Console.Out;
+            using var output = new StringWriter();
+            try
+            {
+                Console.SetOut(output);
+                Cultivation.Headless.DemoSoakAudit.MarketSnapshot(path);
+            }
+            finally
+            {
+                Console.SetOut(stdout);
+            }
+            var result = JsonNode.Parse(output.ToString())!;
+            Check(result["StockByMarket"]!.AsArray().Count == 0, "An empty order book reported live orders");
+            Check(result["MarketCoverage"] is JsonArray, "Market audit omitted quiet venues");
+            var herb = result["MarketCoverage"]!.AsArray().Single(row =>
+                row!["VenueId"]!.GetValue<string>() == "market" && row["ResourceId"]!.GetValue<string>() == "herb")!;
+            Check(herb["BestBid"] is null && herb["BestAsk"] is null &&
+                herb["BudgetPrice"]!.GetValue<decimal>() == expectedPrice,
+                "Empty quotes should remain absent and the budget estimate should use the reference price");
+            Check(herb["ResidentsAtVenue"]!.GetValue<int>() == local.Length &&
+                herb["ResidentsAtVenueWithCashAtBudgetPrice"]!.GetValue<int>() ==
+                    local.Count(actor => Inventory.Balance(world, actor.Id, "spirit-stone") >= expectedPrice),
+                "Market audit used incorrect residents or funds for the budget count");
+        }
+        finally
+        {
+            File.Delete(path);
+            temp.Delete();
+        }
+    }
 
     private static void VerifySoakAuditDailyInvariants()
     {
@@ -127,6 +173,7 @@ internal static class BatchMeasurementTests
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new(string,Action)[]{
         ("D11 daily audit rejects negative populations and resource imbalances before the final report", VerifySoakAuditDailyInvariants),
+        ("D11 market audit reports stock and purchasing power even when the book is empty", VerifyMarketSnapshotCoverage),
         ("Long history snapshots preserve every ledger row, event and processed ID with independent lists",()=>{
             var original=DemoWorld.Create();
             for(int i=0;i<20000;i++)
