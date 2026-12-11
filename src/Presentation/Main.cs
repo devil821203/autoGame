@@ -984,7 +984,6 @@ public partial class Main : Control
     public override void _Process(double delta)
     {
         AdvanceSimulation(delta);
-        hexMap.Canvas.SetWorldPaused(paused);
         refreshElapsed += delta;
         if (refreshElapsed >= 0.2) { refreshElapsed = 0; Render(); }
     }
@@ -1006,7 +1005,18 @@ public partial class Main : Control
             }
         }
     }
-    private void TogglePause() { if(engine.RequiresControlSelection){paused=true;notice.Text="請選擇合格角色；無可控角色時可讀檔或開新局。";}else paused=!paused;Render(); }
+    private void TogglePause()
+    {
+        if (engine.RequiresControlSelection)
+        {
+            paused = true;
+            notice.Text = "請選擇合格角色；無可控角色時可讀檔或開新局。";
+        }
+        else paused = !paused;
+
+        hexMap.Canvas.SetWorldPaused(paused);
+        Render();
+    }
     private void StepTicks(int count)
     {
         if(engine.RequiresControlSelection){paused=true;notice.Text="目前無法控制角色，世界保持暫停。";Render();return;}
@@ -1298,7 +1308,6 @@ public partial class Main : Control
         demoMap.QueueRedraw();
         journal.Refresh(snapshot);
         if(engine.RequiresControlSelection)paused=true;
-        hexMap.Canvas.SetWorldPaused(paused);
         RefreshPlayerControlControls(snapshot);
         RefreshRepair(snapshot);
         if (marketOrderWindow?.Visible == true) RefreshMarketOrderWindow(snapshot);
