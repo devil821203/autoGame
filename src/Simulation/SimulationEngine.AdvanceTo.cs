@@ -174,12 +174,19 @@ public sealed partial class SimulationEngine
     private void SyncMarketEvents(EventScheduler queue)
     {
         if(state.Time?.MarketOrders is not {} market)return;
-        var events=state.Time.DiscreteEvents!;
-        foreach(var c in market.Commands)
-            if(!events.Pending.Any(e=>e.CorrelationId==MarketOrders.CommandKey(c.Intent.Id)&&e.Version==events.Versions[e.CorrelationId]))
-                queue.Schedule(c.DueAt,SimulationEventKind.MarketCommand,MarketOrders.CommandKey(c.Intent.Id),c.Intent.ActorId,c.Intent.Id);
-        foreach(var o in market.Orders.Values.Where(o=>o.Phase==MarketOrderPhase.Open))
-            if(!events.Pending.Any(e=>e.CorrelationId==MarketOrders.ExpiryKey(o.Id)&&e.Version==events.Versions[e.CorrelationId]))
-                queue.Schedule(o.ExpiresAt,SimulationEventKind.MarketOrderExpiry,MarketOrders.ExpiryKey(o.Id),o.ActorId,o.Id);
+        var events = state.Time.DiscreteEvents!;
+        bool HasCurrentEvent(string key) => events.Pending.Any(item => item.CorrelationId == key && item.Version == events.Versions[key]);
+        foreach (var command in market.Commands)
+        {
+            string key = MarketOrders.CommandKey(command.Intent.Id);
+            if (!HasCurrentEvent(key))
+                queue.Schedule(command.DueAt, SimulationEventKind.MarketCommand, key, command.Intent.ActorId, command.Intent.Id);
+        }
+        foreach (var order in market.Orders.Values.Where(order => order.Phase == MarketOrderPhase.Open))
+        {
+            string key = MarketOrders.ExpiryKey(order.Id);
+            if (!HasCurrentEvent(key))
+                queue.Schedule(order.ExpiresAt, SimulationEventKind.MarketOrderExpiry, key, order.ActorId, order.Id);
+        }
     }
 }
