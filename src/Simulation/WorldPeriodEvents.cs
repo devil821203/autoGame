@@ -301,9 +301,29 @@ internal static class WorldPeriodEvents
 		{
 			throw new InvalidDataException("Missing world period deadline");
 		}
+
+		var periods = new Dictionary<string, int>(StringComparer.Ordinal);
+		var invitations = new Dictionary<(string Id, long Due), int>();
+		var releases = new Dictionary<(string Actor, long Due), int>();
+		foreach (var item in events.Pending)
+		{
+			if (item.Version != events.Versions[item.CorrelationId]) continue;
+			if (events.PeriodicDeadlines.TryGetValue(item.CorrelationId, out long due) && item.DueAt == due)
+				periods[item.CorrelationId] = periods.GetValueOrDefault(item.CorrelationId) + 1;
+			if (item.Kind == SimulationEventKind.PartyExpiry && item.Detail is { } invitation)
+			{
+				var key = (invitation, item.DueAt);
+				invitations[key] = invitations.GetValueOrDefault(key) + 1;
+			}
+			if (item.Kind == SimulationEventKind.BattleRelease && item.ActorId is { } actor)
+			{
+				var key = (actor, item.DueAt);
+				releases[key] = releases.GetValueOrDefault(key) + 1;
+			}
+		}
 		foreach (KeyValuePair<string, long> entry in events.PeriodicDeadlines)
 		{
-			if (entry.Value < events.WorldTime || Enumerable.Count(events.Pending, (SimulationEvent e) => e.CorrelationId == entry.Key && e.DueAt == entry.Value && e.Version == events.Versions[e.CorrelationId]) != 1)
+			if (entry.Value < events.WorldTime || periods.GetValueOrDefault(entry.Key) != 1)
 			{
 				throw new InvalidDataException("World period deadline/event mismatch: " + entry.Key);
 			}
@@ -314,7 +334,7 @@ internal static class WorldPeriodEvents
 			if (expiresAtSeconds.HasValue)
 			{
 				long due = expiresAtSeconds.GetValueOrDefault();
-				if (due >= events.WorldTime && Enumerable.Count(events.Pending, (SimulationEvent e) => e.Kind == SimulationEventKind.PartyExpiry && e.Detail == invitation.Id && e.DueAt == due && e.Version == events.Versions[e.CorrelationId]) == 1)
+				if (due >= events.WorldTime && invitations.GetValueOrDefault((invitation.Id, due)) == 1)
 				{
 					continue;
 				}
@@ -323,7 +343,7 @@ internal static class WorldPeriodEvents
 		}
 		foreach (KeyValuePair<string, long> release in events.BattleReleaseDeadlines)
 		{
-			if (release.Value < events.WorldTime || Enumerable.Count(events.Pending, (SimulationEvent e) => e.Kind == SimulationEventKind.BattleRelease && e.ActorId == release.Key && e.DueAt == release.Value && e.Version == events.Versions[e.CorrelationId]) != 1)
+			if (release.Value < events.WorldTime || releases.GetValueOrDefault((release.Key, release.Value)) != 1)
 			{
 				throw new InvalidDataException("Battle release deadline/event mismatch");
 			}

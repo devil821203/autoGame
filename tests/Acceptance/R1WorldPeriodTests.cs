@@ -7,7 +7,8 @@ internal static class R1WorldPeriodTests
     [
         ("R1 independent same-second phases survive budget interruption", VerifyPhases),
         ("R1 independent daily events resume from a blocked snapshot without compatibility ticks", VerifyDayResume),
-        ("R1 settlement daily boundary posts consumption once across a snapshot", VerifySettlementDay)
+        ("R1 settlement daily boundary posts consumption once across a snapshot", VerifySettlementDay),
+        ("R1 validation requires one current event at each exact period, invitation and release deadline", VerifyExactDeadlines)
     ];
 
     private static void VerifyPhases()
@@ -68,6 +69,46 @@ internal static class R1WorldPeriodTests
     private static void Check(bool condition, string error)
     {
         if (!condition) throw new InvalidOperationException(error);
+    }
+
+    private static void VerifyExactDeadlines()
+    {
+        var world = LifeEventScenario.Create();
+        var state = world.Time!.DiscreteEvents!;
+        var queue = new EventScheduler(state);
+        long due = state.PeriodicDeadlines["$calendar-day"];
+        world.PartyInvitations.Add(new("r1-invite", "player", "npc:00", 2) { ExpiresAtSeconds = due });
+        state.BattleReleaseDeadlines.Add("npc:00", due);
+
+        const string invitation = "$party-expiry:r1-invite", release = "$battle-release:npc:00";
+        queue.Schedule(due, SimulationEventKind.PartyExpiry, invitation, detail: "r1-invite");
+        queue.Cancel(invitation);
+        queue.Schedule(due + 1, SimulationEventKind.PartyExpiry, invitation, detail: "r1-invite");
+        queue.Schedule(due, SimulationEventKind.BattleRelease, release, "npc:00");
+        ExpectInvalid("Party invitation requires one exact expiry event");
+        queue.Schedule(due, SimulationEventKind.PartyExpiry, invitation, detail: "r1-invite");
+        WorldPeriodEvents.Validate(world);
+
+        // Releases match actor and deadline, even when two correlation IDs differ.
+        string duplicate = release + ":duplicate";
+        queue.Schedule(due, SimulationEventKind.BattleRelease, duplicate, "npc:00");
+        ExpectInvalid("Battle release deadline/event mismatch");
+        queue.Cancel(duplicate);
+        WorldPeriodEvents.Validate(world);
+
+        queue.Schedule(due, SimulationEventKind.CalendarDay, "$calendar-day");
+        ExpectInvalid("World period deadline/event mismatch");
+        queue.Cancel("$calendar-day");
+        ExpectInvalid("World period deadline/event mismatch");
+        queue.Schedule(due, SimulationEventKind.CalendarDay, "$calendar-day");
+        WorldPeriodEvents.Validate(world);
+
+        void ExpectInvalid(string message)
+        {
+            try { WorldPeriodEvents.Validate(world); }
+            catch (InvalidDataException error) when (error.Message.Contains(message, StringComparison.Ordinal)) { return; }
+            throw new InvalidOperationException("Expected validation error: " + message);
+        }
     }
 
     private static void VerifySettlementDay()
