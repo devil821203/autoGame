@@ -26,7 +26,7 @@ $cases = [ordered]@{
     'journal-visibility-smoke' = 'JOURNAL_VISIBILITY_PASS playerView=True'
     'journey-journal-smoke' = 'JOURNEY_JOURNAL_PASS live_arrival=true known_map_focus=true foreign_arrival_hidden=true'
     'settlement-visibility-smoke' = 'SETTLEMENT_VISIBILITY_PASS'
-    'equipment-repair-smoke' = 'EQUIPMENT_REPAIR_UI_SMOKE_PASS playerKnowledgeOnly=True'
+    'equipment-repair-smoke' = @('EQUIPMENT_REPAIR_UI_SMOKE_PASS playerKnowledgeOnly=True', 'EQUIPMENT_REPAIR_SELECTION_PASS')
     'display-settings-smoke' = 'DISPLAY_SETTINGS_PASS'
     'patrol-crowd-smoke' = 'PATROL_CROWD_PASS'
     'playable-demo-smoke' = 'PLAYABLE_DEMO_ENTRY_SMOKE_PASS'
