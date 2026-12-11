@@ -1,0 +1,33 @@
+﻿dotnet .tools/d11-ledger-sequence/missing-id-baseline/Acceptance.dll --sqlite-only (測試使用最終 Acceptance，置換成尚未加回必要欄位檢查的候選 Simulation.dll)
+D11_SOAK seed=73419 start=0 target=10368000 day_seconds=86400 days_per_year=120
+D11_SOAK seed=73419 start=0 target=10368000 day_seconds=86400 days_per_year=120
+D11_SOAK seed=73419 start=86400 target=10368000 day_seconds=86400 days_per_year=120
+D11_REPORT_RESTORED seed=73419 day=1 world_seconds=86400
+D11_CHECKPOINT_AUDIT_PASS seed=73419 day=1 world_seconds=86400
+D11_SOAK seed=73419 start=172800 target=10368000 day_seconds=86400 days_per_year=120
+D11_SOAK seed=73419 start=172800 target=10368000 day_seconds=86400 days_per_year=120
+D11_SOAK seed=73419 start=172800 target=10368000 day_seconds=86400 days_per_year=120
+D11_SOAK seed=73419 start=172800 target=10368000 day_seconds=86400 days_per_year=120
+PASS D11 soak cleans blocked publications and recovers the committed daily report
+FAIL D11 SQLite validates ledger debits by sequence regardless of stored row order: System.IO.IOException: 當檔案已存在時，無法建立該檔案。
+   at System.IO.FileSystem.MoveFile(String sourceFullPath, String destFullPath, Boolean overwrite)
+   at Cultivation.Persistence.SqliteWorldStore.Save(String path, WorldState snapshot) in G:\git\autoGame\src\Persistence\SqliteWorldStore.cs:line 37
+   at SqlitePersistenceTests.<>c__DisplayClass7_0.<get_Cases>b__15() in G:\git\autoGame\tests\Acceptance\SqlitePersistenceTests.cs:line 147
+   at SqlitePersistenceTests.Reject(Action action, String message) in G:\git\autoGame\tests\Acceptance\SqlitePersistenceTests.cs:line 22
+   at SqlitePersistenceTests.<>c.<get_Cases>b__7_0() in G:\git\autoGame\tests\Acceptance\SqlitePersistenceTests.cs:line 147
+   at Program.<Main>$(String[] args) in G:\git\autoGame\tests\Acceptance\Program.cs:line 704
+PASS D11 dense and sparse sequence validation reject cross-table reuse and the next unused number
+PASS SQLite payload hash matches UTF8 for large text and invalid or split surrogate pairs
+PASS Wire version serialization preserves the entire previous payload without changing the world
+R4_SQLITE_PROVIDER 3.53.4
+PASS R4 native SQLite provider writes a real Unicode database without packages
+PASS R4 live batch pending decisions RNG and event versions resume identically
+PASS R4 paid service escrow survives SQLite and settles once
+PASS R4 transaction and publication failures preserve previous save and leave no partial file
+PASS R4 schema content and payload corruption are rejected with read-only load
+PASS R4 concurrent publication preserves the first complete snapshot
+PASS R4 unknown content in internally consistent database is rejected
+PASS R4 JSON compatibility and wire guard retain config snapshot instead of live values
+PASS R4 new game retains content mode without copying live runtime state
+13/14 passed
+Probe interpreted: candidate without the null guard reached SQLite publication and was stopped by the pre-existing destination. Final guard stops with InvalidDataException before publication.

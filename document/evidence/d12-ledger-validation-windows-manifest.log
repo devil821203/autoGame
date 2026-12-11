@@ -1,0 +1,44 @@
+SHA256 FA7AA17805970877479F1A1642C171DF3B5E798EAF3CEB4BC43CB14C96746A29
+Archive document/evidence/CultivationDemo-LedgerValidation-Verified-Windows-x64.zip
+Baseline dev bf26cd6. Isolated previously verified overlay updated with WorldIntegrity.cs and EconomyIntegrity.cs.
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/VerifyPackage.ps1 -Archive .tools/d11-ledger-sequence/CultivationDemo-LedgerValidation-Windows-x64.zip -EvidenceDirectory .tools/d11-ledger-sequence/verified-final -VerifyDisplayPreferences
+37/37 rendered Windows checks passed. Raw logs: .tools/d11-ledger-sequence/verified-final
+Export with tests/WindowsDemo/ExportPackage.ps1, project .tools/d11-ledger-sequence/checkout/src/Presentation, Godot 4.7.2 Mono, offline NuGetAudit=false.
+PASS journal-visibility-smoke
+PASS journey-journal-smoke
+PASS settlement-visibility-smoke
+PASS equipment-repair-smoke
+PASS specialists-smoke
+PASS display-settings-smoke
+PASS patrol-crowd-smoke
+PASS playable-demo-smoke
+PASS demo-den-smoke
+PASS demo-sound-smoke
+PASS player-panels-smoke
+PASS save-preview-smoke
+PASS market-orders-smoke
+PASS external-market-smoke
+PASS social-smoke
+PASS governance-smoke
+PASS sect-facility-smoke
+PASS combat-smoke
+PASS character-follow-smoke
+PASS character-attributes-smoke
+PASS life-skills-smoke
+PASS settlement-smoke
+PASS expedition-smoke
+PASS map-daylight-smoke
+PASS mission-visibility-smoke
+PASS regional-world-smoke
+PASS method-smoke
+PASS board-battle-smoke
+PASS sect-scene-smoke
+PASS hex-world-smoke
+PASS phase2-smoke
+PASS settlement-management-smoke
+PASS organization-labor-smoke
+PASS w8-construction-smoke
+PASS display-preferences-write
+PASS display-preferences-read
+PASS display-preferences-invalid
+Export warning: Windows root certificate store could not be read. Offline build and all runtime checks completed.

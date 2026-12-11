@@ -119,7 +119,9 @@ public static class WorldIntegrity
         if (world.ProcessedIntentIds.Distinct(StringComparer.Ordinal).Count() != world.ProcessedIntentIds.Count)
             throw new InvalidDataException("Duplicate processed IDs.");
         var balances = new Dictionary<(string, string), long>();
-        var ledgerByAction = world.Ledger.ToLookup(e => e.ActionId, StringComparer.Ordinal);
+        var ledgerByAction = world.Ledger.ToLookup(
+            entry => entry.ActionId ?? throw new InvalidDataException("Missing ledger action ID."),
+            StringComparer.Ordinal);
         ILookup<string, WorldEvent>? dungeonGatheringEvents = null;
         var settlementDays = world.SettlementDays.ToLookup(d=>d.Id,StringComparer.Ordinal);
         var consumption = world.SettlementConsumption.ToLookup(d=>d.Id,StringComparer.Ordinal);
@@ -133,7 +135,7 @@ public static class WorldIntegrity
             foreach (var order in market.Orders.Values) orderAndMissionAccounts.Add(MarketOrders.Account(order.Id));
         bool KnownAccount(string owner) => ownerSet.Contains(owner) || owner.StartsWith("$escrow:", StringComparison.Ordinal) ||
             orderAndMissionAccounts.Contains(owner);
-        foreach (var entry in world.Ledger.OrderBy(e => e.Sequence))
+        foreach (var entry in LedgerInSequenceOrder(world.Ledger))
         {
             bool exactResourceBoundary = world.Time?.IndependentResourceEvents == true && entry.From == "$regeneration" &&
                 entry.Tick == world.Time.DiscreteEvents!.WorldTime / DiscreteTime.SecondsPerStep(world);
@@ -273,11 +275,21 @@ public static class WorldIntegrity
                     t.Service is { } c && PaidLifeServices.Account(t.Intent.Id) == pair.Key.Item1 && pair.Key.Item2 == "spirit-stone" && pair.Value == c.Fee) != true &&
                 world.Time?.ActionRuntime?.Reservations.Values.Where(r=>r.Account==pair.Key.Item1&&r.ResourceId==pair.Key.Item2).Sum(r=>r.Remaining)!=pair.Value)
                 throw new InvalidDataException("Orphaned reservation.");
-        try { EconomyIntegrity.Validate(world); }
+        try { EconomyIntegrity.Validate(world, ledgerByAction); }
         catch (OverflowException error) { throw new InvalidDataException("Economy arithmetic overflow.", error); }
         AdvancementIntegrity.Validate(world);
         CombatIntegrity.Validate(world);
         SocialIntegrity.Validate(world);
+    }
+
+    private static IEnumerable<LedgerEntry> LedgerInSequenceOrder(List<LedgerEntry> ledger)
+    {
+        for (int i = 1; i < ledger.Count; i++)
+        {
+            if (ledger[i].Sequence < ledger[i - 1].Sequence)
+                return ledger.OrderBy(entry => entry.Sequence);
+        }
+        return ledger;
     }
 }
 

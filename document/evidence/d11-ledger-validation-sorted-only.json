@@ -1,0 +1,50 @@
+﻿{
+    "Input":  ".tools/d11-regional-genesis-probe/year-1.sqlite",
+    "SHA256":  "51197109FB85C4A3B454D38434A3FB24CFA2B8425B9B61325817E6942953EC0E",
+    "Runs":  [
+                 {
+                     "Executable":  ".tools/d11-sequence-bitmap/candidate/Headless.dll",
+                     "Result":  {
+                                    "Operation":  "Validate",
+                                    "WorldSeconds":  10368000,
+                                    "Digest":  "77A85079B42767C7DD96419689EBCDD27E09D87216A610C0A31CFBF3A0B36EDB",
+                                    "Samples":  10,
+                                    "MedianMilliseconds":  947.0333,
+                                    "MeanAllocatedBytes":  137655448
+                                }
+                 },
+                 {
+                     "Executable":  ".tools/d11-ledger-sequence/candidate/Headless.dll",
+                     "Result":  {
+                                    "Operation":  "Validate",
+                                    "WorldSeconds":  10368000,
+                                    "Digest":  "77A85079B42767C7DD96419689EBCDD27E09D87216A610C0A31CFBF3A0B36EDB",
+                                    "Samples":  10,
+                                    "MedianMilliseconds":  941.8386,
+                                    "MeanAllocatedBytes":  137544364
+                                }
+                 },
+                 {
+                     "Executable":  ".tools/d11-ledger-sequence/candidate/Headless.dll",
+                     "Result":  {
+                                    "Operation":  "Validate",
+                                    "WorldSeconds":  10368000,
+                                    "Digest":  "77A85079B42767C7DD96419689EBCDD27E09D87216A610C0A31CFBF3A0B36EDB",
+                                    "Samples":  10,
+                                    "MedianMilliseconds":  921.2102,
+                                    "MeanAllocatedBytes":  137544341
+                                }
+                 },
+                 {
+                     "Executable":  ".tools/d11-sequence-bitmap/candidate/Headless.dll",
+                     "Result":  {
+                                    "Operation":  "Validate",
+                                    "WorldSeconds":  10368000,
+                                    "Digest":  "77A85079B42767C7DD96419689EBCDD27E09D87216A610C0A31CFBF3A0B36EDB",
+                                    "Samples":  10,
+                                    "MedianMilliseconds":  1156.691,
+                                    "MeanAllocatedBytes":  137655761
+                                }
+                 }
+             ]
+}

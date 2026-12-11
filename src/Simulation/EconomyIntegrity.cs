@@ -4,9 +4,8 @@ namespace Cultivation.Simulation;
 
 internal static class EconomyIntegrity
 {
-    internal static void Validate(WorldState w)
+    internal static void Validate(WorldState w, ILookup<string, LedgerEntry> ledgerByAction)
     {
-        var ledgerByAction = w.Ledger.GroupBy(e => e.ActionId).ToDictionary(g => g.Key, g => g.ToArray(), StringComparer.Ordinal);
         bool Owner(string id) => w.Characters.Any(c => c.Id == id) || w.Organizations.Any(o => o.Id == id);
         if (w.MarketListings.Select(l => (l.MarketId, l.ResourceId)).Distinct().Count() != w.MarketListings.Count ||
             w.MarketListings.Any(l => !w.Organizations.Any(o => o.Id == l.MarketId && o.RegionId == l.RegionId) || l.ResourceId != "herb" && l.ResourceId != w.RecoveryResourceId || l.MinimumPrice <= 0 || l.MaximumPrice < l.MinimumPrice || l.BasePrice < l.MinimumPrice || l.BasePrice > l.MaximumPrice || l.TargetStock < 0 || l.StockPriceStep < 0 || l.Spread < l.StockPriceStep))
@@ -19,7 +18,7 @@ internal static class EconomyIntegrity
                 throw new InvalidDataException("Invalid trade receipt.");
             string buyer = trade.Kind == ActionKind.Buy ? trade.ActorId : trade.MarketId;
             string seller = trade.Kind == ActionKind.Buy ? trade.MarketId : trade.ActorId;
-            var entries = ledgerByAction.GetValueOrDefault(trade.ActionId) ?? [];
+            var entries = ledgerByAction[trade.ActionId];
             if (!entries.Any(e => e.From == seller && e.To == buyer && e.ResourceId == trade.ResourceId && e.Quantity == trade.Quantity && e.Reason == "Trade") ||
                 !entries.Any(e => e.From == buyer && e.To == seller && e.ResourceId == "spirit-stone" && e.Quantity == trade.UnitPrice && e.Reason == "Payment"))
                 throw new InvalidDataException("Trade receipt does not match ledger.");
@@ -41,7 +40,7 @@ internal static class EconomyIntegrity
         foreach (var delivery in w.Deliveries)
         {
             var mission = w.Missions.SingleOrDefault(m => m.Id == delivery.MissionId);
-            var entries = ledgerByAction.GetValueOrDefault(delivery.ActionId) ?? [];
+            var entries = ledgerByAction[delivery.ActionId];
             if (mission is null || !mission.Participants.Contains(delivery.ActorId) || delivery.Quantity <= 0 || delivery.Tick < 0 || delivery.Tick >= mission.DeadlineTick || delivery.Tick > w.Clock.Tick || delivery.Payment != checked(delivery.Quantity * mission.UnitPrice) ||
                 !entries.Any(e => e.From == delivery.ActorId && e.To == mission.OrganizationId && e.ResourceId == mission.ResourceId && e.Quantity == delivery.Quantity && e.Reason == "MissionDelivery") ||
                 !entries.Any(e => e.From == MissionActions.Account(mission.Id) && e.To == delivery.ActorId && e.ResourceId == "spirit-stone" && e.Quantity == delivery.Payment && e.Reason == "MissionPayment"))

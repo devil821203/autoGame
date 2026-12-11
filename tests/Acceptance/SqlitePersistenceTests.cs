@@ -121,6 +121,32 @@ internal static class SqlitePersistenceTests
 
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
         ("D11 soak cleans blocked publications and recovers the committed daily report", VerifySoakPublicationRecovery),
+        ("D11 SQLite validates ledger debits by sequence regardless of stored row order", () =>
+        {
+            using var files = new Files();
+            var world = Fresh();
+            string recipient = world.Characters.First(actor => actor.Id != "player").Id;
+            const string resource = "ledger-order-probe";
+            var issue = new LedgerEntry(world.NextSequence++, 0, "order-issue", "$genesis", "player", resource, 1, "Genesis");
+            var debit = new LedgerEntry(world.NextSequence++, 0, "order-debit", "player", recipient, resource, 1, "Transfer");
+            world.Ledger.Add(debit);
+            world.Ledger.Add(issue);
+
+            var store = new SqliteWorldStore();
+            string path = files.PathFor("ledger-order.sqlite");
+            store.Save(path, world);
+            var loaded = store.Load(path);
+            Check(loaded.Ledger.TakeLast(2).SequenceEqual(new[] { debit, issue }), "SQLite reordered the stored ledger");
+
+            world.Ledger[^2] = debit with { Sequence = issue.Sequence };
+            world.Ledger[^1] = issue with { Sequence = debit.Sequence };
+            Reject(() => store.Save(path, world), "Saving accepted a debit before its funding");
+
+            world.Ledger[^2] = debit with { ActionId = null! };
+            world.Ledger[^1] = issue;
+            Reject(() => store.Save(path, world), "Saving accepted a missing ledger action ID");
+            Check(store.Load(path).Ledger.TakeLast(2).SequenceEqual(new[] { debit, issue }), "Failed validation replaced the SQLite snapshot");
+        }),
         ("D11 dense and sparse sequence validation reject cross-table reuse and the next unused number", () =>
         {
             foreach (bool sparse in new[] { false, true })
