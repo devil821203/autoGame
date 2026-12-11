@@ -80,8 +80,9 @@ internal static class ProductionActions
         ActionExecutor.Emit(w, i.Id, "Scheduled", i.Kind.ToString());
     }
 
-    internal static void Complete(WorldState w, ActionIntent i)
+    internal static bool Complete(WorldState w, ActionIntent i)
     {
+        bool success = true;
         if (i.Kind == ActionKind.Gather)
         {
             if (w.Time?.ActionRuntime is not null && WorldPeriodEvents.Enabled(w))
@@ -106,7 +107,7 @@ internal static class ProductionActions
             if (i.Kind == ActionKind.Brew)
             {
                 var random = new SeededRandom(w.RandomState);
-                bool success = random.NextUInt32() / ((double)uint.MaxValue + 1) < CharacterDevelopment.SuccessChance(actor, w.Rules);
+                success = random.NextUInt32() / ((double)uint.MaxValue + 1) < CharacterDevelopment.SuccessChance(actor, w.Rules);
                 w.RandomState = random.State;
                 w.Characters[index] = actor with { AlchemyExperience = CharacterDevelopment.GainExperience(actor.AlchemyExperience, StaminaCalculator.Growth(w, actor, w.Rules.ExperiencePerAction)) };
                 if (success) ActionExecutor.Transfer(w, i with { ResourceId = "pill", Quantity = 1 }, "$alchemy", i.ActorId, "Brewed");
@@ -126,6 +127,7 @@ internal static class ProductionActions
             }
         }
         ActionExecutor.Emit(w, i.Id, "Completed", $"{i.ActorId}:{i.Kind}");
+        return success;
     }
 }
 

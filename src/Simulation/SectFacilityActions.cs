@@ -74,7 +74,7 @@ internal static class SectFacilityActions
         ActionExecutor.Emit(w, i.Id, "ContributionExchange", $"{i.ActorId}:{i.Kind}:{i.Quantity} {i.ResourceId}");
     }
 
-    internal static void Complete(WorldState w, ActionIntent i)
+    internal static bool Complete(WorldState w, ActionIntent i)
     {
         var r = w.SectFacilities!; bool brew = i.Kind == ActionKind.SectBrew;
         int index = w.Characters.FindIndex(c => c.Id == i.ActorId); var actor = w.Characters[index];
@@ -105,6 +105,7 @@ internal static class SectFacilityActions
         if (points > 0) ActionExecutor.Transfer(w, i with { ResourceId = "contribution", Quantity = points }, "$contribution", actor.Id, "ContributionWorkReward");
         ActionExecutor.Emit(w, i.Id, success ? "SectWorkCompleted" : "SectWorkFailed", $"{actor.Id}:{i.Kind}:contribution={points}");
         if (!brew && w.Time?.ActionRuntime is not null && WorldPeriodEvents.Enabled(w)) { ActionLifecycle.Checkpoint(w,i.Id); ActionLifecycle.Finish(w,i.Id,ActionPhase.Completed,"宗門採藥完成"); }
+        return success;
     }
 
     internal static void ClearMembership(WorldState w, string actorId, string actionId)

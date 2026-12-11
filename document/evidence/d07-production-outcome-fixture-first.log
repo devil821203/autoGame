@@ -1,0 +1,40 @@
+dotnet : FAIL Failed personal production abandons the accepted sales plan: System.Exception: Production fixture is inva
+lid
+位於 線路:11 字元:1
++ dotnet ../baseline/Acceptance.dll --scheduled-events-only *> ../basel ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (FAIL Failed per...ture is invalid:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+   at ScheduledEventTests.Check(Boolean ok, String why) in G:\git\autoGame\.tools\d07-production-outcome\checkout\tests
+\Acceptance\ScheduledEventTests.cs:line 7
+   at ScheduledEventTests.CheckFailedProduction(ActionKind kind) in G:\git\autoGame\.tools\d07-production-outcome\check
+out\tests\Acceptance\ScheduledEventTests.cs:line 49
+   at ScheduledEventTests.<>c.<get_Cases>b__5_0() in G:\git\autoGame\.tools\d07-production-outcome\checkout\tests\Accep
+tance\ScheduledEventTests.cs:line 77
+   at Program.<Main>$(String[] args) in G:\git\autoGame\.tools\d07-production-outcome\checkout\tests\Acceptance\Program
+.cs:line 704
+FAIL Failed facility production abandons the accepted sales plan: System.Exception: Failed production advanced the sale
+s plan
+   at ScheduledEventTests.Check(Boolean ok, String why) in G:\git\autoGame\.tools\d07-production-outcome\checkout\tests
+\Acceptance\ScheduledEventTests.cs:line 7
+   at ScheduledEventTests.CheckFailedProduction(ActionKind kind) in G:\git\autoGame\.tools\d07-production-outcome\check
+out\tests\Acceptance\ScheduledEventTests.cs:line 67
+   at ScheduledEventTests.<>c.<get_Cases>b__5_1() in G:\git\autoGame\.tools\d07-production-outcome\checkout\tests\Accep
+tance\ScheduledEventTests.cs:line 78
+   at Program.<Main>$(String[] args) in G:\git\autoGame\.tools\d07-production-outcome\checkout\tests\Acceptance\Program
+.cs:line 704
+PASS Scheduled seconds one hex preserves full duration from minute seventeen
+PASS Scheduled seconds interactive cross-region route advances each segment without grid rounding
+PASS Scheduled seconds gathering reserves once and completes exactly from off-grid start
+PASS Scheduled seconds deferred transfer waits its full duration and keeps shared validation
+PASS A completed NPC wait advances only the plan accepted with that action, including after reload
+PASS Scheduled and deferred equal-time work follows accepted global sequence
+PASS Market posting resolves the accepted NPC plan on opening or refund, including after reload
+PASS Scheduled work validates a unique current event and discards obsolete versions
+PASS Scheduled construction consumes reserved funds at exact event without invalid building timestamp
+PASS Scheduled cross-region closure interrupts at current tile without refunding paid travel AP
+PASS Scheduled construction cancel invalidates pending completion and refunds only once
+PASS Interrupted NPC travel discards the destination plan and wakes an interruption decision
+PASS Latest scheduled travel snapshot resumes the same remaining path and seconds
+13/15 passed

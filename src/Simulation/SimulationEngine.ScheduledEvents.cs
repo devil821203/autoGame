@@ -63,12 +63,13 @@ public sealed partial class SimulationEngine
             CompleteConstruction(w, task);
             return;
         }
-        if(i.Kind is ActionKind.SectGather or ActionKind.SectBrew)SectFacilityActions.Complete(w,i);
+        bool succeeded = true;
+        if(i.Kind is ActionKind.SectGather or ActionKind.SectBrew) succeeded = SectFacilityActions.Complete(w,i);
         else if(i.Kind==ActionKind.Travel)TravelActions.Complete(w,i);
         else if(AdvancementActions.Handles(i.Kind))AdvancementActions.Complete(w,i);
-        else if(i.Kind!=ActionKind.Transfer)ProductionActions.Complete(w,i);
+        else if(i.Kind!=ActionKind.Transfer) succeeded = ProductionActions.Complete(w,i);
         else ActionExecutor.CompleteScheduledTransfer(w,i);
-        w.Scheduled.Remove(task);CompletePlan(w,i);
+        SettleScheduledPlan(w, task, succeeded);
     }
     private void CompleteDeferredEvent(SimulationEvent item)
     {

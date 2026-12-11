@@ -62,12 +62,13 @@ public sealed partial class SimulationEngine
                         CompleteConstruction(w, task);
                         continue;
                     }
-                    if (task.Intent.Kind is ActionKind.SectGather or ActionKind.SectBrew) SectFacilityActions.Complete(w, task.Intent);
+                    bool succeeded = true;
+                    if (task.Intent.Kind is ActionKind.SectGather or ActionKind.SectBrew) succeeded = SectFacilityActions.Complete(w, task.Intent);
                     else if (task.Intent.Kind == ActionKind.Travel) TravelActions.Complete(w, task.Intent);
                     else if (AdvancementActions.Handles(task.Intent.Kind)) AdvancementActions.Complete(w, task.Intent);
-                    else if (task.Intent.Kind != ActionKind.Transfer) ProductionActions.Complete(w, task.Intent);
+                    else if (task.Intent.Kind != ActionKind.Transfer) succeeded = ProductionActions.Complete(w, task.Intent);
                     else ActionExecutor.Transfer(w, task.Intent, ActionExecutor.Escrow(task.Intent.Id), task.Intent.TargetId, "Completed");
-                    w.Scheduled.Remove(task); CompletePlan(w, task.Intent);
+                    SettleScheduledPlan(w, task, succeeded);
                 }
                 foreach (var task in w.Time.Deferred.Where(t => t.DueAtSeconds is null&&t.DueTick <= w.Clock.Tick).ToArray())
                 {

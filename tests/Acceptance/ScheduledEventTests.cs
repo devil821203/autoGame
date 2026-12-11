@@ -10,7 +10,78 @@ internal static class ScheduledEventTests
         return w.HexMap!.Tiles.First(t=>at.Neighbors().Contains(t.Coord)&&HexNavigation.Passable(t)&&RegionGeometry.Allows(w.HexMap,at,t.Coord)&&HexNavigation.Cost(w.HexMap,t)==1).Coord;
     }
     private static ActionIntent Travel(string id,string target,string actor="player")=>new(id,actor,target,"travel",1,0,actor=="player"?DecisionSource.Player:DecisionSource.Npc,ActionKind.Travel);
+    private static void CheckFailedProduction(ActionKind kind)
+    {
+        foreach (bool discrete in new[] { false, true })
+        {
+            bool facility = kind == ActionKind.SectBrew;
+            var world = facility ? SectEconomyScenario.Create() : PlayerDemoScenario.Create("生產測試");
+            world.TestProcurement = null;
+            world.SectPayroll = null;
+            world.SectDuty = null;
+            int index = world.Characters.FindIndex(actor => actor.Id == "player");
+            world.Characters[index] = world.Characters[index] with { DemoLocationId = "alchemy", AlchemyChance = double.Epsilon };
+            if (facility)
+            {
+                world.SectWorkAssignments.Add(new("player", "sect", "pill"));
+                world.SectFacilities = world.SectFacilities! with { ReservedHerbs = 0 };
+            }
+            string supplier = facility ? "sect" : "player";
+            world.Ledger.Add(new(world.NextSequence++, 0, "failed-production-fixture", "$genesis", supplier, "herb",
+                world.Rules.HerbsPerPill, "Genesis"));
+            long herbs = Inventory.Balance(world, supplier, "herb");
+            long pills = Inventory.Balance(world, supplier, "pill");
+            if (discrete)
+            {
+                var config = GameConfiguration.Find();
+                var driven = config.Read<ActionDrivenRules>("time/action-driven.json");
+                world.Time = new()
+                {
+                    Rules = config.Read<TimeRules>("time/calendar.json") with
+                        { TicksPerDay = driven.MinutesPerDay!.Value / driven.MinutesPerActionPoint!.Value },
+                    ActionDriven = driven,
+                    IndependentLifeEvents = true,
+                    IndependentScheduledEvents = true
+                };
+                DiscreteTime.EnableFresh(world);
+                ActionLifecycle.EnableFresh(world);
+                EventDecisions.EnableFresh(world);
+            }
+
+            var work = new ActionIntent("failed-production", "player", kind == ActionKind.SectBrew ? "alchemy" : "player",
+                "herb", 1, 0, DecisionSource.Player, kind, Plan: new("player", "Produce then sell", [kind, ActionKind.Sell], 20));
+            var engine = new SimulationEngine(world);
+            string? error = ActionValidator.Validate(engine.Snapshot(), work);
+            Check(error is null, "Production fixture is invalid: " + error);
+            engine.Submit(work);
+            if (discrete) engine.AdvanceTo(0);
+            else Check(engine.Step().Single().Accepted, "Production did not start");
+            var pending = engine.Snapshot();
+            var task = pending.Scheduled.Single(entry => entry.Intent.Id == work.Id);
+            var restored = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(pending)));
+            if (discrete)
+            {
+                engine.AdvanceTo(task.DueAtSeconds!.Value);
+                restored.AdvanceTo(task.DueAtSeconds.Value);
+            }
+            else while (engine.Snapshot().Clock.Tick < task.DueTick) { engine.Step(); restored.Step(); }
+
+            var complete = engine.Snapshot();
+            Check(WorldCodec.Digest(complete) == WorldCodec.Digest(restored.Snapshot()), "Production failure changed after reload");
+            Check(Inventory.Balance(complete, supplier, "herb") == herbs - world.Rules.HerbsPerPill &&
+                Inventory.Balance(complete, supplier, "pill") == pills, "Failure changed the original cost or output");
+            Check(complete.Plans.All(plan => plan.ActorId != work.ActorId), "Failed production advanced the sales plan");
+            if (discrete)
+            {
+                var wake = complete.Time!.EventDecisions!.Ready[work.ActorId];
+                Check(wake.Reasons.Contains(DecisionTrigger.Interrupted) && !wake.Reasons.Contains(DecisionTrigger.ActionCompleted),
+                    "Failed production announced successful completion");
+            }
+        }
+    }
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("Failed personal production abandons the accepted sales plan", () => CheckFailedProduction(ActionKind.Brew)),
+        ("Failed facility production abandons the accepted sales plan", () => CheckFailedProduction(ActionKind.SectBrew)),
         ("Scheduled seconds one hex preserves full duration from minute seventeen",()=>{
             var w=LifeEventScenario.Create();var target=Neighbor(w);var e=new SimulationEngine(w);e.AdvanceTo(1020);var before=e.Snapshot().Characters.Single(a=>a.Id=="player").HexPosition;
             e.Submit(Travel("one-hex",target.ToString()));e.AdvanceTo(1619);Check(e.Snapshot().Characters.Single(a=>a.Id=="player").HexPosition==before,"Early arrival");e.AdvanceTo(1620);

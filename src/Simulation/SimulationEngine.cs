@@ -80,17 +80,17 @@ public sealed partial class SimulationEngine
                     CompleteConstruction(work, task);
                     continue;
                 }
-                if (task.Intent.Kind is ActionKind.SectGather or ActionKind.SectBrew) SectFacilityActions.Complete(work, task.Intent);
+                bool succeeded = true;
+                if (task.Intent.Kind is ActionKind.SectGather or ActionKind.SectBrew) succeeded = SectFacilityActions.Complete(work, task.Intent);
                 else if (task.Intent.Kind == ActionKind.Travel) TravelActions.Complete(work, task.Intent);
                 else if (AdvancementActions.Handles(task.Intent.Kind)) AdvancementActions.Complete(work, task.Intent);
-                else if (task.Intent.Kind != ActionKind.Transfer) ProductionActions.Complete(work, task.Intent);
+                else if (task.Intent.Kind != ActionKind.Transfer) succeeded = ProductionActions.Complete(work, task.Intent);
                 else
                 {
                     ActionExecutor.Transfer(work, task.Intent, ActionExecutor.Escrow(task.Intent.Id), task.Intent.TargetId, "Completed");
                     ActionExecutor.Emit(work, task.Intent.Id, "Completed", "Scheduled transfer completed");
                 }
-                work.Scheduled.Remove(task);
-                CompletePlan(work, task.Intent);
+                SettleScheduledPlan(work, task, succeeded);
             }
             CompleteLifeWork(work);
             LifeActions.Effects(work);
@@ -156,9 +156,7 @@ public sealed partial class SimulationEngine
         if (outcome == HexTravel.StepOutcome.Arrived) CompletePlan(world, intent);
         if (outcome != HexTravel.StepOutcome.Interrupted) return;
 
-        EventDecisions.Request(world, intent.ActorId, DecisionTrigger.Interrupted);
-        StaminaActions.Complete(world, intent);
-        ActionPlans.Invalidate(world, intent, "旅行中斷，需重新評估目的地");
+        InterruptPlan(world, intent, "旅行中斷，需重新評估目的地");
     }
 
     private static void CompleteLifeWork(WorldState world, string? actionId = null)
@@ -170,10 +168,22 @@ public sealed partial class SimulationEngine
                 CompletePlan(world, intent);
                 continue;
             }
-            EventDecisions.Request(world, intent.ActorId, DecisionTrigger.Interrupted);
-            StaminaActions.Complete(world, intent);
-            ActionPlans.Invalidate(world, intent, "生活工作未完成，需重新評估");
+            InterruptPlan(world, intent, "生活工作未完成，需重新評估");
         }
+    }
+
+    private static void SettleScheduledPlan(WorldState world, ScheduledTransfer task, bool succeeded)
+    {
+        world.Scheduled.Remove(task);
+        if (succeeded) CompletePlan(world, task.Intent);
+        else InterruptPlan(world, task.Intent, "生產未成功，需重新評估");
+    }
+
+    private static void InterruptPlan(WorldState world, ActionIntent intent, string reason)
+    {
+        EventDecisions.Request(world, intent.ActorId, DecisionTrigger.Interrupted);
+        StaminaActions.Complete(world, intent);
+        ActionPlans.Invalidate(world, intent, reason);
     }
 
     private static void RejectDeferredCompletion(WorldState world, ActionIntent intent, string reason)
