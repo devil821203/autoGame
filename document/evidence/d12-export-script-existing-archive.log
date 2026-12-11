@@ -1,0 +1,8 @@
+���w�|���s�b�� ZIP ��|�Gdocument/evidence/CultivationDemo-WorldPeriod-Verified-Windows-x64.zip
+��� G:\git\autoGame\tests\WindowsDemo\ExportPackage.ps1:14 �r��:5
++     throw "���w�|���s�b�� ZIP ��|�G$Archive"
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (���w�|���s�b�� ZIP ��|�G...Windows-x64.zip:String) [], RuntimeExcepti
+on
+    + FullyQualifiedErrorId : ���w�|���s�b�� ZIP ��|�Gdocument/evidence/CultivationDemo-WorldPeriod-Verified-Windows-x
+64.zip
