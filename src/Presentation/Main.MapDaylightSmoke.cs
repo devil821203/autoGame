@@ -76,6 +76,44 @@ public partial class Main
             if (completed.SequenceEqual(await AvatarPixels())) throw new InvalidOperationException("Completion did not clear the visible training ring");
             sample = original;
             GD.Print($"MAP_TRAINING_RESTORE_PASS settled={work.DueAtSeconds} pixels={completed.Length}");
+            var gatherWorld = WorldCodec.Clone(original);
+            var region = gatherWorld.HexMap!.Regional!.Regions[1];
+            int actorIndex = gatherWorld.Characters.FindIndex(actor => actor.Id == player.Id);
+            gatherWorld.Characters[actorIndex] = player with { RegionId = region.Id, DemoLocationId = "grove", HexPosition = region.Resource };
+            canvas.KnownCells = new HashSet<HexCoord> { region.Resource };
+            var gatherEngine = new SimulationEngine(gatherWorld);
+            var gather = new ActionIntent("visible-gather", player.Id, "grove", "herb", 1, 0, DecisionSource.Player, ActionKind.Gather);
+            if (ActionValidator.Validate(gatherWorld, gather) is { } gatherError) throw new InvalidOperationException(gatherError);
+            gatherEngine.Submit(gather);
+            gatherEngine.AdvanceTo(0);
+            var activeGather = gatherEngine.Snapshot();
+            if (activeGather.Scheduled.SingleOrDefault(work => work.Intent.Id == gather.Id) is not { } gatherAction)
+                throw new InvalidOperationException("Gather activity did not enter running state: " + string.Join(", ", activeGather.Events.TakeLast(6).Select(item => item.Kind + " " + item.Detail)));
+            async Task<int> DrawGather(WorldState frame)
+            {
+                await RenderAt(frame);
+                using var picture = viewport.GetTexture().GetImage();
+                var center = (Vector2I)canvas.PlayerScreenPosition;
+                return Enumerable.Range(-13, 26).Count(x => picture.GetPixel(center.X + x, center.Y + 18).ToHtml() == "c9e79bff");
+            }
+            if (await DrawGather(activeGather) != 0) throw new InvalidOperationException("New gather action was already advanced");
+            long dueAt = gatherAction.DueAtSeconds ?? checked(gatherAction.DueTick * DiscreteTime.SecondsPerStep(activeGather));
+            long midpoint = dueAt / 2;
+            gatherEngine.AdvanceTo(midpoint);
+            var halfway = gatherEngine.Snapshot();
+            int fill = await DrawGather(halfway);
+            if (fill is < 11 or > 15 || fill != await DrawGather(WorldCodec.Clone(halfway)))
+                throw new InvalidOperationException($"Gather progress did not reflect elapsed time or replay: {fill}");
+            using (var capture = viewport.GetTexture().GetImage())
+                if (capture.SavePng(ProjectSettings.GlobalizePath("user://gather-halfway.png")) != Error.Ok)
+                    throw new IOException("Unable to capture gather progress");
+            gatherEngine.AdvanceTo(dueAt);
+            var gathered = gatherEngine.Snapshot();
+            if (gathered.Scheduled.Any(work => work.Intent.Id == gather.Id) || !gathered.Ledger.Any(row => row.ActionId == gather.Id && row.Reason == "Gathered") || await DrawGather(gathered) != 0)
+                throw new InvalidOperationException("Settled gather still appeared on the map");
+            canvas.KnownCells = new HashSet<HexCoord> { at };
+            sample = original;
+            GD.Print($"MAP_GATHER_PROGRESS_PASS halfway_pixels={fill} replay=true cleared=true due={dueAt}");
             var night=await RenderAt(sample);
             sample.Time.DiscreteEvents!.WorldTime=daySeconds/2;
             var noon=await RenderAt(sample);

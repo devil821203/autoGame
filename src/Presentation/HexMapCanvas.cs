@@ -238,8 +238,41 @@ public partial class HexMapCanvas : Control
             var feet = Center(position);
             DrawArc(feet, 15 * zoom, 0, Mathf.Tau, 36, new Color("74e2da99"), 3 * zoom, true);
         }
+        if (GatherProgress(world, player.Id) is { } progress)
+        {
+            var bar = new Rect2(Center(position) + new Vector2(-13, 17) * zoom, new Vector2(26, 4) * zoom);
+            DrawRect(bar.Grow(zoom), new Color("25332e"));
+            DrawRect(bar, new Color("51665b"));
+            if (progress > 0) DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * progress, bar.Size.Y)), new Color("c9e79b"));
+        }
         if(playerAvatar is {Visible:true,SpriteFrames:not null}) PositionAvatar();
         else DrawCircle(Center(position) + new Vector2(-10, -9), 6 * zoom, Colors.Gold);
+    }
+    private static float? GatherProgress(WorldState world, string actorId)
+    {
+        if (world.Time is not { } time || world.Scheduled.FirstOrDefault(work => work.Intent.ActorId == actorId &&
+            work.Intent.Kind is ActionKind.Gather or ActionKind.SectGather) is not { } gathering) return null;
+
+        long started, due, now;
+        if (time.DiscreteEvents is { } clock)
+        {
+            long step = Cultivation.Simulation.DiscreteTime.SecondsPerStep(world);
+            now = clock.WorldTime;
+            due = gathering.DueAtSeconds ?? checked(gathering.DueTick * step);
+            if (time.ActionRuntime?.Actions.GetValueOrDefault(gathering.Intent.Id) is { } action)
+                started = action.StartedAt;
+            else if (time.Charges.FindLast(charge => charge.ActionId == gathering.Intent.Id) is { } legacy)
+                started = checked(legacy.Tick * step);
+            else return null;
+        }
+        else
+        {
+            if (time.Charges.FindLast(charge => charge.ActionId == gathering.Intent.Id) is not { } charge) return null;
+            started = charge.Tick;
+            due = gathering.DueTick;
+            now = world.Clock.Tick;
+        }
+        return due > started ? (float)Math.Clamp((now - started) / (double)(due - started), 0, 1) : null;
     }
     private void Text(Vector2 position, string text, Color color) => DrawString(drawFont, position, text, fontSize: 16, modulate: color);
 }
