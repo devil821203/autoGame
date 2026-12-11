@@ -420,6 +420,12 @@ public partial class Main : Control
                 boardBattlePanel.CombatLogText.Contains("BoardAttacked") || boardBattlePanel.CombatLogText.Contains("player->"))
                 throw new InvalidOperationException("Player battle summary did not preserve damage and names without event identifiers");
             GD.Print("BOARD_PLAYER_LOG_PASS names=true damage=true internal_events=false");
+            playerView.BoardBattle!.Fighters.RemoveAll(fighter => fighter.ActorId == playerView.ControlledCharacterId);
+            boardBattlePanel.Refresh(playerView);
+            if (boardBattlePanel.StatusText != "目前沒有戰鬥。" || boardBattlePanel.CombatLogText.Length > 0 ||
+                boardBattlePanel.FindChildren("*", "Button", true, false).OfType<Button>().Any(button => button.Text.Contains("HP ") || button.Icon is not null))
+                throw new InvalidOperationException("Unobserved battle left fighters or reports on the player board");
+            GD.Print("BOARD_PLAYER_SCOPE_PASS remote_battle_hidden=true previous_cells_cleared=true");
             boardBattlePanel.Refresh(w);
             string digest = WorldCodec.Digest(w); Save(); Load(); Render();
             if (digest != WorldCodec.Digest(engine.Snapshot())) throw new InvalidOperationException("Board save changed state");

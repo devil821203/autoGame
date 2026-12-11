@@ -105,10 +105,10 @@ public partial class BoardBattlePanel : VBoxContainer
         guidance.Text=playable ? "觀看雙方依站位、射程與生命狀態行動。" : "選擇普攻目標或點棋盤敵人，可先選移動。提交後推進 Tick 結算。";
         manualOrders.Visible=!playable;
         nextRound.Visible=playable;
-        nextRound.Disabled=w.BoardBattle is not {Phase:BoardBattlePhase.Active} active ||
-            !active.Fighters.Any(f=>f.ActorId==w.ControlledCharacterId);
+        var player = w.BoardBattle?.Fighters.SingleOrDefault(f => f.ActorId == w.ControlledCharacterId);
+        nextRound.Disabled = w.BoardBattle?.Phase != BoardBattlePhase.Active || player is null;
         foreach(var cell in cells.Values) cell.Disabled=playable;
-        if (w.BoardBattle is not { } b)
+        if (w.BoardBattle is not { } b || playable && player is null)
         {
             status.Text = playable ? "目前沒有戰鬥。" : "請建立「階段7 雙陣地測試」";
             selection.Text=log.Text="";
@@ -128,7 +128,6 @@ public partial class BoardBattlePanel : VBoxContainer
             "啟用後每輪自動移動與普攻，手動提交的當輪指令優先；仍需推進Tick。";
         autoCombat.Disabled = b.Phase != BoardBattlePhase.Active || w.Characters.Single(c => c.Id == w.ControlledCharacterId).Health == 0;
         if (displayedRound != b.Round) { displayedRound = b.Round; move = null; target = null; }
-        var player = b.Fighters.SingleOrDefault(f => f.ActorId == w.ControlledCharacterId);
         var enemies = b.Fighters.Where(f => player is not null && f.Side != player.Side && w.Characters.Single(c => c.Id == f.ActorId).Health > 0).ToArray();
         var ids = enemies.Select(f => f.ActorId).ToArray();
         if (!ids.SequenceEqual(enemyIds) || attackTargets.ItemCount == 0)
