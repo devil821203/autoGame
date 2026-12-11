@@ -89,6 +89,7 @@ public partial class Main
             GD.Print("PLAYER_ECONOMY_SCOPE_PASS");
             VerifyPlayerSocialScope(engine.Snapshot());
             VerifyPlayerGovernanceScope(engine.Snapshot());
+            VerifyPlayerFacilityScope(engine.Snapshot());
             tabContainer.CurrentTab = tabContainer.GetTabIdxFromControl(mortalCultivation);
             Render();
             characterAttributes.Refresh(active, engine);
@@ -168,5 +169,34 @@ public partial class Main
             throw new InvalidOperationException("Leader lost access to own governance data");
         governancePanel.Refresh(engine.Snapshot());
         GD.Print("PLAYER_GOVERNANCE_SCOPE_PASS");
+    }
+
+    private void VerifyPlayerFacilityScope(WorldState sample)
+    {
+        var actor = sample.Characters.Single(person => person.Id == sample.ControlledCharacterId);
+        const string ownerId = "facility-scope-local";
+        sample.Organizations.Add(new(ownerId, "本區測試兌換處", RegionId: actor.RegionId));
+        sample.SectFacilities = new(OrganizationId: ownerId, ReservedPills: 16, ReservedHerbs: 24);
+        sample.Ledger.Add(new(sample.NextSequence++, 0, "scope-stock", "$genesis", ownerId, "herb", 6789, "Genesis"));
+        sample.Events.Add(new(sample.NextSequence++, 0, "scope-personal", "SectWorkCompleted", actor.Id + ":本人工作回條"));
+        sample.Events.Add(new(sample.NextSequence++, 0, "scope-foreign", "ContributionExchange", "other:他人工作回條"));
+        sectFacilities.Refresh(sample);
+        string outsider = sectFacilities.DisplayText;
+        var reserveButton = sectFacilities.FindChildren("*", "Button", true, false).OfType<Button>()
+            .Single(button => button.Text == "套用保留量");
+        if (!outsider.Contains("本人工作回條") || outsider.Contains("他人工作回條") || outsider.Contains("6789") ||
+            outsider.Contains("／藥草 24") || ((Control)reserveButton.GetParent()).Visible || !reserveButton.Disabled)
+            throw new InvalidOperationException("Sect facilities exposed private stock, reserve controls, or another actor's work");
+
+        int ownerIndex = sample.Organizations.FindIndex(org => org.Id == ownerId);
+        sample.Organizations[ownerIndex] = sample.Organizations[ownerIndex] with { LeaderId = actor.Id };
+        sample.Characters[sample.Characters.IndexOf(actor)] = actor with { OrganizationId = ownerId, Position = OrganizationPosition.Leader };
+        sectFacilities.Refresh(sample);
+        string leader = sectFacilities.DisplayText;
+        if (!leader.Contains("6789") || !leader.Contains("／藥草 24") || leader.Contains("他人工作回條") ||
+            !((Control)reserveButton.GetParent()).Visible)
+            throw new InvalidOperationException("The leader could not see their own facility stock or the reserve controls");
+        sectFacilities.Refresh(engine.Snapshot());
+        GD.Print("PLAYER_FACILITY_SCOPE_PASS");
     }
 }

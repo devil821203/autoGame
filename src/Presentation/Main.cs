@@ -178,7 +178,7 @@ public partial class Main : Control
         gameplay = new GameplayPanel { Name = "角色與交易", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(gameplay);
         gameplay.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "玩家交易已排隊，推進Tick查看成交或失敗結果。"; };
         sectEconomy = new SectEconomyPanel { Name = "宗門運作", CustomMinimumSize = new(0, 420) }; tabs.AddChild(sectEconomy);
-        sectFacilities = new SectFacilityPanel { Name = "宗門設施與兌換", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(sectFacilities);
+        sectFacilities = new SectFacilityPanel { Name = "宗門設施與兌換", PlayerKnowledgeOnly = playerView, ReadWorld = () => engine.Snapshot() }; tabs.AddChild(sectFacilities);
         sectFacilities.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "宗門工作／兌換指令已排隊，前進Tick查看；須到對應據點且符合資格。"; };
         expeditions = new ExpeditionPanel { Name = "副本組隊與清剿", ReadWorld = () => engine.Snapshot(), PlayerKnowledgeOnly = playerView }; tabs.AddChild(expeditions);
         expeditions.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "組隊／清剿指令已排隊，推進Tick查看結果。"; };
@@ -691,8 +691,12 @@ public partial class Main : Control
         try
         {
             playerName.Text = "設施驗收"; CreateSectEconomy();
-            long initialHerbs = Inventory.Balance(engine.Snapshot(), "sect", "herb");
-            void Commit() { if (!engine.Step().Single().Accepted) throw new InvalidOperationException("Facility UI command rejected"); }
+            var rules = engine.Snapshot().SectFacilities!;
+            void Commit()
+            {
+                var result = engine.Step().Single();
+                if (!result.Accepted) throw new InvalidOperationException($"Facility UI command rejected: {result.Reason}");
+            }
             void Wait(int ticks) { for (int n = 0; n < ticks; n++) engine.Step(); Render(); }
             demoMap.Travel("sect"); Commit(); Wait(3);
             sectFacilities.Command(ActionKind.SetSectStockReservation, "sect", "sect-stock"); Commit();
@@ -700,12 +704,20 @@ public partial class Main : Control
             sectFacilities.Command(ActionKind.AcceptSectWork, "sect", "herb"); Commit();
             demoMap.Travel("grove"); Commit(); Wait(5);
             sectFacilities.Command(ActionKind.SectGather, "grove", "herb"); Commit(); Wait((int)engine.Snapshot().Rules.GatherTicks);
-            if (Inventory.Balance(engine.Snapshot(), "player", "contribution") != 4 || Inventory.Balance(engine.Snapshot(), "sect", "herb") != initialHerbs + 1) throw new InvalidOperationException("Work UI ownership or points failed");
+            var worked = engine.Snapshot();
+            var receipt = worked.SectWorkReceipts.SingleOrDefault(item => item.ActorId == "player" && item.Kind == ActionKind.SectGather);
+            if (receipt is not { Success: true, Quantity: 1 } || receipt.OrganizationId != rules.OrganizationId ||
+                receipt.Contribution != rules.GatherContribution || Inventory.Balance(worked, "player", "contribution") != rules.GatherContribution ||
+                !worked.Ledger.Any(entry => entry.ActionId == receipt.Id && entry.To == rules.OrganizationId &&
+                    entry.ResourceId == "herb" && entry.Quantity == 1 && entry.Reason == "SectHerbsGathered"))
+                throw new InvalidOperationException("Work UI did not deliver herbs or award contribution as configured");
             demoMap.Travel("sect"); Commit(); Wait(5);
+            long ownHerbs = Inventory.Balance(engine.Snapshot(), "player", "herb");
             sectFacilities.Command(ActionKind.RedeemContribution, "sect", "herb"); Commit();
-            if (Inventory.Balance(engine.Snapshot(), "player", "contribution") != 0 || Inventory.Balance(engine.Snapshot(), "player", "herb") != 1) throw new InvalidOperationException("Redemption UI failed");
+            long remainingPoints = rules.GatherContribution - rules.HerbExchangePrice;
+            if (Inventory.Balance(engine.Snapshot(), "player", "contribution") != remainingPoints || Inventory.Balance(engine.Snapshot(), "player", "herb") != ownHerbs + 1) throw new InvalidOperationException("Redemption UI failed");
             sectFacilities.Command(ActionKind.BuyContribution, "sect", "spirit-stone"); Commit();
-            if (Inventory.Balance(engine.Snapshot(), "player", "contribution") != 30) throw new InvalidOperationException("Point purchase UI failed");
+            if (Inventory.Balance(engine.Snapshot(), "player", "contribution") != remainingPoints + 30) throw new InvalidOperationException("Point purchase UI failed");
             string digest = WorldCodec.Digest(engine.Snapshot()); Save(); Load(); Render();
             if (WorldCodec.Digest(engine.Snapshot()) != digest) throw new InvalidOperationException("Facility persistence failed");
             GD.Print("SECT_FACILITY_UI_SMOKE_PASS: acceptance, travel, sect gathering, contribution, redemption, purchase, save/load"); GetTree().Quit();
