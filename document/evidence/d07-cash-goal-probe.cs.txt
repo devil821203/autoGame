@@ -1,0 +1,45 @@
+using System.Text.Json;
+using Cultivation.Domain;
+using Cultivation.Persistence;
+using Cultivation.Simulation;
+
+var world = WorldStores.ForPath(args[0]).Load(args[0]);
+int multiplier = int.Parse(args[1]);
+int days = args.Length > 2 ? int.Parse(args[2]) : 1;
+int changed = 0;
+for (int i = 0; i < world.Characters.Count; i++)
+{
+    var actor = world.Characters[i];
+    if (multiplier == 1 || actor.Id == world.ControlledCharacterId || actor.TestProfession != TestProfession.None ||
+        actor.MonsterKind != MonsterKind.None || actor.Hostile || actor.Health <= 0 || actor.DemoLocationId != "town" ||
+        Inventory.Balance(world, actor.Id, "ointment") <= 1 || actor.DesiredStones <= 0) continue;
+    world.Characters[i] = actor with { DesiredStones = checked(actor.DesiredStones * multiplier) };
+    changed++;
+}
+int initialFills = world.Time!.MarketOrders!.Fills.Count;
+long initialEvaluations = world.Time.EventDecisions!.Evaluations;
+var engine = new SimulationEngine(world);
+long start = engine.WorldTimeSeconds!.Value;
+long daySeconds = checked(DiscreteTime.SecondsPerStep(world) * world.Time.Rules.TicksPerDay);
+for (int day = 1; day <= days; day++)
+{
+    long target = checked(start + day * daySeconds);
+    while (engine.WorldTimeSeconds < target)
+    {
+        var progress = engine.AdvanceTo(target, autonomous: true);
+        if (progress.Reason == AdvanceStopReason.TargetReached) break;
+        if (progress.Reason is not (AdvanceStopReason.EventBudget or AdvanceStopReason.SameTimeBudget) || progress.Processed + progress.Discarded == 0)
+            throw new InvalidOperationException(progress.ToString());
+    }
+    if (engine.WorldTimeSeconds != target)
+        throw new InvalidOperationException($"Day {day} did not reach the expected time");
+}
+var result = engine.Snapshot();
+var market = result.Time!.MarketOrders!;
+Console.WriteLine(JsonSerializer.Serialize(new {
+    Seed = result.HexMap!.Regional!.Seed, Multiplier = multiplier, ChangedActors = changed, Days = days,
+    Start = start, End = result.Time.DiscreteEvents!.WorldTime,
+    Evaluations = result.Time.EventDecisions!.Evaluations - initialEvaluations,
+    Fills = market.Fills.Skip(initialFills).Select(fill => new {fill.VenueId, fill.ResourceId, fill.Quantity, fill.AtSeconds}),
+    Digest = WorldCodec.Digest(result)
+}));
