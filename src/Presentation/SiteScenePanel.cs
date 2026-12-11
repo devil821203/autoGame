@@ -101,7 +101,7 @@ public partial class SiteScenePanel : VBoxContainer
         constructionRow.AddChild(constructionBenefit);
         publishConstruction = new Button { Text = "發布施工工單" }; constructionRow.AddChild(publishConstruction);
         publishConstruction.Pressed += PublishBlueprint;
-        constructionStatus = new Label(); constructionRow.AddChild(constructionStatus);
+        constructionStatus = new Label { Name = "ConstructionStatus" }; constructionRow.AddChild(constructionStatus);
         siteViewport = new LocalSceneViewport { SizeFlagsVertical = SizeFlags.ExpandFill };
         AddChild(siteViewport);
     }
@@ -355,12 +355,13 @@ public partial class SiteScenePanel : VBoxContainer
         cancelConstruction.Disabled = !published && status is not (BuildingStatus.Constructing or BuildingStatus.Suspended);
         constructionStatus.Text = status switch
         {
-            BuildingStatus.Constructing => "施工中",
-            BuildingStatus.Suspended => "暫停施工",
+            BuildingStatus.Constructing => ConstructionTime(world, blueprint.Id),
+            BuildingStatus.Suspended => "暫停施工｜工址暫不可用",
             BuildingStatus.Complete => "已完工，可使用",
             BuildingStatus.Cancelled => "已取消",
             _ => published ? "工單已發布" :
-                error ?? $"藍圖預覽｜占地 {blueprint.Footprint.Count} 格｜入口 ({blueprint.Entry.X}, {blueprint.Entry.Y})"
+                error ?? $"藍圖預覽｜占地 {blueprint.Footprint.Count} 格｜入口 ({blueprint.Entry.X}, {blueprint.Entry.Y})" +
+                $"｜工期 {GameTimeDisplay.Duration(world, world.HexMap!.BuildingDefinitions.Single(definition => definition.Id == blueprint.DefinitionId).Ticks)}"
         };
         if(published && placementRow.Visible && world.HexMap!.Sites.Single(s=>s.Id==ActiveSiteId).OrganizationId is { } owner &&
             world.HexMap.BuildingDefinitions.Single(d=>d.Id==blueprint.DefinitionId).Materials is {Count:>0} costs)
@@ -377,6 +378,15 @@ public partial class SiteScenePanel : VBoxContainer
             }
             if(missing.Count>0) constructionStatus.Text+="｜"+string.Join("、",missing);
         }
+    }
+
+    private static string ConstructionTime(WorldState world, string blueprintId)
+    {
+        var task = world.Scheduled.SingleOrDefault(item => item.Intent.Id == blueprintId && item.Intent.Kind == ActionKind.ConstructBuilding);
+        if (task is null) return "施工中";
+        if (task.DueAtSeconds is { } seconds && world.Time?.DiscreteEvents is { } clock)
+            return $"施工中｜預定剩餘 {Math.Max(0, seconds - clock.WorldTime)} 秒";
+        return $"施工中｜預定剩餘 {GameTimeDisplay.Duration(world, Math.Max(0, task.DueTick - world.Clock.Tick))}";
     }
     public void Refresh(WorldState world)
     {

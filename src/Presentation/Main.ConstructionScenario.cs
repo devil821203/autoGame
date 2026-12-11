@@ -7,6 +7,29 @@ namespace Cultivation.Presentation;
 
 public partial class Main
 {
+    private void VerifyConstructionCountdown(WorldState original, ActionIntent intent)
+    {
+        var probe = new SimulationEngine(original);
+        probe.Submit(intent);
+        probe.AdvanceTo(probe.WorldTimeSeconds!.Value);
+        var started = probe.Snapshot();
+        var task = started.Scheduled.Single(item => item.Intent.Id == intent.Id);
+        var status = (Label)siteScene.FindChild("ConstructionStatus", true, false);
+        string digest = WorldCodec.Digest(started);
+        siteScene.Refresh(started);
+        if (!status.Text.StartsWith("施工中｜預定剩餘 ", StringComparison.Ordinal) || WorldCodec.Digest(started) != digest)
+            throw new InvalidOperationException("The scheduled construction countdown was missing or affected the world.");
+        string initial = status.Text;
+        long duration = task.DueAtSeconds is { } deadline
+            ? deadline - probe.WorldTimeSeconds.Value
+            : (task.DueTick - started.Clock.Tick) * DiscreteTime.SecondsPerStep(started);
+        probe.AdvanceTo(probe.WorldTimeSeconds.Value + duration / 2);
+        siteScene.Refresh(probe.Snapshot());
+        if (!status.Text.StartsWith("施工中｜預定剩餘 ", StringComparison.Ordinal) || status.Text == initial)
+            throw new InvalidOperationException("The countdown did not refresh as construction advanced.");
+        GD.Print("CONSTRUCTION_COUNTDOWN_PASS real_schedule=true refresh=true unchanged_world=true");
+    }
+
     private List<double>? renderSamples;
     private List<double>? renderSnapshotSamples;
 
@@ -63,11 +86,21 @@ public partial class Main
             if (!smoke) return;
             if (WorldCodec.Digest(engine.Snapshot()) != before)
                 throw new InvalidOperationException("Blueprint preview changed the world.");
+            var previewStatus = (Label)siteScene.FindChild("ConstructionStatus", true, false);
+            if (!previewStatus.Text.Contains("工期 " + GameTimeDisplay.Duration(world, definition.Ticks), StringComparison.Ordinal))
+                throw new InvalidOperationException("Blueprint preview did not show the configured construction duration.");
             if (!siteScene.PublishSelectedBlueprint(definition.Ticks) ||
                 siteScene.PublishSelectedBlueprint(definition.Ticks) ||
                 engine.Snapshot().HexMap!.ConstructionOffers?.Count != 1)
                 throw new InvalidOperationException("The scene did not publish exactly one construction offer.");
-            siteScene.SubmitBlueprint();
+            var beforeSubmit = engine.Snapshot();
+            ActionIntent? requestedConstruction = null;
+            void CaptureRequest(ActionIntent intent) => requestedConstruction = intent;
+            siteScene.ConstructionRequested += CaptureRequest;
+            try { siteScene.SubmitBlueprint(); }
+            finally { siteScene.ConstructionRequested -= CaptureRequest; }
+            if (requestedConstruction is null) throw new InvalidOperationException("No request from the selected blueprint.");
+            VerifyConstructionCountdown(beforeSubmit, requestedConstruction);
             var after = engine.Snapshot();
             if (after.Scheduled.SingleOrDefault(t => t.Intent.Id == blueprint.Id)?.DueAtSeconds is { } due)
                 engine.AdvanceTo(due);
