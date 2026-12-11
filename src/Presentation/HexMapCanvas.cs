@@ -233,6 +233,11 @@ public partial class HexMapCanvas : Control
         if (ShowRoutes && map.Regional is { } topology)
             foreach (var route in topology.Routes.Where(r => IsKnown(r.From) && IsKnown(r.To)))
                 DrawLine(Center(route.From), Center(route.To), route.Open ? Colors.Gold : Colors.Red, 4, true);
+        if (world.MortalTrainingWork.Any(work => work.Intent.ActorId == player.Id))
+        {
+            var feet = Center(position);
+            DrawArc(feet, 15 * zoom, 0, Mathf.Tau, 36, new Color("74e2da99"), 3 * zoom, true);
+        }
         if(playerAvatar is {Visible:true,SpriteFrames:not null}) PositionAvatar();
         else DrawCircle(Center(position) + new Vector2(-10, -9), 6 * zoom, Colors.Gold);
     }

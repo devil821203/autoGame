@@ -29,6 +29,27 @@ public partial class Main
                 return (image.GetPixel(center.X+13,center.Y+8),image.GetPixel(center.X+45,center.Y+8));
             }
             long daySeconds=sample.Time!.ActionDriven!.MinutesPerDay!.Value*60L;
+            async Task<byte[]> AvatarPixels()
+            {
+                await RenderAt(sample);
+                using var image = viewport.GetTexture().GetImage();
+                var center = (Vector2I)canvas.PlayerScreenPosition;
+                using var patch = image.GetRegion(new Rect2I(center.X - 22, center.Y - 22, 44, 44));
+                return patch.GetData();
+            }
+            var idle = await AvatarPixels();
+            var meditation = new ActionIntent("visible-meditation", player.Id, player.Id, "qi", 1, 0,
+                DecisionSource.Player, ActionKind.MeditateQi);
+            var training = new MortalTrainingWork(meditation, sample.Clock.Tick + 1);
+            sample.MortalTrainingWork.Add(training);
+            if (idle.SequenceEqual(await AvatarPixels())) throw new InvalidOperationException("Active meditation missing from map");
+            sample.MortalTrainingWork.Remove(training);
+            var other = sample.Characters.First(character => character.Id != player.Id);
+            sample.MortalTrainingWork.Add(training with { Intent = meditation with { ActorId = other.Id } });
+            if (!idle.SequenceEqual(await AvatarPixels())) throw new InvalidOperationException("Other actor's meditation marked the player");
+            sample.MortalTrainingWork.Clear();
+            if (!idle.SequenceEqual(await AvatarPixels())) throw new InvalidOperationException("Completed meditation remained visible");
+            GD.Print("MAP_TRAINING_AURA_PASS active=true other=false completed=false");
             var night=await RenderAt(sample);
             sample.Time.DiscreteEvents!.WorldTime=daySeconds/2;
             var noon=await RenderAt(sample);
