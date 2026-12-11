@@ -117,7 +117,8 @@ public partial class HexMapCanvas : Control
         }
         else
         {
-            playerAvatar.Call("reset_facing");
+            if (sameActor) playerAvatar.Call("update_motion", Vector2.Zero, false);
+            else playerAvatar.Call("reset_facing");
             walkFraction=1;
             SetProcess(false);
         }

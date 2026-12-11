@@ -21,6 +21,7 @@ public partial class Main
             var at=HexNavigation.Position(map,player);
             canvas.KnownCells=new HashSet<HexCoord>{at};
             await VerifyMapAvatarPause(canvas, sample, at);
+            VerifyMapAvatarCatchup(canvas, sample, at);
             async Task<(Color Visible,Color Fog)> RenderAt(WorldState frame)
             {
                 canvas.Refresh(frame,null);
@@ -270,6 +271,44 @@ public partial class Main
             GetTree().Quit();
         }
         catch(Exception error){ GD.PushError(error.ToString()); GetTree().Quit(1); }
+    }
+
+    private static void VerifyMapAvatarCatchup(HexMapCanvas canvas, WorldState original, HexCoord origin)
+    {
+        var map = original.HexMap!;
+        var town = map.Regional!.Regions[1].Town;
+        var route = origin.Neighbors()
+            .Where(cell => cell.R <= origin.R && map.Tiles.Any(tile => tile.Coord == cell && HexNavigation.Passable(tile)))
+            .Select(cell => (First: cell, Tail: HexNavigation.Path(map, cell, town)))
+            .First(pair => pair.Tail is { Count: >= 2 } && pair.First.DistanceTo(pair.Tail[1]) > 1);
+        var simulation = new SimulationEngine(original);
+        void Travel(HexCoord cell)
+        {
+            var world = simulation.Snapshot();
+            var actor = world.Characters.Single(c => c.Id == world.ControlledCharacterId);
+            var result = simulation.ExecutePlayerActivity(new($"avatar-catchup:{world.NextSequence}", actor.Id, cell.ToString(),
+                "travel", 1, 0, DecisionSource.Player, ActionKind.Travel));
+            if (!result.Accepted || simulation.Snapshot().Characters.Single(c => c.Id == actor.Id).HexPosition != cell)
+                throw new InvalidOperationException($"Catch-up travel to {cell} failed: {result.Reason}");
+        }
+
+        Travel(route.First);
+        canvas.Refresh(simulation.Snapshot(), null);
+        var avatar = canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
+        var walking = avatar.Animation.ToString();
+        if (!walking.StartsWith("walk_", StringComparison.Ordinal) || walking == "walk_down")
+            throw new InvalidOperationException($"Expected a visible step facing away from down, observed {walking}");
+        Travel(route.Tail![0]);
+        Travel(route.Tail[1]);
+        var caughtUp = simulation.Snapshot();
+        var digest = WorldCodec.Digest(caughtUp);
+        canvas.Refresh(caughtUp, null);
+        if (!avatar.Position.IsEqualApprox(canvas.PlayerScreenPosition) ||
+            avatar.Animation.ToString() != "idle_" + walking[5..] || digest != WorldCodec.Digest(simulation.Snapshot()))
+            throw new InvalidOperationException("A skipped walk reset its facing, lagged behind, or affected the world");
+        canvas.ResetAvatarPosition();
+        canvas.Refresh(original, null);
+        GD.Print("MAP_AVATAR_CATCHUP_PASS batched_arrivals=true destination_aligned=true facing_retained=true unchanged_world=true");
     }
 
     private async Task VerifyMapAvatarPause(HexMapCanvas canvas, WorldState original, HexCoord at)
