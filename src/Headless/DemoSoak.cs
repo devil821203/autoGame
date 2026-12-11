@@ -53,12 +53,19 @@ public static class DemoSoak
             long day = time/dayLength;
             string staged = Path.Combine(root,$"d11-{Guid.NewGuid():N}.sqlite");
             store.Save(staged,sample);
-            if (day % daysPerYear == 0 && day/daysPerYear is 1 or 10 or 50 or 100)
+            try
             {
-                string milestone = Path.Combine(root,$"year-{day/daysPerYear}.sqlite");
-                PublishMilestone(store,sample,staged,milestone);
+                if (day % daysPerYear == 0 && day/daysPerYear is 1 or 10 or 50 or 100)
+                {
+                    string milestone = Path.Combine(root,$"year-{day/daysPerYear}.sqlite");
+                    PublishMilestone(store,sample,staged,milestone);
+                }
+                File.Move(staged, checkpoint, overwrite:true);
             }
-            File.Move(staged, checkpoint, overwrite:true);
+            finally
+            {
+                File.Delete(staged);
+            }
             PublishDailyReport(root, seed, day, time, sample);
             Console.WriteLine($"D11_DAY seed={seed} day={day} world_seconds={time}");
         }
@@ -79,8 +86,22 @@ public static class DemoSoak
         };
         string report = Path.Combine(root,$"day-{day:D6}.json");
         string staged = Path.Combine(root, $"d11-report-{Guid.NewGuid():N}.json");
-        File.WriteAllText(staged, JsonSerializer.Serialize(summary));
-        File.Move(staged, report, overwrite:true);
+        string payload = JsonSerializer.Serialize(summary);
+        bool ownsStagingFile = false;
+        try
+        {
+            using (var stream = new FileStream(staged, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                ownsStagingFile = true;
+                using var writer = new StreamWriter(stream);
+                writer.Write(payload);
+            }
+            File.Move(staged, report, overwrite:true);
+        }
+        finally
+        {
+            if (ownsStagingFile) File.Delete(staged);
+        }
     }
 
     internal static void PublishMilestone(SqliteWorldStore store, WorldState sample, string staged, string milestone)
