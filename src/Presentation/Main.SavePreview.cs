@@ -2,6 +2,7 @@ using Cultivation.Persistence;
 using Cultivation.Domain;
 using Cultivation.Simulation;
 using Godot;
+using System.Text.Json;
 
 namespace Cultivation.Presentation;
 
@@ -42,8 +43,13 @@ public partial class Main
             if (selected == generation)
                 preview.Text = path == dialog.CurrentPath ? result : "";
         };
-        if (OS.GetCmdlineUserArgs().Contains("--save-preview-smoke"))
+        var args = OS.GetCmdlineUserArgs();
+        if (args.Contains("--save-preview-smoke"))
             Callable.From(() => VerifySavePreview(dialog,button,preview)).CallDeferred();
+        else if (args.Contains("--save-restart-write"))
+            Callable.From(WriteRestartCheckpoint).CallDeferred();
+        else if (args.Contains("--save-restart-read"))
+            Callable.From(() => ReadRestartCheckpoint(dialog)).CallDeferred();
     }
 
     private static string DescribeSave(string path)
@@ -113,7 +119,9 @@ public partial class Main
         catch(Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
     }
 
-    private void VerifyFastForwardSavePicker(FileDialog dialog, DemoStartingRole role, string incompatiblePath, string incompatibleContents)
+    private readonly record struct FastForwardCheckpoint(long InitialTime, long SavedTime, string Digest, string Json, string Sqlite);
+
+    private FastForwardCheckpoint CreateFastForwardCheckpoint(DemoStartingRole role)
     {
         StartPlayableDemo("快進存讀驗收", 73421, role);
         long initialTime = engine.WorldTimeSeconds ?? throw new InvalidOperationException("Playable world did not open");
@@ -132,21 +140,88 @@ public partial class Main
         string sqlite = lastSave ?? throw new InvalidOperationException("SQLite checkpoint missing");
         if (!json.EndsWith(".json", StringComparison.Ordinal) || !sqlite.EndsWith(".sqlite", StringComparison.Ordinal))
             throw new InvalidOperationException("The save commands did not produce both formats");
+        return new(initialTime, savedTime, checkpoint, json, sqlite);
+    }
 
-        foreach (string path in new[] { json, sqlite })
+    private void VerifyFastForwardSavePicker(FileDialog dialog, DemoStartingRole role, string incompatiblePath, string incompatibleContents)
+    {
+        var checkpoint = CreateFastForwardCheckpoint(role);
+        foreach (string path in new[] { checkpoint.Json, checkpoint.Sqlite })
         {
             StartPlayableDemo("另一個驗收世界", 73422, role);
-            if (engine.WorldTimeSeconds != initialTime || checkpoint == WorldCodec.Digest(engine.Snapshot()))
+            if (engine.WorldTimeSeconds != checkpoint.InitialTime || checkpoint.Digest == WorldCodec.Digest(engine.Snapshot()))
                 throw new InvalidOperationException("The alternate world did not open before loading");
-            dialog.EmitSignal(FileDialog.SignalName.FileSelected, path);
-            if (!paused || lastSave != path || engine.WorldTimeSeconds != savedTime || WorldCodec.Digest(engine.Snapshot()) != checkpoint)
-                throw new InvalidOperationException($"The save picker did not restore the 4x checkpoint: {notice.Text}");
+            RestoreCheckpoint(dialog, path, checkpoint.SavedTime, checkpoint.Digest);
         }
         dialog.EmitSignal(FileDialog.SignalName.FileSelected, incompatiblePath);
         if (!notice.Text.StartsWith("讀檔失敗", StringComparison.Ordinal) || !notice.Text.Contains(int.MaxValue.ToString()) ||
-            lastSave != sqlite || !paused || WorldCodec.Digest(engine.Snapshot()) != checkpoint ||
+            lastSave != checkpoint.Sqlite || !paused || WorldCodec.Digest(engine.Snapshot()) != checkpoint.Digest ||
             System.IO.File.ReadAllText(incompatiblePath) != incompatibleContents)
             throw new InvalidOperationException("Opening an incompatible file changed the active session or the original file");
-        GD.Print($"SAVE_PICKER_FAST_FORWARD_PASS seed=73421 initial_seconds={initialTime} checkpoint_seconds={savedTime} formats=json,sqlite future_rejected=true");
+        GD.Print($"SAVE_PICKER_FAST_FORWARD_PASS seed=73421 initial_seconds={checkpoint.InitialTime} checkpoint_seconds={checkpoint.SavedTime} formats=json,sqlite future_rejected=true");
+    }
+
+    private void RestoreCheckpoint(FileDialog dialog, string path, long seconds, string digest)
+    {
+        dialog.EmitSignal(FileDialog.SignalName.FileSelected, path);
+        if (!paused || lastSave != path || engine.WorldTimeSeconds != seconds || WorldCodec.Digest(engine.Snapshot()) != digest)
+            throw new InvalidOperationException($"The save picker did not restore the 4x checkpoint: {notice.Text}");
+    }
+
+    private sealed record RestartCheckpoint(long Seconds, string Digest, long ContinuedSeconds, string ContinuedDigest, string Json, string Sqlite);
+
+    private static string RestartCheckpointPath => ProjectSettings.GlobalizePath("user://saves/restart-checkpoint.json");
+
+    private void WriteRestartCheckpoint()
+    {
+        try
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r => r.Id == "physician");
+            var saved = CreateFastForwardCheckpoint(role);
+            RestoreCheckpoint(savePicker, saved.Json, saved.SavedTime, saved.Digest);
+            ContinueRestartCheckpoint();
+            long continued = engine.WorldTimeSeconds!.Value;
+            if (continued <= saved.SavedTime)
+                throw new InvalidOperationException($"The checkpoint did not advance after resuming the clock: {notice.Text}");
+            var checkpoint = new RestartCheckpoint(saved.SavedTime, saved.Digest, continued, WorldCodec.Digest(engine.Snapshot()), saved.Json, saved.Sqlite);
+            using (var stream = new System.IO.FileStream(RestartCheckpointPath, System.IO.FileMode.CreateNew, System.IO.FileAccess.Write))
+                JsonSerializer.Serialize(stream, checkpoint);
+            GD.Print($"SAVE_RESTART_WRITE_PASS seed=73421 formats=json,sqlite seconds={saved.SavedTime} digest={saved.Digest}");
+            GetTree().Quit();
+        }
+        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+    }
+
+    private void ReadRestartCheckpoint(FileDialog dialog)
+    {
+        try
+        {
+            var checkpoint = JsonSerializer.Deserialize<RestartCheckpoint>(System.IO.File.ReadAllText(RestartCheckpointPath))
+                ?? throw new InvalidOperationException("No restart checkpoint was written");
+            if (playableDemoMenu?.Visible != true || WorldCodec.Digest(engine.Snapshot()) == checkpoint.Digest)
+                throw new InvalidOperationException("The process did not restart at the Demo entry menu");
+            foreach (string path in new[] { checkpoint.Json, checkpoint.Sqlite })
+            {
+                RestoreCheckpoint(dialog, path, checkpoint.Seconds, checkpoint.Digest);
+                AdvanceSimulation(86400);
+                if (playableDemoMenu.Visible || WorldCodec.Digest(engine.Snapshot()) != checkpoint.Digest)
+                    throw new InvalidOperationException("Loading did not leave the original saved world paused");
+                ContinueRestartCheckpoint();
+                if (engine.WorldTimeSeconds != checkpoint.ContinuedSeconds || WorldCodec.Digest(engine.Snapshot()) != checkpoint.ContinuedDigest)
+                    throw new InvalidOperationException("Continuing after restart changed the world result");
+            }
+            GD.Print($"SAVE_RESTART_READ_PASS formats=json,sqlite offline_unchanged=true continued={checkpoint.ContinuedSeconds} digest={checkpoint.ContinuedDigest}");
+            GetTree().Quit();
+        }
+        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+    }
+
+    private void ContinueRestartCheckpoint()
+    {
+        rate.Select(0);
+        rate.EmitSignal(OptionButton.SignalName.ItemSelected, 0L);
+        TogglePause();
+        AdvanceSimulation(0.25);
+        if (!paused) TogglePause();
     }
 }

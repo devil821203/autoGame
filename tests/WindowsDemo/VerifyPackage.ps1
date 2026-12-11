@@ -101,6 +101,9 @@ try {
         $options += '--' + $name
         Invoke-WindowCase -Name $name -Resolution $resolution -Marker $cases[$name] -Options $options
     }
+    $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox 'profile-save-restart')).FullName
+    Invoke-WindowCase -Name 'save-restart-write' -Resolution '1920x1080' -Marker 'SAVE_RESTART_WRITE_PASS' -Options @('--playable-demo', '--save-restart-write')
+    Invoke-WindowCase -Name 'save-restart-read' -Resolution '1920x1080' -Marker 'SAVE_RESTART_READ_PASS' -Options @('--playable-demo', '--save-restart-read')
     if ($VerifyDisplayPreferences) {
         $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox 'profile-display-preferences')).FullName
         $displayOptions = @('--playable-demo', '--display-settings-smoke')
