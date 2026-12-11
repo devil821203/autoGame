@@ -1,3 +1,4 @@
+using Cultivation.AI;
 using Cultivation.Domain;
 using Cultivation.Simulation;
 using Cultivation.Persistence;
@@ -5,6 +6,13 @@ using System.Text.Json.Nodes;
 
 internal static class HexWorldTests
 {
+    private sealed class GatherAtGarden : IActionPlanner
+    {
+        public IReadOnlyList<ScoredAction> Evaluate(LocalObservation o) =>
+            [new(new("garden-plan", o.Actor.Id, "grove", "herb", 1, 0, DecisionSource.Player, ActionKind.SectGather),
+                1_000_000, "Use the completed local herb facility")];
+    }
+
     private static void Check(bool condition, string message) { if (!condition) throw new Exception(message); }
     private static void Reject(WorldState world)
     { try { _ = new SimulationEngine(world); } catch (InvalidDataException) { return; } throw new Exception("Corrupt hex state accepted"); }
@@ -141,6 +149,11 @@ internal static class HexWorldTests
             engine.Submit(Travel("to-sect", "sect")); engine.Step(); for (int n = 0; n < 20; n++) engine.Step();
             engine.Submit(new("accept", "player", "sect", "herb", 1, 0, DecisionSource.Player, ActionKind.AcceptSectWork)); Check(engine.Step().Single().Accepted, "Work acceptance failed");
             engine.Submit(Travel("to-garden", "hex:4:3")); engine.Step(); for (int n = 0; n < 10; n++) engine.Step();
+            var auto = engine.Snapshot();
+            auto.PlayerAutoSchedule = true;
+            AutonomousDecisions.Queue(auto, new GatherAtGarden(), requestedActors: [auto.ControlledCharacterId]);
+            Check(auto.Pending.Any(p => p.Intent.ActorId == auto.ControlledCharacterId && p.Intent.Kind == ActionKind.SectGather),
+                "Autonomous actor left the completed local herb facility for the original grove");
             engine.Submit(new("gather", "player", "grove", "herb", 1, 0, DecisionSource.Player, ActionKind.SectGather)); Check(engine.Step().Single().Accepted, "New building did not enable existing service");
             for (int n = 0; n < 5; n++) engine.Step();
             Check(engine.Snapshot().SectWorkReceipts.Any(r => r.Id == "gather" && r.Success), "No real work output");

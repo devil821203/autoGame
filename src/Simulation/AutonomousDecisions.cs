@@ -202,7 +202,7 @@ internal static class AutonomousDecisions
                 candidates = candidates.Select(c =>
                 {
                     var destination = TravelActions.RequiredLocation(c.Intent.Kind);
-                    if (destination is null || destination == actor.DemoLocationId || ActionValidator.ValidateForTravel(w, c.Intent) is not null) return c;
+                    if (destination is null || destination == actor.DemoLocationId || HexBuildingActions.HasService(w, actor.Id, destination) || ActionValidator.ValidateForTravel(w, c.Intent) is not null) return c;
                     travelTimes ??= new();
                     var trip = (actor.RegionId, actor.DemoLocationId, actor.HexPosition, destination);
                     if (!travelTimes.TryGetValue(trip, out long ticks))
