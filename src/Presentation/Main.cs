@@ -768,6 +768,7 @@ public partial class Main : Control
             locate.EmitSignal(BaseButton.SignalName.Pressed);
             if (hexMap.Selection != destination || tabs.CurrentTab != tabs.GetTabIdxFromControl(hexMap) || hexMap.Canvas.FollowPlayer)
                 throw new InvalidOperationException("Journal did not focus the known arrival cell");
+            VerifyMapBookmarks(origin, destination);
             GD.Print("JOURNEY_JOURNAL_PASS live_arrival=true known_map_focus=true foreign_arrival_hidden=true");
             GetTree().Quit();
         }

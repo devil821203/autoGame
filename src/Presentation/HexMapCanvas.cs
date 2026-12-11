@@ -52,6 +52,7 @@ public partial class HexMapCanvas : Control
     public bool ShowControl { get; set; } = true;
     public bool ShowRoutes { get; set; } = true;
     private bool IsKnown(HexCoord cell) => KnownCells?.Contains(cell) ?? true;
+    internal IReadOnlySet<HexCoord> MapBookmarks { get; set; } = new HashSet<HexCoord>();
     public void CenterOn(HexCoord coord){pan+=Size/2-Center(coord);QueueRedraw();}
     public Vector2 PlayerScreenPosition => world?.HexMap is { } map ? Center(HexNavigation.Position(map,
         world.Characters.Single(c => c.Id == world.ControlledCharacterId))) : Vector2.Zero;
@@ -250,6 +251,12 @@ public partial class HexMapCanvas : Control
             DrawColoredPolygon(polygon, color);
             DrawPolyline(outline, new Color("293e37"), 1, true);
             if (selected == tile.Coord) DrawPolyline(outline, Colors.Gold, 3, true);
+            if (MapBookmarks.Contains(tile.Coord) && IsKnown(tile.Coord))
+            {
+                var pin = p + new Vector2(-13, -10) * zoom;
+                DrawCircle(pin, 5 * zoom, new Color("123a36"));
+                DrawCircle(pin, 3 * zoom, new Color("8dedce"));
+            }
             if (!IsKnown(tile.Coord)) continue;
             if (ShowInfluence && SettlementInfluence.ContainsKey(tile.Coord))
                 DrawCircle(p + new Vector2(-12, 11) * zoom, 4 * zoom, Colors.Violet);

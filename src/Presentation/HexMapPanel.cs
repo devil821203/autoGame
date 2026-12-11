@@ -47,6 +47,7 @@ public partial class HexMapPanel : VBoxContainer
         var follow = new CheckBox { Text = "視角跟隨主角色（關閉後可中鍵拖曳）", ButtonPressed = true }; followBox=follow;row.AddChild(follow);
         follow.Toggled += enabled => { canvas.FollowPlayer = enabled; Refresh(ReadWorld()); };
         regions=new OptionButton();row.AddChild(regions);regions.ItemSelected+=index=>ChooseRegion(regionIds[(int)index]);
+        AddBookmarkControls(row);
         var influenceLayer = new CheckBox { Text = "影響力", ButtonPressed = true };
         row.AddChild(influenceLayer);
         influenceLayer.Toggled += visible => { canvas.ShowInfluence = visible; Refresh(ReadWorld()); };
@@ -232,6 +233,7 @@ public partial class HexMapPanel : VBoxContainer
         regions.Visible=areaList.Count>0;
         if (map is null)
         {
+            RefreshBookmarks(w, null);
             RefreshTransfer(w, null);
             details.Text = "請按上方「六角世界／領地測試」建立新世界（請先保存目前進度）。";
             travel.Disabled = enter.Disabled = build.Disabled = cancel.Disabled = siteEnter.Disabled = true;
@@ -247,6 +249,7 @@ public partial class HexMapPanel : VBoxContainer
         }
         if (Selection is null || !map.Tiles.Any(t => t.Coord == Selection)) Selection = HexNavigation.Position(map, w.Characters.Single(c => c.Id == w.ControlledCharacterId));
         var tile = map.Tiles.Single(t => t.Coord == Selection);
+        RefreshBookmarks(w, tile.Coord);
         if (canvas.KnownCells?.Contains(tile.Coord) == false)
         {
             RefreshTransfer(w, null);
