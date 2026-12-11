@@ -115,23 +115,27 @@ public static class HexNavigation
     public static List<HexCoord>? Path(HexMapState map, HexCoord from, HexCoord to, out long duration,
         IReadOnlySet<HexCoord>? avoid)
     {
-        duration = long.MaxValue;
+        var previous = new Dictionary<HexCoord, HexCoord>();
+        duration = Search(map, from, to, avoid, previous);
+        if (duration == long.MaxValue) return null;
+        var path = new List<HexCoord>();
+        for (var at = to; at != from; at = previous[at]) path.Add(at);
+        path.Reverse();
+        return path;
+    }
+
+    private static long Search(HexMapState map, HexCoord from, HexCoord to, IReadOnlySet<HexCoord>? avoid,
+        Dictionary<HexCoord, HexCoord>? previous)
+    {
         var tiles = map.Tiles.ToDictionary(t => t.Coord);
-        if (!tiles.ContainsKey(from) || !tiles.TryGetValue(to, out var goal) || !Passable(goal)) return null;
+        if (!tiles.ContainsKey(from) || !tiles.TryGetValue(to, out var goal) || !Passable(goal)) return long.MaxValue;
         var frontier = new PriorityQueue<HexCoord, (long Cost, int Q, int R)>();
         var costs = new Dictionary<HexCoord, long> { [from] = 0 };
-        var previous = new Dictionary<HexCoord, HexCoord>();
         frontier.Enqueue(from, (0, from.Q, from.R));
         while (frontier.TryDequeue(out var at, out var priority))
         {
             if (priority.Cost != costs[at]) continue;
-            if (at == to)
-            {
-                duration = priority.Cost;
-                var path = new List<HexCoord>();
-                while (at != from) { path.Add(at); at = previous[at]; }
-                path.Reverse(); return path;
-            }
+            if (at == to) return priority.Cost;
             foreach (var next in at.Neighbors())
             {
                 if (avoid?.Contains(next) == true || !tiles.TryGetValue(next, out var tile) || !Passable(tile)) continue;
@@ -139,16 +143,17 @@ public static class HexNavigation
                 if (visited && old <= priority.Cost || !RegionGeometry.Allows(map, at, next)) continue;
                 long cost = checked(priority.Cost + StepCost(map, at, tile));
                 if (visited && old <= cost) continue;
-                costs[next] = cost; previous[next] = at; frontier.Enqueue(next, (cost, next.Q, next.R));
+                costs[next] = cost;
+                if (previous is not null) previous[next] = at;
+                frontier.Enqueue(next, (cost, next.Q, next.R));
             }
         }
-        return null;
+        return long.MaxValue;
     }
     public static long Duration(WorldState world, CharacterState actor, string target)
     {
         if (world.HexMap is not { } map) return DemoMap.TravelTicks(actor.DemoLocationId, target, world.MapRules);
         if (RegionGeometry.Resolve(map,actor,target) is not { } to) return long.MaxValue;
-        Path(map,Position(map,actor),to,out long duration);
-        return duration;
+        return Search(map, Position(map,actor), to, null, null);
     }
 }

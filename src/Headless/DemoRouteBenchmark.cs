@@ -10,7 +10,8 @@ internal static class DemoRouteBenchmark
     internal static void Run(ulong seed)
     {
         var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();
-        var map = PlayableDemoScenario.Create("路線驗收", seed, role).HexMap!;
+        var world = PlayableDemoScenario.Create("路線驗收", seed, role);
+        var map = world.HexMap!;
         var regions = map.Regional!.Regions;
         var routes = regions.Select((region, index) =>
             (From: region.Town, To: regions[(index + 1) % regions.Count].Town)).ToArray();
@@ -42,10 +43,21 @@ internal static class DemoRouteBenchmark
             elapsed.Add(milliseconds);
             bytes += batchBytes;
         }
+        var durationActors = routes.Select(route => world.Characters[0] with { HexPosition = route.From }).ToArray();
+        var destinations = routes.Select(route => route.To.ToString()).ToArray();
+        long durationBytes = 0;
+        for (int sample = 0; sample <= 6; sample++)
+        {
+            long allocated = GC.GetAllocatedBytesForCurrentThread();
+            for (int index = 0; index < routes.Length; index++)
+                if (HexNavigation.Duration(world, durationActors[index], destinations[index]) != baseline[index].Duration)
+                    throw new InvalidDataException($"Travel estimate differs from route duration: {routes[index]}");
+            if (sample > 0) durationBytes += GC.GetAllocatedBytesForCurrentThread() - allocated;
+        }
         elapsed.Sort();
         Console.WriteLine(JsonSerializer.Serialize(new {
             Seed = seed, Warmup = 1, Samples = elapsed.Count,
-            MedianMilliseconds = (elapsed[2] + elapsed[3]) / 2, MeanAllocatedBytes = bytes / elapsed.Count,
+            MedianMilliseconds = (elapsed[2] + elapsed[3]) / 2, MeanAllocatedBytes = bytes / elapsed.Count, DurationMeanAllocatedBytes = durationBytes / elapsed.Count,
             Routes = routes.Select((route, index) => new {
                 From = route.From.ToString(), To = route.To.ToString(), baseline[index].Duration,
                 Steps = baseline[index].Cells.Count, Digest = ContentProfile.Hash(string.Join(",", baseline[index].Cells))
