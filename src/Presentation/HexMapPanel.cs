@@ -48,6 +48,9 @@ public partial class HexMapPanel : VBoxContainer
         follow.Toggled += enabled => { canvas.FollowPlayer = enabled; Refresh(ReadWorld()); };
         regions=new OptionButton();row.AddChild(regions);regions.ItemSelected+=index=>ChooseRegion(regionIds[(int)index]);
         AddBookmarkControls(row);
+        var weatherLayer = new CheckBox { Text = "天氣效果", ButtonPressed = true };
+        row.AddChild(weatherLayer);
+        weatherLayer.Toggled += visible => { canvas.ShowWeather = visible; canvas.QueueRedraw(); };
         var influenceLayer = new CheckBox { Text = "影響力", ButtonPressed = true };
         row.AddChild(influenceLayer);
         influenceLayer.Toggled += visible => { canvas.ShowInfluence = visible; Refresh(ReadWorld()); };

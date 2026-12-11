@@ -157,6 +157,33 @@ public partial class Main
             var nextNight=await RenderAt(sample);
             if (noon.Visible.Luminance<=night.Visible.Luminance || night.Fog!=noon.Fog ||
                 noon!=restored || night!=nextNight) throw new InvalidOperationException($"Inconsistent daylight: {night} / {noon} / {restored} / {nextNight}");
+            sample.Time.DiscreteEvents.WorldTime = daySeconds * 23 / 100;
+            async Task<byte[]> WeatherFrame(WorldState frame, bool enabled)
+            {
+                canvas.ShowWeather = enabled;
+                await RenderAt(frame);
+                using var image = viewport.GetTexture().GetImage();
+                return image.GetData();
+            }
+            string morningDigest = WorldCodec.Digest(sample);
+            var clear = await WeatherFrame(sample, false);
+            var mist = await WeatherFrame(sample, true);
+            var restoredMorning = WorldCodec.Deserialize(WorldCodec.Serialize(sample));
+            if (clear.SequenceEqual(mist) || !mist.SequenceEqual(await WeatherFrame(restoredMorning, true)) ||
+                morningDigest != WorldCodec.Digest(sample))
+                throw new InvalidOperationException("Visible mist did not render, was unstable after load or changed the world");
+            canvas.KnownCells = at.Neighbors().Append(at).ToHashSet();
+            await WeatherFrame(sample, true);
+            using (var weather = viewport.GetTexture().GetImage())
+            {
+                if (weather.SavePng(ProjectSettings.GlobalizePath("user://weather-morning-mist.png")) != Error.Ok)
+                    throw new IOException("Unable to capture morning mist");
+            }
+            canvas.KnownCells = new HashSet<HexCoord>();
+            var unknown = await WeatherFrame(sample, false);
+            if (!unknown.SequenceEqual(await WeatherFrame(sample, true)))
+                throw new InvalidOperationException("Weather overlay exposed unknown terrain");
+            GD.Print("MAP_WEATHER_PASS visible_mist=true layer_toggle=true unknown_hidden=true restored=true unchanged_world=true");
             canvas.KnownCells=null;
             foreach (var (label,seconds) in new[]{("noon",daySeconds/2),("midnight",0L)})
             {

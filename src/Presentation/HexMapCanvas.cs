@@ -200,12 +200,17 @@ public partial class HexMapCanvas : Control
         return color * daylight;
     }
 
-    private static Color TerrainDaylight(WorldState world)
+    private static double? DayPhase(WorldState world)
     {
         if (world.Time?.DiscreteEvents is not { } clock || world.Time.ActionDriven?.MinutesPerDay is not > 0)
-            return Colors.White;
+            return null;
         long daySeconds = world.Time.ActionDriven.MinutesPerDay.Value * 60L;
-        double phase = (double)(clock.WorldTime % daySeconds) / daySeconds;
+        return (double)(clock.WorldTime % daySeconds) / daySeconds;
+    }
+
+    private static Color TerrainDaylight(double? dayPhase)
+    {
+        if (dayPhase is not { } phase) return Colors.White;
         float sunlight = (float)(0.5 - 0.5 * Math.Cos(phase * 2 * Math.PI));
         return new Color(0.55f,0.64f,0.82f).Lerp(Colors.White,sunlight);
     }
@@ -242,7 +247,10 @@ public partial class HexMapCanvas : Control
         Follow();
         DrawRect(new(Vector2.Zero, Size), new Color("182625"));
         if (world?.HexMap is not { } map) { Text(new(20, 40), "請建立「六角世界／領地測試」情境", Colors.White); return; }
-        var daylight = TerrainDaylight(world);
+        var dayPhase = DayPhase(world);
+        var daylight = TerrainDaylight(dayPhase);
+        float mist = ShowWeather && dayPhase is { } progress ? MorningMistStrength(progress) : 0;
+        var weatherCenter = HexNavigation.Position(map, world.Characters.Single(actor => actor.Id == world.ControlledCharacterId));
         foreach (var tile in map.Tiles)
         {
             var p = Center(tile.Coord); if (p.X < -60 || p.Y < -60 || p.X > Size.X + 60 || p.Y > Size.Y + 60) continue;
@@ -258,6 +266,8 @@ public partial class HexMapCanvas : Control
                 DrawCircle(pin, 3 * zoom, new Color("8dedce"));
             }
             if (!IsKnown(tile.Coord)) continue;
+            if (mist > 0 && (KnownCells is null || weatherCenter.DistanceTo(tile.Coord) <= 1))
+                DrawMorningMist(tile, p, mist, world.Time!.DiscreteEvents!.WorldTime);
             if (ShowInfluence && SettlementInfluence.ContainsKey(tile.Coord))
                 DrawCircle(p + new Vector2(-12, 11) * zoom, 4 * zoom, Colors.Violet);
             if (ShowControl && tile.LocalOrganizationId is not null)
