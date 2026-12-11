@@ -82,6 +82,57 @@ internal static class HexWorldTests
             world.Characters[actorIndex] = actor;
             Check(DungeonActions.Validate(world, explore) is null, "Distant NPC learned the den's contents without visiting");
         }),
+        ("D02 corner discovery publishes all adjacent chunks together", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();
+            var world = PlayableDemoScenario.Create("角落分區", 73419, role);
+            var map = world.HexMap!;
+            var corner = new HexCoord(0, 0);
+            int count = map.Tiles.Count;
+            RegionalFrontierGeneration.Observe(map, corner);
+            var chunks = map.Regional!.Frontier!.Published;
+            Check(chunks.Keys.SequenceEqual(new[] { "hex:-1:0", "hex:0:-1" }) && map.Tiles.Count == count + 512 &&
+                map.Tiles[count].Coord == new HexCoord(0, -16) && map.Tiles[count + 256].Coord == new HexCoord(-16, 0),
+                "Unexpected neighboring chunks: " + string.Join(", ", chunks.Keys) + $"; tiles {count}->{map.Tiles.Count}");
+            var discovered = map.Tiles.ToArray();
+            RegionalFrontierGeneration.Observe(map, corner);
+            Check(map.Tiles.SequenceEqual(discovered), "Repeated discovery changed published terrain");
+            var restored = WorldCodec.Deserialize(WorldCodec.Serialize(world));
+            Check(WorldCodec.Digest(restored) == WorldCodec.Digest(world), "Corner chunks did not survive save/load");
+            var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".sqlite");
+            try
+            {
+                var start = new HexCoord(-15, 4);
+                var second = new HexCoord(-16, 4);
+                int player = restored.Characters.FindIndex(actor => actor.Id == restored.ControlledCharacterId);
+                restored.Characters[player] = restored.Characters[player] with { HexPosition = start,
+                    RegionId = RegionGeometry.At(restored.HexMap!, start)!.Id, DemoLocationId = RegionGeometry.LocalPlace(restored.HexMap!, start) };
+                var store = WorldStores.ForPath(path);
+                store.Save(path, restored);
+                var reopened = store.Load(path);
+                var journey = new SimulationEngine(reopened);
+                var trip = Travel("second-corner", second.ToString(), reopened.ControlledCharacterId);
+                long advance = HexNavigation.Duration(reopened, reopened.Characters[player], trip.TargetId) * DiscreteTime.SecondsPerStep(reopened);
+                journey.Submit(trip);
+                journey.AdvanceTo(advance);
+                var crossed = journey.Snapshot();
+                Check(crossed.Characters[player].HexPosition == second && crossed.HexMap!.Regional!.Frontier!.Published.ContainsKey("hex:-2:0") &&
+                    crossed.HexMap.Tiles.Take(discovered.Length).SequenceEqual(discovered), "Further travel changed older chunks or failed to expand");
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+
+            var invalid = PlayableDemoScenario.Create("重疊分區", 73419, role).HexMap!;
+            invalid.Tiles.Add(new(new HexCoord(-1, 0)));
+            var original = invalid.Tiles.ToArray();
+            try { RegionalFrontierGeneration.Observe(invalid, corner); }
+            catch (InvalidOperationException)
+            {
+                Check(invalid.Tiles.SequenceEqual(original) && invalid.Regional!.Frontier!.Published.Count == 0,
+                    "A failed draft exposed part of the corner");
+                return;
+            }
+            throw new Exception("Overlapping expansion was accepted");
+        }),
         ("W1 axial distance matches all six neighbors and never wraps at integer limits", () =>
         {
             var origin = new HexCoord(-2, 3);

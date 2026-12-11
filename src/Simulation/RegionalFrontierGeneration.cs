@@ -42,22 +42,35 @@ internal static class RegionalFrontierGeneration
         if (map.Regional is not { Frontier: { } frontier } topology) return;
         var rules = frontier.Rules;
         int size = rules.ChunkSize;
+        var discovered = new List<(int Q, int R)>();
         foreach (var neighbor in position.Neighbors())
         {
-            if (RegionGeometry.At(map,neighbor) is not null) continue;
-            var address = HexChunkAddress.FromCell(neighbor,size,size);
-            var generator = new HexChunkGeneration(topology.Seed,topology.GeneratorVersion);
-            var draft = generator.PrepareExpansion(map.Tiles,address.ChunkQ,address.ChunkR,size,size,(cell,sample) =>
-            {
-                int roll = (int)(sample % 100);
-                bool forest = roll < rules.ForestPercent;
-                return new HexTile(cell, !forest && roll < rules.ForestPercent + rules.DesertPercent
-                    ? HexTerrain.Desert : HexTerrain.Plains, Forest: forest);
-            });
-            // Extend the geographic band of the nearest original region, independently of discovery order.
-            int band = Math.Clamp(neighbor.Q,0,topology.Regions.Count * topology.Rules.Width - 1) / topology.Rules.Width;
-            frontier.Published.Add(new HexCoord(address.ChunkQ,address.ChunkR).ToString(),topology.Regions[band].Id);
-            map.Tiles.AddRange(draft.Skip(map.Tiles.Count));
+            if (RegionGeometry.At(map, neighbor) is not null) continue;
+            var address = HexChunkAddress.FromCell(neighbor, size, size);
+            var chunk = (address.ChunkQ, address.ChunkR);
+            if (!discovered.Contains(chunk)) discovered.Add(chunk);
+        }
+        if (discovered.Count == 0) return;
+
+        var generator = new HexChunkGeneration(topology.Seed, topology.GeneratorVersion);
+        var draft = generator.PrepareExpansion(map.Tiles, discovered, size, size, (cell, sample) =>
+        {
+            int roll = (int)(sample % 100);
+            bool forest = roll < rules.ForestPercent;
+            return new HexTile(cell, !forest && roll < rules.ForestPercent + rules.DesertPercent
+                ? HexTerrain.Desert : HexTerrain.Plains, Forest: forest);
+        });
+        var tilesByChunk = draft.Skip(map.Tiles.Count).ToLookup(tile =>
+        {
+            var address = HexChunkAddress.FromCell(tile.Coord, size, size);
+            return (address.ChunkQ, address.ChunkR);
+        });
+        foreach (var chunk in discovered)
+        {
+            // Geographic ownership and existing tile order stay stable across saves.
+            int band = Math.Clamp(chunk.Q * size, 0, topology.Regions.Count * topology.Rules.Width - 1) / topology.Rules.Width;
+            frontier.Published.Add(new HexCoord(chunk.Q, chunk.R).ToString(), topology.Regions[band].Id);
+            map.Tiles.AddRange(tilesByChunk[chunk]);
         }
     }
 }

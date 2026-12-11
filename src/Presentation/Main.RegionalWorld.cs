@@ -67,11 +67,51 @@ public partial class Main
         finally { panel.QueueFree(); }
     }
 
+    private void VerifyCornerTravel()
+    {
+        var config = GameConfiguration.Find();
+        var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();
+        var world = PlayableDemoScenario.Create("地圖角落旅行", 73419, role);
+        var map = world.HexMap!;
+        var corner = new HexCoord(0, 0);
+        var start = new HexCoord(1, 0);
+        if (!map.Tiles.Any(tile => tile.Coord == corner && HexNavigation.Passable(tile)) ||
+            !map.Tiles.Any(tile => tile.Coord == start && HexNavigation.Passable(tile)))
+            throw new InvalidOperationException("The corner travel fixture needs two passable cells");
+        int index = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+        world.Characters[index] = world.Characters[index] with
+        {
+            HexPosition = start, RegionId = RegionGeometry.At(map, start)!.Id, DemoLocationId = RegionGeometry.LocalPlace(map, start)
+        };
+        var simulator = new SimulationEngine(world);
+        var panel = new HexMapPanel { ReadWorld = simulator.Snapshot };
+        AddChild(panel);
+        try
+        {
+            panel.Requested += simulator.Submit;
+            panel.Select(corner);
+            panel.Travel();
+            long ticks = HexNavigation.Duration(world, world.Characters[index], corner.ToString());
+            simulator.AdvanceTo(ticks * DiscreteTime.SecondsPerStep(world));
+            var expanded = simulator.Snapshot();
+            panel.Refresh(expanded);
+            var published = expanded.HexMap!.Regional!.Frontier!.Published;
+            if (expanded.Characters[index].HexPosition != corner || published.Count != 2 ||
+                panel.Canvas.KnownCells?.Contains(new HexCoord(-1, 0)) != true ||
+                panel.Canvas.KnownCells?.Contains(new HexCoord(0, -1)) != true ||
+                panel.Canvas.KnownCells?.Contains(new HexCoord(-16, 0)) != false)
+                throw new InvalidOperationException("Corner travel did not discover both borders with limited visibility");
+            GD.Print($"FRONTIER_CORNER_UI_PASS chunks={published.Count} tiles={expanded.HexMap.Tiles.Count} knowledge=true");
+        }
+        finally { panel.QueueFree(); }
+    }
+
     private void RegionalWorldSmokeTest()
     {
         try
         {
             VerifyKnownTravelDetour();
+            VerifyCornerTravel();
             CreateRegionalWorld();var initial=engine.Snapshot();var topology=initial.HexMap?.Regional??throw new Exception("R6a world not created");
             var destination=topology.Regions[1];
             var startingPlayer = initial.Characters.Single(a => a.Id == initial.ControlledCharacterId);
