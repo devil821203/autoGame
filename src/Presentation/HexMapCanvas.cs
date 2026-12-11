@@ -16,6 +16,8 @@ public partial class HexMapCanvas : Control
     private bool dragging;
     private const float Radius = 26;
     private AnimatedSprite2D? playerAvatar;
+    private bool avatarSetupAttempted;
+    internal string AvatarAppearance { get; init; } = "wanderer_male";
     private HexCoord walkFrom;
     private HexCoord walkTo;
     private float walkFraction=1;
@@ -81,10 +83,26 @@ public partial class HexMapCanvas : Control
         }
         if(playerAvatar is null)
         {
-            playerAvatar=GD.Load<GDScript>("res://ArtDemo/FourWayAvatar.gd").New().As<AnimatedSprite2D>();
-            playerAvatar.Name="WorldPlayerAvatar";
-            AddChild(playerAvatar);
-            if(!playerAvatar.Call("configure_appearance","wanderer_male").AsBool()) return;
+            if (avatarSetupAttempted) return;
+            avatarSetupAttempted = true;
+            const string controllerPath = "res://ArtDemo/FourWayAvatar.gd";
+            var controller = ResourceLoader.Exists(controllerPath) ? GD.Load<GDScript>(controllerPath) : null;
+            if (controller is null || !controller.CanInstantiate())
+            {
+                GD.PushWarning($"地圖角色動畫控制器無法載入，改用待機標記：{controllerPath}");
+                return;
+            }
+            var sprite = controller.New().As<AnimatedSprite2D>();
+            sprite.Name = "WorldPlayerAvatar";
+            AddChild(sprite);
+            if (!sprite.Call("configure_appearance", AvatarAppearance).AsBool())
+            {
+                RemoveChild(sprite);
+                sprite.QueueFree();
+                GD.PushWarning($"地圖角色動畫無法載入，改用待機標記：{AvatarAppearance}");
+                return;
+            }
+            playerAvatar = sprite;
         }
         if(playerAvatar.SpriteFrames is null) return;
         playerAvatar.Show();

@@ -13,7 +13,7 @@ func configure_appearance(appearance_id: String) -> bool:
 		if entry.get("id", "") == appearance_id:
 			var definition: Dictionary = entry.get("animation", {})
 			var path: String = definition.get("atlas", "")
-			return not path.is_empty() and configure(load(path) as Texture2D, definition)
+			return not path.is_empty() and ResourceLoader.exists(path, "Texture2D") and configure(load(path) as Texture2D, definition)
 	return false
 
 func configure(atlas: Texture2D, definition: Dictionary) -> bool:

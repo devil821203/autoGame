@@ -22,6 +22,7 @@ public partial class Main
             canvas.KnownCells=new HashSet<HexCoord>{at};
             await VerifyMapAvatarPause(canvas, sample, at);
             VerifyMapAvatarCatchup(canvas, sample, at);
+            await VerifyMapAvatarFallback(viewport, canvas, sample);
             async Task<(Color Visible,Color Fog)> RenderAt(WorldState frame)
             {
                 canvas.Refresh(frame,null);
@@ -271,6 +272,29 @@ public partial class Main
             GetTree().Quit();
         }
         catch(Exception error){ GD.PushError(error.ToString()); GetTree().Quit(1); }
+    }
+
+    private async Task VerifyMapAvatarFallback(SubViewport viewport, HexMapCanvas canvas, WorldState world)
+    {
+        var fallback = new HexMapCanvas { Size = viewport.Size, AvatarAppearance = "missing-demo-appearance" };
+        viewport.AddChild(fallback);
+        canvas.Hide();
+        string digest = WorldCodec.Digest(world);
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            fallback.Refresh(world, null);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = viewport.GetTexture().GetImage();
+            var center = (Vector2I)fallback.PlayerScreenPosition + new Vector2I(-10, -9);
+            var marker = image.GetPixel(center.X, center.Y);
+            if (marker.R < 0.95f || marker.G < 0.75f || marker.B > 0.15f ||
+                fallback.HasNode("WorldPlayerAvatar") || WorldCodec.Digest(world) != digest)
+                throw new InvalidOperationException("Missing appearance did not use the map marker safely");
+        }
+        viewport.RemoveChild(fallback);
+        fallback.QueueFree();
+        canvas.Show();
+        GD.Print("MAP_AVATAR_FALLBACK_PASS missing_appearance=true marker_visible=true repeat_refresh=true unchanged_world=true");
     }
 
     private static void VerifyMapAvatarCatchup(HexMapCanvas canvas, WorldState original, HexCoord origin)
