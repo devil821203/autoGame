@@ -41,6 +41,7 @@ $cases = [ordered]@{
     'governance-smoke' = 'GOVERNANCE_UI_SMOKE_PASS'
     'sect-facility-smoke' = 'SECT_FACILITY_UI_SMOKE_PASS'
     'combat-smoke' = 'COMBAT_UI_SMOKE_PASS'
+    'character-follow-smoke' = @('CHARACTER_FOLLOW_UI_SMOKE_PASS', 'CHARACTER_JOURNAL_HISTORY_REFRESH_PASS')
     'settlement-smoke' = 'SETTLEMENT_MAP_INFLUENCE_VISIBILITY_PASS'
     'expedition-smoke' = 'EXPEDITION_PLAYER_VISIBILITY_PASS'
     'map-daylight-smoke' = @('MAP_DAYLIGHT_PASS', 'MAP_WEATHER_PASS', 'MAP_AVATAR_CATCHUP_PASS', 'MAP_AVATAR_FALLBACK_PASS', 'MAP_REST_PASS')
@@ -84,7 +85,7 @@ function Invoke-WindowCase {
 try {
     foreach ($name in $cases.Keys) {
         $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox ('profile-' + $name))).FullName
-        $developerCase = $name -in @('market-orders-smoke', 'external-market-smoke', 'settlement-smoke', 'regional-world-smoke', 'method-smoke', 'board-battle-smoke', 'phase2-smoke', 'settlement-management-smoke', 'organization-labor-smoke', 'w8-construction-smoke', 'specialists-smoke', 'social-smoke', 'governance-smoke', 'sect-facility-smoke', 'combat-smoke')
+        $developerCase = $name -in @('market-orders-smoke', 'external-market-smoke', 'settlement-smoke', 'regional-world-smoke', 'method-smoke', 'board-battle-smoke', 'phase2-smoke', 'settlement-management-smoke', 'organization-labor-smoke', 'w8-construction-smoke', 'specialists-smoke', 'social-smoke', 'governance-smoke', 'sect-facility-smoke', 'combat-smoke', 'character-follow-smoke')
         $resolution = if ($developerCase) { '1920x1080' } else { '1280x720' }
         $options = @()
         if ($developerCase -or $name -in @('sect-scene-smoke', 'hex-world-smoke')) { $options += '--developer-mode' }

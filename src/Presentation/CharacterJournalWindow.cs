@@ -11,18 +11,17 @@ public partial class CharacterJournalWindow : Window
     private sealed class Journal
     {
         public List<string> Lines = [];
-        public Dictionary<string, string> Actions = new(StringComparer.Ordinal);
+        public HashSet<string> Actions = new(StringComparer.Ordinal);
         public Dictionary<string, string> Previous = [];
-        public long EventSequence, LedgerSequence;
+        public long NextSequence;
     }
     private readonly Dictionary<string, Journal> journals = new(StringComparer.Ordinal);
     private List<string> lines => journals[actorId!].Lines;
-    private Dictionary<string, string> actions => journals[actorId!].Actions;
+    private HashSet<string> actions => journals[actorId!].Actions;
     private Dictionary<string, string> previous { get => journals[actorId!].Previous; set => journals[actorId!].Previous = value; }
     private object? session;
     private string? actorId;
-    private long eventSequence { get => journals[actorId!].EventSequence; set => journals[actorId!].EventSequence = value; }
-    private long ledgerSequence { get => journals[actorId!].LedgerSequence; set => journals[actorId!].LedgerSequence = value; }
+    private long nextSequence { get => journals[actorId!].NextSequence; set => journals[actorId!].NextSequence = value; }
     private OptionButton characters = null!;
     private string[] ids = [], names = [];
     private WorldState? snapshot;
@@ -45,7 +44,7 @@ public partial class CharacterJournalWindow : Window
     public void Track(ActionIntent intent, string controlledId)
     {
         if (PlayerKnowledgeOnly && intent.ActorId != controlledId) return;
-        if (journals.TryGetValue(intent.ActorId, out var journal)) journal.Actions[intent.Id] = intent.Kind.ToString();
+        if (journals.TryGetValue(intent.ActorId, out var journal)) journal.Actions.Add(intent.Id);
     }
     public void SelectActor(string id)
     {
@@ -73,25 +72,25 @@ public partial class CharacterJournalWindow : Window
         if (!journals.ContainsKey(actor.Id))
         {
             journals.Add(actor.Id, new());
-            eventSequence = w.Events.Select(e => e.Sequence).DefaultIfEmpty(-1).Max();
-            ledgerSequence = w.Ledger.Select(e => e.Sequence).DefaultIfEmpty(-1).Max();
+            nextSequence = w.NextSequence;
             Add(w.Clock.Tick, "開始觀察", $"{actor.Name} ({actor.Id})；位置 {actor.DemoLocationId}，生命 {actor.Health}");
         }
         Title = $"角色紀錄 — {actor.Name}";
         foreach (var intent in w.Pending.Select(p => p.Intent).Concat(w.Scheduled.Select(s => s.Intent))) Track(intent, actor.Id);
-        foreach (var charge in w.Time?.Charges.Where(c => c.ActorId == actor.Id) ?? []) actions.TryAdd(charge.ActionId, "行動");
+        foreach (var charge in w.Time?.Charges.Where(c => c.ActorId == actor.Id) ?? []) actions.Add(charge.ActionId);
         var battles = w.Combats.Where(c => c.InitiatorId == actor.Id || c.DefenderId == actor.Id || c.Allies?.Contains(actor.Id) == true).Select(c => c.Id).ToHashSet();
         if (w.BoardBattle is { } board && board.Fighters.Any(f => f.ActorId == actor.Id)) battles.Add(board.Id);
-        foreach (var entry in w.Ledger.Where(l => l.Sequence > ledgerSequence && (l.From == actor.Id || l.To == actor.Id)).OrderBy(l => l.Sequence))
+        foreach (var entry in NewSince(w.Ledger, nextSequence, static entry => entry.Sequence))
         {
-            actions.TryAdd(entry.ActionId, "行動");
+            if (entry.From != actor.Id && entry.To != actor.Id) continue;
+            actions.Add(entry.ActionId);
             string item = w.Items.SingleOrDefault(i => i.Id == entry.ResourceId)?.Name ?? entry.ResourceId;
             long delta = (entry.To == actor.Id ? entry.Quantity : 0) - (entry.From == actor.Id ? entry.Quantity : 0);
             Add(entry.Tick, "物品", $"{item} {delta:+0;-0;0}｜{entry.Reason}｜{entry.From} → {entry.To}");
         }
-        foreach (var e in w.Events.Where(e => e.Sequence > eventSequence).OrderBy(e => e.Sequence))
+        foreach (var e in NewSince(w.Events, nextSequence, static entry => entry.Sequence))
         {
-            bool own = actions.ContainsKey(e.ActionId) || battles.Contains(e.ActionId) ||
+            bool own = actions.Contains(e.ActionId) || battles.Contains(e.ActionId) ||
                 new[] { "ai:", "player-auto:", "rest:", "player-rest:", "board-player-auto:" }.Any(prefix => e.ActionId.StartsWith(prefix + actor.Id + ":", StringComparison.Ordinal)) ||
                 e.Detail == actor.Id || e.Detail.StartsWith(actor.Id + ":", StringComparison.Ordinal);
             if (own) Add(e.Tick, "行動", $"{e.Kind}｜{e.Detail}");
@@ -112,10 +111,20 @@ public partial class CharacterJournalWindow : Window
         foreach (var value in values)
             if (previous.TryGetValue(value.Key, out string? old) && old != value.Value) Add(w.Clock.Tick, "狀態", $"{value.Key} {old} → {value.Value}");
         previous = values;
-        eventSequence = w.Events.Select(e => e.Sequence).DefaultIfEmpty(-1).Max();
-        ledgerSequence = w.Ledger.Select(l => l.Sequence).DefaultIfEmpty(-1).Max();
+        nextSequence = w.NextSequence;
         if (lines.Count > 300) lines.RemoveRange(0, lines.Count - 300);
         text.Text = string.Join("\n", lines);
     }
+
+    private static IEnumerable<T> NewSince<T>(List<T> entries, long nextSequence, Func<T, long> sequence)
+    {
+        // A loaded history may be unordered. Its entries are all below the opening sequence,
+        // while runtime events and ledger entries append in sequence order.
+        int first = entries.Count;
+        while (first > 0 && sequence(entries[first - 1]) >= nextSequence) first--;
+        for (int index = first; index < entries.Count; index++)
+            yield return entries[index];
+    }
+
     private void Add(long tick, string category, string detail) => lines.Add($"[Tick {tick}] {category}｜{detail}");
 }

@@ -37,11 +37,54 @@ public partial class Main
 			if (engine.Snapshot().Characters.Single(c=>c.Id=="player").DemoLocationId!="grove" || canvas.PlayerScreenPosition.DistanceTo(canvas.Size/2)>.1f) throw new InvalidOperationException("Camera did not follow travel");
 			string digest=WorldCodec.Digest(engine.Snapshot()); Render();
 			if (WorldCodec.Digest(engine.Snapshot())!=digest) throw new InvalidOperationException("Journal or camera changed simulation");
+			VerifyJournalHistoryRefresh();
 			CreateTimeWorld();
 			if (characterJournal.DisplayText.Contains("journal-buy") || characterJournal.DisplayText.Contains("生命 70 → 80")) throw new InvalidOperationException("New world retained old journal");
 			GD.Print("CHARACTER_FOLLOW_UI_SMOKE_PASS: follow travel, selection independence, action/item/state journal, no duplicates, hidden recording, actor authority, reset, read-only");
 			GetTree().Quit();
 		}
 		catch (Exception e) { GD.PrintErr("CHARACTER_FOLLOW_UI_SMOKE_FAIL: " + e); GetTree().Quit(1); }
+	}
+
+	private void VerifyJournalHistoryRefresh()
+	{
+		var history = engine.Snapshot();
+		string actor = history.ControlledCharacterId;
+		const int historySize = 120000;
+		for (int index = 0; index < historySize; index++)
+		{
+			history.Events.Add(new(history.NextSequence++, 0, "history-fixture", "Historical", actor + ":old-fixture"));
+			history.Ledger.Add(new(history.NextSequence++, 0, "history-fixture", "$genesis", actor, "herb", 1, "old-fixture"));
+		}
+		history.Events.Reverse();
+		history.Ledger.Reverse();
+		var identity = new object();
+		characterJournal.Observe(history, identity);
+		if (characterJournal.DisplayText.Contains("old-fixture")) throw new InvalidOperationException("Historical state was replayed on opening");
+
+		string other = history.Characters.First(person => person.Id != actor).Id;
+		history.Events.Add(new(history.NextSequence++, history.Clock.Tick, "unrelated-action", "ForeignMarker", other));
+		history.Events.Add(new(history.NextSequence++, history.Clock.Tick, "own-history-probe", "FirstMarker", actor));
+		history.Ledger.Add(new(history.NextSequence++, history.Clock.Tick, "own-history-probe", "$genesis", actor, "herb", 1, "follow-window-probe"));
+		history.Events.Add(new(history.NextSequence++, history.Clock.Tick, "own-history-probe", "SecondMarker", actor));
+		characterJournal.Observe(history, identity);
+		string expected = characterJournal.DisplayText;
+		int first = expected.IndexOf("FirstMarker", StringComparison.Ordinal);
+		if (first < 0 || expected.IndexOf("SecondMarker", StringComparison.Ordinal) <= first ||
+			!expected.Contains("follow-window-probe") || expected.Contains("ForeignMarker") || expected.Contains("old-fixture"))
+			throw new InvalidOperationException("Ordered personal events or ledger entries were lost");
+
+		const int repetitions = 24;
+		var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+		for (int index = 0; index < repetitions; index++) characterJournal.Observe(history, identity);
+		stopwatch.Stop();
+		if (characterJournal.DisplayText != expected) throw new InvalidOperationException("Unchanged refresh duplicated history");
+		history.Events.RemoveAt(0);
+		history.Events.Add(new(history.NextSequence++, history.Clock.Tick, "own-history-probe", "AfterPruneMarker", actor));
+		characterJournal.Observe(history, identity);
+		if (!characterJournal.DisplayText.StartsWith(expected, StringComparison.Ordinal) ||
+			!characterJournal.DisplayText.EndsWith("AfterPruneMarker｜" + actor, StringComparison.Ordinal))
+			throw new InvalidOperationException("Pruning and appending caused a missed or repeated event");
+		GD.Print(FormattableString.Invariant($"CHARACTER_JOURNAL_HISTORY_REFRESH_PASS historical_rows={historySize * 2} refreshes={repetitions} ms={stopwatch.Elapsed.TotalMilliseconds:F2}"));
 	}
 }
