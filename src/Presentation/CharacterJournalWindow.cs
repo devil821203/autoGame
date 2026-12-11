@@ -6,6 +6,7 @@ namespace Cultivation.Presentation;
 // Session-only observer. Never changes simulation state or grants control over an NPC.
 public partial class CharacterJournalWindow : Window
 {
+    public bool PlayerKnowledgeOnly { get; init; }
     public override void _ExitTree() => text.Clear();
     private sealed class Journal
     {
@@ -34,34 +35,40 @@ public partial class CharacterJournalWindow : Window
         CloseRequested += Hide;
         var margin = new MarginContainer(); AddChild(margin); margin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var column = new VBoxContainer(); margin.AddChild(column);
-        column.AddChild(new Label { Text = "唯讀角色觀察｜行動、物品收支與狀態變化\n每人保留開始觀察後最近300筆；切角色保留紀錄，切世界／讀檔重新開始。" });
-        characters = new OptionButton(); column.AddChild(characters);
+        column.AddChild(new Label { Text = PlayerKnowledgeOnly
+            ? "本人行動、物品收支與狀態變化｜保留最近300筆。"
+            : "唯讀角色觀察｜行動、物品收支與狀態變化\n每人保留開始觀察後最近300筆；切角色保留紀錄，切世界／讀檔重新開始。" });
+        characters = new OptionButton { Visible = !PlayerKnowledgeOnly }; column.AddChild(characters);
         characters.ItemSelected += n => SelectActor(ids[(int)n]);
         text = new RichTextLabel { SizeFlagsVertical = Control.SizeFlags.ExpandFill, ScrollFollowing = true }; column.AddChild(text);
     }
     public void Track(ActionIntent intent, string controlledId)
     {
+        if (PlayerKnowledgeOnly && intent.ActorId != controlledId) return;
         if (journals.TryGetValue(intent.ActorId, out var journal)) journal.Actions[intent.Id] = intent.Kind.ToString();
     }
     public void SelectActor(string id)
     {
-        if (snapshot is null || !ids.Contains(id)) return;
+        if (snapshot is null || PlayerKnowledgeOnly || !ids.Contains(id)) return;
         actorId = id; Observe(snapshot, session!);
     }
     public void Observe(WorldState w, object identity)
     {
-        if (!ReferenceEquals(session, identity))
+        if (!ReferenceEquals(session, identity) || PlayerKnowledgeOnly && actorId != w.ControlledCharacterId)
         { session = identity; journals.Clear(); actorId = w.ControlledCharacterId; }
         snapshot = w;
-        var nextIds = w.Characters.Select(c => c.Id).ToArray();
-        var nextNames = w.Characters.Select(c => c.Name).ToArray();
-        if (!ids.SequenceEqual(nextIds) || !names.SequenceEqual(nextNames))
+        if (!PlayerKnowledgeOnly)
         {
-            ids = nextIds; names = nextNames; characters.Clear();
-            foreach (var c in w.Characters) characters.AddItem($"{c.Name} ({c.Id})");
+            var nextIds = w.Characters.Select(c => c.Id).ToArray();
+            var nextNames = w.Characters.Select(c => c.Name).ToArray();
+            if (!ids.SequenceEqual(nextIds) || !names.SequenceEqual(nextNames))
+            {
+                ids = nextIds; names = nextNames; characters.Clear();
+                foreach (var c in w.Characters) characters.AddItem($"{c.Name} ({c.Id})");
+            }
+            if (actorId is null || !ids.Contains(actorId)) actorId = w.ControlledCharacterId;
+            characters.Select(Array.IndexOf(ids, actorId));
         }
-        if (actorId is null || !ids.Contains(actorId)) actorId = w.ControlledCharacterId;
-        characters.Select(Array.IndexOf(ids, actorId));
         var actor = w.Characters.Single(c => c.Id == actorId);
         if (!journals.ContainsKey(actor.Id))
         {

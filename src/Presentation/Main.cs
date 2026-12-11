@@ -80,7 +80,7 @@ public partial class Main : Control
         panel.AddChild(settingsButton);
         if (demoSound is {} sound && launchOptions.Contains("--demo-sound-smoke"))
             Callable.From(()=>sound.Verify(settingsButton)).CallDeferred();
-        characterJournal = new CharacterJournalWindow { Visible = false }; AddChild(characterJournal);
+        characterJournal = new CharacterJournalWindow { Visible = false, PlayerKnowledgeOnly = playerView }; AddChild(characterJournal);
         characterAttributes = new CharacterAttributesWindow { Visible = false, PlayerKnowledgeOnly = playerView }; AddChild(characterAttributes);
         settlementWindow=new SettlementManagementWindow(){ReadWorld=()=>engine.Snapshot(),Visible=false};AddChild(settlementWindow);
         settlementWindow.Requested+=intent=>{SubmitTracked(intent);if (!engine.ActionDrivenTimeEnabled) notice.Text="聚落指令已排隊，推進Tick查看結果。";};
@@ -788,6 +788,15 @@ public partial class Main : Control
             if (!displayed.Contains($"抵達地塊 ({destination.Q},{destination.R})") || displayed.Contains("HexArrived"))
                 throw new InvalidOperationException("Personal arrival was missing from the player journal");
             var other = world.Characters.First(actor => actor.Id != world.ControlledCharacterId);
+            characterJournal.PopupCentered();
+            string personalLog = characterJournal.DisplayText;
+            characterJournal.SelectActor(other.Id);
+            if (characterJournal.SelectedActorId != world.ControlledCharacterId || characterJournal.DisplayText != personalLog ||
+                !personalLog.Contains("HexArrived", StringComparison.Ordinal) ||
+                characterJournal.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>().Any(option => option.Visible || option.ItemCount != 0))
+                throw new InvalidOperationException("The player character journal exposed another actor or omitted the personal arrival");
+            characterJournal.Hide();
+            GD.Print("CHARACTER_JOURNAL_PLAYER_SCOPE_PASS own_arrival=true foreign_selector_hidden=true");
             world.Events.Add(new(world.NextSequence, world.Clock.Tick, "foreign-arrival", "HexArrived", $"{other.Id}:{origin}"));
             journal.Refresh(world);
             if (journal.DisplayText != displayed) throw new InvalidOperationException("Another actor's arrival was disclosed");
