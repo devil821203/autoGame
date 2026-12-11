@@ -1,0 +1,24 @@
+D11_SOAK seed=73419 start=0 target=10368000 day_seconds=86400 days_per_year=120
+D11_SOAK seed=73419 start=0 target=10368000 day_seconds=86400 days_per_year=120
+D11_SOAK seed=73419 start=86400 target=10368000 day_seconds=86400 days_per_year=120
+D11_REPORT_RESTORED seed=73419 day=1 world_seconds=86400
+D11_CHECKPOINT_AUDIT_PASS seed=73419 day=1 world_seconds=86400
+D11_SOAK seed=73419 start=172800 target=10368000 day_seconds=86400 days_per_year=120
+D11_SOAK seed=73419 start=172800 target=10368000 day_seconds=86400 days_per_year=120
+D11_SOAK seed=73419 start=172800 target=10368000 day_seconds=86400 days_per_year=120
+D11_SOAK seed=73419 start=172800 target=10368000 day_seconds=86400 days_per_year=120
+PASS D11 soak cleans blocked publications and recovers the committed daily report
+PASS D11 dense and sparse sequence validation reject cross-table reuse and the next unused number
+PASS SQLite payload hash matches UTF8 for large text and invalid or split surrogate pairs
+PASS Wire version serialization preserves the entire previous payload without changing the world
+R4_SQLITE_PROVIDER 3.53.4
+PASS R4 native SQLite provider writes a real Unicode database without packages
+PASS R4 live batch pending decisions RNG and event versions resume identically
+PASS R4 paid service escrow survives SQLite and settles once
+PASS R4 transaction and publication failures preserve previous save and leave no partial file
+PASS R4 schema content and payload corruption are rejected with read-only load
+PASS R4 concurrent publication preserves the first complete snapshot
+PASS R4 unknown content in internally consistent database is rejected
+PASS R4 JSON compatibility and wire guard retain config snapshot instead of live values
+PASS R4 new game retains content mode without copying live runtime state
+13/13 passed

@@ -1,0 +1,49 @@
+{
+    "Runs":  [
+                 {
+                     "Version":  "baseline",
+                     "Result":  {
+                                    "Operation":  "Validate",
+                                    "WorldSeconds":  10368000,
+                                    "Digest":  "77A85079B42767C7DD96419689EBCDD27E09D87216A610C0A31CFBF3A0B36EDB",
+                                    "Samples":  10,
+                                    "MedianMilliseconds":  908.96565,
+                                    "MeanAllocatedBytes":  153700982
+                                }
+                 },
+                 {
+                     "Version":  "candidate",
+                     "Result":  {
+                                    "Operation":  "Validate",
+                                    "WorldSeconds":  10368000,
+                                    "Digest":  "77A85079B42767C7DD96419689EBCDD27E09D87216A610C0A31CFBF3A0B36EDB",
+                                    "Samples":  10,
+                                    "MedianMilliseconds":  909.3739499999999,
+                                    "MeanAllocatedBytes":  137655536
+                                }
+                 },
+                 {
+                     "Version":  "candidate",
+                     "Result":  {
+                                    "Operation":  "Validate",
+                                    "WorldSeconds":  10368000,
+                                    "Digest":  "77A85079B42767C7DD96419689EBCDD27E09D87216A610C0A31CFBF3A0B36EDB",
+                                    "Samples":  10,
+                                    "MedianMilliseconds":  891.4313500000001,
+                                    "MeanAllocatedBytes":  137655484
+                                }
+                 },
+                 {
+                     "Version":  "baseline",
+                     "Result":  {
+                                    "Operation":  "Validate",
+                                    "WorldSeconds":  10368000,
+                                    "Digest":  "77A85079B42767C7DD96419689EBCDD27E09D87216A610C0A31CFBF3A0B36EDB",
+                                    "Samples":  10,
+                                    "MedianMilliseconds":  929.83015,
+                                    "MeanAllocatedBytes":  153700559
+                                }
+                 }
+             ],
+    "SnapshotSha256":  "51197109FB85C4A3B454D38434A3FB24CFA2B8425B9B61325817E6942953EC0E"
+}

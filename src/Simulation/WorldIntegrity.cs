@@ -1,3 +1,4 @@
+using System.Collections;
 using Cultivation.Domain;
 
 namespace Cultivation.Simulation;
@@ -94,10 +95,27 @@ public static class WorldIntegrity
             throw new InvalidDataException("Invalid owners or player assignment.");
         var sequences = world.Ledger.Select(e => e.Sequence).Concat(world.Events.Select(e => e.Sequence))
             .Concat(world.Pending.Select(e => e.Sequence)).Concat(world.Scheduled.Select(e => e.Sequence));
-        var seenSequences = new HashSet<long>(world.Ledger.Count + world.Events.Count + world.Pending.Count + world.Scheduled.Count);
+        long sequenceCount = (long)world.Ledger.Count + world.Events.Count + world.Pending.Count + world.Scheduled.Count;
+        // The bitmap costs at most one byte per checked entry. Sparse histories keep the hash set.
+        var seenDense = world.NextSequence is > 0 and <= int.MaxValue && world.NextSequence <= 8 * sequenceCount
+            ? new BitArray((int)world.NextSequence)
+            : null;
+        var seenSparse = seenDense is null ? new HashSet<long>((int)Math.Min(sequenceCount, int.MaxValue)) : null;
         foreach (long sequence in sequences)
-            if (sequence <= 0 || sequence >= world.NextSequence || !seenSequences.Add(sequence))
+        {
+            if (sequence <= 0 || sequence >= world.NextSequence)
                 throw new InvalidDataException("Invalid sequence state.");
+            if (seenDense is not null)
+            {
+                int index = (int)sequence;
+                if (seenDense[index]) throw new InvalidDataException("Invalid sequence state.");
+                seenDense[index] = true;
+            }
+            else if (!seenSparse!.Add(sequence))
+            {
+                throw new InvalidDataException("Invalid sequence state.");
+            }
+        }
         if (world.ProcessedIntentIds.Distinct(StringComparer.Ordinal).Count() != world.ProcessedIntentIds.Count)
             throw new InvalidDataException("Duplicate processed IDs.");
         var balances = new Dictionary<(string, string), long>();

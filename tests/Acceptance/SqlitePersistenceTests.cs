@@ -121,6 +121,21 @@ internal static class SqlitePersistenceTests
 
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
         ("D11 soak cleans blocked publications and recovers the committed daily report", VerifySoakPublicationRecovery),
+        ("D11 dense and sparse sequence validation reject cross-table reuse and the next unused number", () =>
+        {
+            foreach (bool sparse in new[] { false, true })
+            {
+                var world = Fresh();
+                if (sparse) world.NextSequence = (long)int.MaxValue + 10;
+                var probe = new WorldEvent(world.NextSequence++, world.Clock.Tick, "sequence-probe", "Probe", "");
+                world.Events.Add(probe);
+                WorldIntegrity.Validate(world);
+                world.Events[^1] = probe with { Sequence = world.Ledger[0].Sequence };
+                Reject(() => WorldIntegrity.Validate(world), "A ledger sequence was reused in the event table");
+                world.Events[^1] = probe with { Sequence = world.NextSequence };
+                Reject(() => WorldIntegrity.Validate(world), "The next unused sequence was accepted as issued");
+            }
+        }),
         ("SQLite payload hash matches UTF8 for large text and invalid or split surrogate pairs",()=>{
             foreach (var suffix in new[]{"", "界", "🌿", "\uD800", "\uDC00", "\uD800界"})
             foreach (int length in new[]{0, 1023, 8190, 8191, 8192, 16383})
