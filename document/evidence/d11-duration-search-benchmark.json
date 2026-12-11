@@ -1,0 +1,354 @@
+[
+    {
+        "Seed":  73419,
+        "Run":  1,
+        "Version":  "baseline",
+        "Result":  {
+                       "Seed":  73419,
+                       "Warmup":  1,
+                       "Samples":  6,
+                       "MedianMilliseconds":  21.73695,
+                       "MeanAllocatedBytes":  2784072,
+                       "DurationMeanAllocatedBytes":  2259944,
+                       "DurationMedianMilliseconds":  19.5034,
+                       "Routes":  [
+                                      {
+                                          "From":  "hex:2:3",
+                                          "To":  "hex:24:34",
+                                          "Duration":  54,
+                                          "Steps":  53,
+                                          "Digest":  "409A04DF0C08C793C5667C483EBFB892792ADB9A47089C3664D82E278BCF8894"
+                                      },
+                                      {
+                                          "From":  "hex:24:34",
+                                          "To":  "hex:46:20",
+                                          "Duration":  29,
+                                          "Steps":  28,
+                                          "Digest":  "9CEF4EBDD5A91DDC7936245314849AA941AA8F31EE52EC027CC7FE5660F40E7D"
+                                      },
+                                      {
+                                          "From":  "hex:46:20",
+                                          "To":  "hex:61:37",
+                                          "Duration":  35,
+                                          "Steps":  34,
+                                          "Digest":  "30AE8C8982773ED6EAA306633AC08F0FA0CA1B32A33F04A07487A37619570A24"
+                                      },
+                                      {
+                                          "From":  "hex:61:37",
+                                          "To":  "hex:2:3",
+                                          "Duration":  96,
+                                          "Steps":  95,
+                                          "Digest":  "4D44CA1A161BFE6D2C6294C58952EE7D607BFB69F7F966AFE45352286142AF78"
+                                      }
+                                  ]
+                   }
+    },
+    {
+        "Seed":  73419,
+        "Run":  2,
+        "Version":  "candidate",
+        "Result":  {
+                       "Seed":  73419,
+                       "Warmup":  1,
+                       "Samples":  6,
+                       "MedianMilliseconds":  11.85915,
+                       "MeanAllocatedBytes":  2784104,
+                       "DurationMeanAllocatedBytes":  1217226,
+                       "DurationMedianMilliseconds":  4.7940000000000005,
+                       "Routes":  [
+                                      {
+                                          "From":  "hex:2:3",
+                                          "To":  "hex:24:34",
+                                          "Duration":  54,
+                                          "Steps":  53,
+                                          "Digest":  "409A04DF0C08C793C5667C483EBFB892792ADB9A47089C3664D82E278BCF8894"
+                                      },
+                                      {
+                                          "From":  "hex:24:34",
+                                          "To":  "hex:46:20",
+                                          "Duration":  29,
+                                          "Steps":  28,
+                                          "Digest":  "9CEF4EBDD5A91DDC7936245314849AA941AA8F31EE52EC027CC7FE5660F40E7D"
+                                      },
+                                      {
+                                          "From":  "hex:46:20",
+                                          "To":  "hex:61:37",
+                                          "Duration":  35,
+                                          "Steps":  34,
+                                          "Digest":  "30AE8C8982773ED6EAA306633AC08F0FA0CA1B32A33F04A07487A37619570A24"
+                                      },
+                                      {
+                                          "From":  "hex:61:37",
+                                          "To":  "hex:2:3",
+                                          "Duration":  96,
+                                          "Steps":  95,
+                                          "Digest":  "4D44CA1A161BFE6D2C6294C58952EE7D607BFB69F7F966AFE45352286142AF78"
+                                      }
+                                  ]
+                   }
+    },
+    {
+        "Seed":  73419,
+        "Run":  3,
+        "Version":  "candidate",
+        "Result":  {
+                       "Seed":  73419,
+                       "Warmup":  1,
+                       "Samples":  6,
+                       "MedianMilliseconds":  11.7612,
+                       "MeanAllocatedBytes":  2784104,
+                       "DurationMeanAllocatedBytes":  1217226,
+                       "DurationMedianMilliseconds":  4.6782,
+                       "Routes":  [
+                                      {
+                                          "From":  "hex:2:3",
+                                          "To":  "hex:24:34",
+                                          "Duration":  54,
+                                          "Steps":  53,
+                                          "Digest":  "409A04DF0C08C793C5667C483EBFB892792ADB9A47089C3664D82E278BCF8894"
+                                      },
+                                      {
+                                          "From":  "hex:24:34",
+                                          "To":  "hex:46:20",
+                                          "Duration":  29,
+                                          "Steps":  28,
+                                          "Digest":  "9CEF4EBDD5A91DDC7936245314849AA941AA8F31EE52EC027CC7FE5660F40E7D"
+                                      },
+                                      {
+                                          "From":  "hex:46:20",
+                                          "To":  "hex:61:37",
+                                          "Duration":  35,
+                                          "Steps":  34,
+                                          "Digest":  "30AE8C8982773ED6EAA306633AC08F0FA0CA1B32A33F04A07487A37619570A24"
+                                      },
+                                      {
+                                          "From":  "hex:61:37",
+                                          "To":  "hex:2:3",
+                                          "Duration":  96,
+                                          "Steps":  95,
+                                          "Digest":  "4D44CA1A161BFE6D2C6294C58952EE7D607BFB69F7F966AFE45352286142AF78"
+                                      }
+                                  ]
+                   }
+    },
+    {
+        "Seed":  73419,
+        "Run":  4,
+        "Version":  "baseline",
+        "Result":  {
+                       "Seed":  73419,
+                       "Warmup":  1,
+                       "Samples":  6,
+                       "MedianMilliseconds":  11.6381,
+                       "MeanAllocatedBytes":  2784072,
+                       "DurationMeanAllocatedBytes":  2259709,
+                       "DurationMedianMilliseconds":  11.36445,
+                       "Routes":  [
+                                      {
+                                          "From":  "hex:2:3",
+                                          "To":  "hex:24:34",
+                                          "Duration":  54,
+                                          "Steps":  53,
+                                          "Digest":  "409A04DF0C08C793C5667C483EBFB892792ADB9A47089C3664D82E278BCF8894"
+                                      },
+                                      {
+                                          "From":  "hex:24:34",
+                                          "To":  "hex:46:20",
+                                          "Duration":  29,
+                                          "Steps":  28,
+                                          "Digest":  "9CEF4EBDD5A91DDC7936245314849AA941AA8F31EE52EC027CC7FE5660F40E7D"
+                                      },
+                                      {
+                                          "From":  "hex:46:20",
+                                          "To":  "hex:61:37",
+                                          "Duration":  35,
+                                          "Steps":  34,
+                                          "Digest":  "30AE8C8982773ED6EAA306633AC08F0FA0CA1B32A33F04A07487A37619570A24"
+                                      },
+                                      {
+                                          "From":  "hex:61:37",
+                                          "To":  "hex:2:3",
+                                          "Duration":  96,
+                                          "Steps":  95,
+                                          "Digest":  "4D44CA1A161BFE6D2C6294C58952EE7D607BFB69F7F966AFE45352286142AF78"
+                                      }
+                                  ]
+                   }
+    },
+    {
+        "Seed":  73420,
+        "Run":  1,
+        "Version":  "baseline",
+        "Result":  {
+                       "Seed":  73420,
+                       "Warmup":  1,
+                       "Samples":  6,
+                       "MedianMilliseconds":  14.47145,
+                       "MeanAllocatedBytes":  3933418,
+                       "DurationMeanAllocatedBytes":  2944970,
+                       "DurationMedianMilliseconds":  13.449549999999999,
+                       "Routes":  [
+                                      {
+                                          "From":  "hex:2:3",
+                                          "To":  "hex:21:43",
+                                          "Duration":  60,
+                                          "Steps":  59,
+                                          "Digest":  "6F72229B07685F774E6A4561CC5B5A0CA98C6791F8885111F42816F348F898D7"
+                                      },
+                                      {
+                                          "From":  "hex:21:43",
+                                          "To":  "hex:38:22",
+                                          "Duration":  32,
+                                          "Steps":  30,
+                                          "Digest":  "6F3FAB936506AF8C835BE3A7DE3DF60950F8044B9E7CCCA9F4D46E340E45F6A2"
+                                      },
+                                      {
+                                          "From":  "hex:38:22",
+                                          "To":  "hex:62:46",
+                                          "Duration":  49,
+                                          "Steps":  48,
+                                          "Digest":  "457947014C11C4C11DC8539B55D22D375A9AF1C45C8A45A3978CB93D0CEA8702"
+                                      },
+                                      {
+                                          "From":  "hex:62:46",
+                                          "To":  "hex:2:3",
+                                          "Duration":  110,
+                                          "Steps":  106,
+                                          "Digest":  "EB0469D937AC24AB50AF3F3FCDCED5C3432B7059055BD21EED529FE5BF25F943"
+                                      }
+                                  ]
+                   }
+    },
+    {
+        "Seed":  73420,
+        "Run":  2,
+        "Version":  "candidate",
+        "Result":  {
+                       "Seed":  73420,
+                       "Warmup":  1,
+                       "Samples":  6,
+                       "MedianMilliseconds":  14.70335,
+                       "MeanAllocatedBytes":  3932966,
+                       "DurationMeanAllocatedBytes":  1645536,
+                       "DurationMedianMilliseconds":  7.5362,
+                       "Routes":  [
+                                      {
+                                          "From":  "hex:2:3",
+                                          "To":  "hex:21:43",
+                                          "Duration":  60,
+                                          "Steps":  59,
+                                          "Digest":  "6F72229B07685F774E6A4561CC5B5A0CA98C6791F8885111F42816F348F898D7"
+                                      },
+                                      {
+                                          "From":  "hex:21:43",
+                                          "To":  "hex:38:22",
+                                          "Duration":  32,
+                                          "Steps":  30,
+                                          "Digest":  "6F3FAB936506AF8C835BE3A7DE3DF60950F8044B9E7CCCA9F4D46E340E45F6A2"
+                                      },
+                                      {
+                                          "From":  "hex:38:22",
+                                          "To":  "hex:62:46",
+                                          "Duration":  49,
+                                          "Steps":  48,
+                                          "Digest":  "457947014C11C4C11DC8539B55D22D375A9AF1C45C8A45A3978CB93D0CEA8702"
+                                      },
+                                      {
+                                          "From":  "hex:62:46",
+                                          "To":  "hex:2:3",
+                                          "Duration":  110,
+                                          "Steps":  106,
+                                          "Digest":  "EB0469D937AC24AB50AF3F3FCDCED5C3432B7059055BD21EED529FE5BF25F943"
+                                      }
+                                  ]
+                   }
+    },
+    {
+        "Seed":  73420,
+        "Run":  3,
+        "Version":  "candidate",
+        "Result":  {
+                       "Seed":  73420,
+                       "Warmup":  1,
+                       "Samples":  6,
+                       "MedianMilliseconds":  14.51275,
+                       "MeanAllocatedBytes":  3932856,
+                       "DurationMeanAllocatedBytes":  1644665,
+                       "DurationMedianMilliseconds":  7.62775,
+                       "Routes":  [
+                                      {
+                                          "From":  "hex:2:3",
+                                          "To":  "hex:21:43",
+                                          "Duration":  60,
+                                          "Steps":  59,
+                                          "Digest":  "6F72229B07685F774E6A4561CC5B5A0CA98C6791F8885111F42816F348F898D7"
+                                      },
+                                      {
+                                          "From":  "hex:21:43",
+                                          "To":  "hex:38:22",
+                                          "Duration":  32,
+                                          "Steps":  30,
+                                          "Digest":  "6F3FAB936506AF8C835BE3A7DE3DF60950F8044B9E7CCCA9F4D46E340E45F6A2"
+                                      },
+                                      {
+                                          "From":  "hex:38:22",
+                                          "To":  "hex:62:46",
+                                          "Duration":  49,
+                                          "Steps":  48,
+                                          "Digest":  "457947014C11C4C11DC8539B55D22D375A9AF1C45C8A45A3978CB93D0CEA8702"
+                                      },
+                                      {
+                                          "From":  "hex:62:46",
+                                          "To":  "hex:2:3",
+                                          "Duration":  110,
+                                          "Steps":  106,
+                                          "Digest":  "EB0469D937AC24AB50AF3F3FCDCED5C3432B7059055BD21EED529FE5BF25F943"
+                                      }
+                                  ]
+                   }
+    },
+    {
+        "Seed":  73420,
+        "Run":  4,
+        "Version":  "baseline",
+        "Result":  {
+                       "Seed":  73420,
+                       "Warmup":  1,
+                       "Samples":  6,
+                       "MedianMilliseconds":  14.5996,
+                       "MeanAllocatedBytes":  3932505,
+                       "DurationMeanAllocatedBytes":  2946213,
+                       "DurationMedianMilliseconds":  13.46585,
+                       "Routes":  [
+                                      {
+                                          "From":  "hex:2:3",
+                                          "To":  "hex:21:43",
+                                          "Duration":  60,
+                                          "Steps":  59,
+                                          "Digest":  "6F72229B07685F774E6A4561CC5B5A0CA98C6791F8885111F42816F348F898D7"
+                                      },
+                                      {
+                                          "From":  "hex:21:43",
+                                          "To":  "hex:38:22",
+                                          "Duration":  32,
+                                          "Steps":  30,
+                                          "Digest":  "6F3FAB936506AF8C835BE3A7DE3DF60950F8044B9E7CCCA9F4D46E340E45F6A2"
+                                      },
+                                      {
+                                          "From":  "hex:38:22",
+                                          "To":  "hex:62:46",
+                                          "Duration":  49,
+                                          "Steps":  48,
+                                          "Digest":  "457947014C11C4C11DC8539B55D22D375A9AF1C45C8A45A3978CB93D0CEA8702"
+                                      },
+                                      {
+                                          "From":  "hex:62:46",
+                                          "To":  "hex:2:3",
+                                          "Duration":  110,
+                                          "Steps":  106,
+                                          "Digest":  "EB0469D937AC24AB50AF3F3FCDCED5C3432B7059055BD21EED529FE5BF25F943"
+                                      }
+                                  ]
+                   }
+    }
+]

@@ -216,7 +216,10 @@ internal static class HexWorldTests
             Check(HexNavigation.Duration(map, here, here) == 0 && HexTravel.Validate(w, Travel("already-here", here.ToString())) is not null,
                 "Zero-distance trip passed dispatch validation");
             var shortMap = new HexMapState { Movement = new(1, 8, 9), Tiles = [new(new(0,0)), new(new(1,0), Forest: true), new(new(2,0)), new(new(0,1)), new(new(1,1))] };
-            Check(!HexNavigation.Path(shortMap, new(0,0), new(2,0))!.Contains(new(1,0)), "Ignored weighted movement");
+            var weightedPath = HexNavigation.Path(shortMap, new(0,0), new(2,0), out long weightedCost);
+            Check(weightedPath is { Count: 3 } && !weightedPath.Contains(new(1,0)) && weightedCost == 3 &&
+                HexNavigation.Duration(shortMap, new(0,0), new(2,0)) == weightedCost,
+                "Weighted movement estimate did not match the cheaper detour");
         }),
         ("D03 civilian routing detours around occupied cells and declines isolated jobs", () =>
         {
