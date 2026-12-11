@@ -112,6 +112,7 @@ internal static class HexBuildingActions
             }
             else ActionExecutor.Transfer(w, original, ActionExecutor.Escrow(b.IntentId!), b.OrganizationId, "BuildingRefund");
             w.Scheduled.RemoveAll(t => t.Intent.Id == b.IntentId);
+            ActionPlans.Invalidate(w, original, "建造已取消，需重新評估");
             map.Buildings[index] = b with { Status = BuildingStatus.Cancelled };
             ActionExecutor.Emit(w, i.Id, "BuildingCancelled", b.Id); return;
         }
@@ -139,7 +140,7 @@ internal static class HexBuildingActions
         w.Scheduled.Add(new(w.NextSequence++, due, i));
         ActionExecutor.Emit(w, i.Id, "BuildingStarted", definition.Name);
     }
-    internal static void Complete(WorldState w, ActionIntent i)
+    internal static bool TryComplete(WorldState w, ActionIntent i)
     {
         var map = w.HexMap!; int index = map.Buildings.FindIndex(b => b.Id == i.Id); var b = map.Buildings[index];
         if (Tracked(w, i.Id)) ActionLifecycle.RequireRunning(w, i.Id);
@@ -148,7 +149,8 @@ internal static class HexBuildingActions
             map.Buildings[index] = b with { Status = BuildingStatus.Suspended };
             // Keep the reservation represented by a future task until cancellation.
             w.Scheduled.Add(new(w.NextSequence++, checked(w.Clock.Tick + 1), i));
-            ActionExecutor.Emit(w, i.Id, "BuildingSuspended", "Territory unavailable"); return;
+            ActionExecutor.Emit(w, i.Id, "BuildingSuspended", "Territory unavailable");
+            return false;
         }
         if (Tracked(w, i.Id))
         {
@@ -163,6 +165,7 @@ internal static class HexBuildingActions
         else ActionExecutor.Transfer(w, i, ActionExecutor.Escrow(i.Id), "consumed", "BuildingConsumed");
         map.Buildings[index] = b with { Status = BuildingStatus.Complete,DueTick=w.Time?.IndependentScheduledEvents==true?w.Clock.Tick:b.DueTick };
         ActionExecutor.Emit(w, i.Id, "BuildingCompleted", b.DefinitionId);
+        return true;
     }
     internal static void ValidateWorld(WorldState w)
     {

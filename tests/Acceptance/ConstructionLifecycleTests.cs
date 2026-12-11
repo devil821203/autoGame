@@ -76,12 +76,25 @@ internal static class ConstructionLifecycleTests
             var task=w.Scheduled.Single(t=>t.Intent.Id==i.Id);e.AdvanceTo(task.DueTick*DiscreteTime.SecondsPerStep(w));Check(e.Snapshot().HexMap!.Buildings.Single(b=>b.Id==i.Id).Status==BuildingStatus.Complete,"Historical construction stopped");
         }),
         ("R2 construction suspension preserves funds and resumes",()=>{
-            var (world,i)=Fixture();var e=Start(world,i);var w=e.Snapshot();long due=w.Scheduled.Single(t=>t.Intent.Id==i.Id).DueAtSeconds!.Value;
+            var (world,i)=Fixture();
+            var plan = new NpcPlan(i.ActorId, "Build before travelling", [ActionKind.ConstructBuilding, ActionKind.Travel], 30, i.MissionId);
+            i = i with { Plan = plan };
+            var e=Start(world,i);var w=e.Snapshot();long due=w.Scheduled.Single(t=>t.Intent.Id==i.Id).DueAtSeconds!.Value;
             int n=w.HexMap!.Tiles.FindIndex(t=>t.Coord==w.HexMap.Buildings.Single(b=>b.Id==i.Id).Coord);w.HexMap.Tiles[n]=w.HexMap.Tiles[n] with {LocalOrganizationId=null};
             e=new SimulationEngine(w);e.AdvanceTo(due);w=e.Snapshot();
             Check(w.HexMap!.Buildings.Single(b=>b.Id==i.Id).Status==BuildingStatus.Suspended&&w.Time!.ActionRuntime!.Actions[i.Id].Phase==ActionPhase.Running&&w.Time.ActionRuntime.Reservations[i.Id+":building-funds"].Remaining==i.Quantity,"Suspension lost resources");
+            Check(w.Plans.Single(candidate => candidate.ActorId == i.ActorId).Steps.SequenceEqual(plan.Steps),
+                "Suspended construction advanced its plan before completion");
+            var decisions = w.Time?.EventDecisions ?? throw new InvalidOperationException("Missing decision fixture");
+            Check(decisions.Ready.GetValueOrDefault(i.ActorId)?.Reasons.Contains(DecisionTrigger.ActionCompleted) != true,
+                "Suspended construction notified the planner of a successful completion");
             w.HexMap.Tiles[n]=w.HexMap.Tiles[n] with {LocalOrganizationId="sect"};long next=w.Scheduled.Single(t=>t.Intent.Id==i.Id).DueAtSeconds!.Value;e=new SimulationEngine(w);e.AdvanceTo(next);
-            Check(e.Snapshot().Time!.ActionRuntime!.Actions[i.Id].Phase==ActionPhase.Completed,"Construction failed to resume");
+            var restored = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(w)));
+            restored.AdvanceTo(next);
+            var completed = e.Snapshot();
+            Check(completed.Time!.ActionRuntime!.Actions[i.Id].Phase==ActionPhase.Completed,"Construction failed to resume");
+            Check(completed.Plans.Single(candidate => candidate.ActorId == i.ActorId).Steps.SequenceEqual([ActionKind.Travel]) &&
+                WorldCodec.Digest(completed) == WorldCodec.Digest(restored.Snapshot()), "Resumed construction did not settle its plan identically after reload");
         }),
         ("R2 construction JSON and SQLite continuation",()=>{
             var (world,i)=Fixture();var w=Start(world,i).Snapshot();long due=w.Scheduled.Single(t=>t.Intent.Id==i.Id).DueAtSeconds!.Value;
@@ -96,10 +109,13 @@ internal static class ConstructionLifecycleTests
             Check(w.Time!.ActionRuntime!.Actions[i.Id].Phase==ActionPhase.Completed&&w.Time.ActionRuntime.Reservations[r.Id].Consumed==i.Quantity&&w.HexMap!.Buildings.Single(b=>b.Id==i.Id).Status==BuildingStatus.Complete&&w.Ledger.Count(x=>x.ActionId==i.Id&&x.Reason=="BuildingConsumed")==1,"Incorrect settlement");
         }),
         ("R2 construction cancellation refunds and invalidates completion",()=>{
-            var (world,i)=Fixture();var e=Start(world,i);var w=e.Snapshot();long balance=Inventory.Balance(w,"sect","spirit-stone")+i.Quantity;long due=w.Scheduled.Single(t=>t.Intent.Id==i.Id).DueAtSeconds!.Value;
+            var (world,i)=Fixture();
+            i = i with { Plan = new(i.ActorId, "Build before travelling", [ActionKind.ConstructBuilding, ActionKind.Travel], 30, i.MissionId) };
+            var e=Start(world,i);var w=e.Snapshot();long balance=Inventory.Balance(w,"sect","spirit-stone")+i.Quantity;long due=w.Scheduled.Single(t=>t.Intent.Id==i.Id).DueAtSeconds!.Value;
             int n=w.Time!.Budgets.FindIndex(b=>b.ActorId=="player");w.Time.Budgets[n]=w.Time.Budgets[n] with {BusyThroughTick=w.Clock.Tick};e=new SimulationEngine(w);
             e.Submit(new("r2-cancel","player",i.Id,"spirit-stone",1,0,DecisionSource.Player,ActionKind.CancelBuilding,OrganizationId:"sect"));e.AdvanceTo(due);w=e.Snapshot();
             Check(w.Time!.ActionRuntime!.Actions["r2-cancel"].Phase==ActionPhase.Completed&&w.Time.ActionRuntime.Actions[i.Id].Phase==ActionPhase.Cancelled&&w.Time.ActionRuntime.Reservations[i.Id+":building-funds"].Released==i.Quantity&&Inventory.Balance(w,"sect","spirit-stone")==balance&&w.Ledger.Count(x=>x.ActionId==i.Id&&x.Reason=="BuildingRefund")==1&&!w.Ledger.Any(x=>x.ActionId==i.Id&&x.Reason=="BuildingConsumed"),"Refund or cancellation failed");
+            Check(w.Plans.All(plan => plan.ActorId != i.ActorId), "Cancelled construction retained its plan");
         }),
         ("R2 construction rejects missing reservation",()=>{
             var (world,i)=Fixture();var w=Start(world,i).Snapshot();w.Time!.ActionRuntime!.Reservations.Remove(i.Id+":building-funds");bool rejected=false;try{WorldIntegrity.Validate(w);}catch(InvalidDataException){rejected=true;}Check(rejected,"Invalid building reservation accepted");

@@ -290,7 +290,9 @@ internal static class HexWorldTests
         ("Hex lost territory suspends construction without consuming funds and can refund", () =>
         {
             var w = HexWorldScenario.Create(); var engine = new SimulationEngine(w);
-            engine.Submit(Build(w, "lost-land", new(4,3))); engine.Step();
+            var build = Build(w, "lost-land", new(4,3));
+            var plan = new NpcPlan(build.ActorId, "Build before travelling", [ActionKind.ConstructBuilding, ActionKind.Travel], 30, build.MissionId);
+            engine.Submit(build with { Plan = plan }); engine.Step();
             var changed = engine.Snapshot(); int tile = changed.HexMap!.Tiles.FindIndex(t => t.Coord == new HexCoord(4,3));
             changed.HexMap.Tiles[tile] = changed.HexMap.Tiles[tile] with { LocalOrganizationId = "gang" };
             engine = new SimulationEngine(changed);
@@ -298,8 +300,11 @@ internal static class HexWorldTests
             var paused = engine.Snapshot();
             Check(paused.HexMap!.Buildings.Single(b => b.Id == "lost-land").Status == BuildingStatus.Suspended, "Construction did not suspend");
             Check(Inventory.Balance(paused, "$escrow:lost-land", "spirit-stone") == w.HexMap!.BuildingDefinitions[0].Cost, "Suspension consumed funds");
+            Check(paused.Plans.Single(candidate => candidate.ActorId == build.ActorId).Steps.SequenceEqual(plan.Steps),
+                "Suspended legacy construction changed its plan");
             engine.Submit(new("refund-lost", "player", "lost-land", "spirit-stone", 1, 0, DecisionSource.Player, ActionKind.CancelBuilding, OrganizationId: "sect"));
             Check(engine.Step().Single().Accepted, "Suspended building could not be cancelled");
+            Check(engine.Snapshot().Plans.All(candidate => candidate.ActorId != build.ActorId), "Cancelled legacy construction retained its plan");
             var corrupt = HexWorldScenario.Create(); corrupt.HexMap!.BuildingDefinitions[0] = corrupt.HexMap.BuildingDefinitions[0] with { Cost = 0 }; Reject(corrupt);
         }),
         ("Hex constructed herb facility uses existing accepted work and stock", () =>

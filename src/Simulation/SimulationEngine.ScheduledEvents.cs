@@ -58,8 +58,12 @@ public sealed partial class SimulationEngine
             CompleteHexTravelPlan(w, i, outcome);
             return;
         }
-        if(i.Kind==ActionKind.ConstructBuilding)HexBuildingActions.Complete(w,i);
-        else if(i.Kind is ActionKind.SectGather or ActionKind.SectBrew)SectFacilityActions.Complete(w,i);
+        if (i.Kind == ActionKind.ConstructBuilding)
+        {
+            CompleteConstruction(w, task);
+            return;
+        }
+        if(i.Kind is ActionKind.SectGather or ActionKind.SectBrew)SectFacilityActions.Complete(w,i);
         else if(i.Kind==ActionKind.Travel)TravelActions.Complete(w,i);
         else if(AdvancementActions.Handles(i.Kind))AdvancementActions.Complete(w,i);
         else if(i.Kind!=ActionKind.Transfer)ProductionActions.Complete(w,i);

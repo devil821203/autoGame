@@ -1,0 +1,9 @@
+G:\git\autoGame\.tools\d06-construction-plan\checkout\tests\Acceptance\ConstructionLifecycleTests.cs(88,19): error CS8602: 可能 null 參考的取值 (dereference)。 [G:\git\autoGame\.tools\d06-construction-plan\checkout\tests\Acceptance\Acceptance.csproj]
+
+建置失敗。
+
+G:\git\autoGame\.tools\d06-construction-plan\checkout\tests\Acceptance\ConstructionLifecycleTests.cs(88,19): error CS8602: 可能 null 參考的取值 (dereference)。 [G:\git\autoGame\.tools\d06-construction-plan\checkout\tests\Acceptance\Acceptance.csproj]
+    0 個警告
+    1 個錯誤
+
+經過時間 00:00:05.84

@@ -75,8 +75,12 @@ public sealed partial class SimulationEngine
                     CompleteHexTravelPlan(work, task.Intent, HexTravel.CompleteStep(work, task.Intent));
                     continue;
                 }
-                if (task.Intent.Kind == ActionKind.ConstructBuilding) HexBuildingActions.Complete(work, task.Intent);
-                else if (task.Intent.Kind is ActionKind.SectGather or ActionKind.SectBrew) SectFacilityActions.Complete(work, task.Intent);
+                if (task.Intent.Kind == ActionKind.ConstructBuilding)
+                {
+                    CompleteConstruction(work, task);
+                    continue;
+                }
+                if (task.Intent.Kind is ActionKind.SectGather or ActionKind.SectBrew) SectFacilityActions.Complete(work, task.Intent);
                 else if (task.Intent.Kind == ActionKind.Travel) TravelActions.Complete(work, task.Intent);
                 else if (AdvancementActions.Handles(task.Intent.Kind)) AdvancementActions.Complete(work, task.Intent);
                 else if (task.Intent.Kind != ActionKind.Transfer) ProductionActions.Complete(work, task.Intent);
@@ -140,6 +144,13 @@ public sealed partial class SimulationEngine
             return results;
         }
     }
+    private static void CompleteConstruction(WorldState world, ScheduledTransfer task)
+    {
+        bool completed = HexBuildingActions.TryComplete(world, task.Intent);
+        world.Scheduled.Remove(task);
+        if (completed) CompletePlan(world, task.Intent);
+    }
+
     private static void CompleteHexTravelPlan(WorldState world, ActionIntent intent, HexTravel.StepOutcome outcome)
     {
         if (outcome == HexTravel.StepOutcome.Arrived) CompletePlan(world, intent);

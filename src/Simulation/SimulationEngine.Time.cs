@@ -57,8 +57,12 @@ public sealed partial class SimulationEngine
                         CompleteHexTravelPlan(w, task.Intent, HexTravel.CompleteStep(w, task.Intent));
                         continue;
                     }
-                    if (task.Intent.Kind == ActionKind.ConstructBuilding) HexBuildingActions.Complete(w, task.Intent);
-                    else if (task.Intent.Kind is ActionKind.SectGather or ActionKind.SectBrew) SectFacilityActions.Complete(w, task.Intent);
+                    if (task.Intent.Kind == ActionKind.ConstructBuilding)
+                    {
+                        CompleteConstruction(w, task);
+                        continue;
+                    }
+                    if (task.Intent.Kind is ActionKind.SectGather or ActionKind.SectBrew) SectFacilityActions.Complete(w, task.Intent);
                     else if (task.Intent.Kind == ActionKind.Travel) TravelActions.Complete(w, task.Intent);
                     else if (AdvancementActions.Handles(task.Intent.Kind)) AdvancementActions.Complete(w, task.Intent);
                     else if (task.Intent.Kind != ActionKind.Transfer) ProductionActions.Complete(w, task.Intent);
