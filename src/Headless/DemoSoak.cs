@@ -26,6 +26,16 @@ public static class DemoSoak
         long time = engine.WorldTimeSeconds!.Value;
         long end = checked(dayLength * daysPerYear * years);
         Console.WriteLine($"D11_SOAK seed={seed} start={time} target={end} day_seconds={dayLength} days_per_year={daysPerYear}");
+        if (time > 0 && time % dayLength == 0)
+        {
+            long savedDay = time / dayLength;
+            string savedReport = Path.Combine(root, $"day-{savedDay:D6}.json");
+            if (!File.Exists(savedReport))
+            {
+                PublishDailyReport(root, seed, savedDay, time, world);
+                Console.WriteLine($"D11_REPORT_RESTORED seed={seed} day={savedDay} world_seconds={time}");
+            }
+        }
         while (time < end)
         {
             long target = checked((time/dayLength+1)*dayLength);
@@ -48,23 +58,29 @@ public static class DemoSoak
                 string milestone = Path.Combine(root,$"year-{day/daysPerYear}.sqlite");
                 PublishMilestone(store,sample,staged,milestone);
             }
-            var summary = new
-            {
-                Seed=seed, Day=day, WorldSeconds=time, Actors=sample.Characters.Count(a=>a.Health>0),
-                LivingResidents=sample.Characters.Count(a=>a.Health>0 && a.MonsterKind==MonsterKind.None && a.Id!=sample.ControlledCharacterId),
-                Settlements=sample.Settlements.Select(s=>new{s.Id,s.Population,s.WorkingPopulation}),
-                Ecology=sample.HexMap!.Ecology?.Populations,
-                Resources=DemoResourceAudit.ResourceReport(sample),
-                LastTrades=sample.Trades.GroupBy(t=>(t.MarketId,t.ResourceId)).Select(g=>g.Last()),
-                LastOrderBookFills=sample.Time!.MarketOrders?.Fills.GroupBy(f=>(f.VenueId,f.ResourceId)).Select(g=>g.Last()),
-                Decisions=sample.Time!.EventDecisions?.Evaluations
-            };
-            string report = Path.Combine(root,$"day-{day:D6}.json");
-            File.WriteAllText(staged+".json",JsonSerializer.Serialize(summary));
-            File.Move(staged+".json",report,overwrite:true);
-            File.Move(staged,checkpoint,overwrite:true);
+            File.Move(staged, checkpoint, overwrite:true);
+            PublishDailyReport(root, seed, day, time, sample);
             Console.WriteLine($"D11_DAY seed={seed} day={day} world_seconds={time}");
         }
+    }
+
+    private static void PublishDailyReport(string root, ulong seed, long day, long time, WorldState sample)
+    {
+        var summary = new
+        {
+            Seed=seed, Day=day, WorldSeconds=time, Actors=sample.Characters.Count(a=>a.Health>0),
+            LivingResidents=sample.Characters.Count(a=>a.Health>0 && a.MonsterKind==MonsterKind.None && a.Id!=sample.ControlledCharacterId),
+            Settlements=sample.Settlements.Select(s=>new{s.Id,s.Population,s.WorkingPopulation}),
+            Ecology=sample.HexMap!.Ecology?.Populations,
+            Resources=DemoResourceAudit.ResourceReport(sample),
+            LastTrades=sample.Trades.GroupBy(t=>(t.MarketId,t.ResourceId)).Select(g=>g.Last()),
+            LastOrderBookFills=sample.Time!.MarketOrders?.Fills.GroupBy(f=>(f.VenueId,f.ResourceId)).Select(g=>g.Last()),
+            Decisions=sample.Time!.EventDecisions?.Evaluations
+        };
+        string report = Path.Combine(root,$"day-{day:D6}.json");
+        string staged = Path.Combine(root, $"d11-report-{Guid.NewGuid():N}.json");
+        File.WriteAllText(staged, JsonSerializer.Serialize(summary));
+        File.Move(staged, report, overwrite:true);
     }
 
     internal static void PublishMilestone(SqliteWorldStore store, WorldState sample, string staged, string milestone)

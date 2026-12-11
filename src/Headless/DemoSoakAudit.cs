@@ -9,6 +9,25 @@ public static class DemoSoakAudit
     private sealed record ClosingPrice(string Venue, string Resource, int FirstTradeDay, int LastTradeDay,
         long FirstPrice, long LatestPrice, long MinimumClosingPrice, long MaximumClosingPrice, int TradingDays);
 
+    public static void EcologySnapshot(string path)
+    {
+        var world = WorldStores.ForPath(path).Load(path);
+        var map = world.HexMap ?? throw new InvalidDataException("Missing hex map");
+        var ecology = map.Ecology ?? throw new InvalidDataException("Missing ecology snapshot");
+        var denNodes = (map.NodeHistory ?? []).Where(node => node.Kind == HexWorldNodeKind.MonsterDen).ToArray();
+        var linkedActors = map.EcologyCombatants ?? [];
+        var settlements = world.Events.Where(entry => entry.Kind is "EcologyCombatSettled" or "MonsterDenClosed").ToArray();
+        var battles = world.Combats.Where(battle => linkedActors.ContainsKey(battle.DefenderId) ||
+            linkedActors.ContainsKey(battle.InitiatorId));
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            Seed = map.Regional?.Seed, WorldSeconds = world.Time?.DiscreteEvents?.WorldTime,
+            ecology.Populations, Dens = denNodes,
+            Combatants = world.Characters.Where(actor => linkedActors.ContainsKey(actor.Id))
+                .Select(actor => new { actor.Id, actor.Health, Population = linkedActors[actor.Id] }),
+            Battles = battles, Settlements = settlements
+        }));
+    }
     public static void MarketSnapshot(string path)
     {
         var world = WorldStores.ForPath(path).Load(path);
