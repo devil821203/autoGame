@@ -107,8 +107,8 @@ public sealed partial class SimulationEngine
                 {
                     if (MarketOrders.Complete(state, item.Detail!) is { } completion)
                     {
-                        if (completion.Succeeded) AdvancePlan(state, completion.Intent);
-                        else InvalidatePlan(state, completion.Intent, "市場指令未完成，需重新評估");
+                        if (completion.Succeeded) ActionPlans.Advance(state, completion.Intent);
+                        else ActionPlans.Invalidate(state, completion.Intent, "市場指令未完成，需重新評估");
                     }
                 }
                 else if(item.Kind==SimulationEventKind.MarketOrderExpiry)MarketOrders.Expire(state,item.Detail!);

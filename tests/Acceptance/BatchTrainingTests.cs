@@ -33,19 +33,48 @@ internal static class BatchTrainingTests
                 w.Events.Count(x => x.ActionId == "batch" && x.Kind == "MethodTrainingCompleted") == 6, "Wrong duration/payment/reward");
         }),
         ("Partial training batch pays upfront but rewards progressively and resumes from saves", () => {
-            var e = new SimulationEngine(TestScenarioCatalog.Create("methods")); e.Submit(Batch()); e.Step();
+            var plan = new NpcPlan("player", "Train before travelling", [ActionKind.TrainMortalAttribute, ActionKind.Travel], 25);
+            var e = new SimulationEngine(TestScenarioCatalog.Create("methods")); e.Submit(Batch() with { Plan = plan }); e.Step();
             var w = e.Snapshot(); Check(w.MortalTrainingWork.Single(t => t.Intent.ActorId == "player").RemainingIterations == 5 &&
                 w.Methods!.Learners["player"]["QingyunFist"] == 1 && w.Time!.Budgets.Single(b => b.ActorId == "player").Remaining == 24, "Early total reward or missing reservation");
-            var resumed = new SimulationEngine(WorldCodec.Clone(w)); for (int n = 0; n < 5; n++) { e.Step(); resumed.Step(); }
+            Check(w.Plans.Single().Steps.SequenceEqual(plan.Steps), "The first repetition advanced the plan early");
+            var resumed = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(w)));
+            for (int n = 0; n < 5; n++) { e.Step(); resumed.Step(); }
             Check(WorldCodec.Digest(e.Snapshot()) == WorldCodec.Digest(resumed.Snapshot()), "Batch save continuation diverged");
+            Check(e.Snapshot().Plans.Single().Steps.SequenceEqual([ActionKind.Travel]), "The completed batch did not advance its plan");
         }),
         ("Exhaustion stops remaining repetitions without refunding prepaid AP", () => {
             var w = TestScenarioCatalog.Create("methods"); int n = w.Characters.FindIndex(a => a.Id == "player");
             w.Characters[n] = w.Characters[n] with { Stamina = w.Characters[n].Stamina! with { Current = 2 } };
-            var e = new SimulationEngine(w); e.Submit(Batch()); e.Step(); e.Step(); w = e.Snapshot();
+            var plan = new NpcPlan("player", "Train before travelling", [ActionKind.TrainMortalAttribute, ActionKind.Travel], 25);
+            var e = new SimulationEngine(w); e.Submit(Batch() with { Plan = plan }); e.Step(); e.Step(); w = e.Snapshot();
             Check(w.MortalTrainingWork.All(t => t.Intent.ActorId != "player") && w.Characters[n].Stamina!.Current == 0 &&
                 w.Methods!.Learners["player"]["QingyunFist"] == 1 && w.Time!.Budgets.Single(b => b.ActorId == "player").Remaining == 24 &&
                 w.Events.Any(x => x.ActionId == "batch" && x.Kind == "MortalTrainingInterrupted"), "Exhaustion did not stop batch or AP refunded");
+            Check(w.Plans.Count == 0, "Exhausted batch left its plan active");
+        }),
+        ("Scheduled training interruption preserves a replacement plan after reload", () =>
+        {
+            var world = TestScenarioCatalog.Create("methods");
+            DiscreteTime.EnableFresh(world);
+            ActionLifecycle.EnableFresh(world);
+            var accepted = new NpcPlan("player", "Train before travelling", [ActionKind.TrainMortalAttribute, ActionKind.Travel], 25);
+            var engine = new SimulationEngine(world);
+            engine.Submit(Batch(count: 2) with { Plan = accepted });
+            engine.AdvanceTo(0);
+            var pending = engine.Snapshot();
+            long due = pending.MortalTrainingWork.Single().DueAtSeconds!.Value;
+            int player = pending.Characters.FindIndex(actor => actor.Id == "player");
+            pending.Characters[player] = pending.Characters[player] with { SeverelyInjured = true };
+            var replacement = accepted with { Goal = "Train before gathering", Steps = [ActionKind.TrainMortalAttribute, ActionKind.Gather] };
+            pending.Plans.RemoveAll(plan => plan.ActorId == "player");
+            pending.Plans.Add(replacement);
+            var replay = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(pending)));
+            replay.AdvanceTo(due);
+            var stopped = replay.Snapshot();
+            Check(stopped.MortalTrainingWork.Count == 0 && stopped.Time!.ActionRuntime!.Actions["batch"].Phase == ActionPhase.Interrupted,
+                "The scheduled training should be interrupted at the first repetition");
+            Check(stopped.Plans.Single().Steps.SequenceEqual(replacement.Steps), "The interrupted work changed a replacement plan");
         }),
         ("Attack interrupts a partially completed batch and preserves only completed gains", () => {
             var w = TestScenarioCatalog.Create("methods"); var player = w.Characters.Single(a => a.Id == "player");

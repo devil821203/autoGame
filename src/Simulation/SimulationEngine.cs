@@ -147,7 +147,7 @@ public sealed partial class SimulationEngine
 
         EventDecisions.Request(world, intent.ActorId, DecisionTrigger.Interrupted);
         StaminaActions.Complete(world, intent);
-        InvalidatePlan(world, intent, "旅行中斷，需重新評估目的地");
+        ActionPlans.Invalidate(world, intent, "旅行中斷，需重新評估目的地");
     }
 
     private static void CompleteLifeWork(WorldState world, string? actionId = null)
@@ -161,7 +161,7 @@ public sealed partial class SimulationEngine
             }
             EventDecisions.Request(world, intent.ActorId, DecisionTrigger.Interrupted);
             StaminaActions.Complete(world, intent);
-            InvalidatePlan(world, intent, "生活工作未完成，需重新評估");
+            ActionPlans.Invalidate(world, intent, "生活工作未完成，需重新評估");
         }
     }
 
@@ -169,41 +169,14 @@ public sealed partial class SimulationEngine
     {
         ActionExecutor.Emit(world, intent.Id, "TimedCompletionRejected", reason);
         EventDecisions.Request(world, intent.ActorId, DecisionTrigger.Interrupted);
-        InvalidatePlan(world, intent, reason);
-    }
-
-    private static void InvalidatePlan(WorldState world, ActionIntent intent, string reason)
-    {
-        if (CurrentPlanFor(world, intent) is not { } plan) return;
-
-        world.Plans.Remove(plan);
-        ActionExecutor.Emit(world, intent.ActorId, "PlanInvalidated", reason);
+        ActionPlans.Invalidate(world, intent, reason);
     }
 
     private static void CompletePlan(WorldState w, ActionIntent intent)
     {
         EventDecisions.Request(w,intent.ActorId,DecisionTrigger.ActionCompleted);
         StaminaActions.Complete(w, intent);
-        AdvancePlan(w, intent);
-    }
-
-    private static void AdvancePlan(WorldState w, ActionIntent intent)
-    {
-        if (CurrentPlanFor(w, intent) is not { } plan) return;
-
-        w.Plans.Remove(plan);
-        if (plan.Steps.Count > 1) w.Plans.Add(plan with { Steps = plan.Steps.Skip(1).ToList() });
-    }
-
-    private static NpcPlan? CurrentPlanFor(WorldState world, ActionIntent intent)
-    {
-        if (intent.Plan is not { } accepted) return null;
-
-        // Saved intents and active plans can have separate copies of their step list.
-        return world.Plans.SingleOrDefault(plan => plan.ActorId == intent.ActorId &&
-            plan.Goal == accepted.Goal && plan.MissionId == accepted.MissionId &&
-            plan.ExpiresTick == accepted.ExpiresTick && plan.ObservedHerbPrice == accepted.ObservedHerbPrice &&
-            plan.ObservedPillPrice == accepted.ObservedPillPrice && plan.Steps.SequenceEqual(accepted.Steps));
+        ActionPlans.Advance(w, intent);
     }
 }
 

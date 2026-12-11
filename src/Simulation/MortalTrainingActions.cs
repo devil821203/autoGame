@@ -35,7 +35,7 @@ internal static class MortalTrainingActions
         foreach (var work in w.MortalTrainingWork.Where(t => t.Intent.ActorId == actorId).ToArray())
         {
             w.MortalTrainingWork.Remove(work);
-            ActionLifecycle.Finish(w,work.Intent.Id,ActionPhase.Interrupted,"受襲中斷；已付AP不退");
+            Finish(w, work.Intent, ActionPhase.Interrupted, "受襲中斷；已付AP不退");
             ReleaseBusyTime(w, actorId);
             ActionExecutor.Emit(w, work.Intent.Id, "MortalTrainingInterrupted", $"{actorId}:受襲中斷，無經驗／未扣體力，AP不退");
         }
@@ -59,7 +59,7 @@ internal static class MortalTrainingActions
             if (methodRules is not null && MethodTraining.Validate(w,i) is not null ||
                 a.Health <= 0 || a.SeverelyInjured || BoardBattleActions.Participant(w, a.Id) || CombatActions.Active(w, a.Id) is not null ||
                 a.Stamina!.Current < staminaCost)
-            { ReleaseBusyTime(w, a.Id); ActionLifecycle.Finish(w,i.Id,ActionPhase.Interrupted,"結算資格失效"); ActionExecutor.Emit(w, i.Id, "MortalTrainingInterrupted", a.Id); continue; }
+            { ReleaseBusyTime(w, a.Id); Finish(w, i, ActionPhase.Interrupted, "結算資格失效"); ActionExecutor.Emit(w, i.Id, "MortalTrainingInterrupted", a.Id); continue; }
             var s = a.MortalCultivation!; var r = w.MortalTrainingRules!; var options = w.MortalActionRules!;
             decimal multiplier = options.ApplyGrowthModifiers ? (decimal)CharacterGrowthCalculator.Modifiers(w, a).CombinedMultiplier : 1;
             decimal gain = checked((methodRules?.BaseCultivationExperience ?? r.ExperiencePerAction) * multiplier);
@@ -115,15 +115,22 @@ internal static class MortalTrainingActions
             if (work.RemainingIterations > 1) {
                 if (stamina < staminaCost || stamina == 0) {
                     ReleaseBusyTime(w, a.Id);
-                    ActionLifecycle.Finish(w,i.Id,ActionPhase.Interrupted,"體力不足，已付AP不退");
+                    Finish(w, i, ActionPhase.Interrupted, "體力不足，已付AP不退");
                     ActionExecutor.Emit(w, i.Id, "MortalTrainingInterrupted", $"{a.Id}:體力不足，中止剩餘{work.RemainingIterations - 1}次，已付AP不退");
                 } else {
                     int duration = methodRules?.DurationTicks ?? options.DurationTicks;
                     w.MortalTrainingWork.Add(CreateWork(w, work.Intent, duration, work.RemainingIterations - 1));
                 }
             }
-            else ActionLifecycle.Finish(w,i.Id,ActionPhase.Completed,"全部修練段落完成");
+            else Finish(w, i, ActionPhase.Completed, "全部修練段落完成");
         }
+    }
+
+    private static void Finish(WorldState world, ActionIntent intent, ActionPhase phase, string reason)
+    {
+        ActionLifecycle.Finish(world, intent.Id, phase, reason);
+        if (phase == ActionPhase.Completed) ActionPlans.Advance(world, intent);
+        else ActionPlans.Invalidate(world, intent, reason);
     }
 
     private static MortalTrainingWork CreateWork(WorldState w, ActionIntent intent, int duration, int remaining)
