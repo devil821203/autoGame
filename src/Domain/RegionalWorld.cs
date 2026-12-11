@@ -50,7 +50,11 @@ public static class RegionGeometry
     {
         if (map.Regional is not { Frontier.Rules.RoadTicks: not null } topology || !HexNavigation.Passable(tile))
             return false;
-        var region = At(map,tile.Coord);
+        return HasRoad(topology, tile, At(map, tile.Coord));
+    }
+
+    internal static bool HasRoad(RegionalWorldState topology, HexTile tile, WorldRegion? region)
+    {
         if (region is null) return false;
         // Town arterials extend straight into published terrain. Gate approaches follow the corridors carved at generation.
         if (tile.Coord.Q == region.Town.Q || tile.Coord.R == region.Town.R) return true;

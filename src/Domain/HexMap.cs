@@ -97,11 +97,16 @@ public sealed record HexBuilding(string Id, string DefinitionId, string Organiza
 public static class HexNavigation
 {
     public static bool Passable(HexTile tile) => !tile.Mountain && tile.Terrain != HexTerrain.Lake;
-    public static int Cost(HexMapState map, HexTile tile)
+    public static int Cost(HexMapState map, HexTile tile) =>
+        Cost(map, tile, map.Regional?.Frontier?.Rules.RoadTicks is not null && Passable(tile)
+            ? RegionGeometry.At(map, tile.Coord) : null);
+
+    private static int Cost(HexMapState map, HexTile tile, WorldRegion? region)
     {
         int terrain = tile.Forest ? map.Movement.ForestTicks :
             tile.Terrain == HexTerrain.Desert ? map.Movement.DesertTicks : map.Movement.PlainsTicks;
-        return map.Regional?.Frontier?.Rules.RoadTicks is int road && RegionGeometry.HasRoad(map,tile)
+        return map.Regional is { Frontier.Rules.RoadTicks: int road } topology &&
+            RegionGeometry.HasRoad(topology, tile, region)
             ? Math.Min(terrain,road) : terrain;
     }
     public static HexCoord? Resolve(HexMapState map, string id)
@@ -113,7 +118,9 @@ public static class HexNavigation
             && map.Tiles.Any(t => t.Coord == new HexCoord(q, r)) ? new(q, r) : null;
     }
     public static int StepCost(HexMapState map,HexCoord from,HexTile to) =>
-        Cost(map,to) + (RegionGeometry.HasRiverEdge(map,from,to.Coord) ? map.Regional!.Frontier!.Rules.Rivers!.CrossingTicks : 0);
+        Cost(map,to) + RiverCrossingCost(map, from, to.Coord);
+    private static int RiverCrossingCost(HexMapState map, HexCoord from, HexCoord to) =>
+        RegionGeometry.HasRiverEdge(map, from, to) ? map.Regional!.Frontier!.Rules.Rivers!.CrossingTicks : 0;
     public static HexCoord Position(HexMapState map, CharacterState actor) => actor.HexPosition ?? Resolve(map, actor.DemoLocationId)
         ?? throw new InvalidDataException("Missing hex position");
     // Stable Dijkstra search: deterministic ties; all costs are positive integer Ticks.
@@ -143,18 +150,23 @@ public static class HexNavigation
         if (!tiles.ContainsKey(from) || !tiles.TryGetValue(to, out var goal) || !Passable(goal)) return long.MaxValue;
         var frontier = new PriorityQueue<HexCoord, (long Cost, int Q, int R)>();
         var costs = new Dictionary<HexCoord, long> { [from] = 0 };
+        var topology = map.Regional;
         frontier.Enqueue(from, (0, from.Q, from.R));
         while (frontier.TryDequeue(out var at, out var priority))
         {
             if (priority.Cost != costs[at]) continue;
             if (at == to) return priority.Cost;
+            var origin = topology is null ? null : RegionGeometry.At(map, at);
             for (int direction = 0; direction < HexCoord.NeighborCount; direction++)
             {
                 if (!at.TryNeighbor(direction, out var next) || avoid?.Contains(next) == true ||
                     !tiles.TryGetValue(next, out var tile) || !Passable(tile)) continue;
                 bool visited = costs.TryGetValue(next, out long old);
-                if (visited && old <= priority.Cost || !RegionGeometry.Allows(map, at, next)) continue;
-                long cost = checked(priority.Cost + StepCost(map, at, tile));
+                if (visited && old <= priority.Cost) continue;
+                var region = topology is null ? null : RegionGeometry.At(map, next);
+                if (topology is not null && !RegionGeometry.Allows(topology, at, next, origin, region)) continue;
+                int stepCost = Cost(map, tile, region) + RiverCrossingCost(map, at, next);
+                long cost = checked(priority.Cost + stepCost);
                 if (visited && old <= cost) continue;
                 costs[next] = cost;
                 if (previous is not null) previous[next] = at;
