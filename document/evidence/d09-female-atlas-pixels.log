@@ -1,0 +1,6 @@
+﻿Atlas 896x512, 28 transparent 128x128 cells. Target foot y=118 within 2 pixels for all sprites.
+SHA256 9A2F877148C24CF767E685EAE1C48F260968044E89F77E76CC4246D92BF16CE7
+row 0 opaque foot y: 118, 119, 118, 118, 118, 118, 118
+row 1 opaque foot y: 118, 118, 118, 119, 118, 118, 118
+row 2 opaque foot y: 118, 118, 118, 118, 118, 118, 118
+row 3 opaque foot y: 117, 117, 118, 117, 117, 118, 118

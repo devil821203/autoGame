@@ -175,16 +175,20 @@ func measure_patrol_crowd() -> void:
 		await RenderingServer.frame_post_draw
 	var directions := {}
 	var rendered := 0
-	for actor in patrols:
-		if actor.sprite == null:
-			continue
-		if not actor.sprite.is_visible_in_tree() or actor.sprite.sprite_frames != animated_figure.sprite_frames or not String(actor.sprite.animation).begins_with("walk_"):
+	for index in range(patrols.size()):
+		var sprite: AnimatedSprite2D = patrols[index].sprite
+		if sprite == null or not sprite.is_visible_in_tree() or not String(sprite.animation).begins_with("walk_"):
 			push_error("PATROL_CROWD: visible animation or shared frames failed")
 			get_tree().quit(1)
 			return
+		var shares_player_frames := sprite.sprite_frames == animated_figure.sprite_frames
+		if shares_player_frames != (index > 0):
+			push_error("PATROL_CROWD: appearances do not use their independent shared atlases")
+			get_tree().quit(1)
+			return
 		rendered += 1
-		directions[actor.sprite.animation] = true
-	if rendered != 16 or directions.size() < 2:
+		directions[sprite.animation] = true
+	if rendered != 17 or directions.size() < 2:
 		push_error("PATROL_CROWD: independent movement failed")
 		get_tree().quit(1)
 		return
@@ -522,21 +526,23 @@ func verify_demo() -> void:
 		push_error("ART_DEMO: four-way animation verification failed")
 		get_tree().quit(1)
 		return
-	if patrols.size() != 2 or patrols[0].sprite != null or patrols[1].sprite == null or patrols[1].sprite.sprite_frames != animated_figure.sprite_frames:
-		push_error("ART_DEMO: patrol appearance fallback or shared frames failed")
+	if patrols.size() != 2 or patrols[0].sprite == null or patrols[1].sprite == null or patrols[1].sprite.sprite_frames != animated_figure.sprite_frames:
+		push_error("ART_DEMO: animated patrol or shared frames missing")
 		get_tree().quit(1)
 		return
 	if OS.get_cmdline_user_args().has("--measure-patrol"):
 		var start_usec := Time.get_ticks_usec()
-		var moved := false
+		var moved := {}
 		for sample in range(120):
 			await RenderingServer.frame_post_draw
-			moved = moved or String(patrols[1].sprite.animation).begins_with("walk_")
-		if not moved:
+			for index in range(patrols.size()):
+				if String(patrols[index].sprite.animation).begins_with("walk_"):
+					moved[index] = true
+		if moved.size() != 2:
 			push_error("ART_DEMO: visible patrol never walked")
 			get_tree().quit(1)
 			return
-		print("PATROL_RENDER frames=120 visible_npcs=2 animated_npcs=1 viewport=", get_viewport_rect().size,
+		print("PATROL_RENDER frames=120 visible_npcs=2 animated_npcs=2 viewport=", get_viewport_rect().size,
 			" fps=", 120000000.0 / (Time.get_ticks_usec() - start_usec),
 			" engine_static_bytes=", Performance.get_monitor(Performance.MEMORY_STATIC))
 	appearance_button.pressed.emit()
@@ -551,6 +557,13 @@ func verify_demo() -> void:
 		push_error("ART_DEMO: appearance switch failed")
 		get_tree().quit(1)
 		return
+	if OS.get_cmdline_user_args().has("--measure-patrol"):
+		await RenderingServer.frame_post_draw
+		var actor_image := get_viewport().get_texture().get_image().get_region(Rect2i(figure.get_global_rect().grow(8)))
+		if actor_image.save_png("user://female-atlas-actor.png") != OK:
+			push_error("ART_DEMO: could not capture the selected atlas in the courtyard")
+			get_tree().quit(1)
+			return
 	if patrols.size() != 2 or patrols.any(func(actor: Dictionary) -> bool: return actor["art"].texture == null):
 		push_error("ART_DEMO: missing test actors or their appearance")
 		get_tree().quit(1)
@@ -717,7 +730,19 @@ func verify_animation() -> bool:
 	switch_map("hall")
 	var reset := animated_figure.animation == "idle_down"
 	switch_map("gate")
+	var female_animation: Dictionary = appearances[1]["animation"]
+	appearances[1].erase("animation")
 	apply_appearance(1)
 	var fallback := not animated_figure.visible and figure.texture != null and figure.self_modulate.a == 1.0
+	appearances[1]["animation"] = female_animation
+	apply_appearance(1)
+	var female_ready: bool = animated_figure.visible and patrols[0].sprite != null and animated_figure.sprite_frames == patrols[0].sprite.sprite_frames
+	for direction: String in directions:
+		if not female_ready:
+			break
+		animated_figure.update_motion(directions[direction] * 30, false)
+		female_ready = animated_figure.animation == "walk_" + direction and animated_figure.sprite_frames.get_frame_count("walk_" + direction) == 6
 	apply_appearance(0)
-	return reset and fallback
+	if female_ready and fallback:
+		print("ART_DEMO_FEMALE_ATLAS_PASS directions=4 walk_frames=6 shared=true fallback=true")
+	return reset and fallback and female_ready
