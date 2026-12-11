@@ -1,0 +1,14 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+D11_UPDATE frame=0 world_seconds=600 frame_ms=178.47 advance_ms=170.27 clone_ms=4.33 validation_ms=21.60 decision_event_ms=104.62 decisions=24 pending=7 allocated_bytes=16323024
+D11_UPDATE frame=30 world_seconds=1200 frame_ms=43.74 advance_ms=36.01 clone_ms=2.69 validation_ms=12.98 decision_event_ms=15.62 decisions=12 pending=8 allocated_bytes=8761184
+D11_UPDATE frame=60 world_seconds=1800 frame_ms=70.12 advance_ms=32.71 clone_ms=2.97 validation_ms=10.31 decision_event_ms=13.78 decisions=12 pending=12 allocated_bytes=8017472
+D11_UPDATE frame=90 world_seconds=2400 frame_ms=27.71 advance_ms=20.71 clone_ms=2.78 validation_ms=9.32 decision_event_ms=4.29 decisions=12 pending=16 allocated_bytes=6558536
+D11_UPDATE frame=120 world_seconds=3000 frame_ms=31.79 advance_ms=24.86 clone_ms=3.04 validation_ms=13.82 decision_event_ms=6.24 decisions=12 pending=20 allocated_bytes=6571256
+D11_UPDATE frame=150 world_seconds=3600 frame_ms=22.79 advance_ms=15.63 clone_ms=2.53 validation_ms=7.83 decision_event_ms=4.37 decisions=12 pending=28 allocated_bytes=6268416
+D11_UPDATE frame=180 world_seconds=4200 frame_ms=22.12 advance_ms=15.12 clone_ms=2.71 validation_ms=7.68 decision_event_ms=3.77 decisions=12 pending=36 allocated_bytes=5543288
+D11_UPDATE frame=210 world_seconds=4800 frame_ms=21.60 advance_ms=14.73 clone_ms=2.46 validation_ms=7.70 decision_event_ms=3.53 decisions=12 pending=42 allocated_bytes=6278624
+D11_MAP cells=4096 frontier_chunks=0 simulation_multiplier=1
+D11_FRAME_COST renders=20 render_sum_ms=142.12 render_snapshot_sum_ms=102.56 simulation_clone_sum_ms=23.53 validation_sum_ms=91.23
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=56.21 p99_frame_ms=44.00 max_frame_ms=178.47 simulation_mean_ms=41.48 simulation_max_ms=171.05 world_seconds=4800 peak_working_bytes=470065152

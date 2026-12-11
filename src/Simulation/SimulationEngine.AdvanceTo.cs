@@ -135,10 +135,11 @@ public sealed partial class SimulationEngine
             ? Math.Max(now,checked((state.Clock.Tick + 1) * DiscreteTime.SecondsPerStep(state))) : now;
         if (pending is not null && pending.DueAt <= earliest) return;
         var actors = state.Characters.ToDictionary(actor => actor.Id, StringComparer.Ordinal);
+        var readiness = new EventDecisions.Readiness(state, autonomous);
         long? due = null;
         foreach (string actorId in decisions.Ready.Keys)
         {
-            if (EventDecisions.NextDrainAt(state, actors[actorId], autonomous) is not { } candidate) continue;
+            if (readiness.NextDrainAt(actors[actorId]) is not { } candidate) continue;
             if (due is null || candidate < due.Value) due = candidate;
             if (due == earliest) break;
         }

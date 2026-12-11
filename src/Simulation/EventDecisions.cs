@@ -93,22 +93,55 @@ public static class EventDecisions
     }
     // A running action already owns its completion wake; keep the request without polling.
     // AP-only occupancy instead has a known first available decision window.
-    internal static long? NextDrainAt(WorldState w,CharacterState actor,bool autonomous)
+    // Read-only view for a single scheduling or selection pass.
+    internal sealed class Readiness(WorldState world, bool autonomous)
     {
-        var mode=w.Time!.EventDecisions!;
-        if(PlayerControl.IsControlled(w,actor.Id)?!w.PlayerAutoSchedule:!autonomous)return null;
-        bool busy=WorldPeriodEvents.Enabled(w) && (w.Time.BattleTime.Any(b=>b.RemainingTicks>0) || w.Time.DiscreteEvents!.BattleReleaseDeadlines.ContainsKey(actor.Id)) || EquipmentRepairActions.Busy(w,actor.Id)||w.Time.MarketOrders?.Commands.Any(c=>c.Intent.ActorId==actor.Id)==true||w.MortalTrainingWork.Any(t=>t.Intent.ActorId==actor.Id)||w.Scheduled.Any(t=>t.Intent.ActorId==actor.Id)||
-            w.LifeSystem?.Work.Any(t=>t.Intent.ActorId==actor.Id||t.Service?.ClientId==actor.Id)==true||
-            w.Time.Deferred.Any(t=>t.Intent.ActorId==actor.Id)||w.Pending.Any(t=>t.Intent.ActorId==actor.Id)||
-            actor.Stamina?.Resting==true||w.Time.ApRestingActors.Contains(actor.Id)||BoardBattleActions.Participant(w,actor.Id);
-        if(busy)return null;
-        long now=w.Time.DiscreteEvents!.WorldTime,step=DiscreteTime.SecondsPerStep(w);
-        long due=Math.Max(now,checked(TimeActions.Budget(w,actor.Id).BusyThroughTick*step));
-        if(mode.Traces.TryGetValue(actor.Id,out var previous)&&previous.AtSeconds==now ||
-            mode.BudgetTick==w.Clock.Tick&&mode.BudgetUsed>=w.Rules.DecisionBudget)
-            due=Math.Max(due,checked((w.Clock.Tick+1)*step));
-        return due;
+        private readonly WorldTimeState time = world.Time!;
+        private readonly HashSet<string> busy = BusyActors(world);
+        private readonly Dictionary<string, long> busyThrough = world.Time!.Budgets
+            .ToDictionary(budget => budget.ActorId, budget => budget.BusyThroughTick, StringComparer.Ordinal);
+        private readonly bool battleDelay = WorldPeriodEvents.Enabled(world) && world.Time!.BattleTime.Any(battle => battle.RemainingTicks > 0);
+
+        private static HashSet<string> BusyActors(WorldState world)
+        {
+            var state = world.Time!;
+            var actors = new HashSet<string>(state.ApRestingActors, StringComparer.Ordinal);
+            actors.UnionWith(world.MortalTrainingWork.Select(work => work.Intent.ActorId));
+            actors.UnionWith(world.Scheduled.Select(work => work.Intent.ActorId));
+            actors.UnionWith(state.Deferred.Select(work => work.Intent.ActorId));
+            actors.UnionWith(world.Pending.Select(work => work.Intent.ActorId));
+            if (state.MarketOrders is { } orders) actors.UnionWith(orders.Commands.Select(command => command.Intent.ActorId));
+            if (state.EquipmentRepair is { } repair)
+                foreach (var work in repair.Work)
+                {
+                    actors.Add(work.Intent.ActorId);
+                    actors.Add(work.Intent.TargetId);
+                }
+            if (world.LifeSystem is { } life)
+                foreach (var work in life.Work)
+                {
+                    actors.Add(work.Intent.ActorId);
+                    if (work.Service is { } service) actors.Add(service.ClientId);
+                }
+            if (world.BoardBattle is { Phase: BoardBattlePhase.Active } battle) actors.UnionWith(battle.Fighters.Select(fighter => fighter.ActorId));
+            if (WorldPeriodEvents.Enabled(world)) actors.UnionWith(state.DiscreteEvents!.BattleReleaseDeadlines.Keys);
+            return actors;
+        }
+
+        internal long? NextDrainAt(CharacterState actor)
+        {
+            if (PlayerControl.IsControlled(world, actor.Id) ? !world.PlayerAutoSchedule : !autonomous) return null;
+            if (battleDelay || busy.Contains(actor.Id) || actor.Stamina?.Resting == true) return null;
+            var mode = time.EventDecisions!;
+            long now = time.DiscreteEvents!.WorldTime, step = DiscreteTime.SecondsPerStep(world);
+            long due = Math.Max(now, checked(busyThrough.GetValueOrDefault(actor.Id, -1) * step));
+            if (mode.Traces.TryGetValue(actor.Id, out var previous) && previous.AtSeconds == now ||
+                mode.BudgetTick == world.Clock.Tick && mode.BudgetUsed >= world.Rules.DecisionBudget)
+                due = Math.Max(due, checked((world.Clock.Tick + 1) * step));
+            return due;
+        }
     }
+
     internal static void Drain(WorldState w,IActionPlanner planner,EventScheduler queue,bool autonomous)
     {
         if(w.Time?.EventDecisions is not {} mode||mode.Ready.Count==0||!autonomous&&!w.PlayerAutoSchedule)return;
@@ -118,10 +151,11 @@ public static class EventDecisions
         if(mode.BudgetTick!=w.Clock.Tick){mode.BudgetTick=w.Clock.Tick;mode.BudgetUsed=0;}
         int remaining=w.Rules.DecisionBudget-mode.BudgetUsed;if(remaining<=0)return;
         var index=w.Characters.ToDictionary(a=>a.Id,StringComparer.Ordinal);
+        var readiness = new Readiness(w, autonomous);
         var selected=new List<DecisionRequest>();
         foreach(var request in mode.Ready.Values.OrderBy(r=>r.Sequence).ToArray())
         {
-            if(NextDrainAt(w,index[request.ActorId],autonomous) is not {} due||due>now)continue;
+            if(readiness.NextDrainAt(index[request.ActorId]) is not {} due||due>now)continue;
             selected.Add(request);if(selected.Count==remaining)break;
         }
         if(selected.Count==0)return;
