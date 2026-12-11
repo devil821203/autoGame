@@ -92,13 +92,23 @@ public partial class DemoSoundscape : Node
         if(ReferenceEquals(session,engine) && listener==actor.Id && latest>=lastEvent && playable)
         {
             bool fighting=world.BoardBattle is {} board && board.Fighters.Any(f=>f.ActorId==actor.Id) &&
-                world.Events.AsEnumerable().Reverse().TakeWhile(e=>e.Sequence>lastEvent).Any(e=>e.ActionId==board.Id && e.Kind=="BoardAttacked");
+                HasRecentBattleAttack(world.Events, board.Id);
             bool working=world.LifeSystem?.Receipts.Skip(productionCount).Any(r=>r.ActorId==actor.Id)==true ||
                 world.Ledger.Skip(ledgerCount).Any(e=>e.To==actor.Id && e.Reason is "Gathered" or "SectHerbsGathered");
             if(fighting) Play(battle);
             else if(working) Play(work);
-            else if(latest>lastEvent && world.Notifications.AsEnumerable().Reverse().Any(n=>n.EventSequence>lastEvent && n.RecipientId==actor.Id)) Play(notice);
+            else if(latest>lastEvent && world.Notifications.FindLastIndex(n=>n.EventSequence>lastEvent && n.RecipientId==actor.Id)>=0) Play(notice);
         }
         session=engine; listener=actor.Id; lastEvent=latest; productionCount=produced; ledgerCount=world.Ledger.Count;
+    }
+
+    private bool HasRecentBattleAttack(List<WorldEvent> events, string battleId)
+    {
+        for (int index = events.Count - 1; index >= 0 && events[index].Sequence > lastEvent; index--)
+        {
+            var entry = events[index];
+            if (entry.ActionId == battleId && entry.Kind == "BoardAttacked") return true;
+        }
+        return false;
     }
 }

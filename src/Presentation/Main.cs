@@ -722,6 +722,10 @@ public partial class Main : Control
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(entry => entry.Id == "wanderer");
             StartPlayableDemo("抵達紀錄", 73419, role);
+            var tabs = (TabContainer)journal.GetParent();
+            tabs.CurrentTab = tabs.GetTabIdxFromControl(hexMap);
+            journal.Filter("HexArrived", "");
+            string beforeTravel = journal.DisplayText;
             var world = engine.Snapshot();
             var map = world.HexMap!;
             HexCoord origin = HexNavigation.Position(map, world.Characters.Single(actor => actor.Id == world.ControlledCharacterId));
@@ -731,9 +735,9 @@ public partial class Main : Control
             world = engine.Snapshot();
             if (!world.Events.Any(e => e.Kind == "HexArrived" && e.Detail == $"{world.ControlledCharacterId}:{destination}"))
                 throw new InvalidOperationException("Journey did not produce a personal arrival event");
-            var tabs = (TabContainer)journal.GetParent();
+            if (journal.DisplayText != beforeTravel)
+                throw new InvalidOperationException("Hidden journal rebuilt its listing during travel");
             tabs.CurrentTab = tabs.GetTabIdxFromControl(journal);
-            journal.Filter("HexArrived", "");
             string displayed = journal.DisplayText;
             if (!displayed.Contains($"抵達地塊 ({destination.Q},{destination.R})") || displayed.Contains("HexArrived"))
                 throw new InvalidOperationException("Personal arrival was missing from the player journal");
@@ -741,6 +745,22 @@ public partial class Main : Control
             world.Events.Add(new(world.NextSequence, world.Clock.Tick, "foreign-arrival", "HexArrived", $"{other.Id}:{origin}"));
             journal.Refresh(world);
             if (journal.DisplayText != displayed) throw new InvalidOperationException("Another actor's arrival was disclosed");
+            for (int index = 0; index < 105; index++)
+            {
+                long sequence = world.NextSequence + index + 1;
+                world.Events.Add(new(sequence, world.Clock.Tick, "history-check", "HistoryTest", $"marker-{index:D3}"));
+                world.Notifications.Add(new(sequence, index < 104 ? world.ControlledCharacterId : other.Id));
+            }
+            journal.Filter("historytest", "CHECK MARKER");
+            journal.Refresh(world);
+            string history = journal.DisplayText;
+            int oldest = history.IndexOf("marker-004", StringComparison.Ordinal);
+            if (!history.StartsWith("符合 104 筆", StringComparison.Ordinal) || history.Split('\n').Length != 101 ||
+                history.Contains("marker-003", StringComparison.Ordinal) || history.Contains("marker-104", StringComparison.Ordinal) ||
+                oldest < 0 || history.IndexOf("marker-103", StringComparison.Ordinal) <= oldest)
+                throw new InvalidOperationException("Journal history lost its visible range, order, or permissions");
+            GD.Print("JOURNEY_JOURNAL_HISTORY_PASS count=104 displayed=100 foreign_hidden=true");
+            journal.Filter("HexArrived", "");
             hexMap.Select(origin);
             var locate = journal.FindChildren("*", "Button", true, false).OfType<Button>()
                 .Single(button => button.Text == "在地圖查看最近地點");
@@ -1306,7 +1326,7 @@ public partial class Main : Control
         demoSound?.Observe(snapshot,engine);
         ObserveCharacter(snapshot);
         demoMap.QueueRedraw();
-        journal.Refresh(snapshot);
+        if (journal.IsVisibleInTree()) journal.Refresh(snapshot);
         if(engine.RequiresControlSelection)paused=true;
         RefreshPlayerControlControls(snapshot);
         RefreshRepair(snapshot);

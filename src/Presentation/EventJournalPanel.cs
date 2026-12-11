@@ -6,6 +6,7 @@ namespace Cultivation.Presentation;
 
 public partial class EventJournalPanel : VBoxContainer
 {
+    private const int DisplayLimit = 100;
     public Func<WorldState> ReadWorld { get; set; } = null!;
     private LineEdit kind = null!, search = null!;
     private RichTextLabel entries = null!;
@@ -29,6 +30,7 @@ public partial class EventJournalPanel : VBoxContainer
         locate.Pressed += LocateLatest;
         AddChild(locate);
         entries = new() { CustomMinimumSize = new(0, 330), SizeFlagsVertical = SizeFlags.ExpandFill }; AddChild(entries);
+        VisibilityChanged += () => { if (IsVisibleInTree()) Refresh(); };
     }
     private void LocateLatest()
     {
@@ -43,24 +45,39 @@ public partial class EventJournalPanel : VBoxContainer
     public void Refresh(WorldState world)
     {
         if (entries is null) return;
-        var received = world.Notifications.Where(n => n.RecipientId == world.ControlledCharacterId).Select(n => n.EventSequence).ToHashSet();
+        bool onlyPersonal = PlayerKnowledgeOnly || mine.ButtonPressed;
+        var received = onlyPersonal
+            ? world.Notifications.Where(n => n.RecipientId == world.ControlledCharacterId).Select(n => n.EventSequence).ToHashSet()
+            : null;
         string actorPrefix = world.ControlledCharacterId + ":";
         string arrivalPrefix = actorPrefix + "hex:";
         bool OwnArrival(WorldEvent e) => e.Kind == "HexArrived" && e.Detail.StartsWith(arrivalPrefix, StringComparison.Ordinal) &&
             e.Detail.LastIndexOf(":hex:", StringComparison.Ordinal) == world.ControlledCharacterId.Length;
-        var matches = world.Events.Where(e => (!(PlayerKnowledgeOnly || mine.ButtonPressed) || received.Contains(e.Sequence) || PlayerKnowledgeOnly && OwnArrival(e)) &&
-            (kind.Text.Length == 0 || e.Kind.Equals(kind.Text, StringComparison.OrdinalIgnoreCase)) &&
-            (search.Text.Length == 0 || (e.ActionId + " " + e.Detail).Contains(search.Text, StringComparison.OrdinalIgnoreCase))).ToArray();
-        var shown = matches.TakeLast(100).ToArray();
-        entries.Text = $"符合 {matches.Length} 筆，顯示最近100筆\n" + string.Join("\n", shown.Select(e => PlayerKnowledgeOnly && OwnArrival(e)
+
+        string eventKind = kind.Text, query = search.Text;
+        int matchCount = 0;
+        var shown = new List<WorldEvent>(Math.Min(world.Events.Count, DisplayLimit));
+        for (int index = world.Events.Count - 1; index >= 0; index--)
+        {
+            var entry = world.Events[index];
+            if (received is not null && !received.Contains(entry.Sequence) && !(PlayerKnowledgeOnly && OwnArrival(entry)) ||
+                eventKind.Length > 0 && !entry.Kind.Equals(eventKind, StringComparison.OrdinalIgnoreCase) ||
+                query.Length > 0 && !(entry.ActionId + " " + entry.Detail).Contains(query, StringComparison.OrdinalIgnoreCase))
+                continue;
+            matchCount++;
+            if (shown.Count < DisplayLimit) shown.Add(entry);
+        }
+        shown.Reverse();
+        entries.Text = $"符合 {matchCount} 筆，顯示最近{DisplayLimit}筆\n" + string.Join("\n", shown.Select(e => PlayerKnowledgeOnly && OwnArrival(e)
             ? $"[{e.Tick}] 抵達地塊 ({e.Detail[arrivalPrefix.Length..].Replace(':', ',')})" : $"[{e.Tick}] {e.Kind} {e.ActionId}: {e.Detail}"));
 
         latestLocation = null;
         if (world.HexMap is { } map)
         {
             IReadOnlySet<HexCoord>? known = null;
-            foreach (var entry in shown.Reverse())
+            for (int index = shown.Count - 1; index >= 0; index--)
             {
+                var entry = shown[index];
                 HexCoord? cell = OwnArrival(entry) ? HexNavigation.Resolve(map, entry.Detail[actorPrefix.Length..]) :
                     entry.Kind == "ResourceRegenerated" && entry.Detail.StartsWith("grove:herb:", StringComparison.Ordinal)
                         ? map.HerbEnvironmentCell ?? HexNavigation.Resolve(map, "grove") : null;
