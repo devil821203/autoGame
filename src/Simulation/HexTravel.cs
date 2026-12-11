@@ -4,6 +4,8 @@ namespace Cultivation.Simulation;
 
 internal static class HexTravel
 {
+    internal enum StepOutcome { InProgress, Arrived, Interrupted }
+
     internal static string? Validate(WorldState w, ActionIntent i)
     {
         var map = w.HexMap!; var actor = w.Characters.Single(c => c.Id == i.ActorId);
@@ -26,7 +28,7 @@ internal static class HexTravel
     }
     private static void Schedule(WorldState w, ActionIntent i, HexCoord from,HexCoord next) => w.Scheduled.Add(new(w.NextSequence++,
         checked(w.Clock.Tick + HexNavigation.StepCost(w.HexMap!, from,w.HexMap!.Tiles.Single(t => t.Coord == next))), i));
-    internal static bool CompleteStep(WorldState w, ActionIntent i)
+    internal static StepOutcome CompleteStep(WorldState w, ActionIntent i)
     {
         ActionLifecycle.RequireRunning(w,i.Id);
         var map = w.HexMap!; var trip = map.Journeys.Single(t => t.IntentId == i.Id);
@@ -39,7 +41,8 @@ internal static class HexTravel
             var here = HexNavigation.Position(map, actor);
             w.Characters[index] = actor with { DemoLocationId = RegionGeometry.LocalPlace(map,here) };
             ActionExecutor.Emit(w, i.Id, "TravelInterrupted", "Next hex is no longer passable");
-            ActionLifecycle.Finish(w,i.Id,ActionPhase.Interrupted,"下一格無法通行"); return true;
+            ActionLifecycle.Finish(w,i.Id,ActionPhase.Interrupted,"下一格無法通行");
+            return StepOutcome.Interrupted;
         }
         w.Characters[index] = actor with { HexPosition = next,RegionId=RegionGeometry.At(map,next)?.Id??actor.RegionId };
         map.Journeys.Remove(trip);
@@ -48,11 +51,13 @@ internal static class HexTravel
         if (trip.Remaining.Count > 1)
         {
             var remaining = trip.Remaining.Skip(1).ToList(); map.Journeys.Add(trip with { Remaining = remaining });
-            Schedule(w, i, next,remaining[0]); return false;
+            Schedule(w, i, next,remaining[0]);
+            return StepOutcome.InProgress;
         }
         w.Characters[index] = w.Characters[index] with { DemoLocationId = RegionGeometry.LocalPlace(map,next) };
         ActionExecutor.Emit(w, i.Id, "TravelCompleted", $"{actor.Id}:{i.TargetId}");
         ActionLifecycle.Checkpoint(w,i.Id);
-        ActionLifecycle.Finish(w,i.Id,ActionPhase.Completed,"六角旅行抵達"); return true;
+        ActionLifecycle.Finish(w,i.Id,ActionPhase.Completed,"六角旅行抵達");
+        return StepOutcome.Arrived;
     }
 }

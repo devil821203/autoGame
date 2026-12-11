@@ -107,6 +107,52 @@ internal static class ScheduledEventTests
             var final=e.Snapshot();Check(final.HexMap!.Buildings.Single(b=>b.Id=="cancelled-precise-build").Status==BuildingStatus.Cancelled&&final.Ledger.Count(r=>r.ActionId=="cancelled-precise-build"&&r.Reason=="BuildingRefund"&&r.Quantity==def.Cost)==1,"Cancel refund or state incorrect: "+string.Join(";",final.Events.Where(r=>r.Kind=="Rejected"||r.Kind=="TimedCompletionRejected").Select(r=>r.Detail)));
             Check(!final.Events.Any(r=>r.ActionId=="cancelled-precise-build"&&r.Kind=="BuildingCompleted"),"Cancelled event completed");
         }),
+        ("Interrupted NPC travel discards the destination plan and wakes an interruption decision", () =>
+        {
+            const string actor = "npc:03";
+            const string order = "blocked-npc-plan";
+            var world = LifeEventScenario.Create();
+            var map = world.HexMap!;
+            var route = map.Regional!.Routes[0];
+            var destination = RegionGeometry.PlaceId(map, map.Regional.Regions[1].Id, "town");
+            var engine = new SimulationEngine(world);
+            engine.AdvanceTo(1020);
+            engine.Submit(Travel(order, destination, actor) with
+            {
+                Plan = new(actor, "Travel for supplies", [ActionKind.Travel, ActionKind.Buy], 100)
+            });
+            engine.AdvanceTo(1020);
+            var started = engine.Snapshot();
+            Check(started.Plans.Single(plan => plan.ActorId == actor).Steps.Count == 2, "Travel plan did not start");
+            while (engine.Snapshot().HexMap!.Journeys.Single(trip => trip.ActorId == actor).Remaining[0] != route.To)
+                engine.AdvanceTo(engine.Snapshot().Scheduled.Single(task => task.Intent.Id == order).DueAtSeconds!.Value);
+
+            var atBorder = engine.Snapshot();
+            var due = atBorder.Scheduled.Single(task => task.Intent.Id == order).DueAtSeconds!.Value;
+            atBorder.HexMap!.Regional!.Routes[0] = route with { Open = false };
+            var direct = new SimulationEngine(atBorder);
+            var restored = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(atBorder)));
+            direct.AdvanceTo(due);
+            restored.AdvanceTo(due);
+
+            var interrupted = direct.Snapshot();
+            Check(WorldCodec.Digest(interrupted) == WorldCodec.Digest(restored.Snapshot()), "Interrupted travel changed across a save");
+            Check(interrupted.Characters.Single(character => character.Id == actor).HexPosition == route.From,
+                "Interrupted NPC reached the destination");
+            Check(interrupted.Time!.ActionRuntime!.Actions[order].Phase == ActionPhase.Interrupted,
+                "Interrupted NPC action did not terminate");
+            Check(interrupted.Plans.All(plan => plan.ActorId != actor), "Failed travel advanced the purchase plan");
+            var wake = interrupted.Time.EventDecisions!.Ready[actor];
+            Check(wake.Reasons.Contains(DecisionTrigger.Interrupted) && !wake.Reasons.Contains(DecisionTrigger.ActionCompleted),
+                "The NPC received a successful completion trigger for an interrupted trip");
+            Check(interrupted.Events.Any(entry => entry.Kind == "PlanInvalidated" && entry.ActionId == actor),
+                "The abandoned plan has no diagnostic event");
+
+            direct.AdvanceTo(due, autonomous: true);
+            var decision = direct.Snapshot().Time!.EventDecisions!.Traces[actor];
+            Check(decision.Evaluated && decision.Reasons.Contains(DecisionTrigger.Interrupted),
+                "The NPC did not reconsider the interrupted trip at the next decision");
+        }),
         ("Latest scheduled travel snapshot resumes the same remaining path and seconds",()=>{
             var w=LifeEventScenario.Create();var region=w.HexMap!.Regional!.Regions[1];var e=new SimulationEngine(w);e.AdvanceTo(1020);e.Submit(Travel("travel-snapshot",RegionGeometry.PlaceId(w.HexMap,region.Id,"town")));e.AdvanceTo(1700);
             var snapshot=e.Snapshot();var replay=new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(snapshot)));e.AdvanceTo(24000);replay.AdvanceTo(24000);

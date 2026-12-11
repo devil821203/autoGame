@@ -72,7 +72,7 @@ public sealed partial class SimulationEngine
                 if (task.Intent.Kind == ActionKind.Travel && work.HexMap is not null)
                 {
                     work.Scheduled.Remove(task);
-                    if (HexTravel.CompleteStep(work, task.Intent)) CompletePlan(work, task.Intent);
+                    CompleteHexTravelPlan(work, task.Intent, HexTravel.CompleteStep(work, task.Intent));
                     continue;
                 }
                 if (task.Intent.Kind == ActionKind.ConstructBuilding) HexBuildingActions.Complete(work, task.Intent);
@@ -140,6 +140,17 @@ public sealed partial class SimulationEngine
             return results;
         }
     }
+    private static void CompleteHexTravelPlan(WorldState world, ActionIntent intent, HexTravel.StepOutcome outcome)
+    {
+        if (outcome == HexTravel.StepOutcome.Arrived) CompletePlan(world, intent);
+        if (outcome != HexTravel.StepOutcome.Interrupted) return;
+
+        EventDecisions.Request(world, intent.ActorId, DecisionTrigger.Interrupted);
+        StaminaActions.Complete(world, intent);
+        if (world.Plans.RemoveAll(plan => plan.ActorId == intent.ActorId && plan.Steps[0] == ActionKind.Travel) > 0)
+            ActionExecutor.Emit(world, intent.ActorId, "PlanInvalidated", "旅行中斷，需重新評估目的地");
+    }
+
     private static void CompletePlan(WorldState w, ActionIntent intent)
     {
         EventDecisions.Request(w,intent.ActorId,DecisionTrigger.ActionCompleted);

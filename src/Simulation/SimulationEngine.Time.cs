@@ -54,7 +54,7 @@ public sealed partial class SimulationEngine
                     if (task.Intent.Kind == ActionKind.Travel && w.HexMap is not null)
                     {
                         w.Scheduled.Remove(task);
-                        if (HexTravel.CompleteStep(w, task.Intent)) CompletePlan(w, task.Intent);
+                        CompleteHexTravelPlan(w, task.Intent, HexTravel.CompleteStep(w, task.Intent));
                         continue;
                     }
                     if (task.Intent.Kind == ActionKind.ConstructBuilding) HexBuildingActions.Complete(w, task.Intent);

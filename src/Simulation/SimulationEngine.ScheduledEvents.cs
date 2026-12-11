@@ -45,11 +45,18 @@ public sealed partial class SimulationEngine
         if(task is null)return;
         var i=task.Intent;
         ActionExecutor.Emit(w,i.Id,"ScheduledWorkResolved",$"{item.DueAt}秒:{i.Kind}:{task.Sequence}");
-        if(i.Kind==ActionKind.Travel&&w.HexMap is not null){
-            w.Scheduled.Remove(task);if(HexTravel.CompleteStep(w,i)){
-                if(w.Time!.ActionRuntime?.Actions.GetValueOrDefault(i.Id)?.Phase==ActionPhase.Interrupted){int n=w.Time.Budgets.FindIndex(b=>b.ActorId==i.ActorId);if(n>=0)w.Time.Budgets[n]=w.Time.Budgets[n] with{BusyThroughTick=w.Clock.Tick};}
-                CompletePlan(w,i);
-            }return;
+        if (i.Kind == ActionKind.Travel && w.HexMap is not null)
+        {
+            w.Scheduled.Remove(task);
+            var outcome = HexTravel.CompleteStep(w, i);
+            if (outcome == HexTravel.StepOutcome.Interrupted &&
+                w.Time!.ActionRuntime?.Actions.GetValueOrDefault(i.Id)?.Phase == ActionPhase.Interrupted)
+            {
+                int index = w.Time.Budgets.FindIndex(b => b.ActorId == i.ActorId);
+                if (index >= 0) w.Time.Budgets[index] = w.Time.Budgets[index] with { BusyThroughTick = w.Clock.Tick };
+            }
+            CompleteHexTravelPlan(w, i, outcome);
+            return;
         }
         if(i.Kind==ActionKind.ConstructBuilding)HexBuildingActions.Complete(w,i);
         else if(i.Kind is ActionKind.SectGather or ActionKind.SectBrew)SectFacilityActions.Complete(w,i);
