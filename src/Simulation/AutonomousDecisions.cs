@@ -30,6 +30,8 @@ internal static class AutonomousDecisions
             (o.Status == SocialOfferStatus.Pending || o.ExpiresTick > w.Clock.Tick)).ToLookup(o => o.FromId, StringComparer.Ordinal);
         var recentSuccessions = w.SocialOffers.Where(o => o.Kind == SocialOfferKind.Succession &&
             (o.Status == SocialOfferStatus.Pending || o.ExpiresTick > w.Clock.Tick)).ToLookup(o => o.FromId, StringComparer.Ordinal);
+        // Planning only queues intents. Map edits and movement occur after this batch.
+        Dictionary<(string Region, string Place, HexCoord? Cell, string Destination),long>? travelTimes = null;
         foreach (var actor in ordered)
         {
             if (evaluated >= w.Rules.DecisionBudget) break;
@@ -201,7 +203,10 @@ internal static class AutonomousDecisions
                 {
                     var destination = TravelActions.RequiredLocation(c.Intent.Kind);
                     if (destination is null || destination == actor.DemoLocationId || ActionValidator.ValidateForTravel(w, c.Intent) is not null) return c;
-                    long ticks = HexNavigation.Duration(w, actor, destination);
+                    travelTimes ??= new();
+                    var trip = (actor.RegionId, actor.DemoLocationId, actor.HexPosition, destination);
+                    if (!travelTimes.TryGetValue(trip, out long ticks))
+                        travelTimes.Add(trip, ticks = HexNavigation.Duration(w, actor, destination));
                     if (c.Intent.MissionId is { } missionId && w.Missions.Single(m => m.Id == missionId).DeadlineTick - w.Clock.Tick <= ticks + 2) return c;
                     return new ScoredAction(new(c.Intent.Id, actor.Id, destination, "travel", 1, 0, source, ActionKind.Travel),
                         c.Score / (1 + ticks / (double)w.Rules.PlanLifetimeTicks), $"為{c.Intent.Kind}前往{destination}，旅行{ticks} Tick；依計畫期限折算旅行成本，抵達後重評。{c.Reason}");
