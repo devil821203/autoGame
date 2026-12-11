@@ -84,9 +84,12 @@ public static class RegionGeometry
     public static bool Allows(HexMapState map,HexCoord from,HexCoord to)
     {
         if(map.Regional is not {} topology)return true;
-        var a=At(map,from);var b=At(map,to);
-        return a is not null&&b is not null&&(a.Id==b.Id||topology.Routes.Any(r=>r.Open&&(r.From==from&&r.To==to||r.To==from&&r.From==to)));
+        return Allows(topology, from, to, At(map, from), At(map, to));
     }
+
+    public static bool Allows(RegionalWorldState topology, HexCoord from, HexCoord to, WorldRegion? origin, WorldRegion? destination) =>
+        origin is not null && destination is not null && (origin.Id == destination.Id ||
+            topology.Routes.Any(route => route.Open && (route.From == from && route.To == to || route.To == from && route.From == to)));
     public static string PlaceId(HexMapState map,string region,string local)=>map.Regional is null?local:"region:"+region+":"+local;
     public static HexCoord? Resolve(HexMapState map,CharacterState actor,string target)
     {
