@@ -1,0 +1,45 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+MAP_AVATAR_PAUSE_PASS frozen_pose=true resumed_walk=true manual_step=true restored_pause=true
+MAP_AVATAR_CATCHUP_PASS batched_arrivals=true destination_aligned=true facing_retained=true unchanged_world=true
+WARNING: 地圖角色動畫無法載入，改用待機標記：missing-demo-appearance
+   at: void Cultivation.Presentation.HexMapCanvas.UpdateAvatar(Cultivation.Domain.WorldState) (res://HexMapCanvas.cs:106)
+   C# backtrace (most recent call first):
+       [0] void Godot.GD.PushWarning(string) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/GD.cs:396)
+       [1] void Cultivation.Presentation.HexMapCanvas.UpdateAvatar(Cultivation.Domain.WorldState) (G:\git\autoGame\src\Presentation\HexMapCanvas.cs:106)
+       [2] void Cultivation.Presentation.HexMapCanvas.Refresh(Cultivation.Domain.WorldState, System.Nullable`1[Cultivation.Domain.HexCoord]) (G:\git\autoGame\src\Presentation\HexMapCanvas.cs:193)
+       [3] void Cultivation.Presentation.Main+<VerifyMapAvatarFallback>d__149.MoveNext() (G:\git\autoGame\src\Presentation\Main.MapDaylightSmoke.cs:333)
+       [4] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [5] System.Threading.Tasks.Task Cultivation.Presentation.Main.VerifyMapAvatarFallback(Godot.SubViewport, Cultivation.Presentation.HexMapCanvas, Cultivation.Domain.WorldState)
+       [6] void Cultivation.Presentation.Main+<VerifyMapDaylight>d__147.MoveNext() (G:\git\autoGame\src\Presentation\Main.MapDaylightSmoke.cs:25)
+       [7] void System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, object)
+       [8] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1.MoveNext(System.Threading.Thread)
+       [9] void System.Threading.Tasks.AwaitTaskContinuation.RunCallback(System.Threading.ContextCallback, object, System.Threading.Tasks.Task&)
+       [10] void System.Threading.Tasks.Task.RunContinuations(object)
+       [11] bool System.Threading.Tasks.Task`1.TrySetResult(TResult)
+       [12] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1.SetExistingTaskResult(System.Threading.Tasks.Task`1[TResult], TResult)
+       [13] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder.SetResult()
+       [14] void Cultivation.Presentation.Main+<VerifyMapAvatarPause>d__151.MoveNext() (G:\git\autoGame\src\Presentation\Main.MapDaylightSmoke.cs:437)
+       [15] void System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, object)
+       [16] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1.MoveNext(System.Threading.Thread)
+       [17] void Godot.SignalAwaiter.SignalCallback(nint, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_bool*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/SignalAwaiter.cs:65)
+MAP_AVATAR_FALLBACK_PASS missing_appearance=true marker_visible=true repeat_refresh=true unchanged_world=true
+ERROR: System.InvalidOperationException: Rest did not start through the simulation
+   at Cultivation.Presentation.Main.VerifyMapRest(SubViewport viewport, HexMapCanvas canvas, WorldState original) in G:\git\autoGame\src\Presentation\Main.MapDaylightSmoke.cs:line 291
+   at Cultivation.Presentation.Main.VerifyMapDaylight() in G:\git\autoGame\src\Presentation\Main.MapDaylightSmoke.cs:line 26
+   at: void Cultivation.Presentation.Main+<VerifyMapDaylight>d__147.MoveNext() (res://Main.MapDaylightSmoke.cs:26)
+   C# backtrace (most recent call first):
+       [0] void Godot.GD.PushError(string) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/GD.cs:366)
+       [1] void Cultivation.Presentation.Main+<VerifyMapDaylight>d__147.MoveNext() (G:\git\autoGame\src\Presentation\Main.MapDaylightSmoke.cs:26)
+       [2] void System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, object)
+       [3] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1.MoveNext(System.Threading.Thread)
+       [4] void System.Threading.Tasks.AwaitTaskContinuation.RunCallback(System.Threading.ContextCallback, object, System.Threading.Tasks.Task&)
+       [5] void System.Threading.Tasks.Task.RunContinuations(object)
+       [6] bool System.Threading.Tasks.Task`1.TrySetResult(TResult)
+       [7] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1.SetExistingTaskResult(System.Threading.Tasks.Task`1[TResult], TResult)
+       [8] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder.SetResult()
+       [9] void Cultivation.Presentation.Main+<VerifyMapAvatarFallback>d__149.MoveNext() (G:\git\autoGame\src\Presentation\Main.MapDaylightSmoke.cs:346)
+       [10] void System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, object)
+       [11] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1.MoveNext(System.Threading.Thread)
+       [12] void Godot.SignalAwaiter.SignalCallback(nint, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_bool*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/SignalAwaiter.cs:65)

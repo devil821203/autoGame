@@ -332,6 +332,12 @@ public partial class HexMapCanvas : Control
         }
         if(playerAvatar is {Visible:true,SpriteFrames:not null}) PositionAvatar();
         else DrawCircle(Center(position) + new Vector2(-10, -9), 6 * zoom, Colors.Gold);
+        if (player.Health > 0 && (player.Stamina?.Resting == true || world.Time?.ApRestingActors.Contains(player.Id) == true))
+        {
+            bool unconscious = player.Stamina?.Unconscious == true;
+            Text(Center(position) + new Vector2(-16, -54 * zoom), unconscious ? "昏厥" : "休息",
+                unconscious ? new Color("ffc29b") : new Color("b9caff"));
+        }
     }
     private void DrawMonster(bool wolfPresent, Vector2 center)
     {

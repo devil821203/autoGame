@@ -37,7 +37,7 @@ $cases = [ordered]@{
     'market-orders-smoke' = 'MARKET_EXCHANGE_RATE_UI_PASS'
     'settlement-smoke' = 'SETTLEMENT_MAP_INFLUENCE_VISIBILITY_PASS'
     'expedition-smoke' = 'EXPEDITION_PLAYER_VISIBILITY_PASS'
-    'map-daylight-smoke' = @('MAP_DAYLIGHT_PASS', 'MAP_WEATHER_PASS', 'MAP_AVATAR_CATCHUP_PASS', 'MAP_AVATAR_FALLBACK_PASS')
+    'map-daylight-smoke' = @('MAP_DAYLIGHT_PASS', 'MAP_WEATHER_PASS', 'MAP_AVATAR_CATCHUP_PASS', 'MAP_AVATAR_FALLBACK_PASS', 'MAP_REST_PASS')
     'mission-visibility-smoke' = 'MISSION_VISIBILITY_PASS'
     'regional-world-smoke' = 'REGIONAL_WORLD_UI_SMOKE_PASS'
     'method-smoke' = 'METHOD_SELECTION_PASS retained=true removed_requires_selection=true'

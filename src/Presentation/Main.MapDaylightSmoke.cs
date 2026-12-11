@@ -23,6 +23,7 @@ public partial class Main
             await VerifyMapAvatarPause(canvas, sample, at);
             VerifyMapAvatarCatchup(canvas, sample, at);
             await VerifyMapAvatarFallback(viewport, canvas, sample);
+            await VerifyMapRest(viewport, canvas, sample);
             async Task<(Color Visible,Color Fog)> RenderAt(WorldState frame)
             {
                 canvas.Refresh(frame,null);
@@ -272,6 +273,55 @@ public partial class Main
             GetTree().Quit();
         }
         catch(Exception error){ GD.PushError(error.ToString()); GetTree().Quit(1); }
+    }
+
+    private async Task VerifyMapRest(SubViewport viewport, HexMapCanvas canvas, WorldState original)
+    {
+        var world = WorldCodec.Clone(original);
+        var player = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
+        var budget = world.Time!.Budgets.FindIndex(item => item.ActorId == player.Id);
+        world.Time.Budgets[budget] = world.Time.Budgets[budget] with { Remaining = world.Time.Rules.DailyActionPoints - 2 };
+        var simulation = new SimulationEngine(world);
+        var rest = new ActionIntent("map-rest-probe", player.Id, player.Id, "stamina", 1, 0, DecisionSource.Player, ActionKind.Rest);
+        simulation.Submit(rest);
+        simulation.AdvanceTo(simulation.WorldTimeSeconds!.Value);
+        var resting = simulation.Snapshot();
+        bool IsResting(WorldState snapshot) =>
+            snapshot.Characters.Single(actor => actor.Id == player.Id).Stamina?.Resting == true ||
+            snapshot.Time?.ApRestingActors.Contains(player.Id) == true;
+        if (!resting.Events.Any(item => item.ActionId == rest.Id && item.Kind == "RestStarted") || !IsResting(resting))
+            throw new InvalidOperationException("Rest did not start through the simulation");
+
+        async Task<int> MarkerPixels(WorldState snapshot)
+        {
+            canvas.Refresh(snapshot, null);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = viewport.GetTexture().GetImage();
+            var center = (Vector2I)canvas.PlayerScreenPosition;
+            int count = 0;
+            for (int y = center.Y - 75; y <= center.Y - 54; y++)
+                for (int x = center.X - 17; x <= center.X + 17; x++)
+                {
+                    Color pixel = image.GetPixel(x, y);
+                    if (pixel.R > 0.70f && pixel.R < 0.75f && pixel.G > 0.78f && pixel.G < 0.82f && pixel.B > 0.98f)
+                        count++;
+                }
+            return count;
+        }
+
+        string digest = WorldCodec.Digest(resting);
+        int shown = await MarkerPixels(resting);
+        var restored = WorldCodec.Deserialize(WorldCodec.Serialize(resting));
+        if (shown == 0 || await MarkerPixels(restored) != shown || WorldCodec.Digest(resting) != digest)
+            throw new InvalidOperationException("Rest did not render consistently across refresh and save/load");
+        var resumed = new SimulationEngine(restored);
+        for (int pulse = 0; pulse < 10 && IsResting(resumed.Snapshot()); pulse++)
+            resumed.AdvanceTo(resumed.WorldTimeSeconds!.Value + DiscreteTime.SecondsPerStep(restored));
+        var settled = resumed.Snapshot();
+        if (IsResting(settled) || await MarkerPixels(settled) != 0)
+            throw new InvalidOperationException("Rest marker remained after the actual recovery resolved");
+        canvas.Refresh(original, null);
+        GD.Print($"MAP_REST_PASS real_start=true pixels={shown} restored=true settled=true unchanged_world=true");
     }
 
     private async Task VerifyMapAvatarFallback(SubViewport viewport, HexMapCanvas canvas, WorldState world)
