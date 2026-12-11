@@ -307,6 +307,32 @@ internal static class HexWorldTests
             Check(engine.Snapshot().Plans.All(candidate => candidate.ActorId != build.ActorId), "Cancelled legacy construction retained its plan");
             var corrupt = HexWorldScenario.Create(); corrupt.HexMap!.BuildingDefinitions[0] = corrupt.HexMap.BuildingDefinitions[0] with { Cost = 0 }; Reject(corrupt);
         }),
+        ("A rejected cancellation leaves an accepted construction plan intact", () =>
+        {
+            var world = HexWorldScenario.Create();
+            var build = Build(world, "ongoing-build", new(4, 3));
+            var plan = new NpcPlan(build.ActorId, "Build before travelling", [ActionKind.ConstructBuilding, ActionKind.Travel], 30, build.MissionId);
+            var engine = new SimulationEngine(world);
+            engine.Submit(build with { Plan = plan });
+            Check(engine.Step().Single().Accepted, "Construction fixture did not start");
+            var pending = engine.Snapshot();
+            var restored = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(pending)));
+            var refused = new ActionIntent("cancel-missing-build", build.ActorId, "missing-build", "spirit-stone", 1, 0,
+                DecisionSource.Player, ActionKind.CancelBuilding, OrganizationId: "sect",
+                Plan: new(build.ActorId, "Cancel before gathering", [ActionKind.CancelBuilding, ActionKind.Gather], 30));
+            engine.Submit(refused);
+            restored.Submit(refused);
+            Check(!engine.Step().Single().Accepted && !restored.Step().Single().Accepted, "A missing building was cancelled");
+
+            var afterRejection = engine.Snapshot();
+            Check(afterRejection.Plans.Any(active => active.ActorId == build.ActorId && active.Steps.SequenceEqual(plan.Steps)),
+                "An unaccepted command discarded the in-flight construction plan");
+            var task = afterRejection.Scheduled.Single(entry => entry.Intent.Id == build.Id);
+            while (engine.Snapshot().Clock.Tick < task.DueTick) { engine.Step(); restored.Step(); }
+            var finished = engine.Snapshot();
+            Check(finished.Plans.Single(active => active.ActorId == build.ActorId).Steps.SequenceEqual([ActionKind.Travel]) &&
+                WorldCodec.Digest(finished) == WorldCodec.Digest(restored.Snapshot()), "Construction did not advance its original plan after reload");
+        }),
         ("Hex constructed herb facility uses existing accepted work and stock", () =>
         {
             var w = HexWorldScenario.Create(); var engine = new SimulationEngine(w);

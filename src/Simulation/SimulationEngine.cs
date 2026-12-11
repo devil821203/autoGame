@@ -119,7 +119,6 @@ public sealed partial class SimulationEngine
                 }
                 else
                 {
-                    work.Plans.RemoveAll(p => p.ActorId == intent.ActorId);
                     ActionExecutor.Emit(work, intent.Id, "Rejected", error);
                 }
                 results.Add(new(intent.Id, error is null, error ?? "Accepted"));

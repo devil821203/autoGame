@@ -1,0 +1,6 @@
+2026-12-12, dev baseline 0. Windows inherited the ProductionOutcome overlay.
+The historical step engine now keeps the currently accepted plan when a submitted command is rejected at validation. This matches the existing timed path. Accepted commands, autonomous plan reevaluation and cancellation settlement use their existing code.
+The regression starts a valid construction, submits an invalid cancellation carrying a different plan, checks rejection and retention of the original plan, and compares real completion after JSON restore. The baseline reproduces the loss of the accepted plan.
+dotnet build .tools/d07-rejected-plan/checkout/tests/Acceptance/Acceptance.csproj -t:Rebuild -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o .tools/d07-rejected-plan/candidate -v:q, zero warnings/errors. Hex geometry 45/46 -> 46/46, scheduled events 15/15, full 695/695.
+Godot 4.7.2 Mono ExportPackage.ps1 and VerifyPackage.ps1 -VerifyDisplayPreferences passed 43/43 with no retained temporary directories. Simulation.dll SHA256 68936E9E4FF09C451A9B3CCD80B2F2E8FDB9954A3DF16FB1DF6156577F8524AB.
+Artifact document/evidence/CultivationDemo-RejectedPlan-Verified-Windows-x64.zip SHA256 A73B3E3CF58E1E6C57BC539AEF221A9D825DA91A7771B2D5E3ED5F2FAEDF6955. Balance, pure Git adoption and target-machine acceptance retain their existing requirements.
