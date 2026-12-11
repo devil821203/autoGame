@@ -217,6 +217,8 @@ public partial class BoardBattlePanel : VBoxContainer
         finally { advancingRound = false; }
     }
 
+    internal Tween? AttackAnimation(Panel highlight) => attackEffects.GetValueOrDefault(highlight);
+
     private void ClearRoundEffects()
     {
         foreach (var (cell, effect) in hitEffects)
