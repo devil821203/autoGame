@@ -73,7 +73,8 @@ public static class DemoSoakAudit
             {
                 var residents = world.Characters.Where(actor => actor.RegionId == venue.RegionId && actor.Health > 0 && !actor.Hostile)
                     .Select(actor => (actor.Id, AtVenue: MarketOrders.IsAtVenue(world, actor, venue),
-                        Cash: Inventory.Balance(world, actor.Id, money))).ToArray();
+                        Cash: Inventory.Balance(world, actor.Id, money),
+                        IsNpcResident: actor.Id != world.ControlledCharacterId && actor.MonsterKind == MonsterKind.None)).ToArray();
                 var goods = baseGoods.Concat(activeOrders.Select(group => group.Key).Concat(lastFills.Keys)
                     .Where(key => key.VenueId == venue.Id).Select(key => key.ResourceId))
                     .Distinct(StringComparer.Ordinal).OrderBy(item => item, StringComparer.Ordinal);
@@ -99,6 +100,13 @@ public static class DemoSoakAudit
                         ResidentsAtVenue = residents.Count(actor => actor.AtVenue),
                         ResidentsAtVenueWithCashAtBudgetPrice = budgetPrice > 0
                             ? residents.Count(actor => actor.AtVenue && actor.Cash >= budgetPrice) : (int?)null,
+                        NpcStockAtVenue = residents.Where(actor => actor.IsNpcResident && actor.AtVenue)
+                            .Sum(actor => Inventory.Balance(world, actor.Id, item)),
+                        NpcStockAway = residents.Where(actor => actor.IsNpcResident && !actor.AtVenue)
+                            .Sum(actor => Inventory.Balance(world, actor.Id, item)),
+                        NpcResidentsAtVenue = residents.Count(actor => actor.IsNpcResident && actor.AtVenue),
+                        NpcResidentsAtVenueWithCashAtBudgetPrice = budgetPrice > 0
+                            ? residents.Count(actor => actor.IsNpcResident && actor.AtVenue && actor.Cash >= budgetPrice) : (int?)null,
                         BudgetPrice = budgetPrice > 0 ? budgetPrice : (decimal?)null,
                         LastFillAtSeconds = lastFills.GetValueOrDefault((venue.Id, item))?.AtSeconds
                     };

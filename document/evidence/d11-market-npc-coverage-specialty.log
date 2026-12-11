@@ -1,0 +1,207 @@
+﻿{"Seed":73419,"Days":3,"WorldSeconds":259200,"Decisions":3,"DaysWithoutDecisions":0,"LivingResidents":{"Minimum":1,"Maximum":1},"SettlementPopulation":{"Minimum":5,"Maximum":5},"DaysWithoutPositiveEcologyGroup":3,"FirstMarketTradeDay":null,"FirstOrderFillDay":null,"LastOrderFillDay":null,"DaysWithOrderFills":0,"LongestConsecutiveDaysWithoutOrderFills":3,"ClosingDaysWithoutOrderFills":3,"OrderBookClosingPrices":[],"ClosingResources":[{"Item":"herb","Sources":{"$genesis":12},"Consumed":{"used":2},"Available":8,"Reserved":2,"Circulating":10}]}
+PASS D11 daily audit rejects negative populations and resource imbalances before the final report
+PASS D11 market audit reports stock and purchasing power even when the book is empty
+D11_CLONE managed_allocated_bytes baseline=34595728 current=497680 history_rows_each=20000
+PASS Long history snapshots preserve every ledger row, event and processed ID with independent lists
+PASS Decision trace clones isolate reasons, candidates and both knowledge arrays
+PASS Validated batch rollback restores all state and diagnostics on a failed later tick
+PASS Validated batches match original per tick world exactly
+PASS Measurement diagnostics and full rate LOD preserve economic and growth state
+PASS Settlement rules load eight buildings and enforce resource terrain
+PASS Settlement workforce cannot exceed building caps or available residents
+PASS Settlement snapshots preserve state and do not create duplicate asset storage
+PASS Settlement buildings reject forbidden terrain territory and duplicate accounts
+PASS Settlement demo loads confirmed initial values and preserves fresh game mode
+PASS Settlement employees produce only after full paid day and reload never doubles wages
+PASS Settlement cannot pay wages stops production and does not borrow
+PASS Settlement shop uses finite stock cash and configured bid ask spread
+PASS Settlement aid transfers real assets once and records only material influence
+PASS Settlement upgrade requires population and consumes real assets without map expansion
+PASS Settlement resource buildings pay daily for twelve days with independent output and no free cash
+PASS Settlement completion rejects intervening resource changes and remote management
+PASS Settlement runtime rejects invalid settings and forged output or influence
+PASS Settlement construction pays sponsor assets builds five types and awards once
+PASS New settlement mine starts empty and pays wages before village receives minerals
+PASS Settlement construction refuses wrong terrain land outsiders and unsupported recipes
+PASS Settlement construction requires donor wood and never falls back to village or player
+PASS Settlement construction duplicate reload and legacy mode do not repeat charges
+PASS Settlement construction detects forged costs ownership points and invalid config
+PASS Organization branch gates construction counts sponsor buildings and expands quota on paid upgrade
+PASS Organization headquarters starts at three then adds two per level with one site per organization per settlement
+PASS Organization sites consume sponsor configured costs without granting public building influence
+PASS Organization site material shortage permissions and duplicate intent cannot create or double-charge
+PASS Organization site snapshots and new config do not activate legacy saves
+PASS Organization site integrity rejects missing paid level receipts and invalid config
+PASS Fresh settlement tax is thirty percent while saved historical tax snapshots remain unchanged
+PASS Public resource buildings automatically run full capacity without employees or wages
+PASS Private output and wages belong to sponsoring organization and production tax carries decimals
+PASS Resource building upgrade charges its owner adds five capacity without multiplying worker yield
+PASS Public building paid upgrade immediately changes automatic full capacity output
+PASS Private shop trades sponsor stock and cash while trade tax stays disabled
+PASS Public employment and forged tax remainders or rates are rejected
+PASS Established organization site authorizes its chief to build without directly controlling settlement
+PASS D03 market payments, refunds and mission escrow conserve circulating money
+PASS Currency catalog separates active money from pending spirit stones
+PASS Pending spirit currency cannot be enabled in a world snapshot
+PASS Legacy money save retains funds and ledger while renaming its display
+PASS Legacy dungeon forage issuance requires a matching gather event
+PASS New worlds load drop quantities from config and retain them independently in saves
+PASS Configured monster drops reach solo and party winners without truncation or duplication
+PASS Drop resource IDs and bandit quantity ranges affect issuance and rewards
+PASS Malformed drop ranges unknown resources duplicate drops and probabilities are rejected
+PASS Legacy drops and hide stocks survive display rename without loading new rules
+PASS New public farm and forestry produce five per effective employee without changing mine yield
+PASS Settlement settles fixed calendar days then converts unreserved food and wood by population
+PASS Population consumption is independent capped by stock and keeps next upgrade materials
+PASS Fixed daily public production reflects upgrades without restarting the day timer
+PASS Next settlement upgrade cash and wood are protected from trade and building upgrades
+PASS Invalid daily values forged income and altered consumption histories are rejected
+PASS Old settlement snapshots do not activate daily consumption or change rolling periods
+PASS Twenty residents consume twenty one complete groups and gain one growth point
+PASS Forty one available groups are capped at forty and grant twenty growth points
+PASS Shortages subtract growth by missing complete groups and never make progress negative
+PASS Threshold converts progress into residents and workers with configurable overflow
+PASS Full housing retains growth until a paid settlement upgrade makes room
+PASS Fresh settlement grows over thirty days and save continuation preserves exact progress
+PASS Invalid consumption ranges growth rules and forged progress histories are rejected
+PASS Fresh worlds contain only three organization kinds and six scene kinds without country territory
+PASS Old country saves are rejected without modifying their source while country-free saves still load
+PASS Removed country types cannot be reintroduced through JSON configuration
+PASS Village organization starts with one NPC leader and a paid level one HQ with finite assets
+PASS Village organization saves keep assets and new game reconstructs the same dedicated profile
+PASS Initial headquarters exception cannot be used by unrelated organizations or unmatched genesis stock
+PASS Resident leader autonomously builds, staffs and upgrades using finite organization assets
+PASS Reserves stop autonomous spending and absent snapshots preserve old behavior
+PASS Quota pressure upgrades HQ once and synchronizes its scene level
+PASS Invalid autonomous development config is rejected
+PASS External market prices reuse configured baselines, exclude currency and round whole batches
+PASS Unlimited market buys and supplies without treasury or stock, with replay protection and save continuation
+PASS Market protects location, ownership, finite trader assets and rejects forged issuance
+PASS Market equipment is ordinary usable gear and sale preserves provenance
+PASS NPC organization buys missing construction wood while old snapshots remain inactive
+PASS NPC organization automatically sells output and remains funded beyond prior day 41 stoppage
+PASS R3 recruited member receives one startup request and deterministic first evaluation after snapshot
+PASS Recruited member starts in the hiring settlement region regardless of template origin
+PASS R3 abstract labor recruitment creates no actor or startup request
+PASS Population investment consumes one batch, awards influence and deterministic growth with save continuation
+PASS Failed population investment pays materials and influence but full housing rejects without spending
+PASS Dormitory upgrades enforce abstract labor capacity and recruitment consumes finite organization money
+PASS Labor replaces residents without duplicate wages and idle labor still receives daily salary
+PASS Recruiting a fixed ordinary member transfers fee and supplies an audited random starting stock
+PASS Labor and member capacity reject over-recruitment and unpaid labor cannot produce
+PASS Recruitment issuance cannot be forged and legacy human resource rules remain disabled
+PASS Autonomous resident organization builds dormitories recruits and assigns labor within configured targets
+PASS Board weapon attacks and armor damage each wear once per battle and survive save continuation
+PASS Waiting and out of range rejected attacks do not consume durability
+PASS Broken equipment is retained with no bonuses and transfers retain its durability
+PASS Legacy weapons become individual items and solo combat wears only one point
+PASS Party combat also applies equipment wear only once
+PASS Old snapshots without durability retain equipment bonuses and forged wear is rejected
+PASS Dedicated method NPC is added only to new method worlds and focus survives saves
+PASS Method training pays once and awards only its own skill and attribute
+PASS Method upgrades use current totals while historical snapshots keep permanent checks
+PASS Method training snapshot continues identically and old worlds reject new skills
+PASS Method fatigue keeps fractions and unknown skills are rejected
+PASS Current scenario catalog rebuilds deterministic fresh worlds without touching the source
+PASS Scenario capabilities remain separated and removed gameplay stays disabled
+PASS New game from a method world retains methods and the goal NPC while resetting progress
+PASS Scenario selector rejects unknown profile IDs
+PASS Rest recovers one AP per ten minutes and keeps existing health and stamina recovery
+PASS AP-only economy characters can rest and minute calendars preserve daily period lengths
+PASS Player autonomy resumes activities after zero AP rest instead of only advancing time
+PASS Optional player autonomy actually starts shared activities
+PASS Zero AP waiting retains its configured duration and completes once
+PASS Idle decision retry reduces actual planner calls across six world ticks
+PASS Action driven invalid input and queries never move time while legal work finishes once
+PASS Action driven multi tick work waits to completion and pays only once
+PASS Waiting advances time without AP cost and optional autonomy survives a save
+PASS Idle NPCs skip repeated planning until their retry and health changes wake them
+PASS Batch meditation and ordinary attribute training share the same repeat contract
+PASS Batch training reevaluates fatigue for each completed segment
+PASS Six training repetitions spend six AP for sixty minutes with six separate rewards
+PASS Partial training batch pays upfront but rewards progressively and resumes from saves
+PASS Exhaustion stops remaining repetitions without refunding prepaid AP
+PASS Attack interrupts a partially completed batch and preserves only completed gains
+PASS Batch count AP and historical mode restrictions reject without advancing time
+PASS DES validates exact actor IDs for both current and cancelled pending events
+PASS World clone preserves independent event queues, versions and action sequences
+PASS World clone isolates decision requests, known quotes and action point budgets
+PASS DES exact 17 and 30 minute events resolve at their due seconds in stable order
+PASS DES cancellation invalidates old versions while a reused correlation can run once
+PASS DES important event stops exactly and same time unprocessed events survive save continuation
+PASS DES same time chains and per advance budgets stop without skipping queued work
+PASS DES rejects malformed state backward scheduling and sequence overflow without mutation
+PASS DES real method batch retains AP and segment rewards across atomic JSON save continuation
+PASS DES training starting between legacy boundaries lasts full 600 seconds
+PASS DES engine blocking signal preserves pending training at the same timestamp
+PASS DES no-event interval and signals do not call the NPC planner
+PASS DES engine exceptions roll back clock queue assets and pending commands together
+PASS DES attack invalidates the remaining real training event without refunding AP
+PASS DES rest AP and new game preserve shared rules and explicit event mode
+PASS DES callbacks add same time events after previously queued sequences
+PASS DES remains opt in and old minute worlds keep their original Step behavior
+PASS DES persisted consumed event ids reject replayed completion records
+PASS DES persisted pending ids are unique and match their sequence ids
+PASS Legacy wake indexing retains only addressed notification ticks
+PASS DES rejects unconverted off-grid actions rather than shortening their duration
+PASS DES cannot attach an event clock to an existing zero-time reserved action
+PASS DES unversioned queue saves are rejected and original files remain unchanged
+PASS DES persisted queue has its own validated format version
+PASS R2 indexed integrity rejects duplicate character IDs and notifications without their source
+PASS R2 independent scheduled gathering rejects missing or mismatched action
+PASS R2 method batch exposes shared phases checkpoint consumption and terminal version
+PASS R2 paid treatment routes fee and materials through existing ledger escrow once
+PASS R2 service invalidation refunds fee and supplied material while retaining paid AP
+PASS R2 capacity contention and resource reservations cannot overbook authoritative assets
+PASS R2 live action reservations and versions survive format five save continuation
+PASS R2 forged reservation totals and terminal work are rejected
+PASS R2 validates the provider's actual AP charge for a paid service
+PASS R2 exhaustion terminates a batch without refunding AP or retaining event versions
+PASS R2 actual attack interrupts paid work and refunds escrow exactly once
+PASS R2 demo and hex travel share lifecycle without changing routes or arrival
+PASS R2 cannot masquerade as R1 wire format when loading
+PASS R2 is opt in and new game preserves the explicit lifecycle mode
+PASS R2 pharmacy and smithing deliver real products with both material sources
+PASS R2 partial settlement releases only unused resources and rejects excess consumption
+PASS R2 external actions cannot reuse the provider AP charge namespace
+PASS R2 malformed transition snapshots fail with an explicit data error
+PASS R3 actual medicine pulse wakes only its healed owner at deadline and survives snapshot
+PASS R3 medicine without health change never wakes its owner or revives incapacitated actors
+PASS R3 battle damage is targeted and retained while the world planner stays asleep
+PASS R3 durability loss wakes its owner once per battle without repeated wear notifications
+PASS R3 appointments and expulsion wake only the changed member and survive snapshot
+PASS R3 voluntary membership changes notify the member and organization leader
+PASS R3 changed public policy wakes local observers while identical policy does not
+PASS R3 rejected governance does not wake or mutate its intended target
+PASS R3 resource credit wakes only recipient after deferred or reserved transfer completes
+PASS R3 failed transfer never wakes intended recipient
+PASS R3 organization account credit creates no character request
+PASS R3 busy recipient retains resource notification until its own action completes
+PASS R3 mission publication wakes local eligible observers without remote or private leakage
+PASS R3 accepted contract cancellation and expiry notify moved participants with deterministic continuation
+PASS R3 partial and final mission deliveries wake board observers while keeping payment rules
+PASS R3 automatic mission publication uses shared board visibility
+PASS R3 busy action retains notification FIFO and merges completion after snapshot
+PASS R3 busy FIFO head does not block ready actors and regains priority when finished
+PASS R3 AP-only busy request keeps reasons until its exact available window
+PASS R3 FIFO reaches planner unchanged by actor IDs and legacy cursor
+PASS R3 same-second notifications retain reasons without another evaluation
+PASS R3 independent busy world defers same-second wakes to completion without polling
+PASS R3 targeted notification invalidates idle retry without duplicating it
+PASS R3 social invitations and responses wake only direct participants
+PASS R3 social expiration wakes both participants once and survives snapshot
+PASS R3 no event does not call planner and idle retry survives snapshot
+PASS R3 player autonomy toggle leaves ordinary NPC decisions enabled
+PASS R3 directed notifications merge and leave unrelated actors asleep
+PASS R3 remote market facts require local observation and expire
+PASS R3 regional shop observations use the local public stock
+PASS R3 local announcement provenance survives a snapshot
+PASS R3 decision budget preserves FIFO requests and deterministic continuation
+PASS R3 format six protects queue and corrupt provenance is rejected
+R3_DAY_PROGRESS 1 {"QingyunMind":0,"QingyunFist":33,"MightyBrick":0}
+R3_DAY_PROGRESS 2 {"QingyunMind":0,"QingyunFist":66,"MightyBrick":0}
+R3_DAY_PROGRESS 3 {"QingyunMind":0,"QingyunFist":99,"MightyBrick":0}
+R3_DAY_PROGRESS 4 {"QingyunMind":0,"QingyunFist":100,"MightyBrick":32}
+R3_FOUR_DAY_EVIDENCE {"Tick":576,"Seconds":345600,"Evaluations":5910,"PlannerCalls":4921,"Methods":{"QingyunMind":0,"QingyunFist":100,"MightyBrick":32},"Actor":{"Id":"player","Name":"\u884C\u8005","TestProfession":0,"MortalCultivation":{"Stage":0,"SpiritLevel":0,"BodyLevel":1,"QiLevel":0,"Experience":{"Constitution":0,"Strength":32},"AttributeGrowth":{"Constitution":1,"Strength":0},"BaseAttributes":{"Intelligence":10,"MentalStrength":10,"DivineSense":10,"Willpower":10,"Strength":10,"Agility":10,"Constitution":10,"Sensitivity":10,"QiSense":10,"Comprehension":10,"Luck":10},"QiInitiationExperience":0,"QiExperience":0,"Awakening":0,"AwakeningAttempts":0},"CurrentAttributeModifiers":{},"SeverelyInjured":false,"CraftedWeaponId":null,"EquippedArmorId":null,"EquipmentAttackBonus":0,"EquipmentDefenseBonus":0,"LegacyWeaponBroken":false,"LifeSkills":{"MedicineExperience":0,"PharmacyExperience":0,"SmithingExperience":0},"Mindset":50,"Stamina":{"Current":97,"Resting":false,"Unconscious":false,"HomeLocationId":null,"HasBed":false},"HexPosition":{"Q":2,"R":3},"RegionId":"valley","DemoLocationId":"town","MonsterKind":0,"AlchemyChance":0,"WealthWeight":0.25,"GrowthWeight":8,"Caution":1,"Cultivation":50,"Aspiration":0,"AlchemyTalent":1,"AlchemyExperience":0,"GatheringExperience":0,"DesiredStones":30,"DesiredCultivation":100,"Health":100,"SocialWeight":0.1,"MarketAffinity":0.5,"Reputation":0,"DesiredReputation":20,"SectAffinity":0.5,"Identity":1,"OrganizationId":"sect","Position":2,"Realm":2,"MethodId":"qingmu","MethodExperience":20,"EquippedWeaponId":null,"BaseAttack":10,"BaseDefense":2,"Hostile":false,"CombatDrive":0.5,"CombatExperience":0,"MentorId":null,"SocialCooldownUntil":0}}
+PASS R3 real player autonomy grows methods across four days
+199/199 passed

@@ -21,6 +21,7 @@ internal static class BatchMeasurementTests
         var venue = world.Time!.MarketOrders!.Settings.Rules.Venues.Single(item => item.Id == "market");
         var local = world.Characters.Where(actor => actor.Health > 0 && !actor.Hostile &&
             MarketOrders.IsAtVenue(world, actor, venue)).ToArray();
+        Check(local.Any(actor => actor.Id == world.ControlledCharacterId), "Fixture needs the player in the audited market");
         decimal expectedPrice = decimal.Ceiling(MarketOrders.Reference(world, venue.Id, "herb"));
         var temp = Directory.CreateTempSubdirectory("d11-market-coverage-");
         string path = Path.Combine(temp.FullName, "world.sqlite");
@@ -50,6 +51,13 @@ internal static class BatchMeasurementTests
                 herb["ResidentsAtVenueWithCashAtBudgetPrice"]!.GetValue<int>() ==
                     local.Count(actor => Inventory.Balance(world, actor.Id, "spirit-stone") >= expectedPrice),
                 "Market audit used incorrect residents or funds for the budget count");
+            var npcResidents = local.Where(actor =>
+                actor.Id != world.ControlledCharacterId && actor.MonsterKind == MonsterKind.None).ToArray();
+            Check(herb["NpcResidentsAtVenue"]?.GetValue<int>() == npcResidents.Length &&
+                herb["NpcStockAtVenue"]?.GetValue<long>() == npcResidents.Sum(actor => Inventory.Balance(world, actor.Id, "herb")) &&
+                herb["NpcResidentsAtVenueWithCashAtBudgetPrice"]?.GetValue<int>() ==
+                    npcResidents.Count(actor => Inventory.Balance(world, actor.Id, "spirit-stone") >= expectedPrice),
+                "NPC market totals included stock or funds from the player");
         }
         finally
         {
