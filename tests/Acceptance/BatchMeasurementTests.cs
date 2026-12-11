@@ -172,6 +172,56 @@ internal static class BatchMeasurementTests
                 catch (InvalidDataException error) when (error.Message.Contains(message, StringComparison.Ordinal) &&
                     error.Message.Contains("day-000003.json", StringComparison.Ordinal)) { }
             }
+
+            string first = Path.Combine(reports, "day-000001.json");
+            var legacy = JsonNode.Parse(File.ReadAllText(first))!.AsObject();
+            legacy.Remove("LivingResidents");
+            legacy.Remove("LastOrderBookFills");
+            legacy["Resources"] = JsonNode.Parse("""
+                [{"Item":"herb","Sources":{"$genesis":12},"Destinations":{"$escrow:service":2}}]
+                """);
+            File.WriteAllText(first, legacy.ToJsonString());
+            try
+            {
+                Cultivation.Headless.DemoSoakAudit.Run(temp.FullName, seed, 3);
+                throw new InvalidOperationException("Strict audit accepted a legacy report");
+            }
+            catch (InvalidDataException error) when (error.Message.Contains("day-000001.json", StringComparison.Ordinal)) { }
+
+            var olderStockReport = nextDay.DeepClone();
+            olderStockReport["Resources"]![0]!.AsObject().Remove("Available");
+            olderStockReport["Resources"]![0]!.AsObject().Remove("Reserved");
+            File.WriteAllText(middle, olderStockReport.ToJsonString());
+            File.WriteAllText(final, lastDay.ToJsonString());
+            using var legacySummary = new StringWriter();
+            try
+            {
+                Console.SetOut(legacySummary);
+                Cultivation.Headless.DemoSoakAudit.Run(temp.FullName, seed, 3, allowLegacyReports: true);
+            }
+            finally
+            {
+                Console.SetOut(stdout);
+            }
+            var partial = JsonNode.Parse(legacySummary.ToString())!.AsObject();
+            Check(partial["LegacyReportingDays"]?.GetValue<int>() == 1 &&
+                partial["DaysWithoutResourceStockBreakdown"]?.GetValue<int>() == 2 &&
+                partial.ContainsKey("LivingResidents") && partial["LivingResidents"] is null &&
+                partial.ContainsKey("DaysWithOrderFills") && partial["DaysWithOrderFills"] is null &&
+                partial["LegacyClosingResourceFlows"]![0]!["Destinations"]!["$escrow:service"]?.GetValue<int>() == 2 &&
+                partial["ClosingResources"]![0]!["Circulating"]?.GetValue<int>() == 10,
+                "Legacy audit must preserve verified resource results and identify unavailable resident and fill totals");
+
+            var incomplete = lastDay.DeepClone().AsObject();
+            incomplete.Remove("LivingResidents");
+            incomplete.Remove("LastOrderBookFills");
+            File.WriteAllText(final, incomplete.ToJsonString());
+            try
+            {
+                Cultivation.Headless.DemoSoakAudit.Run(temp.FullName, seed, 3, allowLegacyReports: true);
+                throw new InvalidOperationException("Legacy audit accepted a missing modern report field");
+            }
+            catch (InvalidDataException error) when (error.Message.Contains("day-000003.json", StringComparison.Ordinal)) { }
         }
         finally
         {

@@ -9,6 +9,30 @@ public static class DemoSoakAudit
 {
     private sealed record ClosingPrice(string Venue, string Resource, int FirstTradeDay, int LastTradeDay,
         long FirstPrice, long LatestPrice, long MinimumClosingPrice, long MaximumClosingPrice, int TradingDays);
+    private sealed record LegacyResourceFlow(string Item, Dictionary<string, long> Sources,
+        Dictionary<string, long> Destinations);
+
+    private static SortedDictionary<string, LegacyResourceFlow> ReadLegacyFlows(JsonElement row,
+        IReadOnlyDictionary<string, LegacyResourceFlow> previous, string path)
+    {
+        var flows = new SortedDictionary<string, LegacyResourceFlow>(StringComparer.Ordinal);
+        foreach (var flow in row.GetProperty("Resources").Deserialize<LegacyResourceFlow[]>() ??
+            throw new InvalidDataException($"Missing legacy resource flows: {path}"))
+        {
+            if (string.IsNullOrWhiteSpace(flow.Item) || flow.Sources is null || flow.Destinations is null ||
+                flow.Sources.Values.Any(value => value < 0) || flow.Destinations.Values.Any(value => value < 0) ||
+                !flows.TryAdd(flow.Item, flow))
+                throw new InvalidDataException($"Invalid legacy resource flows: {path}");
+        }
+        foreach (var (item, older) in previous)
+        {
+            if (!flows.TryGetValue(item, out var newer) ||
+                older.Sources.Any(pair => pair.Value > newer.Sources.GetValueOrDefault(pair.Key)) ||
+                older.Destinations.Any(pair => pair.Value > newer.Destinations.GetValueOrDefault(pair.Key)))
+                throw new InvalidDataException($"Legacy resource flow decreased for {item}: {path}");
+        }
+        return flows;
+    }
 
     public static void EcologySnapshot(string path)
     {
@@ -125,7 +149,7 @@ public static class DemoSoakAudit
             FillCount = book.Fills.Count, FilledUnits = book.Fills.Sum(f => f.Quantity)
         }));
     }
-    public static void Run(string output, ulong seed, int days)
+    public static void Run(string output, ulong seed, int days, bool allowLegacyReports = false)
     {
         if (days < 1) throw new ArgumentOutOfRangeException(nameof(days));
         string root = Path.Combine(output, $"seed-{seed}");
@@ -133,12 +157,15 @@ public static class DemoSoakAudit
         int minimumPopulation = int.MaxValue, maximumPopulation = 0;
         int minimumResidents = int.MaxValue, maximumResidents = 0;
         int daysWithoutDecisions = 0, daysWithoutEcologyGroups = 0;
+        int legacyDays = 0;
+        int daysWithoutStockBreakdown = 0;
         int? firstOrderFillDay = null, firstMarketTradeDay = null;
         int? lastOrderFillDay = null;
         int daysWithOrderFills = 0, longestOrderFillGap = 0;
         var prices = new Dictionary<(string Venue,string Resource),ClosingPrice>();
         var previousFills = new Dictionary<(string Venue, string Resource), MarketFill>();
         var previousResources = new SortedDictionary<string, DemoResourceAudit.ResourceTotals>(StringComparer.Ordinal);
+        var legacyFlows = new SortedDictionary<string, LegacyResourceFlow>(StringComparer.Ordinal);
         for (int day = 1; day <= days; day++)
         {
             string path = Path.Combine(root, $"day-{day:D6}.json");
@@ -154,10 +181,16 @@ public static class DemoSoakAudit
             if (decisions < previousDecisions) throw new InvalidDataException($"Decision count decreased: {path}");
             if (decisions == previousDecisions) daysWithoutDecisions++;
             previousDecisions = decisions;
-            int residents = row.GetProperty("LivingResidents").GetInt32();
+            bool hasResidents = row.TryGetProperty("LivingResidents", out var residentCount);
+            bool hasFills = row.TryGetProperty("LastOrderBookFills", out var orderBookFills);
+            bool legacy = !hasResidents && !hasFills;
+            if ((!hasResidents || !hasFills) && !(allowLegacyReports && legacy && day == legacyDays + 1))
+                throw new InvalidDataException($"Incomplete Demo soak report: {path}");
             int actors = row.GetProperty("Actors").GetInt32();
-            if (residents < 0 || residents > actors)
+            int residents = legacy ? 0 : residentCount.GetInt32();
+            if (actors < 0 || residents < 0 || residents > actors)
                 throw new InvalidDataException($"Invalid living population: {path}");
+            if (legacy) legacyDays++;
             int population = 0;
             foreach (var settlement in row.GetProperty("Settlements").EnumerateArray())
             {
@@ -184,7 +217,7 @@ public static class DemoSoakAudit
                 if (!hasPositivePopulation) daysWithoutEcologyGroups++;
             }
             if (row.GetProperty("LastTrades").GetArrayLength() > 0) firstMarketTradeDay ??= day;
-            var fills = row.GetProperty("LastOrderBookFills").Deserialize<MarketFill[]>() ?? [];
+            var fills = legacy ? [] : orderBookFills.Deserialize<MarketFill[]>() ?? [];
             var currentFills = new Dictionary<(string Venue, string Resource), MarketFill>(fills.Length);
             bool tradedToday = false;
             foreach (var fill in fills)
@@ -203,7 +236,7 @@ public static class DemoSoakAudit
                 }
 
                 // A new fill may appear at the exact boundary after the previous report was published.
-                if (fill.AtSeconds < seconds - secondsPerDay)
+                if ((legacyDays == 0 || day > legacyDays + 1) && fill.AtSeconds < seconds - secondsPerDay)
                     throw new InvalidDataException($"New closing fill predates the reporting interval: {path}");
                 tradedToday = true;
                 long price = fill.UnitPrice;
@@ -223,12 +256,34 @@ public static class DemoSoakAudit
                 daysWithOrderFills++;
             }
             longestOrderFillGap = Math.Max(longestOrderFillGap, day - lastOrderFillDay.GetValueOrDefault());
+            if (legacy)
+            {
+                legacyFlows = ReadLegacyFlows(row, legacyFlows, path);
+                daysWithoutStockBreakdown++;
+                continue;
+            }
+            var reportedResources = row.GetProperty("Resources");
+            bool missingStockBreakdown = reportedResources.GetArrayLength() > 0 &&
+                reportedResources.EnumerateArray().All(entry =>
+                    !entry.TryGetProperty("Available", out _) && !entry.TryGetProperty("Reserved", out _));
+            bool hasFullStockHistory = day > daysWithoutStockBreakdown + 1;
+            if (missingStockBreakdown)
+            {
+                if (!allowLegacyReports || hasFullStockHistory)
+                    throw new InvalidDataException($"Missing resource stock breakdown: {path}");
+                daysWithoutStockBreakdown++;
+            }
+            else if (reportedResources.EnumerateArray().Any(entry =>
+                !entry.TryGetProperty("Available", out _) || !entry.TryGetProperty("Reserved", out _)))
+            {
+                throw new InvalidDataException($"Incomplete resource stock breakdown: {path}");
+            }
             var resources = new SortedDictionary<string, DemoResourceAudit.ResourceTotals>(StringComparer.Ordinal);
-            foreach (var entry in row.GetProperty("Resources").Deserialize<DemoResourceAudit.ResourceTotals[]>()!)
+            foreach (var entry in reportedResources.Deserialize<DemoResourceAudit.ResourceTotals[]>()!)
             {
                 if (entry.Available < 0 || entry.Reserved < 0 || entry.Circulating < 0 ||
                     entry.Sources.Values.Any(value => value < 0) || entry.Consumed.Values.Any(value => value < 0) ||
-                    entry.Circulating != checked(entry.Available + entry.Reserved) ||
+                    !missingStockBreakdown && entry.Circulating != checked(entry.Available + entry.Reserved) ||
                     entry.Circulating != checked(entry.Sources.Values.Sum() - entry.Consumed.Values.Sum()))
                     throw new InvalidDataException($"Resource conservation failed for {entry.Item}: {path}");
                 if (!resources.TryAdd(entry.Item, entry))
@@ -237,7 +292,10 @@ public static class DemoSoakAudit
                 {
                     if (previous.Sources.Any(pair => pair.Value > entry.Sources.GetValueOrDefault(pair.Key)))
                         throw new InvalidDataException($"Cumulative source decreased for {entry.Item}: {path}");
-                    if (previous.Consumed.Any(pair => pair.Value > entry.Consumed.GetValueOrDefault(pair.Key)))
+                    bool consumptionDecreased = !missingStockBreakdown && !hasFullStockHistory
+                        ? previous.Consumed.Values.Sum() > entry.Consumed.Values.Sum()
+                        : previous.Consumed.Any(pair => pair.Value > entry.Consumed.GetValueOrDefault(pair.Key));
+                    if (consumptionDecreased)
                         throw new InvalidDataException($"Cumulative consumption decreased for {entry.Item}: {path}");
                 }
             }
@@ -245,16 +303,32 @@ public static class DemoSoakAudit
                 if (!resources.ContainsKey(item)) throw new InvalidDataException($"Resource disappeared: {item}: {path}");
             previousResources = resources;
         }
-        Console.WriteLine(JsonSerializer.Serialize(new {
+        var summary = new {
             Seed=seed, Days=days, WorldSeconds=previousSeconds, Decisions=previousDecisions, DaysWithoutDecisions=daysWithoutDecisions,
-            LivingResidents=new { Minimum=minimumResidents, Maximum=maximumResidents },
+            LivingResidents=legacyDays == 0 ? new { Minimum=minimumResidents, Maximum=maximumResidents } : null,
             SettlementPopulation=new { Minimum=minimumPopulation, Maximum=maximumPopulation },
             DaysWithoutPositiveEcologyGroup=daysWithoutEcologyGroups, FirstMarketTradeDay=firstMarketTradeDay,
-            FirstOrderFillDay=firstOrderFillDay, LastOrderFillDay=lastOrderFillDay,
-            DaysWithOrderFills=daysWithOrderFills, LongestConsecutiveDaysWithoutOrderFills=longestOrderFillGap,
-            ClosingDaysWithoutOrderFills=days-lastOrderFillDay.GetValueOrDefault(),
-            OrderBookClosingPrices=prices.Values.OrderBy(p=>p.Venue,StringComparer.Ordinal).ThenBy(p=>p.Resource,StringComparer.Ordinal),
-            ClosingResources=previousResources.Values
-        }));
+            FirstOrderFillDay=legacyDays == 0 ? firstOrderFillDay : null,
+            LastOrderFillDay=legacyDays == 0 ? lastOrderFillDay : null,
+            DaysWithOrderFills=legacyDays == 0 ? (int?)daysWithOrderFills : null,
+            LongestConsecutiveDaysWithoutOrderFills=legacyDays == 0 ? (int?)longestOrderFillGap : null,
+            ClosingDaysWithoutOrderFills=legacyDays == 0 ? (int?)(days-lastOrderFillDay.GetValueOrDefault()) : null,
+            OrderBookClosingPrices=legacyDays == 0 ?
+                prices.Values.OrderBy(p=>p.Venue,StringComparer.Ordinal).ThenBy(p=>p.Resource,StringComparer.Ordinal) : null,
+            ClosingResources=daysWithoutStockBreakdown < days ? previousResources.Values : null
+        };
+        if (daysWithoutStockBreakdown == 0)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(summary));
+            return;
+        }
+        var partial = JsonSerializer.SerializeToNode(summary)!.AsObject();
+        partial["LegacyReportingDays"] = legacyDays;
+        partial["LegacyClosingResourceFlows"] = JsonSerializer.SerializeToNode(legacyFlows.Values);
+        partial["DaysWithoutResourceStockBreakdown"] = daysWithoutStockBreakdown;
+        if (daysWithoutStockBreakdown == days && previousResources.Count > 0)
+            partial["ClosingResourceLedgerTotals"] = JsonSerializer.SerializeToNode(previousResources.Values
+                .Select(resource => new { resource.Item, resource.Sources, resource.Consumed, resource.Circulating }));
+        Console.WriteLine(partial.ToJsonString());
     }
 }

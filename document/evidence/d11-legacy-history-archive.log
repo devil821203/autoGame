@@ -1,0 +1,18 @@
+d03-funded-soak seed=73419 modern_days=120 exact_match=true
+d03-settlement-soak seed=73419 modern_days=30 exact_match=true
+d07-spare-soak-73420 seed=73420 modern_days=120 exact_match=true
+d11-action-history-soak seed=73419 modern_days=120 exact_match=true
+d11-clinic-capital seed=73420 modern_days=263 exact_match=true
+d11-current-autonomous seed=73420 modern_days=120 exact_match=true
+d11-demo-soak seed=73419 total_days=50 legacy_days=20 days_without_stock_breakdown=50 strict_exit=1 decisions=33688 flows=12
+d11-demo-soak seed=73420 total_days=51 legacy_days=20 days_without_stock_breakdown=51 strict_exit=1 decisions=34366 flows=12
+d11-depleted-current seed=73419 modern_days=120 exact_match=true
+d11-depleted-current seed=73420 modern_days=120 exact_match=true
+d11-indexed-continuation seed=73419 modern_days=263 exact_match=true
+d11-indexed-current seed=73420 modern_days=263 exact_match=true
+d11-natural-town seed=73420 modern_days=120 exact_match=true
+d11-posttrade seed=73419 modern_days=120 exact_match=true
+d11-soak seed=73419 total_days=13 legacy_days=13 days_without_stock_breakdown=13 strict_exit=1 decisions=8770 flows=12
+d11-soak seed=73420 total_days=13 legacy_days=13 days_without_stock_breakdown=13 strict_exit=1 decisions=8770 flows=12
+d11-town-services seed=73419 modern_days=174 exact_match=true
+d11-working-residents seed=73420 modern_days=158 exact_match=true

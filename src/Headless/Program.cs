@@ -43,9 +43,9 @@ try
         DemoSoakAudit.MarketSnapshot(marketSnapshot);
         return 0;
     }
-    if (args.Length == 4 && args[0] == "--demo-soak-audit")
+    if (args is ["--demo-soak-audit" or "--demo-soak-audit-legacy", var auditDirectory, var auditSeed, var auditDays])
     {
-        DemoSoakAudit.Run(args[1], ulong.Parse(args[2]), int.Parse(args[3]));
+        DemoSoakAudit.Run(auditDirectory, ulong.Parse(auditSeed), int.Parse(auditDays), allowLegacyReports: args[0] == "--demo-soak-audit-legacy");
         return 0;
     }
     if (args.Length == 4 && args[0] == "--demo-soak")
