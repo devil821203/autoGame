@@ -133,6 +133,27 @@ internal static class DiscreteEventTests
             s=JsonSerializer.Deserialize<DiscreteEventState>(JsonSerializer.Serialize(s))!;s.Pending.Add(item);
             try{new EventScheduler(s);throw new Exception("Consumed event replay accepted");}catch(InvalidDataException){}
         }),
+        ("DES persisted pending ids are unique and match their sequence ids", () => {
+            var state = Fresh();
+            var scheduler = new EventScheduler(state);
+            var first = scheduler.Schedule(10, SimulationEventKind.Signal, "first");
+            var second = scheduler.Schedule(20, SimulationEventKind.Signal, "second");
+            foreach (var forged in new[] { second with { EventId = first.EventId }, second with { SequenceId = first.SequenceId }, first with { DueAt = second.DueAt } })
+            {
+                state.Pending[1] = forged;
+                try { _ = new EventScheduler(state); throw new Exception("Invalid pending identity accepted"); }
+                catch (InvalidDataException) { }
+            }
+        }),
+        ("Legacy wake indexing retains only addressed notification ticks", () => {
+            var w = TestScenarioCatalog.Create("methods");
+            w.Events = [new(5, 3, "old", "notice", ""), new(9, 12, "latest", "notice", ""), new(11, 15, "unheard", "notice", "")];
+            Check(WorldSpatialIndex.LatestNotifications(w).Count == 0, "Unaddressed events produced wake entries");
+            w.Notifications = [new(9, "player"), new(5, "player"), new(5, "witness"), new(100, "missing")];
+            var ticks = WorldSpatialIndex.LatestNotifications(w);
+            Check(ticks.Count == 3 && ticks["player"] == 12 && ticks["witness"] == 3 && ticks["missing"] == -1,
+                "Notification recipients or latest visible ticks drifted");
+        }),
         ("DES rejects unconverted off-grid actions rather than shortening their duration", () => {
             var e=Engine();e.AdvanceTo(1020);string before=WorldCodec.Digest(e.Snapshot());
             var result=e.ExecutePlayerActivity(new("off-grid-rest","player","player","stamina",1,0,DecisionSource.Player,ActionKind.Rest));

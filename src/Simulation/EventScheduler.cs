@@ -7,11 +7,12 @@ namespace Cultivation.Simulation;
 public sealed class EventScheduler
 {
     private readonly DiscreteEventState state;
-    private readonly PriorityQueue<SimulationEvent, (long DueAt, int Phase, long Accepted, long Sequence)> heap = new();
+    private readonly PriorityQueue<SimulationEvent, (long DueAt, int Phase, long Accepted, long Sequence)> heap;
     public EventScheduler(DiscreteEventState state)
     {
         Validate(state);
         this.state = state;
+        heap = new(state.Pending.Count);
         foreach (var item in state.Pending) heap.Enqueue(item, Priority(item));
     }
     public long WorldTime => state.WorldTime;
@@ -90,12 +91,16 @@ public sealed class EventScheduler
         if (state.FormatVersion != 1 || state.Rules is not { TimeUnit: "Seconds", MaximumEventsPerAdvance: > 0, MaximumEventsAtSameTime: > 0 } ||
             state.WorldTime < 0 || state.NextSequence < 1 || state.Pending is null || state.Versions is null ||
             state.ConsumedEventIds is null || state.ConsumedEventIds.Any(id => id <= 0 || id >= state.NextSequence) ||
-            state.Versions.Any(p => string.IsNullOrWhiteSpace(p.Key) || p.Value < 0) ||
-            state.Pending.Select(e => e.EventId).Distinct().Count() != state.Pending.Count ||
-            state.Pending.Select(e => e.SequenceId).Distinct().Count() != state.Pending.Count ||
-            state.Pending.Any(e => e.EventId <= 0 || e.EventId != e.SequenceId || e.SequenceId >= state.NextSequence ||
-                state.ConsumedEventIds.Contains(e.EventId) || e.DueAt < state.WorldTime || !Enum.IsDefined(e.Kind) || string.IsNullOrWhiteSpace(e.CorrelationId) ||
-                !state.Versions.TryGetValue(e.CorrelationId, out long version) || e.Version < 0 || e.Version > version))
+            state.Versions.Any(p => string.IsNullOrWhiteSpace(p.Key) || p.Value < 0))
             throw new InvalidDataException("time/discrete-events.json: invalid rules or persisted event queue");
+
+        // Event IDs and sequence IDs must match, so one set checks uniqueness for both.
+        var pendingIds = new HashSet<long>(state.Pending.Count);
+        foreach (var e in state.Pending)
+            if (e.EventId <= 0 || e.EventId != e.SequenceId || e.SequenceId >= state.NextSequence ||
+                !pendingIds.Add(e.EventId) || state.ConsumedEventIds.Contains(e.EventId) ||
+                e.DueAt < state.WorldTime || !Enum.IsDefined(e.Kind) || string.IsNullOrWhiteSpace(e.CorrelationId) ||
+                !state.Versions.TryGetValue(e.CorrelationId, out long version) || e.Version < 0 || e.Version > version)
+                throw new InvalidDataException("time/discrete-events.json: invalid rules or persisted event queue");
     }
 }

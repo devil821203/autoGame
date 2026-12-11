@@ -11,7 +11,23 @@ internal sealed class WorldSpatialIndex(WorldState world)
 
     internal static Dictionary<string, long> LatestNotifications(WorldState w)
     {
-        var ticks = w.Events.ToDictionary(e => e.Sequence, e => e.Tick);
-        return w.Notifications.GroupBy(n => n.RecipientId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Max(n => ticks.GetValueOrDefault(n.EventSequence, -1)), StringComparer.Ordinal);
+        var latest = new Dictionary<string, long>(StringComparer.Ordinal);
+        if (w.Notifications.Count == 0) return latest;
+
+        var remaining = w.Notifications.Select(notification => notification.EventSequence).ToHashSet();
+        var ticks = new Dictionary<long, long>(remaining.Count);
+        foreach (var e in w.Events)
+        {
+            if (!remaining.Remove(e.Sequence)) continue;
+            ticks.Add(e.Sequence, e.Tick);
+            if (remaining.Count == 0) break;
+        }
+        foreach (var notification in w.Notifications)
+        {
+            long tick = ticks.GetValueOrDefault(notification.EventSequence, -1);
+            if (!latest.TryGetValue(notification.RecipientId, out long previous) || tick > previous)
+                latest[notification.RecipientId] = tick;
+        }
+        return latest;
     }
 }
