@@ -48,7 +48,7 @@ internal static class SaveMigration
 
     internal static WorldState Read(string json) => Read(() => JsonNode.Parse(json));
 
-    internal static WorldState ReadUtf8(byte[] json) => Read(() => JsonNode.Parse(json));
+    internal static WorldState ReadUtf8(ReadOnlyMemory<byte> json) => Read(() => JsonNode.Parse(json.Span));
 
     private static WorldState Read(Func<JsonNode?> parse)
     {

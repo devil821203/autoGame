@@ -1,0 +1,55 @@
+using Cultivation.Domain;
+using Cultivation.Persistence;
+using Cultivation.Simulation;
+
+string source = Path.GetFullPath(args[0]);
+string output = Path.GetFullPath(args[1]);
+var sqlite = new SqliteWorldStore();
+var original = sqlite.Load(source);
+var events = original.Time?.DiscreteEvents ?? throw new InvalidDataException("Checkpoint has no event time");
+long dayLength = checked(DiscreteTime.SecondsPerStep(original) * original.Time!.Rules.TicksPerDay);
+long start = events.WorldTime;
+long target = checked((start / dayLength + 1) * dayLength);
+if (start % dayLength != 0) throw new InvalidDataException("Expected a daily checkpoint");
+Console.WriteLine($"START day={start / dayLength} seconds={start} next_day={target / dayLength} target={target}");
+var engine = new SimulationEngine(original);
+long last = start;
+int processed = 0, discarded = 0;
+AdvanceResult step;
+do
+{
+    step = engine.AdvanceTo(target, autonomous: true);
+    if (step.Reason is AdvanceStopReason.PlayerBattle or AdvanceStopReason.ControlRequired ||
+        step.Reason != AdvanceStopReason.TargetReached && step.WorldTime == last && step.Processed == 0 && step.Discarded == 0)
+        throw new InvalidOperationException($"Unattended advance stopped: {step}");
+    last = step.WorldTime;
+    processed += step.Processed;
+    discarded += step.Discarded;
+    Console.WriteLine($"ADVANCE seconds={last} reason={step.Reason} processed={processed} discarded={discarded}");
+} while (step.Reason != AdvanceStopReason.TargetReached);
+
+var snapshot = engine.Snapshot();
+string jsonPath = Path.Combine(output, "day264.json");
+string sqlitePath = Path.Combine(output, "day264.sqlite");
+var json = new JsonWorldStore();
+string digest = WorldCodec.Digest(snapshot);
+json.Save(jsonPath, snapshot);
+Console.WriteLine($"JSON_WRITTEN bytes={new FileInfo(jsonPath).Length} digest={digest}");
+if (WorldCodec.Digest(json.Load(jsonPath)) != digest)
+    throw new InvalidDataException("Day boundary JSON read did not reproduce the state");
+Console.WriteLine("JSON_ROUND_TRIP_PASS");
+
+try
+{
+    sqlite.Save(sqlitePath, snapshot);
+    Console.WriteLine($"SQLITE_WRITTEN bytes={new FileInfo(sqlitePath).Length}");
+    if (WorldCodec.Digest(sqlite.Load(sqlitePath)) != digest)
+        throw new InvalidDataException("Day boundary SQLite read did not reproduce the state");
+    Console.WriteLine("SQLITE_ROUND_TRIP_PASS");
+}
+catch (InvalidDataException error) when (error.Message.StartsWith("SQLite 18:", StringComparison.Ordinal))
+{
+    if (File.Exists(sqlitePath) || Directory.EnumerateFiles(output, "*.tmp*").Any())
+        throw new InvalidDataException("A failed publish left an output or staging file", error);
+    Console.WriteLine($"SQLITE_LIMIT_REPRODUCED {error.Message}; output=false staging=false");
+}

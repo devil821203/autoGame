@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json.Nodes;
 using Cultivation.Domain;
 using Cultivation.Persistence;
@@ -42,12 +43,53 @@ internal static class PersistenceMigrationTests
                     if (!rejected) throw new Exception("Unsupported version loaded");
                 });
             }
+        }),
+        ("JSON saves retain their historical BOM and malformed UTF8 decoding", () =>
+        {
+            var world = PlayerDemoScenario.Create("舊檔修士🌿");
+            var document = JsonNode.Parse(WorldCodec.Serialize(world))!.AsObject();
+            document["SchemaVersion"] = 1;
+            foreach (Encoding encoding in new[]
+            {
+                Encoding.UTF8, Encoding.Unicode, Encoding.BigEndianUnicode, Encoding.UTF32, new UTF32Encoding(true, true)
+            })
+            {
+                WithFile(document.ToJsonString(), path =>
+                {
+                    byte[] before = File.ReadAllBytes(path);
+                    var loaded = new JsonWorldStore().Load(path);
+                    if (WorldCodec.Digest(loaded) != WorldCodec.Digest(world) || !File.ReadAllBytes(path).SequenceEqual(before))
+                        throw new Exception($"Legacy {encoding.WebName} save changed");
+                }, encoding);
+            }
+
+            const string marker = "INVALID_UTF8_PROBE";
+            var characters = document["Characters"]!.AsArray();
+            var controlled = characters.Single(character => character!["Id"]!.GetValue<string>() == world.ControlledCharacterId)!;
+            controlled["Name"] = marker;
+            WithFile(document.ToJsonString(), path =>
+            {
+                byte[] source = File.ReadAllBytes(path);
+                int offset = source.AsSpan().IndexOf("INVALID_UTF8_PROBE"u8);
+                if (offset < 0) throw new Exception("Malformed UTF8 fixture has no marker");
+                byte[] malformed = source[..offset].Concat(new byte[] { 0xff }).Concat(source[(offset + marker.Length)..]).ToArray();
+                File.WriteAllBytes(path, malformed);
+                var loaded = new JsonWorldStore().Load(path);
+                if (loaded.Characters.Single(character => character.Id == world.ControlledCharacterId).Name != "\uFFFD" ||
+                    !File.ReadAllBytes(path).SequenceEqual(malformed))
+                    throw new Exception("Historical UTF8 replacement changed");
+            });
         })
     };
-    private static void WithFile(string json, Action<string> run)
+    private static void WithFile(string json, Action<string> run, Encoding? encoding = null)
     {
         string path = Path.Combine(Path.GetTempPath(), "cultivation-migration-" + Guid.NewGuid().ToString("N") + ".json");
-        try { File.WriteAllText(path, json); run(path); }
+        try
+        {
+            if (encoding is null) File.WriteAllText(path, json);
+            else File.WriteAllText(path, json, encoding);
+            run(path);
+        }
         finally { if (File.Exists(path)) File.Delete(path); }
     }
 }

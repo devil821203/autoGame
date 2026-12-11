@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Unicode;
 using Cultivation.Domain;
 using Cultivation.Simulation;
 
@@ -32,8 +34,28 @@ public sealed class JsonWorldStore : IWorldStore
 
     public WorldState Load(string path)
     {
-        var world = SaveMigration.Read(File.ReadAllText(path));
+        using var stream = File.OpenRead(path);
+        var world = ReadSnapshot(stream);
         WorldIntegrity.Validate(world);
         return world;
+    }
+
+    private static WorldState ReadSnapshot(FileStream stream)
+    {
+        if (stream.Length <= Array.MaxLength)
+        {
+            var bytes = new byte[(int)stream.Length];
+            stream.ReadExactly(bytes);
+            if (Utf8.IsValid(bytes))
+            {
+                int start = bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? Encoding.UTF8.Preamble.Length : 0;
+                return SaveMigration.ReadUtf8(bytes.AsMemory(start));
+            }
+            stream.Position = 0;
+        }
+
+        // Preserve BOM detection and the old decoder's replacement behavior for legacy files.
+        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return SaveMigration.Read(reader.ReadToEnd());
     }
 }

@@ -1,0 +1,9 @@
+﻿dotnet G:\git\autoGame\.tools\d11-read-json-utf8/day-boundary/DayBoundaryProbe.dll G:\git\autoGame\.tools\d11-regional-cell-checkpoint\day263-73420.sqlite G:\git\autoGame\.tools\d11-read-json-utf8\day-boundary-data-73420
+source_sha256_before=C3B1E751C3F1065DC3594864A169D88BB8C6778455785213C87D8DB5643BC0E2
+START day=263 seconds=22723200 next_day=264 target=22809600
+ADVANCE seconds=22809600 reason=TargetReached processed=1832 discarded=3
+JSON_WRITTEN bytes=1000732680 digest=4DF9ECC4D7E145CA3F2E5F4DDB622605E21049ED12007EA6B055561F8AFD5FAF
+JSON_ROUND_TRIP_PASS
+SQLITE_LIMIT_REPRODUCED SQLite 18: string or blob too big; output=false staging=false
+source_sha256_after=C3B1E751C3F1065DC3594864A169D88BB8C6778455785213C87D8DB5643BC0E2
+json_checkpoint_sha256=894203478DA1A889CA4254DA7923FEA26D0FB6AD10834D8A88DB1BD79B8F9AFF
