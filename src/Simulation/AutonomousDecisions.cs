@@ -5,9 +5,10 @@ namespace Cultivation.Simulation;
 
 internal static class AutonomousDecisions
 {
-    internal static void Queue(WorldState w, IActionPlanner planner, bool playerOnly = false, IReadOnlyList<string>? requestedActors = null)
+    internal static void Queue(WorldState w, IActionPlanner planner, bool playerOnly = false, IReadOnlyList<string>? requestedActors = null,
+        IReadOnlyDictionary<string, CharacterState>? charactersById = null)
     {
-        var spatial = new WorldSpatialIndex(w);
+        var spatial = new WorldSpatialIndex(w, charactersById);
         IEnumerable<CharacterState> sourceActors=requestedActors is null?w.Characters:requestedActors.Select(id=>spatial.ById[id]);
         bool regionalDecisions=w.Performance is not null || w.HexMap?.Regional?.Frontier is not null;
         var actors = sourceActors.Where(c => (PlayerControl.IsControlled(w,c.Id) ? w.PlayerAutoSchedule : !playerOnly) && !(w.BoardBattle is { Phase: BoardBattlePhase.Active } activeBoard && activeBoard.Fighters.Any(f => f.ActorId == c.Id)) && (c.RegionId == "valley" || regionalDecisions) && c.MonsterKind == MonsterKind.None).ToArray();

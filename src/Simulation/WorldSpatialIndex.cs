@@ -2,10 +2,12 @@ using Cultivation.Domain;
 
 namespace Cultivation.Simulation;
 
-internal sealed class WorldSpatialIndex(WorldState world)
+internal sealed class WorldSpatialIndex(WorldState world, IReadOnlyDictionary<string, CharacterState>? charactersById = null)
 {
-    internal Dictionary<string, CharacterState> ById { get; } = world.Characters.ToDictionary(c => c.Id, StringComparer.Ordinal);
-    internal ILookup<string, CharacterState> ByRegion { get; } = world.Characters.ToLookup(c => c.RegionId, StringComparer.Ordinal);
+    private ILookup<string, CharacterState>? byRegion;
+
+    internal IReadOnlyDictionary<string, CharacterState> ById { get; } = charactersById ?? world.Characters.ToDictionary(c => c.Id, StringComparer.Ordinal);
+    internal ILookup<string, CharacterState> ByRegion => byRegion ??= world.Characters.ToLookup(c => c.RegionId, StringComparer.Ordinal);
     internal ILookup<(string Region, string Location), CharacterState> ByLocation { get; } = world.Characters.ToLookup(c => (c.RegionId, c.DemoLocationId));
     internal HashSet<string> ScheduledActors { get; } = world.Scheduled.Select(s => s.Intent.ActorId).ToHashSet(StringComparer.Ordinal);
 

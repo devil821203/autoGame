@@ -1,0 +1,41 @@
+PASS R2 terminal event lookup still rejects missing and duplicate mission receipts
+PASS R3 actual medicine pulse wakes only its healed owner at deadline and survives snapshot
+PASS R3 medicine without health change never wakes its owner or revives incapacitated actors
+PASS R3 battle damage is targeted and retained while the world planner stays asleep
+PASS R3 durability loss wakes its owner once per battle without repeated wear notifications
+PASS R3 appointments and expulsion wake only the changed member and survive snapshot
+PASS R3 voluntary membership changes notify the member and organization leader
+PASS R3 changed public policy wakes local observers while identical policy does not
+PASS R3 rejected governance does not wake or mutate its intended target
+PASS R3 resource credit wakes only recipient after deferred or reserved transfer completes
+PASS R3 failed transfer never wakes intended recipient
+PASS R3 organization account credit creates no character request
+PASS R3 busy recipient retains resource notification until its own action completes
+PASS R3 mission publication wakes local eligible observers without remote or private leakage
+PASS R3 accepted contract cancellation and expiry notify moved participants with deterministic continuation
+PASS R3 partial and final mission deliveries wake board observers while keeping payment rules
+PASS R3 automatic mission publication uses shared board visibility
+PASS R3 busy action retains notification FIFO and merges completion after snapshot
+PASS R3 busy FIFO head does not block ready actors and regains priority when finished
+PASS R3 AP-only busy request keeps reasons until its exact available window
+PASS R3 FIFO reaches planner unchanged by actor IDs and legacy cursor
+PASS R3 same-second notifications retain reasons without another evaluation
+PASS R3 independent busy world defers same-second wakes to completion without polling
+PASS R3 targeted notification invalidates idle retry without duplicating it
+PASS R3 social invitations and responses wake only direct participants
+PASS R3 social expiration wakes both participants once and survives snapshot
+PASS R3 no event does not call planner and idle retry survives snapshot
+PASS R3 player autonomy toggle leaves ordinary NPC decisions enabled
+PASS R3 directed notifications merge and leave unrelated actors asleep
+PASS R3 remote market facts require local observation and expire
+PASS R3 regional shop observations use the local public stock
+PASS R3 local announcement provenance survives a snapshot
+PASS R3 decision budget preserves FIFO requests and deterministic continuation
+PASS R3 format six protects queue and corrupt provenance is rejected
+R3_DAY_PROGRESS 1 {"QingyunMind":0,"QingyunFist":33,"MightyBrick":0}
+R3_DAY_PROGRESS 2 {"QingyunMind":0,"QingyunFist":66,"MightyBrick":0}
+R3_DAY_PROGRESS 3 {"QingyunMind":0,"QingyunFist":99,"MightyBrick":0}
+R3_DAY_PROGRESS 4 {"QingyunMind":0,"QingyunFist":100,"MightyBrick":32}
+R3_FOUR_DAY_EVIDENCE {"Tick":576,"Seconds":345600,"Evaluations":5910,"PlannerCalls":4921,"Methods":{"QingyunMind":0,"QingyunFist":100,"MightyBrick":32},"Actor":{"Id":"player","Name":"\u884C\u8005","TestProfession":0,"MortalCultivation":{"Stage":0,"SpiritLevel":0,"BodyLevel":1,"QiLevel":0,"Experience":{"Constitution":0,"Strength":32},"AttributeGrowth":{"Constitution":1,"Strength":0},"BaseAttributes":{"Intelligence":10,"MentalStrength":10,"DivineSense":10,"Willpower":10,"Strength":10,"Agility":10,"Constitution":10,"Sensitivity":10,"QiSense":10,"Comprehension":10,"Luck":10},"QiInitiationExperience":0,"QiExperience":0,"Awakening":0,"AwakeningAttempts":0},"CurrentAttributeModifiers":{},"SeverelyInjured":false,"CraftedWeaponId":null,"EquippedArmorId":null,"EquipmentAttackBonus":0,"EquipmentDefenseBonus":0,"LegacyWeaponBroken":false,"LifeSkills":{"MedicineExperience":0,"PharmacyExperience":0,"SmithingExperience":0},"Mindset":50,"Stamina":{"Current":97,"Resting":false,"Unconscious":false,"HomeLocationId":null,"HasBed":false},"HexPosition":{"Q":2,"R":3},"RegionId":"valley","DemoLocationId":"town","MonsterKind":0,"AlchemyChance":0,"WealthWeight":0.25,"GrowthWeight":8,"Caution":1,"Cultivation":50,"Aspiration":0,"AlchemyTalent":1,"AlchemyExperience":0,"GatheringExperience":0,"DesiredStones":30,"DesiredCultivation":100,"Health":100,"SocialWeight":0.1,"MarketAffinity":0.5,"Reputation":0,"DesiredReputation":20,"SectAffinity":0.5,"Identity":1,"OrganizationId":"sect","Position":2,"Realm":2,"MethodId":"qingmu","MethodExperience":20,"EquippedWeaponId":null,"BaseAttack":10,"BaseDefense":2,"Hostile":false,"CombatDrive":0.5,"CombatExperience":0,"MentorId":null,"SocialCooldownUntil":0}}
+PASS R3 real player autonomy grows methods across four days
+35/35 passed

@@ -153,7 +153,7 @@ public static class EventDecisions
         var index=w.Characters.ToDictionary(a=>a.Id,StringComparer.Ordinal);
         var readiness = new Readiness(w, autonomous);
         var selected=new List<DecisionRequest>();
-        foreach(var request in mode.Ready.Values.OrderBy(r=>r.Sequence).ToArray())
+        foreach(var request in mode.Ready.Values.OrderBy(r=>r.Sequence))
         {
             if(readiness.NextDrainAt(index[request.ActorId]) is not {} due||due>now)continue;
             selected.Add(request);if(selected.Count==remaining)break;
@@ -165,7 +165,7 @@ public static class EventDecisions
             mode.Traces[request.ActorId]=new(request.ActorId,now,request.Reasons.Order().ToArray(),false,null,[],"Decision request processed");
         }
         mode.BudgetUsed+=selected.Count;
-        AutonomousDecisions.Queue(w,new CountedPlanner(planner,mode),requestedActors:selected.Select(r=>r.ActorId).ToArray());
+        AutonomousDecisions.Queue(w,new CountedPlanner(planner,mode),requestedActors:selected.Select(r=>r.ActorId).ToArray(),charactersById:index);
         foreach(var request in selected)
         {
             var pending=w.Pending.LastOrDefault(p=>p.Intent.ActorId==request.ActorId);
