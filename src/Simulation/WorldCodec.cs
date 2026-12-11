@@ -23,6 +23,12 @@ public static class WorldCodec
                     .ShouldSerialize = static (_,_) => false;
                 return;
             }
+            if (info.Type == typeof(DiscreteEventState))
+            {
+                info.Properties.Single(property => property.Name == nameof(DiscreteEventState.ConsumedEventIds))
+                    .ShouldSerialize = static (_,_) => false;
+                return;
+            }
             if (info.Type == typeof(HexMapState))
             {
                 info.Properties.Single(property => property.Name == nameof(HexMapState.Tiles))
@@ -56,6 +62,8 @@ public static class WorldCodec
         if (world.Time is { } time)
         {
             clone.Time!.Charges = time.Charges is null ? null! : new(time.Charges);
+            if (time.DiscreteEvents is { } events)
+                clone.Time.DiscreteEvents!.ConsumedEventIds = events.ConsumedEventIds is null ? null! : new(events.ConsumedEventIds);
             if (time.EventDecisions is { } decisions)
                 clone.Time.EventDecisions!.Traces = decisions.Traces?.ToDictionary(pair => pair.Key,
                     pair => pair.Value is { } trace ? trace with

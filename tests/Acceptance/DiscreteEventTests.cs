@@ -21,6 +21,22 @@ internal static class DiscreteEventTests
         { Calls++; if (fail && Calls == 2) throw new InvalidOperationException("Injected decision failure"); return []; }
     }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[] {
+        ("World clone preserves consumed event IDs in an independent set", () => {
+            var world = TestScenarioCatalog.Create("methods");
+            DiscreteTime.EnableFresh(world);
+            var state = world.Time!.DiscreteEvents!;
+            var queue = new EventScheduler(state);
+            queue.Schedule(1, SimulationEventKind.Signal, "first");
+            queue.Schedule(2, SimulationEventKind.Signal, "second");
+            queue.AdvanceTo(1, _ => { });
+
+            var clone = WorldCodec.Clone(world);
+            var copy = clone.Time!.DiscreteEvents!;
+            Check(WorldCodec.Digest(clone) == WorldCodec.Digest(world), "Clone changed the world digest");
+            new EventScheduler(copy).AdvanceTo(2, _ => { });
+            Check(state.ConsumedEventIds.Count == 1 && copy.ConsumedEventIds.Count == 2,
+                "Advancing the clone changed the original consumed event IDs");
+        }),
         ("DES exact 17 and 30 minute events resolve at their due seconds in stable order", () => {
             var s = Fresh(); var q = new EventScheduler(s); var seen = new List<string>();
             q.Schedule(1800, SimulationEventKind.Signal, "a"); q.Schedule(1020, SimulationEventKind.Signal, "b");
