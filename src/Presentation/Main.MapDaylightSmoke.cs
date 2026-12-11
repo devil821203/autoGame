@@ -89,31 +89,64 @@ public partial class Main
             var activeGather = gatherEngine.Snapshot();
             if (activeGather.Scheduled.SingleOrDefault(work => work.Intent.Id == gather.Id) is not { } gatherAction)
                 throw new InvalidOperationException("Gather activity did not enter running state: " + string.Join(", ", activeGather.Events.TakeLast(6).Select(item => item.Kind + " " + item.Detail)));
-            async Task<int> DrawGather(WorldState frame)
+            async Task<int> WorkPixels(WorldState frame, string color = "c9e79bff")
             {
                 await RenderAt(frame);
                 using var picture = viewport.GetTexture().GetImage();
                 var center = (Vector2I)canvas.PlayerScreenPosition;
-                return Enumerable.Range(-13, 26).Count(x => picture.GetPixel(center.X + x, center.Y + 18).ToHtml() == "c9e79bff");
+                return Enumerable.Range(-13, 26).Count(x => picture.GetPixel(center.X + x, center.Y + 18).ToHtml() == color);
             }
-            if (await DrawGather(activeGather) != 0) throw new InvalidOperationException("New gather action was already advanced");
+            if (await WorkPixels(activeGather) != 0) throw new InvalidOperationException("New gather action was already advanced");
             long dueAt = gatherAction.DueAtSeconds ?? checked(gatherAction.DueTick * DiscreteTime.SecondsPerStep(activeGather));
             long midpoint = dueAt / 2;
             gatherEngine.AdvanceTo(midpoint);
             var halfway = gatherEngine.Snapshot();
-            int fill = await DrawGather(halfway);
-            if (fill is < 11 or > 15 || fill != await DrawGather(WorldCodec.Clone(halfway)))
+            int fill = await WorkPixels(halfway);
+            if (fill is < 11 or > 15 || fill != await WorkPixels(WorldCodec.Clone(halfway)))
                 throw new InvalidOperationException($"Gather progress did not reflect elapsed time or replay: {fill}");
             using (var capture = viewport.GetTexture().GetImage())
                 if (capture.SavePng(ProjectSettings.GlobalizePath("user://gather-halfway.png")) != Error.Ok)
                     throw new IOException("Unable to capture gather progress");
             gatherEngine.AdvanceTo(dueAt);
             var gathered = gatherEngine.Snapshot();
-            if (gathered.Scheduled.Any(work => work.Intent.Id == gather.Id) || !gathered.Ledger.Any(row => row.ActionId == gather.Id && row.Reason == "Gathered") || await DrawGather(gathered) != 0)
+            if (gathered.Scheduled.Any(work => work.Intent.Id == gather.Id) || !gathered.Ledger.Any(row => row.ActionId == gather.Id && row.Reason == "Gathered") || await WorkPixels(gathered) != 0)
                 throw new InvalidOperationException("Settled gather still appeared on the map");
             canvas.KnownCells = new HashSet<HexCoord> { at };
             sample = original;
             GD.Print($"MAP_GATHER_PROGRESS_PASS halfway_pixels={fill} replay=true cleared=true due={dueAt}");
+            foreach (var (roleId, recipe) in new[] { ("pharmacist", "ointment"), ("smith", "iron-sword") })
+            {
+                var producerRole = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(candidate => candidate.Id == roleId);
+                var producerWorld = PlayableDemoScenario.Create("生產驗收", 73420, producerRole);
+                string producer = producerWorld.ControlledCharacterId;
+                var origin = HexNavigation.Position(producerWorld.HexMap!, producerWorld.Characters.Single(actor => actor.Id == producer));
+                canvas.KnownCells = new HashSet<HexCoord> { origin };
+                var craftEngine = new SimulationEngine(producerWorld);
+                var craft = new ActionIntent("visible-craft-" + recipe, producer, producer, recipe, 1, 0, DecisionSource.Player, ActionKind.CraftLifeItem);
+                if (ActionValidator.Validate(producerWorld, craft) is { } reason) throw new InvalidOperationException(reason);
+                craftEngine.Submit(craft);
+                craftEngine.AdvanceTo(0);
+                var started = craftEngine.Snapshot();
+                var production = started.LifeSystem!.Work.Single(task => task.Intent.Id == craft.Id);
+                long due = production.DueAtSeconds ?? checked(production.DueTick * DiscreteTime.SecondsPerStep(started));
+                craftEngine.AdvanceTo(due / 2);
+                var halfwayCraft = craftEngine.Snapshot();
+                int width = await WorkPixels(halfwayCraft, "efbf73ff");
+                var restoredCraft = WorldCodec.Deserialize(WorldCodec.Serialize(halfwayCraft));
+                if (width is < 11 or > 15 || width != await WorkPixels(restoredCraft, "efbf73ff"))
+                    throw new InvalidOperationException($"Production progress mismatch for {recipe}: {width}");
+                using (var capture = viewport.GetTexture().GetImage())
+                    if (capture.SavePng(ProjectSettings.GlobalizePath($"user://craft-{recipe}-halfway.png")) != Error.Ok)
+                        throw new IOException("Unable to capture production progress");
+                var resumedCraft = new SimulationEngine(restoredCraft);
+                resumedCraft.AdvanceTo(due);
+                var finished = resumedCraft.Snapshot();
+                if (finished.LifeSystem!.Receipts.Count(receipt => receipt.ActionId == craft.Id) != 1 ||
+                    await WorkPixels(finished, "efbf73ff") != 0)
+                    throw new InvalidOperationException($"Production failed or progress did not clear for {recipe}");
+                GD.Print($"MAP_PRODUCTION_PROGRESS_PASS recipe={recipe} halfway_pixels={width} restored=true cleared=true");
+            }
+            canvas.KnownCells = new HashSet<HexCoord> { at };
             var night=await RenderAt(sample);
             sample.Time.DiscreteEvents!.WorldTime=daySeconds/2;
             var noon=await RenderAt(sample);
