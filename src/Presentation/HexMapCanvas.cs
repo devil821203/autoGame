@@ -6,6 +6,8 @@ namespace Cultivation.Presentation;
 public partial class HexMapCanvas : Control
 {
     private readonly Font drawFont = PresentationFonts.Create();
+    private Texture2D? wolfIcon;
+    private readonly Dictionary<HexCoord, bool> monsterMarkers = [];
     public event Action<HexCoord>? Selected;
     private WorldState? world;
     private HexCoord? selected;
@@ -45,6 +47,7 @@ public partial class HexMapCanvas : Control
         CustomMinimumSize = new(850, 430);
         ClipContents = true;
         MouseFilter = MouseFilterEnum.Stop;
+        wolfIcon = GD.Load<Texture2D>("res://assets/monsters/mountain_wolf_v01.png");
         SetProcess(false);
     }
 
@@ -123,6 +126,14 @@ public partial class HexMapCanvas : Control
     }
     public void Refresh(WorldState snapshot, HexCoord? selection)
     {
+        monsterMarkers.Clear();
+        if (snapshot.HexMap?.Ecology is { } ecology)
+        {
+            foreach (var group in ecology.Populations)
+                if (group.Count > 0) RecordMonster(group.Cell, group.Species);
+            foreach (var elite in ecology.Individuals)
+                if (elite.Health > 0) RecordMonster(elite.Cell, elite.Species);
+        }
         UpdateAvatar(snapshot);
         world = snapshot;
         selected = selection;
@@ -130,6 +141,9 @@ public partial class HexMapCanvas : Control
         PositionAvatar();
         QueueRedraw();
     }
+    private void RecordMonster(HexCoord cell, string species) =>
+        monsterMarkers[cell] = species == "wolf" || monsterMarkers.GetValueOrDefault(cell);
+
     public override void _GuiInput(InputEvent input)
     {
         if (input is InputEventMouseButton button)
@@ -224,6 +238,10 @@ public partial class HexMapCanvas : Control
         }
         var player = world.Characters.Single(c => c.Id == world.ControlledCharacterId);
         var position = HexNavigation.Position(map, player);
+        if (ShowMonsters)
+            foreach (var (cell, wolfPresent) in monsterMarkers)
+                if (IsKnown(cell) && (KnownCells is null || position.DistanceTo(cell) <= 1))
+                    DrawMonster(wolfPresent, Center(cell));
         var trip = map.Journeys.SingleOrDefault(t => t.ActorId == player.Id);
         if (ShowRoutes && trip is not null)
         {
@@ -249,6 +267,13 @@ public partial class HexMapCanvas : Control
         if(playerAvatar is {Visible:true,SpriteFrames:not null}) PositionAvatar();
         else DrawCircle(Center(position) + new Vector2(-10, -9), 6 * zoom, Colors.Gold);
     }
+    private void DrawMonster(bool wolfPresent, Vector2 center)
+    {
+        if (wolfPresent && wolfIcon is { } texture)
+            DrawTextureRect(texture, new Rect2(center + new Vector2(1, -22) * zoom, new Vector2(25, 25) * zoom), false);
+        else Text(center + new Vector2(6, 15), "獸", Colors.Salmon);
+    }
+
     private static (float Fraction, bool Crafting)? WorkProgress(WorldState world, string actorId)
     {
         if (world.Time is not { } time) return null;

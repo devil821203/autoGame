@@ -209,6 +209,35 @@ public partial class Main
             var lastSeen = await TerrainPixels(midday);
             if (!lastSeen.SequenceEqual(await TerrainPixels(midday + 13))) throw new InvalidOperationException("Out-of-sight forest exposed movement");
             GD.Print($"MAP_FOREST_PASS cell={forest.Coord} replay=true layer=true sight=true");
+            var wolf = map.Ecology!.Populations.Single(group => group.Species == "wolf" && group.Count > 0);
+            if (wolf.Cell.DistanceTo(at) <= 1) throw new InvalidOperationException("Wolf fixture must begin outside immediate sight");
+            var nearby = WorldCodec.Clone(sample);
+            int observer = nearby.Characters.FindIndex(actor => actor.Id == nearby.ControlledCharacterId);
+            var neighbor = wolf.Cell.Neighbors().First(cell => map.Tiles.Any(tile => tile.Coord == cell && HexNavigation.Passable(tile)));
+            nearby.Characters[observer] = nearby.Characters[observer] with { HexPosition = neighbor };
+            canvas.KnownCells = new HashSet<HexCoord> { wolf.Cell, neighbor };
+            canvas.CenterOn(wolf.Cell);
+            async Task<byte[]> WolfPixels(WorldState frame, bool layer, bool capture = false)
+            {
+                canvas.ShowMonsters = layer;
+                await RenderAt(frame);
+                using var image = viewport.GetTexture().GetImage();
+                using var patch = image.GetRegion(new Rect2I(viewport.Size.X / 2 + 1, viewport.Size.Y / 2 - 22, 25, 25));
+                if (capture && patch.SavePng(ProjectSettings.GlobalizePath("user://wolf-map-icon.png")) != Error.Ok)
+                    throw new IOException("Unable to capture wolf icon");
+                return patch.GetData();
+            }
+            var iconPixels = await WolfPixels(nearby, true, capture: true);
+            var noMonsterLayer = await WolfPixels(nearby, false);
+            if (iconPixels.SequenceEqual(noMonsterLayer) || !(await WolfPixels(sample, true)).SequenceEqual(await WolfPixels(sample, false)))
+                throw new InvalidOperationException("Wolf icon ignored the monster layer or observation range");
+            nearby.HexMap!.Ecology = nearby.HexMap.Ecology! with
+            {
+                Populations = nearby.HexMap.Ecology.Populations.Select(group => group.Id == wolf.Id ? group with { Count = 0 } : group).ToArray()
+            };
+            if (!(await WolfPixels(nearby, true)).SequenceEqual(noMonsterLayer))
+                throw new InvalidOperationException("A cleared population still drew a wolf icon");
+            GD.Print("MAP_WOLF_ICON_PASS in_sight=true layer=true out_of_sight_hidden=true depleted_hidden=true");
             GD.Print($"MAP_DAYLIGHT_PASS midnight={night.Visible.ToHtml()} noon={noon.Visible.ToHtml()} fog={noon.Fog.ToHtml()} restored=true");
             GetTree().Quit();
         }
