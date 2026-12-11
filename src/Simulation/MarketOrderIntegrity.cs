@@ -23,19 +23,32 @@ public static class MarketOrderIntegrity
             throw new InvalidDataException("config/economy/order-book.json: invalid R5 rules or state");
         long now=events.WorldTime;var actors=w.Characters.Select(a=>a.Id).ToHashSet(StringComparer.Ordinal);var owners=actors.Concat(w.Organizations.Select(o=>o.Id)).ToHashSet(StringComparer.Ordinal);
         if(m.Orders.Values.Any(o=>o is null)||m.Commands.Any(c=>c is null)||m.Fills.Any(f=>f is null)||m.Orders.Values.Select(o=>o.Sequence).Distinct().Count()!=m.Orders.Count||m.Fills.Select(f=>f.Id).Distinct().Count()!=m.Fills.Count||m.Commands.Select(c=>c.Intent.ActorId).Distinct().Count()!=m.Commands.Count)throw new InvalidDataException("Duplicate/null R5 records");
+        var fillsByBuy = m.Fills.ToLookup(fill => fill.BuyOrderId, StringComparer.Ordinal);
+        var fillsBySell = m.Fills.ToLookup(fill => fill.SellOrderId, StringComparer.Ordinal);
+        var fillIds = m.Fills.Select(fill => fill.Id).ToHashSet(StringComparer.Ordinal);
+        var escrowRows = m.Orders.Keys.ToDictionary(MarketOrders.Account, _ => new List<LedgerEntry>(), StringComparer.Ordinal);
+        var fillRows = new Dictionary<string, List<LedgerEntry>>(StringComparer.Ordinal);
+        foreach (var entry in w.Ledger)
+        {
+            if (escrowRows.TryGetValue(entry.From, out var outgoing)) outgoing.Add(entry);
+            if (entry.From != entry.To && escrowRows.TryGetValue(entry.To, out var incoming)) incoming.Add(entry);
+            if (!fillIds.Contains(entry.ActionId)) continue;
+            if (!fillRows.TryGetValue(entry.ActionId, out var rows)) fillRows.Add(entry.ActionId, rows = []);
+            rows.Add(entry);
+        }
         foreach(var (id,o) in m.Orders)
         {
             bool live=o.Phase is MarketOrderPhase.Open or MarketOrderPhase.Submitting;
-            var fills=m.Fills.Where(f=>f.BuyOrderId==id||f.SellOrderId==id).ToArray();
+            var fills = fillsByBuy[id].Concat(fillsBySell[id].Where(fill => fill.BuyOrderId != id));
             if(id!=o.Id||!actors.Contains(o.ActorId)||!owners.Contains(o.OwnerId)||!r.Venues.Any(v=>v.Id==o.VenueId)||!m.Settings.BasePrices.ContainsKey(o.ResourceId)||!Enum.IsDefined(o.Side)||!Enum.IsDefined(o.Phase)||
                 o.Sequence<1||o.Sequence>=m.NextSequence||o.LimitPrice<=0||o.Quantity<=0||o.Remaining<0||o.Remaining>o.Quantity||o.CreatedAt<0||o.CreatedAt>now||o.ActiveAt!=checked(o.CreatedAt+MarketOrders.Duration(w))||o.ExpiresAt<=o.ActiveAt||o.Phase==MarketOrderPhase.Open&&o.ExpiresAt<now||
                 o.Reserved!=(o.Side==MarketOrderSide.Buy?checked(o.Quantity*o.LimitPrice):o.Quantity)||o.Consumed<0||o.Refunded<0||o.EscrowRemaining<0||
                 fills.Sum(f=>f.Quantity)!=o.Quantity-o.Remaining||o.Phase==MarketOrderPhase.Filled&&o.Remaining!=0||o.EscrowRemaining!=(live?(o.Side==MarketOrderSide.Buy?checked(o.Remaining*o.LimitPrice):o.Remaining):0))
                 throw new InvalidDataException("Invalid order/escrow accounting: "+id);
             string account=MarketOrders.Account(id),resource=o.Side==MarketOrderSide.Buy?"spirit-stone":o.ResourceId;
-            var entries=w.Ledger.Where(e=>e.From==account||e.To==account).ToArray();
+            var entries = escrowRows[account];
             if(entries.Any(e=>e.ResourceId!=resource)||entries.Count(e=>e.To==account&&e.From==o.OwnerId&&e.Quantity==o.Reserved&&e.ActionId==id&&e.Reason=="OrderReserved")!=1||
-                entries.Where(e=>e.To==account).Sum(e=>e.Quantity)!=o.Reserved||Inventory.Balance(w,account,resource)!=o.EscrowRemaining||
+                entries.Where(e=>e.To==account).Sum(e=>e.Quantity)!=o.Reserved||EscrowBalance(entries, account)!=o.EscrowRemaining||
                 entries.Where(e=>e.From==account&&e.Reason is "OrderPriceImprovement" or "OrderRemainderRefund").Any(e=>e.To!=o.OwnerId)||
                 entries.Where(e=>e.From==account&&e.Reason is "OrderPriceImprovement" or "OrderRemainderRefund").Sum(e=>e.Quantity)!=o.Refunded||
                 entries.Where(e=>e.From==account&&e.Reason is "OrderGoods" or "OrderPayment").Sum(e=>e.Quantity)!=o.Consumed||
@@ -47,9 +60,9 @@ public static class MarketOrderIntegrity
         {
             if(!m.Orders.TryGetValue(f.BuyOrderId,out var buy)||!m.Orders.TryGetValue(f.SellOrderId,out var sell)||buy.Side!=MarketOrderSide.Buy||sell.Side!=MarketOrderSide.Sell||buy.OwnerId==sell.OwnerId||buy.VenueId!=sell.VenueId||f.VenueId!=buy.VenueId||buy.ResourceId!=sell.ResourceId||f.ResourceId!=buy.ResourceId||f.Quantity<=0||f.UnitPrice<=0||f.UnitPrice>buy.LimitPrice||f.UnitPrice<sell.LimitPrice||f.UnitPrice!=(buy.Sequence<sell.Sequence?buy.LimitPrice:sell.LimitPrice)||
                 f.AtSeconds<buy.ActiveAt||f.AtSeconds<sell.ActiveAt||f.AtSeconds>=buy.ExpiresAt||f.AtSeconds>=sell.ExpiresAt||f.AtSeconds>now)throw new InvalidDataException("Invalid R5 fill");
-            var entries=w.Ledger.Where(e=>e.ActionId==f.Id).ToArray();long improvement=checked(f.Quantity*(buy.LimitPrice-f.UnitPrice));
+            var entries = fillRows.GetValueOrDefault(f.Id) ?? [];long improvement=checked(f.Quantity*(buy.LimitPrice-f.UnitPrice));
             bool Entry(string from,string to,string item,long amount,string reason)=>entries.Count(e=>e.From==from&&e.To==to&&e.ResourceId==item&&e.Quantity==amount&&e.Reason==reason)==1;
-            if(entries.Length!=(improvement>0?3:2)||!Entry(MarketOrders.Account(buy.Id),sell.OwnerId,"spirit-stone",checked(f.Quantity*f.UnitPrice),"OrderPayment")||!Entry(MarketOrders.Account(sell.Id),buy.OwnerId,f.ResourceId,f.Quantity,"OrderGoods")||improvement>0&&!Entry(MarketOrders.Account(buy.Id),buy.OwnerId,"spirit-stone",improvement,"OrderPriceImprovement"))throw new InvalidDataException("Fill ledger legs missing or duplicated");
+            if(entries.Count!=(improvement>0?3:2)||!Entry(MarketOrders.Account(buy.Id),sell.OwnerId,"spirit-stone",checked(f.Quantity*f.UnitPrice),"OrderPayment")||!Entry(MarketOrders.Account(sell.Id),buy.OwnerId,f.ResourceId,f.Quantity,"OrderGoods")||improvement>0&&!Entry(MarketOrders.Account(buy.Id),buy.OwnerId,"spirit-stone",improvement,"OrderPriceImprovement"))throw new InvalidDataException("Fill ledger legs missing or duplicated");
         }
         foreach(var c in m.Commands)
             if(!MarketOrders.Handles(c.Intent.Kind)||!actors.Contains(c.Intent.ActorId)||c.DueAt<now||!w.Time.ActionRuntime!.Actions.TryGetValue(c.Intent.Id,out var action)||action.Phase!=ActionPhase.Running||action.DueAt!=c.DueAt||
@@ -66,5 +79,15 @@ public static class MarketOrderIntegrity
             foreach(var (key,f) in facts)
                 if(f is null||key!=f.VenueId+":"+f.ResourceId||f.ActorId!=actor||!r.Venues.Any(v=>v.Id==f.VenueId&&v.RegionId==f.RegionId)||!m.Settings.BasePrices.ContainsKey(f.ResourceId)||f.Source!="observed:orderbook:"+f.VenueId||f.ObservedAt<0||f.ObservedAt>now||f.ExpiresAt<=f.ObservedAt||f.ReferencePrice<=0||f.Bids is null||f.Asks is null||f.Bids.Concat(f.Asks).Any(q=>q is null||q.Price<=0||q.Quantity<=0))throw new InvalidDataException("Invalid book knowledge provenance");
         }
+    }
+    private static long EscrowBalance(IEnumerable<LedgerEntry> entries, string account)
+    {
+        long balance = 0;
+        foreach (var entry in entries)
+        {
+            if (entry.To == account) balance = checked(balance + entry.Quantity);
+            if (entry.From == account) balance = checked(balance - entry.Quantity);
+        }
+        return balance;
     }
 }
