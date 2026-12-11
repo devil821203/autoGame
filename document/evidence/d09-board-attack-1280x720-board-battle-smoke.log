@@ -1,0 +1,10 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+BOARD_WOLF_ICON_PASS imported=128 label=true cleared=true
+BOARD_ATTACK_FEEDBACK_PASS attacker_highlight=true expires=true same_round_replay=false
+BOARD_HIT_FEEDBACK_PASS live_damage=true expires=true same_round_replay=false
+BOARD_PLAYER_LOG_PASS names=true damage=true internal_events=false
+BOARD_CAMERA_PASS zoom=true follow=true free_pan=true refresh_preserved=true unchanged_world=true
+BOARD_PLAYER_SCOPE_PASS remote_battle_hidden=true previous_cells_cleared=true
+BOARD_BATTLE_UI_SMOKE_PASS: dual grids, player command, initiative round, NPC attacks, save/load, terminal state

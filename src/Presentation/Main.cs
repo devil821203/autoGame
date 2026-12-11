@@ -431,12 +431,20 @@ public partial class Main : Control
             var boardCells = boardBattlePanel.FindChildren("*", "Button", true, false).OfType<Button>().ToArray();
             var hitCell = boardCells.FirstOrDefault(button => button.IsVisibleInTree() && button.SelfModulate != Colors.White);
             if (hitCell is null) throw new InvalidOperationException("Resolved damage produced no visual feedback");
+            var namedAttacker = w.Characters.Single(actor => actor.Id == "player").Name;
+            var attacker = boardCells.Single(button => button.Text.StartsWith(namedAttacker + "\nHP ", StringComparison.Ordinal));
+            if (attacker.FindChild("AttackHighlight", true, false) is not Control { Visible: true })
+                throw new InvalidOperationException("The resolved attack did not highlight the attacker");
             var battlefield = (ScrollContainer)boardBattlePanel.FindChild("Battlefield", true, false);
             RevealSceneViewport(battlefield);
             battlefield.EnsureControlVisible(hitCell);
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             using (var frame = GetViewport().GetTexture().GetImage())
             {
+                var boardBounds = battlefield.GetGlobalRect().Intersection(GetViewport().GetVisibleRect());
+                using var feedback = frame.GetRegion(new Rect2I((Vector2I)boardBounds.Position, (Vector2I)boardBounds.Size));
+                if (feedback.SavePng(ProjectSettings.GlobalizePath("user://board-attack-feedback.png")) != Error.Ok)
+                    throw new IOException("Unable to capture round feedback");
                 var bounds = hitCell.GetGlobalRect();
                 if (!battlefield.GetGlobalRect().Encloses(bounds) || !GetViewport().GetVisibleRect().Encloses(bounds))
                     throw new InvalidOperationException("Hit cell is outside the captured battlefield");
@@ -448,6 +456,9 @@ public partial class Main : Control
             boardBattlePanel.Refresh(w);
             if (boardCells.Any(button => button.SelfModulate != Colors.White))
                 throw new InvalidOperationException("Refreshing a resolved round replayed its battle feedback");
+            if (boardBattlePanel.FindChildren("AttackHighlight", "Panel", true, false).OfType<Control>().Any(overlay => overlay.Visible))
+                throw new InvalidOperationException("Attack highlights outlasted the round feedback or replayed on refresh");
+            GD.Print("BOARD_ATTACK_FEEDBACK_PASS attacker_highlight=true expires=true same_round_replay=false");
             GD.Print("BOARD_HIT_FEEDBACK_PASS live_damage=true expires=true same_round_replay=false");
             var playerView = engine.Snapshot();
             int playerIndex = playerView.Characters.FindIndex(actor => actor.Id == playerView.ControlledCharacterId);

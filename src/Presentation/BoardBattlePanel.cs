@@ -15,6 +15,13 @@ public partial class BoardBattlePanel : VBoxContainer
     private readonly Dictionary<(BattleSide, int, int), Button> cells = [];
     private readonly Dictionary<string, int> displayedHealth = new(StringComparer.Ordinal);
     private readonly Dictionary<Button, Tween> hitEffects = [];
+    private readonly Dictionary<Panel, Tween> attackEffects = [];
+    private readonly StyleBoxFlat attackHighlight = new()
+    {
+        BgColor = new Color(0.96f, 0.69f, 0.26f, 0.16f),
+        BorderColor = new Color(1f, 0.80f, 0.39f),
+        BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2
+    };
     private ScrollContainer battlefield = null!;
     private HBoxContainer cameraControls = null!;
     private CheckButton followCamera = null!;
@@ -38,6 +45,7 @@ public partial class BoardBattlePanel : VBoxContainer
     private Texture2D wolfIcon = null!;
     private int displayedRound = -1;
     private string? displayedBattleId;
+    private long displayedEventBoundary;
     private bool advancingRound;
     public string StatusText => status.Text;
     internal string CombatLogText => log.Text;
@@ -209,7 +217,7 @@ public partial class BoardBattlePanel : VBoxContainer
         finally { advancingRound = false; }
     }
 
-    private void ClearHitEffects()
+    private void ClearRoundEffects()
     {
         foreach (var (cell, effect) in hitEffects)
         {
@@ -217,6 +225,13 @@ public partial class BoardBattlePanel : VBoxContainer
             cell.SelfModulate = Colors.White;
         }
         hitEffects.Clear();
+        foreach (var (overlay, effect) in attackEffects)
+        {
+            effect.Kill();
+            overlay.Hide();
+            overlay.QueueFree();
+        }
+        attackEffects.Clear();
     }
 
     private void ShowHit(Button cell, bool defeated)
@@ -227,6 +242,36 @@ public partial class BoardBattlePanel : VBoxContainer
         hitEffects.Add(cell, effect);
         effect.TweenProperty(cell, "self_modulate", Colors.White, 0.38);
         effect.Finished += () => hitEffects.Remove(cell);
+    }
+
+    private void ShowAttackEffects(WorldState world, BoardBattle battle)
+    {
+        var shown = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = world.Events.Count - 1; i >= 0 && world.Events[i].Sequence >= displayedEventBoundary; i--)
+        {
+            var item = world.Events[i];
+            if (item.ActionId != battle.Id || item.Kind != "BoardAttacked") continue;
+            int arrow = item.Detail.IndexOf("->", StringComparison.Ordinal);
+            if (arrow < 0) continue;
+            string actorId = item.Detail[..arrow];
+            if (!shown.Add(actorId)) continue;
+            var fighter = battle.Fighters.SingleOrDefault(f => f.ActorId == actorId);
+            if (fighter is null) continue;
+
+            var cell = cells[(fighter.Side, fighter.Cell.Row, fighter.Cell.Depth)];
+            var overlay = new Panel { Name = "AttackHighlight", MouseFilter = MouseFilterEnum.Ignore };
+            overlay.AddThemeStyleboxOverride("panel", attackHighlight);
+            cell.AddChild(overlay);
+            overlay.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            var effect = CreateTween();
+            attackEffects.Add(overlay, effect);
+            effect.TweenProperty(overlay, "self_modulate:a", 0f, 0.32);
+            effect.Finished += () =>
+            {
+                attackEffects.Remove(overlay);
+                overlay.QueueFree();
+            };
+        }
     }
 
     public void Refresh(WorldState w)
@@ -250,7 +295,7 @@ public partial class BoardBattlePanel : VBoxContainer
             selection.Text=log.Text="";
             if (displayedRound >= 0)
             {
-                ClearHitEffects();
+                ClearRoundEffects();
                 displayedHealth.Clear();
                 foreach (var (key,button) in cells) { button.Text=$"{key.Item2},{key.Item3}"; button.Modulate=Colors.White; button.Icon=null; }
                 enemyIds=[]; attackTargets.Clear(); move=null; target=null; displayedRound=-1; displayedBattleId=null;
@@ -285,12 +330,14 @@ public partial class BoardBattlePanel : VBoxContainer
         if (newBattle || displayedRound > b.Round) displayedHealth.Clear();
         if (newBattle || displayedRound != b.Round)
         {
-            ClearHitEffects();
+            ClearRoundEffects();
             move = null;
             target = null;
         }
         displayedBattleId = b.Id;
         displayedRound = b.Round;
+        if (showHits) ShowAttackEffects(w, b);
+        displayedEventBoundary = w.NextSequence;
         var enemies = b.Fighters.Where(f => player is not null && f.Side != player.Side && w.Characters.Single(c => c.Id == f.ActorId).Health > 0).ToArray();
         var ids = enemies.Select(f => f.ActorId).ToArray();
         if (!ids.SequenceEqual(enemyIds) || attackTargets.ItemCount == 0)
