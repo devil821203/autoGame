@@ -21,7 +21,7 @@ public partial class Main
 
         int zoomSteps = 0;
         for (; zoomSteps < 10 && !zoomIn.Disabled; zoomSteps++) zoomIn.EmitSignal(Button.SignalName.Pressed);
-        await SettleBattleCamera();
+        await SettleSceneViewport();
         if (!zoomIn.Disabled || playerCell.CustomMinimumSize.X <= initialSize.X || !follow.ButtonPressed ||
             !battlefield.GetGlobalRect().HasPoint(playerCell.GetGlobalRect().GetCenter()))
             throw new InvalidOperationException("Battle camera zoom or initial character follow failed");
@@ -34,27 +34,27 @@ public partial class Main
         if (follow.ButtonPressed || freeVertical <= 0)
             throw new InvalidOperationException("Battle camera did not pan independently");
         boardBattlePanel.Refresh(view);
-        await SettleBattleCamera();
+        await SettleSceneViewport();
         if (battlefield.ScrollVertical != freeVertical)
             throw new InvalidOperationException("Battle camera refresh reset the free view");
 
         follow.ButtonPressed = true;
-        await SettleBattleCamera();
+        await SettleSceneViewport();
         if (!battlefield.GetGlobalRect().HasPoint(playerCell.GetGlobalRect().GetCenter()))
             throw new InvalidOperationException("Battle camera did not return to the character");
         for (int step = 0; step < zoomSteps; step++) zoomOut.EmitSignal(Button.SignalName.Pressed);
-        await SettleBattleCamera();
+        await SettleSceneViewport();
         if (playerCell.CustomMinimumSize != initialSize || WorldCodec.Digest(engine.Snapshot()) != digest)
             throw new InvalidOperationException("Battle camera changed cell size after restoring zoom or wrote world state");
         GD.Print("BOARD_CAMERA_PASS zoom=true follow=true free_pan=true refresh_preserved=true unchanged_world=true");
     }
 
-    private async Task SettleBattleCamera()
+    private async Task SettleSceneViewport()
     {
         for (int frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
     }
 
-    private static void RevealBattleViewport(ScrollContainer battlefield)
+    private static void RevealSceneViewport(ScrollContainer battlefield)
     {
         for (var parent = battlefield.GetParent(); parent is not null; parent = parent.GetParent())
         {

@@ -6,6 +6,7 @@ namespace Cultivation.Presentation;
 // A view of the existing logical location; no simulation state is changed here.
 public partial class SectCourtyard : Node2D
 {
+    internal static readonly Vector2 SceneSize = new(850, 490);
     private readonly Font drawFont = PresentationFonts.Create();
     public event Action<string>? Activated;
     private WorldState? world;
@@ -46,7 +47,7 @@ public partial class SectCourtyard : Node2D
     }
     public override void _Draw()
     {
-        DrawRect(new(0, 0, 850, 490), new Color("203832"));
+        DrawRect(new(Vector2.Zero, SceneSize), new Color("203832"));
         DrawRect(new(25, 45, 800, 405), new Color("526052"));
         DrawRect(new(260, 190, 330, 220), new Color("999581"));
         DrawRect(new(398, 150, 54, 330), new Color("b4aa8a"));

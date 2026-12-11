@@ -10,6 +10,9 @@ public partial class SectScenePanel : VBoxContainer
     public event Action<string>? OpenPanel;
     private Label summary = null!;
     private Button enter = null!;
+    private ScrollContainer courtyardViewport = null!;
+    private Control canvas = null!;
+    private static readonly int[] ZoomLevels = [75, 100, 125, 150, 200, 250];
     public SectCourtyard Courtyard { get; private set; } = null!;
     public override void _Ready()
     {
@@ -18,14 +21,42 @@ public partial class SectScenePanel : VBoxContainer
         enter.Pressed += () => Travel("sect");
         bar.AddChild(new Label { Text = "點擊建物開啟操作；金色為玩家，藍色為同據點角色" });
         summary = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart }; AddChild(summary);
-        var canvas = new Control { CustomMinimumSize = new(850, 490), MouseFilter = MouseFilterEnum.Ignore }; AddChild(canvas);
+        var camera = new HFlowContainer();
+        AddChild(camera);
+        camera.AddChild(new Label { Text = "場景縮放" });
+        var zoom = new OptionButton { Name = "CourtyardZoom", TooltipText = "放大後可用場景捲軸平移。" };
+        for (int i = 0; i < ZoomLevels.Length; i++) zoom.AddItem($"{ZoomLevels[i]}%");
+        zoom.Select(1);
+        camera.AddChild(zoom);
+        zoom.ItemSelected += index => SetCourtyardZoom(ZoomLevels[index]);
+        var reset = new Button { Name = "CourtyardReset", Text = "重設視野" };
+        camera.AddChild(reset);
+        reset.Pressed += () =>
+        {
+            zoom.Select(1);
+            SetCourtyardZoom(100);
+            courtyardViewport.ScrollHorizontal = 0;
+            courtyardViewport.ScrollVertical = 0;
+        };
+        courtyardViewport = new ScrollContainer { Name = "CourtyardViewport", CustomMinimumSize = new(0, 325),
+            SizeFlagsVertical = SizeFlags.ExpandFill };
+        AddChild(courtyardViewport);
+        canvas = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        courtyardViewport.AddChild(canvas);
         Courtyard = GD.Load<PackedScene>("res://Scenes/Areas/QingyunSect.tscn").Instantiate<SectCourtyard>();
         canvas.AddChild(Courtyard);
+        SetCourtyardZoom(100);
         Courtyard.Activated += id =>
         {
             if (id is "town" or "grove" or "alchemy") Travel(id);
             else OpenPanel?.Invoke(id);
         };
+    }
+    private void SetCourtyardZoom(int zoom)
+    {
+        float factor = zoom / 100f;
+        Courtyard.Scale = Vector2.One * factor;
+        canvas.CustomMinimumSize = SectCourtyard.SceneSize * factor;
     }
     public void Travel(string target)
     {

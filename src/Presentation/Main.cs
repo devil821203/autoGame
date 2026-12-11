@@ -384,8 +384,8 @@ public partial class Main : Control
         var tabs = (TabContainer)boardBattlePanel.GetParent();
         tabs.CurrentTab = tabs.GetTabIdxFromControl(boardBattlePanel);
         var battlefield = (ScrollContainer)boardBattlePanel.FindChild("Battlefield", true, false);
-        await SettleBattleCamera();
-        RevealBattleViewport(battlefield);
+        await SettleSceneViewport();
+        RevealSceneViewport(battlefield);
         battlefield.EnsureControlVisible(marked);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         using (var screen = GetViewport().GetTexture().GetImage())
@@ -424,7 +424,7 @@ public partial class Main : Control
             var hitCell = boardCells.FirstOrDefault(button => button.IsVisibleInTree() && button.SelfModulate != Colors.White);
             if (hitCell is null) throw new InvalidOperationException("Resolved damage produced no visual feedback");
             var battlefield = (ScrollContainer)boardBattlePanel.FindChild("Battlefield", true, false);
-            RevealBattleViewport(battlefield);
+            RevealSceneViewport(battlefield);
             battlefield.EnsureControlVisible(hitCell);
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             using (var frame = GetViewport().GetTexture().GetImage())
