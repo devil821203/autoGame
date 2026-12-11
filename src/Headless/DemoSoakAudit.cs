@@ -116,14 +116,34 @@ public static class DemoSoakAudit
             if (decisions == previousDecisions) daysWithoutDecisions++;
             previousDecisions = decisions;
             int residents = row.GetProperty("LivingResidents").GetInt32();
-            int population = row.GetProperty("Settlements").EnumerateArray().Sum(s => s.GetProperty("Population").GetInt32());
+            int actors = row.GetProperty("Actors").GetInt32();
+            if (residents < 0 || residents > actors)
+                throw new InvalidDataException($"Invalid living population: {path}");
+            int population = 0;
+            foreach (var settlement in row.GetProperty("Settlements").EnumerateArray())
+            {
+                int localPopulation = settlement.GetProperty("Population").GetInt32();
+                int workers = settlement.GetProperty("WorkingPopulation").GetInt32();
+                if (workers < 0 || workers > localPopulation)
+                    throw new InvalidDataException($"Invalid settlement population: {path}");
+                population = checked(population + localPopulation);
+            }
             minimumPopulation = Math.Min(minimumPopulation, population);
             maximumPopulation = Math.Max(maximumPopulation, population);
             minimumResidents = Math.Min(minimumResidents, residents);
             maximumResidents = Math.Max(maximumResidents, residents);
-            if (row.GetProperty("Ecology") is { ValueKind: JsonValueKind.Array } ecology &&
-                !ecology.EnumerateArray().Any(group => group.GetProperty("Count").GetInt64() > 0))
-                daysWithoutEcologyGroups++;
+            if (row.GetProperty("Ecology") is { ValueKind: JsonValueKind.Array } ecology)
+            {
+                bool hasPositivePopulation = false;
+                foreach (var group in ecology.EnumerateArray())
+                {
+                    long count = group.GetProperty("Count").GetInt64();
+                    if (count < 0 || count > group.GetProperty("Capacity").GetInt64())
+                        throw new InvalidDataException($"Invalid ecology population: {path}");
+                    hasPositivePopulation |= count > 0;
+                }
+                if (!hasPositivePopulation) daysWithoutEcologyGroups++;
+            }
             if (row.GetProperty("LastTrades").GetArrayLength() > 0) firstMarketTradeDay ??= day;
             if (row.GetProperty("LastOrderBookFills") is { ValueKind: JsonValueKind.Array } fills)
             {
@@ -156,9 +176,17 @@ public static class DemoSoakAudit
                 }
             }
             longestOrderFillGap = Math.Max(longestOrderFillGap, day - lastOrderFillDay.GetValueOrDefault());
-            if (day == days)
-                foreach (var entry in row.GetProperty("Resources").Deserialize<DemoResourceAudit.ResourceTotals[]>()!)
-                    resources.Add(entry.Item,entry);
+            resources.Clear();
+            foreach (var entry in row.GetProperty("Resources").Deserialize<DemoResourceAudit.ResourceTotals[]>()!)
+            {
+                if (entry.Available < 0 || entry.Reserved < 0 || entry.Circulating < 0 ||
+                    entry.Sources.Values.Any(value => value < 0) || entry.Consumed.Values.Any(value => value < 0) ||
+                    entry.Circulating != checked(entry.Available + entry.Reserved) ||
+                    entry.Circulating != checked(entry.Sources.Values.Sum() - entry.Consumed.Values.Sum()))
+                    throw new InvalidDataException($"Resource conservation failed for {entry.Item}: {path}");
+                if (!resources.TryAdd(entry.Item, entry))
+                    throw new InvalidDataException($"Duplicate resource {entry.Item}: {path}");
+            }
         }
         Console.WriteLine(JsonSerializer.Serialize(new {
             Seed=seed, Days=days, WorldSeconds=previousSeconds, Decisions=previousDecisions, DaysWithoutDecisions=daysWithoutDecisions,

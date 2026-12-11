@@ -11,6 +11,65 @@ internal static class BatchMeasurementTests
             ? throw new InvalidOperationException("Intentional batch rollback probe") : [];
     }
     static void Check(bool ok,string message){if(!ok)throw new Exception(message);}
+
+    private static void VerifySoakAuditDailyInvariants()
+    {
+        const ulong seed = 73419;
+        var temp = Directory.CreateTempSubdirectory("d11-daily-audit-");
+        string reports = Directory.CreateDirectory(Path.Combine(temp.FullName, $"seed-{seed}")).FullName;
+        try
+        {
+            for (int day = 1; day <= 3; day++)
+            {
+                var report = JsonNode.Parse("""
+                    {
+                      "Seed":73419, "Actors":2, "LivingResidents":1,
+                      "Settlements":[{"Population":5,"WorkingPopulation":3}],
+                      "Ecology":[{"Count":0,"Capacity":2}],
+                      "LastTrades":[], "LastOrderBookFills":[],
+                      "Resources":[{"Item":"herb","Sources":{"$genesis":12},"Consumed":{"used":2},
+                                    "Available":8,"Reserved":2,"Circulating":10}]
+                    }
+                    """)!.AsObject();
+                report["Day"] = day;
+                report["WorldSeconds"] = day * 86400;
+                report["Decisions"] = day;
+                File.WriteAllText(Path.Combine(reports, $"day-{day:D6}.json"), report.ToJsonString());
+            }
+            Cultivation.Headless.DemoSoakAudit.Run(temp.FullName, seed, 3);
+
+            string middle = Path.Combine(reports, "day-000002.json");
+            string valid = File.ReadAllText(middle);
+            var cases = new (Action<JsonNode> Damage, string Message)[]
+            {
+                (row => row["LivingResidents"] = -1, "Invalid living population"),
+                (row => row["Settlements"]![0]!["WorkingPopulation"] = 6, "Invalid settlement population"),
+                (row => row["Ecology"]![0]!["Count"] = -1, "Invalid ecology population"),
+                (row => row["Resources"]![0]!["Available"] = -1, "Resource conservation failed for herb"),
+                (row => row["Resources"]![0]!["Sources"]!["$genesis"] = 11, "Resource conservation failed for herb")
+            };
+            foreach (var (damage, message) in cases)
+            {
+                var row = JsonNode.Parse(valid)!;
+                damage(row);
+                File.WriteAllText(middle, row.ToJsonString());
+                try
+                {
+                    Cultivation.Headless.DemoSoakAudit.Run(temp.FullName, seed, 3);
+                    throw new InvalidOperationException($"Audit accepted day 2 with {message}");
+                }
+                catch (InvalidDataException error) when (error.Message.Contains(message, StringComparison.Ordinal) &&
+                    error.Message.Contains("day-000002.json", StringComparison.Ordinal)) { }
+            }
+        }
+        finally
+        {
+            foreach (string report in Directory.EnumerateFiles(reports)) File.Delete(report);
+            Directory.Delete(reports);
+            temp.Delete();
+        }
+    }
+
     static string Projection(WorldState w)
     {
         var copy=WorldCodec.Clone(w);copy.Performance=null;copy.AiUpdates.Clear();
@@ -20,6 +79,7 @@ internal static class BatchMeasurementTests
         Clean(node);return node.ToJsonString();
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new(string,Action)[]{
+        ("D11 daily audit rejects negative populations and resource imbalances before the final report", VerifySoakAuditDailyInvariants),
         ("Long history snapshots preserve every ledger row, event and processed ID with independent lists",()=>{
             var original=DemoWorld.Create();
             for(int i=0;i<20000;i++)
