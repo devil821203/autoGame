@@ -47,7 +47,7 @@ $cases = [ordered]@{
     'phase2-smoke' = 'PHASE2_UI_SMOKE_PASS'
     'settlement-management-smoke' = 'SETTLEMENT_HISTORY_ORDER_PASS'
     'organization-labor-smoke' = 'ORGANIZATION_LABOR_UI_SMOKE_PASS'
-    'w8-construction-smoke' = 'D09_SCAFFOLD_PASS'
+    'w8-construction-smoke' = @('D09_SCAFFOLD_PASS', 'D09_BUILDING_LAYERS_PASS')
 }
 function Invoke-WindowCase {
     param(

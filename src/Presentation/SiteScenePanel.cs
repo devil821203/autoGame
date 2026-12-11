@@ -79,8 +79,14 @@ public partial class SiteScenePanel : VBoxContainer
         placementRow.AddChild(publishBatch);
         publishBatch.Pressed+=PublishBatch;
         Add(placementRow,"清空批次",ClearBatch);
+        var roofs = new CheckBox { Name = "ShowCourtyardRoofs", Text = "顯示屋頂", ButtonPressed = true };
+        var walls = new CheckBox { Name = "ShowCourtyardWalls", Text = "顯示牆面", ButtonPressed = true };
+        roofs.Toggled += shown => placementGrid.SetBuildingLayers(shown, walls.ButtonPressed);
+        walls.Toggled += shown => placementGrid.SetBuildingLayers(roofs.ButtonPressed, shown);
+        placementRow.AddChild(roofs);
+        placementRow.AddChild(walls);
         placementGrid.Name="PlacementGrid";
-        placementGrid.TooltipText="拖曳兩個角落預覽房間。金色為庭院入口，灰色為建物，施工架上的金點表示施工中，停工時保留施工架。紫色為待施工工單，藍色為選取範圍，橘色為房間入口。";
+        placementGrid.TooltipText="拖曳兩個角落預覽房間。金色為庭院入口、灰色為施工用地、紫色為待施工工單。施工架的金點表示施工中。可關閉完工房間的屋頂與牆面以查看室內，橘色為房間入口，藍色為選取範圍。";
         placementRow.AddChild(placementGrid);
         placementGrid.Dragged+=PreviewRectangle;
         constructionRow = new HFlowContainer { Visible = false }; AddChild(constructionRow);
@@ -328,7 +334,7 @@ public partial class SiteScenePanel : VBoxContainer
             world.HexMap.Sites.Any(site=>site.Id==ActiveSiteId && world.Organizations.Any(o=>o.Id==site.OrganizationId && o.LeaderId==world.ControlledCharacterId));
         placementGrid.ShowPreview(placementRow.Visible ? SelectedBlueprint : null);
         if(placementRow.Visible && world.HexMap!.LocalSites?.SingleOrDefault(s=>s.SiteId==ActiveSiteId) is { } layout)
-            placementGrid.UpdateOccupancy(layout.Blueprints.Select(b=>(b.Footprint, Status:construction!.Status(world,b.Id))).SelectMany(b=>b.Footprint.Select(cell=>(cell,b.Status))),
+            placementGrid.UpdateOccupancy(layout.Blueprints.Select(b=>(b, construction!.Status(world,b.Id))),
                 world.HexMap.ConstructionOffers?.Where(o=>o.SiteId==ActiveSiteId).SelectMany(o=>o.Offer.Blueprint.Footprint) ?? [],world.Clock.Tick);
         if (!constructionRow.Visible || construction is null) return;
         if(SelectedBlueprint is not { } blueprint)

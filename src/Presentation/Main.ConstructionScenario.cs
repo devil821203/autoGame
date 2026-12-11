@@ -80,15 +80,17 @@ public partial class Main
                 throw new InvalidOperationException("The scene did not submit or show completed construction.");
             if (DisplayServer.GetName() != "headless")
             {
-                var previewViewport = new SubViewport { Size=new(40,20), RenderTargetUpdateMode=SubViewport.UpdateMode.Always };
+                var previewViewport = new SubViewport { Size=new(60,20), RenderTargetUpdateMode=SubViewport.UpdateMode.Always };
                 AddChild(previewViewport);
-                var scaffold = new CourtyardPlacementGrid { Size=new(40,20) };
+                var scaffold = new CourtyardPlacementGrid { Size=new(60,20) };
                 previewViewport.AddChild(scaffold);
                 var cell = new LocalCell(1,0);
-                scaffold.Bind(new("visual-check",new(0,0),[new(0,0),cell],[]));
+                var roomEntry = new LocalCell(2,0);
+                var visualRoom = new LocalBlueprint("visual-room", blueprint.DefinitionId, blueprint.Worksite, roomEntry, [cell, roomEntry]);
+                scaffold.Bind(new("visual-check",new(0,0),[new(0,0),cell,roomEntry],[]));
                 async Task<byte[]> Pixels(BuildingStatus status,long tick)
                 {
-                    scaffold.UpdateOccupancy([(cell,status)],[],tick);
+                    scaffold.UpdateOccupancy([(visualRoom,status)],[],tick);
                     await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
                     using var image=previewViewport.GetTexture().GetImage();
                     using var area=image.GetRegion(new Rect2I(20,0,19,19));
@@ -102,6 +104,17 @@ public partial class Main
                     !halted.SequenceEqual(await Pixels(BuildingStatus.Suspended,3)) || finished.SequenceEqual(await Pixels(BuildingStatus.Cancelled,2)))
                     throw new InvalidOperationException("Construction scaffold status or animation mismatch");
                 GD.Print("D09_SCAFFOLD_PASS active, suspended, completed, cancelled");
+                string constructionDigest = WorldCodec.Digest(engine.Snapshot());
+                scaffold.SetBuildingLayers(false,true);
+                var floorWithWalls = await Pixels(BuildingStatus.Complete,2);
+                scaffold.SetBuildingLayers(false,false);
+                var floor = await Pixels(BuildingStatus.Complete,2);
+                scaffold.SetBuildingLayers(true,true);
+                if (finished.SequenceEqual(floorWithWalls) || floorWithWalls.SequenceEqual(floor) ||
+                    !finished.SequenceEqual(await Pixels(BuildingStatus.Complete,2)) ||
+                    constructionDigest != WorldCodec.Digest(engine.Snapshot()))
+                    throw new InvalidOperationException("Building view layers update failed");
+                GD.Print("D09_BUILDING_LAYERS_PASS roof=true walls=true interior=true unchanged_world=true");
                 previewViewport.QueueFree();
             }
             GD.Print("W8_CONSTRUCTION_UI_SMOKE_PASS: preview, publish once, submit, materials and completion");
