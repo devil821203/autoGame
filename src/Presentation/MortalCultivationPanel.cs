@@ -7,6 +7,7 @@ namespace Cultivation.Presentation;
 public partial class MortalCultivationPanel : VBoxContainer
 {
     public Func<WorldState>? ReadWorld { get; set; }
+    public bool ShowActionDiagnostics { get; init; } = true;
     public event Action<ActionIntent>? Requested;
     private readonly OptionButton targets = new();
     private readonly SpinBox repetitions = new() { MinValue = 1, MaxValue = 1, Step = 1, Value = 1 };
@@ -51,7 +52,7 @@ public partial class MortalCultivationPanel : VBoxContainer
         Requested?.Invoke(new($"mortal-player:{w.NextSequence}", a, a, meditation ? "qi" : choices[targets.Selected].ToString(), (long)repetitions.Value, 0,
             DecisionSource.Player, meditation ? ActionKind.MeditateQi : ActionKind.TrainMortalAttribute));
     }
-    public static string Describe(WorldState w, CharacterState a)
+    public static string Describe(WorldState w, CharacterState a, bool showActionDiagnostics = true)
     {
         if (a.MortalCultivation is not { } s || w.MortalTrainingRules is not { } r) return "未啟用凡人修為";
         var lines = new List<string> { $"{a.Name}｜凡人｜體力 {a.Stamina?.Current}｜感炁：{s.Awakening switch { QiAwakeningStage.Unaware => "未感炁", QiAwakeningStage.Eligible => "等待得炁", _ => "已得炁" }}",
@@ -68,7 +69,7 @@ public partial class MortalCultivationPanel : VBoxContainer
         lines.Add(task is null ? "目前未修練" : $"修練中：{task.Intent.ResourceId}，剩{task.RemainingIterations}次／{GameTimeDisplay.Duration(w, task.DueTick - w.Clock.Tick + (task.RemainingIterations - 1) * unitDuration)}");
         if (task?.DueAtSeconds is { } due && w.Time?.DiscreteEvents is { } seconds)
             lines.Add($"秒制下一次結算尚餘 {Math.Max(0, due - seconds.WorldTime)}秒");
-        if(w.Time?.ActionRuntime is { } runtime)
+        if(showActionDiagnostics && w.Time?.ActionRuntime is { } runtime)
             foreach(var action in runtime.Actions.Values.Where(x=>x.ActorId==a.Id||x.WorkerId==a.Id).OrderBy(x=>x.StartedAt).ThenBy(x=>x.Id,StringComparer.Ordinal))
                 lines.Add($"R2 {action.Id}／{action.ResourceId}：{action.Phase}，段落{action.CompletedSegments}/{action.TotalSegments}，相關角色AP合計已付{action.ActionPointsPaid}，工作者體力已耗{action.StaminaConsumed}，版本{action.Version}");
         if (w.Methods is { } methods && methods.Learners.TryGetValue(a.Id, out var learned))
@@ -82,7 +83,7 @@ public partial class MortalCultivationPanel : VBoxContainer
         repetitions.MaxValue = w.Time?.ActionDriven?.TrainingBatchLimit ?? 1;
         UpdateBatchInfo(w);
         train.Disabled = meditate.Disabled = w.MortalActionRules is null;
-        details.Text = Describe(w, w.Characters.Single(a => a.Id == w.ControlledCharacterId));
+        details.Text = Describe(w, w.Characters.Single(a => a.Id == w.ControlledCharacterId), ShowActionDiagnostics);
         var known=w.Methods?.Learners.GetValueOrDefault(w.ControlledCharacterId);
         string[] next=w.Methods?.Catalog.Methods.SelectMany(m=>m.Skills)
             .Where(s=>known?.ContainsKey(s.Id)==true || MethodTraining.HasManual(w,w.ControlledCharacterId,s.Id))

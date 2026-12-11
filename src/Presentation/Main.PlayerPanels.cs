@@ -73,6 +73,22 @@ public partial class Main
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             if(!actorDetails.IsVisibleInTree() || split.SplitOffsets[0]!=offset)
                 throw new InvalidOperationException("Expanding the summary lost its chosen size");
+            const string studyId = "training-visibility-probe";
+            var player = world.ControlledCharacterId;
+            engine.Submit(new(studyId, player, player, "qi", 1, 0, DecisionSource.Player, ActionKind.MeditateQi));
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value);
+            var active = engine.Snapshot();
+            if (!active.MortalTrainingWork.Any(work => work.Intent.Id == studyId))
+                throw new InvalidOperationException("Meditation fixture did not start through the engine");
+            var tabContainer = (TabContainer)mortalCultivation.GetParent();
+            tabContainer.CurrentTab = tabContainer.GetTabIdxFromControl(mortalCultivation);
+            Render();
+            characterAttributes.Refresh(active, engine);
+            if (!mortalCultivation.DetailsText.Contains("修練中") || !characterAttributes.DisplayText.Contains("修練中") ||
+                mortalCultivation.DetailsText.Contains(studyId) || characterAttributes.DisplayText.Contains(studyId) ||
+                !MortalCultivationPanel.Describe(active, active.Characters.Single(actor => actor.Id == player)).Contains(studyId))
+                throw new InvalidOperationException("Training diagnostic visibility differs from player permissions");
+            GD.Print("TRAINING_VISIBILITY_PASS progress=public diagnostics=developer");
             GD.Print($"PLAYER_PANELS_PASS original={original} adjusted={adjusted} restored_offset={offset}");
             GetTree().Quit();
         }

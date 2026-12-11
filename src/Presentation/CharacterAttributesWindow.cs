@@ -127,7 +127,7 @@ public partial class CharacterAttributesWindow : Window
         var resources=w.Items.Select(i=>i.Id).Concat(w.Ledger.Where(l=>l.To==a.Id||l.From==a.Id).Select(l=>l.ResourceId)).Distinct().OrderBy(id=>id,StringComparer.Ordinal);
         foreach(var id in resources) lines.Add($"{w.Items.SingleOrDefault(i=>i.Id==id)?.Name??id}：{Inventory.Balance(w,a.Id,id)}");
         lines.Add(a.MortalCultivation is null ? "\n精神力、靈力、性命炁基礎屬性與其他技藝尚未在此情境啟用。" : "\n精神力、靈力與未定派生公式尚未接入；凡人屬性基值與修練成長列於下方。");
-        if (a.MortalCultivation is not null) lines.Add("\n【凡人修為】\n" + MortalCultivationPanel.Describe(w, a));
+        if (a.MortalCultivation is not null) lines.Add("\n【凡人修為】\n" + MortalCultivationPanel.Describe(w, a, showActionDiagnostics: !PlayerKnowledgeOnly));
         var equipped=new[]{a.CraftedWeaponId,a.EquippedWeaponId,a.EquippedArmorId}.Where(id=>id is not null).Select(id=>id!).ToArray();
         if(equipped.Length>0)lines.Add("\n【裝備耐久】\n"+string.Join("\n",equipped.Select(id=>$"{w.Items.SingleOrDefault(i=>i.Id==id)?.Name??id}：{EquipmentCondition.Description(w,id)}")));
         string output=string.Join("\n",lines); if(details.Text!=output) details.Text=output;
