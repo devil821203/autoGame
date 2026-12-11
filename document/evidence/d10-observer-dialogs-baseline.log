@@ -1,0 +1,30 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2582)
+WORLD_TOOLBAR_SCALE_PASS scale=100 size=(1280, 720) controls=11 rows=1
+WORLD_TOOLBAR_SCALE_PASS scale=125 size=(1024, 576) controls=11 rows=2
+WORLD_TOOLBAR_SCALE_PASS scale=150 size=(853.3333, 480) controls=11 rows=2
+SAVE_PICKER_LAYOUT_PASS source=world viewport=(853.3333, 480) dialog=(43, 36), (767, 432)
+WORLD_POPUP_BOUNDS source=attributes viewport=(853.3333, 480) window=(116, -85), (620, 650) fits=False
+WORLD_POPUP_BOUNDS source=journal viewport=(853.3333, 480) window=(146, -20), (560, 520) fits=False
+WORLD_POPUP_BOUNDS source=settlement viewport=(853.3333, 480) window=(-73, -110), (1000, 700) fits=False
+ERROR: System.InvalidOperationException: 視窗超出畫面：attributes, journal, settlement
+   at Cultivation.Presentation.Main.VerifyObserverWindowBounds(Button[] controls) in G:\git\autoGame\.tools\d10-observer-dialogs\checkout\src\Presentation\Main.WorldToolbarSmoke.cs:line 108
+   at Cultivation.Presentation.Main.VerifyWorldToolbar(Container toolbar, DisplaySettingsButton settings) in G:\git\autoGame\.tools\d10-observer-dialogs\checkout\src\Presentation\Main.WorldToolbarSmoke.cs:line 39
+   at: void Cultivation.Presentation.Main+<VerifyWorldToolbar>d__266.MoveNext() (res://Main.WorldToolbarSmoke.cs:39)
+   C# backtrace (most recent call first):
+       [0] void Godot.GD.PushError(string) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/GD.cs:366)
+       [1] void Cultivation.Presentation.Main+<VerifyWorldToolbar>d__266.MoveNext() (G:\git\autoGame\.tools\d10-observer-dialogs\checkout\src\Presentation\Main.WorldToolbarSmoke.cs:39)
+       [2] void System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, object)
+       [3] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1.MoveNext(System.Threading.Thread)
+       [4] void System.Threading.Tasks.AwaitTaskContinuation.RunCallback(System.Threading.ContextCallback, object, System.Threading.Tasks.Task&)
+       [5] void System.Threading.Tasks.Task.RunContinuations(object)
+       [6] void System.Threading.Tasks.Task.FinishSlow(bool)
+       [7] bool System.Threading.Tasks.Task.TrySetException(object)
+       [8] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1.SetException(System.Exception, System.Threading.Tasks.Task`1[TResult]&)
+       [9] void Cultivation.Presentation.Main+<VerifyObserverWindowBounds>d__268.MoveNext() (G:\git\autoGame\.tools\d10-observer-dialogs\checkout\src\Presentation\Main.WorldToolbarSmoke.cs:108)
+       [10] void System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, object)
+       [11] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1.MoveNext(System.Threading.Thread)
+       [12] void Godot.SignalAwaiter.SignalCallback(nint, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_bool*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/SignalAwaiter.cs:65)

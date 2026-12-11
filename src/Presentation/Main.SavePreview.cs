@@ -10,10 +10,7 @@ public partial class Main
 {
     private void AddSavePreview(FileDialog dialog)
     {
-        dialog.AboutToPopup += () =>
-        {
-            dialog.MaxSize = (Vector2I)(GetViewport().GetVisibleRect().Size * 0.9f);
-        };
+        PopupViewportLayout.LimitToViewport(dialog);
         var preview = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         var box = dialog.GetVBox();
         var button = new Button { Text = "預覽所選世界", SizeFlagsHorizontal = SizeFlags.ShrinkBegin };

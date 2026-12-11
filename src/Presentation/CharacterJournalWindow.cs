@@ -32,6 +32,7 @@ public partial class CharacterJournalWindow : Window
     {
         Title = "角色紀錄"; Size = new(560, 520); MinSize = new(380, 260);
         CloseRequested += Hide;
+        PopupViewportLayout.LimitToViewport(this);
         var margin = new MarginContainer(); AddChild(margin); margin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var column = new VBoxContainer(); margin.AddChild(column);
         column.AddChild(new Label { Text = PlayerKnowledgeOnly

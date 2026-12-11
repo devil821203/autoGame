@@ -26,6 +26,7 @@ public partial class CharacterAttributesWindow : Window
     public override void _Ready()
     {
         Title = "角色完整屬性"; Size = new(620,650); MinSize = new(380,300); CloseRequested += Hide;
+        PopupViewportLayout.LimitToViewport(this);
         var margin = new MarginContainer(); AddChild(margin); margin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var column = new VBoxContainer(); margin.AddChild(column);
         column.AddChild(new Label { Text = PlayerKnowledgeOnly ? "選擇本人或視野內的角色。" : "唯讀觀察：預設主角色；選取NPC不會改變玩家操控角色。" });

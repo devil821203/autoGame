@@ -34,7 +34,10 @@ public partial class Main
                 int rows = controls.Select(button => Mathf.RoundToInt(button.GlobalPosition.Y)).Distinct().Count();
                 GD.Print($"WORLD_TOOLBAR_SCALE_PASS scale={percentage} size={bounds.Size} controls={controls.Length} rows={rows}");
                 if (percentage == 150)
+                {
                     await VerifySavePickerBounds(controls.Single(button => button.Text == "選取存檔…"), "world");
+                    await VerifyObserverWindowBounds(controls);
+                }
             }
 
             long before = engine.WorldTimeSeconds!.Value;
@@ -77,5 +80,34 @@ public partial class Main
             throw new InvalidOperationException($"{source}：選檔視窗超出畫面。");
         GD.Print($"SAVE_PICKER_LAYOUT_PASS source={source} viewport={viewport.Size} dialog={window}");
         savePicker.Hide();
+    }
+
+    private async Task VerifyObserverWindowBounds(Button[] controls)
+    {
+        var viewport = GetViewport().GetVisibleRect();
+        var windows = new (string Source, Window Window, Action Open)[]
+        {
+            ("attributes", characterAttributes, () => Press("角色完整屬性")),
+            ("journal", characterJournal, () => Press("角色紀錄視窗")),
+            ("settlement", settlementWindow, OpenSettlementManagement)
+        };
+        var clipped = new List<string>();
+        foreach (var (source, window, open) in windows)
+        {
+            open();
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            var rect = new Rect2(window.Position, window.Size);
+            bool fits = window.Visible && viewport.Grow(1).Encloses(rect);
+            GD.Print($"WORLD_POPUP_BOUNDS source={source} viewport={viewport.Size} window={rect} fits={fits}");
+            if (!fits) clipped.Add(source);
+            window.EmitSignal(Window.SignalName.CloseRequested);
+            if (window.Visible) throw new InvalidOperationException($"視窗 {source} 無法關閉。");
+        }
+        if (clipped.Count != 0)
+            throw new InvalidOperationException($"視窗超出畫面：{string.Join(", ", clipped)}");
+        GD.Print("WORLD_POPUP_LAYOUT_PASS");
+
+        void Press(string text) => controls.Single(button => button.Text == text).EmitSignal(BaseButton.SignalName.Pressed);
     }
 }
