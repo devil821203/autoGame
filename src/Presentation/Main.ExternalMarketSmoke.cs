@@ -10,6 +10,10 @@ public partial class Main
     {
         try
         {
+            var tabs = externalMarket.GetParent<TabContainer>();
+            if (tabs.IsTabHidden(tabs.GetTabIdxFromControl(externalMarket)) ||
+                tabs.IsTabHidden(tabs.GetTabIdxFromControl(sectEconomy)))
+                throw new InvalidOperationException("Developer test economy tabs are hidden.");
             CreateVillageOrganizationWorld();var w=engine.Snapshot();var market=w.ExternalMarket!;
             var s=w.Settlements.Single(t=>t.Id==market.Rules.SettlementId);
             var pos=w.HexMap!.Sites.Single(t=>t.Id==s.SiteId).Anchor;

@@ -214,7 +214,7 @@ public partial class Main : Control
         {
             actors.Hide();
             showHistory.Hide();
-            foreach (Control diagnostic in new Control[] { developer, performance, log, demoMap })
+            foreach (Control diagnostic in new Control[] { developer, performance, log, demoMap, externalMarket, sectEconomy })
                 tabs.SetTabHidden(tabs.GetTabIdxFromControl(diagnostic), true);
         }
         missionPanel = new MissionPanel { PlayerKnowledgeOnly = playerView, Name = "宗門任務", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(missionPanel);

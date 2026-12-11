@@ -81,6 +81,12 @@ public partial class Main
             if (!active.MortalTrainingWork.Any(work => work.Intent.Id == studyId))
                 throw new InvalidOperationException("Meditation fixture did not start through the engine");
             var tabContainer = (TabContainer)mortalCultivation.GetParent();
+            foreach (Control diagnostic in new Control[] { externalMarket, sectEconomy })
+                if (!tabContainer.IsTabHidden(tabContainer.GetTabIdxFromControl(diagnostic)))
+                    throw new InvalidOperationException($"Test scenario panel {diagnostic.Name} is accessible in player mode");
+            if (tabContainer.IsTabHidden(tabContainer.GetTabIdxFromControl(gameplay)))
+                throw new InvalidOperationException("The regular player trading panel is hidden");
+            GD.Print("PLAYER_ECONOMY_SCOPE_PASS");
             tabContainer.CurrentTab = tabContainer.GetTabIdxFromControl(mortalCultivation);
             Render();
             characterAttributes.Refresh(active, engine);
