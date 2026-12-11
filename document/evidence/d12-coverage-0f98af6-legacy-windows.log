@@ -1,0 +1,44 @@
+PASS journal-visibility-smoke
+PASS journey-journal-smoke
+PASS settlement-visibility-smoke
+PASS equipment-repair-smoke
+PASS specialists-smoke
+PASS display-settings-smoke
+PASS patrol-crowd-smoke
+PASS playable-demo-smoke
+PASS demo-den-smoke
+PASS demo-sound-smoke
+PASS player-panels-smoke
+PASS save-preview-smoke
+PASS market-orders-smoke
+PASS external-market-smoke
+PASS social-smoke
+PASS governance-smoke
+PASS sect-facility-smoke
+PASS combat-smoke
+PASS character-follow-smoke
+PASS character-attributes-smoke
+PASS life-skills-smoke
+PASS settlement-smoke
+PASS expedition-smoke
+PASS map-daylight-smoke
+PASS mission-visibility-smoke
+PASS regional-world-smoke
+PASS method-smoke
+PASS board-battle-smoke
+PASS sect-scene-smoke
+PASS hex-world-smoke
+PASS phase2-smoke
+PASS settlement-management-smoke
+PASS organization-labor-smoke
+PASS w8-construction-smoke
+PASS display-preferences-write
+PASS display-preferences-read
+PASS display-preferences-invalid
+
+Algorithm       Hash                                                                   Path
+---------       ----                                                                   ----
+SHA256          78B75B488596C3F6233A45CF5FDDC8F724523F585490DC8835B9595BEBCB4504       G:\git\autoGame\.tools\d12-mi...
+
+
+retained=0

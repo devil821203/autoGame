@@ -1,0 +1,14 @@
+2026-12-11, dev base 0f98af6c87607d45130d5b1cb30d71a220b86bdd.
+A targeted git archive was extracted in an isolated workspace.
+Pristine Headless build: exit 1, 4 CS0246 DemoStartingRole errors.
+Runtime-only overlay: 24 existing workspace files, SHA256 matches the prior manifest.
+Runtime-only overlay and tracked tests: 669/669. Two pre-existing core test overlays: 684/684, same test names and order as the existing release baseline.
+Runtime-only Windows package: 37/37 with the previous verifier. Missing all seven already-existing supplementary markers.
+Same runtime-only package with the updated verifier: 26 cases passed before one failed for missing DEMO_MANUAL_UI_PASS; exit 1; diagnostic workspace retained as intended.
+Expanded package: same 24 runtime paths plus 5 existing UI smoke sources, independently checked against their prior deployment source hashes.
+Expanded package with the updated VerifyPackage.ps1 -VerifyDisplayPreferences: 37/37, all 7 supplementary markers present, exit 0, retained 0.
+Artifact document/evidence/CultivationDemo-SourceAudit-Verified-Windows-x64.zip
+SHA256 BFC750F7626801A5F3DB72B98406623ECEAEAD54A3525ACD3E3DB11F1B09A475
+All three tested archive inventories have the same 308 nonempty file names, including the Windows guide.
+Build and verification scripts used Godot 4.7.2 Mono, existing local export templates and a fresh test profile per case.
+No pre-existing workspace source changes were adopted. Fully tracked release and manual acceptance remain pending.

@@ -1,0 +1,23 @@
+{
+    "RuntimeOnlyCases":  669,
+    "WithCoreTestOverlays":  684,
+    "PreviousReleaseCurrentCoreCases":  684,
+    "SameNamesAndOrder":  true,
+    "AddedCases":  [
+                       "PASS D04 purchased manual unlocks training only after study and restores mid-lesson",
+                       "PASS D03 spirit stone exchange uses actual local orders, preserves escrow and has no pre-trade rate",
+                       "PASS D02 personal trade intelligence survives restore and expires only for the trading parties",
+                       "PASS D06 carrier buys real wood, travels to the sect and receives the construction escrow payment",
+                       "PASS D03 households migrate to a reachable paid job and transfer their own funds once",
+                       "PASS D03 yearly age cohorts conserve births, retirements, natural deaths and assigned workers",
+                       "PASS D03 monthly population income survives SQLite replay and rejects corrupted payments",
+                       "PASS D03 regional settlements pay finite wages and produce from assigned labor across SQLite restore",
+                       "PASS D03 playable worlds never schedule or fund the unlimited test buyer",
+                       "PASS D08 playable exploration uses finite den herbs and never creates replacement monsters",
+                       "PASS D08 playable new game reaches its monster den and settles a saved battle against its finite population",
+                       "PASS D02 river seams agree in either exploration direction and crossing costs survive restore",
+                       "PASS D02 a forest road uses its snapshot cost for travel time and prepaid AP",
+                       "PASS D02 player and NPC arrivals publish deterministic frontier and preserve existing cells through SQLite",
+                       "PASS D02 frontier opens all four sides and rejects incomplete or misassigned chunks"
+                   ]
+}

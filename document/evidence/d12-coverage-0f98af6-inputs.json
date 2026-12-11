@@ -1,0 +1,214 @@
+{
+    "Commit":  "0f98af6c87607d45130d5b1cb30d71a220b86bdd",
+    "TrackedArchive":  "C10EC39EE2B94113A08B826A3B76B27558010CC942534242F5CE628574510FD8",
+    "Paths":  [
+                  {
+                      "Path":  "src/Domain/DemoStartingRole.cs",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "absent",
+                      "Workspace":  "718337727E4A953312498078940DA95C554624DCB234B7B5DE37DC0344399911",
+                      "PriorManifest":  "718337727E4A953312498078940DA95C554624DCB234B7B5DE37DC0344399911",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "src/Domain/Models.cs",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "F8C2F4935C8DEE81715A236EF2E77C23E06BBF7AD18CCF6C407DC4BD9AED5936",
+                      "Workspace":  "41DB278EFDAF8F077BE3574B39648461CA8B85A4B5E342DC0DA3005B61A88FF5",
+                      "PriorManifest":  "41DB278EFDAF8F077BE3574B39648461CA8B85A4B5E342DC0DA3005B61A88FF5",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "src/Presentation/Main.PlayableDemo.cs",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "absent",
+                      "Workspace":  "D50A2D2DE0F29FA82C64438129F43CD3220CCF93397F8FD6CA7CB6A6AD4CD461",
+                      "PriorManifest":  "D50A2D2DE0F29FA82C64438129F43CD3220CCF93397F8FD6CA7CB6A6AD4CD461",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "src/Presentation/HexMapCanvas.cs",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "119C559A7F3F585232B212F7E25E0FCC72E62A7545CE651144A040B685520C23",
+                      "Workspace":  "90A402ECA9BC6E6910F97AF96B9D04BCEE481C2BAFBCDD780219B32ADADA6EF8",
+                      "PriorManifest":  "90A402ECA9BC6E6910F97AF96B9D04BCEE481C2BAFBCDD780219B32ADADA6EF8",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "src/Presentation/Main.cs",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "094589F9935197E252B077892D6600BA341B161EED06C8E6549454FC8569BF1B",
+                      "Workspace":  "D1F69137F8D1CAC9988C61D45D695C60C1AEFC5074D3F47C123567AB18D6D408",
+                      "PriorManifest":  "D1F69137F8D1CAC9988C61D45D695C60C1AEFC5074D3F47C123567AB18D6D408",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "src/Simulation/MarketOrders.cs",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "3FB75B025A2EBC1050887F263F8AF61CFA92C4A93BFCB543743129055379D9FE",
+                      "Workspace":  "24D3AB19A469DAD45B198006493417A1354ED09ECC76FB8265E426FB3E69931C",
+                      "PriorManifest":  "24D3AB19A469DAD45B198006493417A1354ED09ECC76FB8265E426FB3E69931C",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "src/Presentation/DeveloperPanel.cs",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "B483A6A9484599AB5F21D53FB3119D6935C1CDBF44291BABC5E629B0B5F245F7",
+                      "Workspace":  "F41BF797CB010758D724733293DF5154E0E9082D0BBF9C72416ECBD415B71F9A",
+                      "PriorManifest":  "F41BF797CB010758D724733293DF5154E0E9082D0BBF9C72416ECBD415B71F9A",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "src/Presentation/HexMapPanel.cs",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "E05F92A5DA396D522B08D3DED349784CAE8F54C77FE2370B8081DA0A073E37FB",
+                      "Workspace":  "86974F222FCD114A82BB99FBD7ED6236A004A520D017DFE3B3EDB46DCA6152C4",
+                      "PriorManifest":  "86974F222FCD114A82BB99FBD7ED6236A004A520D017DFE3B3EDB46DCA6152C4",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "config/characters/playable-demo-patient.json",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "absent",
+                      "Workspace":  "39879179D60E180CDE56764EBA431E8922625E39EFCD85E23BE6394DA8C89C1B",
+                      "PriorManifest":  "39879179D60E180CDE56764EBA431E8922625E39EFCD85E23BE6394DA8C89C1B",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "config/characters/playable-demo-roles.json",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "absent",
+                      "Workspace":  "DD5B46009761AE6ED3F7AB55BA060C5EA8239CAE169009F79D0576F73C1EC787",
+                      "PriorManifest":  "DD5B46009761AE6ED3F7AB55BA060C5EA8239CAE169009F79D0576F73C1EC787",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "config/combat/playable-demo-den.json",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "absent",
+                      "Workspace":  "DD89D7929A9EF04EC2F4E97E1535060DD0B0E00786E556A6E5A71D6F214E29B5",
+                      "PriorManifest":  "DD89D7929A9EF04EC2F4E97E1535060DD0B0E00786E556A6E5A71D6F214E29B5",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "config/items/playable-demo-spirit-stone.json",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "absent",
+                      "Workspace":  "F7D5BD59A36FF3176BEF3260545F1F5D83DF97DF352159D4DAA12531A64BAD33",
+                      "PriorManifest":  "F7D5BD59A36FF3176BEF3260545F1F5D83DF97DF352159D4DAA12531A64BAD33",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "config/organizations/playable-demo-starter-mission.json",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "absent",
+                      "Workspace":  "AD16EF7BA81CA524D9CAFCF34B6B3A8950C14F5E6DE198245105E95305462425",
+                      "PriorManifest":  "AD16EF7BA81CA524D9CAFCF34B6B3A8950C14F5E6DE198245105E95305462425",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "src/Simulation/SettlementDailyEconomy.cs",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "358F2DF4E10CB05F4387C8AD6895B6FBBEDF96D65A782CA99F3B995B51C979F8",
+                      "Workspace":  "CD2A9DCE2281198DEF4C43E4E02260FF1648EDF8955B1BED8A634886B275709D",
+                      "PriorManifest":  "CD2A9DCE2281198DEF4C43E4E02260FF1648EDF8955B1BED8A634886B275709D",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "src/Simulation/CurrencyIntegrity.cs",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "4C2CA73CA1C04CBB140603D341BDDF8D65DC7284289B7B1652244872A16EFC34",
+                      "Workspace":  "721945DAD3CD81014206BB54C51AB015FF1BCF18FDDB3B7A9DE4FFE22A2F78FF",
+                      "PriorManifest":  "721945DAD3CD81014206BB54C51AB015FF1BCF18FDDB3B7A9DE4FFE22A2F78FF",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "src/Simulation/MarketOrderIntegrity.cs",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "8107E2C298E927D7F7FEC081A7E6EF1C039DF3B91CDC362F8978FA5535BC7BEB",
+                      "Workspace":  "C8F83260C58A053C733CC08D9F486D375A0E68A8B739A77B16D05DB97F5266ED",
+                      "PriorManifest":  "C8F83260C58A053C733CC08D9F486D375A0E68A8B739A77B16D05DB97F5266ED",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "src/Presentation/Main.MarketOrders.cs",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "8805436D81CC83768939B1731CEDF506091D772A627BDF587E38D3D1CB33ADBB",
+                      "Workspace":  "12CC106447889E6CECD54CA78A0DB3EA14272159352FFD11BE0EBD14A64F98BF",
+                      "PriorManifest":  "12CC106447889E6CECD54CA78A0DB3EA14272159352FFD11BE0EBD14A64F98BF",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "src/Simulation/NewGameFactory.cs",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "01AE196966BF8C6A2E3124A59B276F0F5DCF56E70E6955D8FA4105866AE1FBE6",
+                      "Workspace":  "BE19607A1DD2E6C740A20FDACDC7D2A79C4F8C064F2F8A31D8C9EDAEE75C44D8",
+                      "PriorManifest":  "BE19607A1DD2E6C740A20FDACDC7D2A79C4F8C064F2F8A31D8C9EDAEE75C44D8",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "src/Presentation/CombatPanel.cs",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "BA478C31152F600163FF1C3A01F160D1F9068DEAF98C6E6D261854EC66442CD8",
+                      "Workspace":  "94187822BA3F989C38281D5D2558F6873DE441EC7EAB392CD3902E73F497657B",
+                      "PriorManifest":  "94187822BA3F989C38281D5D2558F6873DE441EC7EAB392CD3902E73F497657B",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "src/Simulation/DungeonActions.cs",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "AB57AA428F8C5EBF6CD5CA0CF38C341D4260A1960E713BC2DD9F3D9DF012ECF8",
+                      "Workspace":  "3BC5F54DE20EB17751FCF76B7D7A11C832BDA1682646F536490CD942F4CA3698",
+                      "PriorManifest":  "3BC5F54DE20EB17751FCF76B7D7A11C832BDA1682646F536490CD942F4CA3698",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "src/Simulation/EcologyCombat.cs",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "0E79EF8755ADD079F07AE9632B93532F53C89F8B0C2152723E2DC8E4FA7327EE",
+                      "Workspace":  "9A7C91BDBEC0D8CA97CF710F1CE5033A1D7AF243C5288E6043E2FDCA890E2D77",
+                      "PriorManifest":  "9A7C91BDBEC0D8CA97CF710F1CE5033A1D7AF243C5288E6043E2FDCA890E2D77",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "src/Simulation/MarketOrderDecisions.cs",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "0FA7036D188451D8598544E0AD294239721DA08F12FC4CF86D7855DD28376420",
+                      "Workspace":  "0EF14ECD8262963CCEF6151FE57F9EC67D7D9910F65965428249D5DAD420715D",
+                      "PriorManifest":  "0EF14ECD8262963CCEF6151FE57F9EC67D7D9910F65965428249D5DAD420715D",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "src/Simulation/ActorKnowledge.cs",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "921F4B9CB2BCF456536C7B76B2723026C6D5CC810A330C49B30E226D6F88C36F",
+                      "Workspace":  "B2AAD524FB3F1E6A5FF18CBF68804724A7C4C4AA2A333171F3487E41DC3FE574",
+                      "PriorManifest":  "B2AAD524FB3F1E6A5FF18CBF68804724A7C4C4AA2A333171F3487E41DC3FE574",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "src/Simulation/OrganizationLaborActions.cs",
+                      "Kind":  "Workspace-match",
+                      "TrackedArchive":  "20B1CF06BA54845236096C3E7C59CA5BC6B0C860EAECC190A5B18BCDC3810F90",
+                      "Workspace":  "E772375A69FEEF05BB555C94FACBCA7E761B610B37ABE3D2F59593485BD0CB6A",
+                      "PriorManifest":  "E772375A69FEEF05BB555C94FACBCA7E761B610B37ABE3D2F59593485BD0CB6A",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "tests/Acceptance/MarketOrderTests.cs",
+                      "Kind":  "Test-overlay",
+                      "TrackedArchive":  "AAABD0D5320405E4D881EE178B7CFDFCA0BD9DE85B6DFA082600DCB580FC570E",
+                      "Workspace":  "1E789FA97CA95F4C8CEADABB5400969C3688C6D8973E63D1352985599717C272",
+                      "PriorManifest":  "1E789FA97CA95F4C8CEADABB5400969C3688C6D8973E63D1352985599717C272",
+                      "WorkspaceMatchesPrior":  true
+                  },
+                  {
+                      "Path":  "tests/Acceptance/RegionalWorldTests.cs",
+                      "Kind":  "Test-overlay",
+                      "TrackedArchive":  "29E4D112C1D2479692F4DC678DF1E38F5E902929E00F849E954D0ABC4B62393B",
+                      "Workspace":  "49CACFB6A9E4A4C2647110D39E64B7C5E86259E19CA5B704C28992A99CFF2289",
+                      "PriorManifest":  "49CACFB6A9E4A4C2647110D39E64B7C5E86259E19CA5B704C28992A99CFF2289",
+                      "WorkspaceMatchesPrior":  true
+                  }
+              ]
+}

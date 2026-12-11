@@ -45,14 +45,17 @@ $cases = [ordered]@{
     'map-daylight-smoke' = @('MAP_DAYLIGHT_PASS', 'MAP_WEATHER_PASS', 'MAP_AVATAR_CATCHUP_PASS', 'MAP_AVATAR_FALLBACK_PASS', 'MAP_REST_PASS')
     'mission-visibility-smoke' = @('MISSION_VISIBILITY_PASS', 'MISSION_ELIGIBILITY_PASS')
     'regional-world-smoke' = 'REGIONAL_WORLD_UI_SMOKE_PASS'
-    'method-smoke' = 'METHOD_SELECTION_PASS retained=true removed_requires_selection=true'
+    'method-smoke' = @('METHOD_SELECTION_PASS retained=true removed_requires_selection=true', 'DEMO_MANUAL_UI_PASS')
     'board-battle-smoke' = @('BOARD_BATTLE_UI_SMOKE_PASS', 'BOARD_CAMERA_PASS', 'BOARD_ATTACK_FEEDBACK_PASS', 'BOARD_WOLF_ATTACK_TRAIL_PASS')
     'sect-scene-smoke' = @('SECT_SCENE_UI_SMOKE_PASS', 'SECT_CAMERA_PASS')
     'hex-world-smoke' = @('HEX_WORLD_UI_SMOKE_PASS', 'SITE_CAMERA_PASS')
     'phase2-smoke' = 'PHASE2_UI_SMOKE_PASS'
-    'settlement-management-smoke' = 'SETTLEMENT_HISTORY_ORDER_PASS'
+    'settlement-management-smoke' = @('SETTLEMENT_HISTORY_ORDER_PASS', 'SETTLEMENT_DEMOGRAPHICS_UI_PASS')
     'organization-labor-smoke' = 'ORGANIZATION_LABOR_UI_SMOKE_PASS'
-    'w8-construction-smoke' = @('D09_SCAFFOLD_PASS', 'D09_BUILDING_LAYERS_PASS', 'CONSTRUCTION_COUNTDOWN_PASS')
+    'w8-construction-smoke' = @(
+        'D09_SCAFFOLD_PASS', 'D09_BUILDING_LAYERS_PASS', 'CONSTRUCTION_COUNTDOWN_PASS',
+        'D06_COURTYARD_UI_PASS', 'D06_BATCH_UI_PASS', 'D06_RESERVED_CELL_PIXEL_PASS', 'D06_SUPPLY_PASS', 'D06_WITHDRAW_UI_PASS'
+    )
 }
 function Invoke-WindowCase {
     param(

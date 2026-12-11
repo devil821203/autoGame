@@ -1,0 +1,92 @@
+{
+    "Previous":  583,
+    "Candidate":  583,
+    "Different":  17,
+    "Differences":  [
+                        {
+                            "Path":  "src/Headless/DemoRouteBenchmark.cs",
+                            "Previous":  "8668D7E8E046EE505B6B833D89B2A2D4DA1F18A90C70B7FDAF1BCF79AFDDE808",
+                            "Candidate":  "C19D6D9B6189CABE3C9D89A10C9F7767DDBFE914A485ECDADB9F02FBEBD97ED0"
+                        },
+                        {
+                            "Path":  "src/Headless/DemoSoak.cs",
+                            "Previous":  "764D50D89BCF3D20AA33DDDABFD2C29362663B0667E14242DAC6654652EF19D2",
+                            "Candidate":  "77F16FD95659B45091ABFE09EAB3E7437BC070E6B7CAC1D43F8543BE603C162E"
+                        },
+                        {
+                            "Path":  "src/Headless/DemoSoakAudit.cs",
+                            "Previous":  "409F148CB9FBA2854A92D5C0ED4F123DC01E585DE836E6570B4660D20E3823E2",
+                            "Candidate":  "C5E8DEA5FEB84BF08495F5AE966DE51C8532B04F086AE1FDC93E9ECC42BFE2C0"
+                        },
+                        {
+                            "Path":  "src/Headless/Program.cs",
+                            "Previous":  "4BC151AE95D1FA6B1B4774ADB42BE66C8E8B4E67B98F6E48AA922DB2945C25B3",
+                            "Candidate":  "6EA1D8D1F82084A9CCB60F8A4361B1F1F1CEFB4BA5918DCEC8374CC8F8B50314"
+                        },
+                        {
+                            "Path":  "src/Presentation/HexMapCanvas.Weather.cs.uid",
+                            "Previous":  "7D990CC51085549BDB64156BBA193427D4938E49C55B176AC51413FA1E947E83",
+                            "Candidate":  "92209B72FCFA6C89C57F198EAD6278A41ABE5EBA6EF36833FE44A527959A4C6A"
+                        },
+                        {
+                            "Path":  "src/Presentation/HexMapPanel.Bookmarks.cs.uid",
+                            "Previous":  "C7A05868A8BE7BA9C8826F9F70399C98A1A0870A60D319A2728FBA70D9C1E4AC",
+                            "Candidate":  "7A93555FAEB6DB897D3E9A2A9CFCBE889902E4A774AE4D6458A1A98FDC30DB6A"
+                        },
+                        {
+                            "Path":  "src/Presentation/LocalSceneViewport.cs.uid",
+                            "Previous":  "6C360C757C64EDB3930A99E0AA32764DBDA1B71062C423E18C312695113E3434",
+                            "Candidate":  "C34AFEB6F7953277DE516CF38C6BABABC8D68457639E3DCD9C93872191178507"
+                        },
+                        {
+                            "Path":  "src/Presentation/Main.BattleCameraSmoke.cs.uid",
+                            "Previous":  "11740A774BF9B89DE6B866F15B6DE55D9BDCF8241CD4339CA8CD5A538B796B3C",
+                            "Candidate":  "4EBB30D744F385A8DEB7052F9542D2B6BA81F1ABA03D73C5542D81D3B85B53FA"
+                        },
+                        {
+                            "Path":  "src/Presentation/Main.CharacterFollowSmoke.cs",
+                            "Previous":  "26A45DD5DDECC4B63233950F2EF1AF5625C432100560C6FC9683A8D0A8C8E6CE",
+                            "Candidate":  "194C16947712BAAE2FEBC203B49F2B7D450F7DFE988DDDF4371F447CE24580C8"
+                        },
+                        {
+                            "Path":  "src/Presentation/Main.ConstructionScenario.cs",
+                            "Previous":  "E1127E4ACA5C4A4C5E2124685D0A1965D6AAF0545B3B06975C9BD01BC3078490",
+                            "Candidate":  "67FD1C36273D5397E25654DC681B748A959B9643CF5F91CC42951B30DE846DDE"
+                        },
+                        {
+                            "Path":  "src/Presentation/Main.DemoPerformance.cs.uid",
+                            "Previous":  "F86F61D0FB337586FF4EF49D77276EFD7540CC26DB488E14D5D87103F30149DD",
+                            "Candidate":  "A6A5B0D098378F285C186C24380A049A1685D64361E262B511919E0B227C0FA7"
+                        },
+                        {
+                            "Path":  "src/Presentation/Main.MapBookmarksSmoke.cs.uid",
+                            "Previous":  "13FAE0AA88A496FCB422580092EE2B831D24C7758CB07916678CB24D77FDF531",
+                            "Candidate":  "648ADBF185542E806D6EBC37938A425FCE4FD07512616E57A4B51AC945E7A616"
+                        },
+                        {
+                            "Path":  "src/Presentation/Main.MapDaylightSmoke.cs.uid",
+                            "Previous":  "E1C25298B4CBB994ED6CA0B50E72715059A943D75ECF34AFBDF0E2F45AF5D9E1",
+                            "Candidate":  "E654AE383080C240C3E34F3FD222D3AB5760356458EE60AD12672C2CC7CF9A0F"
+                        },
+                        {
+                            "Path":  "src/Presentation/Main.MortalCultivation.cs",
+                            "Previous":  "1DD465764E05C625232511048E68D7CEFB7AE50BE2154B87EBB5A81C4C35C794",
+                            "Candidate":  "2799E2BAD87077841B9D81304B195EC6F88E85A058DC588FB62404A026AC928C"
+                        },
+                        {
+                            "Path":  "src/Presentation/Main.PlayableDemo.cs.uid",
+                            "Previous":  "A0C6C6FEB4B61B850E065480526C51BCDBDCEC0960189E61E89C435B19EEF334",
+                            "Candidate":  "817C9FA1C133CCB6726C3A4E04C2E966BDDFEEFBB9A946CC24B3A231F8551A32"
+                        },
+                        {
+                            "Path":  "src/Presentation/Main.RegionalWorld.cs",
+                            "Previous":  "3D35AC9F539C2A9CEF28DC4DDBBB073DEAFB612ECFA4C8A52D9EA2B64EFD6310",
+                            "Candidate":  "A220A8D752E1421E810E9A0EDF7042A16AFE319475F7AB985A69006F5E7B4DE2"
+                        },
+                        {
+                            "Path":  "src/Presentation/Main.SettlementManagementSmoke.cs",
+                            "Previous":  "7E186F00F0CB316BBEAC924FB47CC52282F920B37DF52C13EEA06DF3D79417A4",
+                            "Candidate":  "A96B1418C0366651E141A1A07BF70C900A756C56CA87BDBFB82DB1E8DC1876C9"
+                        }
+                    ]
+}
