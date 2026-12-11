@@ -8,6 +8,17 @@ $zip = (Get-Item -LiteralPath $Archive).FullName
 $logs = (New-Item -ItemType Directory -Force $EvidenceDirectory).FullName
 $sandbox = Join-Path ([IO.Path]::GetTempPath()) ('CultivationDemo-' + [guid]::NewGuid().ToString('N'))
 Expand-Archive -LiteralPath $zip -DestinationPath $sandbox
+$requiredFiles = @(
+    'CultivationDemo.exe',
+    'CultivationDemo.pck',
+    'data_CultivationGame_windows_x86_64/CultivationGame.dll',
+    'data_CultivationGame_windows_x86_64/config/characters/playable-demo-roles.json'
+)
+foreach ($file in $requiredFiles) {
+    if (!(Test-Path -LiteralPath (Join-Path $sandbox $file) -PathType Leaf)) {
+        throw "Windows Demo 封裝缺少必要檔案：$file"
+    }
+}
 $exe = (Get-Item -LiteralPath (Join-Path $sandbox 'CultivationDemo.exe')).FullName
 $previousProfile = $env:APPDATA
 $cases = [ordered]@{
