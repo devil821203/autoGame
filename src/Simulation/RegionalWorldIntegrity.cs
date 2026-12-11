@@ -29,12 +29,15 @@ public static class RegionalWorldIntegrity
                 throw new InvalidDataException("Invalid generated region snapshot");
             if (HexNavigation.Passable(tile)) walkable.Add(tile.Coord);
         }
+        var visited = new HashSet<HexCoord>();
+        var pending = new Queue<HexCoord>();
         bool CanReach(HexCoord start,IEnumerable<HexCoord> destinations)
         {
             var goals=destinations.ToHashSet();
             goals.Remove(start);
-            var visited=new HashSet<HexCoord>{start};
-            var pending=new Queue<HexCoord>();
+            visited.Clear();
+            pending.Clear();
+            visited.Add(start);
             pending.Enqueue(start);
             while(goals.Count>0 && pending.TryDequeue(out var cell))
             {
