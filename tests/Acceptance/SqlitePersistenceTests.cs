@@ -187,6 +187,21 @@ internal static class SqlitePersistenceTests
             Check(WorldCodec.Digest(w)==WorldCodec.Digest(store.Load(path)),"Snapshot mismatch");
             Console.WriteLine("R4_SQLITE_PROVIDER "+SqliteWorldStore.ProviderVersion);
         }),
+        ("R4 SQLite saves a long destination without extending its staging journal name", () =>
+        {
+            if (!OperatingSystem.IsWindows()) return;
+
+            using var files = new Files();
+            const string extension = ".sqlite";
+            int fileNameLength = 224 - files.DirectoryPath.Length - 1;
+            Check(fileNameLength > extension.Length, "Test temporary directory is too long for the SQLite fixture");
+            string path = files.PathFor(new string('w', fileNameLength - extension.Length) + extension);
+            var world = Fresh();
+            var store = new SqliteWorldStore();
+            store.Save(path, world);
+            Check(WorldCodec.Digest(store.Load(path)) == WorldCodec.Digest(world), "Long-path snapshot changed");
+            Check(Directory.GetFiles(files.DirectoryPath).SequenceEqual(new[] { path }), "SQLite left staging files");
+        }),
         ("R4 live batch pending decisions RNG and event versions resume identically",()=>{
             using var files=new Files();var e=new SimulationEngine(Fresh());e.Submit(Train());e.AdvanceTo(600,true);
             e.ScheduleWorldSignal(1020,"retained","exact seconds");e.ScheduleWorldSignal(1100,"cancelled","must not run");e.CancelWorldSignal("cancelled");

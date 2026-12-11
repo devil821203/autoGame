@@ -7,20 +7,16 @@
 $ErrorActionPreference = 'Stop'
 $zip = (Get-Item -LiteralPath $Archive).FullName
 $logs = (New-Item -ItemType Directory -Force $EvidenceDirectory).FullName
-$sandbox = Join-Path ([IO.Path]::GetTempPath()) ('CultivationDemo-' + [guid]::NewGuid().ToString('N'))
-Expand-Archive -LiteralPath $zip -DestinationPath $sandbox
+$tempRoot = (Get-Item -LiteralPath ([IO.Path]::GetTempPath())).FullName
+$sandboxName = 'CultivationDemo-' + [guid]::NewGuid().ToString('N')
+$sandbox = (New-Item -ItemType Directory (Join-Path $tempRoot $sandboxName)).FullName
+$retainSandbox = $false
 $requiredFiles = @(
     'CultivationDemo.exe',
     'CultivationDemo.pck',
     'data_CultivationGame_windows_x86_64/CultivationGame.dll',
     'data_CultivationGame_windows_x86_64/config/characters/playable-demo-roles.json'
 )
-foreach ($file in $requiredFiles) {
-    if (!(Test-Path -LiteralPath (Join-Path $sandbox $file) -PathType Leaf)) {
-        throw "Windows Demo 封裝缺少必要檔案：$file"
-    }
-}
-$exe = (Get-Item -LiteralPath (Join-Path $sandbox 'CultivationDemo.exe')).FullName
 $previousProfile = $env:APPDATA
 $cases = [ordered]@{
     'journal-visibility-smoke' = 'JOURNAL_VISIBILITY_PASS playerView=True'
@@ -85,6 +81,14 @@ function Invoke-WindowCase {
 }
 
 try {
+    Expand-Archive -LiteralPath $zip -DestinationPath $sandbox
+    foreach ($file in $requiredFiles) {
+        if (!(Test-Path -LiteralPath (Join-Path $sandbox $file) -PathType Leaf)) {
+            throw "Windows Demo 封裝缺少必要檔案：$file"
+        }
+    }
+    $exe = (Get-Item -LiteralPath (Join-Path $sandbox 'CultivationDemo.exe')).FullName
+    $retainSandbox = $true
     foreach ($name in $cases.Keys) {
         $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox ('profile-' + $name))).FullName
         $developerCase = $name -in @('market-orders-smoke', 'external-market-smoke', 'settlement-smoke', 'regional-world-smoke', 'method-smoke', 'board-battle-smoke', 'phase2-smoke', 'settlement-management-smoke', 'organization-labor-smoke', 'w8-construction-smoke', 'specialists-smoke', 'social-smoke', 'governance-smoke', 'sect-facility-smoke', 'combat-smoke', 'character-follow-smoke', 'character-attributes-smoke', 'life-skills-smoke')
@@ -105,6 +109,28 @@ try {
         Invoke-WindowCase -Name 'display-preferences-invalid' -Resolution '1366x768' -Marker 'DISPLAY_SETTINGS_PASS' -Options $displayOptions
     }
     Get-FileHash -LiteralPath $zip -Algorithm SHA256
+    $retainSandbox = $false
 } finally {
     $env:APPDATA = $previousProfile
+    if ($retainSandbox) {
+        Write-Warning "已保留視窗測試環境：$sandbox"
+    } else {
+        try {
+            $directory = Get-Item -LiteralPath $sandbox -Force
+            $expected = [IO.Path]::GetFullPath((Join-Path $tempRoot $sandboxName))
+            if (!$directory.PSIsContainer -or $directory.FullName -cne $expected -or
+                ($directory.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw "暫存目錄與本次建立的路徑不符：$sandbox"
+            }
+            # Godot shader cache paths under the isolated profiles can exceed MAX_PATH.
+            $longPath = if ($directory.FullName.StartsWith('\\')) {
+                '\\?\UNC\' + $directory.FullName.Substring(2)
+            } else {
+                '\\?\' + $directory.FullName
+            }
+            [IO.Directory]::Delete($longPath, $true)
+        } catch {
+            Write-Warning "無法清理本次獨立版驗收暫存目錄：$sandbox。$($_.Exception.Message)"
+        }
+    }
 }

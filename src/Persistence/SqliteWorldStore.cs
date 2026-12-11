@@ -14,8 +14,11 @@ public sealed class SqliteWorldStore:IWorldStore
     {
         WorldIntegrity.Validate(snapshot);
         var content=snapshot.Time?.Content??throw new InvalidOperationException("SQLite新存檔需要R4內容版本；請建立R4新情境，舊檔不轉換");
-        string payload=SaveMigration.Write(snapshot),full=Path.GetFullPath(path),temporary=full+"."+Guid.NewGuid().ToString("N")+".tmp";
-        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        string payload=SaveMigration.Write(snapshot),full=Path.GetFullPath(path);
+        string directory = Path.GetDirectoryName(full)!;
+        // SQLite also appends "-journal" to this name. Keep it independent of the destination filename.
+        string temporary = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".tmp");
+        Directory.CreateDirectory(directory);
         bool ownsTemporaryFile = false;
         try
         {
