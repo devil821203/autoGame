@@ -1,4 +1,4 @@
-﻿using Cultivation.Domain;
+using Cultivation.Domain;
 using Cultivation.Simulation;
 using Godot;
 
@@ -22,10 +22,12 @@ public partial class BoardBattlePanel : VBoxContainer
     public bool AttackEnabled => attack is not null && !attack.Disabled;
     private BattleCell? move;
     private string? target;
+    private Texture2D wolfIcon = null!;
     private int displayedRound = -1;
     public string StatusText => status.Text;
     public override void _Ready()
     {
+        wolfIcon = GD.Load<Texture2D>("res://assets/monsters/mountain_wolf_v01.png");
         guidance = new Label(); AddChild(guidance);
         autoCombat = new CheckButton { Text = "玩家自動戰鬥", TooltipText = "啟用後每輪自動移動與普攻，手動提交的當輪指令優先；仍需推進Tick。" };
         AddChild(autoCombat); autoCombat.Toggled += SetAutoCombat;
@@ -39,6 +41,7 @@ public partial class BoardBattlePanel : VBoxContainer
             {
                 int r = row, d = side == BattleSide.Left ? 4 - column : column;
                 var button = new Button { CustomMinimumSize = new(82, 58), Text = $"{r},{d}" };
+                button.AddThemeConstantOverride("icon_max_width", 26);
                 button.Pressed += () => Click(side, new(r, d)); grid.AddChild(button); cells[(side, r, d)] = button;
             }
         }
@@ -110,7 +113,7 @@ public partial class BoardBattlePanel : VBoxContainer
             selection.Text=log.Text="";
             if (displayedRound >= 0)
             {
-                foreach (var (key,button) in cells) { button.Text=$"{key.Item2},{key.Item3}"; button.Modulate=Colors.White; }
+                foreach (var (key,button) in cells) { button.Text=$"{key.Item2},{key.Item3}"; button.Modulate=Colors.White; button.Icon=null; }
                 enemyIds=[]; attackTargets.Clear(); move=null; target=null; displayedRound=-1;
             }
             autoCombat.Disabled = submit.Disabled = attack.Disabled = attackTargets.Disabled = true;
@@ -148,6 +151,7 @@ public partial class BoardBattlePanel : VBoxContainer
             var f = b.Fighters.SingleOrDefault(f => f.Side == pair.Key.Item1 && f.Cell == new BattleCell(pair.Key.Item2, pair.Key.Item3));
             var actor = f is null ? null : w.Characters.Single(c => c.Id == f.ActorId);
             pair.Value.Text = actor is null ? $"{pair.Key.Item2},{pair.Key.Item3}" : $"{actor.Name}\nHP {actor.Health}";
+            pair.Value.Icon = actor?.MonsterKind == MonsterKind.Wolf ? wolfIcon : null;
             pair.Value.Modulate = actor?.Health == 0 ? Colors.Gray : f?.ActorId == w.ControlledCharacterId ? Colors.LightSkyBlue : f?.ActorId == target ? Colors.LightCoral : Colors.White;
         }
         status.Text = $"Round {b.Round}｜{b.Phase}｜勝方 {b.Winner?.ToString() ?? "未定／平局"}｜上輪先攻 {string.Join(" → ", b.LastInitiative)}";

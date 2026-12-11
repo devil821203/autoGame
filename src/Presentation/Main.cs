@@ -364,11 +364,42 @@ public partial class Main : Control
         catch (Exception error) { notice.Text = "建立角色失敗：" + error.Message; }
     }
 
-    private void BoardBattleSmokeTest()
+    private async Task VerifyWolfBoardIcon(WorldState probe)
+    {
+        var fighters = probe.BoardBattle!.Fighters;
+        var player = fighters.Single(f => f.ActorId == probe.ControlledCharacterId);
+        var opponent = fighters.First(f => f.Side != player.Side);
+        var index = probe.Characters.FindIndex(c => c.Id == opponent.ActorId);
+        probe.Characters[index] = probe.Characters[index] with { Name = "山狼", MonsterKind = MonsterKind.Wolf };
+        boardBattlePanel.Refresh(probe);
+        var buttons = boardBattlePanel.FindChildren("*", "Button", true, false).OfType<Button>().ToArray();
+        var marked = buttons.Single(b => b.Icon?.ResourcePath.EndsWith("/mountain_wolf_v01.png") == true);
+        if (!marked.Text.StartsWith(probe.Characters[index].Name + "\nHP ") || marked.Icon.GetWidth() != 128)
+            throw new InvalidOperationException("Wolf portrait and combatant label did not match");
+        var tabs = (TabContainer)boardBattlePanel.GetParent();
+        tabs.CurrentTab = tabs.GetTabIdxFromControl(boardBattlePanel);
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        using (var screen = GetViewport().GetTexture().GetImage())
+        {
+            var bounds = marked.GetGlobalRect();
+            if (!marked.IsVisibleInTree() || !GetViewport().GetVisibleRect().Encloses(bounds))
+                throw new InvalidOperationException("Wolf cell is outside the viewport");
+            using var cell = screen.GetRegion(new Rect2I((Vector2I)bounds.Position, (Vector2I)bounds.Size));
+            if (cell.SavePng(ProjectSettings.GlobalizePath("user://wolf-board-cell.png")) != Error.Ok)
+                throw new IOException("Unable to capture the wolf cell");
+        }
+        probe.BoardBattle = null;
+        boardBattlePanel.Refresh(probe);
+        if (marked.Icon is not null) throw new InvalidOperationException("Wolf portrait remained after leaving battle");
+        GD.Print("BOARD_WOLF_ICON_PASS imported=128 label=true cleared=true");
+    }
+
+    private async void BoardBattleSmokeTest()
     {
         try
         {
             CreateBoardBattleWorld();
+            await VerifyWolfBoardIcon(engine.Snapshot());
             if (engine.Snapshot().BoardBattle is null) throw new InvalidOperationException("Board scenario missing");
                         boardBattlePanel.Refresh(engine.Snapshot());
             if (boardBattlePanel.AttackEnabled) throw new InvalidOperationException("Attack enabled without target");
