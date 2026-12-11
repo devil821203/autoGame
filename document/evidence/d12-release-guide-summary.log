@@ -1,0 +1,11 @@
+2026-12-11, dev base 78bea53e143149f0d1ea2af57769bbb6579ef56b.
+Reused the SaveRestart source overlay with no game source edits.
+ExportPackage.ps1 validates the guide before launching the exporter. Missing and zero-byte guide fixtures: exit 1, 0 archives, 0 export evidence directories.
+VerifyPackage.ps1 -VerifyDisplayPreferences rejects the missing and zero-byte guide archives: exit 1, no rendered cases started, no extraction retained.
+The README source and actual ZIP entry agree by SHA256. The original SaveRestart ZIP was not changed.
+Newly exported package: 39/39 actual Windows windows passed, including save restart and display preferences. Zero test extractions retained.
+BackupRestore.ps1 used fresh Windows processes 22032 and 20784. The two copied saves were opened from a Chinese path with a space. Loaded 2400 seconds and continued to 3000 seconds with the expected digest. Source and backup file hashes remained equal.
+SHA256 B4D541AE3DA1A1375A8BA95DA1D4EB1E87794FAA2E14415C6D38C68361C1B6B3.
+Artifact document/evidence/CultivationDemo-ReleaseGuide-Verified-Windows-x64.zip.
+Compared 308 archive file entries with the previous package. The guide and five rebuilt managed DLL/PDB pairs differ; all other entries match.
+Core gameplay source unchanged. Core regression evidence carried forward from the prior 684/684 run. Target-machine performance has not been measured on this archive.

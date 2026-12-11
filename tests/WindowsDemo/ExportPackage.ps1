@@ -18,6 +18,10 @@ if ([string]::IsNullOrWhiteSpace($GodotExecutable)) {
 }
 $godot = (Get-Item -LiteralPath ($GodotExecutable -replace '_console\.exe$', '.exe')).FullName
 $project = (Get-Item -LiteralPath $ProjectDirectory).FullName
+$guide = Join-Path $PSScriptRoot '../../開發方案/Demo/Windows_Demo_操作說明.md'
+if (!(Test-Path -LiteralPath $guide -PathType Leaf) -or (Get-Item -LiteralPath $guide).Length -eq 0) {
+    throw "缺少 Windows Demo 操作說明或文件為空：$guide"
+}
 $archivePath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Archive)
 $null = New-Item -ItemType Directory -Force (Split-Path -Parent $archivePath)
 $evidence = (New-Item -ItemType Directory -Force $EvidenceDirectory).FullName
@@ -65,7 +69,6 @@ foreach ($file in $requiredFiles) {
         throw "匯出缺少必要檔案：$outputFile"
     }
 }
-$guide = Join-Path $PSScriptRoot '../../開發方案/Demo/Windows_Demo_操作說明.md'
 Copy-Item -LiteralPath $guide -Destination $product
 $archiveDirectory = Split-Path -Parent $archivePath
 $stagedArchive = Join-Path $archiveDirectory ('CultivationDemo-' + [guid]::NewGuid().ToString('N') + '.partial.zip')

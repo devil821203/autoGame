@@ -1,0 +1,48 @@
+$ErrorActionPreference='Stop'
+$r=(Resolve-Path '.tools/d12-release-guide').Path
+$zip="$r/CultivationDemo-ReleaseGuide-Candidate-Windows-x64.zip"
+$game=Join-Path (Resolve-Path '.tools').Path 'guide-backup-game'
+if(Test-Path -LiteralPath $game){throw 'Backup scratch game already exists'}
+Expand-Archive -LiteralPath $zip -DestinationPath $game
+$previous=$env:APPDATA
+try{
+    $env:APPDATA=(New-Item -ItemType Directory "$r/backup-profile").FullName
+    $probeIds=@()
+    function Invoke-RestartProbe([string]$mode){
+        $log="$r/backup-$mode.log"
+        $arguments=@('--log-file',('"' + $log + '"'),'--resolution','1920x1080','--quit-after','1800','--','--playable-demo',"--save-restart-$mode")
+        $process=Start-Process -FilePath "$game/CultivationDemo.exe" -WorkingDirectory $game -ArgumentList $arguments -WindowStyle Hidden -PassThru
+        if(!$process.WaitForExit(65000)){$process.Kill();throw "Backup $mode timeout"}
+        if($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -Pattern "SAVE_RESTART_$($mode.ToUpperInvariant())_PASS" -SimpleMatch -Quiet)){
+            Get-Content $log -Tail 15
+            throw "Backup $mode failed"
+        }
+        return $process.Id
+    }
+    $first=Invoke-RestartProbe 'write'
+    $profile="$env:APPDATA/Godot/app_userdata/自主修仙世界 — 階段 1/saves"
+    $manifest=Join-Path $profile 'restart-checkpoint.json'
+    $state=Get-Content -LiteralPath $manifest -Raw -Encoding utf8 | ConvertFrom-Json
+    $backup=(New-Item -ItemType Directory "$r/可回復備份 資料夾").FullName
+    $records=foreach($format in 'Json','Sqlite'){
+        $original=$state.$format
+        if((Split-Path $original -Parent) -ne (Resolve-Path $profile).Path){throw 'Unexpected original path'}
+        $copy=Join-Path $backup (Split-Path $original -Leaf)
+        Copy-Item -LiteralPath $original -Destination $copy
+        $source=(Get-FileHash -LiteralPath $original).Hash
+        if((Get-FileHash -LiteralPath $copy).Hash -ne $source){throw 'Backup copy mismatch'}
+        $state.$format=$copy
+        [pscustomobject]@{Format=$format;Original=$original;Backup=$copy;Sha256=$source}
+    }
+    [IO.File]::WriteAllText($manifest,($state|ConvertTo-Json),[Text.UTF8Encoding]::new($false))
+    $second=Invoke-RestartProbe 'read'
+    if($first -eq $second){throw 'Expected independent processes'}
+    foreach($record in $records){
+        if((Get-FileHash -LiteralPath $record.Original).Hash -ne $record.Sha256 -or
+           (Get-FileHash -LiteralPath $record.Backup).Hash -ne $record.Sha256){throw "Restore changed $($record.Format) files"}
+    }
+    $summary=[pscustomobject]@{WriteProcess=$first;ReadProcess=$second;Seconds=$state.Seconds;ContinuedSeconds=$state.ContinuedSeconds;OriginalDigest=$state.Digest;ContinuedDigest=$state.ContinuedDigest;Files=$records}
+    [IO.File]::WriteAllText("$r/backup-results.json",($summary|ConvertTo-Json -Depth 5)+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
+    $summary | Select-Object WriteProcess,ReadProcess,Seconds,ContinuedSeconds
+    $records | Select-Object Format,Sha256
+} finally {$env:APPDATA=$previous}

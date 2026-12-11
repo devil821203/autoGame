@@ -1,0 +1,15 @@
+powershell.exe : 缺少 Windows Demo 操作說明或文件為空：G:\git\autoGame\.tools\d12-release-guide\export-empty\tests\WindowsDemo\..\.
+.\開發方案\Demo\Windo
+位於 線路:12 字元:5
++     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$test/ ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (缺少 Windows Demo...開發方案\Demo\Windo:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+ws_Demo_操作說明.md
+At G:\git\autoGame\.tools\d12-release-guide\export-empty\tests\WindowsDemo\ExportPackage.ps1:23 char:5
++     throw "缺少 Windows Demo 操作說明或文件為空：$guide"
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (缺少 Windows Demo...ws_Demo_操作說明.md:String) [], RuntimeException
+    + FullyQualifiedErrorId : 缺少 Windows Demo 操作說明或文件為空：G:\git\autoGame\.tools\d12-release-guide\export-empty\tests\Wi
+   ndowsDemo\..\..\開發方案\Demo\Windows_Demo_操作說明.md

@@ -1,0 +1,12 @@
+powershell.exe : Windows Demo 封裝缺少必要檔案或檔案為空：Windows_Demo_操作說明.md
+位於 線路:22 字元:5
++     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/W ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Windows Demo 封裝...ws_Demo_操作說明.md:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+At G:\git\autoGame\tests\WindowsDemo\VerifyPackage.ps1:92 char:13
++             throw "Windows Demo 封裝缺少必要檔案或檔案為空：$file"
++             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Windows Demo 封裝...ws_Demo_操作說明.md:String) [], RuntimeException
+    + FullyQualifiedErrorId : Windows Demo 封裝缺少必要檔案或檔案為空：Windows_Demo_操作說明.md

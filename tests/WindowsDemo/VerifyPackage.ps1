@@ -14,6 +14,7 @@ $retainSandbox = $false
 $requiredFiles = @(
     'CultivationDemo.exe',
     'CultivationDemo.pck',
+    'Windows_Demo_操作說明.md',
     'data_CultivationGame_windows_x86_64/CultivationGame.dll',
     'data_CultivationGame_windows_x86_64/config/characters/playable-demo-roles.json'
 )
@@ -86,8 +87,9 @@ function Invoke-WindowCase {
 try {
     Expand-Archive -LiteralPath $zip -DestinationPath $sandbox
     foreach ($file in $requiredFiles) {
-        if (!(Test-Path -LiteralPath (Join-Path $sandbox $file) -PathType Leaf)) {
-            throw "Windows Demo 封裝缺少必要檔案：$file"
+        $path = Join-Path $sandbox $file
+        if (!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -eq 0) {
+            throw "Windows Demo 封裝缺少必要檔案或檔案為空：$file"
         }
     }
     $exe = (Get-Item -LiteralPath (Join-Path $sandbox 'CultivationDemo.exe')).FullName

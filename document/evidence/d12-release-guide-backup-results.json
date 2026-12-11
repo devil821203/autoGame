@@ -1,0 +1,22 @@
+{
+    "WriteProcess":  22032,
+    "ReadProcess":  20784,
+    "Seconds":  2400,
+    "ContinuedSeconds":  3000,
+    "OriginalDigest":  "493BF5E5FFA9DF818916FCD74ED86D66C4A8523AC8204B807573F2D451446DC0",
+    "ContinuedDigest":  "A5BB9A59470BEE3C3532DB5E2A12BD71C180AB16C22370181D333225D7C1040A",
+    "Files":  [
+                  {
+                      "Format":  "Json",
+                      "Original":  "G:/git/autoGame/.tools/d12-release-guide/backup-profile/Godot/app_userdata/自主修仙世界 — 階段 1/saves/world-c1b1dcc4e1ef4c1ab98d939e8abdcd46.json",
+                      "Backup":  "G:\\git\\autoGame\\.tools\\d12-release-guide\\可回復備份 資料夾\\world-c1b1dcc4e1ef4c1ab98d939e8abdcd46.json",
+                      "Sha256":  "2DF8FE621E9CA1C1AD9542D05B8ABB2113F789AC37BC2829651594318205C402"
+                  },
+                  {
+                      "Format":  "Sqlite",
+                      "Original":  "G:/git/autoGame/.tools/d12-release-guide/backup-profile/Godot/app_userdata/自主修仙世界 — 階段 1/saves/world-8d85e8a9cd944792889330c239417f01.sqlite",
+                      "Backup":  "G:\\git\\autoGame\\.tools\\d12-release-guide\\可回復備份 資料夾\\world-8d85e8a9cd944792889330c239417f01.sqlite",
+                      "Sha256":  "DE36DDFC25CB53EBD4AA34338D4A5C158FAF580A502D3CC290CEDC7314345B47"
+                  }
+              ]
+}
