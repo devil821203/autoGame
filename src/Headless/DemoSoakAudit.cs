@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Cultivation.Domain;
 using Cultivation.Persistence;
+using Cultivation.Simulation;
 
 namespace Cultivation.Headless;
 
@@ -40,15 +41,52 @@ public static class DemoSoakAudit
             .Select(group => new { group.Key.VenueId, group.Key.ResourceId, Side = group.Key.Side.ToString(),
                 Phase = group.Key.Phase.ToString(), Orders = group.Count(), Quantity = group.Sum(o => o.Quantity),
                 LastCreatedSeconds = group.Max(o => o.CreatedAt) });
+        const string money = "spirit-stone";
+        var cashRows = world.Ledger.Where(entry => entry.ResourceId == money).ToArray();
+        var incoming = cashRows.ToLookup(entry => entry.To, StringComparer.Ordinal);
+        var outgoing = cashRows.ToLookup(entry => entry.From, StringComparer.Ordinal);
+        var purchasesByOwner = book.Orders.Values.Where(order => order.Side == MarketOrderSide.Buy)
+            .ToLookup(order => order.OwnerId, StringComparer.Ordinal);
         var providers = world.Characters.Where(c => c.TestProfession is TestProfession.Physician or TestProfession.Pharmacist)
             .OrderBy(c => c.Id, StringComparer.Ordinal)
-            .Select(c => new { c.Id, c.RegionId, c.DemoLocationId, Profession = c.TestProfession.ToString(),
-                c.Health, c.SeverelyInjured, Money = Inventory.Balance(world,c.Id,"spirit-stone"),
-                Herbs = Inventory.Balance(world,c.Id,"herb"), Ointment = Inventory.Balance(world,c.Id,"ointment") });
-        Console.WriteLine(JsonSerializer.Serialize(new { Orders = orders, Providers = providers,
-            FillCount = book.Fills.Count, FilledUnits = book.Fills.Sum(f => f.Quantity) }));
+            .Select(c => new
+            {
+                c.Id, c.RegionId, c.DemoLocationId, Profession = c.TestProfession.ToString(),
+                c.Health, c.SeverelyInjured, Money = Inventory.Balance(world, c.Id, money),
+                Herbs = Inventory.Balance(world, c.Id, "herb"), Ointment = Inventory.Balance(world, c.Id, "ointment"),
+                CashHeldForOrders = purchasesByOwner[c.Id].Sum(order => order.EscrowRemaining),
+                CashPaidOnOrders = purchasesByOwner[c.Id].Sum(order => order.Consumed),
+                CashFlow = incoming[c.Id].Select(entry => (entry.Reason, In: entry.Quantity, Out: 0L))
+                    .Concat(outgoing[c.Id].Select(entry => (entry.Reason, In: 0L, Out: entry.Quantity)))
+                    .GroupBy(entry => entry.Reason, StringComparer.Ordinal).OrderBy(group => group.Key, StringComparer.Ordinal)
+                    .Select(group => new { Reason = group.Key, Received = group.Sum(entry => entry.In), Paid = group.Sum(entry => entry.Out) })
+            });
+        long now = world.Time!.DiscreteEvents!.WorldTime;
+        var activeOrders = book.Orders.Values.Where(order => order.Phase == MarketOrderPhase.Open &&
+            order.ExpiresAt > now).ToLookup(order => (order.VenueId, order.ResourceId));
+        var stockByMarket = activeOrders.OrderBy(group => group.Key.VenueId, StringComparer.Ordinal)
+            .ThenBy(group => group.Key.ResourceId, StringComparer.Ordinal).Select(group =>
+            {
+                var venue = book.Settings.Rules.Venues.Single(candidate => candidate.Id == group.Key.VenueId);
+                var residents = world.Characters.Where(actor => actor.RegionId == venue.RegionId && actor.Health > 0 && !actor.Hostile)
+                    .Select(actor => (AtVenue: MarketOrders.IsAtVenue(world, actor, venue),
+                        Stock: Inventory.Balance(world, actor.Id, group.Key.ResourceId))).ToArray();
+                return new
+                {
+                    group.Key.VenueId, group.Key.ResourceId,
+                    OpenBuyUnits = group.Where(order => order.Side == MarketOrderSide.Buy).Sum(order => order.Remaining),
+                    OpenSellUnits = group.Where(order => order.Side == MarketOrderSide.Sell).Sum(order => order.Remaining),
+                    ResidentStockAtVenue = residents.Where(actor => actor.AtVenue).Sum(actor => actor.Stock),
+                    ResidentStockAway = residents.Where(actor => !actor.AtVenue).Sum(actor => actor.Stock)
+                };
+            });
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            Seed = world.HexMap?.Regional?.Seed, WorldSeconds = now,
+            Orders = orders, Providers = providers, StockByMarket = stockByMarket,
+            FillCount = book.Fills.Count, FilledUnits = book.Fills.Sum(f => f.Quantity)
+        }));
     }
-
     public static void Run(string output, ulong seed, int days)
     {
         if (days < 1) throw new ArgumentOutOfRangeException(nameof(days));
