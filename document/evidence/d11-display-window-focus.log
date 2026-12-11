@@ -1,0 +1,231 @@
+2026-12-11, dev a59e6503eb09bbcc8e9657e150b1d4f4aad904d9.
+Same TrainingSync candidate SHA256 F5104B6E9E048F23E0690258B747A53C2252B193F376007FEACB7AF0370C9BBE.
+No release code or benchmark threshold changes. Desktop mode restored after each diagnostic.
+Remaining frame mean derived from elapsed_ms minus the sum of 8 logged update-frame durations, divided by frames minus 8. Rounded input has centisecond resolution.
+The Windows foreground request returned False while the test window was visible and unminimized. No foreground performance result is available.
+
+"Case","Frames","TotalMs","UpdateFrameSumMs","RemainingFrameMeanMs"
+"baseline-500-frames","240","4139.19","449.92","15.902"
+"candidate-500-frames","240","4123.8","396.99","16.064"
+"candidate-500-frames-repeat","240","4066.41","397.01","15.816"
+"baseline-500-frames-repeat","240","3778.73","392.78","14.595"
+"baseline-500-real-time","437","4008.23","402.98","8.404"
+"candidate-500-real-time","439","4008.11","406.09","8.357"
+"baseline-1000-frames","240","2944.59","937.34","8.652"
+"candidate-1000-frames","240","3041.36","1011.35","8.75"
+"repeat-candidate-500-frames","240","4145.11","400.73","16.14"
+"repeat-baseline-500-frames","240","4261.46","465.22","16.363"
+"repeat-candidate-500-real-time","233","4010.54","415.78","15.977"
+"repeat-baseline-500-real-time","238","4008.19","425.65","15.576"
+"repeat-baseline-500-frames-repeat","240","4131.29","390.65","16.123"
+"repeat-candidate-500-frames-repeat","240","4180.54","415.3","16.229"
+"window-candidate-500-frames","240","4232.09","438.51","16.352"
+"window-candidate-500-real-time","227","4001.38","407.33","16.411"
+"window-candidate-1000-frames","240","4665.21","907.76","16.196"
+"window-candidate-500-frames-repeat","240","4082.35","411.08","15.824"
+"visible-candidate-500-frames","240","4123.5","408.62","16.012"
+"visible-candidate-500-real-time","233","4000.02","425.32","15.888"
+"visible-candidate-1000-frames","240","4616.7","897.26","16.032"
+"visible-candidate-500-frames-repeat","240","4151.58","423.57","16.069"
+"focus-candidate-500-frames","240","4202.47","431.17","16.256"
+
+=== Hidden startup diagnostic ===
+ORIGINAL 2560x1440 59 Hz 32 bits
+ACTIVE 2560x1440 120 Hz
+WINDOW window-candidate-500-frames elapsed_ms=416 window=missing
+WINDOW window-candidate-500-frames elapsed_ms=829 window=missing
+WINDOW window-candidate-500-frames elapsed_ms=1248 window=missing
+WINDOW window-candidate-500-frames elapsed_ms=1667 window=missing
+WINDOW window-candidate-500-frames elapsed_ms=2086 window=missing
+WINDOW window-candidate-500-frames elapsed_ms=2493 window=missing
+WINDOW window-candidate-500-frames elapsed_ms=2899 window=missing
+WINDOW window-candidate-500-frames elapsed_ms=3304 window=missing
+WINDOW window-candidate-500-frames elapsed_ms=3710 window=missing
+WINDOW window-candidate-500-frames elapsed_ms=4127 window=missing
+WINDOW window-candidate-500-frames elapsed_ms=4533 window=missing
+WINDOW window-candidate-500-frames elapsed_ms=4952 window=missing
+WINDOW window-candidate-500-frames elapsed_ms=5371 window=missing
+WINDOW window-candidate-500-frames elapsed_ms=5792 window=missing
+WINDOW window-candidate-500-frames elapsed_ms=6197 window=missing
+WINDOW window-candidate-500-frames elapsed_ms=6615 window=missing
+CASE window-candidate-500-frames CultivationDemo.exe --resolution 1920x1080 -- --playable-demo --demo-performance
+D11_MAP cells=4096 frontier_chunks=0 simulation_multiplier=1
+D11_PACING mode=frames updates=8 elapsed_ms=4232.09
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=56.71 p99_frame_ms=41.76 max_frame_ms=210.70 simulation_mean_ms=49.04 simulation_max_ms=205.73 world_seconds=4800 peak_working_bytes=438906880
+WINDOW window-candidate-500-real-time elapsed_ms=415 window=missing
+WINDOW window-candidate-500-real-time elapsed_ms=833 window=missing
+WINDOW window-candidate-500-real-time elapsed_ms=1240 window=missing
+WINDOW window-candidate-500-real-time elapsed_ms=1644 window=missing
+WINDOW window-candidate-500-real-time elapsed_ms=2063 window=missing
+WINDOW window-candidate-500-real-time elapsed_ms=2470 window=missing
+WINDOW window-candidate-500-real-time elapsed_ms=2874 window=missing
+WINDOW window-candidate-500-real-time elapsed_ms=3292 window=missing
+WINDOW window-candidate-500-real-time elapsed_ms=3710 window=missing
+WINDOW window-candidate-500-real-time elapsed_ms=4130 window=missing
+WINDOW window-candidate-500-real-time elapsed_ms=4551 window=missing
+WINDOW window-candidate-500-real-time elapsed_ms=4956 window=missing
+WINDOW window-candidate-500-real-time elapsed_ms=5360 window=missing
+WINDOW window-candidate-500-real-time elapsed_ms=5777 window=missing
+WINDOW window-candidate-500-real-time elapsed_ms=6197 window=missing
+CASE window-candidate-500-real-time CultivationDemo.exe --resolution 1920x1080 -- --playable-demo --demo-performance --demo-performance-real-time
+D11_MAP cells=4096 frontier_chunks=0 simulation_multiplier=1
+D11_PACING mode=real-time updates=8 elapsed_ms=4001.38
+D11_PACING_DIGEST 0DF1D8F3D026944402D6FCF279454F19EE544715317B57C84CF065DC49CDFA07
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=227 avg_fps=56.73 p99_frame_ms=57.97 max_frame_ms=169.67 simulation_mean_ms=46.04 simulation_max_ms=163.37 world_seconds=4800 peak_working_bytes=437698560
+WINDOW window-candidate-1000-frames elapsed_ms=407 window=missing
+WINDOW window-candidate-1000-frames elapsed_ms=826 window=missing
+WINDOW window-candidate-1000-frames elapsed_ms=1233 window=missing
+WINDOW window-candidate-1000-frames elapsed_ms=1638 window=missing
+WINDOW window-candidate-1000-frames elapsed_ms=2043 window=missing
+WINDOW window-candidate-1000-frames elapsed_ms=2447 window=missing
+WINDOW window-candidate-1000-frames elapsed_ms=2853 window=missing
+WINDOW window-candidate-1000-frames elapsed_ms=3271 window=missing
+WINDOW window-candidate-1000-frames elapsed_ms=3689 window=missing
+WINDOW window-candidate-1000-frames elapsed_ms=4108 window=missing
+WINDOW window-candidate-1000-frames elapsed_ms=4513 window=missing
+WINDOW window-candidate-1000-frames elapsed_ms=4921 window=missing
+WINDOW window-candidate-1000-frames elapsed_ms=5340 window=missing
+WINDOW window-candidate-1000-frames elapsed_ms=5760 window=missing
+WINDOW window-candidate-1000-frames elapsed_ms=6180 window=missing
+WINDOW window-candidate-1000-frames elapsed_ms=6602 window=missing
+WINDOW window-candidate-1000-frames elapsed_ms=7021 window=missing
+CASE window-candidate-1000-frames CultivationDemo.exe --resolution 1920x1080 -- --playable-demo --demo-performance --stress-1000 --demo-performance-4x
+D11_MAP cells=4352 frontier_chunks=1 simulation_multiplier=4
+D11_PACING mode=frames updates=8 elapsed_ms=4665.21
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=51.44 p99_frame_ms=87.44 max_frame_ms=361.90 simulation_mean_ms=108.32 simulation_max_ms=357.29 world_seconds=19200 peak_working_bytes=442249216
+WINDOW window-candidate-500-frames-repeat elapsed_ms=409 window=missing
+WINDOW window-candidate-500-frames-repeat elapsed_ms=813 window=missing
+WINDOW window-candidate-500-frames-repeat elapsed_ms=1219 window=missing
+WINDOW window-candidate-500-frames-repeat elapsed_ms=1635 window=missing
+WINDOW window-candidate-500-frames-repeat elapsed_ms=2054 window=missing
+WINDOW window-candidate-500-frames-repeat elapsed_ms=2457 window=missing
+WINDOW window-candidate-500-frames-repeat elapsed_ms=2862 window=missing
+WINDOW window-candidate-500-frames-repeat elapsed_ms=3281 window=missing
+WINDOW window-candidate-500-frames-repeat elapsed_ms=3700 window=missing
+WINDOW window-candidate-500-frames-repeat elapsed_ms=4116 window=missing
+WINDOW window-candidate-500-frames-repeat elapsed_ms=4537 window=missing
+WINDOW window-candidate-500-frames-repeat elapsed_ms=4942 window=missing
+WINDOW window-candidate-500-frames-repeat elapsed_ms=5346 window=missing
+WINDOW window-candidate-500-frames-repeat elapsed_ms=5751 window=missing
+WINDOW window-candidate-500-frames-repeat elapsed_ms=6157 window=missing
+WINDOW window-candidate-500-frames-repeat elapsed_ms=6561 window=missing
+CASE window-candidate-500-frames-repeat CultivationDemo.exe --resolution 1920x1080 -- --playable-demo --demo-performance
+D11_MAP cells=4096 frontier_chunks=0 simulation_multiplier=1
+D11_PACING mode=frames updates=8 elapsed_ms=4082.35
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=58.79 p99_frame_ms=45.13 max_frame_ms=194.02 simulation_mean_ms=46.71 simulation_max_ms=189.86 world_seconds=4800 peak_working_bytes=434733056
+RESTORED 2560x1440 59 Hz
+
+=== Visible-window diagnostic ===
+ORIGINAL 2560x1440 59 Hz 32 bits
+ACTIVE 2560x1440 120 Hz
+WINDOW visible-candidate-500-frames elapsed_ms=417 window=missing
+WINDOW visible-candidate-500-frames elapsed_ms=833 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames elapsed_ms=1240 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames elapsed_ms=1645 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames elapsed_ms=2048 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames elapsed_ms=2469 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames elapsed_ms=2875 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames elapsed_ms=3280 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames elapsed_ms=3685 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames elapsed_ms=4088 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames elapsed_ms=4491 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames elapsed_ms=4895 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames elapsed_ms=5297 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames elapsed_ms=5715 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames elapsed_ms=6115 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames elapsed_ms=6516 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+CASE visible-candidate-500-frames CultivationDemo.exe --resolution 1920x1080 -- --playable-demo --demo-performance
+D11_MAP cells=4096 frontier_chunks=0 simulation_multiplier=1
+D11_PACING mode=frames updates=8 elapsed_ms=4123.50
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=58.20 p99_frame_ms=41.35 max_frame_ms=211.35 simulation_mean_ms=47.16 simulation_max_ms=207.72 world_seconds=4800 peak_working_bytes=429252608
+WINDOW visible-candidate-500-real-time elapsed_ms=401 window=missing
+WINDOW visible-candidate-500-real-time elapsed_ms=818 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-real-time elapsed_ms=1223 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-real-time elapsed_ms=1628 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-real-time elapsed_ms=2032 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-real-time elapsed_ms=2438 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-real-time elapsed_ms=2840 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-real-time elapsed_ms=3245 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-real-time elapsed_ms=3649 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-real-time elapsed_ms=4069 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-real-time elapsed_ms=4472 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-real-time elapsed_ms=4875 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-real-time elapsed_ms=5280 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-real-time elapsed_ms=5684 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-real-time elapsed_ms=6087 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-real-time elapsed_ms=6508 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+CASE visible-candidate-500-real-time CultivationDemo.exe --resolution 1920x1080 -- --playable-demo --demo-performance --demo-performance-real-time
+D11_MAP cells=4096 frontier_chunks=0 simulation_multiplier=1
+D11_PACING mode=real-time updates=8 elapsed_ms=4000.02
+D11_PACING_DIGEST 0DF1D8F3D026944402D6FCF279454F19EE544715317B57C84CF065DC49CDFA07
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=233 avg_fps=58.25 p99_frame_ms=71.34 max_frame_ms=170.31 simulation_mean_ms=46.94 simulation_max_ms=166.37 world_seconds=4800 peak_working_bytes=428961792
+WINDOW visible-candidate-1000-frames elapsed_ms=410 window=missing
+WINDOW visible-candidate-1000-frames elapsed_ms=815 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-1000-frames elapsed_ms=1218 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-1000-frames elapsed_ms=1622 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-1000-frames elapsed_ms=2042 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-1000-frames elapsed_ms=2444 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-1000-frames elapsed_ms=2847 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-1000-frames elapsed_ms=3250 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-1000-frames elapsed_ms=3654 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-1000-frames elapsed_ms=4073 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-1000-frames elapsed_ms=4477 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-1000-frames elapsed_ms=4880 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-1000-frames elapsed_ms=5288 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-1000-frames elapsed_ms=5693 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-1000-frames elapsed_ms=6096 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-1000-frames elapsed_ms=6502 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-1000-frames elapsed_ms=6905 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-1000-frames elapsed_ms=7309 window=missing
+CASE visible-candidate-1000-frames CultivationDemo.exe --resolution 1920x1080 -- --playable-demo --demo-performance --stress-1000 --demo-performance-4x
+D11_MAP cells=4352 frontier_chunks=1 simulation_multiplier=4
+D11_PACING mode=frames updates=8 elapsed_ms=4616.70
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=51.99 p99_frame_ms=98.24 max_frame_ms=364.96 simulation_mean_ms=107.75 simulation_max_ms=360.91 world_seconds=19200 peak_working_bytes=436391936
+WINDOW visible-candidate-500-frames-repeat elapsed_ms=404 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames-repeat elapsed_ms=807 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames-repeat elapsed_ms=1210 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames-repeat elapsed_ms=1613 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames-repeat elapsed_ms=2030 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames-repeat elapsed_ms=2434 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames-repeat elapsed_ms=2837 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames-repeat elapsed_ms=3242 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames-repeat elapsed_ms=3645 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames-repeat elapsed_ms=4050 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames-repeat elapsed_ms=4469 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames-repeat elapsed_ms=4875 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames-repeat elapsed_ms=5279 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames-repeat elapsed_ms=5683 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames-repeat elapsed_ms=6091 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW visible-candidate-500-frames-repeat elapsed_ms=6492 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+CASE visible-candidate-500-frames-repeat CultivationDemo.exe --resolution 1920x1080 -- --playable-demo --demo-performance
+D11_MAP cells=4096 frontier_chunks=0 simulation_multiplier=1
+D11_PACING mode=frames updates=8 elapsed_ms=4151.58
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=57.81 p99_frame_ms=37.32 max_frame_ms=198.41 simulation_mean_ms=46.84 simulation_max_ms=194.28 world_seconds=4800 peak_working_bytes=428142592
+RESTORED 2560x1440 59 Hz
+
+=== Ordinary Windows foreground request ===
+ORIGINAL 2560x1440 59 Hz 32 bits
+ACTIVE 2560x1440 120 Hz
+FOCUS requested=True returned=False monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW focus-candidate-500-frames elapsed_ms=421 window=missing
+WINDOW focus-candidate-500-frames elapsed_ms=833 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW focus-candidate-500-frames elapsed_ms=1235 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW focus-candidate-500-frames elapsed_ms=1636 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW focus-candidate-500-frames elapsed_ms=2054 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW focus-candidate-500-frames elapsed_ms=2457 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW focus-candidate-500-frames elapsed_ms=2861 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW focus-candidate-500-frames elapsed_ms=3264 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW focus-candidate-500-frames elapsed_ms=3669 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW focus-candidate-500-frames elapsed_ms=4085 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW focus-candidate-500-frames elapsed_ms=4490 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW focus-candidate-500-frames elapsed_ms=4893 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW focus-candidate-500-frames elapsed_ms=5298 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW focus-candidate-500-frames elapsed_ms=5701 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW focus-candidate-500-frames elapsed_ms=6106 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW focus-candidate-500-frames elapsed_ms=6524 monitor=\\.\DISPLAY1 mode_hz=120 foreground=False visible=True minimized=False
+WINDOW focus-candidate-500-frames elapsed_ms=6929 window=missing
+CASE focus-candidate-500-frames CultivationDemo.exe --resolution 1920x1080 -- --playable-demo --demo-performance
+D11_MAP cells=4096 frontier_chunks=0 simulation_multiplier=1
+D11_PACING mode=frames updates=8 elapsed_ms=4202.47
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=57.11 p99_frame_ms=38.84 max_frame_ms=205.20 simulation_mean_ms=48.98 simulation_max_ms=201.33 world_seconds=4800 peak_working_bytes=427339776
+RESTORED 2560x1440 59 Hz
