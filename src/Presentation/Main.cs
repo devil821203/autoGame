@@ -406,9 +406,26 @@ public partial class Main : Control
             boardBattlePanel.ChooseAttackTarget("npc");
             if (!boardBattlePanel.AttackEnabled) throw new InvalidOperationException("Attack button unavailable after selecting enemy");
             boardBattlePanel.PressAttackButton();
-            StepTicks(1); Render(); var w = engine.Snapshot();
+            boardBattlePanel.ShowResolvedRound(() => { StepTicks(1); Render(); });
+            var w = engine.Snapshot();
             if (w.BoardBattle!.Round != 1 || !w.Events.Any(e => e.Kind == "BoardAttacked" && e.Detail.StartsWith("player->", StringComparison.Ordinal)) ||
                 !boardBattlePanel.StatusText.Contains("Round 1")) throw new InvalidOperationException("Board input or display failed");
+            var boardCells = boardBattlePanel.FindChildren("*", "Button", true, false).OfType<Button>().ToArray();
+            var hitCell = boardCells.FirstOrDefault(button => button.IsVisibleInTree() && button.SelfModulate != Colors.White);
+            if (hitCell is null) throw new InvalidOperationException("Resolved damage produced no visual feedback");
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using (var frame = GetViewport().GetTexture().GetImage())
+            {
+                var bounds = hitCell.GetGlobalRect();
+                using var hit = frame.GetRegion(new Rect2I((Vector2I)bounds.Position, (Vector2I)bounds.Size));
+                if (hit.SavePng(ProjectSettings.GlobalizePath("user://board-hit.png")) != Error.Ok)
+                    throw new IOException("Unable to capture battle feedback");
+            }
+            await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
+            boardBattlePanel.Refresh(w);
+            if (boardCells.Any(button => button.SelfModulate != Colors.White))
+                throw new InvalidOperationException("Refreshing a resolved round replayed its battle feedback");
+            GD.Print("BOARD_HIT_FEEDBACK_PASS live_damage=true expires=true same_round_replay=false");
             var playerView = engine.Snapshot();
             int playerIndex = playerView.Characters.FindIndex(actor => actor.Id == playerView.ControlledCharacterId);
             var playerName = playerView.Characters[playerIndex].Name;

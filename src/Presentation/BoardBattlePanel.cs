@@ -13,6 +13,8 @@ public partial class BoardBattlePanel : VBoxContainer
     private Button nextRound = null!;
     private HFlowContainer manualOrders = null!;
     private readonly Dictionary<(BattleSide, int, int), Button> cells = [];
+    private readonly Dictionary<string, int> displayedHealth = new(StringComparer.Ordinal);
+    private readonly Dictionary<Button, Tween> hitEffects = [];
     private Label status = null!, selection = null!;
     private RichTextLabel log = null!;
     private CheckButton autoCombat = null!;
@@ -24,6 +26,8 @@ public partial class BoardBattlePanel : VBoxContainer
     private string? target;
     private Texture2D wolfIcon = null!;
     private int displayedRound = -1;
+    private string? displayedBattleId;
+    private bool advancingRound;
     public string StatusText => status.Text;
     internal string CombatLogText => log.Text;
     public override void _Ready()
@@ -49,7 +53,7 @@ public partial class BoardBattlePanel : VBoxContainer
         selection = new(); AddChild(selection);
         var controls = manualOrders = new HFlowContainer(); AddChild(controls);
         nextRound = new Button { Text = "觀看下一回合" }; AddChild(nextRound);
-        nextRound.Pressed += () => AdvanceRound?.Invoke();
+        nextRound.Pressed += () => ShowResolvedRound(() => AdvanceRound?.Invoke());
         controls.AddChild(new Label { Text = "普攻目標：" });
         attackTargets = new OptionButton { CustomMinimumSize = new(180, 0) }; controls.AddChild(attackTargets);
         attackTargets.ItemSelected += index => { target = index > 0 && index <= enemyIds.Length ? enemyIds[index - 1] : null; Refresh(ReadWorld()); };
@@ -98,6 +102,33 @@ public partial class BoardBattlePanel : VBoxContainer
         var w = ReadWorld(); if (w.BoardBattle is null) return;
         Requested?.Invoke(Intent(w));
     }
+    internal void ShowResolvedRound(Action advance)
+    {
+        advancingRound = true;
+        try { advance(); }
+        finally { advancingRound = false; }
+    }
+
+    private void ClearHitEffects()
+    {
+        foreach (var (cell, effect) in hitEffects)
+        {
+            effect.Kill();
+            cell.SelfModulate = Colors.White;
+        }
+        hitEffects.Clear();
+    }
+
+    private void ShowHit(Button cell, bool defeated)
+    {
+        if (hitEffects.Remove(cell, out var previous)) previous.Kill();
+        cell.SelfModulate = defeated ? new Color(1f, 0.22f, 0.22f, 0.6f) : new Color(1f, 0.46f, 0.40f);
+        var effect = CreateTween();
+        hitEffects.Add(cell, effect);
+        effect.TweenProperty(cell, "self_modulate", Colors.White, 0.38);
+        effect.Finished += () => hitEffects.Remove(cell);
+    }
+
     public void Refresh(WorldState w)
     {
         if (status is null) return;
@@ -114,8 +145,10 @@ public partial class BoardBattlePanel : VBoxContainer
             selection.Text=log.Text="";
             if (displayedRound >= 0)
             {
+                ClearHitEffects();
+                displayedHealth.Clear();
                 foreach (var (key,button) in cells) { button.Text=$"{key.Item2},{key.Item3}"; button.Modulate=Colors.White; button.Icon=null; }
-                enemyIds=[]; attackTargets.Clear(); move=null; target=null; displayedRound=-1;
+                enemyIds=[]; attackTargets.Clear(); move=null; target=null; displayedRound=-1; displayedBattleId=null;
             }
             autoCombat.Disabled = submit.Disabled = attack.Disabled = attackTargets.Disabled = true;
             autoCombat.SetPressedNoSignal(false);
@@ -127,7 +160,17 @@ public partial class BoardBattlePanel : VBoxContainer
         autoCombat.TooltipText=playable ? "啟用後由角色選擇移動與普攻；關閉時角色原地等待。" :
             "啟用後每輪自動移動與普攻，手動提交的當輪指令優先；仍需推進Tick。";
         autoCombat.Disabled = b.Phase != BoardBattlePhase.Active || w.Characters.Single(c => c.Id == w.ControlledCharacterId).Health == 0;
-        if (displayedRound != b.Round) { displayedRound = b.Round; move = null; target = null; }
+        bool newBattle = displayedBattleId != b.Id;
+        bool showHits = advancingRound && !newBattle && displayedRound + 1 == b.Round && IsVisibleInTree();
+        if (newBattle || displayedRound > b.Round) displayedHealth.Clear();
+        if (newBattle || displayedRound != b.Round)
+        {
+            ClearHitEffects();
+            move = null;
+            target = null;
+        }
+        displayedBattleId = b.Id;
+        displayedRound = b.Round;
         var enemies = b.Fighters.Where(f => player is not null && f.Side != player.Side && w.Characters.Single(c => c.Id == f.ActorId).Health > 0).ToArray();
         var ids = enemies.Select(f => f.ActorId).ToArray();
         if (!ids.SequenceEqual(enemyIds) || attackTargets.ItemCount == 0)
@@ -153,6 +196,10 @@ public partial class BoardBattlePanel : VBoxContainer
             pair.Value.Text = actor is null ? $"{pair.Key.Item2},{pair.Key.Item3}" : $"{actor.Name}\nHP {actor.Health}";
             pair.Value.Icon = actor?.MonsterKind == MonsterKind.Wolf ? wolfIcon : null;
             pair.Value.Modulate = actor?.Health == 0 ? Colors.Gray : f?.ActorId == w.ControlledCharacterId ? Colors.LightSkyBlue : f?.ActorId == target ? Colors.LightCoral : Colors.White;
+            if (actor is null) continue;
+            if (showHits && displayedHealth.TryGetValue(actor.Id, out int before) && actor.Health < before)
+                ShowHit(pair.Value, actor.Health == 0);
+            displayedHealth[actor.Id] = actor.Health;
         }
         string? error = ActionValidator.Validate(w, Intent(w)); submit.Disabled = error is not null;
         attack.Disabled = target is null || error is not null;
