@@ -105,7 +105,9 @@ internal static class LifeActions
             ActionLifecycle.RequireRunning(w,task.Intent.Id);
             var i=task.Intent;var a=w.Characters.Single(c=>c.Id==i.ActorId);var patient=w.Characters.SingleOrDefault(c=>c.Id==i.TargetId);
             bool medicine=i.Kind!=ActionKind.CraftLifeItem;
-            bool valid=patient is not null&&(!medicine||patient.RegionId==a.RegionId&&patient.DemoLocationId==a.DemoLocationId&&patient.HexPosition==a.HexPosition&&!BoardBattleActions.Participant(w,patient.Id)&&
+            bool workerAvailable = (a.Health > 0 || a.SeverelyInjured && i.Kind == ActionKind.TreatSevereInjury) &&
+                !BoardBattleActions.Participant(w, a.Id) && CombatActions.Active(w, a.Id) is null;
+            bool valid=workerAvailable&&patient is not null&&(!medicine||patient.RegionId==a.RegionId&&patient.DemoLocationId==a.DemoLocationId&&patient.HexPosition==a.HexPosition&&!BoardBattleActions.Participant(w,patient.Id)&&
                 (i.Kind==ActionKind.TreatSevereInjury?patient.SeverelyInjured:patient.Health is >0 and <100));
             var recipe=medicine?null:life.Recipes.Single(r=>r.Id==i.ResourceId);
             valid &= recipe?.Slot is not null||recipe is null||InventoryCapacity.CanReceive(w,a.Id,recipe.Output,1);
@@ -138,7 +140,7 @@ internal static class LifeActions
                     ActionExecutor.Emit(w,i.Id,"LifeCrafted",$"{a.Id}:{output}");
                 }
             }
-            else ActionExecutor.Emit(w,i.Id,"LifeWorkCancelled","Patient changed location/state or capacity exceeded; materials refunded, AP retained");
+            else ActionExecutor.Emit(w,i.Id,"LifeWorkCancelled","Work eligibility or output capacity changed; materials refunded, AP retained");
             PaidLifeServices.Settle(w, task, valid);
             life.Work.Remove(task);
             if(valid)ActionLifecycle.Checkpoint(w,i.Id);

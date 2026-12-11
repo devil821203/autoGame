@@ -32,6 +32,40 @@ internal static class LifeEventTests
         ("Life seconds interactive action stops at its own completion instead of next grid",()=>{
             var e=new SimulationEngine(LifeEventScenario.Create());e.AdvanceTo(1020);var result=e.ExecutePlayerActivity(Craft());Check(result.Accepted&&e.WorldTimeSeconds==2820,"Interactive completion rounded forward");
         }),
+        ("Life work refunds materials when a crafter becomes incapacitated before settlement", () =>
+        {
+            var world = LifeEventScenario.Create();
+            var worker = world.Characters.Single(actor => actor.TestProfession == TestProfession.Pharmacist);
+            var craft = Craft("incapacitated-crafter", worker.Id) with
+            {
+                Plan = new(worker.Id, "Craft before gathering", [ActionKind.CraftLifeItem, ActionKind.Gather], 20)
+            };
+            var recipe = world.LifeSystem!.Recipes.Single(entry => entry.Id == craft.ResourceId);
+            foreach (var input in recipe.Inputs)
+                world.Ledger.Add(new(world.NextSequence++, 0, "crafter-fixture", "$genesis", worker.Id, input.Key, input.Value, "Genesis"));
+            var stock = recipe.Inputs.Keys.ToDictionary(item => item, item => Inventory.Balance(world, worker.Id, item));
+            long output = Inventory.Balance(world, worker.Id, recipe.Output);
+            var engine = new SimulationEngine(world);
+            engine.AdvanceTo(1020);
+            Check(ActionValidator.Validate(engine.Snapshot(), craft) is null, "Craft fixture is invalid");
+            engine.Submit(craft);
+            engine.AdvanceTo(1020);
+            var pending = engine.Snapshot();
+            int index = pending.Characters.FindIndex(actor => actor.Id == worker.Id);
+            pending.Characters[index] = pending.Characters[index] with { Health = 0 };
+            var direct = new SimulationEngine(pending);
+            var restored = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(pending)));
+            long due = pending.LifeSystem!.Work.Single(work => work.Intent.Id == craft.Id).DueAtSeconds!.Value;
+            direct.AdvanceTo(due);
+            restored.AdvanceTo(due);
+
+            var settled = direct.Snapshot();
+            Check(WorldCodec.Digest(settled) == WorldCodec.Digest(restored.Snapshot()), "Interrupted craft diverged after reload");
+            Check(settled.Time!.ActionRuntime!.Actions[craft.Id].Phase == ActionPhase.Failed &&
+                Inventory.Balance(settled, worker.Id, recipe.Output) == output, "Incapacitated worker produced an item");
+            Check(stock.All(entry => Inventory.Balance(settled, worker.Id, entry.Key) == entry.Value) &&
+                settled.Plans.All(plan => plan.ActorId != worker.Id), "Failed craft retained materials or its plan");
+        }),
         ("Life work rejection refunds direct treatment and invalidates its current plan", () =>
         {
             const string actor = "player";
