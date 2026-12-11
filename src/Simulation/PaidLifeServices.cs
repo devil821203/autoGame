@@ -92,6 +92,9 @@ public static class PaidLifeServices
         else ActionExecutor.Transfer(w, task.Intent with { ResourceId = "spirit-stone", Quantity = c.Fee }, Account(task.Intent.Id), success ? c.ProviderId : c.ClientId, success ? "PaidServicePayment" : "ServiceFeeRefunded");
         w.PaidServiceReceipts.Add(new(task.Intent.Id, c, success, w.Clock.Tick, output));
         ActionExecutor.Emit(w, task.Intent.Id, success ? "PaidServiceCompleted" : "PaidServiceRefunded", $"{c.ClientId}:{c.ProviderId}:{c.ServiceId}:{c.Fee}錢財");
+        if (w.Plans.RemoveAll(plan => plan.ActorId == c.ClientId &&
+            plan.Steps is [ActionKind.RequestLifeService]) > 0 && !success)
+            ActionExecutor.Emit(w, c.ClientId, "PlanInvalidated", "付費服務失敗，需重新評估服務需求");
     }
     internal static void Interrupt(WorldState w, string actorId)
     {

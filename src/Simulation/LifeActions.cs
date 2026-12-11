@@ -139,9 +139,12 @@ internal static class LifeActions
             }
             else ActionExecutor.Emit(w,i.Id,"LifeWorkCancelled","Patient changed location/state or capacity exceeded; materials refunded, AP retained");
             PaidLifeServices.Settle(w, task, valid);
-            life.Work.Remove(task);done.Add(i);
+            life.Work.Remove(task);
             if(valid)ActionLifecycle.Checkpoint(w,i.Id);
             ActionLifecycle.Finish(w,i.Id,valid?ActionPhase.Completed:ActionPhase.Failed,valid?"生活工作完成":"資格改變，依既有政策全退材料／服務費");
+            // The commission settles the client's plan; the provider only performed its work.
+            if (task.Service is not null) StaminaActions.Complete(w, i);
+            else done.Add(i);
         }
         return done;
     }

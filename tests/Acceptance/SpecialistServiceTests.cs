@@ -19,6 +19,18 @@ internal static class SpecialistServiceTests
         return new(id, w.ControlledCharacterId, w.Characters.Single(c => c.TestProfession == role).Id, service, 1, 0, DecisionSource.Player,
             ActionKind.RequestLifeService, LimitPrice: PaidLifeServices.Quote(w, service, source), ServiceMaterials: source);
     }
+    static ActionIntent PlannedMedicalService(WorldState world, ServiceMaterialSource source)
+    {
+        var request = Request(world, "medical", source);
+        world.Plans.Add(new(request.TargetId, "Gather for later", [ActionKind.Gather], 30));
+        return request with { Plan = new(request.ActorId, "Request treatment", [ActionKind.RequestLifeService], 30) };
+    }
+    static void CheckServicePlans(WorldState world, ActionIntent request)
+    {
+        Check(world.Plans.All(plan => plan.ActorId != request.ActorId), "The settled service left the client's old plan active");
+        Check(world.Plans.Single(plan => plan.ActorId == request.TargetId).Steps.SequenceEqual([ActionKind.Gather]),
+            "The paid service changed the provider's unrelated plan");
+    }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
         ("Six specialists replace active alchemists without changing population or legacy saves", () =>
@@ -39,13 +51,14 @@ internal static class SpecialistServiceTests
         {
             foreach (var source in Enum.GetValues<ServiceMaterialSource>())
             {
-                var w = World(); var i = Request(w, "medical", source); long doctorMoney = Inventory.Balance(w, i.TargetId, "spirit-stone");
+                var w = World(); var i = PlannedMedicalService(w, source); long doctorMoney = Inventory.Balance(w, i.TargetId, "spirit-stone");
                 long clientMoney = Inventory.Balance(w, i.ActorId, "spirit-stone"); long fee = i.LimitPrice!.Value;
                 var e = new SimulationEngine(w); e.Submit(i); Check(e.Step().Single().Accepted, "Medical commission rejected");
                 var reserved = e.Snapshot(); Check(reserved.LifeSystem!.Work.Single().Service is not null && Inventory.Balance(reserved, i.TargetId, "spirit-stone") == doctorMoney, "Provider paid early");
                 e = new(WorldCodec.Clone(reserved)); e.Step(); var final = e.Snapshot();
                 Check(final.PaidServiceReceipts.Single().Success && Inventory.Balance(final, i.TargetId, "spirit-stone") == doctorMoney + fee && Inventory.Balance(final, i.ActorId, "spirit-stone") == clientMoney - fee, "Fee duplicated or missing");
                 Check(final.Characters.Single(c => c.Id == i.ActorId).Health == 70, "Medical result wrong");
+                CheckServicePlans(final, i);
                 e.Submit(i); Check(!e.Step().Single().Accepted && e.Snapshot().PaidServiceReceipts.Count == 1, "Duplicate commission paid");
             }
         }),
@@ -65,13 +78,16 @@ internal static class SpecialistServiceTests
         {
             foreach (var source in Enum.GetValues<ServiceMaterialSource>())
             {
-                var w = World(); var i = Request(w, "medical", source); var before = new[] { "herb", "spirit-stone" }.ToDictionary(x => x, x => Inventory.Balance(w, i.ActorId, x));
+                var w = World(); var i = PlannedMedicalService(w, source); var before = new[] { "herb", "spirit-stone" }.ToDictionary(x => x, x => Inventory.Balance(w, i.ActorId, x));
                 long providerHerbs = Inventory.Balance(w, i.TargetId, "herb"); var e = new SimulationEngine(w); e.Submit(i); e.Step();
                 w = e.Snapshot(); w.Characters = w.Characters.Select(c => c.Id == i.TargetId ? c with { SeverelyInjured = true } : c).ToList();
                 e = new(w); e.Step(); var final = e.Snapshot();
                 Check(!final.PaidServiceReceipts.Single().Success && final.LifeSystem!.Work.Count == 0, "Failed service not cancelled");
                 Check(before.All(p => Inventory.Balance(final, i.ActorId, p.Key) == p.Value) && Inventory.Balance(final, i.TargetId, "herb") == providerHerbs, "Refund incomplete");
                 Check(final.Characters.Single(c => c.Id == i.ActorId).Health == 50, "Failed treatment gave HP");
+                CheckServicePlans(final, i);
+                Check(final.Events.Count(entry => entry.Kind == "PlanInvalidated" && entry.ActionId == i.ActorId) == 1,
+                    "Service refund did not record the abandoned plan exactly once");
             }
         }),
         ("Paid service attack interrupts provider and refunds without making workers invulnerable", () =>
