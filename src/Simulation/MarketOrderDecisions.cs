@@ -66,7 +66,18 @@ internal static class MarketOrderDecisions
             long shortage=needed-Inventory.Balance(w,actor.Id,item);
             if (shortage<=0 || !market.Settings.BasePrices.ContainsKey(item)) continue;
             long price=checked((long)decimal.Ceiling(MarketOrders.Reference(w,venue.Id,item)));
-            if (price<=0 || cash<price) continue;
+            if (price <= 0 || cash <= 0) continue;
+            if (cash < price)
+            {
+                long now = MarketOrders.Now(w);
+                var lowAsk = market.Orders.Values.Where(order => order.VenueId == venue.Id && order.ResourceId == item &&
+                    order.Side == MarketOrderSide.Sell && order.Phase == MarketOrderPhase.Open && order.ExpiresAt > now &&
+                    order.OwnerId != actor.Id && order.LimitPrice <= cash)
+                    .OrderBy(order => order.LimitPrice).ThenBy(order => order.Sequence).FirstOrDefault();
+                if (lowAsk is null) continue;
+                price = lowAsk.LimitPrice;
+                shortage = Math.Min(shortage, lowAsk.Remaining);
+            }
             var order=Offer(ActionKind.PlaceMarketBuy,item,Math.Min(shortage,cash/price),price,"為本業預備一批材料");
             if (order is not null) return order;
         }

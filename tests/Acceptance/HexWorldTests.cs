@@ -24,6 +24,37 @@ internal static class HexWorldTests
             ActionKind.ConstructBuilding, MissionId: w.HexMap.BuildingDefinitions[0].Id, OrganizationId: "sect");
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("D07 a local pharmacist can afford an open ask below the reference price", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();
+            var world = PlayableDemoScenario.Create("市集低價掛單", 73420, role);
+            var region = world.HexMap!.Regional!.Regions[1];
+            var buyer = world.Characters.Single(actor => actor.RegionId == region.Id && actor.TestProfession == TestProfession.Pharmacist);
+            var seller = world.Characters.Single(actor => actor.RegionId == region.Id && actor.TestProfession == TestProfession.None &&
+                Inventory.Balance(world, actor.Id, "herb") == 6);
+            long reference = world.Time!.MarketOrders!.Settings.BasePrices["herb"];
+            long cash = Inventory.Balance(world, buyer.Id, "spirit-stone");
+            long herbs = Inventory.Balance(world, buyer.Id, "herb");
+            Check(reference > 1 && cash >= 1, "Fixture cannot offer an ask below the reference price");
+            if (cash > 1) world.Ledger.Add(new(world.NextSequence++, 0, "fixture:cash", buyer.Id, region.MarketOwner, "spirit-stone", cash - 1, "FixtureTransfer"));
+            if (herbs > 0) world.Ledger.Add(new(world.NextSequence++, 0, "fixture:stock", buyer.Id, region.ResourceOwner, "herb", herbs, "FixtureTransfer"));
+            Check(MarketOrderDecisions.LocalMaterialOrder(world, buyer, DecisionSource.Npc) is null, "Buyer ordered before it could afford a quote");
+            var engine = new SimulationEngine(world);
+            var offer = new ActionIntent("low-ask", seller.Id, region.MarketOwner, "herb", 1, 0, DecisionSource.Npc,
+                ActionKind.PlaceMarketSell, LimitPrice: 1);
+            engine.Submit(offer);
+            engine.AdvanceTo(600);
+            var opened = engine.Snapshot();
+            var purchase = MarketOrderDecisions.LocalMaterialOrder(opened, buyer, DecisionSource.Npc);
+            Check(purchase is { Kind: ActionKind.PlaceMarketBuy, LimitPrice: 1, Quantity: 1 },
+                "Buyer ignored an affordable local ask because its cash was below the reference price");
+            engine.Submit(purchase!);
+            engine.AdvanceTo(1200);
+            var settled = engine.Snapshot();
+            Check(settled.Time!.MarketOrders!.Fills.Any(fill => fill.SellOrderId == offer.Id && fill.BuyOrderId == purchase!.Id &&
+                fill.UnitPrice == 1 && fill.Quantity == 1) && Inventory.Balance(settled, buyer.Id, "herb") == 1,
+                "Affordable ask failed to settle through the normal order book");
+        }),
         ("D08 autonomous explorers skip an observed closed den after its finite loot is removed", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();
