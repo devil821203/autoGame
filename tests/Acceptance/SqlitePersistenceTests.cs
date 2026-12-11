@@ -50,6 +50,21 @@ internal static class SqlitePersistenceTests
             Check(day.GetProperty("Seed").GetUInt64() == seed && day.GetProperty("Day").GetInt64() == 1 &&
                 day.GetProperty("WorldSeconds").GetInt64() == secondsPerDay, "Recovery did not publish the correct report");
             DemoSoakAudit.CheckpointReport(firstCheckpoint, firstReport);
+            string fromSqlite = DemoSoakAudit.CreateCheckpointReport(firstCheckpoint);
+            Check(JsonNode.DeepEquals(JsonNode.Parse(fromSqlite), JsonNode.Parse(File.ReadAllText(firstReport))),
+                "Read-only checkpoint report disagrees with the published daily report");
+            var savedWorld = store.Load(firstCheckpoint);
+            string jsonCheckpoint = files.PathFor("report-checkpoint.json");
+            var jsonStore = new JsonWorldStore();
+            jsonStore.Save(jsonCheckpoint, savedWorld);
+            Check(DemoSoakAudit.CreateCheckpointReport(jsonCheckpoint) == fromSqlite,
+                "Report changed when reading the same world from JSON");
+            var midDay = new SimulationEngine(savedWorld);
+            midDay.AdvanceTo(secondsPerDay + 1);
+            string partialCheckpoint = files.PathFor("partial-checkpoint.json");
+            jsonStore.Save(partialCheckpoint, midDay.Snapshot());
+            Reject(() => DemoSoakAudit.CreateCheckpointReport(partialCheckpoint),
+                "Read-only checkpoint report accepted an unfinished day");
             var edited = JsonNode.Parse(File.ReadAllText(firstReport))!;
             var resource = edited["Resources"]![0]!;
             var source = resource["Sources"]!.AsObject().First();

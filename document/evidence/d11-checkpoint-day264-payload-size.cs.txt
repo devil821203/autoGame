@@ -1,0 +1,63 @@
+using System.Text.Json;
+
+byte[] payload = File.ReadAllBytes(args[0]);
+var sizes = new Dictionary<string, long>(StringComparer.Ordinal);
+var events = new Dictionary<string, (long Count, long Bytes)>(StringComparer.Ordinal);
+var reader = new Utf8JsonReader(payload);
+if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+    throw new InvalidDataException("Expected a world JSON object.");
+MeasureObject(ref reader, "", sizes, events);
+if (reader.Read()) throw new InvalidDataException("Unexpected data after the snapshot.");
+Console.WriteLine(JsonSerializer.Serialize(new
+{
+    Bytes = payload.Length,
+    Fields = sizes.OrderByDescending(field => field.Value).Where(field => field.Value >= 1024 * 1024)
+        .Select(field => new { Path = field.Key, Bytes = field.Value }).ToArray(),
+    EventCount = events.Values.Sum(kind => kind.Count),
+    EventKinds = events.OrderByDescending(kind => kind.Value.Bytes)
+        .Select(kind => new { Kind = kind.Key, kind.Value.Count, kind.Value.Bytes }).ToArray()
+}));
+
+static void MeasureObject(ref Utf8JsonReader reader, string parent, IDictionary<string, long> sizes,
+    IDictionary<string, (long Count, long Bytes)> events)
+{
+    while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+    {
+        string name = reader.GetString()!;
+        string path = string.IsNullOrEmpty(parent) ? name : $"{parent}.{name}";
+        if (!reader.Read()) throw new InvalidDataException($"Missing value: {path}");
+        long start = reader.TokenStartIndex;
+        if (path == "Events" && reader.TokenType == JsonTokenType.StartArray)
+            MeasureEvents(ref reader, events);
+        else if (reader.TokenType == JsonTokenType.StartObject && path is
+            "Time" or "Time.EventDecisions" or "Time.ActionRuntime" or "Time.DiscreteEvents")
+            MeasureObject(ref reader, path, sizes, events);
+        else
+            reader.Skip();
+        sizes.Add(path, reader.BytesConsumed - start);
+    }
+    if (reader.TokenType != JsonTokenType.EndObject)
+        throw new InvalidDataException($"Unclosed object: {parent}");
+}
+
+static void MeasureEvents(ref Utf8JsonReader reader, IDictionary<string, (long Count, long Bytes)> events)
+{
+    while (reader.Read() && reader.TokenType == JsonTokenType.StartObject)
+    {
+        long start = reader.TokenStartIndex;
+        string? kind = null;
+        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+        {
+            bool isKind = reader.ValueTextEquals("Kind"u8);
+            if (!reader.Read()) throw new InvalidDataException("Missing event property value.");
+            if (isKind) kind = reader.GetString();
+            else reader.Skip();
+        }
+        if (reader.TokenType != JsonTokenType.EndObject || kind is null)
+            throw new InvalidDataException("Invalid event record.");
+        events.TryGetValue(kind, out var accumulated);
+        events[kind] = (accumulated.Count + 1, accumulated.Bytes + reader.BytesConsumed - start);
+    }
+    if (reader.TokenType != JsonTokenType.EndArray)
+        throw new InvalidDataException("Unclosed Events array.");
+}

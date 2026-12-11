@@ -8,7 +8,9 @@ namespace Cultivation.Headless;
 
 public static class DemoSoakAudit
 {
-    public static void CheckpointReport(string checkpointPath, string reportPath)
+    public static string CreateCheckpointReport(string checkpointPath) => ReadCheckpointReport(checkpointPath).Report;
+
+    private static (ulong Seed, long Day, long Seconds, string Report) ReadCheckpointReport(string checkpointPath)
     {
         var world = WorldStores.ForPath(checkpointPath).Load(checkpointPath);
         if (world.HexMap?.Regional is not { } regional || world.Time?.DiscreteEvents is not { } events)
@@ -18,7 +20,13 @@ public static class DemoSoakAudit
         if (seconds <= 0 || seconds % dayLength != 0)
             throw new InvalidDataException($"Checkpoint is not at a completed day boundary: {checkpointPath}");
         long day = seconds / dayLength;
-        var expected = JsonNode.Parse(DemoSoak.SerializeDailyReport(regional.Seed, day, seconds, world))!.AsObject();
+        return (regional.Seed, day, seconds, DemoSoak.SerializeDailyReport(regional.Seed, day, seconds, world));
+    }
+
+    public static void CheckpointReport(string checkpointPath, string reportPath)
+    {
+        var (seed, day, seconds, json) = ReadCheckpointReport(checkpointPath);
+        var expected = JsonNode.Parse(json)!.AsObject();
         using var stream = File.OpenRead(reportPath);
         using var report = JsonDocument.Parse(stream);
         if (report.RootElement.ValueKind != JsonValueKind.Object)
@@ -33,7 +41,7 @@ public static class DemoSoakAudit
         foreach (string property in expected.Select(entry => entry.Key))
             if (!seen.Contains(property))
                 throw new InvalidDataException($"Checkpoint report missing {property}: {reportPath}");
-        Console.WriteLine($"D11_CHECKPOINT_AUDIT_PASS seed={regional.Seed} day={day} world_seconds={seconds}");
+        Console.WriteLine($"D11_CHECKPOINT_AUDIT_PASS seed={seed} day={day} world_seconds={seconds}");
     }
 
     private sealed record ClosingPrice(string Venue, string Resource, int FirstTradeDay, int LastTradeDay,

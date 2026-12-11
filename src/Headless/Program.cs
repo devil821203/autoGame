@@ -43,6 +43,11 @@ try
         DemoSoakAudit.MarketSnapshot(marketSnapshot);
         return 0;
     }
+    if (args is ["--demo-checkpoint-report", var reportSnapshot])
+    {
+        Console.WriteLine(DemoSoakAudit.CreateCheckpointReport(reportSnapshot));
+        return 0;
+    }
     if (args is ["--demo-checkpoint-audit", var checkpointPath, var reportPath])
     {
         DemoSoakAudit.CheckpointReport(checkpointPath, reportPath);
