@@ -23,6 +23,11 @@ try
         }
         return 0;
     }
+    if (args is ["--demo-route-benchmark", var routeSeed])
+    {
+        DemoRouteBenchmark.Run(ulong.Parse(routeSeed));
+        return 0;
+    }
     if (args is ["--demo-snapshot-benchmark" or "--demo-validation-benchmark", var snapshotPath])
     {
         DemoSnapshotBenchmark.Run(snapshotPath,validateOnly:args[0]=="--demo-validation-benchmark");
