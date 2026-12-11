@@ -46,6 +46,28 @@ internal static class DiscreteEventTests
                 copy.Versions["second"] == state.Versions["second"] + 1 && copy.ActionSequences["first"] == 2,
                 "Queue, version, or action sequence changes leaked to the original world");
         }),
+        ("World clone isolates decision requests, known quotes and action point budgets", () => {
+            var world = TestScenarioCatalog.Create("methods");
+            DiscreteTime.EnableFresh(world);
+            var decisions = world.Time!.EventDecisions ??= new();
+            decisions.Ready["player"] = new("player", 1, 0, [DecisionTrigger.Startup, DecisionTrigger.StateChanged]);
+            decisions.MarketKnowledge["player"] = new(StringComparer.Ordinal)
+            {
+                ["market:herb"] = new("player", "valley", "market",
+                    new("market", "herb", 4, 3, 2, 0, "market"), 0, 100, 1, "market")
+            };
+            world.Time.Budgets.Add(new("player", 0, 20));
+
+            var clone = WorldCodec.Clone(world);
+            string digest = WorldCodec.Digest(world);
+            Check(WorldCodec.Digest(clone) == digest, "Copy changed the decision or budget digest");
+            var clonedDecisions = clone.Time!.EventDecisions!;
+            clonedDecisions.Ready["player"].Reasons.Remove(DecisionTrigger.Startup);
+            clonedDecisions.MarketKnowledge["player"].Clear();
+            clone.Time.Budgets.Clear();
+            Check(WorldCodec.Digest(world) == digest && WorldCodec.Digest(clone) != digest,
+                "Editing a copied decision or budget affected the original");
+        }),
         ("DES exact 17 and 30 minute events resolve at their due seconds in stable order", () => {
             var s = Fresh(); var q = new EventScheduler(s); var seen = new List<string>();
             q.Schedule(1800, SimulationEventKind.Signal, "a"); q.Schedule(1020, SimulationEventKind.Signal, "b");

@@ -19,8 +19,10 @@ public static class WorldCodec
         {
             if (info.Type == typeof(EventDecisionState))
             {
-                info.Properties.Single(property => property.Name == nameof(EventDecisionState.Traces))
-                    .ShouldSerialize = static (_,_) => false;
+                foreach (var property in info.Properties)
+                    if (property.Name is nameof(EventDecisionState.Ready) or nameof(EventDecisionState.Traces)
+                        or nameof(EventDecisionState.MarketKnowledge))
+                        property.ShouldSerialize = static (_,_) => false;
                 return;
             }
             if (info.Type == typeof(DiscreteEventState))
@@ -41,6 +43,9 @@ public static class WorldCodec
             {
                 string collection = info.Type == typeof(ActionRuntimeState) ? nameof(ActionRuntimeState.Actions) : nameof(WorldTimeState.Charges);
                 info.Properties.Single(property => property.Name == collection).ShouldSerialize = static (_,_) => false;
+                if (info.Type == typeof(WorldTimeState))
+                    info.Properties.Single(property => property.Name == nameof(WorldTimeState.Budgets))
+                        .ShouldSerialize = static (_,_) => false;
                 return;
             }
             if (info.Type != typeof(WorldState)) return;
@@ -64,6 +69,7 @@ public static class WorldCodec
         if (world.Time is { } time)
         {
             clone.Time!.Charges = time.Charges is null ? null! : new(time.Charges);
+            clone.Time.Budgets = time.Budgets is null ? null! : new(time.Budgets);
             if (time.DiscreteEvents is { } events)
             {
                 var clonedEvents = clone.Time.DiscreteEvents!;
@@ -73,7 +79,15 @@ public static class WorldCodec
                 clonedEvents.ActionSequences = events.ActionSequences is null ? null! : new(events.ActionSequences, StringComparer.Ordinal);
             }
             if (time.EventDecisions is { } decisions)
-                clone.Time.EventDecisions!.Traces = decisions.Traces?.ToDictionary(pair => pair.Key,
+            {
+                var decisionCopy = clone.Time.EventDecisions!;
+                decisionCopy.Ready = decisions.Ready?.ToDictionary(pair => pair.Key, pair => pair.Value is { } request
+                    ? request with { Reasons = request.Reasons is null ? null! : new(request.Reasons) }
+                    : null!, StringComparer.Ordinal)!;
+                decisionCopy.MarketKnowledge = decisions.MarketKnowledge?.ToDictionary(pair => pair.Key, pair =>
+                    pair.Value is null ? null! : new Dictionary<string, KnownMarketFact>(pair.Value, StringComparer.Ordinal),
+                    StringComparer.Ordinal)!;
+                decisionCopy.Traces = decisions.Traces?.ToDictionary(pair => pair.Key,
                     pair => pair.Value is { } trace ? trace with
                     {
                         Reasons = trace.Reasons?.ToArray()!,
@@ -81,6 +95,7 @@ public static class WorldCodec
                         Knowledge = trace.Knowledge?.ToArray()!,
                         LocalKnowledge = trace.LocalKnowledge?.ToArray()!
                     } : null!, StringComparer.Ordinal)!;
+            }
             if (time.ActionRuntime is { } runtime)
                 clone.Time.ActionRuntime!.Actions = runtime.Actions?.ToDictionary(pair => pair.Key, pair =>
                     pair.Value is { } action ? action with { Transitions = action.Transitions is null ? null! : new(action.Transitions) } : null!,
