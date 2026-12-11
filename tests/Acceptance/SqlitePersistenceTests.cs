@@ -260,6 +260,44 @@ internal static class SqlitePersistenceTests
             string missing=files.PathFor("missing.sqlite");Reject(()=>store.Load(missing),"Missing save opened");Check(!File.Exists(missing),"Read created missing database");
             string broken=files.PathFor("broken.sqlite");File.WriteAllText(broken,"not a database");Reject(()=>store.Load(broken),"Non-SQLite accepted");
         }),
+        ("SQLite direct UTF8 reads retain historical text decoding and leave the source untouched", () =>
+        {
+            using var files = new Files();
+            var world = Fresh();
+            int actor = world.Characters.FindIndex(character => character.Id == world.ControlledCharacterId);
+            const string marker = "RAW_UTF8_PROBE";
+            world.Characters[actor] = world.Characters[actor] with { Name = marker };
+            var store = new SqliteWorldStore();
+            string path = files.PathFor("legacy-text.sqlite");
+            store.Save(path, world);
+
+            string payload;
+            using (var db = new NativeSqlite(path, false))
+            {
+                payload = db.Scalar("SELECT payload FROM snapshot;");
+                db.Exec("UPDATE snapshot SET payload = CAST(payload || X'007B' AS TEXT);");
+            }
+            byte[] withNull = File.ReadAllBytes(path);
+            Check(WorldCodec.Digest(store.Load(path)) == WorldCodec.Digest(world), "Historical NUL termination changed");
+            Check(File.ReadAllBytes(path).SequenceEqual(withNull), "Loading rewrote the NUL fixture");
+
+            int start = payload.IndexOf(marker, StringComparison.Ordinal);
+            Check(start >= 0, "Fixture actor name is missing");
+            string prefix = payload[..start], suffix = payload[(start + marker.Length)..];
+            using (var db = new NativeSqlite(path, false))
+            using (var update = db.Prepare("UPDATE snapshot SET payload = CAST(?1 || X'FF' || ?2 AS TEXT), payload_hash = ?3;"))
+            {
+                update.Bind(1, prefix);
+                update.Bind(2, suffix);
+                update.Bind(3, ContentProfile.Hash(prefix + "\uFFFD" + suffix));
+                Check(!update.Row(), "Unexpected SQLite update result");
+            }
+            byte[] malformed = File.ReadAllBytes(path);
+            var loaded = store.Load(path);
+            Check(loaded.Characters.Single(character => character.Id == loaded.ControlledCharacterId).Name == "\uFFFD",
+                "Historical invalid UTF8 replacement changed");
+            Check(File.ReadAllBytes(path).SequenceEqual(malformed), "Loading rewrote the malformed UTF8 fixture");
+        }),
         ("R4 concurrent publication preserves the first complete snapshot", () =>
         {
             using var files = new Files();

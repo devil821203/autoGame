@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Unicode;
 using Cultivation.Domain;
 using Cultivation.Simulation;
 
@@ -63,9 +64,19 @@ public sealed class SqliteWorldStore:IWorldStore
         if(db.Scalar("PRAGMA quick_check;")!="ok")throw new InvalidDataException("SQLite save failed integrity check");
         using var row=db.Prepare("SELECT content_version,content_hash,payload,payload_hash,provider_version FROM snapshot WHERE id=1;");
         if(!row.Row())throw new InvalidDataException("SQLite snapshot missing");
-        string version=row.Text(0),contentHash=row.Text(1),payload=row.Text(2),payloadHash=row.Text(3);_ = row.Text(4);
-        if(row.Row()||db.Scalar("SELECT count(*) FROM snapshot;")!="1"||ContentProfile.Hash(payload)!=payloadHash)throw new InvalidDataException("SQLite snapshot duplicate or hash mismatch");
-        var world=SaveMigration.Read(payload);WorldIntegrity.Validate(world);
+        string version = row.Text(0), contentHash = row.Text(1);
+        byte[] payload = row.Utf8Text(2);
+        // Preserve the historical decoder for text with embedded NULs or invalid UTF-8.
+        string? legacyText = payload.AsSpan().Contains((byte)0) || !Utf8.IsValid(payload) ? row.Text(2) : null;
+        string payloadHash = row.Text(3);
+        _ = row.Text(4);
+        string actualHash = legacyText is null
+            ? Convert.ToHexString(SHA256.HashData(payload))
+            : ContentProfile.Hash(legacyText);
+        if (row.Row() || db.Scalar("SELECT count(*) FROM snapshot;") != "1" || actualHash != payloadHash)
+            throw new InvalidDataException("SQLite snapshot duplicate or hash mismatch");
+        var world = legacyText is null ? SaveMigration.ReadUtf8(payload) : SaveMigration.Read(legacyText);
+        WorldIntegrity.Validate(world);
         if(world.Time?.Content is not {} content||content.ContentVersion!=version||ContentProfile.Fingerprint(content)!=contentHash)throw new InvalidDataException("SQLite content metadata mismatch");
         db.Exec("COMMIT;");return world;
     }

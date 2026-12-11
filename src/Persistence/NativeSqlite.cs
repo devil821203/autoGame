@@ -33,6 +33,14 @@ internal sealed class NativeSqlite:IDisposable
             owner.Check(Api.sqlite3_bind_text_bytes(handle, index, value, value.Length, new IntPtr(-1)));
         internal bool Row(){int code=Api.sqlite3_step(handle);if(code==100)return true;if(code==101)return false;throw new InvalidDataException(owner.Error(code));}
         internal string Text(int index)=>Marshal.PtrToStringUTF8(Api.sqlite3_column_text(handle,index))??throw new InvalidDataException("Unexpected NULL in SQLite snapshot");
+        internal byte[] Utf8Text(int index)
+        {
+            IntPtr text = Api.sqlite3_column_text(handle, index);
+            if (text == IntPtr.Zero) throw new InvalidDataException("Unexpected NULL in SQLite snapshot");
+            var bytes = new byte[Api.sqlite3_column_bytes(handle, index)];
+            Marshal.Copy(text, bytes, 0, bytes.Length);
+            return bytes;
+        }
         public void Dispose(){if(handle!=IntPtr.Zero){Api.sqlite3_finalize(handle);handle=IntPtr.Zero;}}
     }
     private static class Api
@@ -51,6 +59,7 @@ internal sealed class NativeSqlite:IDisposable
         internal static extern int sqlite3_bind_text_bytes(IntPtr statement, int index, [In] byte[] value, int count, IntPtr destructor);
         [DllImport(Library,CallingConvention=CallingConvention.Cdecl),DefaultDllImportSearchPaths(DllImportSearchPath.System32)] internal static extern int sqlite3_step(IntPtr statement);
         [DllImport(Library,CallingConvention=CallingConvention.Cdecl),DefaultDllImportSearchPaths(DllImportSearchPath.System32)] internal static extern IntPtr sqlite3_column_text(IntPtr statement,int index);
+        [DllImport(Library,CallingConvention=CallingConvention.Cdecl),DefaultDllImportSearchPaths(DllImportSearchPath.System32)] internal static extern int sqlite3_column_bytes(IntPtr statement,int index);
         [DllImport(Library,CallingConvention=CallingConvention.Cdecl),DefaultDllImportSearchPaths(DllImportSearchPath.System32)] internal static extern int sqlite3_finalize(IntPtr statement);
     }
 }

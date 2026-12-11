@@ -45,11 +45,16 @@ internal static class SaveMigration
     internal static void Write(Stream stream, WorldState world) => JsonSerializer.Serialize(stream, world, SaveOptions);
 
     internal static byte[] WriteUtf8(WorldState world) => JsonSerializer.SerializeToUtf8Bytes(world, SaveOptions);
-    internal static WorldState Read(string json)
+
+    internal static WorldState Read(string json) => Read(() => JsonNode.Parse(json));
+
+    internal static WorldState ReadUtf8(byte[] json) => Read(() => JsonNode.Parse(json));
+
+    private static WorldState Read(Func<JsonNode?> parse)
     {
         try
         {
-            var root = JsonNode.Parse(json) as JsonObject ?? throw new InvalidDataException("存檔根節點必須是物件。");
+            var root = parse() as JsonObject ?? throw new InvalidDataException("存檔根節點必須是物件。");
             if (root["SchemaVersion"] is not JsonValue versionNode || !versionNode.TryGetValue<int>(out int version))
                 throw new InvalidDataException("存檔缺少有效的SchemaVersion。");
             if (version is not (1 or 2 or WorldState.CurrentSchemaVersion or DiscreteSaveVersion or LifecycleSaveVersion or
