@@ -7,6 +7,12 @@ internal static class DungeonActions
     internal static string? Validate(WorldState w, ActionIntent i)
     {
         var a = w.Characters.Single(c => c.Id == i.ActorId);
+        if (i.Source == DecisionSource.Npc && w.HexMap is { Regional.Frontier: not null } map &&
+            HexNavigation.Resolve(map, "dungeon") is { } entrance && HexNavigation.Position(map, a) == entrance &&
+            map.NodeHistory?.LastOrDefault(node => node.Kind == HexWorldNodeKind.MonsterDen && node.Anchor == entrance) is { ClosedAt: not null } den &&
+            Inventory.Balance(w, den.Id, "herb") == 0 &&
+            !w.Items.Any(item => item.Id.StartsWith("manual:", StringComparison.Ordinal) && Inventory.Balance(w, den.Id, item.Id) > 0))
+            return "The observed den is closed and its recoverable supplies are exhausted.";
         return w.Dungeon is not null && w.DemoMapEnabled && w.CombatRules is not null && a.MonsterKind == MonsterKind.None &&
             a.RegionId == "valley" && a.Health >= w.CombatRules.MinimumEngageHealth &&
             i.TargetId == "dungeon" && i.ResourceId == "combat" && i.Quantity == 1 && i.DurationTicks == 0 && i.MissionId is null &&

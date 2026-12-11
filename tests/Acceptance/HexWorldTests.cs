@@ -24,6 +24,33 @@ internal static class HexWorldTests
             ActionKind.ConstructBuilding, MissionId: w.HexMap.BuildingDefinitions[0].Id, OrganizationId: "sect");
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("D08 autonomous explorers skip an observed closed den after its finite loot is removed", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();
+            var world = PlayableDemoScenario.Create("秘境耗盡", 73419, role);
+            var map = world.HexMap!;
+            var den = map.NodeHistory!.Single(node => node.Kind == HexWorldNodeKind.MonsterDen);
+            int actorIndex = world.Characters.FindIndex(actor => actor.MonsterKind == MonsterKind.None &&
+                actor.RegionId == "valley" && actor.Id != world.ControlledCharacterId);
+            var actor = world.Characters[actorIndex];
+            world.Characters[actorIndex] = actor with { HexPosition = den.Anchor, DemoLocationId = "dungeon" };
+            var explore = new ActionIntent("empty-den", actor.Id, "dungeon", "combat", 1, 0,
+                DecisionSource.Npc, ActionKind.ExploreDungeon);
+            Check(DungeonActions.Validate(world, explore) is null, "Open den rejected exploration");
+            map.NodeHistory![map.NodeHistory.IndexOf(den)] = den with { ClosedAt = 0, ClosureEvent = "fixture:closed" };
+            Check(DungeonActions.Validate(world, explore) is null, "Closed den with remaining loot rejected exploration");
+            long herbs = Inventory.Balance(world, den.Id, "herb");
+            world.Ledger.Add(new(world.NextSequence++, 0, "fixture:foraged", den.Id, actor.Id, "herb", herbs, "DungeonForaged"));
+            Check(DungeonActions.Validate(world, explore) is null, "Closed den with only a manual rejected exploration");
+            var manual = world.Items.Single(item => item.Id.StartsWith("manual:", StringComparison.Ordinal) &&
+                Inventory.Balance(world, den.Id, item.Id) > 0);
+            world.Ledger.Add(new(world.NextSequence++, 0, "fixture:manual", den.Id, actor.Id, manual.Id, 1, "DungeonManualRecovered"));
+            Check(DungeonActions.Validate(world, explore)?.Contains("exhausted") == true, "NPC explored an exhausted den");
+            Check(DungeonActions.Validate(world, explore with { Source = DecisionSource.Player }) is null,
+                "Player was prevented from inspecting the exhausted site");
+            world.Characters[actorIndex] = actor;
+            Check(DungeonActions.Validate(world, explore) is null, "Distant NPC learned the den's contents without visiting");
+        }),
         ("W1 axial distance matches all six neighbors and never wraps at integer limits", () =>
         {
             var origin = new HexCoord(-2, 3);
