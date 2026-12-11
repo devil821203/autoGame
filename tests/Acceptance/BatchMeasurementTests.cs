@@ -100,7 +100,17 @@ internal static class BatchMeasurementTests
                 (row => row["Settlements"]![0]!["WorkingPopulation"] = 6, "Invalid settlement population"),
                 (row => row["Ecology"]![0]!["Count"] = -1, "Invalid ecology population"),
                 (row => row["Resources"]![0]!["Available"] = -1, "Resource conservation failed for herb"),
-                (row => row["Resources"]![0]!["Sources"]!["$genesis"] = 11, "Resource conservation failed for herb")
+                (row => row["Resources"]![0]!["Sources"]!["$genesis"] = 11, "Resource conservation failed for herb"),
+                (row => {
+                    row["Resources"]![0]!["Sources"]!["$genesis"] = 11;
+                    row["Resources"]![0]!["Consumed"]!["used"] = 1;
+                }, "Cumulative source decreased for herb"),
+                (row => {
+                    row["Resources"]![0]!["Consumed"]!.AsObject().Remove("used");
+                    row["Resources"]![0]!["Available"] = 10;
+                    row["Resources"]![0]!["Circulating"] = 12;
+                }, "Cumulative consumption decreased for herb"),
+                (row => row["Resources"] = new JsonArray(), "Resource disappeared: herb")
             };
             foreach (var (damage, message) in cases)
             {

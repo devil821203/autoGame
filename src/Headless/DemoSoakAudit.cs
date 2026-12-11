@@ -138,7 +138,7 @@ public static class DemoSoakAudit
         int daysWithOrderFills = 0, longestOrderFillGap = 0;
         var prices = new Dictionary<(string Venue,string Resource),ClosingPrice>();
         var previousFills = new Dictionary<(string Venue, string Resource), MarketFill>();
-        var resources = new SortedDictionary<string, DemoResourceAudit.ResourceTotals>(StringComparer.Ordinal);
+        var previousResources = new SortedDictionary<string, DemoResourceAudit.ResourceTotals>(StringComparer.Ordinal);
         for (int day = 1; day <= days; day++)
         {
             string path = Path.Combine(root, $"day-{day:D6}.json");
@@ -223,7 +223,7 @@ public static class DemoSoakAudit
                 daysWithOrderFills++;
             }
             longestOrderFillGap = Math.Max(longestOrderFillGap, day - lastOrderFillDay.GetValueOrDefault());
-            resources.Clear();
+            var resources = new SortedDictionary<string, DemoResourceAudit.ResourceTotals>(StringComparer.Ordinal);
             foreach (var entry in row.GetProperty("Resources").Deserialize<DemoResourceAudit.ResourceTotals[]>()!)
             {
                 if (entry.Available < 0 || entry.Reserved < 0 || entry.Circulating < 0 ||
@@ -233,7 +233,17 @@ public static class DemoSoakAudit
                     throw new InvalidDataException($"Resource conservation failed for {entry.Item}: {path}");
                 if (!resources.TryAdd(entry.Item, entry))
                     throw new InvalidDataException($"Duplicate resource {entry.Item}: {path}");
+                if (previousResources.TryGetValue(entry.Item, out var previous))
+                {
+                    if (previous.Sources.Any(pair => pair.Value > entry.Sources.GetValueOrDefault(pair.Key)))
+                        throw new InvalidDataException($"Cumulative source decreased for {entry.Item}: {path}");
+                    if (previous.Consumed.Any(pair => pair.Value > entry.Consumed.GetValueOrDefault(pair.Key)))
+                        throw new InvalidDataException($"Cumulative consumption decreased for {entry.Item}: {path}");
+                }
             }
+            foreach (var item in previousResources.Keys)
+                if (!resources.ContainsKey(item)) throw new InvalidDataException($"Resource disappeared: {item}: {path}");
+            previousResources = resources;
         }
         Console.WriteLine(JsonSerializer.Serialize(new {
             Seed=seed, Days=days, WorldSeconds=previousSeconds, Decisions=previousDecisions, DaysWithoutDecisions=daysWithoutDecisions,
@@ -244,7 +254,7 @@ public static class DemoSoakAudit
             DaysWithOrderFills=daysWithOrderFills, LongestConsecutiveDaysWithoutOrderFills=longestOrderFillGap,
             ClosingDaysWithoutOrderFills=days-lastOrderFillDay.GetValueOrDefault(),
             OrderBookClosingPrices=prices.Values.OrderBy(p=>p.Venue,StringComparer.Ordinal).ThenBy(p=>p.Resource,StringComparer.Ordinal),
-            ClosingResources=resources.Values
+            ClosingResources=previousResources.Values
         }));
     }
 }
