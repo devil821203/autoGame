@@ -44,6 +44,14 @@ internal static class TimeActions
     internal static void Refresh(WorldState w)
     {
         var t = w.Time!; long day = Day(w);
+        if (t.Budgets.Count == w.Characters.Count)
+        {
+            int current = 0;
+            while (current < t.Budgets.Count && t.Budgets[current].Day == day &&
+                t.Budgets[current].ActorId == w.Characters[current].Id)
+                current++;
+            if (current == t.Budgets.Count) return;
+        }
         var indices = t.Budgets.Select((budget, index) => (budget.ActorId, index)).ToDictionary(p => p.ActorId, p => p.index, StringComparer.Ordinal);
         foreach (var actor in w.Characters)
         {
