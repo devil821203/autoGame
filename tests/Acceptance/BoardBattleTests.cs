@@ -9,6 +9,65 @@ internal static class BoardBattleTests
             ActionKind.BoardTurn, BoardTurn: new(w.BoardBattle.Id, w.BoardBattle.Round + 1, move, target));
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("D08 playable wolf den settles the same rounds and population when watched or offscreen", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(candidate => candidate.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("狼巢驗收", 73419, role);
+            var traveler = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
+            var wolf = world.Characters.Single(actor => actor.MonsterKind == MonsterKind.Wolf);
+            var den = world.HexMap!.NodeHistory!.Single(node => node.Kind == HexWorldNodeKind.MonsterDen);
+            var travel = new ActionIntent("parity-travel", traveler.Id, den.Anchor.ToString(), "travel", 1, 0,
+                DecisionSource.Player, ActionKind.Travel);
+            var watched = new SimulationEngine(world);
+            watched.Submit(travel);
+            watched.AdvanceTo(HexNavigation.Duration(world, traveler, travel.TargetId) * DiscreteTime.SecondsPerStep(world));
+            var arrived = watched.Snapshot();
+            Check(arrived.Characters.Single(actor => actor.Id == traveler.Id).HexPosition == den.Anchor,
+                "Traveler did not reach the actual den");
+
+            var engage = new ActionIntent("parity-den", traveler.Id, wolf.Id, "combat", 1, 0,
+                DecisionSource.Player, ActionKind.Engage);
+            arrived.ControlledCharacterId = arrived.Characters.First(actor =>
+                actor.Id != traveler.Id && !actor.Hostile && actor.Health > 0 && actor.HexPosition != den.Anchor).Id;
+            var offscreen = new SimulationEngine(arrived);
+            watched.Submit(engage);
+            watched.AdvanceTo(watched.WorldTimeSeconds!.Value);
+            var reserved = watched.Snapshot();
+            Check(reserved.BoardBattle is { Phase: BoardBattlePhase.Active, PlayerAutoCombat: true } &&
+                reserved.HexMap!.Ecology!.ActiveCombat[engage.Id].Count == 1, "Watched battle did not reserve the wolf");
+            for (int round = 0; round < reserved.Time!.Rules.MaximumBattleRounds &&
+                watched.Snapshot().BoardBattle!.Phase == BoardBattlePhase.Active; round++)
+                watched.Step(true);
+
+            offscreen.Submit(engage with { Source = DecisionSource.Npc });
+            offscreen.AdvanceTo(offscreen.WorldTimeSeconds!.Value);
+            var seen = watched.Snapshot();
+            var unseen = offscreen.Snapshot();
+            var outcomes = new[] { seen, unseen };
+            Check(outcomes.All(result => result.BoardBattle is { Phase: BoardBattlePhase.Finished, Winner: BattleSide.Left } &&
+                result.HexMap!.Ecology!.ActiveCombat.Count == 0 &&
+                result.HexMap.Ecology.Populations.Single(population => population.Id == den.SourceId).Count == 0 &&
+                result.HexMap.NodeHistory!.Single(node => node.Id == den.Id).ClosedAt.HasValue &&
+                result.Events.Count(entry => entry.ActionId == engage.Id && entry.Kind == "EcologyCombatSettled" && entry.Detail == "1") == 1),
+                "A resolved battle did not release the wolf, settle one casualty and close the den");
+            var rounds = seen.Events.Where(entry => entry.ActionId == engage.Id && entry.Kind == "BoardAttacked")
+                .Select(entry => entry.Detail).ToArray();
+            Check(rounds.Length > 0 && rounds.SequenceEqual(unseen.Events
+                .Where(entry => entry.ActionId == engage.Id && entry.Kind == "BoardAttacked").Select(entry => entry.Detail)),
+                "Watched and offscreen battles applied different attacks");
+            Check(seen.Combats.Single(encounter => encounter.Id == engage.Id) ==
+                unseen.Combats.Single(encounter => encounter.Id == engage.Id) &&
+                seen.Characters.Single(actor => actor.Id == traveler.Id).Health ==
+                unseen.Characters.Single(actor => actor.Id == traveler.Id).Health &&
+                seen.Loot.Where(receipt => receipt.CombatId == engage.Id)
+                    .SequenceEqual(unseen.Loot.Where(receipt => receipt.CombatId == engage.Id)),
+                "Watched and offscreen casualty, survivor or loot records diverged");
+            Check(seen.Time!.BattleTime.Single(receipt => receipt.BattleId == engage.Id).RemainingTicks ==
+                seen.Time.Rules.BattleActionPoints &&
+                unseen.Time!.BattleTime.Single(receipt => receipt.BattleId == engage.Id).RemainingTicks == 0,
+                "The world catch-up receipt did not distinguish watched and offscreen timing");
+        }),
         ("Player automatic combat can be toggled and follows the shared rules", () =>
         {
             var w = BoardBattleScenario.Create(); var e = new SimulationEngine(w);
