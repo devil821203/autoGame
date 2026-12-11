@@ -1,0 +1,290 @@
+[
+    {
+        "Run":  1,
+        "Version":  "baseline",
+        "Measurements":  [
+                             {
+                                 "population":  1000,
+                                 "run":  1,
+                                 "ms":  348.5339,
+                                 "bytes":  57067832,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  2872,
+                                 "digest":  "689DAD5FE0D736884907101446BF89BCD63EA6BE7DFA603F80064BB4DFCD6EAA"
+                             },
+                             {
+                                 "population":  1000,
+                                 "run":  2,
+                                 "ms":  394.2396,
+                                 "bytes":  57175200,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  2872,
+                                 "digest":  "689DAD5FE0D736884907101446BF89BCD63EA6BE7DFA603F80064BB4DFCD6EAA"
+                             },
+                             {
+                                 "population":  1000,
+                                 "run":  3,
+                                 "ms":  457.3783,
+                                 "bytes":  56949784,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  2872,
+                                 "digest":  "689DAD5FE0D736884907101446BF89BCD63EA6BE7DFA603F80064BB4DFCD6EAA"
+                             },
+                             {
+                                 "population":  5000,
+                                 "run":  1,
+                                 "ms":  1256.8366,
+                                 "bytes":  221173640,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  12232,
+                                 "digest":  "ABDAC6837E535140CA993800FA4ABB1B830704104ABA6A508F464914E00C7394"
+                             },
+                             {
+                                 "population":  5000,
+                                 "run":  2,
+                                 "ms":  1210.2365,
+                                 "bytes":  220661776,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  12232,
+                                 "digest":  "ABDAC6837E535140CA993800FA4ABB1B830704104ABA6A508F464914E00C7394"
+                             },
+                             {
+                                 "population":  5000,
+                                 "run":  3,
+                                 "ms":  1261.4351,
+                                 "bytes":  220671592,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  12232,
+                                 "digest":  "ABDAC6837E535140CA993800FA4ABB1B830704104ABA6A508F464914E00C7394"
+                             }
+                         ]
+    },
+    {
+        "Run":  2,
+        "Version":  "candidate",
+        "Measurements":  [
+                             {
+                                 "population":  1000,
+                                 "run":  1,
+                                 "ms":  227.0874,
+                                 "bytes":  57035968,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  2872,
+                                 "digest":  "689DAD5FE0D736884907101446BF89BCD63EA6BE7DFA603F80064BB4DFCD6EAA"
+                             },
+                             {
+                                 "population":  1000,
+                                 "run":  2,
+                                 "ms":  258.3613,
+                                 "bytes":  57145824,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  2872,
+                                 "digest":  "689DAD5FE0D736884907101446BF89BCD63EA6BE7DFA603F80064BB4DFCD6EAA"
+                             },
+                             {
+                                 "population":  1000,
+                                 "run":  3,
+                                 "ms":  376.2033,
+                                 "bytes":  56897584,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  2872,
+                                 "digest":  "689DAD5FE0D736884907101446BF89BCD63EA6BE7DFA603F80064BB4DFCD6EAA"
+                             },
+                             {
+                                 "population":  5000,
+                                 "run":  1,
+                                 "ms":  1240.4645,
+                                 "bytes":  221128240,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  12232,
+                                 "digest":  "ABDAC6837E535140CA993800FA4ABB1B830704104ABA6A508F464914E00C7394"
+                             },
+                             {
+                                 "population":  5000,
+                                 "run":  2,
+                                 "ms":  1209.5026,
+                                 "bytes":  221275480,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  12232,
+                                 "digest":  "ABDAC6837E535140CA993800FA4ABB1B830704104ABA6A508F464914E00C7394"
+                             },
+                             {
+                                 "population":  5000,
+                                 "run":  3,
+                                 "ms":  1249.7619,
+                                 "bytes":  220642728,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  12232,
+                                 "digest":  "ABDAC6837E535140CA993800FA4ABB1B830704104ABA6A508F464914E00C7394"
+                             }
+                         ]
+    },
+    {
+        "Run":  3,
+        "Version":  "candidate",
+        "Measurements":  [
+                             {
+                                 "population":  1000,
+                                 "run":  1,
+                                 "ms":  258.4163,
+                                 "bytes":  57033104,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  2872,
+                                 "digest":  "689DAD5FE0D736884907101446BF89BCD63EA6BE7DFA603F80064BB4DFCD6EAA"
+                             },
+                             {
+                                 "population":  1000,
+                                 "run":  2,
+                                 "ms":  252.5431,
+                                 "bytes":  57145624,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  2872,
+                                 "digest":  "689DAD5FE0D736884907101446BF89BCD63EA6BE7DFA603F80064BB4DFCD6EAA"
+                             },
+                             {
+                                 "population":  1000,
+                                 "run":  3,
+                                 "ms":  274.0258,
+                                 "bytes":  56899144,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  2872,
+                                 "digest":  "689DAD5FE0D736884907101446BF89BCD63EA6BE7DFA603F80064BB4DFCD6EAA"
+                             },
+                             {
+                                 "population":  5000,
+                                 "run":  1,
+                                 "ms":  1236.2614,
+                                 "bytes":  221133072,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  12232,
+                                 "digest":  "ABDAC6837E535140CA993800FA4ABB1B830704104ABA6A508F464914E00C7394"
+                             },
+                             {
+                                 "population":  5000,
+                                 "run":  2,
+                                 "ms":  1290.8828,
+                                 "bytes":  220882776,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  12232,
+                                 "digest":  "ABDAC6837E535140CA993800FA4ABB1B830704104ABA6A508F464914E00C7394"
+                             },
+                             {
+                                 "population":  5000,
+                                 "run":  3,
+                                 "ms":  1245.2639,
+                                 "bytes":  221253600,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  12232,
+                                 "digest":  "ABDAC6837E535140CA993800FA4ABB1B830704104ABA6A508F464914E00C7394"
+                             }
+                         ]
+    },
+    {
+        "Run":  4,
+        "Version":  "baseline",
+        "Measurements":  [
+                             {
+                                 "population":  1000,
+                                 "run":  1,
+                                 "ms":  227.7386,
+                                 "bytes":  57064072,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  2872,
+                                 "digest":  "689DAD5FE0D736884907101446BF89BCD63EA6BE7DFA603F80064BB4DFCD6EAA"
+                             },
+                             {
+                                 "population":  1000,
+                                 "run":  2,
+                                 "ms":  220.4826,
+                                 "bytes":  57169048,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  2872,
+                                 "digest":  "689DAD5FE0D736884907101446BF89BCD63EA6BE7DFA603F80064BB4DFCD6EAA"
+                             },
+                             {
+                                 "population":  1000,
+                                 "run":  3,
+                                 "ms":  225.2726,
+                                 "bytes":  56928304,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  2872,
+                                 "digest":  "689DAD5FE0D736884907101446BF89BCD63EA6BE7DFA603F80064BB4DFCD6EAA"
+                             },
+                             {
+                                 "population":  5000,
+                                 "run":  1,
+                                 "ms":  1263.5299,
+                                 "bytes":  220287632,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  12232,
+                                 "digest":  "ABDAC6837E535140CA993800FA4ABB1B830704104ABA6A508F464914E00C7394"
+                             },
+                             {
+                                 "population":  5000,
+                                 "run":  2,
+                                 "ms":  1273.4546,
+                                 "bytes":  221786424,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  12232,
+                                 "digest":  "ABDAC6837E535140CA993800FA4ABB1B830704104ABA6A508F464914E00C7394"
+                             },
+                             {
+                                 "population":  5000,
+                                 "run":  3,
+                                 "ms":  1159.7261,
+                                 "bytes":  220289832,
+                                 "clock":  28,
+                                 "ai":  336,
+                                 "events":  940,
+                                 "ledger":  12232,
+                                 "digest":  "ABDAC6837E535140CA993800FA4ABB1B830704104ABA6A508F464914E00C7394"
+                             }
+                         ]
+    }
+]

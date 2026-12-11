@@ -1,0 +1,25 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Cultivation.Domain;
+using Cultivation.Simulation;
+
+var results = new List<object>();
+foreach (int population in new[] { 1000, 5000 })
+{
+    var initial = ScaleScenario.Create(population, seed: 73419);
+    for (int run = 0; run <= 3; run++)
+    {
+        var engine = new SimulationEngine(initial);
+        for (int warmup = 0; warmup < 8; warmup++) engine.Step(autonomous: true);
+        long bytes = GC.GetAllocatedBytesForCurrentThread();
+        long time = Stopwatch.GetTimestamp();
+        for (int step = 0; step < 20; step++) engine.Step(autonomous: true);
+        double ms = Stopwatch.GetElapsedTime(time).TotalMilliseconds;
+        bytes = GC.GetAllocatedBytesForCurrentThread() - bytes;
+        var world = engine.Snapshot();
+        if (run == 0) continue;
+        results.Add(new { population, run, ms, bytes, clock = world.Clock.Tick, ai = world.AiUpdates.Count,
+            events = world.Events.Count, ledger = world.Ledger.Count, digest = WorldCodec.Digest(world) });
+    }
+}
+Console.WriteLine(JsonSerializer.Serialize(results));
