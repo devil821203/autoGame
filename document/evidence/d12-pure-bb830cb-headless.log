@@ -1,0 +1,20 @@
+2026-12-11 dev bb830cbbb6b1cd951fae3a22a23d47b3c831f787.
+git archive --format zip --output=.tools/d12-pure-bb830cb/pristine.zip bb830cb
+.NET ZipFile.ExtractToDirectory extracted the archive to .tools/d12-pure-bb830cb/fast-checkout.
+dotnet build .tools/d12-pure-bb830cb/fast-checkout/src/Headless/Headless.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o .tools/d12-pure-bb830cb/fast-headless -v:q
+Exit 1, zero warnings, four CS0246 errors. No repository overlay used. The playable Windows ZIP uses the existing separately verified input overlay. This reproduces D12-R01 after the latest T03, T16 and T23 evidence commits.
+G:\git\autoGame\.tools\d12-pure-bb830cb\fast-checkout\src\Simulation\PlayableDemoScenario.cs(9,63): error CS0246: 找不到類型或命名空間名稱 'DemoStartingRole' (是否遺漏了 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d12-pure-bb830cb\fast-checkout\src\Simulation\Simulation.csproj]
+G:\git\autoGame\.tools\d12-pure-bb830cb\fast-checkout\src\Simulation\PlayableDemoScenario.cs(12,67): error CS0246: 找不到類型或命名空間名稱 'DemoStartingRole' (是否遺漏了 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d12-pure-bb830cb\fast-checkout\src\Simulation\Simulation.csproj]
+G:\git\autoGame\.tools\d12-pure-bb830cb\fast-checkout\src\Simulation\PlayableDemoScenario.cs(18,69): error CS0246: 找不到類型或命名空間名稱 'DemoStartingRole' (是否遺漏了 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d12-pure-bb830cb\fast-checkout\src\Simulation\Simulation.csproj]
+G:\git\autoGame\.tools\d12-pure-bb830cb\fast-checkout\src\Simulation\PlayableDemoScenario.cs(206,112): error CS0246: 找不到類型或命名空間名稱 'DemoStartingRole' (是否遺漏了 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d12-pure-bb830cb\fast-checkout\src\Simulation\Simulation.csproj]
+
+建置失敗。
+
+G:\git\autoGame\.tools\d12-pure-bb830cb\fast-checkout\src\Simulation\PlayableDemoScenario.cs(9,63): error CS0246: 找不到類型或命名空間名稱 'DemoStartingRole' (是否遺漏了 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d12-pure-bb830cb\fast-checkout\src\Simulation\Simulation.csproj]
+G:\git\autoGame\.tools\d12-pure-bb830cb\fast-checkout\src\Simulation\PlayableDemoScenario.cs(12,67): error CS0246: 找不到類型或命名空間名稱 'DemoStartingRole' (是否遺漏了 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d12-pure-bb830cb\fast-checkout\src\Simulation\Simulation.csproj]
+G:\git\autoGame\.tools\d12-pure-bb830cb\fast-checkout\src\Simulation\PlayableDemoScenario.cs(18,69): error CS0246: 找不到類型或命名空間名稱 'DemoStartingRole' (是否遺漏了 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d12-pure-bb830cb\fast-checkout\src\Simulation\Simulation.csproj]
+G:\git\autoGame\.tools\d12-pure-bb830cb\fast-checkout\src\Simulation\PlayableDemoScenario.cs(206,112): error CS0246: 找不到類型或命名空間名稱 'DemoStartingRole' (是否遺漏了 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d12-pure-bb830cb\fast-checkout\src\Simulation\Simulation.csproj]
+    0 個警告
+    4 個錯誤
+
+經過時間 00:00:02.24
