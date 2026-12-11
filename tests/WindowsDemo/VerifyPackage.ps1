@@ -109,7 +109,7 @@ try {
         $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox ('profile-' + $name))).FullName
         Invoke-WindowCase -Name $name -Resolution $resolution -Marker @(
             'WORLD_TOOLBAR_LAYOUT_PASS', 'SAVE_PICKER_LAYOUT_PASS source=world',
-            'SAVE_PICKER_LAYOUT_PASS source=startup', 'WORLD_POPUP_LAYOUT_PASS'
+            'SAVE_PICKER_LAYOUT_PASS source=startup', 'WORLD_POPUP_LAYOUT_PASS', 'MARKET_DIALOG_LAYOUT_PASS'
         ) -Options @('--playable-demo', '--world-toolbar-smoke')
     }
     $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox 'profile-save-restart')).FullName

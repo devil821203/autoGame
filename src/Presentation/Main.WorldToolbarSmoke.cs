@@ -37,6 +37,7 @@ public partial class Main
                 {
                     await VerifySavePickerBounds(controls.Single(button => button.Text == "選取存檔…"), "world");
                     await VerifyObserverWindowBounds(controls);
+                    await VerifyMarketOrderWindowBounds();
                 }
             }
 
@@ -76,7 +77,7 @@ public partial class Main
             if (!button.IsVisibleInTree() || !window.Grow(1).Encloses(rect) || !viewport.Grow(1).Encloses(rect))
                 throw new InvalidOperationException($"{source}：選檔視窗的「{button.Text}」超出操作範圍。");
         }
-        if (!viewport.Grow(1).Encloses(window))
+        if (!viewport.Grow(1).Encloses(DecoratedWindowBounds(savePicker)))
             throw new InvalidOperationException($"{source}：選檔視窗超出畫面。");
         GD.Print($"SAVE_PICKER_LAYOUT_PASS source={source} viewport={viewport.Size} dialog={window}");
         savePicker.Hide();
@@ -98,7 +99,7 @@ public partial class Main
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             var rect = new Rect2(window.Position, window.Size);
-            bool fits = window.Visible && viewport.Grow(1).Encloses(rect);
+            bool fits = window.Visible && viewport.Grow(1).Encloses(DecoratedWindowBounds(window));
             GD.Print($"WORLD_POPUP_BOUNDS source={source} viewport={viewport.Size} window={rect} fits={fits}");
             if (!fits) clipped.Add(source);
             window.EmitSignal(Window.SignalName.CloseRequested);
@@ -109,5 +110,30 @@ public partial class Main
         GD.Print("WORLD_POPUP_LAYOUT_PASS");
 
         void Press(string text) => controls.Single(button => button.Text == text).EmitSignal(BaseButton.SignalName.Pressed);
+    }
+
+    private async Task VerifyMarketOrderWindowBounds()
+    {
+        OpenMarketOrderWindow();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        var window = marketOrderWindow!;
+        var viewport = GetViewport().GetVisibleRect();
+        var contents = new Rect2(window.Position, window.Size);
+        Control[] actions = [marketItem, marketOwner, marketQuantity, marketPrice, marketBuy, marketSell, marketOpenOrder, marketCancel];
+        bool controlsVisible = actions.All(action => action.IsVisibleInTree() &&
+            new Rect2(Vector2.Zero, window.Size).Grow(1).Encloses(action.GetGlobalRect()));
+        GD.Print($"MARKET_DIALOG_BOUNDS viewport={viewport.Size} window={contents} controlsVisible={controlsVisible}");
+        if (!window.Visible || !viewport.Grow(1).Encloses(DecoratedWindowBounds(window)) || !controlsVisible)
+            throw new InvalidOperationException("區域訂單簿視窗或操作超出畫面。");
+        window.EmitSignal(Window.SignalName.CloseRequested);
+        if (window.Visible) throw new InvalidOperationException("區域訂單簿無法關閉。");
+        GD.Print("MARKET_DIALOG_LAYOUT_PASS");
+    }
+
+    private static Rect2 DecoratedWindowBounds(Window window)
+    {
+        var title = new Vector2(0, window.GetThemeConstant("title_height"));
+        return new Rect2((Vector2)window.Position - title, (Vector2)window.Size + title);
     }
 }

@@ -32,6 +32,7 @@ public partial class Main
             marketOrderWindow = new Window { Title = "區域訂單簿" };
             AddChild(marketOrderWindow);
             marketOrderWindow.CloseRequested += marketOrderWindow.Hide;
+            PopupViewportLayout.LimitToViewport(marketOrderWindow);
             var panel = new VBoxContainer();
             marketOrderWindow.AddChild(panel);
             panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
