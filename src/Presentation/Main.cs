@@ -225,7 +225,7 @@ public partial class Main : Control
         boardBattlePanel.AdvanceRound += () => StepTicks(1);
         boardBattlePanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "戰場指令已排隊，推進Tick結算本輪。"; };
         socialPanel = new SocialPanel { Name = "社交與招募", PlayerKnowledgeOnly = playerView, ReadWorld = () => engine.Snapshot() }; tabs.AddChild(socialPanel);
-        governancePanel = new GovernancePanel { Name = "組織治理", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(governancePanel);
+        governancePanel = new GovernancePanel { Name = "組織治理", PlayerKnowledgeOnly = playerView, ReadWorld = () => engine.Snapshot() }; tabs.AddChild(governancePanel);
         governancePanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "治理指令已排隊，推進 Tick 查看結果。"; };
         socialPanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "已排隊：" + intent.Kind + "；推進 Tick 後查看社交結果，NPC 不會被強制接受。"; };
         Render();
@@ -333,8 +333,12 @@ public partial class Main : Control
     {
         try
         {
-            CreateSocialWorld(); governancePanel.Command(ActionKind.SetOrganizationPolicy);
-            if (!engine.Step().Single().Accepted || engine.Snapshot().OrganizationPolicies.Count != 1) throw new InvalidOperationException("Policy UI failed");
+            CreateSocialWorld();
+            governancePanel.SelectOrganization("sect");
+            governancePanel.Command(ActionKind.SetOrganizationPolicy);
+            var policy = engine.Step().Single();
+            if (!policy.Accepted || !engine.Snapshot().OrganizationPolicies.Any(p => p.OrganizationId == "sect"))
+                throw new InvalidOperationException($"Policy UI failed: {policy.Reason}");
             governancePanel.Command(ActionKind.PromoteMember);
             if (!engine.Step().Single().Accepted) throw new InvalidOperationException("Appointment UI failed");
             governancePanel.Command(ActionKind.RewardMember);

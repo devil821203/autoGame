@@ -88,6 +88,7 @@ public partial class Main
                 throw new InvalidOperationException("The regular player trading panel is hidden");
             GD.Print("PLAYER_ECONOMY_SCOPE_PASS");
             VerifyPlayerSocialScope(engine.Snapshot());
+            VerifyPlayerGovernanceScope(engine.Snapshot());
             tabContainer.CurrentTab = tabContainer.GetTabIdxFromControl(mortalCultivation);
             Render();
             characterAttributes.Refresh(active, engine);
@@ -136,5 +137,36 @@ public partial class Main
         if (submitted) throw new InvalidOperationException("A stale offer was submitted");
         socialPanel.Refresh(engine.Snapshot());
         GD.Print("PLAYER_SOCIAL_SCOPE_PASS");
+    }
+
+    private void VerifyPlayerGovernanceScope(WorldState sample)
+    {
+        var actor = sample.Characters.Single(person => person.Id == sample.ControlledCharacterId);
+        var member = sample.Characters.First(person => person.Id != actor.Id && person.RegionId == actor.RegionId);
+        const string localId = "governance-scope-local";
+        const string foreignId = "governance-scope-foreign";
+        sample.Organizations.Add(new(localId, "本區測試宗門", member.Id, actor.RegionId));
+        sample.Organizations.Add(new(foreignId, "外區測試宗門", RegionId: "governance-scope-unknown"));
+        sample.OrganizationPolicies.Add(new(localId, true, 24, 0, false));
+        sample.OrganizationPolicies.Add(new(foreignId, true, 73, 0, false));
+        sample.Characters[sample.Characters.IndexOf(member)] = member with { OrganizationId = localId, Name = "未獲授權的成員" };
+        sample.Ledger.Add(new(sample.NextSequence++, 0, "scope-budget", "$genesis", localId, "spirit-stone", 4242, "Genesis"));
+        governancePanel.Refresh(sample);
+        var orgs = governancePanel.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>().First();
+        int index = Enumerable.Range(0, orgs.ItemCount).Single(i => orgs.GetItemText(i) == "本區測試宗門");
+        orgs.Select(index);
+        governancePanel.Refresh(sample);
+        string outsider = governancePanel.DisplayText;
+        if (!outsider.Contains(localId) || outsider.Contains(foreignId) || outsider.Contains("4242") || outsider.Contains("未獲授權的成員"))
+            throw new InvalidOperationException("Governance showed foreign policy or private organization assets");
+
+        int orgIndex = sample.Organizations.FindIndex(o => o.Id == localId);
+        sample.Organizations[orgIndex] = sample.Organizations[orgIndex] with { LeaderId = actor.Id };
+        governancePanel.Refresh(sample);
+        string leader = governancePanel.DisplayText;
+        if (!leader.Contains("4242") || !leader.Contains("未獲授權的成員") || leader.Contains(foreignId))
+            throw new InvalidOperationException("Leader lost access to own governance data");
+        governancePanel.Refresh(engine.Snapshot());
+        GD.Print("PLAYER_GOVERNANCE_SCOPE_PASS");
     }
 }
