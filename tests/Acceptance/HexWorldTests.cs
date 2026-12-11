@@ -226,10 +226,14 @@ internal static class HexWorldTests
             var map = new HexMapState { Movement = new(1,1,1), Tiles = [
                 new(new(0,0)),new(new(1,0)),new(new(2,0)),new(new(0,1)),new(new(1,1))] };
             var occupied = new HashSet<HexCoord> {new(1,0)};
+            var estimator = new HexNavigation.DurationEstimator(map);
             var detour = HexNavigation.Path(map,new(0,0),new(2,0),out long cost,occupied);
             Check(detour is {Count:3} && cost==3 && HexNavigation.Duration(map,new(0,0),new(2,0),occupied)==cost && !detour.Any(occupied.Contains),"No safe detour");
+            Check(estimator.Estimate(new(0,0), new(2,0), occupied) == cost, "Batch estimate missed the safe detour");
             occupied.Add(new(0,1));
             Check(HexNavigation.Path(map,new(0,0),new(2,0),out _,occupied) is null && HexNavigation.Duration(map,new(0,0),new(2,0),occupied)==long.MaxValue,"Unsafe migration route accepted");
+            Check(estimator.Estimate(new(0,0), new(2,0), occupied) == long.MaxValue &&
+                estimator.Estimate(new HexCoord(0,0), new(2,0)) == 2, "Batch estimate reused stale avoidance");
             Check(HexNavigation.Path(map,new(0,0),new(2,0))!.Count==2,"Civilian avoidance changed regular travel");
         }),
         ("Hex travel progresses one cell, preserves busy rules and resumes exactly", () =>

@@ -45,28 +45,38 @@ internal static class DemoRouteBenchmark
         }
         var durationActors = routes.Select(route => world.Characters[0] with { HexPosition = route.From }).ToArray();
         var destinations = routes.Select(route => route.To.ToString()).ToArray();
-        long durationBytes = 0;
-        var durationElapsed = new List<double>();
-        for (int sample = 0; sample <= 6; sample++)
+        (long MeanBytes, double MedianMilliseconds) MeasureDuration(bool reuseIndex)
         {
-            long allocated = GC.GetAllocatedBytesForCurrentThread();
-            long start = Stopwatch.GetTimestamp();
-            for (int index = 0; index < routes.Length; index++)
-                if (HexNavigation.Duration(world, durationActors[index], destinations[index]) != baseline[index].Duration)
-                    throw new InvalidDataException($"Travel estimate differs from route duration: {routes[index]}");
-            double milliseconds = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-            if (sample > 0)
+            long allocatedBytes = 0;
+            var samples = new List<double>();
+            for (int sample = 0; sample <= 6; sample++)
             {
-                durationBytes += GC.GetAllocatedBytesForCurrentThread() - allocated;
-                durationElapsed.Add(milliseconds);
+                long allocated = GC.GetAllocatedBytesForCurrentThread();
+                long start = Stopwatch.GetTimestamp();
+                var estimator = reuseIndex ? new HexNavigation.DurationEstimator(map) : null;
+                for (int index = 0; index < routes.Length; index++)
+                {
+                    long cost = estimator?.Estimate(durationActors[index], destinations[index])
+                        ?? HexNavigation.Duration(world, durationActors[index], destinations[index]);
+                    if (cost != baseline[index].Duration)
+                        throw new InvalidDataException($"Travel estimate differs from route duration: {routes[index]}");
+                }
+                double milliseconds = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                if (sample == 0) continue;
+                allocatedBytes += GC.GetAllocatedBytesForCurrentThread() - allocated;
+                samples.Add(milliseconds);
             }
+            samples.Sort();
+            return (allocatedBytes / samples.Count, (samples[2] + samples[3]) / 2);
         }
+        var singleDuration = MeasureDuration(reuseIndex: false);
+        var batchDuration = MeasureDuration(reuseIndex: true);
         elapsed.Sort();
-        durationElapsed.Sort();
         Console.WriteLine(JsonSerializer.Serialize(new {
             Seed = seed, Warmup = 1, Samples = elapsed.Count,
-            MedianMilliseconds = (elapsed[2] + elapsed[3]) / 2, MeanAllocatedBytes = bytes / elapsed.Count, DurationMeanAllocatedBytes = durationBytes / elapsed.Count,
-            DurationMedianMilliseconds = (durationElapsed[2] + durationElapsed[3]) / 2,
+            MedianMilliseconds = (elapsed[2] + elapsed[3]) / 2, MeanAllocatedBytes = bytes / elapsed.Count,
+            DurationMeanAllocatedBytes = singleDuration.MeanBytes, DurationMedianMilliseconds = singleDuration.MedianMilliseconds,
+            BatchDurationMeanAllocatedBytes = batchDuration.MeanBytes, BatchDurationMedianMilliseconds = batchDuration.MedianMilliseconds,
             Routes = routes.Select((route, index) => new {
                 From = route.From.ToString(), To = route.To.ToString(), baseline[index].Duration,
                 Steps = baseline[index].Cells.Count, Digest = ContentProfile.Hash(string.Join(",", baseline[index].Cells))

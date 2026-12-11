@@ -143,10 +143,14 @@ public static class HexNavigation
     }
 
     private static long Search(HexMapState map, HexCoord from, HexCoord to, IReadOnlySet<HexCoord>? avoid,
-        Dictionary<HexCoord, HexCoord>? previous)
+        Dictionary<HexCoord, HexCoord>? previous, IReadOnlyDictionary<HexCoord, HexTile>? tiles = null)
     {
-        if (from == to) return map.Tiles.FirstOrDefault(tile => tile.Coord == to) is { } start && Passable(start) ? 0 : long.MaxValue;
-        var tiles = map.Tiles.ToDictionary(t => t.Coord);
+        if (from == to)
+        {
+            var start = tiles is null ? map.Tiles.FirstOrDefault(tile => tile.Coord == to) : tiles.GetValueOrDefault(to);
+            return start is not null && Passable(start) ? 0 : long.MaxValue;
+        }
+        tiles ??= map.Tiles.ToDictionary(t => t.Coord);
         if (!tiles.ContainsKey(from) || !tiles.TryGetValue(to, out var goal) || !Passable(goal)) return long.MaxValue;
         var frontier = new PriorityQueue<HexCoord, (long Estimate, int Q, int R)>();
         var costs = new Dictionary<HexCoord, long> { [from] = 0 };
@@ -185,6 +189,20 @@ public static class HexNavigation
     }
     public static long Duration(HexMapState map, HexCoord from, HexCoord to, IReadOnlySet<HexCoord>? avoid = null) =>
         Search(map, from, to, avoid, null);
+
+    // Keep the estimator local to a batch that does not edit or publish map tiles.
+    public sealed class DurationEstimator(HexMapState map)
+    {
+        private readonly Dictionary<HexCoord, HexTile> tiles = map.Tiles.ToDictionary(tile => tile.Coord);
+
+        public long Estimate(HexCoord from, HexCoord to, IReadOnlySet<HexCoord>? avoid = null) =>
+            Search(map, from, to, avoid, null, tiles);
+
+        public long Estimate(CharacterState actor, string target) =>
+            RegionGeometry.Resolve(map, actor, target) is { } to
+                ? Estimate(Position(map, actor), to)
+                : long.MaxValue;
+    }
 
     public static long Duration(WorldState world, CharacterState actor, string target)
     {

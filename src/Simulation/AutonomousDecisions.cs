@@ -32,6 +32,7 @@ internal static class AutonomousDecisions
             (o.Status == SocialOfferStatus.Pending || o.ExpiresTick > w.Clock.Tick)).ToLookup(o => o.FromId, StringComparer.Ordinal);
         // Planning only queues intents. Map edits and movement occur after this batch.
         Dictionary<(string Region, string Place, HexCoord? Cell, string Destination),long>? travelTimes = null;
+        HexNavigation.DurationEstimator? travelEstimator = null;
         foreach (var actor in ordered)
         {
             if (evaluated >= w.Rules.DecisionBudget) break;
@@ -206,7 +207,12 @@ internal static class AutonomousDecisions
                     travelTimes ??= new();
                     var trip = (actor.RegionId, actor.DemoLocationId, actor.HexPosition, destination);
                     if (!travelTimes.TryGetValue(trip, out long ticks))
-                        travelTimes.Add(trip, ticks = HexNavigation.Duration(w, actor, destination));
+                    {
+                        ticks = w.HexMap is { } map
+                            ? (travelEstimator ??= new(map)).Estimate(actor, destination)
+                            : HexNavigation.Duration(w, actor, destination);
+                        travelTimes.Add(trip, ticks);
+                    }
                     if (ticks == long.MaxValue) return c;
                     if (c.Intent.MissionId is { } missionId)
                     {

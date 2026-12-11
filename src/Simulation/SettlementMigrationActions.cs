@@ -23,6 +23,7 @@ internal static class SettlementMigrationActions
         var occupied = map.Ecology?.Populations.Where(p=>p.Count>0).Select(p=>p.Cell)
             .Concat(map.Ecology.Individuals.Where(m=>m.Health>0).Select(m=>m.Cell)).ToHashSet();
         var anchors=map.Sites.ToDictionary(s=>s.Id,s=>s.Anchor);
+        HexNavigation.DurationEstimator? travelEstimator = null;
         // Local residents take funded vacancies before other settlements recruit.
         foreach (var town in w.Settlements.OrderBy(s=>s.Id,StringComparer.Ordinal))
         {
@@ -40,7 +41,8 @@ internal static class SettlementMigrationActions
             var destinations=w.Settlements.Where(s=>s!=origin && s.Population<s.PopulationCapacity &&
                 s.WorkingPopulation==s.Buildings.Sum(b=>b.EmployeeCount)).Select(s=>(Town:s,Job:Vacancy(w,s)))
                 .Where(p=>p.Job is not null)
-                .Select(p=>(p.Town,p.Job,Distance:HexNavigation.Duration(map,anchors[origin.SiteId],anchors[p.Town.SiteId],occupied)))
+                .Select(p=>(p.Town,p.Job,Distance:(travelEstimator ??= new(map))
+                    .Estimate(anchors[origin.SiteId],anchors[p.Town.SiteId],occupied)))
                 .Where(p=>p.Distance<long.MaxValue).OrderBy(p=>p.Distance).ThenBy(p=>p.Town.Id,StringComparer.Ordinal);
             var choice=destinations.FirstOrDefault();
             if (choice.Town is not { } target || choice.Job is not { } job) continue;
