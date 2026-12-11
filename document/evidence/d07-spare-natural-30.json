@@ -1,0 +1,52 @@
+﻿[
+    {
+        "Run":  "prior",
+        "Seed":  73419,
+        "Days":  30,
+        "ObservedDailyLastOintmentFills":  [
+                                               {
+                                                   "VenueId":  "region:greenland:market",
+                                                   "BuyOrderId":  "material-order:demo-resident:13:561",
+                                                   "SellOrderId":  "material-order:demo-resident:1:7306",
+                                                   "Quantity":  1
+                                               },
+                                               {
+                                                   "VenueId":  "region:sunset:market",
+                                                   "BuyOrderId":  "material-order:demo-resident:14:562",
+                                                   "SellOrderId":  "material-order:demo-resident:2:7338",
+                                                   "Quantity":  1
+                                               },
+                                               {
+                                                   "VenueId":  "region:river:market",
+                                                   "BuyOrderId":  "material-order:demo-resident:15:563",
+                                                   "SellOrderId":  "material-order:demo-resident:3:7357",
+                                                   "Quantity":  1
+                                               }
+                                           ]
+    },
+    {
+        "Run":  "resident-medicine",
+        "Seed":  73419,
+        "Days":  30,
+        "ObservedDailyLastOintmentFills":  [
+                                               {
+                                                   "VenueId":  "region:greenland:market",
+                                                   "BuyOrderId":  "material-order:demo-resident:13:561",
+                                                   "SellOrderId":  "material-order:demo-resident:1:7306",
+                                                   "Quantity":  1
+                                               },
+                                               {
+                                                   "VenueId":  "region:sunset:market",
+                                                   "BuyOrderId":  "material-order:demo-resident:14:562",
+                                                   "SellOrderId":  "material-order:demo-resident:2:7338",
+                                                   "Quantity":  1
+                                               },
+                                               {
+                                                   "VenueId":  "region:river:market",
+                                                   "BuyOrderId":  "material-order:demo-resident:15:563",
+                                                   "SellOrderId":  "material-order:demo-resident:3:7357",
+                                                   "Quantity":  1
+                                               }
+                                           ]
+    }
+]

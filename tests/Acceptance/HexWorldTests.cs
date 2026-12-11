@@ -24,6 +24,39 @@ internal static class HexWorldTests
             ActionKind.ConstructBuilding, MissionId: w.HexMap.BuildingDefinitions[0].Id, OrganizationId: "sect");
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("D07 a resident can fill a local medicine bid while keeping one dose for self-care", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();
+            var world = PlayableDemoScenario.Create("居民市集供藥", 73420, role);
+            var region = world.HexMap!.Regional!.Regions[1];
+            var physician = world.Characters.Single(actor => actor.RegionId == region.Id && actor.TestProfession == TestProfession.Physician);
+            var seller = world.Characters.Single(actor => actor.RegionId == region.Id && actor.TestProfession == TestProfession.None &&
+                Inventory.Balance(world, actor.Id, "herb") == 6);
+            long cash = Inventory.Balance(world, seller.Id, "spirit-stone");
+            if (cash > 0)
+                world.Ledger.Add(new(world.NextSequence++, 0, "fixture:cash", seller.Id, region.MarketOwner, "spirit-stone", cash, "FixtureTransfer"));
+            world.Ledger.Add(new(world.NextSequence++, 0, "fixture:medicine", "$genesis", seller.Id, "ointment", 1, "Genesis"));
+            var purchase = MarketOrderDecisions.LocalMaterialOrder(world, physician, DecisionSource.Npc);
+            Check(purchase is { Kind: ActionKind.PlaceMarketBuy, ResourceId: "ointment" }, "Physician did not request local medicine");
+            var engine = new SimulationEngine(world);
+            engine.Submit(purchase!);
+            engine.AdvanceTo(600);
+            var opened = engine.Snapshot();
+            Check(opened.Time!.MarketOrders!.Orders[purchase!.Id].Phase == MarketOrderPhase.Open, "Medicine bid did not open");
+            Check(MarketOrderDecisions.LocalMaterialOrder(opened, seller, DecisionSource.Npc) is null, "Resident sold the last self-care dose");
+            var donor = opened.Characters.First(actor => actor.Id != seller.Id && Inventory.Balance(opened, actor.Id, "ointment") > 0);
+            opened.Ledger.Add(new(opened.NextSequence++, opened.Clock.Tick, "fixture:surplus", donor.Id, seller.Id, "ointment", 1, "FixtureTransfer"));
+            var offer = MarketOrderDecisions.LocalMaterialOrder(opened, seller, DecisionSource.Npc);
+            Check(offer is { Kind: ActionKind.PlaceMarketSell, ResourceId: "ointment", Quantity: 1 }, "Resident did not offer the spare dose");
+            engine = new SimulationEngine(opened);
+            engine.Submit(offer!);
+            engine.AdvanceTo(1200);
+            var settled = engine.Snapshot();
+            Check(settled.Time!.MarketOrders!.Fills.Any(fill => fill.BuyOrderId == purchase.Id && fill.SellOrderId == offer!.Id &&
+                fill.VenueId == region.MarketOwner && fill.Quantity == 1) && Inventory.Balance(settled, seller.Id, "ointment") == 1 &&
+                Inventory.Balance(settled, seller.Id, "spirit-stone") == purchase.LimitPrice,
+                "Local medicine trade did not settle with the reserved dose and payment intact");
+        }),
         ("D07 a local pharmacist can afford an open ask below the reference price", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();

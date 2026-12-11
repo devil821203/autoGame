@@ -86,9 +86,11 @@ internal static class MarketOrderDecisions
                      o.Phase==MarketOrderPhase.Open && o.ExpiresAt>MarketOrders.Now(w) && o.OwnerId!=actor.Id)
                      .OrderByDescending(o=>o.LimitPrice).ThenBy(o=>o.Sequence))
         {
-            if (!life.Recipes.Any(recipe=>recipe.Inputs.ContainsKey(bid.ResourceId) ||
+            bool residentMedicine = actor.TestProfession == TestProfession.None && bid.ResourceId == "ointment";
+            if (!residentMedicine && !life.Recipes.Any(recipe=>recipe.Inputs.ContainsKey(bid.ResourceId) ||
                 recipe.Skill==skill && recipe.Output==bid.ResourceId)) continue;
-            long surplus=Inventory.Balance(w,actor.Id,bid.ResourceId)-materials.GetValueOrDefault(bid.ResourceId);
+            long reserve = residentMedicine ? 1 : materials.GetValueOrDefault(bid.ResourceId);
+            long surplus = Inventory.Balance(w, actor.Id, bid.ResourceId) - reserve;
             if (surplus<=0) continue;
             var order=Offer(ActionKind.PlaceMarketSell,bid.ResourceId,Math.Min(surplus,bid.Remaining),bid.LimitPrice,"出售自用以外材料以滿足當地買單");
             if (order is not null) return order;
