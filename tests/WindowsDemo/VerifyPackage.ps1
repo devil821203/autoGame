@@ -41,7 +41,9 @@ $cases = [ordered]@{
     'mission-visibility-smoke' = 'MISSION_VISIBILITY_PASS'
     'regional-world-smoke' = 'REGIONAL_WORLD_UI_SMOKE_PASS'
     'method-smoke' = 'METHOD_SELECTION_PASS retained=true removed_requires_selection=true'
-    'board-battle-smoke' = 'BOARD_BATTLE_UI_SMOKE_PASS'
+    'board-battle-smoke' = @('BOARD_BATTLE_UI_SMOKE_PASS', 'BOARD_CAMERA_PASS')
+    'sect-scene-smoke' = @('SECT_SCENE_UI_SMOKE_PASS', 'SECT_CAMERA_PASS')
+    'hex-world-smoke' = @('HEX_WORLD_UI_SMOKE_PASS', 'SITE_CAMERA_PASS')
     'phase2-smoke' = 'PHASE2_UI_SMOKE_PASS'
     'settlement-management-smoke' = 'SETTLEMENT_HISTORY_ORDER_PASS'
     'organization-labor-smoke' = 'ORGANIZATION_LABOR_UI_SMOKE_PASS'
@@ -51,7 +53,7 @@ function Invoke-WindowCase {
     param(
         [string]$Name,
         [string]$Resolution,
-        [string]$Marker,
+        [string[]]$Marker,
         [string[]]$Options
     )
     $log = Join-Path $logs ($Name + '.log')
@@ -62,8 +64,13 @@ function Invoke-WindowCase {
         $process.Kill()
         throw "獨立版測試超過五分鐘：$Name"
     }
-    if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch $Marker)) {
+    if ($process.ExitCode -ne 0) {
         throw "獨立版測試失敗：$Name，結束碼 $($process.ExitCode)，請查看 $log"
+    }
+    foreach ($required in $Marker) {
+        if (!(Select-String -LiteralPath $log -SimpleMatch $required -Quiet)) {
+            throw "獨立版測試缺少 $required，請查看 $log"
+        }
     }
     Write-Output "PASS $Name"
 }
@@ -74,7 +81,7 @@ try {
         $developerCase = $name -in @('market-orders-smoke', 'settlement-smoke', 'regional-world-smoke', 'method-smoke', 'board-battle-smoke', 'phase2-smoke', 'settlement-management-smoke', 'organization-labor-smoke', 'w8-construction-smoke')
         $resolution = if ($developerCase) { '1920x1080' } else { '1280x720' }
         $options = @()
-        if ($developerCase) { $options += '--developer-mode' }
+        if ($developerCase -or $name -in @('sect-scene-smoke', 'hex-world-smoke')) { $options += '--developer-mode' }
         $options += '--' + $name
         Invoke-WindowCase -Name $name -Resolution $resolution -Marker $cases[$name] -Options $options
     }
