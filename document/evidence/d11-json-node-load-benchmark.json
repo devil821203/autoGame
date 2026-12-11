@@ -1,0 +1,47 @@
+﻿{
+    "Command":  "dotnet \u003cProbe.dll\u003e \u003cInput\u003e",
+    "Input":  ".tools/d11-regional-genesis-probe/year-1.sqlite",
+    "SHA256":  "51197109FB85C4A3B454D38434A3FB24CFA2B8425B9B61325817E6942953EC0E",
+    "Runs":  [
+                 {
+                     "Version":  "baseline",
+                     "Result":  {
+                                    "WorldSeconds":  10368000,
+                                    "Digest":  "77A85079B42767C7DD96419689EBCDD27E09D87216A610C0A31CFBF3A0B36EDB",
+                                    "LoadMilliseconds":  8886.355,
+                                    "AllocatedBytes":  4127731816,
+                                    "WorkingBytes":  3236806656
+                                }
+                 },
+                 {
+                     "Version":  "candidate",
+                     "Result":  {
+                                    "WorldSeconds":  10368000,
+                                    "Digest":  "77A85079B42767C7DD96419689EBCDD27E09D87216A610C0A31CFBF3A0B36EDB",
+                                    "LoadMilliseconds":  9883.2218,
+                                    "AllocatedBytes":  3109882960,
+                                    "WorkingBytes":  2760818688
+                                }
+                 },
+                 {
+                     "Version":  "candidate",
+                     "Result":  {
+                                    "WorldSeconds":  10368000,
+                                    "Digest":  "77A85079B42767C7DD96419689EBCDD27E09D87216A610C0A31CFBF3A0B36EDB",
+                                    "LoadMilliseconds":  9112.7365,
+                                    "AllocatedBytes":  3109972456,
+                                    "WorkingBytes":  2519289856
+                                }
+                 },
+                 {
+                     "Version":  "baseline",
+                     "Result":  {
+                                    "WorldSeconds":  10368000,
+                                    "Digest":  "77A85079B42767C7DD96419689EBCDD27E09D87216A610C0A31CFBF3A0B36EDB",
+                                    "LoadMilliseconds":  12784.9106,
+                                    "AllocatedBytes":  4127738080,
+                                    "WorkingBytes":  3255709696
+                                }
+                 }
+             ]
+}

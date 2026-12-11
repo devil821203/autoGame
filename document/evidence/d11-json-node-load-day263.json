@@ -1,0 +1,27 @@
+﻿{
+    "Command":  "dotnet \u003cProbe.dll\u003e \u003cInput\u003e",
+    "Input":  ".tools/d11-regional-cell-checkpoint/day263-73419.sqlite",
+    "SHA256":  "847EA8B1C6A5DB2B4DD46FC93166EA42146C1C223B8EFF55DF55CEE05ECD41DA",
+    "Runs":  [
+                 {
+                     "Version":  "baseline",
+                     "Result":  {
+                                    "WorldSeconds":  22723200,
+                                    "Digest":  "A748551367BA5E97D67369DBBD7C7C3524FCC1FC1C249F4644273811830E9021",
+                                    "LoadMilliseconds":  39408.5977,
+                                    "AllocatedBytes":  10669723984,
+                                    "WorkingBytes":  8641273856
+                                }
+                 },
+                 {
+                     "Version":  "candidate",
+                     "Result":  {
+                                    "WorldSeconds":  22723200,
+                                    "Digest":  "A748551367BA5E97D67369DBBD7C7C3524FCC1FC1C249F4644273811830E9021",
+                                    "LoadMilliseconds":  30953.1886,
+                                    "AllocatedBytes":  8751940896,
+                                    "WorkingBytes":  7063302144
+                                }
+                 }
+             ]
+}

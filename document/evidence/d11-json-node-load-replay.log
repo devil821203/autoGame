@@ -1,0 +1,10 @@
+﻿seed=73419 sha256=847EA8B1C6A5DB2B4DD46FC93166EA42146C1C223B8EFF55DF55CEE05ECD41DA
+dotnet .tools/d11-load-json-node/replay-baseline/Probe.dll .tools/d11-regional-cell-checkpoint/day263-73419.sqlite
+dotnet .tools/d11-load-json-node/replay-candidate/Probe.dll .tools/d11-regional-cell-checkpoint/day263-73419.sqlite
+{"seed":73419,"initial":22723200,"target":22724400,"Processed":28,"Discarded":0,"ledger":20073,"digest":"9672688CEF6FB9ECF8D0E6AD16125A77230FA4B76BFD67CE73C2D972C95F8C3E"}
+replay_match=PASS
+seed=73420 sha256=C3B1E751C3F1065DC3594864A169D88BB8C6778455785213C87D8DB5643BC0E2
+dotnet .tools/d11-load-json-node/replay-baseline/Probe.dll .tools/d11-regional-cell-checkpoint/day263-73420.sqlite
+dotnet .tools/d11-load-json-node/replay-candidate/Probe.dll .tools/d11-regional-cell-checkpoint/day263-73420.sqlite
+{"seed":73420,"initial":22723200,"target":22724400,"Processed":23,"Discarded":0,"ledger":20064,"digest":"08C4F4D1BB69118DF55F38284ECEF89280B34ADB7CF13334F86A7F0F62F0C9BA"}
+replay_match=PASS

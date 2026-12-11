@@ -1,0 +1,47 @@
+﻿Archive document/evidence/CultivationDemo-JsonLoad-Verified-Windows-x64.zip
+SHA256 BC9930C498AB5CD8586392D97B964286666BF060A60F49328010363AFBC2AE51
+Baseline dev 099102d. Previous verified isolated overlay with SaveMigration.cs updated.
+Godot 4.7.2 Mono, offline NuGetAudit=false. Windows root certificate warning retained in .tools/d11-load-json-node/export.
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/VerifyPackage.ps1 -Archive .tools/d11-load-json-node/CultivationDemo-JsonLoad-Candidate-Windows-x64.zip -EvidenceDirectory .tools/d11-load-json-node/verified -VerifyDisplayPreferences
+37/37 rendered checks and clean temporary extraction. Raw window logs: .tools/d11-load-json-node/verified
+PASS journal-visibility-smoke
+PASS journey-journal-smoke
+PASS settlement-visibility-smoke
+PASS equipment-repair-smoke
+PASS specialists-smoke
+PASS display-settings-smoke
+PASS patrol-crowd-smoke
+PASS playable-demo-smoke
+PASS demo-den-smoke
+PASS demo-sound-smoke
+PASS player-panels-smoke
+PASS save-preview-smoke
+PASS market-orders-smoke
+PASS external-market-smoke
+PASS social-smoke
+PASS governance-smoke
+PASS sect-facility-smoke
+PASS combat-smoke
+PASS character-follow-smoke
+PASS character-attributes-smoke
+PASS life-skills-smoke
+PASS settlement-smoke
+PASS expedition-smoke
+PASS map-daylight-smoke
+PASS mission-visibility-smoke
+PASS regional-world-smoke
+PASS method-smoke
+PASS board-battle-smoke
+PASS sect-scene-smoke
+PASS hex-world-smoke
+PASS phase2-smoke
+PASS settlement-management-smoke
+PASS organization-labor-smoke
+PASS w8-construction-smoke
+PASS display-preferences-write
+PASS display-preferences-read
+PASS display-preferences-invalid
+CultivationDemo.exe --resolution 1920x1080 -- --playable-demo --demo-performance
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=56.87 p99_frame_ms=35.97 max_frame_ms=147.30 simulation_mean_ms=38.87 simulation_max_ms=143.77 world_seconds=4800 peak_working_bytes=498552832
+CultivationDemo.exe --resolution 1920x1080 -- --playable-demo --demo-performance --stress-1000 --demo-performance-4x
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=51.39 p99_frame_ms=66.12 max_frame_ms=298.22 simulation_mean_ms=91.53 simulation_max_ms=294.73 world_seconds=19200 peak_working_bytes=510267392

@@ -2,7 +2,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using Cultivation.Domain;
-using Cultivation.Simulation;
 
 namespace Cultivation.Persistence;
 
@@ -145,7 +144,7 @@ internal static class SaveMigration
                     if (item["Id"]?.GetValue<string>() == "beast-hide" && item["Name"]?.GetValue<string>() == "狼皮")
                         item["Name"] = "獸皮";
                 }
-            return WorldCodec.Deserialize(root.ToJsonString());
+            return root.Deserialize<WorldState>() ?? throw new InvalidDataException("Empty world.");
         }
         catch (JsonException error) { throw new InvalidDataException("存檔JSON損壞或欄位格式不符。", error); }
     }
