@@ -22,6 +22,30 @@ public partial class Main
         }
         catch (Exception error) { notice.Text = "建立凡人修為情境失敗：" + error.Message; }
     }
+    private void VerifyCultivationSkillSelection(WorldState snapshot)
+    {
+        // Rebuild the live list as if another skill became available while the panel was open.
+        var sample = WorldCodec.Clone(snapshot);
+        var known = sample.Methods!.Learners[sample.ControlledCharacterId];
+        var allSkills = sample.Methods.Catalog.Methods.SelectMany(method => method.Skills).ToArray();
+        var options = mortalCultivation.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>()
+            .Single(box => Enumerable.Range(0, box.ItemCount).Any(index => box.GetItemText(index) == "青雲拳法"));
+        int selected = options.ItemCount - 1;
+        string label = options.GetItemText(selected);
+        string selectedSkill = allSkills.Single(skill => skill.Name == label).Id;
+        options.Select(selected);
+        var added = allSkills.First(skill => !known.ContainsKey(skill.Id));
+        known.Add(added.Id, 0);
+        mortalCultivation.Refresh(sample);
+        if (options.GetItemText(options.Selected) != label) throw new InvalidOperationException("Added skill displaced an existing selection");
+        known.Remove(selectedSkill);
+        mortalCultivation.Refresh(sample);
+        var button = mortalCultivation.FindChildren("*", "Button", true, false).OfType<Button>().Single(node => node.Text.StartsWith("修練選定功法"));
+        if (options.Selected != -1 || !button.Disabled) throw new InvalidOperationException("Removed skill caused an implicit selection");
+        mortalCultivation.Refresh(snapshot);
+        GD.Print("METHOD_SELECTION_PASS retained=true removed_requires_selection=true");
+    }
+
     private async void MortalCultivationSmokeTest()
     {
         try
@@ -37,6 +61,7 @@ public partial class Main
                 engine.Step(); Render(); w = engine.Snapshot();
                 if (w.Methods!.Learners[w.ControlledCharacterId]["QingyunFist"] != 1 || !mortalCultivation.DetailsText.Contains("青雲拳法：熟練1"))
                     throw new Exception("Method panel training/proficiency missing");
+                VerifyCultivationSkillSelection(w);
             }
             else if (OS.GetCmdlineUserArgs().Contains("--mortal-long-smoke"))
             {

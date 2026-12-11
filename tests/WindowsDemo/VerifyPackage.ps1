@@ -27,6 +27,7 @@ $cases = [ordered]@{
     'map-daylight-smoke' = 'MAP_DAYLIGHT_PASS'
     'mission-visibility-smoke' = 'MISSION_VISIBILITY_PASS'
     'regional-world-smoke' = 'REGIONAL_WORLD_UI_SMOKE_PASS'
+    'method-smoke' = 'METHOD_SELECTION_PASS retained=true removed_requires_selection=true'
     'board-battle-smoke' = 'BOARD_BATTLE_UI_SMOKE_PASS'
     'phase2-smoke' = 'PHASE2_UI_SMOKE_PASS'
     'settlement-management-smoke' = 'SETTLEMENT_HISTORY_ORDER_PASS'
@@ -38,7 +39,7 @@ try {
         $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox ('profile-' + $name))).FullName
         $log = Join-Path $logs ($name + '.log')
         if (Test-Path -LiteralPath $log) { throw "測試證據已存在，請指定新的輸出目錄：$log" }
-        $developerCase = $name -in @('market-orders-smoke', 'settlement-smoke', 'regional-world-smoke', 'board-battle-smoke', 'phase2-smoke', 'settlement-management-smoke', 'organization-labor-smoke', 'w8-construction-smoke')
+        $developerCase = $name -in @('market-orders-smoke', 'settlement-smoke', 'regional-world-smoke', 'method-smoke', 'board-battle-smoke', 'phase2-smoke', 'settlement-management-smoke', 'organization-labor-smoke', 'w8-construction-smoke')
         $resolution = if ($developerCase) { '1920x1080' } else { '1280x720' }
         $arguments = @('--log-file', ('"' + $log + '"'), '--resolution', $resolution, '--quit-after', '1800', '--')
         if ($developerCase) { $arguments += '--developer-mode' }

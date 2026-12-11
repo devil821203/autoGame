@@ -34,9 +34,11 @@ public partial class MortalCultivationPanel : VBoxContainer
         foreach (var a in choices) targets.AddItem(AttributeName(a));
         row.AddChild(train); row.AddChild(meditate); AddChild(details);
         var methodRow = new HBoxContainer(); AddChild(methodRow); methodRow.AddChild(methodSkills); methodRow.AddChild(methodTrain);
+        methodSkills.ItemSelected += _ => UpdateMethodButton();
         methodTrain.Pressed += () => {
             if (ReadWorld?.Invoke() is not { } w || methodSkills.Selected < 0 || methodSkills.Selected >= skillIds.Length) return;
-            var skill = w.Methods!.Catalog.Methods.SelectMany(m => m.Skills).Single(s => s.Id == skillIds[methodSkills.Selected]);
+            var skill = w.Methods?.Catalog.Methods.SelectMany(m => m.Skills).SingleOrDefault(s => s.Id == skillIds[methodSkills.Selected]);
+            if (skill is null) return;
             Requested?.Invoke(new($"method-player:{w.NextSequence}", w.ControlledCharacterId, w.ControlledCharacterId, "method:" + skill.Id, (long)repetitions.Value, 0,
                 DecisionSource.Player, skill.CultivationTarget is null ? ActionKind.TrainMortalAttribute : ActionKind.MeditateQi));
         };
@@ -86,8 +88,13 @@ public partial class MortalCultivationPanel : VBoxContainer
             .Where(s=>known?.ContainsKey(s.Id)==true || MethodTraining.HasManual(w,w.ControlledCharacterId,s.Id))
             .Select(s=>s.Id).ToArray() ?? [];
         if (!next.SequenceEqual(skillIds)) {
-            skillIds = next; methodSkills.Clear();
+            bool wasEmpty = skillIds.Length == 0;
+            string? previous = methodSkills.Selected >= 0 && methodSkills.Selected < skillIds.Length
+                ? skillIds[methodSkills.Selected] : null;
+            skillIds = next;
+            methodSkills.Clear();
             foreach (string id in skillIds) methodSkills.AddItem(w.Methods!.Catalog.Methods.SelectMany(m => m.Skills).Single(s => s.Id == id).Name);
+            methodSkills.Select(previous is not null ? Array.IndexOf(skillIds, previous) : wasEmpty && skillIds.Length > 0 ? 0 : -1);
         }
         for(int n=0;n<skillIds.Length;n++)
         {
@@ -96,8 +103,10 @@ public partial class MortalCultivationPanel : VBoxContainer
             string label=known?.ContainsKey(id)==true ? skill.Name : skill.Name+"（研讀秘籍）";
             if(methodSkills.GetItemText(n)!=label) methodSkills.SetItemText(n,label);
         }
-        methodTrain.Disabled = skillIds.Length == 0;
+        UpdateMethodButton();
     }
+    private void UpdateMethodButton() => methodTrain.Disabled = methodSkills.Selected < 0 || methodSkills.Selected >= skillIds.Length;
+
     private void UpdateBatchInfo(WorldState w)
     {
         long count = (long)repetitions.Value;
