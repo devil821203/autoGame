@@ -1,0 +1,53 @@
+﻿{
+    "Command":  "dotnet .tools/d11-terminal-receipts/chunk-probe/ChunkProbe.dll \u003cInput\u003e \u003cChunk MiB\u003e",
+    "Runs":  [
+                 {
+                     "Input":  "G:\\git\\autoGame\\.tools\\d11-read-json-utf8\\day-boundary-data\\day264.json",
+                     "InputBytes":  1000879333,
+                     "OriginalSHA256":  "759C2A66748CAEA4EA9798A70EA3BF35AABC541C76CE2421681BE3E5051DB1FC",
+                     "RestoredSHA256":  "759C2A66748CAEA4EA9798A70EA3BF35AABC541C76CE2421681BE3E5051DB1FC",
+                     "ChunkBytes":  8388608,
+                     "Chunks":  120,
+                     "CompressedBytes":  62371036,
+                     "LargestCompressedChunk":  1551704,
+                     "Codec":  "GZip/Fastest",
+                     "RoundTripMilliseconds":  3479.2846
+                 },
+                 {
+                     "Input":  "G:\\git\\autoGame\\.tools\\d11-read-json-utf8\\day-boundary-data\\day264.json",
+                     "InputBytes":  1000879333,
+                     "OriginalSHA256":  "759C2A66748CAEA4EA9798A70EA3BF35AABC541C76CE2421681BE3E5051DB1FC",
+                     "RestoredSHA256":  "759C2A66748CAEA4EA9798A70EA3BF35AABC541C76CE2421681BE3E5051DB1FC",
+                     "ChunkBytes":  33554432,
+                     "Chunks":  30,
+                     "CompressedBytes":  62312610,
+                     "LargestCompressedChunk":  3140277,
+                     "Codec":  "GZip/Fastest",
+                     "RoundTripMilliseconds":  2953.2316
+                 },
+                 {
+                     "Input":  "G:\\git\\autoGame\\.tools\\d11-read-json-utf8\\day-boundary-data-73420\\day264.json",
+                     "InputBytes":  1000732680,
+                     "OriginalSHA256":  "894203478DA1A889CA4254DA7923FEA26D0FB6AD10834D8A88DB1BD79B8F9AFF",
+                     "RestoredSHA256":  "894203478DA1A889CA4254DA7923FEA26D0FB6AD10834D8A88DB1BD79B8F9AFF",
+                     "ChunkBytes":  8388608,
+                     "Chunks":  120,
+                     "CompressedBytes":  62449257,
+                     "LargestCompressedChunk":  1557787,
+                     "Codec":  "GZip/Fastest",
+                     "RoundTripMilliseconds":  2639.079
+                 },
+                 {
+                     "Input":  "G:\\git\\autoGame\\.tools\\d11-read-json-utf8\\day-boundary-data-73420\\day264.json",
+                     "InputBytes":  1000732680,
+                     "OriginalSHA256":  "894203478DA1A889CA4254DA7923FEA26D0FB6AD10834D8A88DB1BD79B8F9AFF",
+                     "RestoredSHA256":  "894203478DA1A889CA4254DA7923FEA26D0FB6AD10834D8A88DB1BD79B8F9AFF",
+                     "ChunkBytes":  33554432,
+                     "Chunks":  30,
+                     "CompressedBytes":  62382637,
+                     "LargestCompressedChunk":  3165005,
+                     "Codec":  "GZip/Fastest",
+                     "RoundTripMilliseconds":  2587.9438
+                 }
+             ]
+}

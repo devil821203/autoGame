@@ -17,7 +17,15 @@ internal static class ActionRuntimeIntegrity
                 throw new InvalidDataException("Invalid or duplicate R2 character ID");
         var owners=actors.Keys.Concat(w.Organizations.Select(o=>o.Id)).ToHashSet(StringComparer.Ordinal);
         var processed=w.ProcessedIntentIds.ToHashSet(StringComparer.Ordinal);
-        var actionEvents=w.Events.Where(e=>e.ActionId is not null && runtime.Actions.ContainsKey(e.ActionId)).ToLookup(e=>e.ActionId,StringComparer.Ordinal);
+        // Only terminal command receipts below need a lookup in the full event history.
+        var receiptActions = runtime.Actions
+            .Where(pair => (pair.Value.Phase is ActionPhase.Completed or ActionPhase.Failed) &&
+                ChecksEventReceipt(pair.Value.Kind))
+            .Select(pair => pair.Key)
+            .ToHashSet(StringComparer.Ordinal);
+        var receiptEvents = receiptActions.Count == 0 ? Enumerable.Empty<WorldEvent>() :
+            w.Events.Where(e => e.ActionId is not null && receiptActions.Contains(e.ActionId));
+        var actionEvents = receiptEvents.ToLookup(e => e.ActionId, StringComparer.Ordinal);
         bool Owner(string id)=>owners.Contains(id);
         foreach(var pair in runtime.Actions)
         {
@@ -269,4 +277,9 @@ internal static class ActionRuntimeIntegrity
                 pair.Value.Leases.Any(l=>l.Value<=0||!runtime.Actions.TryGetValue(l.Key,out var a)||ActionLifecycle.Terminal(a.Phase)))
                 throw new InvalidDataException("Invalid R2 capacity lease");
     }
+
+    private static bool ChecksEventReceipt(ActionKind kind) =>
+        kind is ActionKind.PublishMission or ActionKind.AcceptMission or ActionKind.CancelMission or ActionKind.Rest ||
+        ActionLifecycle.EquipmentChange(kind) || ActionLifecycle.AdditionalDeferred(kind) ||
+        ActionLifecycle.PartyHuntCommand(kind) || ActionLifecycle.SectCommand(kind);
 }

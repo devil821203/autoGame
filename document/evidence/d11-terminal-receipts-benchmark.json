@@ -1,0 +1,51 @@
+﻿{
+    "Command":  "dotnet \u003cHeadless.dll\u003e --demo-validation-benchmark \u003cInput\u003e",
+    "Input":  ".tools/d11-regional-genesis-probe/year-1.sqlite",
+    "SHA256":  "51197109FB85C4A3B454D38434A3FB24CFA2B8425B9B61325817E6942953EC0E",
+    "Runs":  [
+                 {
+                     "Headless":  ".tools/d11-checkpoint-reports/acceptance/Headless.dll",
+                     "Result":  {
+                                    "Operation":  "Validate",
+                                    "WorldSeconds":  10368000,
+                                    "Digest":  "77A85079B42767C7DD96419689EBCDD27E09D87216A610C0A31CFBF3A0B36EDB",
+                                    "Samples":  10,
+                                    "MedianMilliseconds":  1259.7031,
+                                    "MeanAllocatedBytes":  136761702
+                                }
+                 },
+                 {
+                     "Headless":  ".tools/d11-terminal-receipts/acceptance/Headless.dll",
+                     "Result":  {
+                                    "Operation":  "Validate",
+                                    "WorldSeconds":  10368000,
+                                    "Digest":  "77A85079B42767C7DD96419689EBCDD27E09D87216A610C0A31CFBF3A0B36EDB",
+                                    "Samples":  10,
+                                    "MedianMilliseconds":  885.7413,
+                                    "MeanAllocatedBytes":  101880162
+                                }
+                 },
+                 {
+                     "Headless":  ".tools/d11-terminal-receipts/acceptance/Headless.dll",
+                     "Result":  {
+                                    "Operation":  "Validate",
+                                    "WorldSeconds":  10368000,
+                                    "Digest":  "77A85079B42767C7DD96419689EBCDD27E09D87216A610C0A31CFBF3A0B36EDB",
+                                    "Samples":  10,
+                                    "MedianMilliseconds":  497.11424999999997,
+                                    "MeanAllocatedBytes":  101880032
+                                }
+                 },
+                 {
+                     "Headless":  ".tools/d11-checkpoint-reports/acceptance/Headless.dll",
+                     "Result":  {
+                                    "Operation":  "Validate",
+                                    "WorldSeconds":  10368000,
+                                    "Digest":  "77A85079B42767C7DD96419689EBCDD27E09D87216A610C0A31CFBF3A0B36EDB",
+                                    "Samples":  10,
+                                    "MedianMilliseconds":  1211.84845,
+                                    "MeanAllocatedBytes":  136761583
+                                }
+                 }
+             ]
+}

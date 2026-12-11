@@ -1,0 +1,59 @@
+﻿Archive document/evidence/CultivationDemo-TerminalReceipts-Verified-Windows-x64.zip
+SHA256 6F075BFAF63AE49F5584941D1E4BB1E4C500FC870403B4A87F39D56DF5616ECB
+Baseline dev ae18511. Verified previous isolated production source overlay with src/Simulation/ActionRuntimeIntegrity.cs updated.
+81230A778183E6695F7117CAA6CBBE5F97FD5A27752FE315120917547D25523C src/Simulation/ActionRuntimeIntegrity.cs
+Godot 4.7.2 Mono. Offline NuGetAudit=false. Windows root certificate warning retained in .tools/d11-terminal-receipts/export.
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/VerifyPackage.ps1 -Archive .tools/d11-terminal-receipts/CultivationDemo-TerminalReceipts-Candidate-Windows-x64.zip -EvidenceDirectory .tools/d11-terminal-receipts/verified -VerifyDisplayPreferences
+37/37 rendered checks. Temporary extraction cleaned. Raw window logs: .tools/d11-terminal-receipts/verified
+PASS journal-visibility-smoke
+PASS journey-journal-smoke
+PASS settlement-visibility-smoke
+PASS equipment-repair-smoke
+PASS specialists-smoke
+PASS display-settings-smoke
+PASS patrol-crowd-smoke
+PASS playable-demo-smoke
+PASS demo-den-smoke
+PASS demo-sound-smoke
+PASS player-panels-smoke
+PASS save-preview-smoke
+PASS market-orders-smoke
+PASS external-market-smoke
+PASS social-smoke
+PASS governance-smoke
+PASS sect-facility-smoke
+PASS combat-smoke
+PASS character-follow-smoke
+PASS character-attributes-smoke
+PASS life-skills-smoke
+PASS settlement-smoke
+PASS expedition-smoke
+PASS map-daylight-smoke
+PASS mission-visibility-smoke
+PASS regional-world-smoke
+PASS method-smoke
+PASS board-battle-smoke
+PASS sect-scene-smoke
+PASS hex-world-smoke
+PASS phase2-smoke
+PASS settlement-management-smoke
+PASS organization-labor-smoke
+PASS w8-construction-smoke
+PASS display-preferences-write
+PASS display-preferences-read
+PASS display-preferences-invalid
+Initial candidate executable benchmark
+CultivationDemo.exe --resolution 1920x1080 -- --playable-demo --demo-performance
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=55.86 p99_frame_ms=34.83 max_frame_ms=180.63 simulation_mean_ms=38.52 simulation_max_ms=176.63 world_seconds=4800 peak_working_bytes=551624704
+CultivationDemo.exe --resolution 1920x1080 -- --playable-demo --demo-performance --stress-1000 --demo-performance-4x
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=50.93 p99_frame_ms=120.44 max_frame_ms=301.62 simulation_mean_ms=102.78 simulation_max_ms=298.44 world_seconds=19200 peak_working_bytes=508977152
+baseline executable benchmark
+CultivationDemo.exe --resolution 1920x1080 -- --playable-demo --demo-performance
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=57.52 p99_frame_ms=31.47 max_frame_ms=150.19 simulation_mean_ms=38.71 simulation_max_ms=146.25 world_seconds=4800 peak_working_bytes=499044352
+CultivationDemo.exe --resolution 1920x1080 -- --playable-demo --demo-performance --stress-1000 --demo-performance-4x
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=51.61 p99_frame_ms=72.17 max_frame_ms=325.02 simulation_mean_ms=98.46 simulation_max_ms=321.87 world_seconds=19200 peak_working_bytes=497057792
+repeat executable benchmark
+CultivationDemo.exe --resolution 1920x1080 -- --playable-demo --demo-performance
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=57.43 p99_frame_ms=35.23 max_frame_ms=177.50 simulation_mean_ms=39.67 simulation_max_ms=173.67 world_seconds=4800 peak_working_bytes=498143232
+CultivationDemo.exe --resolution 1920x1080 -- --playable-demo --demo-performance --stress-1000 --demo-performance-4x
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=50.80 p99_frame_ms=117.35 max_frame_ms=312.99 simulation_mean_ms=102.81 simulation_max_ms=309.75 world_seconds=19200 peak_working_bytes=505913344

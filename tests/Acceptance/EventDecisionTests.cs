@@ -90,6 +90,25 @@ internal static class EventDecisionTests
         e.Step(false);
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("R2 terminal event lookup still rejects missing and duplicate mission receipts", () =>
+        {
+            var world = MissionAct(MissionWorld(false), ActionKind.PublishMission);
+            var action = world.Time!.ActionRuntime!.Actions.Values.Single(item => item.Kind == ActionKind.PublishMission);
+            var receipt = world.Events.Single(entry => entry.ActionId == action.Id && entry.Kind == "MissionPublished");
+            WorldIntegrity.Validate(world);
+            foreach (bool duplicate in new[] { false, true })
+            {
+                var altered = WorldCodec.Clone(world);
+                if (duplicate) altered.Events.Add(receipt with { Sequence = altered.NextSequence++ });
+                else Check(altered.Events.Remove(receipt), "Fixture receipt not found");
+                try { WorldIntegrity.Validate(altered); }
+                catch (InvalidDataException error) when (error.Message == "R2 mission command mismatch: " + action.Id)
+                {
+                    continue;
+                }
+                throw new Exception("Accepted a mission action with an invalid number of receipts");
+            }
+        }),
         ("R3 actual medicine pulse wakes only its healed owner at deadline and survives snapshot",()=>{
             var w=RiskMedicineWorld();var effect=w.LifeSystem!.Effects.Single(x=>x.ActorId=="npc:03");long due=effect.NextAtSeconds!.Value;
             int health=w.Characters.Single(a=>a.Id=="npc:03").Health;var e=new SimulationEngine(w);e.AdvanceTo(due-1);
