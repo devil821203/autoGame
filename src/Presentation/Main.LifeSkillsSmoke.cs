@@ -20,7 +20,9 @@ public partial class Main
             lifeSkills.Command(ActionKind.TreatSevereInjury);for(int n=0;n<5;n++)engine.Step();Render();
             if(engine.Snapshot().Characters.Single(c=>c.Id=="player") is not {Health:20,SeverelyInjured:false})throw new InvalidOperationException("Severe medical UI failed");
             string digest=WorldCodec.Digest(engine.Snapshot());Save();Load();Render();
+            characterAttributes.PopupCentered();
             if(WorldCodec.Digest(engine.Snapshot())!=digest||!characterAttributes.DisplayText.Contains("製藥：Lv.0｜熟練 10")||!characterJournal.DisplayText.Contains("開始觀察"))throw new InvalidOperationException("Life save or attributes failed");
+            characterAttributes.Hide();
             GD.Print("LIFE_SKILLS_UI_SMOKE_PASS: scenario, severe treatment, pharmacy, smithing, quality equipment, equip, attributes, journal, save/load");GetTree().Quit();
         }
         catch(Exception e){GD.PrintErr("LIFE_SKILLS_UI_SMOKE_FAIL: "+e);GetTree().Quit(1);}

@@ -82,12 +82,16 @@ public partial class Main : Control
             Callable.From(()=>sound.Verify(settingsButton)).CallDeferred();
         characterJournal = new CharacterJournalWindow { Visible = false, PlayerKnowledgeOnly = playerView }; AddChild(characterJournal);
         characterAttributes = new CharacterAttributesWindow { Visible = false, PlayerKnowledgeOnly = playerView }; AddChild(characterAttributes);
+        characterAttributes.VisibilityChanged += () =>
+        {
+            if (characterAttributes.Visible) characterAttributes.Refresh(engine.Snapshot(), engine);
+        };
         settlementWindow=new SettlementManagementWindow(){ReadWorld=()=>engine.Snapshot(),Visible=false};AddChild(settlementWindow);
         settlementWindow.Requested+=intent=>{SubmitTracked(intent);if (!engine.ActionDrivenTimeEnabled) notice.Text="聚落指令已排隊，推進Tick查看結果。";};
         settlementWindow.TickRequested+=()=>StepTicks(1);
         var buttons = new HBoxContainer();
         panel.AddChild(buttons);
-        AddButton(buttons, "角色完整屬性", () => { characterAttributes.Refresh(engine.Snapshot(), engine); characterAttributes.PopupCentered(); });
+        AddButton(buttons, "角色完整屬性", () => characterAttributes.PopupCentered());
         AddButton(buttons, "角色紀錄視窗", () => { ObserveCharacter(); characterJournal.PopupCentered(); });
         AddButton(buttons, "暫停／繼續", TogglePause);
         waitOneButton = AddButton(buttons, "等待／前進一步", () => StepTicks(1));
@@ -1406,13 +1410,15 @@ public partial class Main : Control
     private void ObserveCharacter(WorldState world)
     {
         characterJournal.Observe(world, engine);
-        characterAttributes.Refresh(world, engine);
+        if (characterAttributes.Visible) characterAttributes.Refresh(world, engine);
     }
     private DemoSoundscape? demoSound;
     private void SubmitTracked(ActionIntent intent)
     {
         demoSound?.Operate();
-        ObserveCharacter(); var world = engine.Snapshot(); characterJournal.Track(intent, world.ControlledCharacterId);
+        var world = engine.Snapshot();
+        ObserveCharacter(world);
+        characterJournal.Track(intent, world.ControlledCharacterId);
         if (world.Time?.ActionDriven is not null) {
             try { var result = engine.ExecutePlayerActivity(intent); paused = true; notice.Text = result.Accepted ? "指令已執行，請查看結果並下達下一個指令。" : result.Reason; ObserveCharacter(); }
             catch (Exception e) { paused = true; notice.Text = "活動未執行：" + e.Message; }

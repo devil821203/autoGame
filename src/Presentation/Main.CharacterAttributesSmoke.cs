@@ -33,11 +33,39 @@ public partial class Main
                 if(!characterAttributes.DisplayText.Contains(label))throw new InvalidOperationException("Missing life skill: "+label);
             CreatePlayerDemo();
             if(!characterAttributes.DisplayText.Contains("AP：此情境未啟用")||!characterAttributes.DisplayText.Contains("體力狀態：無／未啟用"))throw new InvalidOperationException("Legacy optional state displayed fake values");
-                        characterAttributes.Hide();
+            MeasureHiddenAttributeRefresh();
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             GD.Print("CHARACTER_ATTRIBUTES_UI_SMOKE_PASS: complete current fields, derived stats, live HP/AP, read-only NPC selector, hidden/reopen, save/load, legacy unset values"); GetTree().Quit();
         }
         catch(Exception error){GD.PrintErr("CHARACTER_ATTRIBUTES_UI_SMOKE_FAIL: "+error);GetTree().Quit(1);}
+    }
+
+    private void MeasureHiddenAttributeRefresh()
+    {
+        characterAttributes.Hide();
+        var history = engine.Snapshot();
+        string actorId = history.ControlledCharacterId;
+        int actor = history.Characters.FindIndex(person => person.Id == actorId);
+        history.Characters[actor] = history.Characters[actor] with { Name = "隱藏期間的探針" };
+        const int historyRows = 120000, refreshes = 24;
+        for (int index = 0; index < historyRows; index++)
+            history.Ledger.Add(new(history.NextSequence++, 0, "attribute-history-fixture", "$genesis", actorId, "herb", 1, "Genesis"));
+        string previous = characterAttributes.DisplayText;
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        for (int index = 0; index < refreshes; index++) ObserveCharacter(history);
+        stopwatch.Stop();
+        bool skipped = characterAttributes.DisplayText == previous;
+        GD.Print(FormattableString.Invariant($"HIDDEN_ATTRIBUTE_REFRESH rows={historyRows} refreshes={refreshes} skipped={skipped} ms={stopwatch.Elapsed.TotalMilliseconds:F2}"));
+        if (!skipped) throw new InvalidOperationException("The hidden window rebuilt its attributes");
+
+        var reopened = engine.Snapshot();
+        reopened.Characters[actor] = reopened.Characters[actor] with { Name = "重開時的最新角色" };
+        engine = new(reopened);
+        characterAttributes.PopupCentered();
+        if (characterAttributes.SelectedActorId != actorId || !characterAttributes.DisplayText.Contains("重開時的最新角色") ||
+            characterAttributes.DisplayText.Contains("隱藏期間的探針"))
+            throw new InvalidOperationException("Opening attributes displayed a stale world");
+        characterAttributes.Hide();
     }
 }
