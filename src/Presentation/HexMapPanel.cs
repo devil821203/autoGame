@@ -160,24 +160,29 @@ public partial class HexMapPanel : VBoxContainer
         return new("ui-hex:" + w.NextSequence, actor.Id, target, kind == ActionKind.Travel ? "travel" : "spirit-stone", quantity, 0,
             DecisionSource.Player, kind, MissionId: definition, OrganizationId: kind == ActionKind.Travel ? null : actor.OrganizationId);
     }
-    private string Target(WorldState w) => w.HexMap!.Regional is not null?Selection!.Value.ToString():w.HexMap.Tiles.Single(t => t.Coord == Selection).PlaceId ?? Selection!.Value.ToString();
+    private string Target(WorldState w) => Target(w, Selection!.Value);
+    private static string Target(WorldState w, HexCoord cell) => w.HexMap!.Regional is not null ? cell.ToString() : w.HexMap.Tiles.Single(t => t.Coord == cell).PlaceId ?? cell.ToString();
     private IReadOnlySet<HexCoord>? KnownCells(WorldState world) => ReadKnownCells?.Invoke(world) ??
         (knowledgeBox.ButtonPressed ? HexTravelKnowledge.Observe(world, world.ControlledCharacterId) : null);
     private bool IsKnown(WorldState world, HexCoord cell) => KnownCells(world)?.Contains(cell) ?? true;
-    private static bool IsKnownRoute(WorldState world, HexCoord destination, IReadOnlySet<HexCoord> known)
+    private string? KnownTravelTarget(WorldState world, HexCoord destination, IReadOnlySet<HexCoord>? known)
     {
-        var map = world.HexMap!;
-        var actor = world.Characters.Single(c => c.Id == world.ControlledCharacterId);
-        return known.Contains(destination) &&
-            HexNavigation.Path(map, HexNavigation.Position(map, actor), destination) is { } route &&
-            route.All(known.Contains);
+        if (known is not null)
+        {
+            var map = world.HexMap!;
+            var actor = world.Characters.Single(c => c.Id == world.ControlledCharacterId);
+            if (HexTravelKnowledge.Waypoint(map, HexNavigation.Position(map, actor), destination, known) is not { } waypoint)
+                return null;
+            destination = waypoint;
+        }
+        return Target(world, destination);
     }
+
     public void Travel()
     {
         var world = ReadWorld();
-        if (Selection is { } cell && world.HexMap is not null &&
-            (KnownCells(world) is not { } known || IsKnownRoute(world, cell, known)))
-            Requested?.Invoke(Intent(world, ActionKind.Travel, Target(world)));
+        if (Selection is { } cell && world.HexMap is not null && KnownTravelTarget(world, cell, KnownCells(world)) is { } target)
+            Requested?.Invoke(Intent(world, ActionKind.Travel, target));
     }
     public void Build()
     {
@@ -268,9 +273,10 @@ public partial class HexMapPanel : VBoxContainer
             string seed = canvas.KnownCells is null ? $"｜Seed {topology.Seed}" : "";
             details.Text = $"地區 {RegionGeometry.At(map, tile.Coord)?.Name}｜玩家 {actor.RegionId}{seed}｜連線 {routes}\n" + details.Text;
         }
-        string? travelError = canvas.KnownCells is { } travelKnowledge && !IsKnownRoute(w, tile.Coord, travelKnowledge)
+        string? travelTarget = KnownTravelTarget(w, tile.Coord, canvas.KnownCells);
+        string? travelError = travelTarget is null
             ? "尚無已知路線"
-            : ActionValidator.Validate(w, Intent(w, ActionKind.Travel, Target(w)));
+            : ActionValidator.Validate(w, Intent(w, ActionKind.Travel, travelTarget));
         travel.Disabled = travelError is not null;
         enter.Disabled = actor.DemoLocationId != "sect" || trip is not null || tile.PlaceId != "sect";
         string? buildError = "無建築設定";

@@ -20,10 +20,58 @@ public partial class Main
         }
         catch(Exception error){notice.Text="R6a建立失敗，保留目前世界："+error.Message;}
     }
+    private void VerifyKnownTravelDetour()
+    {
+        var state = HexWorldScenario.Create();
+        var simulator = new SimulationEngine(state);
+        var destination = new HexCoord(4, 3);
+        HashSet<HexCoord> known = [new(2, 3), new(2, 4), new(3, 4), destination];
+        var panel = new HexMapPanel { ReadWorld = simulator.Snapshot, ReadKnownCells = _ => known };
+        AddChild(panel);
+        try
+        {
+            ActionIntent? request = null;
+            panel.Requested += intent => request = intent;
+            panel.Select(new(3, 3));
+            panel.Travel();
+            if (request is not null) throw new InvalidOperationException("Unobserved shortcut was dispatched");
+            for (int leg = 0; leg < known.Count; leg++)
+            {
+                var snapshot = simulator.Snapshot();
+                var actor = snapshot.Characters.Single(c => c.Id == snapshot.ControlledCharacterId);
+                if (actor.HexPosition == destination)
+                {
+                    if (leg < 2) throw new InvalidOperationException("Detour skipped its waypoint");
+                    GD.Print($"KNOWN_DETOUR_PASS legs={leg} destination={destination}");
+                    return;
+                }
+                request = null;
+                panel.Select(destination);
+                panel.Travel();
+                if (request is null) throw new InvalidOperationException("Reachable known destination was refused");
+                simulator.Submit(request);
+                if (!simulator.Step().Any(result => result.Accepted && result.IntentId == request.Id))
+                    throw new InvalidOperationException("Known waypoint command was rejected");
+                while (true)
+                {
+                    var step = simulator.Snapshot();
+                    var traveler = step.Characters.Single(c => c.Id == actor.Id);
+                    if (traveler.HexPosition is not { } cell || !known.Contains(cell))
+                        throw new InvalidOperationException("Detour entered an unknown cell");
+                    if (!step.HexMap!.Journeys.Any(trip => trip.ActorId == actor.Id)) break;
+                    simulator.Step();
+                }
+            }
+            throw new InvalidOperationException("Known route failed to reach its destination");
+        }
+        finally { panel.QueueFree(); }
+    }
+
     private void RegionalWorldSmokeTest()
     {
         try
         {
+            VerifyKnownTravelDetour();
             CreateRegionalWorld();var initial=engine.Snapshot();var topology=initial.HexMap?.Regional??throw new Exception("R6a world not created");
             var destination=topology.Regions[1];
             var startingPlayer = initial.Characters.Single(a => a.Id == initial.ControlledCharacterId);
