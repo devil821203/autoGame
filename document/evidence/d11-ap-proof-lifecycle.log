@@ -1,0 +1,19 @@
+﻿PASS R2 indexed integrity rejects duplicate character IDs and notifications without their source
+PASS R2 independent scheduled gathering rejects missing or mismatched action
+PASS R2 method batch exposes shared phases checkpoint consumption and terminal version
+PASS R2 paid treatment routes fee and materials through existing ledger escrow once
+PASS R2 service invalidation refunds fee and supplied material while retaining paid AP
+PASS R2 capacity contention and resource reservations cannot overbook authoritative assets
+PASS R2 live action reservations and versions survive format five save continuation
+PASS R2 forged reservation totals and terminal work are rejected
+PASS R2 validates the provider's actual AP charge for a paid service
+PASS R2 exhaustion terminates a batch without refunding AP or retaining event versions
+PASS R2 actual attack interrupts paid work and refunds escrow exactly once
+PASS R2 demo and hex travel share lifecycle without changing routes or arrival
+PASS R2 cannot masquerade as R1 wire format when loading
+PASS R2 is opt in and new game preserves the explicit lifecycle mode
+PASS R2 pharmacy and smithing deliver real products with both material sources
+PASS R2 partial settlement releases only unused resources and rejects excess consumption
+PASS R2 external actions cannot reuse the provider AP charge namespace
+PASS R2 malformed transition snapshots fail with an explicit data error
+18/18 passed

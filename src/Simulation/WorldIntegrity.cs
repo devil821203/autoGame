@@ -8,7 +8,8 @@ public static class WorldIntegrity
     {
         DiscreteTime.Validate(world);
         WorldPeriodEvents.Validate(world);
-        ActionRuntimeIntegrity.Validate(world);
+        if (world.Time is { } time)
+            ActionRuntimeIntegrity.Validate(world, TimeActions.IndexUniqueCharges(time.Charges));
         EventDecisionIntegrity.Validate(world);
         ContentProfile.Validate(world);
         MarketOrderIntegrity.Validate(world);

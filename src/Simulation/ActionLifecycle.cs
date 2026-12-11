@@ -50,11 +50,12 @@ public static class ActionLifecycle
         Transition(w, action, ActionPhase.Reserved, "Existing ledger/AP reservation completed");
         Transition(w, action, ActionPhase.Running, "Resources reserved; existing resolver started");
     }
-    internal static int PaidActionPoints(WorldState w,ActionInstance action, ILookup<string,ActionPointCharge>? chargesByAction=null)
+    internal static int PaidActionPoints(WorldState w, ActionInstance action,
+        IReadOnlyDictionary<(string ActionId, string ActorId), int>? charges = null)
     {
-        int PaidBy(string id, string actorId) => chargesByAction is null
+        int PaidBy(string id, string actorId) => charges is null
             ? TimeActions.RecordedCost(w.Time!, id, actorId)
-            : chargesByAction[id].Where(c => c.ActorId == actorId).Sum(c => c.Cost);
+            : charges.GetValueOrDefault((id, actorId));
         int paid = PaidBy(action.Id, action.ActorId);
         if(action.Kind==ActionKind.RequestLifeService)
             paid = checked(paid + PaidBy("service-work:" + action.Id, action.WorkerId));

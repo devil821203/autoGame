@@ -120,6 +120,29 @@ internal static class ActionLifecycleTests
             w.Time.ActionRuntime.Actions["medical"]=action with {ActorId=action.WorkerId,ActionPointsPaid=w.Time.Charges.Where(c=>c.ActionId=="service-work:medical"&&c.ActorId==action.WorkerId).Sum(c=>c.Cost)};
             try{new SimulationEngine(w);throw new Exception("Forged service owner accepted");}catch(InvalidDataException){}
         }),
+        ("R2 validates the provider's actual AP charge for a paid service", () => {
+            var engine = new SimulationEngine(ServiceWorld());
+            var intent = Service(engine.Snapshot(), ServiceMaterialSource.Provider);
+            engine.Submit(intent);
+            engine.AdvanceTo(0);
+
+            var world = engine.Snapshot();
+            var time = world.Time!;
+            var action = time.ActionRuntime!.Actions[intent.Id];
+            int providerCharge = time.Charges.FindIndex(charge =>
+                charge.ActionId == "service-work:" + intent.Id && charge.ActorId == action.WorkerId);
+            Check(providerCharge >= 0, "Provider AP charge missing");
+            WorldIntegrity.Validate(world);
+            var recorded = time.Charges[providerCharge];
+            time.Charges[providerCharge] = recorded with { Cost = recorded.Cost + 1 };
+
+            try { WorldIntegrity.Validate(world); }
+            catch (InvalidDataException error) when (error.Message.StartsWith("Invalid R2 action state", StringComparison.Ordinal))
+            {
+                return;
+            }
+            throw new InvalidOperationException("Forged provider AP charge was accepted");
+        }),
         ("R2 exhaustion terminates a batch without refunding AP or retaining event versions",()=>{
             var w=World();w.Characters=w.Characters.Select(a=>a.Id=="player"?a with {Stamina=a.Stamina! with {Current=2}}:a).ToList();
             var e=new SimulationEngine(w);e.Submit(Train("exhaust",6));e.AdvanceTo(1200);w=e.Snapshot();

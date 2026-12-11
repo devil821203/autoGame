@@ -101,7 +101,18 @@ internal static class TimeActions
         if (time.ChargeIndex is { } index && index.Count == time.Charges.Count)
             return index;
 
-        return time.ChargeIndex = time.Charges.ToDictionary(charge => (charge.ActionId, charge.ActorId), charge => charge.Cost);
+        return time.ChargeIndex = IndexUniqueCharges(time.Charges);
+    }
+
+    internal static Dictionary<(string ActionId, string ActorId), int> IndexUniqueCharges(List<ActionPointCharge> charges)
+    {
+        var index = new Dictionary<(string ActionId, string ActorId), int>(charges.Count);
+        foreach (var charge in charges)
+        {
+            if (!index.TryAdd((charge.ActionId, charge.ActorId), charge.Cost))
+                throw new InvalidDataException("Invalid calendar or AP state");
+        }
+        return index;
     }
     internal static bool Scheduled(ActionIntent i) => i.DurationTicks > 0 || i.Kind is ActionKind.Travel or ActionKind.Gather or ActionKind.Brew
         or ActionKind.Cultivate or ActionKind.Heal or ActionKind.LearnMethod or ActionKind.Breakthrough or ActionKind.SectGather or ActionKind.SectBrew or ActionKind.ConstructBuilding;
@@ -131,10 +142,9 @@ internal static class TimeActions
             t.BattleTime.Select(b => b.BattleId).Distinct().Count() != t.BattleTime.Count || t.BattleTime.Any(b => b.RemainingTicks < 0 || b.RemainingTicks > r.BattleActionPoints))
             throw new InvalidDataException("Invalid calendar or AP state");
 
-        var chargeKeys = new HashSet<(string ActionId, string ActorId)>(t.Charges.Count);
         foreach (var charge in t.Charges)
         {
-            if (!chargeKeys.Add((charge.ActionId, charge.ActorId)) || !characterIds.Contains(charge.ActorId) ||
+            if (!characterIds.Contains(charge.ActorId) ||
                 charge.Tick < 0 || charge.Tick > w.Clock.Tick || charge.Day != charge.Tick / r.TicksPerDay ||
                 charge.Cost is < 1 or > 30)
                 throw new InvalidDataException("Invalid calendar or AP state");

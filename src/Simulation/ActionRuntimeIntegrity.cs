@@ -4,7 +4,7 @@ namespace Cultivation.Simulation;
 
 internal static class ActionRuntimeIntegrity
 {
-    internal static void Validate(WorldState w)
+    internal static void Validate(WorldState w, IReadOnlyDictionary<(string ActionId, string ActorId), int> charges)
     {
         if(w.Time?.ActionRuntime is not {} runtime)return;
         if(w.Time.DiscreteEvents is not {} events||runtime.FormatVersion!=1||runtime.Actions is null||runtime.Reservations is null||runtime.Capacities is null)
@@ -17,21 +17,20 @@ internal static class ActionRuntimeIntegrity
                 throw new InvalidDataException("Invalid or duplicate R2 character ID");
         var owners=actors.Keys.Concat(w.Organizations.Select(o=>o.Id)).ToHashSet(StringComparer.Ordinal);
         var processed=w.ProcessedIntentIds.ToHashSet(StringComparer.Ordinal);
-        var charges=w.Time.Charges.ToLookup(c=>c.ActionId,StringComparer.Ordinal);
         var actionEvents=w.Events.Where(e=>e.ActionId is not null && runtime.Actions.ContainsKey(e.ActionId)).ToLookup(e=>e.ActionId,StringComparer.Ordinal);
         bool Owner(string id)=>owners.Contains(id);
         foreach(var pair in runtime.Actions)
         {
             var a=pair.Value;
+            bool hasCharge = charges.TryGetValue((a.Id, a.ActorId), out int charged);
+            bool freeAction = a.Kind == ActionKind.Wait && w.Time.ActionDriven?.WaitActionPoints == 0 ||
+                a.Kind == ActionKind.Rest && w.Time.ActionDriven?.RestActionPointsPerStep is > 0;
             if(pair.Key!=a.Id||string.IsNullOrWhiteSpace(a.Id)||string.IsNullOrWhiteSpace(a.ResourceId)||!Owner(a.ActorId)||!actors.ContainsKey(a.WorkerId)||
                 !ActionLifecycle.Supports(a.Kind)||!processed.Contains(a.Id)||!Enum.IsDefined(a.Phase)||
                 a.Phase is ActionPhase.Proposed or ActionPhase.Validated or ActionPhase.Reserved||a.StartedAt<0||a.StartedAt>events.WorldTime||a.DueAt<a.StartedAt||
                 a.TotalSegments<=0||a.CompletedSegments<0||a.CompletedSegments>a.TotalSegments||a.StaminaConsumed<0||a.StaminaAtStart<0||
                 a.ApPolicy!=ConsumptionPolicy.PaidUpfrontNoRefund||a.StaminaPolicy!=(MortalTrainingActions.Handles(a.Kind)?ConsumptionPolicy.PerCompletedSegment:ConsumptionPolicy.PaidUpfrontNoRefund)||
-                !(a.Kind==ActionKind.Wait && w.Time.ActionDriven?.WaitActionPoints==0 &&
-                  !charges[a.Id].Any(c=>c.ActorId==a.ActorId) || a.Kind==ActionKind.Rest && w.Time.ActionDriven?.RestActionPointsPerStep is > 0 &&
-                  !charges[a.Id].Any(c=>c.ActorId==a.ActorId)) &&
-                  !charges[a.Id].Any(c=>c.ActorId==a.ActorId&&c.Cost>0)||
+                (hasCharge ? charged <= 0 : !freeAction) ||
                 a.ActionPointsPaid!=ActionLifecycle.PaidActionPoints(w,a,charges)||
                 !events.Versions.TryGetValue(a.Id,out long version)||version!=a.Version||a.Transitions is null||
                 a.Transitions.Any(t=>t is null)||a.Transitions.Count!=(ActionLifecycle.Terminal(a.Phase)?5:4)||
