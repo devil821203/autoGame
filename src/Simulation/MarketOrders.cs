@@ -118,7 +118,7 @@ public static class MarketOrders
     {
         long refund=order.EscrowRemaining;
         if(refund>0){Move(w,order.Id,Account(order.Id),order.OwnerId,order.Side==MarketOrderSide.Buy?"spirit-stone":order.ResourceId,refund,"OrderRemainderRefund");order.Refunded=checked(order.Refunded+refund);}
-        order.Phase=phase;new EventScheduler(w.Time!.DiscreteEvents!).Cancel(ExpiryKey(order.Id));
+        order.Phase=phase;EventScheduler.Cancel(w.Time!.DiscreteEvents!, ExpiryKey(order.Id));
         ActionExecutor.Emit(w,order.Id,"MarketOrderClosed",phase.ToString());EventDecisions.Request(w,order.ActorId,DecisionTrigger.StateChanged);
         Notify(w,w.Time.MarketOrders!.Settings.Rules.Venues.Single(v=>v.Id==order.VenueId));
     }

@@ -1,0 +1,189 @@
+DESKTOP 2560x1440 59 Hz
+PRODUCT candidate G:\git\autoGame\.tools\d11-event-cancellation\export\export-1649c05fb1984adcb6df1a7fe8004743\product\CultivationDemo.exe
+PRODUCT baseline G:\git\autoGame\.tools\d07-life-work-interruption\export\export-9f5fec10a17a4b598e84a2236d9bfcfd\product\CultivationDemo.exe
+WINDOW 500-1-baseline window=missing
+WINDOW 500-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+CASE 500-1-baseline CultivationDemo.exe --resolution 1920x1080 --log-file "G:\git\autoGame\.tools\d11-event-cancellation\windows-measure-500-1-baseline.log" -- --playable-demo --demo-performance
+D11_UPDATE frame=0 world_seconds=600 frame_ms=142.08 advance_ms=137.92 clone_ms=2.42 validation_ms=16.94 decision_event_ms=81.77 decisions=24 pending=7 allocated_bytes=13402000
+D11_UPDATE frame=30 world_seconds=1200 frame_ms=29.15 advance_ms=26.20 clone_ms=3.50 validation_ms=6.89 decision_event_ms=12.32 decisions=12 pending=8 allocated_bytes=6810128
+D11_UPDATE frame=60 world_seconds=1800 frame_ms=38.17 advance_ms=35.07 clone_ms=4.23 validation_ms=9.01 decision_event_ms=16.70 decisions=12 pending=12 allocated_bytes=6051280
+D11_UPDATE frame=90 world_seconds=2400 frame_ms=27.90 advance_ms=24.92 clone_ms=8.46 validation_ms=8.58 decision_event_ms=3.93 decisions=12 pending=16 allocated_bytes=4464040
+D11_UPDATE frame=120 world_seconds=3000 frame_ms=22.73 advance_ms=19.72 clone_ms=4.21 validation_ms=7.73 decision_event_ms=6.25 decisions=12 pending=20 allocated_bytes=4800624
+D11_UPDATE frame=150 world_seconds=3600 frame_ms=28.77 advance_ms=25.81 clone_ms=13.24 validation_ms=7.28 decision_event_ms=4.37 decisions=12 pending=28 allocated_bytes=4584784
+D11_UPDATE frame=180 world_seconds=4200 frame_ms=17.67 advance_ms=14.74 clone_ms=3.41 validation_ms=7.08 decision_event_ms=3.33 decisions=12 pending=36 allocated_bytes=3846272
+D11_UPDATE frame=210 world_seconds=4800 frame_ms=21.31 advance_ms=18.25 clone_ms=4.28 validation_ms=8.13 decision_event_ms=4.43 decisions=12 pending=42 allocated_bytes=4543072
+D11_MAP cells=4096 frontier_chunks=0 simulation_multiplier=1
+D11_PACING mode=frames updates=8 elapsed_ms=1040.73
+D11_FRAME_COST renders=5 render_sum_ms=42.35 render_snapshot_sum_ms=34.80 simulation_clone_sum_ms=43.76 validation_sum_ms=71.64
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=230.61 p99_frame_ms=29.15 max_frame_ms=142.08 simulation_mean_ms=37.93 simulation_max_ms=138.63 world_seconds=4800 peak_working_bytes=499159040
+WINDOW 500-2-candidate window=missing
+WINDOW 500-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+CASE 500-2-candidate CultivationDemo.exe --resolution 1920x1080 --log-file "G:\git\autoGame\.tools\d11-event-cancellation\windows-measure-500-2-candidate.log" -- --playable-demo --demo-performance
+D11_UPDATE frame=0 world_seconds=600 frame_ms=142.09 advance_ms=138.01 clone_ms=2.40 validation_ms=17.23 decision_event_ms=81.60 decisions=24 pending=7 allocated_bytes=13402328
+D11_UPDATE frame=30 world_seconds=1200 frame_ms=29.21 advance_ms=26.17 clone_ms=3.51 validation_ms=6.87 decision_event_ms=12.40 decisions=12 pending=8 allocated_bytes=6807176
+D11_UPDATE frame=60 world_seconds=1800 frame_ms=37.73 advance_ms=34.67 clone_ms=4.31 validation_ms=9.05 decision_event_ms=16.42 decisions=12 pending=12 allocated_bytes=6043784
+D11_UPDATE frame=90 world_seconds=2400 frame_ms=27.61 advance_ms=24.61 clone_ms=8.22 validation_ms=8.61 decision_event_ms=3.97 decisions=12 pending=16 allocated_bytes=4450464
+D11_UPDATE frame=120 world_seconds=3000 frame_ms=22.85 advance_ms=19.81 clone_ms=4.36 validation_ms=7.77 decision_event_ms=6.33 decisions=12 pending=20 allocated_bytes=4786792
+D11_UPDATE frame=150 world_seconds=3600 frame_ms=28.69 advance_ms=25.69 clone_ms=13.27 validation_ms=7.27 decision_event_ms=4.37 decisions=12 pending=28 allocated_bytes=4578192
+D11_UPDATE frame=180 world_seconds=4200 frame_ms=17.72 advance_ms=14.69 clone_ms=3.50 validation_ms=7.05 decision_event_ms=3.36 decisions=12 pending=36 allocated_bytes=3838200
+D11_UPDATE frame=210 world_seconds=4800 frame_ms=20.24 advance_ms=17.23 clone_ms=4.17 validation_ms=8.36 decision_event_ms=3.62 decisions=12 pending=42 allocated_bytes=4523104
+D11_MAP cells=4096 frontier_chunks=0 simulation_multiplier=1
+D11_PACING mode=frames updates=8 elapsed_ms=1049.05
+D11_FRAME_COST renders=5 render_sum_ms=42.10 render_snapshot_sum_ms=34.53 simulation_clone_sum_ms=43.73 validation_sum_ms=72.21
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=228.78 p99_frame_ms=29.21 max_frame_ms=142.09 simulation_mean_ms=37.71 simulation_max_ms=138.72 world_seconds=4800 peak_working_bytes=497541120
+WINDOW 500-3-candidate window=missing
+WINDOW 500-3-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-3-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-3-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-3-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-3-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-3-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-3-candidate window=missing
+CASE 500-3-candidate CultivationDemo.exe --resolution 1920x1080 --log-file "G:\git\autoGame\.tools\d11-event-cancellation\windows-measure-500-3-candidate.log" -- --playable-demo --demo-performance
+D11_UPDATE frame=0 world_seconds=600 frame_ms=140.38 advance_ms=136.31 clone_ms=2.23 validation_ms=16.71 decision_event_ms=80.66 decisions=24 pending=7 allocated_bytes=13398704
+D11_UPDATE frame=30 world_seconds=1200 frame_ms=27.78 advance_ms=24.77 clone_ms=3.25 validation_ms=6.65 decision_event_ms=11.53 decisions=12 pending=8 allocated_bytes=6807176
+D11_UPDATE frame=60 world_seconds=1800 frame_ms=37.74 advance_ms=34.72 clone_ms=4.16 validation_ms=8.96 decision_event_ms=16.69 decisions=12 pending=12 allocated_bytes=6043784
+D11_UPDATE frame=90 world_seconds=2400 frame_ms=26.39 advance_ms=23.43 clone_ms=7.79 validation_ms=8.42 decision_event_ms=3.76 decisions=12 pending=16 allocated_bytes=4450464
+D11_UPDATE frame=120 world_seconds=3000 frame_ms=21.30 advance_ms=18.36 clone_ms=3.93 validation_ms=7.48 decision_event_ms=5.77 decisions=12 pending=20 allocated_bytes=4786792
+D11_UPDATE frame=150 world_seconds=3600 frame_ms=27.65 advance_ms=24.69 clone_ms=12.88 validation_ms=7.02 decision_event_ms=4.06 decisions=12 pending=28 allocated_bytes=4578192
+D11_UPDATE frame=180 world_seconds=4200 frame_ms=17.48 advance_ms=14.34 clone_ms=3.49 validation_ms=6.96 decision_event_ms=3.12 decisions=12 pending=36 allocated_bytes=3838200
+D11_UPDATE frame=210 world_seconds=4800 frame_ms=21.26 advance_ms=18.14 clone_ms=4.54 validation_ms=7.79 decision_event_ms=4.19 decisions=12 pending=42 allocated_bytes=4523104
+D11_MAP cells=4096 frontier_chunks=0 simulation_multiplier=1
+D11_PACING mode=frames updates=8 elapsed_ms=1047.05
+D11_FRAME_COST renders=5 render_sum_ms=40.69 render_snapshot_sum_ms=33.50 simulation_clone_sum_ms=42.27 validation_sum_ms=69.98
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=229.21 p99_frame_ms=28.06 max_frame_ms=140.38 simulation_mean_ms=36.94 simulation_max_ms=137.03 world_seconds=4800 peak_working_bytes=495644672
+WINDOW 500-4-baseline window=missing
+WINDOW 500-4-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-4-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-4-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-4-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-4-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-4-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 500-4-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+CASE 500-4-baseline CultivationDemo.exe --resolution 1920x1080 --log-file "G:\git\autoGame\.tools\d11-event-cancellation\windows-measure-500-4-baseline.log" -- --playable-demo --demo-performance
+D11_UPDATE frame=0 world_seconds=600 frame_ms=144.38 advance_ms=140.16 clone_ms=2.30 validation_ms=16.70 decision_event_ms=83.26 decisions=24 pending=7 allocated_bytes=13407208
+D11_UPDATE frame=30 world_seconds=1200 frame_ms=27.68 advance_ms=24.77 clone_ms=3.33 validation_ms=6.60 decision_event_ms=11.49 decisions=12 pending=8 allocated_bytes=6810128
+D11_UPDATE frame=60 world_seconds=1800 frame_ms=36.45 advance_ms=33.55 clone_ms=4.07 validation_ms=8.72 decision_event_ms=15.79 decisions=12 pending=12 allocated_bytes=6051392
+D11_UPDATE frame=90 world_seconds=2400 frame_ms=27.19 advance_ms=24.24 clone_ms=8.32 validation_ms=8.40 decision_event_ms=3.70 decisions=12 pending=16 allocated_bytes=4464040
+D11_UPDATE frame=120 world_seconds=3000 frame_ms=21.49 advance_ms=18.53 clone_ms=3.97 validation_ms=7.35 decision_event_ms=5.78 decisions=12 pending=20 allocated_bytes=4800624
+D11_UPDATE frame=150 world_seconds=3600 frame_ms=27.85 advance_ms=24.88 clone_ms=13.02 validation_ms=6.97 decision_event_ms=4.06 decisions=12 pending=28 allocated_bytes=4584784
+D11_UPDATE frame=180 world_seconds=4200 frame_ms=16.95 advance_ms=13.99 clone_ms=3.26 validation_ms=6.81 decision_event_ms=3.08 decisions=12 pending=36 allocated_bytes=3846272
+D11_UPDATE frame=210 world_seconds=4800 frame_ms=21.31 advance_ms=18.24 clone_ms=4.45 validation_ms=7.79 decision_event_ms=4.71 decisions=12 pending=42 allocated_bytes=4543072
+D11_MAP cells=4096 frontier_chunks=0 simulation_multiplier=1
+D11_PACING mode=frames updates=8 elapsed_ms=1043.89
+D11_FRAME_COST renders=5 render_sum_ms=41.28 render_snapshot_sum_ms=34.04 simulation_clone_sum_ms=42.72 validation_sum_ms=69.34
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=229.91 p99_frame_ms=29.64 max_frame_ms=144.38 simulation_mean_ms=37.39 simulation_max_ms=140.87 world_seconds=4800 peak_working_bytes=496787456
+WINDOW 1000-1-baseline window=missing
+WINDOW 1000-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-1-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+CASE 1000-1-baseline CultivationDemo.exe --resolution 1920x1080 --log-file "G:\git\autoGame\.tools\d11-event-cancellation\windows-measure-1000-1-baseline.log" -- --playable-demo --demo-performance --stress-1000 --demo-performance-4x
+D11_UPDATE frame=0 world_seconds=2400 frame_ms=266.97 advance_ms=262.95 clone_ms=6.56 validation_ms=21.76 decision_event_ms=169.79 decisions=60 pending=16 allocated_bytes=25604784
+D11_UPDATE frame=30 world_seconds=4800 frame_ms=75.23 advance_ms=71.53 clone_ms=5.22 validation_ms=22.17 decision_event_ms=37.23 decisions=48 pending=42 allocated_bytes=10634744
+D11_UPDATE frame=60 world_seconds=7200 frame_ms=67.86 advance_ms=64.14 clone_ms=3.97 validation_ms=14.11 decision_event_ms=40.07 decisions=48 pending=50 allocated_bytes=11047296
+D11_UPDATE frame=90 world_seconds=9600 frame_ms=63.61 advance_ms=59.70 clone_ms=4.69 validation_ms=13.12 decision_event_ms=35.30 decisions=48 pending=50 allocated_bytes=10852592
+D11_UPDATE frame=120 world_seconds=12000 frame_ms=53.69 advance_ms=50.02 clone_ms=4.42 validation_ms=11.14 decision_event_ms=28.32 decisions=48 pending=51 allocated_bytes=10550656
+D11_UPDATE frame=150 world_seconds=14400 frame_ms=58.95 advance_ms=55.24 clone_ms=8.30 validation_ms=11.33 decision_event_ms=29.77 decisions=48 pending=51 allocated_bytes=10964360
+D11_UPDATE frame=180 world_seconds=16800 frame_ms=62.64 advance_ms=58.74 clone_ms=4.05 validation_ms=15.95 decision_event_ms=32.53 decisions=48 pending=51 allocated_bytes=11315312
+D11_UPDATE frame=210 world_seconds=19200 frame_ms=58.62 advance_ms=54.91 clone_ms=4.63 validation_ms=15.56 decision_event_ms=28.43 decisions=48 pending=51 allocated_bytes=10627976
+D11_MAP cells=4352 frontier_chunks=1 simulation_multiplier=4
+D11_PACING mode=frames updates=8 elapsed_ms=1644.82
+D11_FRAME_COST renders=7 render_sum_ms=62.27 render_snapshot_sum_ms=54.01 simulation_clone_sum_ms=41.85 validation_sum_ms=125.14
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=145.91 p99_frame_ms=67.86 max_frame_ms=266.97 simulation_mean_ms=84.76 simulation_max_ms=263.76 world_seconds=19200 peak_working_bytes=501923840
+WINDOW 1000-2-candidate window=missing
+WINDOW 1000-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-2-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+CASE 1000-2-candidate CultivationDemo.exe --resolution 1920x1080 --log-file "G:\git\autoGame\.tools\d11-event-cancellation\windows-measure-1000-2-candidate.log" -- --playable-demo --demo-performance --stress-1000 --demo-performance-4x
+D11_UPDATE frame=0 world_seconds=2400 frame_ms=240.42 advance_ms=236.60 clone_ms=6.01 validation_ms=19.69 decision_event_ms=151.78 decisions=60 pending=16 allocated_bytes=25583832
+D11_UPDATE frame=30 world_seconds=4800 frame_ms=66.38 advance_ms=62.72 clone_ms=4.60 validation_ms=9.78 decision_event_ms=43.29 decisions=48 pending=42 allocated_bytes=10587864
+D11_UPDATE frame=60 world_seconds=7200 frame_ms=70.49 advance_ms=66.83 clone_ms=3.50 validation_ms=14.64 decision_event_ms=39.34 decisions=48 pending=50 allocated_bytes=10994128
+D11_UPDATE frame=90 world_seconds=9600 frame_ms=70.24 advance_ms=66.51 clone_ms=4.82 validation_ms=15.55 decision_event_ms=39.44 decisions=48 pending=50 allocated_bytes=10818216
+D11_UPDATE frame=120 world_seconds=12000 frame_ms=81.01 advance_ms=77.38 clone_ms=4.34 validation_ms=14.52 decision_event_ms=49.70 decisions=48 pending=51 allocated_bytes=10532712
+D11_UPDATE frame=150 world_seconds=14400 frame_ms=87.31 advance_ms=83.67 clone_ms=8.52 validation_ms=14.27 decision_event_ms=52.29 decisions=48 pending=51 allocated_bytes=10946888
+D11_UPDATE frame=180 world_seconds=16800 frame_ms=92.91 advance_ms=89.10 clone_ms=4.56 validation_ms=14.38 decision_event_ms=60.83 decisions=48 pending=51 allocated_bytes=11302488
+D11_UPDATE frame=210 world_seconds=19200 frame_ms=86.72 advance_ms=83.04 clone_ms=4.31 validation_ms=19.80 decision_event_ms=49.90 decisions=48 pending=51 allocated_bytes=10612600
+D11_MAP cells=4352 frontier_chunks=1 simulation_multiplier=4
+D11_PACING mode=frames updates=8 elapsed_ms=1739.95
+D11_FRAME_COST renders=8 render_sum_ms=65.26 render_snapshot_sum_ms=55.52 simulation_clone_sum_ms=40.65 validation_sum_ms=122.63
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=137.93 p99_frame_ms=87.31 max_frame_ms=240.42 simulation_mean_ms=95.84 simulation_max_ms=237.41 world_seconds=19200 peak_working_bytes=505630720
+WINDOW 1000-3-candidate window=missing
+WINDOW 1000-3-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-3-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-3-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-3-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-3-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-3-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-3-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-3-candidate monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+CASE 1000-3-candidate CultivationDemo.exe --resolution 1920x1080 --log-file "G:\git\autoGame\.tools\d11-event-cancellation\windows-measure-1000-3-candidate.log" -- --playable-demo --demo-performance --stress-1000 --demo-performance-4x
+D11_UPDATE frame=0 world_seconds=2400 frame_ms=240.59 advance_ms=236.79 clone_ms=5.94 validation_ms=19.42 decision_event_ms=152.32 decisions=60 pending=16 allocated_bytes=25581664
+D11_UPDATE frame=30 world_seconds=4800 frame_ms=65.64 advance_ms=62.02 clone_ms=4.50 validation_ms=20.86 decision_event_ms=31.72 decisions=48 pending=42 allocated_bytes=10586280
+D11_UPDATE frame=60 world_seconds=7200 frame_ms=69.44 advance_ms=65.80 clone_ms=3.45 validation_ms=14.80 decision_event_ms=42.51 decisions=48 pending=50 allocated_bytes=10994472
+D11_UPDATE frame=90 world_seconds=9600 frame_ms=66.24 advance_ms=62.60 clone_ms=4.67 validation_ms=12.08 decision_event_ms=39.80 decisions=48 pending=50 allocated_bytes=10806344
+D11_UPDATE frame=120 world_seconds=12000 frame_ms=79.58 advance_ms=75.89 clone_ms=4.15 validation_ms=13.90 decision_event_ms=48.93 decisions=48 pending=51 allocated_bytes=10516464
+D11_UPDATE frame=150 world_seconds=14400 frame_ms=87.51 advance_ms=83.75 clone_ms=4.36 validation_ms=14.28 decision_event_ms=52.02 decisions=48 pending=51 allocated_bytes=10946120
+D11_UPDATE frame=180 world_seconds=16800 frame_ms=90.39 advance_ms=86.65 clone_ms=4.46 validation_ms=14.71 decision_event_ms=58.38 decisions=48 pending=51 allocated_bytes=11309480
+D11_UPDATE frame=210 world_seconds=19200 frame_ms=85.66 advance_ms=81.94 clone_ms=5.16 validation_ms=19.10 decision_event_ms=48.85 decisions=48 pending=51 allocated_bytes=10612344
+D11_MAP cells=4352 frontier_chunks=1 simulation_multiplier=4
+D11_PACING mode=frames updates=8 elapsed_ms=1719.79
+D11_FRAME_COST renders=8 render_sum_ms=65.23 render_snapshot_sum_ms=55.59 simulation_clone_sum_ms=36.67 validation_sum_ms=129.15
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=139.55 p99_frame_ms=87.51 max_frame_ms=240.59 simulation_mean_ms=94.54 simulation_max_ms=237.57 world_seconds=19200 peak_working_bytes=505044992
+WINDOW 1000-4-baseline window=missing
+WINDOW 1000-4-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-4-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-4-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-4-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-4-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-4-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-4-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+WINDOW 1000-4-baseline monitor=\\.\DISPLAY1 mode_hz=59 foreground=False visible=True minimized=False
+CASE 1000-4-baseline CultivationDemo.exe --resolution 1920x1080 --log-file "G:\git\autoGame\.tools\d11-event-cancellation\windows-measure-1000-4-baseline.log" -- --playable-demo --demo-performance --stress-1000 --demo-performance-4x
+D11_UPDATE frame=0 world_seconds=2400 frame_ms=244.05 advance_ms=240.27 clone_ms=6.07 validation_ms=19.51 decision_event_ms=153.36 decisions=60 pending=16 allocated_bytes=25603912
+D11_UPDATE frame=30 world_seconds=4800 frame_ms=66.90 advance_ms=63.21 clone_ms=4.54 validation_ms=20.51 decision_event_ms=32.12 decisions=48 pending=42 allocated_bytes=10634744
+D11_UPDATE frame=60 world_seconds=7200 frame_ms=73.63 advance_ms=69.88 clone_ms=3.54 validation_ms=14.17 decision_event_ms=45.87 decisions=48 pending=50 allocated_bytes=11041624
+D11_UPDATE frame=90 world_seconds=9600 frame_ms=75.45 advance_ms=71.55 clone_ms=4.66 validation_ms=14.56 decision_event_ms=45.27 decisions=48 pending=50 allocated_bytes=10852824
+D11_UPDATE frame=120 world_seconds=12000 frame_ms=80.16 advance_ms=76.38 clone_ms=4.14 validation_ms=13.42 decision_event_ms=48.64 decisions=48 pending=51 allocated_bytes=10564336
+D11_UPDATE frame=150 world_seconds=14400 frame_ms=88.25 advance_ms=84.60 clone_ms=8.73 validation_ms=14.10 decision_event_ms=52.48 decisions=48 pending=51 allocated_bytes=10994240
+D11_UPDATE frame=180 world_seconds=16800 frame_ms=91.16 advance_ms=87.38 clone_ms=4.36 validation_ms=14.23 decision_event_ms=58.75 decisions=48 pending=51 allocated_bytes=11350720
+D11_UPDATE frame=210 world_seconds=19200 frame_ms=87.36 advance_ms=83.64 clone_ms=4.42 validation_ms=19.49 decision_event_ms=49.81 decisions=48 pending=51 allocated_bytes=10659712
+D11_MAP cells=4352 frontier_chunks=1 simulation_multiplier=4
+D11_PACING mode=frames updates=8 elapsed_ms=1746.48
+D11_FRAME_COST renders=8 render_sum_ms=64.90 render_snapshot_sum_ms=55.12 simulation_clone_sum_ms=40.45 validation_sum_ms=129.98
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=137.42 p99_frame_ms=88.25 max_frame_ms=244.05 simulation_mean_ms=97.22 simulation_max_ms=241.07 world_seconds=19200 peak_working_bytes=505856000

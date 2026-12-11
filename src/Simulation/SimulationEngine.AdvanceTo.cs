@@ -15,8 +15,8 @@ public sealed partial class SimulationEngine
     }
     public void CancelWorldSignal(string correlationId)
     {
-        lock (gate) new EventScheduler(state.Time?.DiscreteEvents ?? throw new InvalidOperationException("Discrete time not enabled"))
-            .Cancel(SignalKey(correlationId));
+        lock (gate) EventScheduler.Cancel(state.Time?.DiscreteEvents ?? throw new InvalidOperationException("Discrete time not enabled"),
+            SignalKey(correlationId));
     }
     private static string SignalKey(string value) => !string.IsNullOrWhiteSpace(value) ? "$signal:" + value : throw new ArgumentException("Signal id required");
     public AdvanceResult AdvanceTo(long targetSeconds, bool autonomous = false)

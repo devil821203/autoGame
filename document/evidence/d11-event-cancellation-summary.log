@@ -1,0 +1,17 @@
+2026-12-12, dev baseline 39c01314a668299c3ddac8468034c9fe22338a61 fix(d07): keep failed life work from advancing plans
+ActionLifecycle, market termination, player control/autonomy and explicit signal cancellation now use the same version increment without building an unused pending heap. Event ordering, persisted shape and terminal semantics are unchanged. Retained pre-existing unstaged market rules.
+dotnet build .tools/d11-event-cancellation/checkout/tests/Acceptance/Acceptance.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o .tools/d11-event-cancellation/acceptance -v:q, zero warnings/errors. From checkout, dotnet ../acceptance/Acceptance.dll passed 687/687.
+The 500-actor probe advances 600 seconds at a time; the 1000-actor probe advances 2400 seconds at a time. All 96 non-reference comparisons agree on digest, processed and discarded events, ledger and training counts. Timings vary between processes.
+Both day-263 SQLite fixtures resume to 22724400 with the same digest as baseline and unchanged source hash. See d11-event-cancellation-replay.log.
+First export lacked the standard-profile templates. A workspace profile with the existing local templates reached MSBuild, which returned NU1900 because the audit feed was unavailable. Export recovered by disabling NuGetAudit for that process, using existing dependency caches and RestoreIgnoreFailedSources=true. Godot 4.7.2 Mono ExportPackage.ps1 and VerifyPackage.ps1 -VerifyDisplayPreferences then passed 43/43.
+Paired standalone T23 diagnostics at unchanged host display mode (DESKTOP 2560x1440 59 Hz), 500/1000 residents at 1080p and fixed 240 frames. Foreground appeared in 0 of 73 window polls. The samples are diagnostic; target-machine foreground acceptance is pending.
+The standalone samples did not reproduce the Headless timing gain. At 1000 residents the baseline samples were 145.91 and 137.42 FPS; the candidates were 137.93 and 139.55 FPS. All four reached 19200 seconds, expanded to 4352 cells and stayed below 506 MB peak working set.
+Artifact document/evidence/CultivationDemo-EventCancellation-Verified-Windows-x64.zip SHA256 9E98B61507F16DC49F2447CA285B63958E0DCD06B0214A745AF9E89852C8E7A6.
+normal baseline-1 46.18 ms 6057952 bytes
+normal candidate-1 39.16 ms 6049344 bytes
+normal candidate-2 22.08 ms 6050544 bytes
+normal baseline-2 23.70 ms 6058061 bytes
+stress baseline-1 99.53 ms 12555571 bytes
+stress candidate-1 80.76 ms 12507699 bytes
+stress candidate-2 70.24 ms 12497086 bytes
+stress baseline-2 98.17 ms 12552895 bytes

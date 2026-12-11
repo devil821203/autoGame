@@ -27,7 +27,7 @@ public static class PlayerControl
         if(InCombat(w,w.ControlledCharacterId)||InCombat(w,target))return "目前或目標角色仍在戰鬥，無法切換";
         if(target==w.ControlledCharacterId&&!NeedsSelection(w))return "已經控制此角色";
         string previous=w.ControlledCharacterId;w.ControlledCharacterId=target;w.PlayerAutoSchedule=false;
-        w.Time.EventDecisions!.Ready.Remove(target);new EventScheduler(w.Time.DiscreteEvents!).Cancel(EventDecisions.RetryKey(target));
+        w.Time.EventDecisions!.Ready.Remove(target);EventScheduler.Cancel(w.Time.DiscreteEvents!, EventDecisions.RetryKey(target));
         long sequence=control.NextSequence++;control.Changes.Add(new(sequence,w.Time.DiscreteEvents!.WorldTime,PlayerControlChangeKind.Switched,target,"Manual qualified selection",previous));
         EventDecisions.Request(w,previous,DecisionTrigger.StateChanged);
         ActionExecutor.Emit(w,"control-switch:"+sequence,"PlayerControlSwitched",previous+"->"+target);

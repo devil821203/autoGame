@@ -12,7 +12,7 @@ public sealed partial class SimulationEngine
             if(enabled&&PlayerControl.NeedsSelection(state))throw new InvalidOperationException("請先選擇有資格的角色");
             state.PlayerAutoSchedule = enabled;
             if(enabled)EventDecisions.Request(state,state.ControlledCharacterId,DecisionTrigger.PlayerAutonomy);
-            else if(state.Time?.EventDecisions is {} mode){mode.Ready.Remove(state.ControlledCharacterId);new EventScheduler(state.Time.DiscreteEvents!).Cancel(EventDecisions.RetryKey(state.ControlledCharacterId));}
+            else if(state.Time?.EventDecisions is {} mode){mode.Ready.Remove(state.ControlledCharacterId);EventScheduler.Cancel(state.Time.DiscreteEvents!, EventDecisions.RetryKey(state.ControlledCharacterId));}
         }
     }
 

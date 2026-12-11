@@ -82,7 +82,7 @@ public static class ActionLifecycle
             throw new InvalidOperationException("Invalid terminal action transition");
         ReservationService.ReleaseAll(w,id);
         foreach(var pool in runtime.Capacities.Values) pool.Leases.Remove(id);
-        new EventScheduler(w.Time.DiscreteEvents!).Cancel(id);
+        EventScheduler.Cancel(w.Time.DiscreteEvents!, id);
         action.Version=w.Time.DiscreteEvents!.Versions[id];
         Transition(w,action,phase,reason);
         EventDecisions.Request(w,action.ActorId,phase==ActionPhase.Completed?DecisionTrigger.ActionCompleted:DecisionTrigger.Interrupted);
