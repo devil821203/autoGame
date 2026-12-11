@@ -1,0 +1,67 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Cultivation.Persistence;
+using Cultivation.Simulation;
+
+var path = args.Single();
+var world = WorldStores.ForPath(path).Load(path);
+var market = world.Time!.MarketOrders!;
+if (Environment.GetEnvironmentVariable("DEMO_MARKET_ESCROW_TAMPER") == "1")
+{
+    var ledger = world.Ledger;
+    int reserved = ledger.FindIndex(entry => entry.Reason == "OrderReserved");
+    int refund = ledger.FindIndex(entry => entry.Reason == "OrderRemainderRefund");
+    var reserveEntry = ledger[reserved];
+    var refundEntry = ledger[refund];
+    string otherActor = world.Characters.First(actor => actor.Id != refundEntry.To).Id;
+    Reject("reservation resource", reserved, reserveEntry with { ResourceId = "food" });
+    Reject("reservation reason", reserved, reserveEntry with { Reason = "UnknownOrderReason" });
+    Reject("refund recipient", refund, refundEntry with { To = otherActor });
+    Reject("refund amount", refund, refundEntry with { Quantity = refundEntry.Quantity + 1 });
+    MarketOrderIntegrity.Validate(world);
+    Console.WriteLine("ESCROW_TAMPER_VALID_AFTER_RESTORE");
+    return;
+
+    void Reject(string label, int index, Cultivation.Domain.LedgerEntry replacement)
+    {
+        var previous = ledger[index];
+        try
+        {
+            ledger[index] = replacement;
+            MarketOrderIntegrity.Validate(world);
+            throw new InvalidOperationException($"{label} was accepted");
+        }
+        catch (InvalidDataException error)
+        {
+            if (!error.Message.StartsWith("Order escrow disagrees", StringComparison.Ordinal))
+                throw;
+            Console.WriteLine($"ESCROW_TAMPER_REJECTED {label}");
+        }
+        finally { ledger[index] = previous; }
+    }
+}
+
+for (int i = 0; i < 4; i++)
+    MarketOrderIntegrity.Validate(world);
+
+var measurements = new List<object>();
+for (int i = 0; i < 16; i++)
+{
+    long bytesBefore = GC.GetAllocatedBytesForCurrentThread();
+    long started = Stopwatch.GetTimestamp();
+    MarketOrderIntegrity.Validate(world);
+    measurements.Add(new
+    {
+        sample = i + 1,
+        bytes = GC.GetAllocatedBytesForCurrentThread() - bytesBefore,
+        ms = Stopwatch.GetElapsedTime(started).TotalMilliseconds
+    });
+}
+Console.WriteLine(JsonSerializer.Serialize(new
+{
+    worldSeconds = world.Time.DiscreteEvents!.WorldTime,
+    orders = market.Orders.Count,
+    fills = market.Fills.Count,
+    ledgerRows = world.Ledger.Count,
+    measurements
+}));

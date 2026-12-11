@@ -46,13 +46,8 @@ public static class MarketOrderIntegrity
                 fills.Sum(f=>f.Quantity)!=o.Quantity-o.Remaining||o.Phase==MarketOrderPhase.Filled&&o.Remaining!=0||o.EscrowRemaining!=(live?(o.Side==MarketOrderSide.Buy?checked(o.Remaining*o.LimitPrice):o.Remaining):0))
                 throw new InvalidDataException("Invalid order/escrow accounting: "+id);
             string account=MarketOrders.Account(id),resource=o.Side==MarketOrderSide.Buy?"spirit-stone":o.ResourceId;
-            var entries = escrowRows[account];
-            if(entries.Any(e=>e.ResourceId!=resource)||entries.Count(e=>e.To==account&&e.From==o.OwnerId&&e.Quantity==o.Reserved&&e.ActionId==id&&e.Reason=="OrderReserved")!=1||
-                entries.Where(e=>e.To==account).Sum(e=>e.Quantity)!=o.Reserved||EscrowBalance(entries, account)!=o.EscrowRemaining||
-                entries.Where(e=>e.From==account&&e.Reason is "OrderPriceImprovement" or "OrderRemainderRefund").Any(e=>e.To!=o.OwnerId)||
-                entries.Where(e=>e.From==account&&e.Reason is "OrderPriceImprovement" or "OrderRemainderRefund").Sum(e=>e.Quantity)!=o.Refunded||
-                entries.Where(e=>e.From==account&&e.Reason is "OrderGoods" or "OrderPayment").Sum(e=>e.Quantity)!=o.Consumed||
-                entries.Any(e=>e.Reason is not ("OrderReserved" or "OrderGoods" or "OrderPayment" or "OrderPriceImprovement" or "OrderRemainderRefund")))throw new InvalidDataException("Order escrow disagrees with authoritative ledger: "+id);
+            if (!EscrowMatches(escrowRows[account], account, resource, o))
+                throw new InvalidDataException("Order escrow disagrees with authoritative ledger: "+id);
             if(!w.Time.ActionRuntime!.Actions.TryGetValue(id,out var action)||action.ActorId!=o.ActorId||action.ResourceId!=o.ResourceId||action.Kind!=(o.Side==MarketOrderSide.Buy?ActionKind.PlaceMarketBuy:ActionKind.PlaceMarketSell)||
                 (o.Phase==MarketOrderPhase.Submitting)!=(action.Phase==ActionPhase.Running)||o.Phase==MarketOrderPhase.Failed&&action.Phase!=ActionPhase.Failed)throw new InvalidDataException("Order missing posting action");
         }
@@ -80,14 +75,43 @@ public static class MarketOrderIntegrity
                 if(f is null||key!=f.VenueId+":"+f.ResourceId||f.ActorId!=actor||!r.Venues.Any(v=>v.Id==f.VenueId&&v.RegionId==f.RegionId)||!m.Settings.BasePrices.ContainsKey(f.ResourceId)||f.Source!="observed:orderbook:"+f.VenueId||f.ObservedAt<0||f.ObservedAt>now||f.ExpiresAt<=f.ObservedAt||f.ReferencePrice<=0||f.Bids is null||f.Asks is null||f.Bids.Concat(f.Asks).Any(q=>q is null||q.Price<=0||q.Quantity<=0))throw new InvalidDataException("Invalid book knowledge provenance");
         }
     }
-    private static long EscrowBalance(IEnumerable<LedgerEntry> entries, string account)
+    private static bool EscrowMatches(List<LedgerEntry> entries, string account, string resource, MarketOrder order)
     {
-        long balance = 0;
+        long reserved = 0, balance = 0, refunded = 0, consumed = 0;
+        int matchingReservations = 0;
         foreach (var entry in entries)
         {
-            if (entry.To == account) balance = checked(balance + entry.Quantity);
-            if (entry.From == account) balance = checked(balance - entry.Quantity);
+            if (entry.ResourceId != resource) return false;
+            if (entry.To == account)
+            {
+                reserved = checked(reserved + entry.Quantity);
+                balance = checked(balance + entry.Quantity);
+                if (entry.Reason == "OrderReserved" && entry.From == order.OwnerId &&
+                    entry.Quantity == order.Reserved && entry.ActionId == order.Id)
+                    matchingReservations++;
+            }
+            bool outgoing = entry.From == account;
+            if (outgoing) balance = checked(balance - entry.Quantity);
+
+            switch (entry.Reason)
+            {
+                case "OrderReserved":
+                    break;
+                case "OrderGoods" or "OrderPayment":
+                    if (outgoing) consumed = checked(consumed + entry.Quantity);
+                    break;
+                case "OrderPriceImprovement" or "OrderRemainderRefund":
+                    if (outgoing)
+                    {
+                        if (entry.To != order.OwnerId) return false;
+                        refunded = checked(refunded + entry.Quantity);
+                    }
+                    break;
+                default:
+                    return false;
+            }
         }
-        return balance;
+        return matchingReservations == 1 && reserved == order.Reserved && balance == order.EscrowRemaining &&
+            refunded == order.Refunded && consumed == order.Consumed;
     }
 }
