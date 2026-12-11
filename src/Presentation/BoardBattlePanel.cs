@@ -265,7 +265,26 @@ public partial class BoardBattlePanel : VBoxContainer
             overlay.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             var effect = CreateTween();
             attackEffects.Add(overlay, effect);
-            effect.TweenProperty(overlay, "self_modulate:a", 0f, 0.32);
+            effect.TweenProperty(overlay, "modulate:a", 0f, 0.32);
+            if (wolfIcon is not null && world.Characters.Any(actor => actor.Id == actorId && actor.MonsterKind == MonsterKind.Wolf))
+            {
+                float size = cell.GetThemeConstant("icon_max_width");
+                var trail = new TextureRect
+                {
+                    Name = "WolfAttackTrail",
+                    Texture = wolfIcon,
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    MouseFilter = MouseFilterEnum.Ignore,
+                    Size = new Vector2(size, size),
+                    Position = new Vector2(size / 2, (cell.Size.Y - size) / 2),
+                    Modulate = new Color(1f, 0.83f, 0.56f, 0.74f)
+                };
+                overlay.ClipContents = true;
+                overlay.AddChild(trail);
+                float direction = fighter.Side == BattleSide.Left ? 1 : -1;
+                effect.Parallel().TweenProperty(trail, "position:x", trail.Position.X + direction * size / 2, 0.24);
+            }
             effect.Finished += () =>
             {
                 attackEffects.Remove(overlay);

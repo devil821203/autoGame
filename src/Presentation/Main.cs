@@ -414,6 +414,32 @@ public partial class Main : Control
             if (cell.SavePng(ProjectSettings.GlobalizePath("user://wolf-board-cell.png")) != Error.Ok)
                 throw new IOException("Unable to capture the wolf cell");
         }
+        var battle = probe.BoardBattle!;
+        battle.Round++;
+        probe.Events.Add(new(probe.NextSequence++, probe.Clock.Tick, battle.Id, "BoardAttacked",
+            $"{opponent.ActorId}->{player.ActorId}:1"));
+        string digest = WorldCodec.Digest(probe);
+        boardBattlePanel.ShowResolvedRound(() => boardBattlePanel.Refresh(probe));
+        if (marked.FindChild("WolfAttackTrail", true, false) is not TextureRect trail ||
+            !trail.IsVisibleInTree() || trail.Texture != marked.Icon)
+            throw new InvalidOperationException("A wolf attack did not display the temporary motion trail");
+        float startX = trail.Position.X;
+        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        bool movedTowardOpponent = opponent.Side == BattleSide.Left ? trail.Position.X > startX : trail.Position.X < startX;
+        if (!movedTowardOpponent || WorldCodec.Digest(probe) != digest)
+            throw new InvalidOperationException("A wolf attack trail moved incorrectly or affected simulation data");
+        using (var frame = GetViewport().GetTexture().GetImage())
+        {
+            var bounds = marked.GetGlobalRect();
+            using var cell = frame.GetRegion(new Rect2I((Vector2I)bounds.Position, (Vector2I)bounds.Size));
+            if (cell.SavePng(ProjectSettings.GlobalizePath("user://wolf-attack-trail.png")) != Error.Ok)
+                throw new IOException("Unable to capture the wolf attack trail");
+        }
+        await ToSignal(GetTree().CreateTimer(0.4), SceneTreeTimer.SignalName.Timeout);
+        boardBattlePanel.Refresh(probe);
+        if (marked.FindChild("WolfAttackTrail", true, false) is Control { Visible: true })
+            throw new InvalidOperationException("Wolf attack effects outlasted or replayed the resolved round");
+        GD.Print("BOARD_WOLF_ATTACK_TRAIL_PASS direction=true expires=true same_round_replay=false digest_unchanged=true");
         probe.BoardBattle = null;
         boardBattlePanel.Refresh(probe);
         if (marked.Icon is not null) throw new InvalidOperationException("Wolf portrait remained after leaving battle");

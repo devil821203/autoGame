@@ -50,7 +50,7 @@ $cases = [ordered]@{
     'mission-visibility-smoke' = @('MISSION_VISIBILITY_PASS', 'MISSION_ELIGIBILITY_PASS')
     'regional-world-smoke' = 'REGIONAL_WORLD_UI_SMOKE_PASS'
     'method-smoke' = 'METHOD_SELECTION_PASS retained=true removed_requires_selection=true'
-    'board-battle-smoke' = @('BOARD_BATTLE_UI_SMOKE_PASS', 'BOARD_CAMERA_PASS', 'BOARD_ATTACK_FEEDBACK_PASS')
+    'board-battle-smoke' = @('BOARD_BATTLE_UI_SMOKE_PASS', 'BOARD_CAMERA_PASS', 'BOARD_ATTACK_FEEDBACK_PASS', 'BOARD_WOLF_ATTACK_TRAIL_PASS')
     'sect-scene-smoke' = @('SECT_SCENE_UI_SMOKE_PASS', 'SECT_CAMERA_PASS')
     'hex-world-smoke' = @('HEX_WORLD_UI_SMOKE_PASS', 'SITE_CAMERA_PASS')
     'phase2-smoke' = 'PHASE2_UI_SMOKE_PASS'
