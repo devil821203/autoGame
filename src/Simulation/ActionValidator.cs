@@ -31,12 +31,13 @@ public static class ActionValidator
             return $"R1相容限制：非整{DiscreteTime.SecondsPerStep(world)}秒邊界暫只接受修練；其他行動須先明確推進至相容邊界，避免縮短工期";
         if(intent.Kind is not (ActionKind.SettlementBuy or ActionKind.SettlementSell)&&intent.SettlementShopId is not null)return "Unexpected settlement shop selection";
         if (intent.Kind != ActionKind.BuildSettlement && intent.SettlementBuildPosition is not null) return "Unexpected settlement build position";
-        if (!world.Characters.Any(c => c.Id == intent.ActorId)) return "Unknown actor";
+        var actor = world.Characters.SingleOrDefault(c => c.Id == intent.ActorId);
+        if (actor is null) return "Unknown actor";
         if(EquipmentRepairActions.Busy(world,intent.ActorId))return "Actor awaiting equipment repair";
         if(EquipmentRepairActions.Locked(world,intent.ResourceId))return "Equipment reserved for repair";
         if(checkControl&&intent.Source==DecisionSource.Player&&(PlayerControl.NeedsSelection(world)||!PlayerControl.IsControlled(world,intent.ActorId)))return world.Time?.PlayerControl is null?"Actor is not player controlled":"Actor lacks current player control; select a qualified character";
         if(checkControl&&intent.Source==DecisionSource.Npc&&PlayerControl.IsControlled(world,intent.ActorId))return "Actor is not AI controlled";
-        if (world.Characters.Single(c => c.Id == intent.ActorId) is { Health: 0 } incapacitated && !(world.LifeSystem is not null && incapacitated.SeverelyInjured && (intent.Kind == ActionKind.TreatSevereInjury || intent.Kind == ActionKind.RequestLifeService && intent.ResourceId == "severe-injury"))) return "Actor incapacitated";
+        if (actor.Health == 0 && !(world.LifeSystem is not null && actor.SeverelyInjured && (intent.Kind == ActionKind.TreatSevereInjury || intent.Kind == ActionKind.RequestLifeService && intent.ResourceId == "severe-injury"))) return "Actor incapacitated";
         if (intent.Plan is not null && (intent.Plan.ActorId != intent.ActorId || intent.Plan.Steps.Count == 0 || intent.Plan.Steps[0] != intent.Kind || intent.Plan.Steps.Any(s => !Enum.IsDefined(s)))) return "Invalid plan";
         if (intent.Kind == ActionKind.UseCombatMedicine) return LifeActions.Validate(world, intent);
         if (intent.Kind == ActionKind.SetBoardAutoCombat) return BoardBattleActions.ValidateAutoCombat(world, intent);
@@ -73,10 +74,10 @@ public static class ActionValidator
         if (HexBuildingActions.Handles(intent.Kind)) return HexBuildingActions.Validate(world, intent,checkLocation);
         if (intent.Kind == ActionKind.Transfer && intent.ResourceId == "contribution") return "Contribution is non-transferable";
         bool mining = HexBuildingActions.CanMine(world, intent);
-        if (!mining && world.SectFacilities is not null && (intent.Kind is ActionKind.Gather or ActionKind.Brew) && !(intent.Kind==ActionKind.Gather&&world.HexMap?.Regional is {} topology&&world.Characters.Single(a=>a.Id==intent.ActorId).RegionId!=topology.Regions[0].Id)) return "Sect facilities require accepted sect work";
+        if (!mining && world.SectFacilities is not null && (intent.Kind is ActionKind.Gather or ActionKind.Brew) && !(intent.Kind==ActionKind.Gather&&world.HexMap?.Regional is {} topology&&actor.RegionId!=topology.Regions[0].Id)) return "Sect facilities require accepted sect work";
         if (checkLocation && world.DemoMapEnabled && TravelActions.RequiredLocation(intent.Kind) is { } location &&
-            world.Characters.Single(c => c.Id == intent.ActorId).DemoLocationId != location &&
-            !mining && !HexBuildingActions.HasService(world, intent.ActorId, location)) return "Action requires demo location: " + location;
+            actor.DemoLocationId != location &&
+            !mining && !HexBuildingActions.HasService(world, actor, location)) return "Action requires demo location: " + location;
         if (intent.Kind == ActionKind.ExploreDungeon) return DungeonActions.Validate(world, intent);
         if (PartyActions.Handles(intent.Kind)) return PartyActions.Validate(world, intent);
         if (intent.Kind == ActionKind.AcceptHunt) return HuntActions.Validate(world, intent);
@@ -98,7 +99,7 @@ public static class ActionValidator
         if (string.IsNullOrWhiteSpace(intent.ResourceId) || intent.Quantity <= 0) return "Invalid resource or quantity";
         if (intent.DurationTicks < 0 || intent.DurationTicks > long.MaxValue - world.Clock.Tick) return "Invalid duration";
         if (Inventory.Balance(world, intent.ActorId, intent.ResourceId) < intent.Quantity) return "Insufficient resources";
-        if (world.Characters.Single(c => c.Id == intent.ActorId) is var owner && (owner.EquippedWeaponId == intent.ResourceId || owner.CraftedWeaponId == intent.ResourceId || owner.EquippedArmorId == intent.ResourceId)) return "Unequip weapon before transferring it";
+        if (actor.EquippedWeaponId == intent.ResourceId || actor.CraftedWeaponId == intent.ResourceId || actor.EquippedArmorId == intent.ResourceId) return "Unequip weapon before transferring it";
         if (!InventoryCapacity.CanReceive(world, intent.TargetId, intent.ResourceId, intent.Quantity)) return "Recipient capacity exceeded";
         return null;
     }

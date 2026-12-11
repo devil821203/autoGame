@@ -10,7 +10,7 @@ public static class ActorKnowledge
 
     public static bool CanReadBoardEntry(WorldState world, CharacterState actor, MissionState mission) =>
         CanSeeMission(actor, mission) && (!world.DemoMapEnabled || actor.DemoLocationId == "sect" ||
-            HexBuildingActions.HasService(world, actor.Id, "sect"));
+            HexBuildingActions.HasService(world, actor, "sect"));
 
     public static bool CanInspectMissionBudget(WorldState world, CharacterState actor, MissionState mission) =>
         world.Organizations.Any(org => org.Id == mission.OrganizationId && GovernanceActions.CanManageMissions(world, actor, org));

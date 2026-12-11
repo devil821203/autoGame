@@ -1,0 +1,14 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+D11_UPDATE frame=0 world_seconds=600 frame_ms=178.27 advance_ms=170.48 clone_ms=4.80 validation_ms=25.42 decision_event_ms=104.57 decisions=24 pending=7 allocated_bytes=16691200
+D11_UPDATE frame=30 world_seconds=1200 frame_ms=38.86 advance_ms=31.80 clone_ms=2.64 validation_ms=9.32 decision_event_ms=15.16 decisions=12 pending=8 allocated_bytes=8929016
+D11_UPDATE frame=60 world_seconds=1800 frame_ms=40.43 advance_ms=33.34 clone_ms=3.09 validation_ms=10.72 decision_event_ms=13.95 decisions=12 pending=12 allocated_bytes=8138760
+D11_UPDATE frame=90 world_seconds=2400 frame_ms=28.25 advance_ms=21.14 clone_ms=3.11 validation_ms=9.50 decision_event_ms=4.24 decisions=12 pending=16 allocated_bytes=6606152
+D11_UPDATE frame=120 world_seconds=3000 frame_ms=30.42 advance_ms=23.51 clone_ms=3.08 validation_ms=7.97 decision_event_ms=6.35 decisions=12 pending=20 allocated_bytes=6646968
+D11_UPDATE frame=150 world_seconds=3600 frame_ms=28.64 advance_ms=21.34 clone_ms=2.46 validation_ms=13.45 decision_event_ms=4.55 decisions=12 pending=28 allocated_bytes=6335728
+D11_UPDATE frame=180 world_seconds=4200 frame_ms=22.24 advance_ms=15.04 clone_ms=2.57 validation_ms=7.67 decision_event_ms=3.91 decisions=12 pending=36 allocated_bytes=5560736
+D11_UPDATE frame=210 world_seconds=4800 frame_ms=22.97 advance_ms=15.84 clone_ms=2.56 validation_ms=8.28 decision_event_ms=3.82 decisions=12 pending=42 allocated_bytes=6344376
+D11_MAP cells=4096 frontier_chunks=0 simulation_multiplier=1
+D11_FRAME_COST renders=20 render_sum_ms=141.42 render_snapshot_sum_ms=97.73 simulation_clone_sum_ms=24.30 validation_sum_ms=92.32
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=56.86 p99_frame_ms=40.43 max_frame_ms=178.27 simulation_mean_ms=41.67 simulation_max_ms=171.23 world_seconds=4800 peak_working_bytes=469606400

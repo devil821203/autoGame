@@ -22,10 +22,9 @@ internal static class HexBuildingActions
         decimal.Ceiling((decimal)d.Ticks*w.SettlementRules!.DailyWage/w.Time!.Rules.TicksPerDay);
 
     internal static bool Handles(ActionKind kind) => kind is ActionKind.ConstructBuilding or ActionKind.CancelBuilding;
-    internal static bool HasService(WorldState w, string actorId, string service)
+    internal static bool HasService(WorldState w, CharacterState actor, string service)
     {
         if (w.HexMap is not { } map) return false;
-        var actor = w.Characters.Single(c => c.Id == actorId);
         return map.Buildings.Any(b => b.Status == BuildingStatus.Complete && b.OrganizationId == actor.OrganizationId &&
             b.Coord == HexNavigation.Position(map, actor) && map.BuildingDefinitions.Any(d => d.Id == b.DefinitionId && d.Service == service));
     }
