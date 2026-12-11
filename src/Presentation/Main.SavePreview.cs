@@ -106,9 +106,47 @@ public partial class Main
             while (button.Disabled) await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             if (preview.Text != "" || before != WorldCodec.Digest(engine.Snapshot()))
                 throw new InvalidOperationException("A closed preview overwrote the reopened selection");
+            VerifyFastForwardSavePicker(dialog, role, futurePath, futureContents);
             GD.Print("SAVE_PREVIEW_PASS JSON and SQLite role, seed, content version, incompatible file and missing selection preserve current world");
             GetTree().Quit();
         }
         catch(Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+    }
+
+    private void VerifyFastForwardSavePicker(FileDialog dialog, DemoStartingRole role, string incompatiblePath, string incompatibleContents)
+    {
+        StartPlayableDemo("快進存讀驗收", 73421, role);
+        long initialTime = engine.WorldTimeSeconds ?? throw new InvalidOperationException("Playable world did not open");
+        rate.Select(2);
+        rate.EmitSignal(OptionButton.SignalName.ItemSelected, 2L);
+        autonomousPlayerToggle!.ButtonPressed = true;
+        AdvanceSimulation(.25);
+        long savedTime = engine.WorldTimeSeconds!.Value;
+        if (speed != 4 || savedTime <= initialTime)
+            throw new InvalidOperationException($"The 4x control did not advance the playable world: {initialTime} -> {savedTime}, speed {speed}");
+        if (!paused) TogglePause();
+        string checkpoint = WorldCodec.Digest(engine.Snapshot());
+        Save();
+        string json = lastSave ?? throw new InvalidOperationException("JSON checkpoint missing");
+        SaveSqlite();
+        string sqlite = lastSave ?? throw new InvalidOperationException("SQLite checkpoint missing");
+        if (!json.EndsWith(".json", StringComparison.Ordinal) || !sqlite.EndsWith(".sqlite", StringComparison.Ordinal))
+            throw new InvalidOperationException("The save commands did not produce both formats");
+
+        foreach (string path in new[] { json, sqlite })
+        {
+            StartPlayableDemo("另一個驗收世界", 73422, role);
+            if (engine.WorldTimeSeconds != initialTime || checkpoint == WorldCodec.Digest(engine.Snapshot()))
+                throw new InvalidOperationException("The alternate world did not open before loading");
+            dialog.EmitSignal(FileDialog.SignalName.FileSelected, path);
+            if (!paused || lastSave != path || engine.WorldTimeSeconds != savedTime || WorldCodec.Digest(engine.Snapshot()) != checkpoint)
+                throw new InvalidOperationException($"The save picker did not restore the 4x checkpoint: {notice.Text}");
+        }
+        dialog.EmitSignal(FileDialog.SignalName.FileSelected, incompatiblePath);
+        if (!notice.Text.StartsWith("讀檔失敗", StringComparison.Ordinal) || !notice.Text.Contains(int.MaxValue.ToString()) ||
+            lastSave != sqlite || !paused || WorldCodec.Digest(engine.Snapshot()) != checkpoint ||
+            System.IO.File.ReadAllText(incompatiblePath) != incompatibleContents)
+            throw new InvalidOperationException("Opening an incompatible file changed the active session or the original file");
+        GD.Print($"SAVE_PICKER_FAST_FORWARD_PASS seed=73421 initial_seconds={initialTime} checkpoint_seconds={savedTime} formats=json,sqlite future_rejected=true");
     }
 }
