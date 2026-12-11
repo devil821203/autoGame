@@ -25,6 +25,7 @@ public partial class BoardBattlePanel : VBoxContainer
     private Texture2D wolfIcon = null!;
     private int displayedRound = -1;
     public string StatusText => status.Text;
+    internal string CombatLogText => log.Text;
     public override void _Ready()
     {
         wolfIcon = GD.Load<Texture2D>("res://assets/monsters/mountain_wolf_v01.png");
@@ -154,7 +155,6 @@ public partial class BoardBattlePanel : VBoxContainer
             pair.Value.Icon = actor?.MonsterKind == MonsterKind.Wolf ? wolfIcon : null;
             pair.Value.Modulate = actor?.Health == 0 ? Colors.Gray : f?.ActorId == w.ControlledCharacterId ? Colors.LightSkyBlue : f?.ActorId == target ? Colors.LightCoral : Colors.White;
         }
-        status.Text = $"Round {b.Round}｜{b.Phase}｜勝方 {b.Winner?.ToString() ?? "未定／平局"}｜上輪先攻 {string.Join(" → ", b.LastInitiative)}";
         string? error = ActionValidator.Validate(w, Intent(w)); submit.Disabled = error is not null;
         attack.Disabled = target is null || error is not null;
         attack.Text = move is null ? "普攻" : "移動後普攻";
@@ -167,7 +167,40 @@ public partial class BoardBattlePanel : VBoxContainer
                 .Select(f=>w.Characters.Single(c=>c.Id==f.ActorId).Name);
             selection.Text="目前可攻擊你的敵人："+string.Join("、",threatening.DefaultIfEmpty("無"));
         }
-        log.Text = string.Join("\n", w.Events.Where(e => e.ActionId == b.Id).TakeLast(8).Select(e => $"[{e.Tick}] {e.Kind}: {e.Detail}"));
+        var battleEvents = w.Events.Where(e => e.ActionId == b.Id);
+        if (!playable)
+        {
+            status.Text = $"Round {b.Round}｜{b.Phase}｜勝方 {b.Winner?.ToString() ?? "未定／平局"}｜上輪先攻 {string.Join(" → ", b.LastInitiative)}";
+            log.Text = string.Join("\n", battleEvents.TakeLast(8).Select(e => $"[{e.Tick}] {e.Kind}: {e.Detail}"));
+            return;
+        }
+
+        var names = w.Characters.Where(actor => b.Fighters.Any(fighter => fighter.ActorId == actor.Id))
+            .ToDictionary(actor => actor.Id, actor => actor.Name, StringComparer.Ordinal);
+        var initiative = b.LastInitiative.Where(names.ContainsKey).Select(id => names[id]);
+        string phase = b.Phase == BoardBattlePhase.Active ? "交戰中" : "戰鬥已結束";
+        string result = b.Winner switch { BattleSide.Left => "左方勝利", BattleSide.Right => "右方勝利", _ => "平局" };
+        status.Text = $"第 {b.Round} 回合｜{phase}";
+        if (b.Phase == BoardBattlePhase.Finished) status.Text += $"｜{result}";
+        if (b.LastInitiative.Count > 0) status.Text += $"｜先攻順序 {string.Join(" → ", initiative)}";
+        log.Text = string.Join("\n", battleEvents.Reverse().Select(e => PlayerBattleLog(e, names, result))
+            .OfType<string>().Take(8).Reverse());
+    }
+
+    private static string? PlayerBattleLog(WorldEvent e, Dictionary<string, string> names, string result)
+    {
+        if (e.Kind == "BoardBattleEnded") return result;
+        if (e.Kind == "BoardMoveRejected" && names.TryGetValue(e.Detail, out string? mover)) return $"{mover} 無法移動";
+        if (e.Kind is not ("BoardMoved" or "BoardAttacked" or "BoardAttackRejected")) return null;
+        int suffix = e.Detail.LastIndexOf(':');
+        if (suffix < 0) return null;
+        string actors = e.Detail[..suffix];
+        if (e.Kind == "BoardMoved") return names.TryGetValue(actors, out mover) ? $"{mover} 移動了位置" : null;
+        int arrow = actors.IndexOf("->", StringComparison.Ordinal);
+        if (arrow < 0 || !names.TryGetValue(actors[..arrow], out string? attacker) ||
+            !names.TryGetValue(actors[(arrow + 2)..], out string? targetName)) return null;
+        if (e.Kind == "BoardAttackRejected") return $"{attacker} 未能攻擊 {targetName}";
+        return int.TryParse(e.Detail.AsSpan(suffix + 1), out int damage) ? $"{attacker} 攻擊 {targetName}，造成 {damage} 點傷害" : null;
     }
 }
 

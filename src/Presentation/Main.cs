@@ -409,6 +409,18 @@ public partial class Main : Control
             StepTicks(1); Render(); var w = engine.Snapshot();
             if (w.BoardBattle!.Round != 1 || !w.Events.Any(e => e.Kind == "BoardAttacked" && e.Detail.StartsWith("player->", StringComparison.Ordinal)) ||
                 !boardBattlePanel.StatusText.Contains("Round 1")) throw new InvalidOperationException("Board input or display failed");
+            var playerView = engine.Snapshot();
+            int playerIndex = playerView.Characters.FindIndex(actor => actor.Id == playerView.ControlledCharacterId);
+            var playerName = playerView.Characters[playerIndex].Name;
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)[0];
+            playerView.Characters[playerIndex] = playerView.Characters[playerIndex] with { DemoRole = role };
+            boardBattlePanel.Refresh(playerView);
+            if (!boardBattlePanel.StatusText.Contains("第 1 回合") || !boardBattlePanel.StatusText.Contains(playerName) ||
+                !boardBattlePanel.CombatLogText.Contains($"{playerName} 攻擊 ") || !boardBattlePanel.CombatLogText.Contains("點傷害") ||
+                boardBattlePanel.CombatLogText.Contains("BoardAttacked") || boardBattlePanel.CombatLogText.Contains("player->"))
+                throw new InvalidOperationException("Player battle summary did not preserve damage and names without event identifiers");
+            GD.Print("BOARD_PLAYER_LOG_PASS names=true damage=true internal_events=false");
+            boardBattlePanel.Refresh(w);
             string digest = WorldCodec.Digest(w); Save(); Load(); Render();
             if (digest != WorldCodec.Digest(engine.Snapshot())) throw new InvalidOperationException("Board save changed state");
             boardBattlePanel.ToggleAutoCombat(true); Render();
