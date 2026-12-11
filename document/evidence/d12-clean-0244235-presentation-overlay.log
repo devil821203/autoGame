@@ -1,0 +1,17 @@
+G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\Main.ConstructionScenario.cs(29,17): error CS0103: 名稱 'playableDemoMenu' 不存在於目前的內容中 [G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\CultivationGame.csproj]
+G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\Main.DemoPerformance.cs(39,13): error CS0103: 名稱 'playableDemoMenu' 不存在於目前的內容中 [G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\CultivationGame.csproj]
+G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\Main.MapDaylightSmoke.cs(204,20): error CS1061: 'HexMapCanvas' 未包含 'ShowTerrain' 的定義，也找不到可接受類型 'HexMapCanvas' 第一個引數的可存取擴充方法 'ShowTerrain' (是否遺漏 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\CultivationGame.csproj]
+G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\Main.MapDaylightSmoke.cs(207,20): error CS1061: 'HexMapCanvas' 未包含 'ShowTerrain' 的定義，也找不到可接受類型 'HexMapCanvas' 第一個引數的可存取擴充方法 'ShowTerrain' (是否遺漏 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\CultivationGame.csproj]
+G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\Main.PlayerPanels.cs(41,13): error CS0103: 名稱 'StartPlayableDemo' 不存在於目前的內容中 [G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\CultivationGame.csproj]
+
+建置失敗。
+
+G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\Main.ConstructionScenario.cs(29,17): error CS0103: 名稱 'playableDemoMenu' 不存在於目前的內容中 [G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\CultivationGame.csproj]
+G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\Main.DemoPerformance.cs(39,13): error CS0103: 名稱 'playableDemoMenu' 不存在於目前的內容中 [G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\CultivationGame.csproj]
+G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\Main.MapDaylightSmoke.cs(204,20): error CS1061: 'HexMapCanvas' 未包含 'ShowTerrain' 的定義，也找不到可接受類型 'HexMapCanvas' 第一個引數的可存取擴充方法 'ShowTerrain' (是否遺漏 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\CultivationGame.csproj]
+G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\Main.MapDaylightSmoke.cs(207,20): error CS1061: 'HexMapCanvas' 未包含 'ShowTerrain' 的定義，也找不到可接受類型 'HexMapCanvas' 第一個引數的可存取擴充方法 'ShowTerrain' (是否遺漏 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\CultivationGame.csproj]
+G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\Main.PlayerPanels.cs(41,13): error CS0103: 名稱 'StartPlayableDemo' 不存在於目前的內容中 [G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\CultivationGame.csproj]
+    0 個警告
+    5 個錯誤
+
+經過時間 00:00:01.70
