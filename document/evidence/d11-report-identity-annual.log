@@ -1,0 +1,4 @@
+﻿D11_SOAK seed=73419 start=10368000 target=10368000 day_seconds=86400 days_per_year=120
+PASS existing report and checkpoint unchanged for seed 73419
+D11_SOAK seed=73420 start=10368000 target=10368000 day_seconds=86400 days_per_year=120
+PASS existing report and checkpoint unchanged for seed 73420

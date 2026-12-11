@@ -49,6 +49,30 @@ internal static class SqlitePersistenceTests
                 day.GetProperty("WorldSeconds").GetInt64() == secondsPerDay, "Recovery did not publish the correct report");
             Check(store.Load(checkpoint).Time!.DiscreteEvents!.WorldTime == 2 * secondsPerDay,
                 "The second checkpoint was lost when report publication failed");
+
+            string thirdReport = Path.Combine(root, "day-000003.json");
+            Directory.CreateDirectory(thirdReport);
+            try
+            {
+                byte[] checkpointBefore = File.ReadAllBytes(checkpoint);
+                foreach (string wrongReport in new[]
+                {
+                    "{",
+                    """{"Seed":73420,"Day":2,"WorldSeconds":172800}""",
+                    """{"Seed":73419,"Day":1,"WorldSeconds":172800}""",
+                    """{"Seed":73419,"Day":2,"WorldSeconds":86400}"""
+                })
+                {
+                    File.WriteAllText(secondReport, wrongReport);
+                    Reject(() => DemoSoak.Run(files.DirectoryPath, seed, 1), "Soak resumed with a mismatched report");
+                    Check(File.ReadAllText(secondReport) == wrongReport &&
+                        File.ReadAllBytes(checkpoint).SequenceEqual(checkpointBefore), "Resume rewrote rejected history");
+                }
+            }
+            finally
+            {
+                Directory.Delete(thirdReport);
+            }
         }
         finally
         {

@@ -1,0 +1,10 @@
+﻿Seed 73419 published annual archive document\evidence\d11-town-services\seed-73419\year-1.sqlite
+D11_SOAK seed=73419 start=10368000 target=10368000 day_seconds=86400 days_per_year=120
+D11_REPORT_RESTORED seed=73419 day=120 world_seconds=10368000
+D11_SOAK seed=73419 start=10368000 target=10368000 day_seconds=86400 days_per_year=120
+PASS seed=73419 checkpoint_and_original_unchanged=8575CBE260D44B67046ADC3ED9F4798403CC15034CCC79C12C373DCE9AB3A104 restored_report_matches=6EB8105ED35938E12923380DEA4DC81A0E746AF99156454B2093EA1645E9F7DC repeat_unchanged=true
+Seed 73420 published annual archive document\evidence\d11-working-residents\seed-73420\year-1.sqlite
+D11_SOAK seed=73420 start=10368000 target=10368000 day_seconds=86400 days_per_year=120
+D11_REPORT_RESTORED seed=73420 day=120 world_seconds=10368000
+D11_SOAK seed=73420 start=10368000 target=10368000 day_seconds=86400 days_per_year=120
+PASS seed=73420 checkpoint_and_original_unchanged=F154AE826EEF1CC607F39BD5335E23157359B1A117E9A3B719802AF115861848 restored_report_matches=CE84A03CD715909A92599F866311E05D5BB430160E34E6D2591ECF724AA988D5 repeat_unchanged=true

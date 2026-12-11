@@ -30,7 +30,11 @@ public static class DemoSoak
         {
             long savedDay = time / dayLength;
             string savedReport = Path.Combine(root, $"day-{savedDay:D6}.json");
-            if (!File.Exists(savedReport))
+            if (File.Exists(savedReport))
+            {
+                ValidateDailyReport(savedReport, seed, savedDay, time);
+            }
+            else
             {
                 PublishDailyReport(root, seed, savedDay, time, world);
                 Console.WriteLine($"D11_REPORT_RESTORED seed={seed} day={savedDay} world_seconds={time}");
@@ -69,6 +73,30 @@ public static class DemoSoak
             PublishDailyReport(root, seed, day, time, sample);
             Console.WriteLine($"D11_DAY seed={seed} day={day} world_seconds={time}");
         }
+    }
+
+    private static void ValidateDailyReport(string path, ulong seed, long day, long seconds)
+    {
+        using var stream = File.OpenRead(path);
+        try
+        {
+            using var document = JsonDocument.Parse(stream);
+            var report = document.RootElement;
+            if (report.ValueKind == JsonValueKind.Object &&
+                report.TryGetProperty("Seed", out var reportSeed) &&
+                reportSeed.ValueKind == JsonValueKind.Number && reportSeed.TryGetUInt64(out var actualSeed) &&
+                report.TryGetProperty("Day", out var reportDay) &&
+                reportDay.ValueKind == JsonValueKind.Number && reportDay.TryGetInt64(out var actualDay) &&
+                report.TryGetProperty("WorldSeconds", out var reportTime) &&
+                reportTime.ValueKind == JsonValueKind.Number && reportTime.TryGetInt64(out var actualTime) &&
+                actualSeed == seed && actualDay == day && actualTime == seconds)
+                return;
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidDataException($"Invalid daily report JSON: {path}", error);
+        }
+        throw new InvalidDataException($"Daily report does not match the checkpoint: {path}");
     }
 
     private static void PublishDailyReport(string root, ulong seed, long day, long time, WorldState sample)
