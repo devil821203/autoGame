@@ -206,6 +206,10 @@ public partial class Main : Control
         externalMarket.Requested+=intent=>{SubmitTracked(intent);if (!engine.ActionDrivenTimeEnabled) notice.Text="額外市場交易已排隊，推進Tick結算。";};
         settlements.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "聚落指令已排隊，推進Tick查看結果。"; };
         journal = new EventJournalPanel { Name = "事件查詢", ReadWorld = () => engine.Snapshot(), PlayerKnowledgeOnly = playerView }; tabs.AddChild(journal);
+        journal.LocationRequested += cell =>
+        {
+            if (hexMap.Locate(cell)) tabs.CurrentTab = tabs.GetTabIdxFromControl(hexMap);
+        };
         if (playerView)
         {
             actors.Hide();
@@ -306,6 +310,7 @@ public partial class Main : Control
         if (OS.GetCmdlineUserArgs().Contains("--expedition-smoke")) ExpeditionSmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--performance-smoke")) PerformanceSmokeTest();
         var args = OS.GetCmdlineUserArgs();
+        if (args.Contains("--journey-journal-smoke")) Callable.From(JourneyJournalSmokeTest).CallDeferred();
         int create = Array.IndexOf(args, "--e2e-create");
         int resume = Array.IndexOf(args, "--e2e-resume");
         if (create >= 0 || resume >= 0)
@@ -709,6 +714,44 @@ public partial class Main : Control
             GD.Print("GAMEPLAY_UI_SMOKE_PASS: inventory, player buy/sell, mission acceptance/delivery, observed authority, save/load"); GetTree().Quit();
         }
         catch (Exception error) { GD.PrintErr("GAMEPLAY_UI_SMOKE_FAIL: " + error); GetTree().Quit(1); }
+    }
+
+    private void JourneyJournalSmokeTest()
+    {
+        try
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(entry => entry.Id == "wanderer");
+            StartPlayableDemo("抵達紀錄", 73419, role);
+            var world = engine.Snapshot();
+            var map = world.HexMap!;
+            HexCoord origin = HexNavigation.Position(map, world.Characters.Single(actor => actor.Id == world.ControlledCharacterId));
+            HexCoord destination = origin.Neighbors().First(cell => map.Tiles.Any(tile => tile.Coord == cell && HexNavigation.Passable(tile)));
+            hexMap.Select(destination);
+            hexMap.Travel();
+            world = engine.Snapshot();
+            if (!world.Events.Any(e => e.Kind == "HexArrived" && e.Detail == $"{world.ControlledCharacterId}:{destination}"))
+                throw new InvalidOperationException("Journey did not produce a personal arrival event");
+            var tabs = (TabContainer)journal.GetParent();
+            tabs.CurrentTab = tabs.GetTabIdxFromControl(journal);
+            journal.Filter("HexArrived", "");
+            string displayed = journal.DisplayText;
+            if (!displayed.Contains($"抵達地塊 ({destination.Q},{destination.R})") || displayed.Contains("HexArrived"))
+                throw new InvalidOperationException("Personal arrival was missing from the player journal");
+            var other = world.Characters.First(actor => actor.Id != world.ControlledCharacterId);
+            world.Events.Add(new(world.NextSequence, world.Clock.Tick, "foreign-arrival", "HexArrived", $"{other.Id}:{origin}"));
+            journal.Refresh(world);
+            if (journal.DisplayText != displayed) throw new InvalidOperationException("Another actor's arrival was disclosed");
+            hexMap.Select(origin);
+            var locate = journal.FindChildren("*", "Button", true, false).OfType<Button>()
+                .Single(button => button.Text == "在地圖查看最近地點");
+            if (locate.Disabled) throw new InvalidOperationException("Known arrival did not enable map focus");
+            locate.EmitSignal(BaseButton.SignalName.Pressed);
+            if (hexMap.Selection != destination || tabs.CurrentTab != tabs.GetTabIdxFromControl(hexMap) || hexMap.Canvas.FollowPlayer)
+                throw new InvalidOperationException("Journal did not focus the known arrival cell");
+            GD.Print("JOURNEY_JOURNAL_PASS live_arrival=true known_map_focus=true foreign_arrival_hidden=true");
+            GetTree().Quit();
+        }
+        catch (Exception error) { GD.PrintErr("JOURNEY_JOURNAL_FAIL: " + error); GetTree().Quit(1); }
     }
 
     private void WorldEventsSmokeTest()

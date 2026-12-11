@@ -106,8 +106,21 @@ public partial class HexMapPanel : VBoxContainer
     }
     public void ChooseRegion(string id)
     {
-        var world=ReadWorld();var region=world.HexMap?.Regional?.Regions.SingleOrDefault(r=>r.Id==id);if(region is null)return;
-        followBox.ButtonPressed=false;Select(region.Town);regions.Select(regionIds.IndexOf(id));canvas.CenterOn(region.Town);
+        var world = ReadWorld();
+        var region = world.HexMap?.Regional?.Regions.SingleOrDefault(r => r.Id == id);
+        if (region is null || !Locate(world, region.Town)) return;
+        regions.Select(regionIds.IndexOf(id));
+    }
+    internal bool Locate(HexCoord cell) => Locate(ReadWorld(), cell);
+    private bool Locate(WorldState world, HexCoord cell)
+    {
+        if (world.HexMap?.Tiles.Any(tile => tile.Coord == cell) != true || !IsKnown(world, cell)) return false;
+        followBox.SetPressedNoSignal(false);
+        canvas.FollowPlayer = false;
+        Selection = cell;
+        Refresh(world);
+        canvas.CenterOn(cell);
+        return true;
     }
     public void EnterSelectedSite()
     {
