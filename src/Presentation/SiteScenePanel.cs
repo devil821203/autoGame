@@ -21,8 +21,7 @@ public partial class SiteScenePanel : VBoxContainer
     private SceneSite? bound;
     private Label summary = null!;
     private Label selection = null!;
-    private Control holder = null!;
-    private SiteCourtyard? courtyard;
+    private LocalSceneViewport siteViewport = null!;
     private HFlowContainer services = null!;
     private HFlowContainer constructionRow = null!;
     private HFlowContainer placementRow = null!;
@@ -97,7 +96,8 @@ public partial class SiteScenePanel : VBoxContainer
         publishConstruction = new Button { Text = "發布施工工單" }; constructionRow.AddChild(publishConstruction);
         publishConstruction.Pressed += PublishBlueprint;
         constructionStatus = new Label(); constructionRow.AddChild(constructionStatus);
-        holder = new Control { CustomMinimumSize = new(850, 670), MouseFilter = MouseFilterEnum.Ignore }; AddChild(holder);
+        siteViewport = new LocalSceneViewport { SizeFlagsVertical = SizeFlags.ExpandFill };
+        AddChild(siteViewport);
     }
     private static void Add(Container row, string name, Action action)
     { var button = new Button { Text = name }; row.AddChild(button); button.Pressed += action; }
@@ -377,7 +377,7 @@ public partial class SiteScenePanel : VBoxContainer
         var site = world.HexMap?.Sites.SingleOrDefault(s => s.Id == ActiveSiteId);
         if (site is null || !SceneSites.CanEnter(world, site))
         {
-            if (courtyard is not null) { holder.RemoveChild(courtyard); courtyard.QueueFree(); courtyard = null; }
+            if (bound is not null) siteViewport.SetScene(null, Vector2.Zero, reset: false);
             foreach (var child in services.GetChildren()) { services.RemoveChild(child); child.QueueFree(); }
             bound = null; ActiveSiteId = null; UnlockedSlots = 0;
             RefreshConstruction(world);
@@ -385,9 +385,9 @@ public partial class SiteScenePanel : VBoxContainer
         }
         if (bound is null || bound.Id != site.Id || bound.MainLevel != site.MainLevel || !bound.Slots.SequenceEqual(site.Slots) || bound.Name != site.Name || bound.MainBuilding != site.MainBuilding || bound.Kind != site.Kind || bound.OrganizationId != site.OrganizationId)
         {
-            if (courtyard is not null) { holder.RemoveChild(courtyard); courtyard.QueueFree(); }
-            courtyard = GD.Load<PackedScene>($"res://Scenes/Areas/{site.Kind}Site.tscn").Instantiate<SiteCourtyard>();
-            holder.AddChild(courtyard); courtyard.Bind(site); courtyard.Selected += id => selection.Text = id == "main"
+            var courtyard = GD.Load<PackedScene>($"res://Scenes/Areas/{site.Kind}Site.tscn").Instantiate<SiteCourtyard>();
+            siteViewport.SetScene(courtyard, SiteCourtyard.SceneSize, reset: bound?.Id != site.Id);
+            courtyard.Bind(site); courtyard.Selected += id => selection.Text = id == "main"
                 ? $"{site.MainBuilding} Lv.{site.MainLevel}｜此主建築只控制本場景建築格；升級操作尚未開放。"
                 : $"{site.Name}／建築格 {id}"+(placementRow.Visible ? "｜在施工選單選擇工址、房間尺寸與入口。" : "");
             courtyard.ExitRequested += () => BackToMap?.Invoke();

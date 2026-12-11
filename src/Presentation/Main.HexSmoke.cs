@@ -21,6 +21,7 @@ public partial class Main
             for (int n = 0; n < 20; n++) engine.Step();
             Render();
             if (!sectScene.Courtyard.PlayerPresent) throw new InvalidOperationException("Sect scene did not synchronize with hex arrival");
+            await VerifySiteViewport(tabs);
             hexMap.Select(new(4, 3)); hexMap.Build();
             if (!engine.Step().Single().Accepted) throw new InvalidOperationException("UI construction rejected");
             Render(); hexMap.Cancel();
@@ -35,5 +36,46 @@ public partial class Main
             GetTree().Quit();
         }
         catch (Exception error) { GD.PrintErr("HEX_WORLD_UI_SMOKE_FAIL: " + error); GetTree().Quit(1); }
+    }
+
+    private async Task VerifySiteViewport(TabContainer tabs)
+    {
+        hexMap.ChooseSite("organization:sect");
+        hexMap.EnterSelectedSite();
+        if (tabs.CurrentTab != tabs.GetTabIdxFromControl(siteScene) || siteScene.ActiveSiteId != "organization:sect")
+            throw new InvalidOperationException("Map entrance did not open the independent sect site");
+
+        var state = engine.Snapshot();
+        string digest = WorldCodec.Digest(state);
+        var viewport = (ScrollContainer)siteScene.FindChild("CourtyardViewport", true, false);
+        var zoom = (OptionButton)siteScene.FindChild("CourtyardZoom", true, false);
+        var mainBuilding = viewport.FindChildren("*", "Button", true, false).OfType<Button>()
+            .Single(button => button.Text.StartsWith("宗門大殿 ", StringComparison.Ordinal));
+        zoom.Select(zoom.ItemCount - 1);
+        zoom.EmitSignal(OptionButton.SignalName.ItemSelected, (long)zoom.Selected);
+        await SettleSceneViewport();
+        RevealSceneViewport(viewport);
+        viewport.GetHScrollBar().Value = 150;
+        viewport.EnsureControlVisible(mainBuilding);
+        await SettleSceneViewport();
+        var position = mainBuilding.GetGlobalRect().GetCenter();
+        if (viewport.ScrollHorizontal <= 0 || !viewport.GetGlobalRect().HasPoint(position) ||
+            !GetViewport().GetVisibleRect().HasPoint(position))
+            throw new InvalidOperationException("Zoomed site building was not in the panned view");
+        GetViewport().PushInput(new InputEventMouseMotion { Position = position });
+        GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = position });
+        GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = position });
+        if (!siteScene.FindChildren("*", "Label", true, false).OfType<Label>()
+                .Any(label => label.Text.Contains("此主建築只控制本場景建築格", StringComparison.Ordinal)))
+            throw new InvalidOperationException("The zoomed site building stopped receiving click input");
+
+        var actorIndex = state.Characters.FindIndex(actor => actor.Id == state.ControlledCharacterId);
+        state.Characters[actorIndex] = state.Characters[actorIndex] with { HexPosition = new(3, 2) };
+        siteScene.Refresh(state);
+        if (siteScene.ActiveSiteId is not null || viewport.IsVisibleInTree() ||
+            WorldCodec.Digest(engine.Snapshot()) != digest)
+            throw new InvalidOperationException("The site view remained accessible after departure or affected the world");
+        tabs.CurrentTab = tabs.GetTabIdxFromControl(hexMap);
+        GD.Print("SITE_CAMERA_PASS normal_map_entrance=true zoom=true pan=true rendered_hotspot=true departure_hidden=true unchanged_world=true");
     }
 }

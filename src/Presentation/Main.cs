@@ -279,8 +279,16 @@ public partial class Main : Control
         if (OS.GetCmdlineUserArgs().Contains("--medicine-only-smoke")) MedicineOnlySmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--board-battle-smoke")) BoardBattleSmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--stamina-smoke")) StaminaSmokeTest();
-        if (OS.GetCmdlineUserArgs().Contains("--sect-scene-smoke")) SectSceneSmokeTest();
-        if (OS.GetCmdlineUserArgs().Contains("--hex-world-smoke")) HexWorldSmokeTest();
+        if (launchOptions.Contains("--sect-scene-smoke"))
+        {
+            SectSceneSmokeTest();
+            return;
+        }
+        if (launchOptions.Contains("--hex-world-smoke"))
+        {
+            HexWorldSmokeTest();
+            return;
+        }
         if (OS.GetCmdlineUserArgs().Contains("--site-scenes-smoke")) SiteScenesSmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--w9-visible-smoke")) CompareVisibleConstruction();
         if (OS.GetCmdlineUserArgs().Contains("--w9-governance-smoke")) CheckSiteGovernanceUi();

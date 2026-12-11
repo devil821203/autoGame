@@ -5,6 +5,7 @@ namespace Cultivation.Presentation;
 
 public partial class SiteCourtyard : Node2D
 {
+    internal static readonly Vector2 SceneSize = new(850, 670);
     private readonly Font drawFont = PresentationFonts.Create();
     private SceneSite? site;
     private readonly List<Node> controls = [];
@@ -41,7 +42,7 @@ public partial class SiteCourtyard : Node2D
             SiteKind.Sect => new("49634e"), SiteKind.Gang => new("625342"),
             SiteKind.Stronghold => new("51473c"), SiteKind.Village => new("69754b"), SiteKind.Town => new("68716b"), _ => new("596571")
         };
-        DrawRect(new(0, 0, 850, 670), ground.Darkened(.3f));
+        DrawRect(new(Vector2.Zero, SceneSize), ground.Darkened(.3f));
         DrawRect(new(25, 40, 800, 600), ground);
         DrawRect(new(400, 145, 50, 485), new Color("aaa087"));
         DrawRect(new(50, 150, 750, 18), new Color("aaa087"));

@@ -1,0 +1,5 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+SECT_SCENE_UI_SMOKE_FAIL: System.InvalidOperationException: Zoomed and panned exchange hotspot did not respond
+   at Cultivation.Presentation.Main.SectSceneSmokeTest() in G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\Main.SectSceneSmoke.cs:line 51
