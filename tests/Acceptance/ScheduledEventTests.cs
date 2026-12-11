@@ -40,6 +40,45 @@ internal static class ScheduledEventTests
                 Check(rows.SequenceEqual(scheduledFirst?new[]{trip.Id,transfer.Id}:new[]{transfer.Id,trip.Id}),"Same-time order changed");
             }
         }),
+        ("Scheduled work validates a unique current event and discards obsolete versions", () => {
+            var world = LifeEventScenario.Create();
+            var engine = new SimulationEngine(world);
+            engine.AdvanceTo(1020);
+            var trip = Travel("versioned-trip", Neighbor(world, "npc:03").ToString(), "npc:03");
+            var transfer = new ActionIntent("versioned-transfer", "player", "npc:04", "iron-material", 1, 0, DecisionSource.Player);
+            engine.Submit(trip);
+            engine.Submit(transfer);
+            engine.AdvanceTo(1020);
+            var saved = engine.Snapshot();
+            var events = saved.Time!.DiscreteEvents!;
+            var scheduled = events.Pending.Single(e => e.Kind == SimulationEventKind.ScheduledWork && e.CorrelationId == trip.Id);
+            var deferred = events.Pending.Single(e => e.Kind == SimulationEventKind.DeferredWork && e.CorrelationId == transfer.Id);
+
+            var duplicate = WorldCodec.Clone(saved);
+            new EventScheduler(duplicate.Time!.DiscreteEvents!).Schedule(scheduled.DueAt, scheduled.Kind, scheduled.CorrelationId, scheduled.ActorId, scheduled.Detail);
+            try { _ = new SimulationEngine(duplicate); throw new Exception("Duplicate current completion accepted"); }
+            catch (InvalidDataException error) when (error.Message == "Scheduled work deadline/event mismatch") { }
+
+            var wrongSequence = WorldCodec.Clone(saved);
+            var pending = wrongSequence.Time!.DiscreteEvents!.Pending;
+            pending[pending.IndexOf(deferred)] = deferred with { Detail = "different-sequence" };
+            try { _ = new SimulationEngine(wrongSequence); throw new Exception("Mismatched deferred completion accepted"); }
+            catch (InvalidDataException error) when (error.Message == "Scheduled work deadline/event mismatch") { }
+
+            var queue = new EventScheduler(events);
+            queue.Cancel(scheduled.CorrelationId);
+            queue.Schedule(scheduled.DueAt, scheduled.Kind, scheduled.CorrelationId, scheduled.ActorId, scheduled.Detail);
+            var actions = saved.Time.ActionRuntime!.Actions;
+            actions[trip.Id] = actions[trip.Id] with { Version = events.Versions[trip.Id] };
+            queue.Schedule(scheduled.DueAt, SimulationEventKind.ScheduledWork, "obsolete-orphan");
+            queue.Schedule(scheduled.DueAt, SimulationEventKind.ScheduledWork, "obsolete-orphan");
+            var resumed = new SimulationEngine(saved);
+            resumed.AdvanceTo(scheduled.DueAt);
+            var finished = resumed.Snapshot();
+            Check(finished.Time!.DiscreteEvents!.Versions["obsolete-orphan"] == 2, "Multiple obsolete events changed cancellation behavior");
+            var completions = finished.Events.Where(e => e.Kind is "ScheduledWorkResolved" or "DeferredWorkResolved").Select(e => e.ActionId);
+            Check(completions.SequenceEqual(new[] { trip.Id, transfer.Id }), "Background event invalidation changed completion order or repeated an action");
+        }),
         ("Scheduled construction consumes reserved funds at exact event without invalid building timestamp",()=>{
             var w=LifeEventScenario.Create();var def=w.HexMap!.BuildingDefinitions.First(d=>d.Kind==OrganizationKind.Sect);var tile=w.HexMap.Tiles.First(t=>t.LocalOrganizationId=="sect"&&HexNavigation.Passable(t)&&!w.HexMap.Buildings.Any(b=>b.Coord==t.Coord));
             var e=new SimulationEngine(w);e.AdvanceTo(1020);var i=new ActionIntent("precise-build","player",tile.Coord.ToString(),"spirit-stone",def.Cost,0,DecisionSource.Player,ActionKind.ConstructBuilding,MissionId:def.Id,OrganizationId:"sect");

@@ -1,0 +1,11 @@
+PASS Scheduled seconds one hex preserves full duration from minute seventeen
+PASS Scheduled seconds interactive cross-region route advances each segment without grid rounding
+PASS Scheduled seconds gathering reserves once and completes exactly from off-grid start
+PASS Scheduled seconds deferred transfer waits its full duration and keeps shared validation
+PASS Scheduled and deferred equal-time work follows accepted global sequence
+PASS Scheduled work validates a unique current event and discards obsolete versions
+PASS Scheduled construction consumes reserved funds at exact event without invalid building timestamp
+PASS Scheduled cross-region closure interrupts at current tile without refunding paid travel AP
+PASS Scheduled construction cancel invalidates pending completion and refunds only once
+PASS Latest scheduled travel snapshot resumes the same remaining path and seconds
+10/10 passed

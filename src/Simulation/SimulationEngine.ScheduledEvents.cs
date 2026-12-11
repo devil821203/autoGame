@@ -8,9 +8,18 @@ public sealed partial class SimulationEngine
     private void SyncScheduledEvents(EventScheduler queue)
     {
         if(state.Time?.IndependentScheduledEvents!=true)return;
-        long now=state.Time.DiscreteEvents!.WorldTime,step=DiscreteTime.SecondsPerStep(state);
-        foreach(var item in state.Time.DiscreteEvents.Pending.Where(e=>e.Version==state.Time.DiscreteEvents.Versions[e.CorrelationId]&&
-            (e.Kind==SimulationEventKind.ScheduledWork&&!state.Scheduled.Any(t=>t.Intent.Id==e.CorrelationId)||e.Kind==SimulationEventKind.DeferredWork&&!state.Time.Deferred.Any(t=>t.Intent.Id==e.CorrelationId))).ToArray())queue.Cancel(item.CorrelationId);
+        var events = state.Time.DiscreteEvents!;
+        long now=events.WorldTime,step=DiscreteTime.SecondsPerStep(state);
+        var scheduledIds = state.Scheduled.Select(work => work.Intent.Id).ToHashSet(StringComparer.Ordinal);
+        var deferredIds = state.Time.Deferred.Select(work => work.Intent.Id).ToHashSet(StringComparer.Ordinal);
+        var obsolete = events.Pending.Where(item => (item.Kind switch
+        {
+            SimulationEventKind.ScheduledWork => !scheduledIds.Contains(item.CorrelationId),
+            SimulationEventKind.DeferredWork => !deferredIds.Contains(item.CorrelationId),
+            _ => false
+        }) && item.Version == events.Versions[item.CorrelationId]).ToArray();
+        foreach (var item in obsolete) queue.Cancel(item.CorrelationId);
+
         for(int n=0;n<state.Scheduled.Count;n++){
             var work=state.Scheduled[n];if(work.DueAtSeconds is null)state.Scheduled[n]=work with{DueAtSeconds=checked(now+(work.DueTick-state.Clock.Tick)*step)};
         }
@@ -19,9 +28,16 @@ public sealed partial class SimulationEngine
         }
         var pending=state.Scheduled.Select(t=>(t.Sequence,Due:t.DueAtSeconds!.Value,t.Intent,Kind:SimulationEventKind.ScheduledWork))
             .Concat(state.Time.Deferred.Select(t=>(t.Sequence,Due:t.DueAtSeconds!.Value,t.Intent,Kind:SimulationEventKind.DeferredWork))).OrderBy(t=>t.Sequence);
-        foreach(var work in pending)
-            if(!state.Time.DiscreteEvents.Pending.Any(e=>e.Kind==work.Kind&&e.CorrelationId==work.Intent.Id&&e.Detail==work.Sequence.ToString(System.Globalization.CultureInfo.InvariantCulture)&&e.Version==state.Time.DiscreteEvents.Versions[e.CorrelationId]))
-                queue.Schedule(work.Due,work.Kind,work.Intent.Id,work.Intent.ActorId,work.Sequence.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var liveWork = events.Pending
+            .Where(item => item.Kind is SimulationEventKind.ScheduledWork or SimulationEventKind.DeferredWork &&
+                item.Version == events.Versions[item.CorrelationId])
+            .Select(item => (item.Kind, item.CorrelationId, item.Detail)).ToHashSet();
+        foreach (var work in pending)
+        {
+            string sequence = work.Sequence.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (liveWork.Add((work.Kind, work.Intent.Id, sequence)))
+                queue.Schedule(work.Due, work.Kind, work.Intent.Id, work.Intent.ActorId, sequence);
+        }
     }
     private void CompleteScheduledEvent(SimulationEvent item)
     {
