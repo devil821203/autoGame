@@ -1,0 +1,17 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2582)
+D11_UPDATE frame=0 world_seconds=2400 frame_ms=314.09 advance_ms=309.96 clone_ms=6.75 validation_ms=26.33 decision_event_ms=215.75 decisions=60 pending=16 allocated_bytes=29291488
+D11_UPDATE frame=30 world_seconds=4800 frame_ms=119.69 advance_ms=115.80 clone_ms=4.17 validation_ms=13.64 decision_event_ms=89.04 decisions=48 pending=42 allocated_bytes=12081456
+D11_UPDATE frame=60 world_seconds=7200 frame_ms=116.81 advance_ms=113.05 clone_ms=2.26 validation_ms=13.90 decision_event_ms=87.61 decisions=48 pending=50 allocated_bytes=12898872
+D11_UPDATE frame=90 world_seconds=9600 frame_ms=60.90 advance_ms=57.09 clone_ms=2.06 validation_ms=7.40 decision_event_ms=38.12 decisions=48 pending=50 allocated_bytes=12471728
+D11_UPDATE frame=120 world_seconds=12000 frame_ms=52.99 advance_ms=49.07 clone_ms=2.11 validation_ms=7.83 decision_event_ms=34.43 decisions=48 pending=51 allocated_bytes=12067120
+D11_UPDATE frame=150 world_seconds=14400 frame_ms=55.27 advance_ms=51.50 clone_ms=2.09 validation_ms=7.37 decision_event_ms=37.48 decisions=48 pending=51 allocated_bytes=12589848
+D11_UPDATE frame=180 world_seconds=16800 frame_ms=59.13 advance_ms=55.26 clone_ms=1.96 validation_ms=7.18 decision_event_ms=36.49 decisions=48 pending=51 allocated_bytes=13028160
+D11_UPDATE frame=210 world_seconds=19200 frame_ms=57.48 advance_ms=53.47 clone_ms=2.02 validation_ms=7.87 decision_event_ms=38.78 decisions=48 pending=51 allocated_bytes=12141128
+D11_MAP cells=4352 frontier_chunks=1 simulation_multiplier=4
+D11_PACING mode=frames updates=8 elapsed_ms=4670.22
+D11_FRAME_COST renders=21 render_sum_ms=101.08 render_snapshot_sum_ms=82.25 simulation_clone_sum_ms=23.43 validation_sum_ms=91.51
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=51.39 p99_frame_ms=116.81 max_frame_ms=314.09 simulation_mean_ms=100.76 simulation_max_ms=310.79 world_seconds=19200 peak_working_bytes=505982976

@@ -21,13 +21,11 @@ public static class RegionalWorldIntegrity
         if(w.Time?.Content is null||t.GeneratorVersion!=1||t.Regions is null||t.Routes is null||t.Regions.Count!=t.Rules.Regions.Length||t.InitialResourceHerbs<=0||t.InitialMarketStock is null||t.InitialMarketStock.Any(p=>p.Value<=0||!w.Items.Any(i=>i.Id==p.Key))||
             t.Regions.Any(r=>r is null)||t.Routes.Any(r=>r is null)||map.Tiles.Count!=expectedTiles||t.Routes.Count!=t.Regions.Count-1||t.Routes.Select(r=>r.Id).Distinct().Count()!=t.Routes.Count)
             throw new InvalidDataException("Invalid generated region snapshot");
-        var regionsByCell = new Dictionary<HexCoord, WorldRegion>(map.Tiles.Count);
-        var walkable = new HashSet<HexCoord>();
+        var cells = new Dictionary<HexCoord, (WorldRegion Region, HexTile Tile)>(map.Tiles.Count);
         foreach (var tile in map.Tiles)
         {
-            if (RegionGeometry.At(map, tile.Coord) is not { } region || !regionsByCell.TryAdd(tile.Coord, region))
+            if (RegionGeometry.At(map, tile.Coord) is not { } region || !cells.TryAdd(tile.Coord, (region, tile)))
                 throw new InvalidDataException("Invalid generated region snapshot");
-            if (HexNavigation.Passable(tile)) walkable.Add(tile.Coord);
         }
         var visited = new HashSet<HexCoord>();
         var pending = new Queue<HexCoord>();
@@ -41,10 +39,11 @@ public static class RegionalWorldIntegrity
             pending.Enqueue(start);
             while(goals.Count>0 && pending.TryDequeue(out var cell))
             {
-                var region = regionsByCell.GetValueOrDefault(cell);
+                var region = cells[cell].Region;
                 foreach(var next in cell.Neighbors())
                 {
-                    if(!walkable.Contains(next) || visited.Contains(next) || !RegionGeometry.Allows(t, cell, next, region, regionsByCell[next])) continue;
+                    if (!cells.TryGetValue(next, out var destination) || !HexNavigation.Passable(destination.Tile) ||
+                        visited.Contains(next) || !RegionGeometry.Allows(t, cell, next, region, destination.Region)) continue;
                     visited.Add(next);
                     goals.Remove(next);
                     pending.Enqueue(next);
@@ -55,8 +54,9 @@ public static class RegionalWorldIntegrity
         for(int index=0;index<t.Regions.Count;index++)
         {
             var r=t.Regions[index];var configured=t.Rules.Regions[index];
-            if(r.Id!=configured.Id||r.Name!=configured.Name||r.Origin!=new HexCoord(index*t.Rules.Width,0)||r.Width!=t.Rules.Width||r.Height!=t.Rules.Height||regionsByCell.GetValueOrDefault(r.Town)?.Id!=r.Id||regionsByCell.GetValueOrDefault(r.Resource)?.Id!=r.Id||r.Town==r.Resource||
-                !map.Tiles.Any(tile=>tile.Coord==r.Town&&tile.Settlement is not null&&HexNavigation.Passable(tile))||!map.Tiles.Any(tile=>tile.Coord==r.Resource&&tile.Forest&&HexNavigation.Passable(tile))||
+            if(r.Id!=configured.Id||r.Name!=configured.Name||r.Origin!=new HexCoord(index*t.Rules.Width,0)||r.Width!=t.Rules.Width||r.Height!=t.Rules.Height||r.Town==r.Resource||
+                !cells.TryGetValue(r.Town, out var town) || town.Region.Id != r.Id || town.Tile.Settlement is null || !HexNavigation.Passable(town.Tile) ||
+                !cells.TryGetValue(r.Resource, out var resource) || resource.Region.Id != r.Id || !resource.Tile.Forest || !HexNavigation.Passable(resource.Tile) ||
                 !w.Organizations.Any(o=>o.Id==r.MarketOwner&&o.RegionId==r.Id)||!w.Organizations.Any(o=>o.Id==r.ResourceOwner&&o.RegionId==r.Id)||
                 !map.Sites.Any(s=>s.Anchor==r.Town&&s.Kind is SiteKind.Village or SiteKind.Town or SiteKind.City)||!CanReach(r.Town,[r.Resource]))
                 throw new InvalidDataException("Region lacks valid identity, settlement, resource or local access");
@@ -66,11 +66,14 @@ public static class RegionalWorldIntegrity
                     t.InitialMarketStock.Any(p=>w.Ledger.Where(e=>e.To==r.MarketOwner&&e.From=="$genesis"&&e.ResourceId==p.Key).Sum(e=>e.Quantity)!=p.Value))throw new InvalidDataException("Regional initial assets lack config-template provenance");
             }
         }
-        foreach(var route in t.Routes)
-            if(route is null||!route.From.IsAdjacentTo(route.To)||regionsByCell.GetValueOrDefault(route.From)?.Id!=route.FromRegion||regionsByCell.GetValueOrDefault(route.To)?.Id!=route.ToRegion||
-                !map.Tiles.Any(tile=>tile.Coord==route.From&&HexNavigation.Passable(tile))||!map.Tiles.Any(tile=>tile.Coord==route.To&&HexNavigation.Passable(tile)))throw new InvalidDataException("Invalid regional route");
-        foreach(var actor in w.Characters)
-            if(regionsByCell.GetValueOrDefault(HexNavigation.Position(map,actor))?.Id!=actor.RegionId)throw new InvalidDataException("Character region/hex disagree");
+        foreach (var route in t.Routes)
+            if (!route.From.IsAdjacentTo(route.To) ||
+                !cells.TryGetValue(route.From, out var from) || from.Region.Id != route.FromRegion || !HexNavigation.Passable(from.Tile) ||
+                !cells.TryGetValue(route.To, out var to) || to.Region.Id != route.ToRegion || !HexNavigation.Passable(to.Tile))
+                throw new InvalidDataException("Invalid regional route");
+        foreach (var actor in w.Characters)
+            if (cells.GetValueOrDefault(HexNavigation.Position(map, actor)).Region?.Id != actor.RegionId)
+                throw new InvalidDataException("Character region/hex disagree");
         if(w.Clock.Tick==0&&t.Routes.All(r=>r.Open)&&!CanReach(t.Regions[0].Town,t.Regions.Select(r=>r.Town)))throw new InvalidDataException("Initial regions not connected");
     }
 }
