@@ -21,7 +21,7 @@ internal static class DiscreteEventTests
         { Calls++; if (fail && Calls == 2) throw new InvalidOperationException("Injected decision failure"); return []; }
     }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[] {
-        ("World clone preserves consumed event IDs in an independent set", () => {
+        ("World clone preserves independent event queues, versions and action sequences", () => {
             var world = TestScenarioCatalog.Create("methods");
             DiscreteTime.EnableFresh(world);
             var state = world.Time!.DiscreteEvents!;
@@ -29,13 +29,22 @@ internal static class DiscreteEventTests
             queue.Schedule(1, SimulationEventKind.Signal, "first");
             queue.Schedule(2, SimulationEventKind.Signal, "second");
             queue.AdvanceTo(1, _ => { });
+            state.ActionSequences["first"] = 1;
 
             var clone = WorldCodec.Clone(world);
             var copy = clone.Time!.DiscreteEvents!;
-            Check(WorldCodec.Digest(clone) == WorldCodec.Digest(world), "Clone changed the world digest");
+            string originalDigest = WorldCodec.Digest(world);
+            Check(WorldCodec.Digest(clone) == originalDigest, "Clone changed the world digest");
             new EventScheduler(copy).AdvanceTo(2, _ => { });
             Check(state.ConsumedEventIds.Count == 1 && copy.ConsumedEventIds.Count == 2,
                 "Advancing the clone changed the original consumed event IDs");
+            var queueCopy = new EventScheduler(copy);
+            queueCopy.Cancel("second");
+            queueCopy.Schedule(3, SimulationEventKind.Signal, "third");
+            copy.ActionSequences["first"] = 2;
+            Check(WorldCodec.Digest(world) == originalDigest && copy.Pending.Any(item => item.CorrelationId == "third") &&
+                copy.Versions["second"] == state.Versions["second"] + 1 && copy.ActionSequences["first"] == 2,
+                "Queue, version, or action sequence changes leaked to the original world");
         }),
         ("DES exact 17 and 30 minute events resolve at their due seconds in stable order", () => {
             var s = Fresh(); var q = new EventScheduler(s); var seen = new List<string>();

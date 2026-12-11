@@ -25,8 +25,10 @@ public static class WorldCodec
             }
             if (info.Type == typeof(DiscreteEventState))
             {
-                info.Properties.Single(property => property.Name == nameof(DiscreteEventState.ConsumedEventIds))
-                    .ShouldSerialize = static (_,_) => false;
+                foreach (var property in info.Properties)
+                    if (property.Name is nameof(DiscreteEventState.ConsumedEventIds) or nameof(DiscreteEventState.Pending)
+                        or nameof(DiscreteEventState.Versions) or nameof(DiscreteEventState.ActionSequences))
+                        property.ShouldSerialize = static (_,_) => false;
                 return;
             }
             if (info.Type == typeof(HexMapState))
@@ -63,7 +65,13 @@ public static class WorldCodec
         {
             clone.Time!.Charges = time.Charges is null ? null! : new(time.Charges);
             if (time.DiscreteEvents is { } events)
-                clone.Time.DiscreteEvents!.ConsumedEventIds = events.ConsumedEventIds is null ? null! : new(events.ConsumedEventIds);
+            {
+                var clonedEvents = clone.Time.DiscreteEvents!;
+                clonedEvents.ConsumedEventIds = events.ConsumedEventIds is null ? null! : new(events.ConsumedEventIds);
+                clonedEvents.Pending = events.Pending is null ? null! : new(events.Pending);
+                clonedEvents.Versions = events.Versions is null ? null! : new(events.Versions, StringComparer.Ordinal);
+                clonedEvents.ActionSequences = events.ActionSequences is null ? null! : new(events.ActionSequences, StringComparer.Ordinal);
+            }
             if (time.EventDecisions is { } decisions)
                 clone.Time.EventDecisions!.Traces = decisions.Traces?.ToDictionary(pair => pair.Key,
                     pair => pair.Value is { } trace ? trace with
