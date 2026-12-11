@@ -1,0 +1,22 @@
+Baseline: git archive --format=zip 726f9b3 -- src config Directory.Build.props.
+Fresh Headless build failed with CS0246 DemoStartingRole. Adding role alone changed the failure to missing CharacterState.DemoRole. Copying both and forcing Rebuild passed.
+Presentation compiled with seven source inputs. The twelve-input and thirteen-input Windows candidates both failed the actual arrival-bookmark case. The source diagnostic established that the intended regional new world had never started.
+The first runtime failure named fixed daily settlement consumption. Adding the workspace SettlementDailyEconomy implementation exposed a second failure in the currency definition. With workspace CurrencyIntegrity and MarketOrderIntegrity, the regional world opened and a known arrival could be marked, located, and reloaded.
+Diagnostic changes were removed from the isolated candidate before final export. Workspace source was not adopted into Git.
+The following 16 workspace inputs were used to build the v3 candidate; this list is a tested candidate, not a claim of global minimality.
+718337727E4A953312498078940DA95C554624DCB234B7B5DE37DC0344399911 Workspace-match src/Domain/DemoStartingRole.cs
+E5F2B0CEC1BAFEE90578407A80D4D994A365095E75DDFB757BA005EE2DDA84F2 Workspace-match src/Domain/Models.cs
+D50A2D2DE0F29FA82C64438129F43CD3220CCF93397F8FD6CA7CB6A6AD4CD461 Workspace-match src/Presentation/Main.PlayableDemo.cs
+EF721BDF12B4950B6A28EF591C2C329322A1A0C6258FC57ECC775D9CE89BFB0E Workspace-match src/Presentation/HexMapCanvas.cs
+6C002D923A6A00EDF30882F3EC8708F505F1C49EDE05553311DB2A0663970FE0 Workspace-match src/Presentation/Main.cs
+24D3AB19A469DAD45B198006493417A1354ED09ECC76FB8265E426FB3E69931C Workspace-match src/Simulation/MarketOrders.cs
+F41BF797CB010758D724733293DF5154E0E9082D0BBF9C72416ECBD415B71F9A Workspace-match src/Presentation/DeveloperPanel.cs
+86974F222FCD114A82BB99FBD7ED6236A004A520D017DFE3B3EDB46DCA6152C4 Workspace-match src/Presentation/HexMapPanel.cs
+39879179D60E180CDE56764EBA431E8922625E39EFCD85E23BE6394DA8C89C1B Workspace-match config/characters/playable-demo-patient.json
+DD5B46009761AE6ED3F7AB55BA060C5EA8239CAE169009F79D0576F73C1EC787 Workspace-match config/characters/playable-demo-roles.json
+DD89D7929A9EF04EC2F4E97E1535060DD0B0E00786E556A6E5A71D6F214E29B5 Workspace-match config/combat/playable-demo-den.json
+F7D5BD59A36FF3176BEF3260545F1F5D83DF97DF352159D4DAA12531A64BAD33 Workspace-match config/items/playable-demo-spirit-stone.json
+AD16EF7BA81CA524D9CAFCF34B6B3A8950C14F5E6DE198245105E95305462425 Workspace-match config/organizations/playable-demo-starter-mission.json
+CD2A9DCE2281198DEF4C43E4E02260FF1648EDF8955B1BED8A634886B275709D Workspace-match src/Simulation/SettlementDailyEconomy.cs
+721945DAD3CD81014206BB54C51AB015FF1BCF18FDDB3B7A9DE4FFE22A2F78FF Workspace-match src/Simulation/CurrencyIntegrity.cs
+C8F83260C58A053C733CC08D9F486D375A0E68A8B739A77B16D05DB97F5266ED Workspace-match src/Simulation/MarketOrderIntegrity.cs
