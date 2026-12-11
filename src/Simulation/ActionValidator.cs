@@ -10,14 +10,15 @@ public static class ActionValidator
     internal static string? ValidateForTravel(WorldState world, ActionIntent intent)
         => ValidateCore(world, intent, false);
 
-    internal static string? ValidateDecision(WorldState world, ActionIntent intent, IReadOnlyDictionary<string, CharacterState> actors)
-        => ValidateCore(world, intent, true, actors: actors);
+    internal static string? ValidateDecision(WorldState world, ActionIntent intent, IReadOnlyDictionary<string, CharacterState> actors,
+        IReadOnlyDictionary<string, ActionPointBudget>? budgets)
+        => ValidateCore(world, intent, true, actors: actors, budgets: budgets);
     // Called only by the resolver for an already-paid, accepted deferred activity.
     internal static string? ValidateAcceptedCompletion(WorldState world,ActionIntent intent)
         =>ValidateCore(world,intent,true,world.Time?.PlayerControl is null);
 
     private static string? ValidateCore(WorldState world, ActionIntent intent, bool checkLocation, bool checkControl = true,
-        IReadOnlyDictionary<string, CharacterState>? actors = null)
+        IReadOnlyDictionary<string, CharacterState>? actors = null, IReadOnlyDictionary<string, ActionPointBudget>? budgets = null)
     {
         if (string.IsNullOrWhiteSpace(intent.Id) || intent.Id.StartsWith("$", StringComparison.Ordinal)) return "Invalid intent ID";
         if(world.Time?.ActionRuntime is not null&&intent.Id.StartsWith("service-work:",StringComparison.Ordinal))return "R2 reserves service-work: IDs for provider AP charges";
@@ -56,7 +57,7 @@ public static class ActionValidator
         if (!world.AlchemyEnabled && (intent.Kind is ActionKind.Brew or ActionKind.SectBrew || intent.Kind == ActionKind.AcceptSectWork && intent.ResourceId == "pill")) return "Alchemy disabled in this test world";
         if (intent.BoardTurn is not null) return "Unexpected board order payload";
         if (BoardBattleActions.Participant(world, intent.ActorId)) return "Actor in board battle";
-        var timeError = TimeActions.Validate(world, intent);
+        var timeError = TimeActions.Validate(world, intent, budgets);
         if (timeError is not null) return timeError;
         var staminaError = StaminaActions.Validate(world, intent);
         if (staminaError is not null) return staminaError;

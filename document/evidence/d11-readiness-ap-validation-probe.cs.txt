@@ -1,0 +1,54 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Text.Json;
+using Cultivation.Domain;
+using Cultivation.Simulation;
+
+var type = typeof(ActionValidator).Assembly.GetType("Cultivation.Simulation.TimeActions", true)!;
+var method = type.GetMethod("Validate", BindingFlags.NonPublic | BindingFlags.Static)!;
+var validate = method.CreateDelegate<Func<WorldState, ActionIntent,
+    IReadOnlyDictionary<string, ActionPointBudget>?, string?>>();
+var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();
+var results = new List<object>();
+foreach (int count in new[] { 500, 1000 })
+{
+    var engine = new SimulationEngine(PlayableDemoScenario.CreatePerformanceFixture(73419, role, count));
+    engine.AdvanceTo(600, autonomous: true);
+    var world = engine.Snapshot();
+    var time = world.Time!;
+    time.ActionDriven = time.ActionDriven! with { WaitActionPoints = 1 };
+    var roster = world.Characters
+        .Where(actor => actor.Id != world.ControlledCharacterId && actor.MonsterKind == MonsterKind.None && !time.Deferred.Any(work => work.Intent.ActorId == actor.Id))
+        .Take(32).ToArray();
+    int first = time.Budgets.FindIndex(budget => budget.ActorId == roster[0].Id);
+    int second = time.Budgets.FindIndex(budget => budget.ActorId == roster[1].Id);
+    time.Budgets[first] = time.Budgets[first] with { BusyThroughTick = world.Clock.Tick + 1 };
+    time.Budgets[second] = time.Budgets[second] with { Remaining = 0, BusyThroughTick = -1 };
+    time.Budgets.RemoveAll(budget => budget.ActorId == roster[2].Id);
+    var budgets = time.Budgets.ToDictionary(budget => budget.ActorId, StringComparer.Ordinal);
+    var requests = roster.Select(actor =>
+        new ActionIntent($"probe:{actor.Id}", actor.Id, actor.Id, "time", 1, 0, DecisionSource.Npc, ActionKind.Wait)).ToArray();
+    var expected = requests.Select(request => validate(world, request, null)).ToArray();
+    if (expected[0] != "Actor busy in timed action" || expected[1] != "Insufficient daily AP" ||
+        budgets.ContainsKey(roster[2].Id) || expected[2] is not null)
+        throw new InvalidOperationException("Busy, exhausted, missing or accepted case not reached");
+    for (int i = 0; i < requests.Length; i++)
+        if (validate(world, requests[i], budgets) != expected[i])
+            throw new InvalidOperationException($"Validation difference in {count}, case {i}");
+    for (int run = 0; run <= 4; run++)
+    {
+        bool reuse = run is 0 or 2 or 3;
+        long allocated = GC.GetAllocatedBytesForCurrentThread();
+        long started = Stopwatch.GetTimestamp();
+        int accepted = 0;
+        for (int round = 0; round < 120; round++)
+            foreach (var request in requests)
+                if (validate(world, request, reuse ? budgets : null) is null) accepted++;
+        double ms = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
+        if (accepted != expected.Count(result => result is null) * 120)
+            throw new InvalidOperationException("Acceptance count changed");
+        if (run != 0) results.Add(new { count, run, reuse, checks = 120 * requests.Length, accepted, ms, bytes });
+    }
+}
+Console.WriteLine(JsonSerializer.Serialize(results));

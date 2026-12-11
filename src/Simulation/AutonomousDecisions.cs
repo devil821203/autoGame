@@ -6,7 +6,7 @@ namespace Cultivation.Simulation;
 internal static class AutonomousDecisions
 {
     internal static void Queue(WorldState w, IActionPlanner planner, bool playerOnly = false, IReadOnlyList<string>? requestedActors = null,
-        IReadOnlyDictionary<string, CharacterState>? charactersById = null)
+        IReadOnlyDictionary<string, CharacterState>? charactersById = null, IReadOnlyDictionary<string, ActionPointBudget>? budgets = null)
     {
         var spatial = new WorldSpatialIndex(w, charactersById);
         IEnumerable<CharacterState> sourceActors=requestedActors is null?w.Characters:requestedActors.Select(id=>spatial.ById[id]);
@@ -43,10 +43,10 @@ internal static class AutonomousDecisions
             if (requestedActors is null&&!NpcDecisionTiming.Ready(w, actor, latestNotifications!.GetValueOrDefault(actor.Id, -1))) continue;
             w.Time?.IdleDecisions.Remove(actor.Id);
             if (w.MortalTrainingWork.Any(t => t.Intent.ActorId == actor.Id) || spatial.ScheduledActors.Contains(actor.Id) || w.Pending.Any(t => t.Intent.ActorId == actor.Id) ||
-                w.Time is not null && TimeActions.Budget(w, actor.Id).BusyThroughTick > w.Clock.Tick || requestedActors is null&&!AiLodScheduling.Due(w, actor, stamps!, latestNotifications!)) continue;
+                w.Time is not null && TimeActions.Budget(w, actor.Id, budgets).BusyThroughTick > w.Clock.Tick || requestedActors is null&&!AiLodScheduling.Due(w, actor, stamps!, latestNotifications!)) continue;
             if (actor.Stamina is { Resting: true } || w.Time?.ApRestingActors.Contains(actor.Id) == true || w.LifeSystem?.Work.Any(t => t.Intent.ActorId == actor.Id || t.Service?.ClientId == actor.Id) == true) continue;
             EventDecisions.RecordEvaluation(w, actor.Id);
-            if (TimeActions.NeedsApRest(w, actor.Id) && TimeActions.Budget(w, actor.Id).Remaining == 0) {
+            if (TimeActions.NeedsApRest(w, actor.Id, budgets) && TimeActions.Budget(w, actor.Id, budgets).Remaining == 0) {
                 var rest = new ActionIntent("ap-rest:" + actor.Id + ":" + w.Clock.Tick, actor.Id, actor.Id, "stamina", 1, 0, source, ActionKind.Rest, "AP不足，休息回復行動能力");
                 if (QueuePriority(rest, "Recover action points")) { evaluated++; continue; }
             }
@@ -242,7 +242,7 @@ internal static class AutonomousDecisions
                 EventDecisions.RecordCandidates(w, actor.Id, checkedCandidates, choice?.Intent,
                     [.. new[] { knownHerb, knownPill }.OfType<KnownMarketFact>()], ActorKnowledge.Describe(w, observation));
             if (choice is null) {
-                if (TimeActions.NeedsApRest(w, actor.Id)) {
+                if (TimeActions.NeedsApRest(w, actor.Id, budgets)) {
                     var rest = new ActionIntent("ap-recover:" + actor.Id + ":" + w.Clock.Tick, actor.Id, actor.Id, "stamina", 1, 0, source, ActionKind.Rest,
                         "目前無可行活動且AP未滿，先休息恢復");
                     if (QueuePriority(rest, "Recover action points when no other action is feasible")) continue;
@@ -257,7 +257,7 @@ internal static class AutonomousDecisions
         }
         ActionExecutor.Emit(w, "autonomy", "DecisionBudget", evaluated.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
-        string? ValidateCandidate(ActionIntent intent) => ActionValidator.ValidateDecision(w, intent, byId);
+        string? ValidateCandidate(ActionIntent intent) => ActionValidator.ValidateDecision(w, intent, byId, budgets);
 
         bool QueuePriority(ActionIntent intent, string reason, double score = 0)
         {

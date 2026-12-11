@@ -1,0 +1,1 @@
+Initial build failed CS8604 in TimeActions.Budget. Preserve prior defensive fallback for a malformed runtime ID and express the existing nonnullable actor ID contract at default construction.

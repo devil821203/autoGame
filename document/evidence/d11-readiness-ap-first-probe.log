@@ -1,0 +1,2 @@
+Initial micro test used the standard zero AP Wait cost, so its exhausted-budget assertion could not be reached. The isolated targeted fixture sets WaitActionPoints to 1 and checks TimeActions.Validate directly.
+Retry output directory locked by prior failed probe (MSB3027 / MSB3021). Build to fresh validation-retry output.

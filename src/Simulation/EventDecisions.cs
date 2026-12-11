@@ -98,9 +98,10 @@ public static class EventDecisions
     {
         private readonly WorldTimeState time = world.Time!;
         private readonly HashSet<string> busy = BusyActors(world);
-        private readonly Dictionary<string, long> busyThrough = world.Time!.Budgets
-            .ToDictionary(budget => budget.ActorId, budget => budget.BusyThroughTick, StringComparer.Ordinal);
         private readonly bool battleDelay = WorldPeriodEvents.Enabled(world) && world.Time!.BattleTime.Any(battle => battle.RemainingTicks > 0);
+
+        internal IReadOnlyDictionary<string, ActionPointBudget> Budgets { get; } = world.Time!.Budgets
+            .ToDictionary(budget => budget.ActorId, StringComparer.Ordinal);
 
         private static HashSet<string> BusyActors(WorldState world)
         {
@@ -134,7 +135,8 @@ public static class EventDecisions
             if (battleDelay || busy.Contains(actor.Id) || actor.Stamina?.Resting == true) return null;
             var mode = time.EventDecisions!;
             long now = time.DiscreteEvents!.WorldTime, step = DiscreteTime.SecondsPerStep(world);
-            long due = Math.Max(now, checked(busyThrough.GetValueOrDefault(actor.Id, -1) * step));
+            long busyThrough = Budgets.GetValueOrDefault(actor.Id)?.BusyThroughTick ?? -1;
+            long due = Math.Max(now, checked(busyThrough * step));
             if (mode.Traces.TryGetValue(actor.Id, out var previous) && previous.AtSeconds == now ||
                 mode.BudgetTick == world.Clock.Tick && mode.BudgetUsed >= world.Rules.DecisionBudget)
                 due = Math.Max(due, checked((world.Clock.Tick + 1) * step));
@@ -165,7 +167,8 @@ public static class EventDecisions
             mode.Traces[request.ActorId]=new(request.ActorId,now,request.Reasons.Order().ToArray(),false,null,[],"Decision request processed");
         }
         mode.BudgetUsed+=selected.Count;
-        AutonomousDecisions.Queue(w,new CountedPlanner(planner,mode),requestedActors:selected.Select(r=>r.ActorId).ToArray(),charactersById:index);
+        AutonomousDecisions.Queue(w, new CountedPlanner(planner, mode), requestedActors: selected.Select(r => r.ActorId).ToArray(),
+            charactersById: index, budgets: readiness.Budgets);
         foreach(var request in selected)
         {
             var pending=w.Pending.LastOrDefault(p=>p.Intent.ActorId==request.ActorId);

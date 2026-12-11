@@ -25,9 +25,15 @@ internal static class TimeActions
         return time.Costs.GetValueOrDefault(i.Kind, 1);
     }
     internal static long Day(WorldState w) => w.Clock.Tick / w.Time!.Rules.TicksPerDay;
-    internal static ActionPointBudget Budget(WorldState w, string actorId) => w.Time!.Budgets.SingleOrDefault(b => b.ActorId == actorId)
-        ?? new(actorId, Day(w), w.Time.Rules.DailyActionPoints);
-    internal static bool NeedsApRest(WorldState w, string id) => w.Time?.ActionDriven?.RestActionPointsPerStep is > 0 && Budget(w, id).Remaining < w.Time.Rules.DailyActionPoints;
+    internal static ActionPointBudget Budget(WorldState w, string actorId, IReadOnlyDictionary<string, ActionPointBudget>? budgets = null)
+    {
+        var budget = budgets is null || actorId is null
+            ? w.Time!.Budgets.SingleOrDefault(b => b.ActorId == actorId)
+            : budgets.GetValueOrDefault(actorId);
+        return budget ?? new(actorId!, Day(w), w.Time!.Rules.DailyActionPoints);
+    }
+    internal static bool NeedsApRest(WorldState w, string id, IReadOnlyDictionary<string, ActionPointBudget>? budgets = null)
+        => w.Time?.ActionDriven?.RestActionPointsPerStep is > 0 && Budget(w, id, budgets).Remaining < w.Time.Rules.DailyActionPoints;
     internal static void RecoverRestAp(WorldState w, HashSet<string> resting)
     {
         if (w.Time?.ActionDriven?.RestActionPointsPerStep is not > 0) return;
@@ -59,10 +65,10 @@ internal static class TimeActions
             else if (t.Budgets[n].Day != day) t.Budgets[n] = t.Budgets[n] with { Day = day, Remaining = t.Rules.DailyActionPoints };
         }
     }
-    internal static string? Validate(WorldState w, ActionIntent i)
+    internal static string? Validate(WorldState w, ActionIntent i, IReadOnlyDictionary<string, ActionPointBudget>? budgets = null)
     {
         if (w.Time is null || IsBattleCommand(i.Kind) || w.Time.CompletingActionId == i.Id) return null;
-        var b = Budget(w, i.ActorId);
+        var b = Budget(w, i.ActorId, budgets);
         bool cancellingOwnConstruction = i.Kind == ActionKind.CancelBuilding &&
             w.HexMap?.Buildings.Any(building => building.Id == i.TargetId &&
                 w.Scheduled.Any(task => task.Intent.Id == building.IntentId &&
@@ -74,7 +80,7 @@ internal static class TimeActions
         int remaining = b.Day == Day(w) ? b.Remaining : w.Time.Rules.DailyActionPoints;
         if (cost < 0 || cost == 0 && !(i.Kind == ActionKind.Wait && w.Time.ActionDriven?.WaitActionPoints == 0 ||
             i.Kind == ActionKind.Rest && w.Time.ActionDriven?.RestActionPointsPerStep is > 0) || cost > remaining) return "Insufficient daily AP";
-        if (i.Kind == ActionKind.Engage && (Budget(w, i.TargetId).BusyThroughTick > w.Clock.Tick && !EquipmentRepairActions.Busy(w,i.TargetId)&&!w.MortalTrainingWork.Any(t => t.Intent.ActorId == i.TargetId) &&
+        if (i.Kind == ActionKind.Engage && (Budget(w, i.TargetId, budgets).BusyThroughTick > w.Clock.Tick && !EquipmentRepairActions.Busy(w,i.TargetId)&&!w.MortalTrainingWork.Any(t => t.Intent.ActorId == i.TargetId) &&
             w.LifeSystem?.Work.Any(t => t.Service is { } c && (c.ProviderId == i.TargetId || c.ClientId == i.TargetId)) != true ||
             w.Time.Deferred.Any(d => d.Intent.ActorId == i.TargetId) || BoardBattleActions.Participant(w, i.TargetId))) return "Defender busy";
         if (i.Kind == ActionKind.ExploreDungeon && remaining - cost < w.Time.Rules.BattleActionPoints) return "Reserve battle AP before dungeon exploration";
