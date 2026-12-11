@@ -1,0 +1,47 @@
+using Cultivation.Domain;
+using Cultivation.Simulation;
+using Godot;
+
+namespace Cultivation.Presentation;
+
+public partial class Main
+{
+    private async void VerifyWorldToolbar(Container toolbar, DisplaySettingsButton settings)
+    {
+        try
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(role => role.Id == "wanderer");
+            StartPlayableDemo("工具列驗收", 73419, role);
+            if (playableDemoMenu?.Visible != false)
+                throw new InvalidOperationException("正常新局未進入世界。");
+
+            var controls = toolbar.GetChildren().OfType<Button>().ToArray();
+            if (controls.Length != 11)
+                throw new InvalidOperationException($"工具列按鈕數量為 {controls.Length}，預期 11。");
+
+            foreach (int percentage in new[] { 100, 125, 150, 75, 100 })
+            {
+                settings.GetPopup().EmitSignal(PopupMenu.SignalName.IdPressed, (long)percentage);
+                // Containers sort nested controls after the viewport changes size.
+                for (int frame = 0; frame < 3; frame++)
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                var bounds = GetViewport().GetVisibleRect();
+                var outside = controls.Where(button => !button.IsVisibleInTree() ||
+                    !bounds.Grow(1).Encloses(button.GetGlobalRect())).ToArray();
+                if (outside.Length != 0)
+                    throw new InvalidOperationException($"{percentage}% {bounds.Size}，主工具列裁切：{string.Join("、", outside.Select(button => button.Text))}");
+                int rows = controls.Select(button => Mathf.RoundToInt(button.GlobalPosition.Y)).Distinct().Count();
+                GD.Print($"WORLD_TOOLBAR_SCALE_PASS scale={percentage} size={bounds.Size} controls={controls.Length} rows={rows}");
+            }
+
+            long before = engine.WorldTimeSeconds!.Value;
+            waitOneButton.EmitSignal(BaseButton.SignalName.Pressed);
+            if (engine.WorldTimeSeconds <= before)
+                throw new InvalidOperationException("工具列的前進一步未經既有入口推進。");
+            GD.Print("WORLD_TOOLBAR_LAYOUT_PASS");
+            GetTree().Quit();
+        }
+        catch (Exception error) { GD.PushError(error.ToString()); GetTree().Quit(1); }
+    }
+}

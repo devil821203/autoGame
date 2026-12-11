@@ -104,6 +104,11 @@ try {
         $options += '--' + $name
         Invoke-WindowCase -Name $name -Resolution $resolution -Marker $cases[$name] -Options $options
     }
+    foreach ($resolution in @('1280x720', '1600x900', '1920x1080')) {
+        $name = 'world-toolbar-' + $resolution
+        $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox ('profile-' + $name))).FullName
+        Invoke-WindowCase -Name $name -Resolution $resolution -Marker 'WORLD_TOOLBAR_LAYOUT_PASS' -Options @('--playable-demo', '--world-toolbar-smoke')
+    }
     $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox 'profile-save-restart')).FullName
     Invoke-WindowCase -Name 'save-restart-write' -Resolution '1920x1080' -Marker 'SAVE_RESTART_WRITE_PASS' -Options @('--playable-demo', '--save-restart-write')
     Invoke-WindowCase -Name 'save-restart-read' -Resolution '1920x1080' -Marker 'SAVE_RESTART_READ_PASS' -Options @('--playable-demo', '--save-restart-read')

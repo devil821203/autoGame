@@ -1,0 +1,9 @@
+G:\git\autoGame\.tools\d10-world-toolbar\checkout\src\Presentation\Main.WorldToolbarSmoke.cs(33,144): error CS1061: 'BaseButton' 未包含 'Text' 的定義，也找不到可接受類型 'BaseButton' 第一個引數的可存取擴充方法 'Text' (是否遺漏 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d10-world-toolbar\checkout\src\Presentation\CultivationGame.csproj]
+
+建置失敗。
+
+G:\git\autoGame\.tools\d10-world-toolbar\checkout\src\Presentation\Main.WorldToolbarSmoke.cs(33,144): error CS1061: 'BaseButton' 未包含 'Text' 的定義，也找不到可接受類型 'BaseButton' 第一個引數的可存取擴充方法 'Text' (是否遺漏 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d10-world-toolbar\checkout\src\Presentation\CultivationGame.csproj]
+    0 個警告
+    1 個錯誤
+
+經過時間 00:00:06.82

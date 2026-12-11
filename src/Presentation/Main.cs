@@ -89,7 +89,7 @@ public partial class Main : Control
         settlementWindow=new SettlementManagementWindow(){ReadWorld=()=>engine.Snapshot(),Visible=false};AddChild(settlementWindow);
         settlementWindow.Requested+=intent=>{SubmitTracked(intent);if (!engine.ActionDrivenTimeEnabled) notice.Text="聚落指令已排隊，推進Tick查看結果。";};
         settlementWindow.TickRequested+=()=>StepTicks(1);
-        var buttons = new HBoxContainer();
+        var buttons = new HFlowContainer();
         panel.AddChild(buttons);
         AddButton(buttons, "角色完整屬性", () => characterAttributes.PopupCentered());
         AddButton(buttons, "角色紀錄視窗", () => { ObserveCharacter(); characterJournal.PopupCentered(); });
@@ -322,6 +322,8 @@ public partial class Main : Control
         if (OS.GetCmdlineUserArgs().Contains("--expedition-smoke")) ExpeditionSmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--performance-smoke")) PerformanceSmokeTest();
         var args = OS.GetCmdlineUserArgs();
+        if (args.Contains("--world-toolbar-smoke"))
+            Callable.From(() => VerifyWorldToolbar(buttons, settingsButton)).CallDeferred();
         if (args.Contains("--journey-journal-smoke")) Callable.From(JourneyJournalSmokeTest).CallDeferred();
         int create = Array.IndexOf(args, "--e2e-create");
         int resume = Array.IndexOf(args, "--e2e-resume");

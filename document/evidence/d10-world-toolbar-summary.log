@@ -1,0 +1,22 @@
+﻿2026-12-12, dev base 8f8e11d, reused the verified MapControl overlay. Main.cs was edited in two local hunks, and its pre-existing user's edits were preserved.
+dotnet build .tools/d10-world-toolbar/checkout/src/Presentation/CultivationGame.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -v:q.
+The first smoke implementation had CS1061 for BaseButton.Text. Corrected it to Button and rebuilt. The negative test against the original HBox toolbar then failed at 125% in 1280x720. The simulation speed picker was partially outside the viewport.
+Reused HFlowContainer for the main toolbar. The real Godot window at 1280x720 passed at 75%, 100%, 125% and 150%; the last two use 2 rows. The normal Wanderer world exposes all 11 controls, and its wait button advances world time. The test does not cover every tab, long text, or human readability.
+tests/WindowsDemo/ExportPackage.ps1 with Godot v4.7.2 Mono produced document/evidence/CultivationDemo-WorldToolbar-Verified-Windows-x64.zip.
+tests/WindowsDemo/VerifyPackage.ps1 -VerifyDisplayPreferences passed 43/43 actual windows. Zero retained temporary folders. Added the new case at 1280x720, 1600x900 and 1920x1080.
+Windows performance entry used --resolution 1920x1080 -- --playable-demo --demo-performance; 1000 residents additionally used --stress-1000 --demo-performance-4x.
+Profile baseline
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=225.31 p99_frame_ms=31.47 max_frame_ms=148.04 simulation_mean_ms=39.84 simulation_max_ms=144.60 world_seconds=4800 peak_working_bytes=490991616
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=150.36 p99_frame_ms=67.44 max_frame_ms=244.83 simulation_mean_ms=82.81 simulation_max_ms=241.72 world_seconds=19200 peak_working_bytes=506712064
+Profile candidate
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=227.72 p99_frame_ms=31.31 max_frame_ms=147.54 simulation_mean_ms=38.68 simulation_max_ms=144.14 world_seconds=4800 peak_working_bytes=500584448
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=140.66 p99_frame_ms=87.33 max_frame_ms=255.58 simulation_mean_ms=90.13 simulation_max_ms=252.28 world_seconds=19200 peak_working_bytes=508129280
+Profile repeat
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=232.93 p99_frame_ms=28.98 max_frame_ms=141.36 simulation_mean_ms=37.04 simulation_max_ms=137.96 world_seconds=4800 peak_working_bytes=496320512
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=143.62 p99_frame_ms=89.32 max_frame_ms=262.43 simulation_mean_ms=90.64 simulation_max_ms=259.36 world_seconds=19200 peak_working_bytes=508592128
+Profile telemetry
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=233.60 p99_frame_ms=28.07 max_frame_ms=138.01 simulation_mean_ms=36.54 simulation_max_ms=134.63 world_seconds=4800 peak_working_bytes=494903296
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=143.24 p99_frame_ms=89.78 max_frame_ms=253.67 simulation_mean_ms=90.29 simulation_max_ms=250.53 world_seconds=19200 peak_working_bytes=502390784
+The baseline is the previously verified MapControl package. High FPS in both packages was measured without confirmed foreground access. The Win32 controller query was denied and the process sampling yielded no main-window handles, so the samples compare local rendering cost only and do not close T23.
+SHA256 1DE8AB499DACF37096BF01D8B2EBBB563B27381F87EF1E654ED38846964338EB.
+Core sources and their inputs were unaffected by the toolbar change; 685/685 evidence from 679135a remains applicable. Pure Git reproduction, target-machine tests and the project manual play-through remain open.
