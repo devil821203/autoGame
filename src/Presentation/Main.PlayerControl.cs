@@ -58,13 +58,67 @@ public partial class Main
         engine.RevokeControlGrant(controlIds[controlChoices.Selected],"R6b介面驗收撤銷");if(engine.RequiresControlSelection)paused=true;Render();
     }
     private void SelectControl(string id){int index=Array.IndexOf(controlIds,id);if(index<0)throw new InvalidOperationException("Control choice missing");controlChoices.Select(index);RefreshPlayerControlControls(engine.Snapshot());}
+
+    private void VerifyMapKnowledgeAfterControlSwitch(WorldState world, string other)
+    {
+        string first = world.ControlledCharacterId;
+        var map = world.HexMap!;
+        var positions = world.Characters.Where(actor => actor.Id == first || actor.Id == other)
+            .Select(actor => HexNavigation.Position(map, actor)).ToArray();
+        var remembered = map.Tiles.Where(tile => HexNavigation.Passable(tile) &&
+            positions.All(position => position.DistanceTo(tile.Coord) > 1)).Select(tile => tile.Coord).Take(2).ToArray();
+        if (remembered.Length != 2)
+            throw new InvalidOperationException("The control fixture needs two remote cells outside both observers' sight");
+        world.Events.Add(new(world.NextSequence++, world.Clock.Tick, "first-visit", "HexArrived", $"{first}:{remembered[0]}"));
+        world.Events.Add(new(world.NextSequence++, world.Clock.Tick, "other-visit", "HexArrived", $"{other}:{remembered[1]}"));
+        engine = new(world);
+        pump = new(engine, TimeSpan.FromMilliseconds(250), autonomous: true);
+        var mapTabs = (TabContainer)hexMap.GetParent();
+        mapTabs.CurrentTab = mapTabs.GetTabIdxFromControl(hexMap);
+        Render();
+
+        var checks = hexMap.FindChildren("*", "CheckBox", true, false).OfType<CheckBox>().ToDictionary(box => box.Text);
+        checks["角色情報"].ButtonPressed = true;
+        CheckPrivateMap(remembered[0], remembered[1]);
+        string before = WorldCodec.Digest(engine.Snapshot());
+        string[] labels = ["地形", "資源", "怪物", "領地", "影響力", "路線"];
+        foreach (bool visible in new[] { false, true })
+        {
+            foreach (string label in labels) checks[label].ButtonPressed = visible;
+            var canvas = hexMap.Canvas;
+            if (new[] { canvas.ShowTerrain, canvas.ShowResources, canvas.ShowMonsters, canvas.ShowControl, canvas.ShowInfluence, canvas.ShowRoutes }
+                .Any(enabled => enabled != visible) || WorldCodec.Digest(engine.Snapshot()) != before)
+                throw new InvalidOperationException("Changing map layers changed the world or left a layer in the wrong state");
+        }
+        SelectControl(other);
+        SwitchSelectedControl();
+        CheckPrivateMap(remembered[1], remembered[0]);
+        GD.Print("PLAYER_CONTROL_MAP_KNOWLEDGE_PASS own_arrivals=true other_arrivals_hidden=true layers=6 readonly=true");
+
+        void CheckPrivateMap(HexCoord own, HexCoord unknown)
+        {
+            hexMap.Select(unknown);
+            if (hexMap.Canvas.KnownCells is not { } known || known.Contains(unknown) || !known.Contains(own) ||
+                !hexMap.FindChildren("*", "Label", true, false).OfType<Label>()
+                    .Any(label => label.IsVisibleInTree() && label.Text == $"選取 {unknown}｜未知"))
+                throw new InvalidOperationException("A different character's private arrival appeared in the current map");
+            hexMap.Select(own);
+            if (!hexMap.FindChildren("*", "Label", true, false).OfType<Label>()
+                .Any(label => label.IsVisibleInTree() && label.Text.Contains("親自到訪", StringComparison.Ordinal) &&
+                    label.Text.Contains("目前無法觀察當地狀態", StringComparison.Ordinal)))
+                throw new InvalidOperationException("The current character did not retain its private arrival or exposed live remote state");
+        }
+    }
+
     private void PlayerControlSmokeTest()
     {
         try
         {
             CreatePlayerControlWorld();var original=engine.Snapshot();if(original.Time?.PlayerControl is null)throw new Exception("R6b mode missing");
             int observer=original.Characters.FindIndex(a=>a.Id=="npc:03");actors.Select(observer);Render();if(engine.Snapshot().ControlledCharacterId!="player")throw new Exception("Observer granted control");
-            string other=original.Time.PlayerControl.Rules.InitialCharacters.Single(id=>id!="player");SelectControl(other);SwitchSelectedControl();var switched=engine.Snapshot();
+            string other=original.Time.PlayerControl.Rules.InitialCharacters.Single(id=>id!="player");
+            VerifyMapKnowledgeAfterControlSwitch(original, other);
+            var switched=engine.Snapshot();
             if(switched.ControlledCharacterId!=other||!paused||switched.PlayerAutoSchedule||switched.Clock!=original.Clock||!status.Text.Contains("R6b目前控制"))throw new Exception("Switch UI wrong");
             SelectControl("player");RevokeSelectedControl();SelectControl(other);RevokeSelectedControl();
             var none=engine.Snapshot();AdvanceSimulation(10);StepTicks(1);TogglePause();

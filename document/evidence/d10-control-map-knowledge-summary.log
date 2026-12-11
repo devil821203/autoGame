@@ -1,0 +1,9 @@
+﻿2026-12-11, dev base 5f8f815c4c12f5fb3e9842144c05acb444b20d8b.
+Reused the prior Windows overlay plus Main.PlayerControl.cs. Core sources match the prior 684/684 coverage.
+dotnet build .tools/d10-control-map-knowledge/checkout/src/Presentation/CultivationGame.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o .tools/d10-control-map-knowledge/presentation-build -v:q passed with zero warnings and errors.
+tests/WindowsDemo/ExportPackage.ps1 exported Windows x64 with Godot 4.7.2 Mono.
+CultivationDemo.exe --resolution 1920x1080 -- --developer-mode --player-control-smoke passed on Windows, RTX 3070 Ti. The R6b fixture adds two synthetic prior arrivals on different cells beyond both actors' visible radius. Normal map selection and qualified actor switching showed each actor's own remembered position, marked the other as unknown, and hid live remote state. Terrain, resources, monsters, territory, influence and routes toggled without changing the world digest. Existing observer isolation, clock, revoked control, SQLite and fresh reset assertions passed.
+tests/WindowsDemo/VerifyPackage.ps1 -VerifyDisplayPreferences extracted and ran 40/40 Windows checks. Zero temporary extractions retained. The pack verifier also rechecked both save formats in new processes.
+SHA256 067009741108BFEDA2F749AB1E78757FA13017DBE58F726365E21D92D51449FC.
+Artifact document/evidence/CultivationDemo-MapControl-Verified-Windows-x64.zip.
+Spiritual-energy overlay, normal Demo control eligibility, travel supplies, target-machine performance and manual play remain pending.

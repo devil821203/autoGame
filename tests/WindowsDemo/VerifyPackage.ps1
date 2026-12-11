@@ -46,6 +46,7 @@ $cases = [ordered]@{
     'map-daylight-smoke' = @('MAP_DAYLIGHT_PASS', 'MAP_WEATHER_PASS', 'MAP_AVATAR_CATCHUP_PASS', 'MAP_AVATAR_FALLBACK_PASS', 'MAP_REST_PASS')
     'mission-visibility-smoke' = @('MISSION_VISIBILITY_PASS', 'MISSION_ELIGIBILITY_PASS')
     'regional-world-smoke' = 'REGIONAL_WORLD_UI_SMOKE_PASS'
+    'player-control-smoke' = @('PLAYER_CONTROL_UI_SMOKE_PASS', 'PLAYER_CONTROL_MAP_KNOWLEDGE_PASS')
     'method-smoke' = @('METHOD_SELECTION_PASS retained=true removed_requires_selection=true', 'DEMO_MANUAL_UI_PASS')
     'board-battle-smoke' = @('BOARD_BATTLE_UI_SMOKE_PASS', 'BOARD_CAMERA_PASS', 'BOARD_ATTACK_FEEDBACK_PASS', 'BOARD_WOLF_ATTACK_TRAIL_PASS')
     'sect-scene-smoke' = @('SECT_SCENE_UI_SMOKE_PASS', 'SECT_CAMERA_PASS')
@@ -96,7 +97,7 @@ try {
     $retainSandbox = $true
     foreach ($name in $cases.Keys) {
         $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox ('profile-' + $name))).FullName
-        $developerCase = $name -in @('market-orders-smoke', 'external-market-smoke', 'settlement-smoke', 'regional-world-smoke', 'method-smoke', 'board-battle-smoke', 'phase2-smoke', 'settlement-management-smoke', 'organization-labor-smoke', 'w8-construction-smoke', 'specialists-smoke', 'social-smoke', 'governance-smoke', 'sect-facility-smoke', 'combat-smoke', 'character-follow-smoke', 'character-attributes-smoke', 'life-skills-smoke')
+        $developerCase = $name -in @('market-orders-smoke', 'external-market-smoke', 'settlement-smoke', 'regional-world-smoke', 'player-control-smoke', 'method-smoke', 'board-battle-smoke', 'phase2-smoke', 'settlement-management-smoke', 'organization-labor-smoke', 'w8-construction-smoke', 'specialists-smoke', 'social-smoke', 'governance-smoke', 'sect-facility-smoke', 'combat-smoke', 'character-follow-smoke', 'character-attributes-smoke', 'life-skills-smoke')
         $resolution = if ($developerCase) { '1920x1080' } else { '1280x720' }
         $options = @()
         if ($developerCase -or $name -in @('sect-scene-smoke', 'hex-world-smoke')) { $options += '--developer-mode' }
