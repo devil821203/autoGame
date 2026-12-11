@@ -50,6 +50,32 @@ public partial class Main
             sample.MortalTrainingWork.Clear();
             if (!idle.SequenceEqual(await AvatarPixels())) throw new InvalidOperationException("Completed meditation remained visible");
             GD.Print("MAP_TRAINING_AURA_PASS active=true other=false completed=false");
+            var trainingEngine = new SimulationEngine(sample);
+            trainingEngine.Submit(meditation);
+            var accepted = trainingEngine.AdvanceTo(trainingEngine.WorldTimeSeconds!.Value);
+            var running = trainingEngine.Snapshot();
+            var work = running.MortalTrainingWork.SingleOrDefault(item => item.Intent.Id == meditation.Id)
+                ?? throw new InvalidOperationException("Meditation did not start: " + accepted);
+            var original = sample;
+            sample = WorldCodec.Deserialize(WorldCodec.Serialize(running));
+            if (idle.SequenceEqual(await AvatarPixels())) throw new InvalidOperationException("Restored running meditation missing from map");
+            using (var capture = viewport.GetTexture().GetImage())
+            {
+                var path = ProjectSettings.GlobalizePath("user://restored-training.png");
+                if (capture.SavePng(path) != Error.Ok) throw new IOException("Unable to save restored meditation screenshot");
+            }
+            var resumed = new SimulationEngine(sample);
+            resumed.AdvanceTo(work.DueAtSeconds!.Value);
+            sample = resumed.Snapshot();
+            if (sample.MortalTrainingWork.Any(item => item.Intent.Id == meditation.Id))
+                throw new InvalidOperationException("Restored meditation did not settle");
+            var completed = await AvatarPixels();
+            var dueContext = sample;
+            sample = WorldCodec.Clone(dueContext);
+            sample.MortalTrainingWork.Add(work);
+            if (completed.SequenceEqual(await AvatarPixels())) throw new InvalidOperationException("Completion did not clear the visible training ring");
+            sample = original;
+            GD.Print($"MAP_TRAINING_RESTORE_PASS settled={work.DueAtSeconds} pixels={completed.Length}");
             var night=await RenderAt(sample);
             sample.Time.DiscreteEvents!.WorldTime=daySeconds/2;
             var noon=await RenderAt(sample);
