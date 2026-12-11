@@ -52,11 +52,12 @@ public static class ActionLifecycle
     }
     internal static int PaidActionPoints(WorldState w,ActionInstance action, ILookup<string,ActionPointCharge>? chargesByAction=null)
     {
-        IEnumerable<ActionPointCharge> Charges(string id) => chargesByAction is null
-            ? w.Time!.Charges.Where(c=>c.ActionId==id) : chargesByAction[id];
-        int paid=Charges(action.Id).Where(c=>c.ActorId==action.ActorId).Sum(c=>c.Cost);
+        int PaidBy(string id, string actorId) => chargesByAction is null
+            ? TimeActions.RecordedCost(w.Time!, id, actorId)
+            : chargesByAction[id].Where(c => c.ActorId == actorId).Sum(c => c.Cost);
+        int paid = PaidBy(action.Id, action.ActorId);
         if(action.Kind==ActionKind.RequestLifeService)
-            paid=checked(paid+Charges("service-work:"+action.Id).Where(c=>c.ActorId==action.WorkerId).Sum(c=>c.Cost));
+            paid = checked(paid + PaidBy("service-work:" + action.Id, action.WorkerId));
         return paid;
     }
     internal static void RequireRunning(WorldState w, string id)

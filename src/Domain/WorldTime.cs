@@ -43,7 +43,7 @@ public sealed class WorldTimeState
     public Dictionary<ActionKind, int> Costs { get; set; } = [];
     public List<ActionPointBudget> Budgets { get; set; } = [];
     public List<ActionPointCharge> Charges { get; set; } = [];
-    [System.Text.Json.Serialization.JsonIgnore] public HashSet<(string ActionId, string ActorId)>? ChargeIndex { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public Dictionary<(string ActionId, string ActorId), int>? ChargeIndex { get; set; }
     public List<DeferredWorldAction> Deferred { get; set; } = [];
     public List<BattleTimeReceipt> BattleTime { get; set; } = [];
     [System.Text.Json.Serialization.JsonIgnore] public string? CompletingActionId { get; set; }

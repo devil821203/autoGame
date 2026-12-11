@@ -83,15 +83,25 @@ internal static class TimeActions
     internal static void Spend(WorldState w, string id, string actor, int cost, int? busyTicks = null)
     {
         var t = w.Time!;
-        if (t.ChargeIndex is null || t.ChargeIndex.Count != t.Charges.Count) t.ChargeIndex = t.Charges.Select(c => (c.ActionId, c.ActorId)).ToHashSet();
-        if (t.ChargeIndex.Contains((id, actor))) return;
+        var charges = RecordedCharges(t);
+        if (charges.ContainsKey((id, actor))) return;
         Refresh(w); var b = Budget(w, actor);
         if (b.Remaining < cost) throw new InvalidOperationException("AP reservation changed");
         t.Budgets[t.Budgets.FindIndex(x => x.ActorId == actor)] = b with {
             Remaining = b.Remaining - cost, BusyThroughTick = Math.Max(b.BusyThroughTick, checked(w.Clock.Tick + (busyTicks ?? cost))) };
         t.Charges.Add(new(id, actor, w.Clock.Tick, Day(w), cost));
-        t.ChargeIndex.Add((id, actor));
+        charges.Add((id, actor), cost);
         ActionExecutor.Emit(w, id, "ActionPointsSpent", $"{actor}:{cost}:{b.Remaining - cost}");
+    }
+    internal static int RecordedCost(WorldTimeState time, string actionId, string actorId) =>
+        RecordedCharges(time).GetValueOrDefault((actionId, actorId));
+
+    private static Dictionary<(string ActionId, string ActorId), int> RecordedCharges(WorldTimeState time)
+    {
+        if (time.ChargeIndex is { } index && index.Count == time.Charges.Count)
+            return index;
+
+        return time.ChargeIndex = time.Charges.ToDictionary(charge => (charge.ActionId, charge.ActorId), charge => charge.Cost);
     }
     internal static bool Scheduled(ActionIntent i) => i.DurationTicks > 0 || i.Kind is ActionKind.Travel or ActionKind.Gather or ActionKind.Brew
         or ActionKind.Cultivate or ActionKind.Heal or ActionKind.LearnMethod or ActionKind.Breakthrough or ActionKind.SectGather or ActionKind.SectBrew or ActionKind.ConstructBuilding;
