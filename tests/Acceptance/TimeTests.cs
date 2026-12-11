@@ -58,6 +58,23 @@ internal static class TimeTests
             e.Submit(Gather()); Check(!e.Step().Single().Accepted && e.Snapshot().Time!.Charges.Count==0,"Duplicate charged");
             for(int n=2;n<30;n++)e.Step(); Check(AP(e.Snapshot())==30,"Idle day did not reset AP");
         }),
+        ("Time saved AP charges reject duplicate identities and unknown actors", () => {
+            var engine = new SimulationEngine(GatheringWorld());
+            engine.Submit(Gather());
+            Check(engine.Step().Single().Accepted, "Gather rejected");
+            var saved = engine.Snapshot();
+            var charge = saved.Time!.Charges.Single();
+            WorldIntegrity.Validate(saved);
+
+            foreach (var invalid in new[] { charge, charge with { ActorId = "missing-actor" } })
+            {
+                var damaged = WorldCodec.Clone(saved);
+                damaged.Time!.Charges.Add(invalid);
+                try { WorldIntegrity.Validate(damaged); }
+                catch (InvalidDataException error) when (error.Message == "Invalid calendar or AP state") { continue; }
+                throw new InvalidOperationException("Invalid saved AP charge was accepted");
+            }
+        }),
         ("Time player combat freezes world and replays five ticks once", () => {
             var w=FightWorld(); var e=new SimulationEngine(w); e.Submit(Fight(w)); Check(e.Step().Single().Accepted,"Battle rejected");
             Check(e.Snapshot().Clock.Tick==0 && AP(e.Snapshot())==25,"Battle start advanced world");

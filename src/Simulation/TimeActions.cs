@@ -95,11 +95,11 @@ internal static class TimeActions
     }
     internal static bool Scheduled(ActionIntent i) => i.DurationTicks > 0 || i.Kind is ActionKind.Travel or ActionKind.Gather or ActionKind.Brew
         or ActionKind.Cultivate or ActionKind.Heal or ActionKind.LearnMethod or ActionKind.Breakthrough or ActionKind.SectGather or ActionKind.SectBrew or ActionKind.ConstructBuilding;
-    internal static void ValidateWorld(WorldState w)
+    internal static void ValidateWorld(WorldState w, IReadOnlySet<string> characterIds)
     {
         if (w.Time is not { } t) return;
         if (t.ActionDriven is { } mode && (mode.IdleRetryTicks <= 0 || mode.MaximumAdvanceSteps <= 0) ||
-            t.IdleDecisions.Any(p => !w.Characters.Any(a => a.Id == p.Key) || p.Value.LastTick > w.Clock.Tick || p.Value.RetryTick <= p.Value.LastTick))
+            t.IdleDecisions.Any(p => !characterIds.Contains(p.Key) || p.Value.LastTick > w.Clock.Tick || p.Value.RetryTick <= p.Value.LastTick))
             throw new InvalidDataException("time/action-driven.json: invalid retry/advance limits or idle state");
         if (t.ActionDriven is { } driven && (driven.WaitActionPoints is < 0 or > 30 || driven.WaitDurationTicks is <= 0 ||
             (driven.WaitActionPoints is null) != (driven.WaitDurationTicks is null) || driven.MinutesPerActionPoint is <= 0 || driven.MinutesPerDay is <= 0 ||
@@ -110,17 +110,24 @@ internal static class TimeActions
             t.ActionDriven.MinutesPerDay.Value / t.ActionDriven.MinutesPerActionPoint.Value : 30;
         if (t.ActionDriven is { MinutesPerActionPoint: > 0 } minuteMode && (minuteMode.MinutesPerDay is not > 0 ||
             minuteMode.MinutesPerDay % minuteMode.MinutesPerActionPoint != 0 || minuteMode.RestActionPointsPerStep is not > 0) ||
-            t.ApRestingActors.Any(id => !w.Characters.Any(a => a.Id == id)) || t.ApRestingActors.Count > 0 && t.ActionDriven?.RestActionPointsPerStep is not > 0)
+            t.ApRestingActors.Any(id => !characterIds.Contains(id)) || t.ApRestingActors.Count > 0 && t.ActionDriven?.RestActionPointsPerStep is not > 0)
             throw new InvalidDataException("Invalid minute/rest AP rules");
         if (r.TicksPerDay != expectedDay || r.DaysPerSeason != 30 || r.DailyActionPoints != 30 || r.BattleActionPoints is < 1 or > 30 ||
             r.MaximumBattleRounds is < 1 or > 1000 || t.Costs.Any(p => !Enum.IsDefined(p.Key) || p.Value is < 1 or > 30) ||
             t.Budgets.Select(b => b.ActorId).Distinct().Count() != t.Budgets.Count ||
-            t.Budgets.Any(b => !w.Characters.Any(c => c.Id == b.ActorId) || b.Day != Day(w) || b.Remaining is < 0 or > 30 || b.BusyThroughTick < -1) ||
-            t.Charges.Select(c => (c.ActionId, c.ActorId)).Distinct().Count() != t.Charges.Count ||
-            t.Charges.Any(c => !w.Characters.Any(a => a.Id == c.ActorId) || c.Tick < 0 || c.Tick > w.Clock.Tick || c.Day != c.Tick / r.TicksPerDay || c.Cost is < 1 or > 30) ||
+            t.Budgets.Any(b => !characterIds.Contains(b.ActorId) || b.Day != Day(w) || b.Remaining is < 0 or > 30 || b.BusyThroughTick < -1) ||
             t.Deferred.Select(d => d.Intent.Id).Distinct().Count() != t.Deferred.Count ||
-            t.Deferred.Any(d => (d.DueAtSeconds is {} preciseDue?preciseDue<t.DiscreteEvents!.WorldTime:d.DueTick<=w.Clock.Tick) || !w.ProcessedIntentIds.Contains(d.Intent.Id) || !w.Characters.Any(c => c.Id == d.Intent.ActorId)) ||
+            t.Deferred.Any(d => (d.DueAtSeconds is {} preciseDue?preciseDue<t.DiscreteEvents!.WorldTime:d.DueTick<=w.Clock.Tick) || !w.ProcessedIntentIds.Contains(d.Intent.Id) || !characterIds.Contains(d.Intent.ActorId)) ||
             t.BattleTime.Select(b => b.BattleId).Distinct().Count() != t.BattleTime.Count || t.BattleTime.Any(b => b.RemainingTicks < 0 || b.RemainingTicks > r.BattleActionPoints))
             throw new InvalidDataException("Invalid calendar or AP state");
+
+        var chargeKeys = new HashSet<(string ActionId, string ActorId)>(t.Charges.Count);
+        foreach (var charge in t.Charges)
+        {
+            if (!chargeKeys.Add((charge.ActionId, charge.ActorId)) || !characterIds.Contains(charge.ActorId) ||
+                charge.Tick < 0 || charge.Tick > w.Clock.Tick || charge.Day != charge.Tick / r.TicksPerDay ||
+                charge.Cost is < 1 or > 30)
+                throw new InvalidDataException("Invalid calendar or AP state");
+        }
     }
 }

@@ -38,7 +38,8 @@ public static class WorldIntegrity
         PaidLifeServiceIntegrity.Validate(world);
         LifeSkillIntegrity.Validate(world);
         LifeSystemIntegrity.Validate(world);
-        TimeActions.ValidateWorld(world);
+        var characters = world.Characters.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        TimeActions.ValidateWorld(world, characters);
         BoardBattleIntegrity.Validate(world);
         StaminaActions.ValidateWorld(world);
         CharacterGrowthIntegrity.Validate(world);
@@ -61,7 +62,6 @@ public static class WorldIntegrity
         if (world.SchemaVersion != WorldState.CurrentSchemaVersion || world.Clock.Tick < 0 || world.Clock.SimulatedSecondsPerTick <= 0 || world.RandomState == 0)
             throw new InvalidDataException("Unsupported schema or invalid clock/random state.");
         var ownerSet = world.Characters.Select(c => c.Id).Concat(world.Organizations.Select(o => o.Id)).ToHashSet(StringComparer.Ordinal);
-        var characters = world.Characters.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
         if (world.Notifications.Count > 0)
         {
             var notifiedSequences = world.Notifications.Select(n => n.EventSequence).ToHashSet();
