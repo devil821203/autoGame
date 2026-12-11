@@ -13,8 +13,10 @@ public partial class Main
         {
             if (DisplayServer.GetName() == "headless" || GetWindow().Size != new Vector2I(1920,1080))
                 throw new InvalidOperationException("D11 requires a rendered 1920x1080 window");
-            int residents = OS.GetCmdlineUserArgs().Contains("--stress-1000") ? 1000 : 500;
-            int multiplier = OS.GetCmdlineUserArgs().Contains("--demo-performance-4x") ? 4 : 1;
+            var options = OS.GetCmdlineUserArgs();
+            int residents = options.Contains("--stress-1000") ? 1000 : 500;
+            int multiplier = options.Contains("--demo-performance-4x") ? 4 : 1;
+            bool realTimePacing = options.Contains("--demo-performance-real-time");
             var world = PlayableDemoScenario.CreatePerformanceFixture(73419,role,residents);
             if (world.Characters.Count(actor => actor.Id != world.ControlledCharacterId && actor.MonsterKind == MonsterKind.None) != residents)
                 throw new InvalidOperationException("Unexpected benchmark population");
@@ -41,34 +43,46 @@ public partial class Main
             tabs.CurrentTab = tabs.GetTabIdxFromControl(hexMap);
             Render();
             var tree = GetTree();
-            for (int i=0; i<30; i++) await ToSignal(tree,SceneTree.SignalName.ProcessFrame);
-            var frames = new double[240];
+            const int frameBudget = 240, steps = 8;
+            const double secondsPerUpdate = 0.5;
+            long warmupStart = Stopwatch.GetTimestamp();
+            for (int frame = 0;
+                 realTimePacing ? Stopwatch.GetElapsedTime(warmupStart).TotalSeconds < secondsPerUpdate : frame < 30;
+                 frame++)
+                await ToSignal(tree,SceneTree.SignalName.ProcessFrame);
+            var frames = new List<double>(frameBudget);
             var updates = new List<double>();
             var samples = new List<(int Frame, long Seconds, TickDiagnostics Diagnostics)>();
             var transactionClones = new List<double>();
             var validations = new List<double>();
             renderSamples=[];
             renderSnapshotSamples=[];
-            long last = Stopwatch.GetTimestamp();
+            long last = Stopwatch.GetTimestamp(), measureStart = last;
             using var process = Process.GetCurrentProcess();
-            for (int i=0; i<frames.Length; i++)
+            while (realTimePacing
+                ? updates.Count < steps || Stopwatch.GetElapsedTime(measureStart, last).TotalSeconds < steps * secondsPerUpdate
+                : frames.Count < frameBudget)
             {
-                if (i % 30 == 0)
+                int frame = frames.Count;
+                bool shouldAdvance = realTimePacing
+                    ? updates.Count < steps && Stopwatch.GetElapsedTime(measureStart, last).TotalSeconds >= updates.Count * secondsPerUpdate
+                    : frame % (frameBudget / steps) == 0;
+                if (shouldAdvance)
                 {
                     long start = Stopwatch.GetTimestamp();
-                    if (i == 0 && frontierTrip is not null) engine.Submit(frontierTrip);
+                    if (updates.Count == 0 && frontierTrip is not null) engine.Submit(frontierTrip);
                     engine.AdvanceTo(engine.WorldTimeSeconds!.Value + 600L * multiplier, autonomous:true);
                     updates.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
                     if(engine.LastDiagnostics is { } diagnostic)
                     {
-                        samples.Add((i, engine.WorldTimeSeconds!.Value, diagnostic));
+                        samples.Add((frame, engine.WorldTimeSeconds!.Value, diagnostic));
                         transactionClones.Add(diagnostic.CloneMilliseconds);
                         validations.Add(diagnostic.ValidationMilliseconds);
                     }
                 }
                 await ToSignal(tree,SceneTree.SignalName.ProcessFrame);
                 long now = Stopwatch.GetTimestamp();
-                frames[i] = Stopwatch.GetElapsedTime(last,now).TotalMilliseconds;
+                frames.Add(Stopwatch.GetElapsedTime(last,now).TotalMilliseconds);
                 last = now;
             }
             foreach (var sample in samples)
@@ -76,13 +90,18 @@ public partial class Main
                 var d = sample.Diagnostics;
                 GD.Print(FormattableString.Invariant($"D11_UPDATE frame={sample.Frame} world_seconds={sample.Seconds} frame_ms={frames[sample.Frame]:F2} advance_ms={d.TotalMilliseconds:F2} clone_ms={d.CloneMilliseconds:F2} validation_ms={d.ValidationMilliseconds:F2} decision_event_ms={d.AiMilliseconds:F2} decisions={d.Decisions} pending={d.PendingEvents} allocated_bytes={d.AllocatedBytes}"));
             }
-            Array.Sort(frames);
-            var finalMap = engine.Snapshot().HexMap!;
+            frames.Sort();
+            var finalWorld = engine.Snapshot();
+            var finalMap = finalWorld.HexMap!;
+            if (updates.Count != steps || engine.WorldTimeSeconds != steps * 600L * multiplier)
+                throw new InvalidOperationException("Performance probe did not run the expected simulation workload");
             int published = finalMap.Regional!.Frontier!.Published.Count;
             if (frontierTrip is not null && published == 0) throw new InvalidOperationException("Stress run did not publish a frontier chunk");
             GD.Print($"D11_MAP cells={finalMap.Tiles.Count} frontier_chunks={published} simulation_multiplier={multiplier}");
+            GD.Print(FormattableString.Invariant($"D11_PACING mode={(realTimePacing ? "real-time" : "frames")} updates={updates.Count} elapsed_ms={Stopwatch.GetElapsedTime(measureStart,last).TotalMilliseconds:F2}"));
+            if (realTimePacing) GD.Print($"D11_PACING_DIGEST {WorldCodec.Digest(finalWorld)}");
             GD.Print(FormattableString.Invariant($"D11_FRAME_COST renders={renderSamples.Count} render_sum_ms={renderSamples.Sum():F2} render_snapshot_sum_ms={renderSnapshotSamples.Sum():F2} simulation_clone_sum_ms={transactionClones.Sum():F2} validation_sum_ms={validations.Sum():F2}"));
-            GD.Print(FormattableString.Invariant($"D11_MEASURE residents={residents} seed=73419 resolution=1920x1080 renderer={RenderingServer.GetVideoAdapterName()} frames={frames.Length} avg_fps={1000/frames.Average():F2} p99_frame_ms={frames[(int)Math.Ceiling(frames.Length*0.99)-1]:F2} max_frame_ms={frames[^1]:F2} simulation_mean_ms={updates.Average():F2} simulation_max_ms={updates.Max():F2} world_seconds={engine.WorldTimeSeconds} peak_working_bytes={process.PeakWorkingSet64}"));
+            GD.Print(FormattableString.Invariant($"D11_MEASURE residents={residents} seed=73419 resolution=1920x1080 renderer={RenderingServer.GetVideoAdapterName()} frames={frames.Count} avg_fps={1000/frames.Average():F2} p99_frame_ms={frames[(int)Math.Ceiling(frames.Count*0.99)-1]:F2} max_frame_ms={frames[^1]:F2} simulation_mean_ms={updates.Average():F2} simulation_max_ms={updates.Max():F2} world_seconds={engine.WorldTimeSeconds} peak_working_bytes={process.PeakWorkingSet64}"));
             tree.Quit();
         }
         catch (Exception error) { GD.PrintErr("D11_MEASURE_FAIL " + error); GetTree().Quit(1); }
