@@ -1,4 +1,5 @@
 using Cultivation.Domain;
+using Cultivation.Headless;
 using Cultivation.Simulation;
 using Cultivation.Persistence;
 using System.Text.Json.Nodes;
@@ -19,7 +20,68 @@ internal static class SqlitePersistenceTests
     }
     private static ActionIntent Train()=>new("r4-batch","player","player","method:QingyunFist",6,0,DecisionSource.Player,ActionKind.TrainMortalAttribute);
     private static void Reject(Action action,string message){try{action();throw new Exception(message);}catch(InvalidDataException){}}
+
+    private static void VerifySoakPublicationRecovery()
+    {
+        using var files = new Files();
+        const ulong seed = 73419;
+        const long secondsPerDay = 86400;
+        string root = files.PathFor($"seed-{seed}");
+        Directory.CreateDirectory(root);
+        string checkpoint = Path.Combine(root, "d11-current.sqlite");
+        string firstReport = Path.Combine(root, "day-000001.json");
+        string secondReport = Path.Combine(root, "day-000002.json");
+
+        try
+        {
+            BlockPublication(checkpoint);
+            Check(!File.Exists(firstReport), "A report was published without a checkpoint");
+
+            BlockPublication(firstReport);
+            var store = new SqliteWorldStore();
+            Check(store.Load(checkpoint).Time!.DiscreteEvents!.WorldTime == secondsPerDay,
+                "The daily checkpoint was lost when report publication failed");
+
+            BlockPublication(secondReport);
+            using var report = System.Text.Json.JsonDocument.Parse(File.ReadAllText(firstReport));
+            var day = report.RootElement;
+            Check(day.GetProperty("Seed").GetUInt64() == seed && day.GetProperty("Day").GetInt64() == 1 &&
+                day.GetProperty("WorldSeconds").GetInt64() == secondsPerDay, "Recovery did not publish the correct report");
+            Check(store.Load(checkpoint).Time!.DiscreteEvents!.WorldTime == 2 * secondsPerDay,
+                "The second checkpoint was lost when report publication failed");
+        }
+        finally
+        {
+            foreach (string file in Directory.EnumerateFiles(root)) File.Delete(file);
+            Directory.Delete(root);
+        }
+
+        void BlockPublication(string destination)
+        {
+            Directory.CreateDirectory(destination);
+            try
+            {
+                try
+                {
+                    DemoSoak.Run(files.DirectoryPath, seed, 1);
+                    throw new InvalidOperationException("The publication obstacle did not stop the soak");
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+
+                Check(Directory.Exists(destination), "Soak modified the publication obstacle");
+                Check(Directory.EnumerateFiles(root).All(file =>
+                    Path.GetFileName(file) is "d11.lock" or "d11-current.sqlite" or "day-000001.json"),
+                    "Soak left a staged checkpoint or report");
+            }
+            finally
+            {
+                Directory.Delete(destination);
+            }
+        }
+    }
+
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("D11 soak cleans blocked publications and recovers the committed daily report", VerifySoakPublicationRecovery),
         ("SQLite payload hash matches UTF8 for large text and invalid or split surrogate pairs",()=>{
             foreach (var suffix in new[]{"", "界", "🌿", "\uD800", "\uDC00", "\uD800界"})
             foreach (int length in new[]{0, 1023, 8190, 8191, 8192, 16383})

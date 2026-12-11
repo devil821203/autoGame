@@ -1,0 +1,19 @@
+﻿D11_SOAK seed=73419 start=0 target=10368000 day_seconds=86400 days_per_year=120
+FAIL D11 soak cleans blocked publications and recovers the committed daily report: System.Exception: Soak left a staged checkpoint or report
+   at SqlitePersistenceTests.Check(Boolean ok, String message) in G:\git\autoGame\tests\Acceptance\SqlitePersistenceTests.cs:line 9
+   at SqlitePersistenceTests.<VerifySoakPublicationRecovery>g__BlockPublication|5_0(String destination, <>c__DisplayClass5_0&) in G:\git\autoGame\tests\Acceptance\SqlitePersistenceTests.cs:line 72
+   at SqlitePersistenceTests.VerifySoakPublicationRecovery() in G:\git\autoGame\tests\Acceptance\SqlitePersistenceTests.cs:line 37
+   at Program.<Main>$(String[] args) in G:\git\autoGame\tests\Acceptance\Program.cs:line 704
+PASS SQLite payload hash matches UTF8 for large text and invalid or split surrogate pairs
+PASS Wire version serialization preserves the entire previous payload without changing the world
+R4_SQLITE_PROVIDER 3.53.4
+PASS R4 native SQLite provider writes a real Unicode database without packages
+PASS R4 live batch pending decisions RNG and event versions resume identically
+PASS R4 paid service escrow survives SQLite and settles once
+PASS R4 transaction and publication failures preserve previous save and leave no partial file
+PASS R4 schema content and payload corruption are rejected with read-only load
+PASS R4 concurrent publication preserves the first complete snapshot
+PASS R4 unknown content in internally consistent database is rejected
+PASS R4 JSON compatibility and wire guard retain config snapshot instead of live values
+PASS R4 new game retains content mode without copying live runtime state
+11/12 passed
