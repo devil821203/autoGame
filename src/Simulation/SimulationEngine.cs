@@ -184,6 +184,11 @@ public sealed partial class SimulationEngine
     {
         EventDecisions.Request(w,intent.ActorId,DecisionTrigger.ActionCompleted);
         StaminaActions.Complete(w, intent);
+        AdvancePlan(w, intent);
+    }
+
+    private static void AdvancePlan(WorldState w, ActionIntent intent)
+    {
         if (CurrentPlanFor(w, intent) is not { } plan) return;
 
         w.Plans.Remove(plan);

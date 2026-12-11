@@ -68,24 +68,26 @@ public static class MarketOrders
         }
         market.Commands.Add(new(i,due));ActionExecutor.Emit(w,i.Id,"MarketCommandStarted",i.Kind+":"+due);
     }
-    internal static void Complete(WorldState w,string id)
+    internal static (ActionIntent Intent, bool Succeeded)? Complete(WorldState w,string id)
     {
-        var market=w.Time!.MarketOrders!;var command=market.Commands.SingleOrDefault(c=>c.Intent.Id==id);if(command is null)return;
+        var market=w.Time!.MarketOrders!;var command=market.Commands.SingleOrDefault(c=>c.Intent.Id==id);if(command is null)return null;
         ActionLifecycle.RequireRunning(w,id);var i=command.Intent;
         var order=market.Orders[i.Kind==ActionKind.CancelMarketOrder?i.TargetId:i.Id];
         var venue=market.Settings.Rules.Venues.Single(v=>v.Id==order.VenueId);
-        bool valid=Eligibility(w,i,venue) is null;
+        bool succeeded=Eligibility(w,i,venue) is null &&
+            (i.Kind!=ActionKind.CancelMarketOrder || order.Phase==MarketOrderPhase.Open);
         market.Commands.Remove(command);
         if(i.Kind==ActionKind.CancelMarketOrder)
         {
-            if(valid&&order.Phase==MarketOrderPhase.Open){Close(w,order,MarketOrderPhase.Cancelled);ActionLifecycle.Checkpoint(w,id);ActionLifecycle.Finish(w,id,ActionPhase.Completed,"Unfilled order remainder cancelled");}
+            if(succeeded){Close(w,order,MarketOrderPhase.Cancelled);ActionLifecycle.Checkpoint(w,id);ActionLifecycle.Finish(w,id,ActionPhase.Completed,"Unfilled order remainder cancelled");}
             else ActionLifecycle.Finish(w,id,ActionPhase.Failed,"Cancellation no longer available");
         }
-        else if(!valid){Close(w,order,MarketOrderPhase.Failed);ActionLifecycle.Finish(w,id,ActionPhase.Failed,"Posting eligibility changed; order escrow refunded");}
+        else if(!succeeded){Close(w,order,MarketOrderPhase.Failed);ActionLifecycle.Finish(w,id,ActionPhase.Failed,"Posting eligibility changed; order escrow refunded");}
         else
         {
             order.Phase=MarketOrderPhase.Open;Match(w,order);ActionLifecycle.Checkpoint(w,id);ActionLifecycle.Finish(w,id,ActionPhase.Completed,"Posting complete; remaining assets stay in order escrow");Notify(w,venue);
         }
+        return (i, succeeded);
     }
     private static void Match(WorldState w,MarketOrder incoming)
     {

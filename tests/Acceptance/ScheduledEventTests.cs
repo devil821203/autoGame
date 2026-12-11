@@ -80,6 +80,57 @@ internal static class ScheduledEventTests
                 Check(rows.SequenceEqual(scheduledFirst?new[]{trip.Id,transfer.Id}:new[]{transfer.Id,trip.Id}),"Same-time order changed");
             }
         }),
+        ("Market posting resolves the accepted NPC plan on opening or refund, including after reload", () =>
+        {
+            const string actor = "npc:03";
+            const string orderId = "planned-market-posting";
+            foreach (bool rejectAtCompletion in new[] { false, true })
+            {
+                var world = MarketOrderTests.Fresh();
+                var order = MarketOrderTests.Post(orderId, actor, true, 3) with
+                {
+                    Plan = new(actor, "Post order then travel", [ActionKind.PlaceMarketBuy, ActionKind.Travel], 20)
+                };
+                long cash = Inventory.Balance(world, actor, "spirit-stone");
+                var engine = new SimulationEngine(world);
+                Check(ActionValidator.Validate(engine.Snapshot(), order) is null, "Market plan fixture is invalid");
+                engine.Submit(order);
+                engine.AdvanceTo(0);
+                var pending = engine.Snapshot();
+                var command = pending.Time!.MarketOrders!.Commands.Single(item => item.Intent.Id == orderId);
+                Check(Inventory.Balance(pending, actor, "spirit-stone") == cash - 3, "Order did not reserve the bid");
+                if (rejectAtCompletion)
+                {
+                    int index = pending.Characters.FindIndex(character => character.Id == actor);
+                    var traveller = pending.Characters[index];
+                    var grove = RegionGeometry.Resolve(pending.HexMap!, traveller, "grove")
+                        ?? throw new InvalidOperationException("Market fixture needs a grove");
+                    pending.Characters[index] = traveller with { DemoLocationId = "grove", HexPosition = grove };
+                }
+                var direct = new SimulationEngine(pending);
+                var restored = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(pending)));
+                direct.AdvanceTo(command.DueAt);
+                restored.AdvanceTo(command.DueAt);
+
+                var settled = direct.Snapshot();
+                Check(WorldCodec.Digest(settled) == WorldCodec.Digest(restored.Snapshot()), "Market plan changed across a save");
+                var orderState = settled.Time!.MarketOrders!.Orders[orderId];
+                var activePlan = settled.Plans.SingleOrDefault(plan => plan.ActorId == actor);
+                if (rejectAtCompletion)
+                {
+                    Check(orderState.Phase == MarketOrderPhase.Failed && Inventory.Balance(settled, actor, "spirit-stone") == cash,
+                        "Rejected order did not refund its bid");
+                    Check(activePlan is null, "Rejected posting left its plan active");
+                }
+                else
+                {
+                    Check(orderState.Phase == MarketOrderPhase.Open && orderState.Remaining == 1 &&
+                        Inventory.Balance(settled, actor, "spirit-stone") == cash - 3, "Posting should keep the unfilled bid open");
+                    Check(activePlan is not null && activePlan.Steps.SequenceEqual([ActionKind.Travel]),
+                        "Successful posting did not advance its plan");
+                }
+            }
+        }),
         ("Scheduled work validates a unique current event and discards obsolete versions", () => {
             var world = LifeEventScenario.Create();
             var engine = new SimulationEngine(world);

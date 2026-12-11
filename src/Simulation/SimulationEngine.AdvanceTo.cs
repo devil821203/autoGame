@@ -103,7 +103,14 @@ public sealed partial class SimulationEngine
                 else if(item.Kind==SimulationEventKind.DeferredWork)CompleteDeferredEvent(item);
                 else if(item.Kind==SimulationEventKind.LifeWork)CompleteLifeWork(state,item.CorrelationId);
                 else if(item.Kind==SimulationEventKind.EquipmentRepair)EquipmentRepairActions.Complete(state,item.CorrelationId);
-                else if(item.Kind==SimulationEventKind.MarketCommand)MarketOrders.Complete(state,item.Detail!);
+                else if (item.Kind == SimulationEventKind.MarketCommand)
+                {
+                    if (MarketOrders.Complete(state, item.Detail!) is { } completion)
+                    {
+                        if (completion.Succeeded) AdvancePlan(state, completion.Intent);
+                        else InvalidatePlan(state, completion.Intent, "市場指令未完成，需重新評估");
+                    }
+                }
                 else if(item.Kind==SimulationEventKind.MarketOrderExpiry)MarketOrders.Expire(state,item.Detail!);
                 else if(item.Kind==SimulationEventKind.DecisionRetry)EventDecisions.Request(state,item.ActorId!,DecisionTrigger.IdleRetry);
                 else ActionExecutor.Emit(state, item.CorrelationId, "WorldSignal", $"{item.DueAt}秒:{item.Detail}");

@@ -1,0 +1,27 @@
+PASS Scheduled seconds one hex preserves full duration from minute seventeen
+PASS Scheduled seconds interactive cross-region route advances each segment without grid rounding
+PASS Scheduled seconds gathering reserves once and completes exactly from off-grid start
+PASS Scheduled seconds deferred transfer waits its full duration and keeps shared validation
+PASS A completed NPC wait advances only the plan accepted with that action, including after reload
+PASS Scheduled and deferred equal-time work follows accepted global sequence
+dotnet : FAIL Market posting resolves the accepted NPC plan on opening or refund, including after reload: System.Except
+ion: Successful posting did not advance its plan
+位於 線路:6 字元:1
++ dotnet ../baseline/Acceptance.dll --scheduled-events-only *> ../basel ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (FAIL Market pos...dvance its plan:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+   at ScheduledEventTests.Check(Boolean ok, String why) in G:\git\autoGame\.tools\d07-market-plan\checkout\tests\Accept
+ance\ScheduledEventTests.cs:line 7
+   at ScheduledEventTests.<>c.<get_Cases>b__4_6() in G:\git\autoGame\.tools\d07-market-plan\checkout\tests\Acceptance\S
+cheduledEventTests.cs:line 126
+   at Program.<Main>$(String[] args) in G:\git\autoGame\.tools\d07-market-plan\checkout\tests\Acceptance\Program.cs:lin
+e 704
+PASS Scheduled work validates a unique current event and discards obsolete versions
+PASS Scheduled construction consumes reserved funds at exact event without invalid building timestamp
+PASS Scheduled cross-region closure interrupts at current tile without refunding paid travel AP
+PASS Scheduled construction cancel invalidates pending completion and refunds only once
+PASS Interrupted NPC travel discards the destination plan and wakes an interruption decision
+PASS Latest scheduled travel snapshot resumes the same remaining path and seconds
+12/13 passed
