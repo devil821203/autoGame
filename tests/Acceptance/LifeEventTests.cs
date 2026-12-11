@@ -63,6 +63,15 @@ internal static class LifeEventTests
             var wake = final.Time.EventDecisions!.Ready[actor];
             Check(wake.Reasons.Contains(DecisionTrigger.Interrupted) && !wake.Reasons.Contains(DecisionTrigger.ActionCompleted),
                 "Failed treatment woke a successful action completion");
+
+            var replacement = new NpcPlan(actor, "Treat and travel", [ActionKind.MedicalTreatment, ActionKind.Travel], 15);
+            pending.Plans.RemoveAll(plan => plan.ActorId == actor);
+            pending.Plans.Add(replacement);
+            var laterPlan = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(pending)));
+            laterPlan.AdvanceTo(due);
+            var remainingPlan = laterPlan.Snapshot().Plans.SingleOrDefault(plan => plan.ActorId == actor);
+            Check(remainingPlan?.Goal == replacement.Goal && remainingPlan.Steps.SequenceEqual(replacement.Steps),
+                "A failed treatment invalidated a replacement plan with the same first step");
         }),
         ("Life seconds treatment and commissioned pharmacy use the same exact deadlines",()=>{
             var w=LifeEventScenario.Create();int n=w.Characters.FindIndex(a=>a.Id=="player");w.Characters[n]=w.Characters[n] with{Health=50};var e=new SimulationEngine(w);e.AdvanceTo(1020);

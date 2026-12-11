@@ -32,6 +32,46 @@ internal static class ScheduledEventTests
             var e=new SimulationEngine(LifeEventScenario.Create());e.AdvanceTo(1020);long stock=Inventory.Balance(e.Snapshot(),"npc:03","iron-material");
             e.Submit(new("precise-transfer","player","npc:03","iron-material",1,0,DecisionSource.Player));e.AdvanceTo(1619);Check(Inventory.Balance(e.Snapshot(),"npc:03","iron-material")==stock,"Early transfer");e.AdvanceTo(1620);Check(Inventory.Balance(e.Snapshot(),"npc:03","iron-material")==stock+1,"Deferred transfer rejected");
         }),
+        ("A completed NPC wait advances only the plan accepted with that action, including after reload", () =>
+        {
+            const string actor = "npc:03";
+            const string actionId = "plan-owned-wait";
+            foreach (var (attachPlan, replacePlan) in new[] { (false, false), (true, true), (true, false) })
+            {
+                var world = LifeEventScenario.Create();
+                var plan = new NpcPlan(actor, "Wait before gathering", [ActionKind.Wait, ActionKind.Gather], 25);
+                world.Plans.Add(plan);
+                var engine = new SimulationEngine(world);
+                engine.AdvanceTo(1020);
+                var wait = new ActionIntent(actionId, actor, actor, "time", 1, 0, DecisionSource.Npc, ActionKind.Wait,
+                    Plan: attachPlan ? plan : null);
+                Check(ActionValidator.Validate(engine.Snapshot(), wait) is null, "Wait fixture is invalid");
+                engine.Submit(wait);
+                engine.AdvanceTo(1020);
+
+                var pending = engine.Snapshot();
+                long deadline = pending.Time!.Deferred.Single(work => work.Intent.Id == actionId).DueAtSeconds!.Value;
+                if (replacePlan)
+                {
+                    pending.Plans.RemoveAll(current => current.ActorId == actor);
+                    pending.Plans.Add(plan with { Goal = "Wait before travelling", Steps = [ActionKind.Wait, ActionKind.Travel] });
+                }
+                var direct = new SimulationEngine(pending);
+                var restored = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(pending)));
+                direct.AdvanceTo(deadline);
+                restored.AdvanceTo(deadline);
+
+                var completed = direct.Snapshot();
+                Check(WorldCodec.Digest(completed) == WorldCodec.Digest(restored.Snapshot()), "Plan ownership changed across a save");
+                Check(completed.Events.Count(entry => entry.Kind == "WaitCompleted" && entry.ActionId == actionId) == 1,
+                    "The wait must complete exactly once");
+                var expected = replacePlan ? new[] { ActionKind.Wait, ActionKind.Travel } :
+                    attachPlan ? [ActionKind.Gather] : new[] { ActionKind.Wait, ActionKind.Gather };
+                var actual = completed.Plans.Single(current => current.ActorId == actor).Steps;
+                Check(actual.SequenceEqual(expected),
+                    $"Wait plan mismatch (attached={attachPlan}, replaced={replacePlan}): {string.Join(", ", actual)}");
+            }
+        }),
         ("Scheduled and deferred equal-time work follows accepted global sequence",()=>{
             foreach(bool scheduledFirst in new[]{true,false}){
                 var w=LifeEventScenario.Create();var e=new SimulationEngine(w);e.AdvanceTo(1020);var trip=Travel("mixed-trip",Neighbor(w,"npc:03").ToString(),"npc:03");var transfer=new ActionIntent("mixed-transfer","player","npc:04","iron-material",1,0,DecisionSource.Player);

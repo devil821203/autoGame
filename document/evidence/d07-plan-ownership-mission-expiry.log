@@ -1,0 +1,8 @@
+PASS Mission expiry seconds release escrow only at deadline and only once
+PASS Mission expiry seconds partial delivery refunds only unpaid remainder
+PASS Mission expiry seconds completed and cancelled tasks invalidate expiry events
+PASS Mission expiry seconds reject delivery completing at exact deadline
+PASS Mission expiry seconds precede same-time automatic publication even if bridge queued first
+PASS Mission expiry seconds boundary stop and latest JSON SQLite continue exactly once
+PASS Mission expiry seconds reject lost and duplicate active deadline events
+7/7 passed

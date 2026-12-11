@@ -174,20 +174,31 @@ public sealed partial class SimulationEngine
 
     private static void InvalidatePlan(WorldState world, ActionIntent intent, string reason)
     {
-        string? missionId = intent.Plan?.MissionId ?? intent.MissionId;
-        if (world.Plans.RemoveAll(plan => plan.ActorId == intent.ActorId &&
-            plan.Steps[0] == intent.Kind && plan.MissionId == missionId) > 0)
-            ActionExecutor.Emit(world, intent.ActorId, "PlanInvalidated", reason);
+        if (CurrentPlanFor(world, intent) is not { } plan) return;
+
+        world.Plans.Remove(plan);
+        ActionExecutor.Emit(world, intent.ActorId, "PlanInvalidated", reason);
     }
 
     private static void CompletePlan(WorldState w, ActionIntent intent)
     {
         EventDecisions.Request(w,intent.ActorId,DecisionTrigger.ActionCompleted);
         StaminaActions.Complete(w, intent);
-        var plan = w.Plans.SingleOrDefault(p => p.ActorId == intent.ActorId);
-        if (plan is null) return;
+        if (CurrentPlanFor(w, intent) is not { } plan) return;
+
         w.Plans.Remove(plan);
         if (plan.Steps.Count > 1) w.Plans.Add(plan with { Steps = plan.Steps.Skip(1).ToList() });
+    }
+
+    private static NpcPlan? CurrentPlanFor(WorldState world, ActionIntent intent)
+    {
+        if (intent.Plan is not { } accepted) return null;
+
+        // Saved intents and active plans can have separate copies of their step list.
+        return world.Plans.SingleOrDefault(plan => plan.ActorId == intent.ActorId &&
+            plan.Goal == accepted.Goal && plan.MissionId == accepted.MissionId &&
+            plan.ExpiresTick == accepted.ExpiresTick && plan.ObservedHerbPrice == accepted.ObservedHerbPrice &&
+            plan.ObservedPillPrice == accepted.ObservedPillPrice && plan.Steps.SequenceEqual(accepted.Steps));
     }
 }
 
