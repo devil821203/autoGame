@@ -984,6 +984,7 @@ public partial class Main : Control
     public override void _Process(double delta)
     {
         AdvanceSimulation(delta);
+        hexMap.Canvas.SetWorldPaused(paused);
         refreshElapsed += delta;
         if (refreshElapsed >= 0.2) { refreshElapsed = 0; Render(); }
     }
@@ -1297,6 +1298,7 @@ public partial class Main : Control
         demoMap.QueueRedraw();
         journal.Refresh(snapshot);
         if(engine.RequiresControlSelection)paused=true;
+        hexMap.Canvas.SetWorldPaused(paused);
         RefreshPlayerControlControls(snapshot);
         RefreshRepair(snapshot);
         if (marketOrderWindow?.Visible == true) RefreshMarketOrderWindow(snapshot);

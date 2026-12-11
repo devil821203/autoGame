@@ -21,6 +21,25 @@ public partial class HexMapCanvas : Control
     private float walkFraction=1;
     private float walkDuration;
     private bool avatarPositionValid;
+    private bool worldPaused;
+
+    public void SetWorldPaused(bool paused)
+    {
+        if (worldPaused == paused) return;
+        worldPaused = paused;
+        if (playerAvatar is not { Visible: true, SpriteFrames: not null } avatar || !avatarPositionValid) return;
+        if (paused)
+        {
+            avatar.Pause();
+            SetProcess(false);
+        }
+        else
+        {
+            avatar.Play(avatar.Animation);
+            SetProcess(walkFraction < 1);
+        }
+    }
+
     public void ResetAvatarPosition()
     {
         avatarPositionValid = false;
@@ -80,10 +99,20 @@ public partial class HexMapCanvas : Control
         if(sameActor && walkFrom.DistanceTo(next)==1)
         {
             playerAvatar.Call("update_motion",(Center(next)-Center(walkFrom)).Normalized()*Radius,false);
-            walkDuration=playerAvatar.SpriteFrames.GetFrameCount(playerAvatar.Animation)/
-                (float)playerAvatar.SpriteFrames.GetAnimationSpeed(playerAvatar.Animation);
-            walkFraction=0;
-            SetProcess(true);
+            if (worldPaused)
+            {
+                // A manual step has already moved the actor while the clock is paused.
+                playerAvatar.Call("update_motion",Vector2.Zero,false);
+                walkFraction = 1;
+                SetProcess(false);
+            }
+            else
+            {
+                walkDuration=playerAvatar.SpriteFrames.GetFrameCount(playerAvatar.Animation)/
+                    (float)playerAvatar.SpriteFrames.GetAnimationSpeed(playerAvatar.Animation);
+                walkFraction=0;
+                SetProcess(true);
+            }
         }
         else
         {
@@ -91,11 +120,12 @@ public partial class HexMapCanvas : Control
             walkFraction=1;
             SetProcess(false);
         }
+        if (worldPaused) playerAvatar.Pause();
     }
 
     public override void _Process(double delta)
     {
-        if (!avatarPositionValid || walkFraction >= 1) return;
+        if (worldPaused || !avatarPositionValid || walkFraction >= 1) return;
         walkFraction=Math.Min(1,walkFraction+(float)delta/walkDuration);
         if(walkFraction>=1)
         {

@@ -20,6 +20,7 @@ public partial class Main
             var player=sample.Characters.Single(c=>c.Id==sample.ControlledCharacterId);
             var at=HexNavigation.Position(map,player);
             canvas.KnownCells=new HashSet<HexCoord>{at};
+            await VerifyMapAvatarPause(canvas, sample, at);
             async Task<(Color Visible,Color Fog)> RenderAt(WorldState frame)
             {
                 canvas.Refresh(frame,null);
@@ -242,5 +243,58 @@ public partial class Main
             GetTree().Quit();
         }
         catch(Exception error){ GD.PushError(error.ToString()); GetTree().Quit(1); }
+    }
+
+    private async Task VerifyMapAvatarPause(HexMapCanvas canvas, WorldState original, HexCoord at)
+    {
+        var moved = WorldCodec.Clone(original);
+        var map = moved.HexMap!;
+        var next = map.Tiles.First(tile => tile.Coord.IsAdjacentTo(at) && HexNavigation.Passable(tile)).Coord;
+        int playerIndex = moved.Characters.FindIndex(character => character.Id == moved.ControlledCharacterId);
+        moved.Characters[playerIndex] = moved.Characters[playerIndex] with
+        {
+            HexPosition = next,
+            RegionId = RegionGeometry.At(map, next)!.Id,
+            DemoLocationId = RegionGeometry.LocalPlace(map, next)
+        };
+
+        canvas.FollowPlayer = false;
+        canvas.Refresh(original, null);
+        var avatar = canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
+        canvas.Refresh(moved, null);
+        canvas._Process(0.12);
+        if (!avatar.IsPlaying() || !avatar.Animation.ToString().StartsWith("walk_", StringComparison.Ordinal) ||
+            avatar.Position.IsEqualApprox(canvas.PlayerScreenPosition))
+            throw new InvalidOperationException("Avatar did not begin an interpolated walk");
+
+        canvas.SetWorldPaused(true);
+        var frozen = (avatar.Position, avatar.Animation, avatar.Frame, avatar.FrameProgress);
+        await ToSignal(GetTree().CreateTimer(0.16), SceneTreeTimer.SignalName.Timeout);
+        if (avatar.IsPlaying() || frozen != (avatar.Position, avatar.Animation, avatar.Frame, avatar.FrameProgress))
+            throw new InvalidOperationException("World pause did not freeze both animation and movement");
+
+        canvas.SetWorldPaused(false);
+        if (!avatar.IsPlaying() || frozen != (avatar.Position, avatar.Animation, avatar.Frame, avatar.FrameProgress))
+            throw new InvalidOperationException("World resume restarted the walk");
+        canvas._Process(1);
+        if (!avatar.Position.IsEqualApprox(canvas.PlayerScreenPosition) ||
+            !avatar.Animation.ToString().StartsWith("idle_", StringComparison.Ordinal))
+            throw new InvalidOperationException("Resumed avatar did not finish walking");
+
+        canvas.SetWorldPaused(true);
+        canvas.Refresh(original, null);
+        if (avatar.IsPlaying() || !avatar.Position.IsEqualApprox(canvas.PlayerScreenPosition))
+            throw new InvalidOperationException("Manual step while paused left the avatar between cells");
+        canvas.ResetAvatarPosition();
+        canvas.Refresh(WorldCodec.Deserialize(WorldCodec.Serialize(moved)), null);
+        if (avatar.IsPlaying() || !avatar.Position.IsEqualApprox(canvas.PlayerScreenPosition) ||
+            !avatar.Animation.ToString().StartsWith("idle_", StringComparison.Ordinal))
+            throw new InvalidOperationException("Restored paused avatar did not settle at its saved position");
+
+        canvas.FollowPlayer = true;
+        canvas.ResetAvatarPosition();
+        canvas.SetWorldPaused(false);
+        canvas.Refresh(original, null);
+        GD.Print("MAP_AVATAR_PAUSE_PASS frozen_pose=true resumed_walk=true manual_step=true restored_pause=true");
     }
 }
