@@ -1,0 +1,15 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+D11_UPDATE frame=0 world_seconds=2400 frame_ms=307.40 advance_ms=301.83 clone_ms=6.38 validation_ms=25.06 decision_event_ms=211.59 decisions=60 pending=16 allocated_bytes=29346640
+D11_UPDATE frame=30 world_seconds=4800 frame_ms=127.24 advance_ms=121.57 clone_ms=4.91 validation_ms=14.52 decision_event_ms=92.92 decisions=48 pending=42 allocated_bytes=12264888
+D11_UPDATE frame=60 world_seconds=7200 frame_ms=73.21 advance_ms=67.87 clone_ms=2.13 validation_ms=11.88 decision_event_ms=44.69 decisions=48 pending=50 allocated_bytes=12789656
+D11_UPDATE frame=90 world_seconds=9600 frame_ms=62.66 advance_ms=55.78 clone_ms=6.88 validation_ms=7.54 decision_event_ms=36.83 decisions=48 pending=50 allocated_bytes=12530368
+D11_UPDATE frame=120 world_seconds=12000 frame_ms=61.88 advance_ms=55.03 clone_ms=2.08 validation_ms=13.55 decision_event_ms=34.73 decisions=48 pending=51 allocated_bytes=12117680
+D11_UPDATE frame=150 world_seconds=14400 frame_ms=65.20 advance_ms=57.98 clone_ms=1.97 validation_ms=15.57 decision_event_ms=35.75 decisions=48 pending=51 allocated_bytes=12639400
+D11_UPDATE frame=180 world_seconds=16800 frame_ms=65.27 advance_ms=58.19 clone_ms=2.06 validation_ms=7.97 decision_event_ms=43.34 decisions=48 pending=51 allocated_bytes=13092720
+D11_UPDATE frame=210 world_seconds=19200 frame_ms=61.31 advance_ms=53.76 clone_ms=2.00 validation_ms=7.86 decision_event_ms=39.19 decisions=48 pending=51 allocated_bytes=12200120
+D11_MAP cells=4352 frontier_chunks=1 simulation_multiplier=4
+D11_PACING mode=frames updates=8 elapsed_ms=4620.22
+D11_FRAME_COST renders=21 render_sum_ms=113.10 render_snapshot_sum_ms=83.28 simulation_clone_sum_ms=28.41 validation_sum_ms=103.96
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=51.95 p99_frame_ms=73.21 max_frame_ms=307.40 simulation_mean_ms=96.62 simulation_max_ms=302.65 world_seconds=19200 peak_working_bytes=450174976
