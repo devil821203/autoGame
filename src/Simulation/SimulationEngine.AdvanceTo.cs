@@ -101,7 +101,7 @@ public sealed partial class SimulationEngine
                 else if(item.Kind==SimulationEventKind.MedicinePulse)RecoveryEvents.Medicine(state,item);
                 else if(item.Kind==SimulationEventKind.ScheduledWork)CompleteScheduledEvent(item);
                 else if(item.Kind==SimulationEventKind.DeferredWork)CompleteDeferredEvent(item);
-                else if(item.Kind==SimulationEventKind.LifeWork){foreach(var finished in LifeActions.Complete(state,item.CorrelationId))CompletePlan(state,finished);}
+                else if(item.Kind==SimulationEventKind.LifeWork)CompleteLifeWork(state,item.CorrelationId);
                 else if(item.Kind==SimulationEventKind.EquipmentRepair)EquipmentRepairActions.Complete(state,item.CorrelationId);
                 else if(item.Kind==SimulationEventKind.MarketCommand)MarketOrders.Complete(state,item.Detail!);
                 else if(item.Kind==SimulationEventKind.MarketOrderExpiry)MarketOrders.Expire(state,item.Detail!);

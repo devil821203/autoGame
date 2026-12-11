@@ -88,7 +88,7 @@ public sealed partial class SimulationEngine
                 work.Scheduled.Remove(task);
                 CompletePlan(work, task.Intent);
             }
-            foreach (var finished in LifeActions.Complete(work)) CompletePlan(work, finished);
+            CompleteLifeWork(work);
             LifeActions.Effects(work);
             var results = new List<ActionResult>();
             var processed = work.ProcessedIntentIds.ToHashSet(StringComparer.Ordinal);
@@ -148,6 +148,21 @@ public sealed partial class SimulationEngine
         EventDecisions.Request(world, intent.ActorId, DecisionTrigger.Interrupted);
         StaminaActions.Complete(world, intent);
         InvalidatePlan(world, intent, "旅行中斷，需重新評估目的地");
+    }
+
+    private static void CompleteLifeWork(WorldState world, string? actionId = null)
+    {
+        foreach (var (intent, succeeded) in LifeActions.Complete(world, actionId))
+        {
+            if (succeeded)
+            {
+                CompletePlan(world, intent);
+                continue;
+            }
+            EventDecisions.Request(world, intent.ActorId, DecisionTrigger.Interrupted);
+            StaminaActions.Complete(world, intent);
+            InvalidatePlan(world, intent, "生活工作未完成，需重新評估");
+        }
     }
 
     private static void RejectDeferredCompletion(WorldState world, ActionIntent intent, string reason)

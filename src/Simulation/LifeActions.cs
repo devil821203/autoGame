@@ -96,9 +96,10 @@ internal static class LifeActions
         long value=CharacterDevelopment.GainExperience(LifeSkillCalculator.Experience(s,kind),CharacterGrowthCalculator.Growth(w,a,w.LifeSystem!.Options.ExperiencePerCompletion));
         w.Characters[n]=a with {LifeSkills=kind switch {LifeSkillKind.Medicine=>s with {MedicineExperience=value},LifeSkillKind.Pharmacy=>s with {PharmacyExperience=value},_=>s with {SmithingExperience=value}}};
     }
-    internal static List<ActionIntent> Complete(WorldState w,string? eventActionId=null)
+    internal static List<(ActionIntent Intent, bool Succeeded)> Complete(WorldState w,string? eventActionId=null)
     {
-        var done=new List<ActionIntent>();if(w.LifeSystem is not {} life)return done;
+        var done = new List<(ActionIntent, bool)>();
+        if (w.LifeSystem is not { } life) return done;
         foreach(var task in life.Work.Where(t=>eventActionId is not null?t.Intent.Id==eventActionId&&t.DueAtSeconds<=w.Time!.DiscreteEvents!.WorldTime:t.DueAtSeconds is null&&t.DueTick<=w.Clock.Tick).ToArray())
         {
             ActionLifecycle.RequireRunning(w,task.Intent.Id);
@@ -144,7 +145,7 @@ internal static class LifeActions
             ActionLifecycle.Finish(w,i.Id,valid?ActionPhase.Completed:ActionPhase.Failed,valid?"生活工作完成":"資格改變，依既有政策全退材料／服務費");
             // The commission settles the client's plan; the provider only performed its work.
             if (task.Service is not null) StaminaActions.Complete(w, i);
-            else done.Add(i);
+            else done.Add((i, valid));
         }
         return done;
     }

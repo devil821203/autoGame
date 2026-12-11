@@ -32,6 +32,38 @@ internal static class LifeEventTests
         ("Life seconds interactive action stops at its own completion instead of next grid",()=>{
             var e=new SimulationEngine(LifeEventScenario.Create());e.AdvanceTo(1020);var result=e.ExecutePlayerActivity(Craft());Check(result.Accepted&&e.WorldTimeSeconds==2820,"Interactive completion rounded forward");
         }),
+        ("Life work rejection refunds direct treatment and invalidates its current plan", () =>
+        {
+            const string actor = "player";
+            const string actionId = "invalidated-late-treatment";
+            var world = LifeEventScenario.Create();
+            int index = world.Characters.FindIndex(character => character.Id == actor);
+            world.Characters[index] = world.Characters[index] with { Health = 50 };
+            long herbs = Inventory.Balance(world, actor, "herb");
+            var engine = new SimulationEngine(world);
+            engine.AdvanceTo(1020);
+            engine.Submit(new(actionId, actor, actor, "herb", 1, 0, DecisionSource.Player, ActionKind.MedicalTreatment,
+                Plan: new(actor, "Treat and gather", [ActionKind.MedicalTreatment, ActionKind.Gather], 15)));
+            engine.AdvanceTo(1020);
+            var pending = engine.Snapshot();
+            Check(pending.Plans.Any(plan => plan.ActorId == actor), "Direct treatment plan did not start");
+            var due = pending.LifeSystem!.Work.Single(work => work.Intent.Id == actionId).DueAtSeconds!.Value;
+            pending.Characters[index] = pending.Characters[index] with { Health = 100 };
+            var direct = new SimulationEngine(pending);
+            var restored = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(pending)));
+            direct.AdvanceTo(due);
+            restored.AdvanceTo(due);
+
+            var final = direct.Snapshot();
+            Check(WorldCodec.Digest(final) == WorldCodec.Digest(restored.Snapshot()), "Treatment rejection changed after reload");
+            Check(final.Time!.ActionRuntime!.Actions[actionId].Phase == ActionPhase.Failed &&
+                final.Time.Charges.Count(charge => charge.ActionId == actionId) == 1 &&
+                Inventory.Balance(final, actor, "herb") == herbs, "Treatment failure changed costs or material refund");
+            Check(final.Plans.All(plan => plan.ActorId != actor), "Failed treatment advanced the next plan step");
+            var wake = final.Time.EventDecisions!.Ready[actor];
+            Check(wake.Reasons.Contains(DecisionTrigger.Interrupted) && !wake.Reasons.Contains(DecisionTrigger.ActionCompleted),
+                "Failed treatment woke a successful action completion");
+        }),
         ("Life seconds treatment and commissioned pharmacy use the same exact deadlines",()=>{
             var w=LifeEventScenario.Create();int n=w.Characters.FindIndex(a=>a.Id=="player");w.Characters[n]=w.Characters[n] with{Health=50};var e=new SimulationEngine(w);e.AdvanceTo(1020);
             var heal=new ActionIntent("precise-medical","player","player","herb",1,0,DecisionSource.Player,ActionKind.MedicalTreatment);Check(ActionValidator.Validate(e.Snapshot(),heal) is null,"Treatment invalid");

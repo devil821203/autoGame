@@ -78,7 +78,7 @@ public sealed partial class SimulationEngine
                 }
                 if (w.Time.DiscreteEvents is null) MortalTrainingActions.Complete(w);
                 SettlementActions.Advance(w);
-                foreach (var finished in LifeActions.Complete(w)) CompletePlan(w, finished);
+                CompleteLifeWork(w);
                 if(!w.Time.IndependentRecoveryEvents){
                     LifeActions.Effects(w);
                     TimeActions.RecoverRestAp(w, paidRest);

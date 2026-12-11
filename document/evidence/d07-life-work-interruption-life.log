@@ -1,0 +1,9 @@
+PASS Life seconds work starts at minute seventeen and completes at minute forty seven exactly once
+PASS Life seconds snapshot at important completion boundary preserves queued work and continuation
+PASS Life seconds SQLite and JSON preserve off-grid deadline without recharging materials or AP
+PASS Life seconds legacy mode remains gated while fresh reset retains explicit new mode
+PASS Life seconds interactive action stops at its own completion instead of next grid
+PASS Life work rejection refunds direct treatment and invalidates its current plan
+PASS Life seconds treatment and commissioned pharmacy use the same exact deadlines
+PASS R8 repairs started by NPCs inside one long advance join the active scheduler
+8/8 passed

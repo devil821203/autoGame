@@ -1,0 +1,8 @@
+﻿2026-12-12, dev base f0e3beb43bc85e9a947d28328e0968aaa08b17aa. Windows inherited the verified ServicePlan overlay.
+The direct treatment test starts real treatment while injured, then has a restored fixture become healthy before settlement. Baseline --life-events-only passed 7/8. The settled action failed and refunded herbs, but the plan advanced and could announce a false success.
+LifeActions returns a success outcome for direct work. Tick, timed and seconds-event handlers use the same result. Success advances the current plan. Failure classifies interruption, invalidates its plan, and preserves the already-paid AP, usual stamina accounting, and material refund. The paid service still handles its commissioning plan in its receipt path.
+The corrected test verifies failure, one charge, restored materials, no success trigger, and equivalent results after a JSON round-trip.
+dotnet build .tools/d07-life-work-interruption/checkout/tests/Acceptance/Acceptance.csproj -t:Rebuild -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o .tools/d07-life-work-interruption/candidate -v:q, zero warnings or errors. Life events 8/8 and full acceptance 687/687.
+ExportPackage.ps1 with Godot 4.7.2 Mono and VerifyPackage.ps1 -VerifyDisplayPreferences passed 43/43. No retained temporary directories. SHA256 4B880E9FBBC09495B81D07FA3895352B1753AB3B41C834C2D6A77C0D3DAD02BF. Artifact document/evidence/CultivationDemo-LifeWorkPlan-Verified-Windows-x64.zip.
+Read-only Headless.dll --demo-soak-audit document/evidence/d11-town-services 73419 188 exited 0. There are 324876 decisions and 0 days without decisions. The longest gap without a fill is 187 days.
+The remaining economic rules, target-machine benchmark, clean-source release and manual acceptance remain open.

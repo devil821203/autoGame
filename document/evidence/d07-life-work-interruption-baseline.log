@@ -1,0 +1,22 @@
+PASS Life seconds work starts at minute seventeen and completes at minute forty seven exactly once
+PASS Life seconds snapshot at important completion boundary preserves queued work and continuation
+PASS Life seconds SQLite and JSON preserve off-grid deadline without recharging materials or AP
+PASS Life seconds legacy mode remains gated while fresh reset retains explicit new mode
+PASS Life seconds interactive action stops at its own completion instead of next grid
+dotnet : FAIL Life work rejection refunds direct treatment and invalidates its current plan: System.Exception: Failed t
+reatment advanced the next plan step
+位於 線路:6 字元:6
++ try{ dotnet '../baseline/Acceptance.dll' --life-events-only *>&1 | Te ...
++      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (FAIL Life work ... next plan step:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+   at LifeEventTests.Check(Boolean ok, String why) in G:\git\autoGame\.tools\d07-life-work-interruption\checkout\tests\
+Acceptance\LifeEventTests.cs:line 7
+   at LifeEventTests.<>c.<get_Cases>b__3_5() in G:\git\autoGame\.tools\d07-life-work-interruption\checkout\tests\Accept
+ance\LifeEventTests.cs:line 62
+   at Program.<Main>$(String[] args) in G:\git\autoGame\.tools\d07-life-work-interruption\checkout\tests\Acceptance\Pro
+gram.cs:line 704
+PASS Life seconds treatment and commissioned pharmacy use the same exact deadlines
+PASS R8 repairs started by NPCs inside one long advance join the active scheduler
+7/8 passed
