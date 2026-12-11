@@ -4,15 +4,26 @@ public readonly record struct HexCoord(int Q, int R)
 {
     private static readonly (int Q, int R)[] NeighborOffsets = [(1, 0), (1, -1), (0, -1), (-1, 0), (-1, 1), (0, 1)];
 
+    internal static int NeighborCount => NeighborOffsets.Length;
+
+    internal bool TryNeighbor(int index, out HexCoord neighbor)
+    {
+        var offset = NeighborOffsets[index];
+        long q = (long)Q + offset.Q;
+        long r = (long)R + offset.R;
+        if (q is >= int.MinValue and <= int.MaxValue && r is >= int.MinValue and <= int.MaxValue)
+        {
+            neighbor = new((int)q, (int)r);
+            return true;
+        }
+        neighbor = default;
+        return false;
+    }
+
     public IEnumerable<HexCoord> Neighbors()
     {
-        foreach (var offset in NeighborOffsets)
-        {
-            long q = (long)Q + offset.Q;
-            long r = (long)R + offset.R;
-            if (q is >= int.MinValue and <= int.MaxValue && r is >= int.MinValue and <= int.MaxValue)
-                yield return new((int)q, (int)r);
-        }
+        for (int index = 0; index < NeighborCount; index++)
+            if (TryNeighbor(index, out var neighbor)) yield return neighbor;
     }
 
     public long DistanceTo(HexCoord other)
@@ -137,9 +148,10 @@ public static class HexNavigation
         {
             if (priority.Cost != costs[at]) continue;
             if (at == to) return priority.Cost;
-            foreach (var next in at.Neighbors())
+            for (int direction = 0; direction < HexCoord.NeighborCount; direction++)
             {
-                if (avoid?.Contains(next) == true || !tiles.TryGetValue(next, out var tile) || !Passable(tile)) continue;
+                if (!at.TryNeighbor(direction, out var next) || avoid?.Contains(next) == true ||
+                    !tiles.TryGetValue(next, out var tile) || !Passable(tile)) continue;
                 bool visited = costs.TryGetValue(next, out long old);
                 if (visited && old <= priority.Cost || !RegionGeometry.Allows(map, at, next)) continue;
                 long cost = checked(priority.Cost + StepCost(map, at, tile));
