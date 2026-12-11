@@ -162,13 +162,25 @@ public sealed partial class SimulationEngine
         foreach(var task in state.Time!.EquipmentRepair?.Work??[])
             if(!state.Time.DiscreteEvents!.Pending.Any(e=>e.Kind==SimulationEventKind.EquipmentRepair&&e.CorrelationId==task.Intent.Id&&e.Version==state.Time.DiscreteEvents.Versions[e.CorrelationId]))
                 queue.Schedule(task.DueAt,SimulationEventKind.EquipmentRepair,task.Intent.Id,task.Intent.ActorId);
+        SyncMortalTrainingEvents(queue);
+    }
+
+    private void SyncMortalTrainingEvents(EventScheduler queue)
+    {
         var events = state.Time!.DiscreteEvents!;
-        foreach (var item in events.Pending.Where(e => e.Kind == SimulationEventKind.MortalTraining &&
-            e.Version == events.Versions[e.CorrelationId] && !state.MortalTrainingWork.Any(t => t.Intent.Id == e.CorrelationId && t.DueAtSeconds == e.DueAt)).ToArray())
-            queue.Cancel(item.CorrelationId);
-        foreach (var task in state.MortalTrainingWork)
-            if (!events.Pending.Any(e => e.Kind == SimulationEventKind.MortalTraining && e.CorrelationId == task.Intent.Id &&
-                e.DueAt == task.DueAtSeconds && e.Version == events.Versions[e.CorrelationId]))
+        var work = state.MortalTrainingWork;
+        var current = events.Pending.Where(item => item.Kind == SimulationEventKind.MortalTraining &&
+            item.Version == events.Versions[item.CorrelationId]).ToArray();
+        var deadlines = work.Select(task => (task.Intent.Id, task.DueAtSeconds)).ToHashSet();
+        foreach (var item in current)
+            if (!deadlines.Contains((item.CorrelationId, item.DueAt)))
+                queue.Cancel(item.CorrelationId);
+
+        // Cancelling one item invalidates all pending versions for the same action.
+        var live = current.Where(item => item.Version == events.Versions[item.CorrelationId])
+            .Select(item => (item.CorrelationId, (long?)item.DueAt)).ToHashSet();
+        foreach (var task in work)
+            if (live.Add((task.Intent.Id, task.DueAtSeconds)))
                 queue.Schedule(task.DueAtSeconds!.Value, SimulationEventKind.MortalTraining, task.Intent.Id, task.Intent.ActorId);
     }
     private void SyncMarketEvents(EventScheduler queue)

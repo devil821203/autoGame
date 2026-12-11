@@ -1,0 +1,31 @@
+﻿{
+    "Command":  "dotnet \u003cversion\u003e/LateReconcileProbe.dll \u003cInput\u003e",
+    "Input":  ".tools/d11-regional-cell-checkpoint/day263-73419.sqlite",
+    "SHA256":  "847EA8B1C6A5DB2B4DD46FC93166EA42146C1C223B8EFF55DF55CEE05ECD41DA",
+    "Runs":  [
+                 {
+                     "Version":  "baseline",
+                     "Result":  {
+                                    "WorldSeconds":  22723200,
+                                    "Training":  5,
+                                    "Pending":  42,
+                                    "Loops":  16,
+                                    "Milliseconds":  0.5483,
+                                    "AllocatedBytes":  58496,
+                                    "Digest":  "A748551367BA5E97D67369DBBD7C7C3524FCC1FC1C249F4644273811830E9021"
+                                }
+                 },
+                 {
+                     "Version":  "candidate",
+                     "Result":  {
+                                    "WorldSeconds":  22723200,
+                                    "Training":  5,
+                                    "Pending":  42,
+                                    "Loops":  16,
+                                    "Milliseconds":  0.5725,
+                                    "AllocatedBytes":  47488,
+                                    "Digest":  "A748551367BA5E97D67369DBBD7C7C3524FCC1FC1C249F4644273811830E9021"
+                                }
+                 }
+             ]
+}

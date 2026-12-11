@@ -1,0 +1,34 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Cultivation.Domain;
+using Cultivation.Persistence;
+using Cultivation.Simulation;
+
+var config = GameConfiguration.Find();
+var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();
+var world = args is ["stress"]
+    ? PlayableDemoScenario.CreatePerformanceFixture(73419, role, 1000)
+    : WorldStores.ForPath(args.Single()).Load(args[0]);
+var results = new List<object>();
+for (int run = 0; run < 3; run++)
+{
+    var engine = new SimulationEngine(world);
+    long initial = engine.WorldTimeSeconds!.Value;
+    for (int step = 1; step <= 8; step++)
+    {
+        long target = initial + 2400L * step;
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        long started = Stopwatch.GetTimestamp();
+        var result = engine.AdvanceTo(target, autonomous: true);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        double ms = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        if (result.Reason != AdvanceStopReason.TargetReached || result.WorldTime != target)
+            throw new InvalidOperationException(result.ToString());
+        if (run == 0) continue;
+        var snapshot = engine.Snapshot();
+        results.Add(new { run, step, target, result.Processed, result.Discarded, ms, bytes,
+            ledger = snapshot.Ledger.Count, events = snapshot.Events.Count,
+            training = snapshot.MortalTrainingWork.Count, digest = WorldCodec.Digest(snapshot) });
+    }
+}
+Console.WriteLine(JsonSerializer.Serialize(results));

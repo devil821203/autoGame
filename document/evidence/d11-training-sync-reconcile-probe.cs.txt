@@ -1,0 +1,55 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Text.Json;
+using Cultivation.Domain;
+using Cultivation.Simulation;
+
+var config = GameConfiguration.Find();
+var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();
+var template = PlayableDemoScenario.CreatePerformanceFixture(73419, role, 500);
+var sync = typeof(SimulationEngine).GetMethod("SyncTrainingEvents", BindingFlags.NonPublic | BindingFlags.Instance)!
+    .CreateDelegate<Action<SimulationEngine, EventScheduler>>();
+var state = typeof(SimulationEngine).GetField("state", BindingFlags.NonPublic | BindingFlags.Instance)!;
+var result = new List<object>();
+foreach (int count in new[] { 12, 48, 250 })
+{
+    var engine = new SimulationEngine(template);
+    var world = (WorldState)state.GetValue(engine)!;
+    var clock = world.Time!.DiscreteEvents!;
+    var queue = new EventScheduler(clock);
+    for (int i = 0; i < count; i++)
+    {
+        var actor = world.Characters[i % world.Characters.Count];
+        var action = new ActionIntent($"train-sync:{i}", actor.Id, actor.Id, "method:QingyunFist", 1, 0,
+            DecisionSource.Npc, ActionKind.TrainMortalAttribute);
+        world.MortalTrainingWork.Add(new(action, 2, 1, 1200));
+        if (i % 5 != 0) queue.Schedule(1200, SimulationEventKind.MortalTraining, action.Id, actor.Id);
+        if (i % 7 == 1) queue.Cancel(action.Id);
+    }
+    queue.Schedule(1800, SimulationEventKind.MortalTraining, "train-sync:2");
+    queue.Schedule(2400, SimulationEventKind.MortalTraining, "train-sync:2");
+    queue.Schedule(1200, SimulationEventKind.MortalTraining, "train-orphan");
+    queue.Schedule(1200, SimulationEventKind.MortalTraining, "train-orphan");
+    sync(engine, queue);
+
+    var current = clock.Pending.Where(e => e.Kind == SimulationEventKind.MortalTraining &&
+        e.Version == clock.Versions[e.CorrelationId]).ToArray();
+    if (current.Length != count || clock.Versions["train-sync:2"] != 2 || clock.Versions["train-orphan"] != 2 ||
+        !current.Select(e => (e.CorrelationId, e.DueAt)).ToHashSet()
+            .SetEquals(world.MortalTrainingWork.Select(w => (w.Intent.Id, w.DueAtSeconds!.Value))))
+        throw new InvalidDataException("Training reconciliation lost an event or changed a cancellation version.");
+
+    string digest = WorldCodec.Digest(world);
+    for (int i = 0; i < 5; i++) sync(engine, queue);
+    const int loops = 40;
+    long bytes = GC.GetAllocatedBytesForCurrentThread();
+    long started = Stopwatch.GetTimestamp();
+    for (int i = 0; i < loops; i++) sync(engine, queue);
+    double ms = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+    long allocated = GC.GetAllocatedBytesForCurrentThread() - bytes;
+    if (digest != WorldCodec.Digest(world))
+        throw new InvalidDataException("Reconciliation changed a stable schedule.");
+    result.Add(new { count, loops, ms, allocated, digest, pending = clock.Pending.Count,
+        corrected = clock.Versions["train-sync:2"], orphan = clock.Versions["train-orphan"] });
+}
+Console.WriteLine(JsonSerializer.Serialize(result));
