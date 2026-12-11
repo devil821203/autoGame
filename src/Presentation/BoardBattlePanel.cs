@@ -15,6 +15,17 @@ public partial class BoardBattlePanel : VBoxContainer
     private readonly Dictionary<(BattleSide, int, int), Button> cells = [];
     private readonly Dictionary<string, int> displayedHealth = new(StringComparer.Ordinal);
     private readonly Dictionary<Button, Tween> hitEffects = [];
+    private ScrollContainer battlefield = null!;
+    private HBoxContainer cameraControls = null!;
+    private CheckButton followCamera = null!;
+    private Button zoomOut = null!, zoomIn = null!;
+    private Label zoomLevel = null!;
+    private Button? followedCell;
+    private Vector2 dragScroll;
+    private bool dragging;
+    private int centerFrames;
+    private static readonly int[] ZoomLevels = [75, 100, 125, 150, 200, 250, 300];
+    private int zoomIndex = 1;
     private Label status = null!, selection = null!;
     private RichTextLabel log = null!;
     private CheckButton autoCombat = null!;
@@ -37,7 +48,29 @@ public partial class BoardBattlePanel : VBoxContainer
         autoCombat = new CheckButton { Text = "玩家自動戰鬥", TooltipText = "啟用後每輪自動移動與普攻，手動提交的當輪指令優先；仍需推進Tick。" };
         AddChild(autoCombat); autoCombat.Toggled += SetAutoCombat;
         status = new(); AddChild(status);
-        var boards = new HBoxContainer(); AddChild(boards);
+        cameraControls = new HBoxContainer();
+        AddChild(cameraControls);
+        followCamera = new CheckButton { Name = "FollowCamera", Text = "跟隨角色", ButtonPressed = true,
+            TooltipText = "將自己的角色置於視野內。可用捲軸或按住滑鼠中鍵自由平移。" };
+        followCamera.Toggled += enabled => { if (enabled) QueueCameraCenter(); };
+        cameraControls.AddChild(followCamera);
+        zoomOut = new Button { Name = "CameraZoomOut", Text = "縮小" };
+        zoomOut.Pressed += () => SetCameraZoom(zoomIndex - 1);
+        cameraControls.AddChild(zoomOut);
+        zoomLevel = new Label();
+        cameraControls.AddChild(zoomLevel);
+        zoomIn = new Button { Name = "CameraZoomIn", Text = "放大" };
+        zoomIn.Pressed += () => SetCameraZoom(zoomIndex + 1);
+        cameraControls.AddChild(zoomIn);
+        battlefield = new ScrollContainer { Name = "Battlefield", CustomMinimumSize = new(0, 245), SizeFlagsVertical = SizeFlags.ExpandFill };
+        AddChild(battlefield);
+        battlefield.Resized += QueueCameraCenter;
+        battlefield.VisibilityChanged += QueueCameraCenter;
+        battlefield.GetHScrollBar().GuiInput += StopFollowingOnScroll;
+        battlefield.GetVScrollBar().GuiInput += StopFollowingOnScroll;
+        var boards = new HBoxContainer();
+        boards.Resized += QueueCameraCenter;
+        battlefield.AddChild(boards);
         foreach (var side in Enum.GetValues<BattleSide>())
         {
             var box = new VBoxContainer(); boards.AddChild(box); box.AddChild(new Label { Text = side == BattleSide.Left ? "左方：後排 → 前排" : "右方：前排 ← 後排" });
@@ -50,6 +83,7 @@ public partial class BoardBattlePanel : VBoxContainer
                 button.Pressed += () => Click(side, new(r, d)); grid.AddChild(button); cells[(side, r, d)] = button;
             }
         }
+        SetCameraZoom(zoomIndex);
         selection = new(); AddChild(selection);
         var controls = manualOrders = new HFlowContainer(); AddChild(controls);
         nextRound = new Button { Text = "觀看下一回合" }; AddChild(nextRound);
@@ -62,6 +96,72 @@ public partial class BoardBattlePanel : VBoxContainer
         var clear = new Button { Text = "清除選擇／原地等待" }; controls.AddChild(clear);
         clear.Pressed += () => { move = null; target = null; Refresh(ReadWorld()); };
         log = new() { CustomMinimumSize = new(0, 140) }; AddChild(log);
+    }
+    private void SetCameraZoom(int index)
+    {
+        zoomIndex = Math.Clamp(index, 0, ZoomLevels.Length - 1);
+        int zoom = ZoomLevels[zoomIndex];
+        zoomLevel.Text = $"{zoom}%";
+        zoomOut.Disabled = zoomIndex == 0;
+        zoomIn.Disabled = zoomIndex == ZoomLevels.Length - 1;
+        foreach (var cell in cells.Values)
+        {
+            cell.CustomMinimumSize = new(82 * zoom / 100, 58 * zoom / 100);
+            cell.AddThemeFontSizeOverride("font_size", GetThemeFontSize("font_size", "Button") * zoom / 100);
+            cell.AddThemeConstantOverride("icon_max_width", 26 * zoom / 100);
+        }
+        QueueCameraCenter();
+    }
+
+    private void QueueCameraCenter()
+    {
+        if (followCamera.ButtonPressed && followedCell is not null) centerFrames = 2;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (centerFrames == 0 || --centerFrames != 0 || !battlefield.IsVisibleInTree() ||
+            !followCamera.ButtonPressed || followedCell is null) return;
+
+        var bounds = followedCell.GetGlobalRect();
+        var viewport = battlefield.GetGlobalRect();
+        var offset = bounds.GetCenter() - viewport.GetCenter();
+        battlefield.ScrollHorizontal += (int)MathF.Round(offset.X);
+        battlefield.ScrollVertical += (int)MathF.Round(offset.Y);
+    }
+
+    private void StopFollowingOnScroll(InputEvent input)
+    {
+        if (input is InputEventMouseButton { Pressed: true })
+            followCamera.SetPressedNoSignal(false);
+    }
+
+    public override void _Input(InputEvent input)
+    {
+        if (battlefield is null || !battlefield.IsVisibleInTree())
+        {
+            dragging = false;
+            return;
+        }
+        if (input is InputEventMouseButton { ButtonIndex: MouseButton.Middle } button)
+        {
+            if (!dragging && (!button.Pressed || !battlefield.GetGlobalRect().HasPoint(button.Position))) return;
+            dragging = button.Pressed;
+            if (dragging)
+            {
+                followCamera.SetPressedNoSignal(false);
+                dragScroll = new(battlefield.ScrollHorizontal, battlefield.ScrollVertical);
+            }
+        }
+        else if (dragging && input is InputEventMouseMotion motion)
+        {
+            dragScroll -= motion.Relative;
+            battlefield.ScrollHorizontal = (int)dragScroll.X;
+            battlefield.ScrollVertical = (int)dragScroll.Y;
+            dragScroll = new(battlefield.ScrollHorizontal, battlefield.ScrollVertical);
+        }
+        else return;
+        GetViewport().SetInputAsHandled();
     }
     private void Click(BattleSide side, BattleCell cell)
     {
@@ -141,6 +241,11 @@ public partial class BoardBattlePanel : VBoxContainer
         foreach(var cell in cells.Values) cell.Disabled=playable;
         if (w.BoardBattle is not { } b || playable && player is null)
         {
+            cameraControls.Hide();
+            battlefield.Hide();
+            followedCell = null;
+            centerFrames = 0;
+            dragging = false;
             status.Text = playable ? "目前沒有戰鬥。" : "請建立「階段7 雙陣地測試」";
             selection.Text=log.Text="";
             if (displayedRound >= 0)
@@ -161,6 +266,21 @@ public partial class BoardBattlePanel : VBoxContainer
             "啟用後每輪自動移動與普攻，手動提交的當輪指令優先；仍需推進Tick。";
         autoCombat.Disabled = b.Phase != BoardBattlePhase.Active || w.Characters.Single(c => c.Id == w.ControlledCharacterId).Health == 0;
         bool newBattle = displayedBattleId != b.Id;
+        cameraControls.Show();
+        battlefield.Show();
+        var nextFollowedCell = player is null ? null : cells[(player.Side, player.Cell.Row, player.Cell.Depth)];
+        followCamera.Disabled = nextFollowedCell is null;
+        if (newBattle)
+        {
+            battlefield.ScrollHorizontal = 0;
+            battlefield.ScrollVertical = 0;
+            followCamera.SetPressedNoSignal(nextFollowedCell is not null);
+        }
+        if (newBattle || followedCell != nextFollowedCell)
+        {
+            followedCell = nextFollowedCell;
+            QueueCameraCenter();
+        }
         bool showHits = advancingRound && !newBattle && displayedRound + 1 == b.Round && IsVisibleInTree();
         if (newBattle || displayedRound > b.Round) displayedHealth.Clear();
         if (newBattle || displayedRound != b.Round)

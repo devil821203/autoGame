@@ -383,12 +383,17 @@ public partial class Main : Control
             throw new InvalidOperationException("Wolf portrait and combatant label did not match");
         var tabs = (TabContainer)boardBattlePanel.GetParent();
         tabs.CurrentTab = tabs.GetTabIdxFromControl(boardBattlePanel);
+        var battlefield = (ScrollContainer)boardBattlePanel.FindChild("Battlefield", true, false);
+        await SettleBattleCamera();
+        RevealBattleViewport(battlefield);
+        battlefield.EnsureControlVisible(marked);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         using (var screen = GetViewport().GetTexture().GetImage())
         {
             var bounds = marked.GetGlobalRect();
-            if (!marked.IsVisibleInTree() || !GetViewport().GetVisibleRect().Encloses(bounds))
-                throw new InvalidOperationException("Wolf cell is outside the viewport");
+            if (!marked.IsVisibleInTree() || !GetViewport().GetVisibleRect().Encloses(bounds) ||
+                !battlefield.GetGlobalRect().Encloses(bounds))
+                throw new InvalidOperationException($"Wolf cell is outside the viewport: cell={bounds}, battlefield={battlefield.GetGlobalRect()}, viewport={GetViewport().GetVisibleRect()}");
             using var cell = screen.GetRegion(new Rect2I((Vector2I)bounds.Position, (Vector2I)bounds.Size));
             if (cell.SavePng(ProjectSettings.GlobalizePath("user://wolf-board-cell.png")) != Error.Ok)
                 throw new IOException("Unable to capture the wolf cell");
@@ -418,10 +423,15 @@ public partial class Main : Control
             var boardCells = boardBattlePanel.FindChildren("*", "Button", true, false).OfType<Button>().ToArray();
             var hitCell = boardCells.FirstOrDefault(button => button.IsVisibleInTree() && button.SelfModulate != Colors.White);
             if (hitCell is null) throw new InvalidOperationException("Resolved damage produced no visual feedback");
+            var battlefield = (ScrollContainer)boardBattlePanel.FindChild("Battlefield", true, false);
+            RevealBattleViewport(battlefield);
+            battlefield.EnsureControlVisible(hitCell);
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             using (var frame = GetViewport().GetTexture().GetImage())
             {
                 var bounds = hitCell.GetGlobalRect();
+                if (!battlefield.GetGlobalRect().Encloses(bounds) || !GetViewport().GetVisibleRect().Encloses(bounds))
+                    throw new InvalidOperationException("Hit cell is outside the captured battlefield");
                 using var hit = frame.GetRegion(new Rect2I((Vector2I)bounds.Position, (Vector2I)bounds.Size));
                 if (hit.SavePng(ProjectSettings.GlobalizePath("user://board-hit.png")) != Error.Ok)
                     throw new IOException("Unable to capture battle feedback");
@@ -442,9 +452,12 @@ public partial class Main : Control
                 boardBattlePanel.CombatLogText.Contains("BoardAttacked") || boardBattlePanel.CombatLogText.Contains("player->"))
                 throw new InvalidOperationException("Player battle summary did not preserve damage and names without event identifiers");
             GD.Print("BOARD_PLAYER_LOG_PASS names=true damage=true internal_events=false");
+            await VerifyBattleCamera(playerView);
             playerView.BoardBattle!.Fighters.RemoveAll(fighter => fighter.ActorId == playerView.ControlledCharacterId);
             boardBattlePanel.Refresh(playerView);
             if (boardBattlePanel.StatusText != "目前沒有戰鬥。" || boardBattlePanel.CombatLogText.Length > 0 ||
+                boardBattlePanel.FindChild("Battlefield", true, false) is Control { Visible: true } ||
+                boardBattlePanel.FindChild("FollowCamera", true, false) is Control follow && follow.IsVisibleInTree() ||
                 boardBattlePanel.FindChildren("*", "Button", true, false).OfType<Button>().Any(button => button.Text.Contains("HP ") || button.Icon is not null))
                 throw new InvalidOperationException("Unobserved battle left fighters or reports on the player board");
             GD.Print("BOARD_PLAYER_SCOPE_PASS remote_battle_hidden=true previous_cells_cleared=true");
