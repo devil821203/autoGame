@@ -86,6 +86,24 @@ internal static class RegionalWorldTests
                     Check(end.Events.Any(e=>e.Kind=="HexArrived" && e.Detail==seller.Id+":"+region.Resource) &&
                         end.Events.Any(e=>e.Kind=="HexArrived" && e.Detail==seller.Id+":"+region.Town),
                         "Seller obtained materials without travelling between resource and town");
+                    foreach (var (owner, item) in new[] { (region.ResourceOwner, "herb"), (seller.Id, "herb"), (seller.Id, "spirit-stone") })
+                    {
+                        long balance = Inventory.Balance(end, owner, item);
+                        if (balance > 0) end.Ledger.Add(new(end.NextSequence++, end.Clock.Tick, "fixture:exhausted", owner, "$sink", item, balance, "FixtureTransfer"));
+                    }
+                    var buyerOrder = market.Orders[fills[^1].BuyOrderId];
+                    buyerOrder.Phase = MarketOrderPhase.Open;
+                    buyerOrder.Remaining = 1;
+                    buyerOrder.ExpiresAt = MarketOrders.Now(end) + 600;
+                    var atTown = seller with { HexPosition = region.Town, DemoLocationId = "town" };
+                    int sellerIndex = end.Characters.FindIndex(actor => actor.Id == seller.Id);
+                    end.Characters[sellerIndex] = atTown;
+                    Check(MarketOrderDecisions.RestockHerbs(end, atTown, DecisionSource.Npc) is null,
+                        "A live order sent a supplier to a depleted herb field");
+                    var atField = seller with { HexPosition = region.Resource, DemoLocationId = "grove" };
+                    end.Characters[sellerIndex] = atField;
+                    Check(MarketOrderDecisions.RestockHerbs(end, atField, DecisionSource.Npc) is { Kind: ActionKind.Travel } returnTrip &&
+                        returnTrip.TargetId == region.Town.ToString(), "A supplier with an empty basket was stranded at a depleted field");
                     return;
                 }
                 throw new Exception($"No sale of gathered local herbs within five days in {region.Id}");

@@ -20,21 +20,23 @@ internal static class MarketOrderDecisions
         long herbs=Inventory.Balance(w,actor.Id,"herb");
         ActionIntent Travel(HexCoord destination,string reason)=>new($"herb-trip:{actor.Id}:{w.NextSequence}",
             actor.Id,destination.ToString(),"travel",1,0,source,ActionKind.Travel,reason);
+        var gather = new ActionIntent($"herb-restock:{actor.Id}:{w.NextSequence}", actor.Id, "grove", "herb", 1, 0,
+            source, ActionKind.Gather, "採集本區實有藥材，補足上次交貨量");
         if(position==region.Resource)
         {
-            if(herbs<previous.Quantity && actor.DemoLocationId=="grove")
-            {
-                var gather=new ActionIntent($"herb-restock:{actor.Id}:{w.NextSequence}",actor.Id,"grove","herb",1,0,
-                    source,ActionKind.Gather,"採集本區實有藥材，補足上次交貨量");
-                if(ActionValidator.Validate(w,gather) is null) return gather;
-            }
-            return herbs>0 ? Travel(region.Town,"攜帶已採的藥材返回市集") : null;
+            if (herbs < previous.Quantity && ActionValidator.Validate(w, gather) is null) return gather;
+            if (herbs > 0) return Travel(region.Town, "攜帶已採的藥材返回市集");
+            return Inventory.Balance(w, region.ResourceOwner, "herb") == 0
+                ? Travel(region.Town, "本區藥材已耗盡，返回市集")
+                : null;
         }
         if(actor.DemoLocationId!="town" || herbs!=0 || Inventory.Balance(w,actor.Id,"spirit-stone")>=actor.DesiredStones ||
             !market.Orders.Values.Any(o=>o.VenueId==region.MarketOwner && o.Side==MarketOrderSide.Buy &&
                 o.ResourceId=="herb" && o.Phase==MarketOrderPhase.Open && o.ExpiresAt>MarketOrders.Now(w) && o.OwnerId!=actor.Id))
             return null;
-        return Travel(region.Resource,"已在本地市集看見藥草需求，前往本區藥地補貨");
+        return ActionValidator.ValidateForTravel(w, gather) is null
+            ? Travel(region.Resource, "已在本地市集看見藥草需求，前往本區藥地補貨")
+            : null;
     }
 
     internal static ActionIntent? LocalMaterialOrder(WorldState w, CharacterState actor, DecisionSource source)
