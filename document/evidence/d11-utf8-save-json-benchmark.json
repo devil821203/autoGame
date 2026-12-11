@@ -1,0 +1,62 @@
+﻿{
+    "Command":  "dotnet \u003cversion\u003e/Acceptance.dll json \u003cInput\u003e \u003cOutput\u003e",
+    "SourceSHA256":  "51197109FB85C4A3B454D38434A3FB24CFA2B8425B9B61325817E6942953EC0E",
+    "Runs":  [
+                 {
+                     "Version":  "baseline",
+                     "Input":  ".tools/d11-regional-genesis-probe/year-1.sqlite",
+                     "Output":  ".tools/d11-write-utf8/year1-1.json",
+                     "Result":  {
+                                    "PayloadBytes":  339251717,
+                                    "PayloadSHA256":  "E37BB22E9A3836DB49EC5A9323787B2921BAEDEC1C7F6948B53AE3AA92D5EAC1",
+                                    "OutputBytes":  339251717,
+                                    "Digest":  "77A85079B42767C7DD96419689EBCDD27E09D87216A610C0A31CFBF3A0B36EDB",
+                                    "SaveMilliseconds":  3467.2352,
+                                    "AllocatedBytes":  823911128,
+                                    "LoadAndSavePeakWorkingBytes":  3445649408
+                                }
+                 },
+                 {
+                     "Version":  "candidate",
+                     "Input":  ".tools/d11-regional-genesis-probe/year-1.sqlite",
+                     "Output":  ".tools/d11-write-utf8/year1-2.json",
+                     "Result":  {
+                                    "PayloadBytes":  339251717,
+                                    "PayloadSHA256":  "E37BB22E9A3836DB49EC5A9323787B2921BAEDEC1C7F6948B53AE3AA92D5EAC1",
+                                    "OutputBytes":  339251717,
+                                    "Digest":  "77A85079B42767C7DD96419689EBCDD27E09D87216A610C0A31CFBF3A0B36EDB",
+                                    "SaveMilliseconds":  2575.5868,
+                                    "AllocatedBytes":  145648240,
+                                    "LoadAndSavePeakWorkingBytes":  2777464832
+                                }
+                 },
+                 {
+                     "Version":  "candidate",
+                     "Input":  ".tools/d11-regional-genesis-probe/year-1.sqlite",
+                     "Output":  ".tools/d11-write-utf8/year1-3.json",
+                     "Result":  {
+                                    "PayloadBytes":  339251717,
+                                    "PayloadSHA256":  "E37BB22E9A3836DB49EC5A9323787B2921BAEDEC1C7F6948B53AE3AA92D5EAC1",
+                                    "OutputBytes":  339251717,
+                                    "Digest":  "77A85079B42767C7DD96419689EBCDD27E09D87216A610C0A31CFBF3A0B36EDB",
+                                    "SaveMilliseconds":  3712.7334,
+                                    "AllocatedBytes":  154005096,
+                                    "LoadAndSavePeakWorkingBytes":  2553425920
+                                }
+                 },
+                 {
+                     "Version":  "baseline",
+                     "Input":  ".tools/d11-regional-genesis-probe/year-1.sqlite",
+                     "Output":  ".tools/d11-write-utf8/year1-4.json",
+                     "Result":  {
+                                    "PayloadBytes":  339251717,
+                                    "PayloadSHA256":  "E37BB22E9A3836DB49EC5A9323787B2921BAEDEC1C7F6948B53AE3AA92D5EAC1",
+                                    "OutputBytes":  339251717,
+                                    "Digest":  "77A85079B42767C7DD96419689EBCDD27E09D87216A610C0A31CFBF3A0B36EDB",
+                                    "SaveMilliseconds":  3810.3921,
+                                    "AllocatedBytes":  823911336,
+                                    "LoadAndSavePeakWorkingBytes":  3455557632
+                                }
+                 }
+             ]
+}

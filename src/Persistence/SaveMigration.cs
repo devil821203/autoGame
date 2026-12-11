@@ -42,7 +42,9 @@ internal static class SaveMigration
         return world.Time.ActionRuntime is null ? DiscreteSaveVersion : LifecycleSaveVersion;
     }
 
-    internal static string Write(WorldState world) => JsonSerializer.Serialize(world,SaveOptions);
+    internal static void Write(Stream stream, WorldState world) => JsonSerializer.Serialize(stream, world, SaveOptions);
+
+    internal static byte[] WriteUtf8(WorldState world) => JsonSerializer.SerializeToUtf8Bytes(world, SaveOptions);
     internal static WorldState Read(string json)
     {
         try

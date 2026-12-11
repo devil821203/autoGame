@@ -171,13 +171,31 @@ internal static class SqlitePersistenceTests
                 Check(ContentProfile.Hash(text) == expected, $"UTF8 hash mismatch at {length} with suffix length {suffix.Length}");
             }
         }),
-        ("Wire version serialization preserves the entire previous payload without changing the world",()=>{
-            foreach (var (world,version) in new[]{(DemoWorld.Create(),WorldState.CurrentSchemaVersion),(Fresh(),SaveMigration.ContentSaveVersion)})
+        ("JSON and SQLite writers preserve the previous UTF8 payload and wire version", () =>
+        {
+            using var files = new Files();
+            foreach (var (world, version) in new[] { (DemoWorld.Create(), WorldState.CurrentSchemaVersion), (Fresh(), SaveMigration.ContentSaveVersion) })
             {
-                var expected=System.Text.Json.JsonSerializer.SerializeToNode(world)!.AsObject();
-                expected["SchemaVersion"]=version;
-                Check(SaveMigration.Write(world)==expected.ToJsonString(),"Save bytes changed");
-                Check(world.SchemaVersion==WorldState.CurrentSchemaVersion,"Saving changed live schema");
+                int actor = world.Characters.FindIndex(character => character.Id == world.ControlledCharacterId);
+                world.Characters[actor] = world.Characters[actor] with { Name = "行者🌿 \"名\"" };
+                var expected = System.Text.Json.JsonSerializer.SerializeToNode(world)!.AsObject();
+                expected["SchemaVersion"] = version;
+                string payload = expected.ToJsonString();
+                byte[] bytes = System.Text.Encoding.UTF8.GetBytes(payload);
+
+                string jsonPath = files.PathFor($"wire-{version}.json");
+                new JsonWorldStore().Save(jsonPath, world);
+                Check(File.ReadAllBytes(jsonPath).SequenceEqual(bytes), "JSON wire bytes changed");
+                if (world.Time?.Content is not null)
+                {
+                    string sqlitePath = files.PathFor($"wire-{version}.sqlite");
+                    new SqliteWorldStore().Save(sqlitePath, world);
+                    using var db = new NativeSqlite(sqlitePath, true);
+                    Check(db.Scalar("SELECT typeof(payload) FROM snapshot;") == "text", "SQLite payload is no longer text");
+                    Check(db.Scalar("SELECT payload FROM snapshot;") == payload, "SQLite payload changed");
+                    Check(db.Scalar("SELECT payload_hash FROM snapshot;") == ContentProfile.Hash(payload), "SQLite payload hash changed");
+                }
+                Check(world.SchemaVersion == WorldState.CurrentSchemaVersion, "Saving changed live schema");
             }
         }),
         ("R4 native SQLite provider writes a real Unicode database without packages",()=>{

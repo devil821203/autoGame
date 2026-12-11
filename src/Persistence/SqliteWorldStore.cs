@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Cultivation.Domain;
 using Cultivation.Simulation;
 
@@ -14,7 +15,8 @@ public sealed class SqliteWorldStore:IWorldStore
     {
         WorldIntegrity.Validate(snapshot);
         var content=snapshot.Time?.Content??throw new InvalidOperationException("SQLite新存檔需要R4內容版本；請建立R4新情境，舊檔不轉換");
-        string payload=SaveMigration.Write(snapshot),full=Path.GetFullPath(path);
+        byte[] payload = SaveMigration.WriteUtf8(snapshot);
+        string full = Path.GetFullPath(path);
         string directory = Path.GetDirectoryName(full)!;
         // SQLite also appends "-journal" to this name. Keep it independent of the destination filename.
         string temporary = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".tmp");
@@ -31,7 +33,11 @@ public sealed class SqliteWorldStore:IWorldStore
                 db.Exec("PRAGMA application_id="+ApplicationId+"; PRAGMA user_version=1; CREATE TABLE snapshot (id INTEGER PRIMARY KEY CHECK(id=1), content_version TEXT NOT NULL, content_hash TEXT NOT NULL, payload TEXT NOT NULL, payload_hash TEXT NOT NULL, provider_version TEXT NOT NULL);");
                 using(var insert=db.Prepare("INSERT INTO snapshot VALUES(1,?1,?2,?3,?4,?5);"))
                 {
-                    insert.Bind(1,content.ContentVersion);insert.Bind(2,ContentProfile.Fingerprint(content));insert.Bind(3,payload);insert.Bind(4,ContentProfile.Hash(payload));insert.Bind(5,ProviderVersion);
+                    insert.Bind(1, content.ContentVersion);
+                    insert.Bind(2, ContentProfile.Fingerprint(content));
+                    insert.BindUtf8Text(3, payload);
+                    insert.Bind(4, Convert.ToHexString(SHA256.HashData(payload)));
+                    insert.Bind(5, ProviderVersion);
                     if(insert.Row())throw new InvalidDataException("Unexpected SQLite insert result");
                 }
                 checkpoint?.Invoke("BeforeCommit");db.Exec("COMMIT;");checkpoint?.Invoke("AfterCommit");

@@ -29,6 +29,8 @@ internal sealed class NativeSqlite:IDisposable
         private readonly NativeSqlite owner;private IntPtr handle;
         internal Statement(NativeSqlite owner,string sql){this.owner=owner;int code=Api.sqlite3_prepare_v2(owner.db,sql,-1,out handle,IntPtr.Zero);if(code!=0){Dispose();owner.Check(code);}}
         internal void Bind(int index,string value)=>owner.Check(Api.sqlite3_bind_text(handle,index,value,-1,new IntPtr(-1)));
+        internal void BindUtf8Text(int index, byte[] value) =>
+            owner.Check(Api.sqlite3_bind_text_bytes(handle, index, value, value.Length, new IntPtr(-1)));
         internal bool Row(){int code=Api.sqlite3_step(handle);if(code==100)return true;if(code==101)return false;throw new InvalidDataException(owner.Error(code));}
         internal string Text(int index)=>Marshal.PtrToStringUTF8(Api.sqlite3_column_text(handle,index))??throw new InvalidDataException("Unexpected NULL in SQLite snapshot");
         public void Dispose(){if(handle!=IntPtr.Zero){Api.sqlite3_finalize(handle);handle=IntPtr.Zero;}}
@@ -44,6 +46,9 @@ internal sealed class NativeSqlite:IDisposable
         [DllImport(Library,CallingConvention=CallingConvention.Cdecl),DefaultDllImportSearchPaths(DllImportSearchPath.System32)] internal static extern void sqlite3_free(IntPtr memory);
         [DllImport(Library,CallingConvention=CallingConvention.Cdecl),DefaultDllImportSearchPaths(DllImportSearchPath.System32)] internal static extern int sqlite3_prepare_v2(IntPtr db,[MarshalAs(UnmanagedType.LPUTF8Str)]string sql,int count,out IntPtr statement,IntPtr tail);
         [DllImport(Library,CallingConvention=CallingConvention.Cdecl),DefaultDllImportSearchPaths(DllImportSearchPath.System32)] internal static extern int sqlite3_bind_text(IntPtr statement,int index,[MarshalAs(UnmanagedType.LPUTF8Str)]string value,int count,IntPtr destructor);
+        [DllImport(Library, EntryPoint = "sqlite3_bind_text", CallingConvention = CallingConvention.Cdecl)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        internal static extern int sqlite3_bind_text_bytes(IntPtr statement, int index, [In] byte[] value, int count, IntPtr destructor);
         [DllImport(Library,CallingConvention=CallingConvention.Cdecl),DefaultDllImportSearchPaths(DllImportSearchPath.System32)] internal static extern int sqlite3_step(IntPtr statement);
         [DllImport(Library,CallingConvention=CallingConvention.Cdecl),DefaultDllImportSearchPaths(DllImportSearchPath.System32)] internal static extern IntPtr sqlite3_column_text(IntPtr statement,int index);
         [DllImport(Library,CallingConvention=CallingConvention.Cdecl),DefaultDllImportSearchPaths(DllImportSearchPath.System32)] internal static extern int sqlite3_finalize(IntPtr statement);

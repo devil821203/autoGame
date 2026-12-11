@@ -21,10 +21,8 @@ public sealed class JsonWorldStore : IWorldStore
         try
         {
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            using (var writer = new StreamWriter(stream))
             {
-                writer.Write(SaveMigration.Write(snapshot));
-                writer.Flush();
+                SaveMigration.Write(stream, snapshot);
                 stream.Flush(flushToDisk: true);
             }
             File.Move(temporary, fullPath, overwrite: false);
