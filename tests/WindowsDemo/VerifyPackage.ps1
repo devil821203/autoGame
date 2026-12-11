@@ -1,6 +1,7 @@
 ﻿param(
     [Parameter(Mandatory)][string]$Archive,
-    [Parameter(Mandatory)][string]$EvidenceDirectory
+    [Parameter(Mandatory)][string]$EvidenceDirectory,
+    [switch]$VerifyDisplayPreferences
 )
 
 $ErrorActionPreference = 'Stop'
@@ -46,25 +47,46 @@ $cases = [ordered]@{
     'organization-labor-smoke' = 'ORGANIZATION_LABOR_UI_SMOKE_PASS'
     'w8-construction-smoke' = 'D09_SCAFFOLD_PASS'
 }
+function Invoke-WindowCase {
+    param(
+        [string]$Name,
+        [string]$Resolution,
+        [string]$Marker,
+        [string[]]$Options
+    )
+    $log = Join-Path $logs ($Name + '.log')
+    if (Test-Path -LiteralPath $log) { throw "測試證據已存在，請指定新的輸出目錄：$log" }
+    $arguments = @('--log-file', ('"' + $log + '"'), '--resolution', $Resolution, '--quit-after', '1800', '--') + $Options
+    $process = Start-Process -FilePath $exe -WorkingDirectory $sandbox -ArgumentList $arguments -PassThru -WindowStyle Hidden
+    if (!$process.WaitForExit(300000)) {
+        $process.Kill()
+        throw "獨立版測試超過五分鐘：$Name"
+    }
+    if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch $Marker)) {
+        throw "獨立版測試失敗：$Name，結束碼 $($process.ExitCode)，請查看 $log"
+    }
+    Write-Output "PASS $Name"
+}
+
 try {
     foreach ($name in $cases.Keys) {
         $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox ('profile-' + $name))).FullName
-        $log = Join-Path $logs ($name + '.log')
-        if (Test-Path -LiteralPath $log) { throw "測試證據已存在，請指定新的輸出目錄：$log" }
         $developerCase = $name -in @('market-orders-smoke', 'settlement-smoke', 'regional-world-smoke', 'method-smoke', 'board-battle-smoke', 'phase2-smoke', 'settlement-management-smoke', 'organization-labor-smoke', 'w8-construction-smoke')
         $resolution = if ($developerCase) { '1920x1080' } else { '1280x720' }
-        $arguments = @('--log-file', ('"' + $log + '"'), '--resolution', $resolution, '--quit-after', '1800', '--')
-        if ($developerCase) { $arguments += '--developer-mode' }
-        $arguments += '--' + $name
-        $process = Start-Process -FilePath $exe -WorkingDirectory $sandbox -ArgumentList $arguments -PassThru -WindowStyle Hidden
-        if (!$process.WaitForExit(300000)) {
-            $process.Kill()
-            throw "獨立版測試超過五分鐘：$name"
-        }
-        if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch $cases[$name])) {
-            throw "獨立版測試失敗：$name，結束碼 $($process.ExitCode)，請查看 $log"
-        }
-        Write-Output "PASS $name"
+        $options = @()
+        if ($developerCase) { $options += '--developer-mode' }
+        $options += '--' + $name
+        Invoke-WindowCase -Name $name -Resolution $resolution -Marker $cases[$name] -Options $options
+    }
+    if ($VerifyDisplayPreferences) {
+        $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox 'profile-display-preferences')).FullName
+        $displayOptions = @('--playable-demo', '--display-settings-smoke')
+        Invoke-WindowCase -Name 'display-preferences-write' -Resolution '1366x768' -Marker 'DISPLAY_PREFERENCES_WRITE_PASS' -Options ($displayOptions + '--display-prefs-write')
+        Invoke-WindowCase -Name 'display-preferences-read' -Resolution '1366x768' -Marker 'DISPLAY_PREFERENCES_RESTORE_PASS' -Options ($displayOptions + '--display-prefs-read')
+        $preferences = Get-ChildItem -LiteralPath $env:APPDATA -Filter 'display.cfg' -Recurse -File | Select-Object -First 1
+        if (!$preferences) { throw '找不到隔離的顯示設定檔' }
+        @('[display]', '', 'scale=999', 'fullscreen="invalid"') | Set-Content -LiteralPath $preferences.FullName -Encoding ascii
+        Invoke-WindowCase -Name 'display-preferences-invalid' -Resolution '1366x768' -Marker 'DISPLAY_SETTINGS_PASS' -Options $displayOptions
     }
     Get-FileHash -LiteralPath $zip -Algorithm SHA256
 } finally {
