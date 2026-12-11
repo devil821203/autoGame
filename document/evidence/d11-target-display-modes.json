@@ -1,0 +1,22 @@
+{
+    "Captured":  "2026-12-11T17:58:54.2866596+08:00",
+    "Baseline":  "a162354",
+    "Api":  "EnumDisplaySettingsW",
+    "Current":  {
+                    "Device":  "CDD",
+                    "Width":  2560,
+                    "Height":  1440,
+                    "Frequency":  59,
+                    "BitsPerPixel":  32
+                },
+    "ReportedFrequenciesAtCurrentResolution":  [
+                                                   59,
+                                                   60,
+                                                   75,
+                                                   100,
+                                                   120,
+                                                   144,
+                                                   165,
+                                                   200
+                                               ]
+}

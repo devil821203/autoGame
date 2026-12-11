@@ -1,0 +1,44 @@
+$source = @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class DemoDisplayReadings
+{
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct DisplayMode
+    {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Device;
+        public short SpecVersion, DriverVersion, Size, DriverExtra;
+        public int Fields, PositionX, PositionY, Orientation, FixedOutput;
+        public short Color, Duplex, YResolution, TTOption, Collate;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Form;
+        public short LogPixels;
+        public int BitsPerPixel, Width, Height, Flags, Frequency;
+        public int ICMMethod, ICMIntent, MediaType, DitherType, Reserved1, Reserved2, PanningWidth, PanningHeight;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern bool EnumDisplaySettings(string device, int modeIndex, ref DisplayMode reading);
+
+    public static DisplayMode Get(int index)
+    {
+        DisplayMode value = new DisplayMode { Size = (short)Marshal.SizeOf(typeof(DisplayMode)) };
+        if (!EnumDisplaySettings(null, index, ref value)) throw new InvalidOperationException("Display mode unavailable");
+        return value;
+    }
+}
+'@
+Add-Type -TypeDefinition $source
+$current = [DemoDisplayReadings]::Get(-1)
+$modes = for ($index = 0; $index -lt 1000; $index++) {
+    try { [DemoDisplayReadings]::Get($index) } catch { break }
+}
+[ordered] @{
+    Captured = [DateTimeOffset]::Now.ToString('o')
+    Baseline = 'a162354'
+    Api = 'EnumDisplaySettingsW'
+    Current = $current | Select-Object Device, Width, Height, Frequency, BitsPerPixel
+    ReportedFrequenciesAtCurrentResolution = @($modes |
+        Where-Object { $_.Width -eq $current.Width -and $_.Height -eq $current.Height } |
+        Select-Object -ExpandProperty Frequency | Sort-Object -Unique)
+} | ConvertTo-Json
