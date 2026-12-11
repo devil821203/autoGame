@@ -1,0 +1,5 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+SOCIAL_UI_SMOKE_FAIL: System.InvalidOperationException: Autonomous consent or social UI failed
+   at Cultivation.Presentation.Main.SocialSmokeTest() in G:\git\autoGame\.tools\d12-pure-75d2260\tracked\src\Presentation\Main.cs:line 889

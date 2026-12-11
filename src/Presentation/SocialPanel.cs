@@ -1,10 +1,12 @@
 using Cultivation.Domain;
+using Cultivation.Simulation;
 using Godot;
 
 namespace Cultivation.Presentation;
 
 public partial class SocialPanel : VBoxContainer
 {
+    public bool PlayerKnowledgeOnly { get; init; }
     public Func<WorldState> ReadWorld { get; set; } = null!;
     public event Action<ActionIntent>? Requested;
     private OptionButton targets = null!;
@@ -31,30 +33,53 @@ public partial class SocialPanel : VBoxContainer
     public void Command(ActionKind kind)
     {
         var w = ReadWorld(); string? target = targets.Selected >= 0 && targets.Selected < targetIds.Length ? targetIds[targets.Selected] : null;
+        var actor = w.Characters.Single(c => c.Id == w.ControlledCharacterId);
         string? offerId = null;
         if (kind is ActionKind.AcceptSocialOffer or ActionKind.DeclineSocialOffer)
         {
             if (incoming.Selected < 0 || incoming.Selected >= offerIds.Length) return;
-            offerId = offerIds[incoming.Selected]; target = w.SocialOffers.Single(o => o.Id == offerId).FromId;
+            offerId = offerIds[incoming.Selected];
+            target = w.SocialOffers.SingleOrDefault(o => o.Id == offerId && o.ToId == actor.Id && o.Status == SocialOfferStatus.Pending)?.FromId;
         }
         if (target is null) return;
-        Requested?.Invoke(new("ui-social:" + w.NextSequence, w.ControlledCharacterId, target, "social", 1, 0, DecisionSource.Player, kind, SocialOfferId: offerId));
+        if (PlayerKnowledgeOnly && offerId is null && !w.Characters.Any(peer => peer.Id == target && CanContact(w, actor, peer))) return;
+        var intent = new ActionIntent("ui-social:" + w.NextSequence, actor.Id, target, "social", 1, 0, DecisionSource.Player, kind, SocialOfferId: offerId);
+        if (PlayerKnowledgeOnly && ActionValidator.Validate(w, intent) is not null) return;
+        Requested?.Invoke(intent);
     }
     public void Refresh(WorldState w)
     {
         var actor = w.Characters.Single(c => c.Id == w.ControlledCharacterId);
-        var peers = w.Characters.Where(c => c.Id != actor.Id && c.RegionId == actor.RegionId && !c.Hostile).ToArray();
-        var ids = peers.Select(p => p.Id).ToArray();
-        if (!ids.SequenceEqual(targetIds)) { targetIds = ids; targets.Clear(); foreach (var peer in peers) targets.AddItem(peer.Name); }
+        var peers = w.Characters.Where(c => CanContact(w, actor, c)).ToArray();
+        UpdateOptions(targets, ref targetIds, peers.Select(p => p.Id).ToArray(), peers.Select(p => p.Name));
         var offers = w.SocialOffers.Where(o => o.ToId == actor.Id && o.Status == SocialOfferStatus.Pending).ToArray();
-        ids = offers.Select(o => o.Id).ToArray();
-        if (!ids.SequenceEqual(offerIds)) { offerIds = ids; incoming.Clear(); foreach (var offer in offers) incoming.AddItem(offer.Kind + ":" + offer.FromId); }
+        UpdateOptions(incoming, ref offerIds, offers.Select(o => o.Id).ToArray(), offers.Select(o => o.Kind + ":" + o.FromId));
+        var history = w.SocialOffers.Where(o => !PlayerKnowledgeOnly || o.FromId == actor.Id || o.ToId == actor.Id);
+        var relationships = w.Relationships.Where(r => !PlayerKnowledgeOnly || r.FromId == actor.Id || r.ToId == actor.Id);
+        var memberships = w.Characters.Where(c => (!PlayerKnowledgeOnly || c.Id == actor.Id) && (c.MentorId is not null || c.OrganizationId is not null));
         details.Text = w.SocialRules is null ? "此世界未啟用社交；請建立社交新情境。" :
-            "邀請\n" + string.Join("\n", w.SocialOffers.TakeLast(20).Select(o => $"{o.FromId} → {o.ToId}: {o.Kind} / {o.Status} / 截止 {(o.ExpiresAtSeconds is {} due?$"{due}秒（剩餘{Math.Max(0,due-w.Time!.DiscreteEvents!.WorldTime)}秒）":o.ExpiresTick+" Tick")}")) +
-            "\n\n稀疏關係（僅保存已互動關係）\n" + string.Join("\n", w.Relationships.TakeLast(30).Select(r => $"{r.FromId} → {r.ToId}: 好感 {r.Affinity}, 信任 {r.Trust}, 仇恨 {r.Grudge}, 合作 {r.Cooperating}")) +
-            "\n\n師徒與成員\n" + string.Join("\n", w.Characters.Where(c => c.MentorId is not null || c.OrganizationId is not null).Select(c => $"{c.Name}: 師父 {c.MentorId ?? "無"}, 組織 {c.OrganizationId ?? "無"}, 職位 {c.Position}")) +
+            "邀請\n" + string.Join("\n", history.TakeLast(20).Select(o => $"{o.FromId} → {o.ToId}: {o.Kind} / {o.Status} / 截止 {(o.ExpiresAtSeconds is {} due?$"{due}秒（剩餘{Math.Max(0,due-w.Time!.DiscreteEvents!.WorldTime)}秒）":o.ExpiresTick+" Tick")}")) +
+            "\n\n稀疏關係（僅保存已互動關係）\n" + string.Join("\n", relationships.TakeLast(30).Select(r => $"{r.FromId} → {r.ToId}: 好感 {r.Affinity}, 信任 {r.Trust}, 仇恨 {r.Grudge}, 合作 {r.Cooperating}")) +
+            "\n\n師徒與成員\n" + string.Join("\n", memberships.Select(c => $"{c.Name}: 師父 {c.MentorId ?? "無"}, 組織 {c.OrganizationId ?? "無"}, 職位 {c.Position}")) +
             $"\n\n授課原價 {w.SocialRules!.LessonPrice} 錢財；玩家師父目前報價：" +
             (actor.MentorId is null ? "無師父" : SocialPricing.Lesson(w.SocialRules, w.Relationships.FirstOrDefault(r => r.FromId == actor.MentorId && r.ToId == actor.Id)?.Trust ?? 0).ToString()) +
             $"；互動冷卻 {w.SocialRules.CooldownTicks} Tick。任免、政策及獎勵請至「組織治理」。";
+    }
+
+    private bool CanContact(WorldState world, CharacterState actor, CharacterState peer) =>
+        peer.Id != actor.Id && peer.RegionId == actor.RegionId && !peer.Hostile &&
+        (!PlayerKnowledgeOnly || (world.HexMap is { } map
+            ? HexNavigation.Position(map, actor).DistanceTo(HexNavigation.Position(map, peer)) <= 1
+            : peer.DemoLocationId == actor.DemoLocationId));
+
+    private static void UpdateOptions(OptionButton control, ref string[] ids, string[] next, IEnumerable<string> labels)
+    {
+        if (ids.SequenceEqual(next)) return;
+        string? selected = ids.ElementAtOrDefault(control.Selected);
+        bool firstPopulation = ids.Length == 0;
+        ids = next;
+        control.Clear();
+        foreach (string label in labels) control.AddItem(label);
+        control.Select(selected is not null ? Array.IndexOf(next, selected) : firstPopulation && next.Length > 0 ? 0 : -1);
     }
 }

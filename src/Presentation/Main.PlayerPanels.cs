@@ -87,6 +87,7 @@ public partial class Main
             if (tabContainer.IsTabHidden(tabContainer.GetTabIdxFromControl(gameplay)))
                 throw new InvalidOperationException("The regular player trading panel is hidden");
             GD.Print("PLAYER_ECONOMY_SCOPE_PASS");
+            VerifyPlayerSocialScope(engine.Snapshot());
             tabContainer.CurrentTab = tabContainer.GetTabIdxFromControl(mortalCultivation);
             Render();
             characterAttributes.Refresh(active, engine);
@@ -99,5 +100,41 @@ public partial class Main
             GetTree().Quit();
         }
         catch(Exception error){GD.PushError(error.ToString());GetTree().Quit(1);}
+    }
+
+    private void VerifyPlayerSocialScope(WorldState sample)
+    {
+        var actor = sample.Characters.Single(person => person.Id == sample.ControlledCharacterId);
+        var other = sample.Characters.First(person => person.Id != actor.Id);
+        var remote = sample.Characters.First(person => person.Id != actor.Id && person.Id != other.Id);
+        sample.SocialRules ??= new();
+        sample.Characters[sample.Characters.IndexOf(remote)] = remote with
+        {
+            Name = "未觀察角色",
+            MentorId = other.Id,
+            RegionId = actor.RegionId,
+            HexPosition = new(0, 0)
+        };
+        sample.SocialOffers.Add(new("private-fixture", remote.Id, other.Id, SocialOfferKind.Apprenticeship, 903));
+        sample.SocialOffers.Add(new("own-fixture", other.Id, actor.Id, SocialOfferKind.Cooperation, 904));
+        sample.Relationships.Add(new(remote.Id, other.Id, Trust: 64));
+        sample.Relationships.Add(new(other.Id, actor.Id, Trust: 42));
+        socialPanel.Refresh(sample);
+        string value = socialPanel.DetailsText;
+        if (!value.Contains("信任 42") || !value.Contains("Cooperation / Pending") ||
+            value.Contains("信任 64") || value.Contains("Apprenticeship / Pending") || value.Contains("未觀察角色"))
+            throw new InvalidOperationException("Player social history exposed third-party records or hid an addressed offer");
+        var choices = socialPanel.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>();
+        if (choices.Any(choice => Enumerable.Range(0, choice.ItemCount).Any(index => choice.GetItemText(index) == "未觀察角色")))
+            throw new InvalidOperationException("The social selector exposed a remote character");
+
+        bool submitted = false;
+        void RecordSubmission(ActionIntent _) => submitted = true;
+        socialPanel.Requested += RecordSubmission;
+        try { socialPanel.Command(ActionKind.AcceptSocialOffer); }
+        finally { socialPanel.Requested -= RecordSubmission; }
+        if (submitted) throw new InvalidOperationException("A stale offer was submitted");
+        socialPanel.Refresh(engine.Snapshot());
+        GD.Print("PLAYER_SOCIAL_SCOPE_PASS");
     }
 }

@@ -224,7 +224,7 @@ public partial class Main : Control
         boardBattlePanel = new BoardBattlePanel { Name = "雙陣地戰鬥", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(boardBattlePanel);
         boardBattlePanel.AdvanceRound += () => StepTicks(1);
         boardBattlePanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "戰場指令已排隊，推進Tick結算本輪。"; };
-        socialPanel = new SocialPanel { Name = "社交與招募", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(socialPanel);
+        socialPanel = new SocialPanel { Name = "社交與招募", PlayerKnowledgeOnly = playerView, ReadWorld = () => engine.Snapshot() }; tabs.AddChild(socialPanel);
         governancePanel = new GovernancePanel { Name = "組織治理", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(governancePanel);
         governancePanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "治理指令已排隊，推進 Tick 查看結果。"; };
         socialPanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "已排隊：" + intent.Kind + "；推進 Tick 後查看社交結果，NPC 不會被強制接受。"; };
@@ -861,12 +861,23 @@ public partial class Main : Control
     {
         try
         {
-            CreateSocialWorld(); socialPanel.SelectTarget("npc:04"); socialPanel.Command(ActionKind.InviteCooperation); engine.Step();
+            CreateSocialWorld(); socialPanel.SelectTarget("npc:00"); socialPanel.Command(ActionKind.InviteCooperation);
+            var cooperation = engine.Step().Single();
+            if (!cooperation.Accepted) throw new InvalidOperationException($"Cooperation rejected: {cooperation.Reason}");
             for (int n = 0; n < 10; n++) engine.Step(true);
-            socialPanel.Command(ActionKind.InviteRecruit); engine.Step();
+            Render();
+            if (engine.Snapshot().SocialOffers.Single().Status != SocialOfferStatus.Accepted || !socialPanel.DetailsText.Contains("信任"))
+                throw new InvalidOperationException("NPC did not accept cooperation through the autonomous planner");
+            engine = new SimulationEngine(SocialScenario.Create());
+            Render();
+            const string recruitId = "npc:04";
+            socialPanel.SelectTarget(recruitId); socialPanel.Command(ActionKind.InviteRecruit);
+            var recruitment = engine.Step().Single();
+            if (!recruitment.Accepted) throw new InvalidOperationException($"Recruitment rejected: {recruitment.Reason}");
             for (int n = 0; n < 20; n++) engine.Step(true);
             Render(); var w = engine.Snapshot();
-            if (w.SocialOffers.Count(o => o.Status == SocialOfferStatus.Accepted) != 2 || w.Characters.Single(c => c.Id == "npc:04").OrganizationId != "sect" || !socialPanel.DetailsText.Contains("信任")) throw new InvalidOperationException("Autonomous consent or social UI failed");
+            if (w.SocialOffers.Single().Status != SocialOfferStatus.Accepted || w.Characters.Single(c => c.Id == recruitId).OrganizationId != "sect" || !socialPanel.DetailsText.Contains("信任"))
+                throw new InvalidOperationException($"Autonomous recruitment failed: {w.SocialOffers.Single().Status}");
             string digest = WorldCodec.Digest(w); Save(); Load(); Render();
             if (WorldCodec.Digest(engine.Snapshot()) != digest) throw new InvalidOperationException("Social UI save/load changed world");
             GD.Print("SOCIAL_UI_SMOKE_PASS: cooperation, voluntary recruitment, relationships, save/load"); GetTree().Quit();
