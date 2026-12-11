@@ -1,0 +1,48 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Text.Json;
+using Cultivation.Domain;
+using Cultivation.Simulation;
+
+var method = typeof(ActionValidator).GetMethod("ValidateDecision", BindingFlags.NonPublic | BindingFlags.Static)!;
+var indexed = method.CreateDelegate<Func<WorldState, ActionIntent, IReadOnlyDictionary<string, CharacterState>, string?>>();
+var config = GameConfiguration.Find();
+var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();
+var results = new List<object>();
+foreach (int count in new[] { 500, 1000 })
+{
+    var world = PlayableDemoScenario.CreatePerformanceFixture(73419, role, count);
+    var actors = world.Characters.ToDictionary(actor => actor.Id, StringComparer.Ordinal);
+    var requests = world.Characters
+        .Where(actor => actor.Id != world.ControlledCharacterId && actor.MonsterKind == MonsterKind.None)
+        .Take(32)
+        .Select(actor => new ActionIntent($"probe:{actor.Id}", actor.Id, actor.Id, "time", 1, 0, DecisionSource.Npc, ActionKind.Wait))
+        .ToList();
+    var first = requests[0];
+    requests.Add(first with { ActorId = "missing-probe-actor" });
+    requests.Add(first with { ActorId = null! });
+    requests.Add(first with { Id = "$reserved" });
+    requests.Add(first with { Source = DecisionSource.Player });
+    var rejection = requests.Select(intent => ActionValidator.Validate(world, intent)).ToArray();
+    for (int i = 0; i < requests.Count; i++)
+        if (indexed(world, requests[i], actors) != rejection[i])
+            throw new InvalidOperationException($"Validation difference in {count}, case {i}");
+    if (!rejection.Any(result => result is null) || !rejection.Contains("Unknown actor"))
+        throw new InvalidOperationException("Unexpected probe cases");
+    for (int run = 0; run <= 4; run++)
+    {
+        string variant = run is 1 or 4 ? "existing" : "indexed";
+        bool reuse = variant == "indexed";
+        long allocated = GC.GetAllocatedBytesForCurrentThread();
+        long started = Stopwatch.GetTimestamp();
+        int accepted = 0;
+        for (int round = 0; round < 120; round++)
+            foreach (var request in requests)
+                if ((reuse ? indexed(world, request, actors) : ActionValidator.Validate(world, request)) is null) accepted++;
+        double ms = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
+        if (accepted != rejection.Count(result => result is null) * 120) throw new InvalidOperationException("Acceptance count changed");
+        if (run != 0) results.Add(new { count, run, variant, checks = 120 * requests.Count, accepted, ms, bytes });
+    }
+}
+Console.WriteLine(JsonSerializer.Serialize(results));

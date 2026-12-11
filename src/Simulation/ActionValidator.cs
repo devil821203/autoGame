@@ -9,11 +9,15 @@ public static class ActionValidator
 
     internal static string? ValidateForTravel(WorldState world, ActionIntent intent)
         => ValidateCore(world, intent, false);
+
+    internal static string? ValidateDecision(WorldState world, ActionIntent intent, IReadOnlyDictionary<string, CharacterState> actors)
+        => ValidateCore(world, intent, true, actors: actors);
     // Called only by the resolver for an already-paid, accepted deferred activity.
     internal static string? ValidateAcceptedCompletion(WorldState world,ActionIntent intent)
         =>ValidateCore(world,intent,true,world.Time?.PlayerControl is null);
 
-    private static string? ValidateCore(WorldState world, ActionIntent intent, bool checkLocation,bool checkControl=true)
+    private static string? ValidateCore(WorldState world, ActionIntent intent, bool checkLocation, bool checkControl = true,
+        IReadOnlyDictionary<string, CharacterState>? actors = null)
     {
         if (string.IsNullOrWhiteSpace(intent.Id) || intent.Id.StartsWith("$", StringComparison.Ordinal)) return "Invalid intent ID";
         if(world.Time?.ActionRuntime is not null&&intent.Id.StartsWith("service-work:",StringComparison.Ordinal))return "R2 reserves service-work: IDs for provider AP charges";
@@ -31,7 +35,8 @@ public static class ActionValidator
             return $"R1相容限制：非整{DiscreteTime.SecondsPerStep(world)}秒邊界暫只接受修練；其他行動須先明確推進至相容邊界，避免縮短工期";
         if(intent.Kind is not (ActionKind.SettlementBuy or ActionKind.SettlementSell)&&intent.SettlementShopId is not null)return "Unexpected settlement shop selection";
         if (intent.Kind != ActionKind.BuildSettlement && intent.SettlementBuildPosition is not null) return "Unexpected settlement build position";
-        var actor = world.Characters.SingleOrDefault(c => c.Id == intent.ActorId);
+        if (intent.ActorId is null) return "Unknown actor";
+        var actor = actors is null ? world.Characters.SingleOrDefault(c => c.Id == intent.ActorId) : actors.GetValueOrDefault(intent.ActorId);
         if (actor is null) return "Unknown actor";
         if(EquipmentRepairActions.Busy(world,intent.ActorId))return "Actor awaiting equipment repair";
         if(EquipmentRepairActions.Locked(world,intent.ResourceId))return "Equipment reserved for repair";

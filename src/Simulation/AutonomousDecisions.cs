@@ -51,7 +51,7 @@ internal static class AutonomousDecisions
                 if (QueuePriority(rest, "Recover action points")) { evaluated++; continue; }
             }
             bool canRequestHealing = actor.Health is > 0 and < 100 && !actor.SeverelyInjured &&
-                PaidLifeServices.Evaluate(w, actor, source, localActors).Any(c => c.Intent.ResourceId == "medical" && ActionValidator.Validate(w, c.Intent) is null);
+                PaidLifeServices.Evaluate(w, actor, source, localActors).Any(c => c.Intent.ResourceId == "medical" && ValidateCandidate(c.Intent) is null);
             if (w.HexMap?.Regional?.Frontier is not null && !canRequestHealing && !actor.SeverelyInjured &&
                 actor.Health is >0 and <100 && Inventory.Balance(w,actor.Id,"ointment")>0)
             {
@@ -101,7 +101,7 @@ internal static class AutonomousDecisions
                             Inventory.Balance(w,actor.Id,"bleeding-powder")==0);
                         bool canBuyMedicine=needsMedicine && services.Any(c=>
                             c.Intent.ResourceId is "medical" or "severe-injury" or "ointment" or "bleeding-powder" &&
-                            ActionValidator.Validate(w,c.Intent) is null);
+                            ValidateCandidate(c.Intent) is null);
                         if (!canBuyMedicine) choices=choices.Concat(MortalTrainingActions.Evaluate(w,actor,source));
                     }
                     choices=choices.Concat(services);
@@ -223,7 +223,7 @@ internal static class AutonomousDecisions
                     return new ScoredAction(new(c.Intent.Id, actor.Id, destination, "travel", 1, 0, source, ActionKind.Travel),
                         c.Score / (1 + ticks / (double)w.Rules.PlanLifetimeTicks), $"為{c.Intent.Kind}前往{destination}，旅行{ticks} Tick；依計畫期限折算旅行成本，抵達後重評。{c.Reason}");
                 }).OrderByDescending(c => c.Score).ThenBy(c => c.Intent.Kind).ToArray();
-            var checkedCandidates = candidates.Select(c => (Candidate: c, Rejection: ActionValidator.Validate(w, c.Intent))).ToArray();
+            var checkedCandidates = candidates.Select(c => (Candidate: c, Rejection: ValidateCandidate(c.Intent))).ToArray();
             var feasible = checkedCandidates.Where(c => c.Rejection is null).Select(c => c.Candidate);
             var oldPlan = w.Plans.SingleOrDefault(p => p.ActorId == actor.Id);
             bool quotesChanged = w.MarketListings.Count > 0 && oldPlan is not null && (oldPlan.ObservedHerbPrice != herbQuote.BuyPrice || oldPlan.ObservedPillPrice != pillQuote.BuyPrice);
@@ -257,9 +257,11 @@ internal static class AutonomousDecisions
         }
         ActionExecutor.Emit(w, "autonomy", "DecisionBudget", evaluated.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
+        string? ValidateCandidate(ActionIntent intent) => ActionValidator.ValidateDecision(w, intent, byId);
+
         bool QueuePriority(ActionIntent intent, string reason, double score = 0)
         {
-            string? rejection = ActionValidator.Validate(w, intent);
+            string? rejection = ValidateCandidate(intent);
             EventDecisions.RecordPriorityCandidate(w, intent, reason, rejection, score);
             if (rejection is not null) return false;
             w.Pending.Add(new(w.NextSequence++, intent));
