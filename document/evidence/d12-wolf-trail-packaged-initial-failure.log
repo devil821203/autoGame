@@ -1,0 +1,10 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+BOARD_BATTLE_UI_SMOKE_FAIL: System.ObjectDisposedException: Cannot access a disposed object.
+Object name: 'Godot.TextureRect'.
+   at Godot.GodotObject.GetPtr(GodotObject instance)
+   at Godot.Control.GetPosition()
+   at Godot.Control.get_Position()
+   at Cultivation.Presentation.Main.VerifyWolfBoardIcon(WorldState probe) in G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\Main.cs:line 448
+   at Cultivation.Presentation.Main.BoardBattleSmokeTest() in G:\git\autoGame\.tools\d12-clean-0244235\checkout\src\Presentation\Main.cs:line 474

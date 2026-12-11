@@ -424,12 +424,13 @@ public partial class Main : Control
             !trail.IsVisibleInTree() || trail.Texture != marked.Icon)
             throw new InvalidOperationException("A wolf attack did not display the temporary motion trail");
         float startX = trail.Position.X;
-        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
-        bool movedTowardOpponent = opponent.Side == BattleSide.Left ? trail.Position.X > startX : trail.Position.X < startX;
-        if (!movedTowardOpponent || WorldCodec.Digest(probe) != digest)
-            throw new InvalidOperationException("A wolf attack trail moved incorrectly or affected simulation data");
-        using (var frame = GetViewport().GetTexture().GetImage())
+        bool movedTowardOpponent = false;
+        trail.ItemRectChanged += () => movedTowardOpponent |= opponent.Side == BattleSide.Left
+            ? trail.Position.X > startX : trail.Position.X < startX;
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        if (GodotObject.IsInstanceValid(trail) && trail.IsVisibleInTree())
         {
+            using var frame = GetViewport().GetTexture().GetImage();
             var bounds = marked.GetGlobalRect();
             using var cell = frame.GetRegion(new Rect2I((Vector2I)bounds.Position, (Vector2I)bounds.Size));
             if (cell.SavePng(ProjectSettings.GlobalizePath("user://wolf-attack-trail.png")) != Error.Ok)
@@ -437,6 +438,8 @@ public partial class Main : Control
         }
         await ToSignal(GetTree().CreateTimer(0.4), SceneTreeTimer.SignalName.Timeout);
         boardBattlePanel.Refresh(probe);
+        if (!movedTowardOpponent || WorldCodec.Digest(probe) != digest)
+            throw new InvalidOperationException("A wolf attack trail moved incorrectly or affected simulation data");
         if (marked.FindChild("WolfAttackTrail", true, false) is Control { Visible: true })
             throw new InvalidOperationException("Wolf attack effects outlasted or replayed the resolved round");
         GD.Print("BOARD_WOLF_ATTACK_TRAIL_PASS direction=true expires=true same_round_replay=false digest_unchanged=true");
