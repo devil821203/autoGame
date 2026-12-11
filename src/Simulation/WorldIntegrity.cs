@@ -60,8 +60,7 @@ public static class WorldIntegrity
             throw new InvalidDataException("Herb environment must reference a local cultivation plot.");
         if (world.SchemaVersion != WorldState.CurrentSchemaVersion || world.Clock.Tick < 0 || world.Clock.SimulatedSecondsPerTick <= 0 || world.RandomState == 0)
             throw new InvalidDataException("Unsupported schema or invalid clock/random state.");
-        var owners = world.Characters.Select(c => c.Id).Concat(world.Organizations.Select(o => o.Id)).ToArray();
-        var ownerSet = owners.ToHashSet(StringComparer.Ordinal);
+        var ownerSet = world.Characters.Select(c => c.Id).Concat(world.Organizations.Select(o => o.Id)).ToHashSet(StringComparer.Ordinal);
         var characters = world.Characters.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
         if (world.Notifications.Count > 0)
         {
@@ -89,13 +88,15 @@ public static class WorldIntegrity
         if (rules.HerbPrice <= 0 || rules.PillPrice <= 0 || rules.HerbsPerPill <= 0 || rules.GatherTicks <= 0 || rules.BrewTicks <= 0 || rules.CultivateTicks <= 0 || rules.GrowthPerPill <= 0 ||
             world.Characters.Any(c => !double.IsFinite(c.AlchemyChance) || c.AlchemyChance < 0 || c.AlchemyChance > 1 || c.Cultivation < 0 || !double.IsFinite(c.WealthWeight) || !double.IsFinite(c.GrowthWeight) || !double.IsFinite(c.Caution)))
             throw new InvalidDataException("Invalid character or economy rules.");
-        if (owners.Any(id => string.IsNullOrWhiteSpace(id) || id.StartsWith("$", StringComparison.Ordinal)) || owners.Distinct().Count() != owners.Length ||
-            !world.Characters.Any(c => c.Id == world.ControlledCharacterId))
+        if (ownerSet.Any(id => string.IsNullOrWhiteSpace(id) || id.StartsWith("$", StringComparison.Ordinal)) ||
+            ownerSet.Count != world.Characters.Count + world.Organizations.Count || !characters.Contains(world.ControlledCharacterId))
             throw new InvalidDataException("Invalid owners or player assignment.");
         var sequences = world.Ledger.Select(e => e.Sequence).Concat(world.Events.Select(e => e.Sequence))
-            .Concat(world.Pending.Select(e => e.Sequence)).Concat(world.Scheduled.Select(e => e.Sequence)).ToArray();
-        if (sequences.Any(s => s <= 0 || s >= world.NextSequence) || sequences.Distinct().Count() != sequences.Length)
-            throw new InvalidDataException("Invalid sequence state.");
+            .Concat(world.Pending.Select(e => e.Sequence)).Concat(world.Scheduled.Select(e => e.Sequence));
+        var seenSequences = new HashSet<long>(world.Ledger.Count + world.Events.Count + world.Pending.Count + world.Scheduled.Count);
+        foreach (long sequence in sequences)
+            if (sequence <= 0 || sequence >= world.NextSequence || !seenSequences.Add(sequence))
+                throw new InvalidDataException("Invalid sequence state.");
         if (world.ProcessedIntentIds.Distinct(StringComparer.Ordinal).Count() != world.ProcessedIntentIds.Count)
             throw new InvalidDataException("Duplicate processed IDs.");
         var balances = new Dictionary<(string, string), long>();
@@ -108,14 +109,18 @@ public static class WorldIntegrity
         var procurementByAction = world.ProcurementReceipts.ToLookup(r => r.Id, StringComparer.Ordinal);
         var dungeonIssuance = world.Ledger.Where(e => e.From == "$dungeon").ToLookup(e => (e.To, e.ResourceId));
         var regenerationIssuance = world.Ledger.Where(e => e.From == "$regeneration").ToLookup(e => e.Tick);
+        var orderAndMissionAccounts = world.Missions.Select(mission => MissionActions.Account(mission.Id)).ToHashSet(StringComparer.Ordinal);
+        if (world.Time?.MarketOrders is { } market)
+            foreach (var order in market.Orders.Values) orderAndMissionAccounts.Add(MarketOrders.Account(order.Id));
+        bool KnownAccount(string owner) => ownerSet.Contains(owner) || owner.StartsWith("$escrow:", StringComparison.Ordinal) ||
+            orderAndMissionAccounts.Contains(owner);
         foreach (var entry in world.Ledger.OrderBy(e => e.Sequence))
         {
             bool exactResourceBoundary = world.Time?.IndependentResourceEvents == true && entry.From == "$regeneration" &&
                 entry.Tick == world.Time.DiscreteEvents!.WorldTime / DiscreteTime.SecondsPerStep(world);
             if (entry.Quantity <= 0 || string.IsNullOrWhiteSpace(entry.ResourceId) || entry.Tick < 0 || entry.Tick > world.Clock.Tick && !exactResourceBoundary || entry.From == entry.To)
                 throw new InvalidDataException("Invalid ledger entry.");
-            bool Known(string owner) => ownerSet.Contains(owner) || owner.StartsWith("$escrow:", StringComparison.Ordinal) || world.Missions.Any(m => MissionActions.Account(m.Id) == owner)||world.Time?.MarketOrders?.Orders.Values.Any(o=>MarketOrders.Account(o.Id)==owner)==true;
-            if (!Known(entry.To) || (!Known(entry.From) && entry.From != "$genesis" && entry.From != "$alchemy" && entry.From != "$regeneration" && entry.From != "$dungeon" && entry.From != "$test-procurement" && entry.From != "$dungeon-herb" && entry.From != "$contribution" && entry.From != "$life-production" && entry.From != "$settlement-production" && entry.From != SettlementPopulationIncome.Source && entry.From != "$settlement-residents" && entry.From != "$external-market" && entry.From != "$recruitment" && entry.From != "$equipment-instance"))
+            if (!KnownAccount(entry.To) || (!KnownAccount(entry.From) && entry.From != "$genesis" && entry.From != "$alchemy" && entry.From != "$regeneration" && entry.From != "$dungeon" && entry.From != "$test-procurement" && entry.From != "$dungeon-herb" && entry.From != "$contribution" && entry.From != "$life-production" && entry.From != "$settlement-production" && entry.From != SettlementPopulationIncome.Source && entry.From != "$settlement-residents" && entry.From != "$external-market" && entry.From != "$recruitment" && entry.From != "$equipment-instance"))
                 throw new InvalidDataException("Unknown ledger account.");
             if (entry.From == "$equipment-instance")
             {
@@ -234,7 +239,7 @@ public static class WorldIntegrity
                 continue;
             }
             if ((task.DueAtSeconds is {} deadline?deadline<world.Time!.DiscreteEvents!.WorldTime:task.DueTick<=world.Clock.Tick) || !world.ProcessedIntentIds.Contains(task.Intent.Id) ||
-                task.Intent.Kind != ActionKind.ConstructBuilding && !owners.Contains(task.Intent.TargetId) &&
+                task.Intent.Kind != ActionKind.ConstructBuilding && !ownerSet.Contains(task.Intent.TargetId) &&
                 HexBuildingActions.CompletedMine(world, task.Intent) is null || task.Intent.Quantity <= 0 ||
                 Inventory.Balance(world, ActionExecutor.Escrow(task.Intent.Id), task.Intent.ResourceId) !=
                     (decimal)task.Intent.Quantity+(task.Intent.Kind==ActionKind.ConstructBuilding ?
