@@ -99,6 +99,7 @@ public static class DemoSoakAudit
         int? lastOrderFillDay = null;
         int daysWithOrderFills = 0, longestOrderFillGap = 0;
         var prices = new Dictionary<(string Venue,string Resource),ClosingPrice>();
+        var previousFills = new Dictionary<(string Venue, string Resource), MarketFill>();
         var resources = new SortedDictionary<string, DemoResourceAudit.ResourceTotals>(StringComparer.Ordinal);
         for (int day = 1; day <= days; day++)
         {
@@ -145,35 +146,43 @@ public static class DemoSoakAudit
                 if (!hasPositivePopulation) daysWithoutEcologyGroups++;
             }
             if (row.GetProperty("LastTrades").GetArrayLength() > 0) firstMarketTradeDay ??= day;
-            if (row.GetProperty("LastOrderBookFills") is { ValueKind: JsonValueKind.Array } fills)
+            var fills = row.GetProperty("LastOrderBookFills").Deserialize<MarketFill[]>() ?? [];
+            var currentFills = new Dictionary<(string Venue, string Resource), MarketFill>(fills.Length);
+            bool tradedToday = false;
+            foreach (var fill in fills)
             {
-                bool tradedToday = false;
-                foreach (var fill in fills.EnumerateArray())
+                if (string.IsNullOrWhiteSpace(fill.Id) || string.IsNullOrWhiteSpace(fill.VenueId) ||
+                    string.IsNullOrWhiteSpace(fill.ResourceId) || fill.Quantity <= 0 || fill.UnitPrice <= 0 ||
+                    fill.AtSeconds < 0 || fill.AtSeconds > seconds)
+                    throw new InvalidDataException($"Invalid closing fill: {path}");
+                var key = (fill.VenueId, fill.ResourceId);
+                if (!currentFills.TryAdd(key, fill))
+                    throw new InvalidDataException($"Duplicate closing quote: {path}");
+                if (previousFills.TryGetValue(key, out var previous) && previous.Id == fill.Id)
                 {
-                    long at = fill.GetProperty("AtSeconds").GetInt64();
-                    if (at < 0 || at > seconds) throw new InvalidDataException($"Invalid fill time: {path}");
-                    if (at <= seconds-secondsPerDay && !(day==1 && at==0)) continue;
-                    tradedToday = true;
-                    string venue = fill.GetProperty("VenueId").GetString() ?? throw new InvalidDataException(path);
-                    string resource = fill.GetProperty("ResourceId").GetString() ?? throw new InvalidDataException(path);
-                    long price = fill.GetProperty("UnitPrice").GetInt64();
-                    if (price <= 0) throw new InvalidDataException($"Invalid closing price: {path}");
-                    var key = (venue,resource);
-                    if (prices.TryGetValue(key,out var prior))
-                    {
-                        if (prior.LastTradeDay == day) throw new InvalidDataException($"Duplicate closing quote: {path}");
-                        prices[key] = prior with {LastTradeDay=day, LatestPrice=price,
-                            MinimumClosingPrice=Math.Min(prior.MinimumClosingPrice,price),
-                            MaximumClosingPrice=Math.Max(prior.MaximumClosingPrice,price), TradingDays=prior.TradingDays+1};
-                    }
-                    else prices.Add(key,new(venue,resource,day,day,price,price,price,price,1));
+                    if (previous != fill) throw new InvalidDataException($"Closing fill changed: {path}");
+                    continue;
                 }
-                if (tradedToday)
-                {
-                    firstOrderFillDay ??= day;
-                    lastOrderFillDay = day;
-                    daysWithOrderFills++;
-                }
+
+                // A new fill may appear at the exact boundary after the previous report was published.
+                if (fill.AtSeconds < seconds - secondsPerDay)
+                    throw new InvalidDataException($"New closing fill predates the reporting interval: {path}");
+                tradedToday = true;
+                long price = fill.UnitPrice;
+                if (prices.TryGetValue(key, out var prior))
+                    prices[key] = prior with {LastTradeDay=day, LatestPrice=price,
+                        MinimumClosingPrice=Math.Min(prior.MinimumClosingPrice,price),
+                        MaximumClosingPrice=Math.Max(prior.MaximumClosingPrice,price), TradingDays=prior.TradingDays+1};
+                else prices.Add(key, new(fill.VenueId, fill.ResourceId, day, day, price, price, price, price, 1));
+            }
+            if (previousFills.Keys.Any(key => !currentFills.ContainsKey(key)))
+                throw new InvalidDataException($"Closing fill disappeared: {path}");
+            previousFills = currentFills;
+            if (tradedToday)
+            {
+                firstOrderFillDay ??= day;
+                lastOrderFillDay = day;
+                daysWithOrderFills++;
             }
             longestOrderFillGap = Math.Max(longestOrderFillGap, day - lastOrderFillDay.GetValueOrDefault());
             resources.Clear();

@@ -61,6 +61,53 @@ internal static class BatchMeasurementTests
                 catch (InvalidDataException error) when (error.Message.Contains(message, StringComparison.Ordinal) &&
                     error.Message.Contains("day-000002.json", StringComparison.Ordinal)) { }
             }
+
+            var fills = JsonNode.Parse("""
+                [{"Id":"boundary-fill","BuyOrderId":"buy","SellOrderId":"sell","VenueId":"town",
+                  "ResourceId":"herb","Quantity":1,"UnitPrice":3,"AtSeconds":86400}]
+                """)!;
+            var nextDay = JsonNode.Parse(valid)!;
+            nextDay["LastOrderBookFills"] = fills.DeepClone();
+            File.WriteAllText(middle, nextDay.ToJsonString());
+            string final = Path.Combine(reports, "day-000003.json");
+            var lastDay = JsonNode.Parse(File.ReadAllText(final))!;
+            lastDay["LastOrderBookFills"] = fills;
+            File.WriteAllText(final, lastDay.ToJsonString());
+            var stdout = Console.Out;
+            using var summary = new StringWriter();
+            try
+            {
+                Console.SetOut(summary);
+                Cultivation.Headless.DemoSoakAudit.Run(temp.FullName, seed, 3);
+            }
+            finally
+            {
+                Console.SetOut(stdout);
+            }
+            var result = JsonNode.Parse(summary.ToString())!;
+            Check(result["FirstOrderFillDay"]?.GetValue<int>() == 2 &&
+                result["DaysWithOrderFills"]!.GetValue<int>() == 1 &&
+                result["ClosingDaysWithoutOrderFills"]!.GetValue<int>() == 1,
+                "A new fill on the previous boundary must be counted exactly once");
+
+            foreach (var (damage, message) in new (Action<JsonNode>, string)[]
+            {
+                (row => row["LastOrderBookFills"] = new JsonArray(), "Closing fill disappeared"),
+                (row => row["LastOrderBookFills"]![0]!["UnitPrice"] = 4, "Closing fill changed"),
+                (row => row["LastOrderBookFills"]![0]!["Id"] = "retroactive-fill", "predates the reporting interval")
+            })
+            {
+                var row = lastDay.DeepClone();
+                damage(row);
+                File.WriteAllText(final, row.ToJsonString());
+                try
+                {
+                    Cultivation.Headless.DemoSoakAudit.Run(temp.FullName, seed, 3);
+                    throw new InvalidOperationException($"Audit accepted day 3 with {message}");
+                }
+                catch (InvalidDataException error) when (error.Message.Contains(message, StringComparison.Ordinal) &&
+                    error.Message.Contains("day-000003.json", StringComparison.Ordinal)) { }
+            }
         }
         finally
         {
