@@ -219,7 +219,7 @@ public partial class Main : Control
         }
         missionPanel = new MissionPanel { PlayerKnowledgeOnly = playerView, Name = "宗門任務", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(missionPanel);
         missionPanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "已排隊：" + intent.Kind + "；推進 Tick 後查看任務或事件結果。"; };
-        combatPanel = new CombatPanel { Name = "戰鬥", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(combatPanel);
+        combatPanel = new CombatPanel { Name = "戰鬥", PlayerKnowledgeOnly = playerView, ReadWorld = () => engine.Snapshot() }; tabs.AddChild(combatPanel);
         combatPanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "已排隊：" + intent.Kind + "；推進 Tick 後查看戰鬥結果。"; };
         boardBattlePanel = new BoardBattlePanel { Name = "雙陣地戰鬥", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(boardBattlePanel);
         boardBattlePanel.AdvanceRound += () => StepTicks(1);
@@ -914,14 +914,22 @@ public partial class Main : Control
     {
         try
         {
-            CreateCombatWorld(); combatPanel.Command(ActionKind.Engage); engine.Step();
-            combatPanel.Command(ActionKind.PowerStrike); engine.Step(); Render();
+            engine = new SimulationEngine(CombatScenario.Create());
+            Render();
+            void ResolveCommand(ActionKind kind)
+            {
+                combatPanel.Command(kind);
+                var result = engine.Step().Single();
+                if (!result.Accepted) throw new InvalidOperationException($"{kind} rejected: {result.Reason}");
+            }
+            ResolveCommand(ActionKind.Engage);
+            ResolveCommand(ActionKind.PowerStrike); Render();
             if (!engine.Snapshot().Combats.Single().InitiatorBoost) throw new InvalidOperationException("Combat skill control failed");
             string digest = WorldCodec.Digest(engine.Snapshot()); Save(); Load(); Render();
             if (WorldCodec.Digest(engine.Snapshot()) != digest) throw new InvalidOperationException("Active combat UI save/load changed state");
-            engine.Step(); combatPanel.Command(ActionKind.CombatHeal); engine.Step(); Render();
+            engine.Step(); ResolveCommand(ActionKind.CombatHeal); Render();
             if (Inventory.Balance(engine.Snapshot(), "player", "pill") != 1 || !combatPanel.DetailsText.Contains("近期戰鬥")) throw new InvalidOperationException("Combat healing or display failed");
-            combatPanel.Command(ActionKind.Retreat); engine.Step(); Render();
+            ResolveCommand(ActionKind.Retreat); Render();
             if (!engine.Snapshot().Events.Any(e => e.Kind is "Retreated" or "RetreatFailed")) throw new InvalidOperationException("Retreat control failed");
             GD.Print("COMBAT_UI_SMOKE_PASS: engagement, skill, healing, retreat, display, active save/load"); GetTree().Quit();
         }

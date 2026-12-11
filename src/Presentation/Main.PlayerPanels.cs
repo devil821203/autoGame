@@ -98,6 +98,7 @@ public partial class Main
                 !MortalCultivationPanel.Describe(active, active.Characters.Single(actor => actor.Id == player)).Contains(studyId))
                 throw new InvalidOperationException("Training diagnostic visibility differs from player permissions");
             GD.Print("TRAINING_VISIBILITY_PASS progress=public diagnostics=developer");
+            VerifyHistoricalCombatScope();
             GD.Print($"PLAYER_PANELS_PASS original={original} adjusted={adjusted} restored_offset={offset}");
             GetTree().Quit();
         }
@@ -198,5 +199,43 @@ public partial class Main
             throw new InvalidOperationException("The leader could not see their own facility stock or the reserve controls");
         sectFacilities.Refresh(engine.Snapshot());
         GD.Print("PLAYER_FACILITY_SCOPE_PASS");
+    }
+
+    private void VerifyHistoricalCombatScope()
+    {
+        var previousWorld = engine;
+        var historical = CombatScenario.Create();
+        var actor = historical.Characters.Single(person => person.Id == historical.ControlledCharacterId);
+        for (int index = 0; index < historical.Characters.Count; index++)
+        {
+            var person = historical.Characters[index];
+            historical.Characters[index] = person.Id switch
+            {
+                "npc:00" => person with { DemoLocationId = "grove", BaseAttack = 100 },
+                "bandit:strong" => person with { DemoLocationId = "grove" },
+                _ => person
+            };
+        }
+        var source = new SimulationEngine(historical);
+        source.Submit(new("scope-own-combat", actor.Id, "bandit:weak", "combat", 1, 0, DecisionSource.Player, ActionKind.Engage));
+        source.Submit(new("scope-other-combat", "npc:00", "bandit:strong", "combat", 1, 0, DecisionSource.Npc, ActionKind.Engage));
+        if (source.Step().Count(result => result.Accepted) != 2)
+            throw new InvalidOperationException("Historical combat fixtures did not start");
+        for (long step = 0; step < historical.CombatRules!.RoundTicks; step++)
+            source.Step();
+        var saved = source.Snapshot();
+        if (!saved.Events.Any(e => e.ActionId == "scope-own-combat" && e.Kind == "CombatRound") ||
+            !saved.Events.Any(e => e.ActionId == "scope-other-combat" && e.Kind == "CombatRound"))
+            throw new InvalidOperationException("The historical fixture had no resolved battle rounds to inspect");
+
+        string path = ProjectSettings.GlobalizePath("user://saves/combat-scope-" + Guid.NewGuid().ToString("N") + ".json");
+        new Cultivation.Persistence.JsonWorldStore().Save(path, saved);
+        savePicker.EmitSignal(FileDialog.SignalName.FileSelected, path);
+        string display = combatPanel.DetailsText;
+        if (ReferenceEquals(previousWorld, engine) || WorldCodec.Digest(engine.Snapshot()) != WorldCodec.Digest(saved) ||
+            !display.Contains("bandit:weak") || !display.Contains("CombatRound") || display.Contains("bandit:strong") ||
+            display.Contains("山賊頭目") || display.Contains("撤退成功率"))
+            throw new InvalidOperationException("The historical player save exposed another encounter or lost the personal encounter");
+        GD.Print("PLAYER_HISTORICAL_COMBAT_SCOPE_PASS");
     }
 }
