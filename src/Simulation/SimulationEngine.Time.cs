@@ -73,7 +73,7 @@ public sealed partial class SimulationEngine
                     {
                         ActionExecutor.Execute(w, task.Intent); ConvertTimedCombats(w); CompletePlan(w, task.Intent);
                     }
-                    else ActionExecutor.Emit(w, task.Intent.Id, "TimedCompletionRejected", error);
+                    else RejectDeferredCompletion(w, task.Intent, error);
                     w.Time.CompletingActionId = null;
                 }
                 if (w.Time.DiscreteEvents is null) MortalTrainingActions.Complete(w);

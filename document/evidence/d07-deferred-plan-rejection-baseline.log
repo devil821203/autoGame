@@ -1,0 +1,21 @@
+PASS Mission expiry seconds release escrow only at deadline and only once
+PASS Mission expiry seconds partial delivery refunds only unpaid remainder
+PASS Mission expiry seconds completed and cancelled tasks invalidate expiry events
+dotnet : FAIL Mission expiry seconds reject delivery completing at exact deadline: System.Exception: The rejected deliv
+ery left its mission plan active
+位於 線路:6 字元:6
++ try{ dotnet '../baseline/Acceptance.dll' --mission-expiry-events-only ...
++      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (FAIL Mission ex...ion plan active:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+   at MissionExpiryEventTests.Check(Boolean ok, String why) in G:\git\autoGame\.tools\d07-deferred-plan-rejection\check
+out\tests\Acceptance\MissionExpiryEventTests.cs:line 7
+   at MissionExpiryEventTests.<>c.<get_Cases>b__5_3() in G:\git\autoGame\.tools\d07-deferred-plan-rejection\checkout\te
+sts\Acceptance\MissionExpiryEventTests.cs:line 57
+   at Program.<Main>$(String[] args) in G:\git\autoGame\.tools\d07-deferred-plan-rejection\checkout\tests\Acceptance\Pr
+ogram.cs:line 704
+PASS Mission expiry seconds precede same-time automatic publication even if bridge queued first
+PASS Mission expiry seconds boundary stop and latest JSON SQLite continue exactly once
+PASS Mission expiry seconds reject lost and duplicate active deadline events
+6/7 passed

@@ -42,8 +42,22 @@ internal static class MissionExpiryEventTests
         }),
         ("Mission expiry seconds reject delivery completing at exact deadline",()=>{
             var e=Engine();Publish(e);Do(e,ActionKind.AcceptMission,"accept-late");e.AdvanceTo(4200);
-            e.Submit(new("late-delivery","player","sect","herb",1,0,DecisionSource.Player,ActionKind.DeliverMission,MissionId:"expiry-test"));e.AdvanceTo(4800);var w=e.Snapshot();
+            e.Submit(new("late-delivery","player","sect","herb",1,0,DecisionSource.Player,ActionKind.DeliverMission,MissionId:"expiry-test",
+                Plan:new("player","Mission:expiry-test",[ActionKind.DeliverMission,ActionKind.Gather],10,"expiry-test")));
+            e.AdvanceTo(4200);
+            var pending = e.Snapshot();
+            Check(pending.Time!.Deferred.Any(work => work.Intent.Id == "late-delivery") &&
+                pending.Plans.Any(plan => plan.ActorId == "player"), "Late delivery was never scheduled");
+            var restored = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(pending)));
+            e.AdvanceTo(4800);
+            restored.AdvanceTo(4800);
+            var w=e.Snapshot();
             Check(!w.Deliveries.Any(x=>x.ActionId=="late-delivery")&&w.Events.Any(x=>x.ActionId=="late-delivery"&&x.Kind=="TimedCompletionRejected"),"Deadline delivery succeeded");
+            Check(WorldCodec.Digest(w) == WorldCodec.Digest(restored.Snapshot()), "Deadline rejection diverged after reload");
+            Check(w.Plans.All(plan => plan.ActorId != "player"), "The rejected delivery left its mission plan active");
+            Check(w.Events.Count(entry => entry.Kind == "PlanInvalidated" && entry.ActionId == "player") == 1 &&
+                w.Time!.EventDecisions!.Ready["player"].Reasons.Contains(DecisionTrigger.Interrupted),
+                "The expired mission plan did not record a single invalidation and interruption wake");
         }),
         ("Mission expiry seconds precede same-time automatic publication even if bridge queued first",()=>{
             var e=Engine(true);Publish(e);e.AdvanceTo(4200);var w=e.Snapshot();var q=new EventScheduler(w.Time!.DiscreteEvents!);q.Cancel("$mission-expiry:expiry-test");

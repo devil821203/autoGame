@@ -76,7 +76,11 @@ public sealed partial class SimulationEngine
             bool trackedDeferred=(ActionLifecycle.AdditionalDeferred(work.Intent.Kind) || ActionLifecycle.PartyHuntCommand(work.Intent.Kind) || ActionLifecycle.SectCommand(work.Intent.Kind) || ActionLifecycle.EquipmentChange(work.Intent.Kind) || MissionActions.IsMission(work.Intent.Kind) || work.Intent.Kind is ActionKind.Transfer or ActionKind.Buy or ActionKind.Sell or ActionKind.UseMedicine) && w.Time.ActionRuntime?.Actions.ContainsKey(work.Intent.Id)==true;
             if(trackedDeferred)ActionLifecycle.RequireRunning(w,work.Intent.Id);
             if(error is null){ActionExecutor.Execute(w,work.Intent);if(trackedDeferred){ActionLifecycle.Checkpoint(w,work.Intent.Id);ActionLifecycle.Finish(w,work.Intent.Id,ActionPhase.Completed,"延時行動完成");}ConvertTimedCombats(w);CompletePlan(w,work.Intent);}
-            else {if(trackedDeferred)ActionLifecycle.Finish(w,work.Intent.Id,ActionPhase.Failed,"行動資格、價格或資源已變更");ActionExecutor.Emit(w,work.Intent.Id,"TimedCompletionRejected",error);}
+            else
+            {
+                if (trackedDeferred) ActionLifecycle.Finish(w, work.Intent.Id, ActionPhase.Failed, "行動資格、價格或資源已變更");
+                RejectDeferredCompletion(w, work.Intent, error);
+            }
         }finally{w.Time.CompletingActionId=null;}
     }
     private static long? NextActivityDeadline(WorldState w,string actor)

@@ -147,8 +147,22 @@ public sealed partial class SimulationEngine
 
         EventDecisions.Request(world, intent.ActorId, DecisionTrigger.Interrupted);
         StaminaActions.Complete(world, intent);
-        if (world.Plans.RemoveAll(plan => plan.ActorId == intent.ActorId && plan.Steps[0] == ActionKind.Travel) > 0)
-            ActionExecutor.Emit(world, intent.ActorId, "PlanInvalidated", "旅行中斷，需重新評估目的地");
+        InvalidatePlan(world, intent, "旅行中斷，需重新評估目的地");
+    }
+
+    private static void RejectDeferredCompletion(WorldState world, ActionIntent intent, string reason)
+    {
+        ActionExecutor.Emit(world, intent.Id, "TimedCompletionRejected", reason);
+        EventDecisions.Request(world, intent.ActorId, DecisionTrigger.Interrupted);
+        InvalidatePlan(world, intent, reason);
+    }
+
+    private static void InvalidatePlan(WorldState world, ActionIntent intent, string reason)
+    {
+        string? missionId = intent.Plan?.MissionId ?? intent.MissionId;
+        if (world.Plans.RemoveAll(plan => plan.ActorId == intent.ActorId &&
+            plan.Steps[0] == intent.Kind && plan.MissionId == missionId) > 0)
+            ActionExecutor.Emit(world, intent.ActorId, "PlanInvalidated", reason);
     }
 
     private static void CompletePlan(WorldState w, ActionIntent intent)
