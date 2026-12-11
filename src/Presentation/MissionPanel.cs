@@ -14,6 +14,7 @@ public partial class MissionPanel : VBoxContainer
     private SpinBox days = null!;
     private SpinBox budget = null!;
     private OptionButton missions = null!;
+    private Button accept = null!, deliver = null!, cancel = null!;
     private RichTextLabel details = null!;
     private string[] missionIds = [];
     private Label workTasks = null!;
@@ -31,11 +32,12 @@ public partial class MissionPanel : VBoxContainer
         days = Field(fields, "天數", 7, 30);
         budget = Field(fields, "預算上限", 2400, 10000000000);
         var publish = new Button { Text = "發布任務（先保留預算）" }; publish.Pressed += Publish; AddChild(publish);
-        missions = new OptionButton(); AddChild(missions);
-        var cancel = new Button { Text = "取消選中任務並退回未用預算" }; cancel.Pressed += Cancel; AddChild(cancel);
+        missions = new OptionButton { Name = "SelectedMission" }; AddChild(missions);
+        missions.ItemSelected += _ => RefreshResponses(ReadWorld());
+        cancel = new Button { Name = "CancelMission", Text = "取消選中任務並退回未用預算" }; cancel.Pressed += Cancel; AddChild(cancel);
         var replies = new HFlowContainer(); AddChild(replies);
-        var accept = new Button { Text = "玩家接受選中任務" }; replies.AddChild(accept); accept.Pressed += () => Respond(ActionKind.AcceptMission);
-        var deliver = new Button { Text = "玩家交付1份" }; replies.AddChild(deliver); deliver.Pressed += () => Respond(ActionKind.DeliverMission);
+        accept = new Button { Name = "AcceptMission", Text = "玩家接受選中任務" }; replies.AddChild(accept); accept.Pressed += () => Respond(ActionKind.AcceptMission);
+        deliver = new Button { Name = "DeliverMission", Text = "玩家交付1份" }; replies.AddChild(deliver); deliver.Pressed += () => Respond(ActionKind.DeliverMission);
         details = new RichTextLabel { SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 220) }; AddChild(details);
     }
 
@@ -55,22 +57,53 @@ public partial class MissionPanel : VBoxContainer
             Offer: new(id, (long)quantity.Value, (long)price.Value, deadline, (long)budget.Value)));
     }
 
-    public void Cancel()
-    {
-        if (missions.Selected < 0 || missions.Selected >= missionIds.Length) return;
-        var w = ReadWorld();
-        var mission = VisibleMissions(w).SingleOrDefault(m => m.Id == missionIds[missions.Selected]);
-        if (mission is null) return;
-        Requested?.Invoke(new("cancel:" + w.NextSequence, w.ControlledCharacterId, mission.OrganizationId, mission.ResourceId, 1, 0, DecisionSource.Player, ActionKind.CancelMission, MissionId: mission.Id));
-    }
+    public void Cancel() => Respond(ActionKind.CancelMission);
 
     public void Respond(ActionKind kind)
     {
-        if (missions.Selected < 0 || missions.Selected >= missionIds.Length) return;
-        var w = ReadWorld(); var mission = VisibleMissions(w).SingleOrDefault(m => m.Id == missionIds[missions.Selected]);
-        if (mission is null) return;
-        Requested?.Invoke(new("ui-mission:" + w.NextSequence, w.ControlledCharacterId, mission.OrganizationId, mission.ResourceId, 1, 0,
-            DecisionSource.Player, kind, MissionId: mission.Id));
+        var w = ReadWorld();
+        var mission = SelectedMission(VisibleMissions(w));
+        if (mission is null || kind is not (ActionKind.CancelMission or ActionKind.AcceptMission or ActionKind.DeliverMission))
+        {
+            RefreshResponses(w);
+            return;
+        }
+        var intent = Response(w, mission, kind);
+        if (ActionValidator.Validate(w, intent) is null) Requested?.Invoke(intent);
+        else RefreshResponses(w);
+    }
+
+    private MissionState? SelectedMission(IEnumerable<MissionState> visible) =>
+        missions.Selected < 0 || missions.Selected >= missionIds.Length
+            ? null : visible.SingleOrDefault(mission => mission.Id == missionIds[missions.Selected]);
+
+    private static ActionIntent Response(WorldState w, MissionState mission, ActionKind kind) =>
+        new((kind == ActionKind.CancelMission ? "cancel:" : "ui-mission:") + w.NextSequence,
+            w.ControlledCharacterId, mission.OrganizationId, mission.ResourceId, 1, 0,
+            DecisionSource.Player, kind, MissionId: mission.Id);
+
+    private void RefreshResponses(WorldState w, IEnumerable<MissionState>? visible = null)
+    {
+        var mission = SelectedMission(visible ?? VisibleMissions(w));
+        foreach (var (button, kind) in new[] { (accept, ActionKind.AcceptMission), (deliver, ActionKind.DeliverMission),
+            (cancel, ActionKind.CancelMission) })
+        {
+            var reason = mission is null ? "請選擇可見任務。" : ActionValidator.Validate(w, Response(w, mission, kind));
+            button.Disabled = reason is not null;
+            button.TooltipText = reason switch
+            {
+                null => "",
+                "請選擇可見任務。" => reason,
+                "Mission unavailable or expired" => "任務已結束或逾期。",
+                "Only authorized organization officers may cancel" => "需要管理該宗門任務的權限。",
+                "No local mission board" => "請前往任務所在區域。",
+                "Already accepted" => "已接受此任務。",
+                "Mission not accepted" => "請先接受任務。",
+                "Insufficient mission goods" => "可交付的物品不足。",
+                "Actor busy" => "角色正在執行其他行動。",
+                _ => "目前無法執行此任務操作。"
+            };
+        }
     }
 
     private IEnumerable<MissionState> VisibleMissions(WorldState w)
@@ -100,11 +133,14 @@ public partial class MissionPanel : VBoxContainer
         {
             string? selected = PlayerKnowledgeOnly && missions.Selected >= 0 && missions.Selected < missionIds.Length
                 ? missionIds[missions.Selected] : null;
+            bool initial = missionIds.Length == 0;
             missionIds = ids; missions.Clear();
             foreach (var id in ids) missions.AddItem(id);
             int retained = Array.IndexOf(ids, selected);
-            if (ids.Length > 0) missions.Select(retained >= 0 ? retained : ids.Length - 1);
+            if (ids.Length > 0)
+                missions.Select(retained >= 0 ? retained : initial || !PlayerKnowledgeOnly ? ids.Length - 1 : -1);
         }
+        RefreshResponses(w, visible);
         details.Text = visible.Length == 0 ? "尚無任務。發布後推進 Tick，才能完成預算保留。" : string.Join("\n\n", visible.Select(m =>
             $"{m.Id}｜{m.Status}｜交付 {m.Delivered}/{m.Required}｜接單 {m.Participants.Count} 人\n" +
             $"單價 {m.UnitPrice}" + (!PlayerKnowledgeOnly || viewer is not null && ActorKnowledge.CanInspectMissionBudget(w, viewer, m) ? $"｜已付款 {m.Delivered * m.UnitPrice}｜保留款 {Inventory.Balance(w, "$mission:" + m.Id, "spirit-stone")}｜預算 {m.ReservedBudget}" : "") + "\n" +

@@ -738,7 +738,21 @@ public partial class Main : Control
             if (!engine.Step().Single().Accepted || Inventory.Balance(engine.Snapshot(), "player", "herb") != herbs) throw new InvalidOperationException("Player sale failed");
             missionPanel.Publish(); if (!engine.Step().Single().Accepted) throw new InvalidOperationException("Publish failed"); Render();
             missionPanel.Respond(ActionKind.AcceptMission); if (!engine.Step().Single().Accepted) throw new InvalidOperationException("Player acceptance failed");
-            missionPanel.Respond(ActionKind.DeliverMission); if (!engine.Step().Single().Accepted || engine.Snapshot().Missions.Single().Delivered != 1) throw new InvalidOperationException("Player delivery failed");
+            Render();
+            var deliver = (Button)missionPanel.FindChild("DeliverMission", true, false);
+            if (!deliver.Disabled || deliver.TooltipText != "可交付的物品不足。")
+                throw new InvalidOperationException("The accepted mission did not show that delivery goods were missing");
+            string missionGoods = engine.Snapshot().Missions.Single().ResourceId;
+            gameplay.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>().Single().Select(missionGoods == "herb" ? 0 : 1);
+            gameplay.Trade(ActionKind.Buy);
+            var goods = engine.Step().Single();
+            if (!goods.Accepted) throw new InvalidOperationException("Could not buy the mission goods: " + goods.Reason);
+            Render();
+            if (deliver.Disabled) throw new InvalidOperationException($"Buying {missionGoods} did not enable delivery: {deliver.TooltipText}");
+            missionPanel.Respond(ActionKind.DeliverMission);
+            var delivery = engine.Step().SingleOrDefault();
+            if (delivery?.Accepted != true || engine.Snapshot().Missions.Single().Delivered != 1)
+                throw new InvalidOperationException("Player delivery failed: " + (delivery?.Reason ?? deliver.TooltipText));
             Render();
             if (!gameplay.DetailsText.Contains("玩家成交") || !gameplay.DetailsText.Contains("AI理由") || engine.Snapshot().Trades.Any(t => t.ActorId != "player")) throw new InvalidOperationException("Player view or authority failed");
             string digest = WorldCodec.Digest(engine.Snapshot()); Save(); Load(); Render();
@@ -936,19 +950,33 @@ public partial class Main : Control
             if (!missionPanel.DetailsText.Contains(original.Id) || missionPanel.DetailsText.Contains("remote-board-entry")) throw new InvalidOperationException("Local board visibility failed");
 
             if (!missionPanel.DetailsText.Contains("保留款")) throw new InvalidOperationException("Officer escrow missing");
+            var options = (OptionButton)missionPanel.FindChild("SelectedMission", true, false);
+            var accept = (Button)missionPanel.FindChild("AcceptMission", true, false);
+            var deliver = (Button)missionPanel.FindChild("DeliverMission", true, false);
+            var cancel = (Button)missionPanel.FindChild("CancelMission", true, false);
+            missionPanel.ReadWorld = () => board;
+            options.Select(0);
+            options.EmitSignal(OptionButton.SignalName.ItemSelected, 0L);
+            if (accept.Disabled || !deliver.Disabled || cancel.Disabled)
+                throw new InvalidOperationException("Active board actions did not match the officer's eligibility");
             board.ControlledCharacterId = board.Characters.First(c => c.Id != board.ControlledCharacterId && c.RegionId == original.RegionId && c.Position != OrganizationPosition.Elder).Id;
             missionPanel.Refresh(board);
             if (missionPanel.DetailsText.Contains("保留款")) throw new InvalidOperationException("Private escrow leaked");
             board.Missions.Add(original with { Id = "members-only-private", MembersOnly = true, OrganizationId = "other" });
             missionPanel.Refresh(board);
             if (missionPanel.DetailsText.Contains("members-only-private")) throw new InvalidOperationException("Private member listing leaked");
+            if (accept.Disabled || !cancel.Disabled || deliver.TooltipText != "請先接受任務。")
+                throw new InvalidOperationException("Normal player board actions did not match eligibility");
             int requests = 0;
             missionPanel.Requested += _ => requests++;
-            missionPanel.ReadWorld = () => board;
-            board.Missions.Clear();
+            board.Missions.RemoveAll(mission => mission.Id == original.Id);
+            board.Missions.Add(original with { Id = "replacement-board-entry" });
             missionPanel.Respond(ActionKind.AcceptMission);
             missionPanel.Cancel();
-            if (requests != 0) throw new InvalidOperationException("Stale board selection submitted an action");
+            missionPanel.Refresh(board);
+            if (requests != 0 || options.Selected != -1 || !accept.Disabled || !cancel.Disabled)
+                throw new InvalidOperationException("Stale board selection submitted or silently changed the target");
+            GD.Print("MISSION_ELIGIBILITY_PASS accept=true deliver_after_acceptance=true authorized_cancel=true stale_target_blocked=true");
             GD.Print("MISSION_VISIBILITY_PASS"); GetTree().Quit();
         }
         catch (Exception error) { GD.PrintErr("MISSION_VISIBILITY_FAIL: " + error); GetTree().Quit(1); }

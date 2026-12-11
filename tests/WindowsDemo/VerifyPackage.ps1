@@ -38,7 +38,7 @@ $cases = [ordered]@{
     'settlement-smoke' = 'SETTLEMENT_MAP_INFLUENCE_VISIBILITY_PASS'
     'expedition-smoke' = 'EXPEDITION_PLAYER_VISIBILITY_PASS'
     'map-daylight-smoke' = @('MAP_DAYLIGHT_PASS', 'MAP_WEATHER_PASS', 'MAP_AVATAR_CATCHUP_PASS', 'MAP_AVATAR_FALLBACK_PASS', 'MAP_REST_PASS')
-    'mission-visibility-smoke' = 'MISSION_VISIBILITY_PASS'
+    'mission-visibility-smoke' = @('MISSION_VISIBILITY_PASS', 'MISSION_ELIGIBILITY_PASS')
     'regional-world-smoke' = 'REGIONAL_WORLD_UI_SMOKE_PASS'
     'method-smoke' = 'METHOD_SELECTION_PASS retained=true removed_requires_selection=true'
     'board-battle-smoke' = @('BOARD_BATTLE_UI_SMOKE_PASS', 'BOARD_CAMERA_PASS', 'BOARD_ATTACK_FEEDBACK_PASS')
