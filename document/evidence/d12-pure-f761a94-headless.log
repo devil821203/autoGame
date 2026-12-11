@@ -1,0 +1,15 @@
+Source dev f761a94e773a1afb4a97a961d357aa536107c25c. git archive --format=zip f761a94e773a1afb4a97a961d357aa536107c25c -- src config Directory.Build.props.
+dotnet build .tools/d11-event-cancellation/pure-source/src/Headless/Headless.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -v:q
+The isolated Git source is missing DemoStartingRole, four compiler errors. Existing runtime-source adoption remains pending. The separately verified Windows package comes from the existing isolated overlay.
+G:\git\autoGame\.tools\d11-event-cancellation\pure-source\src\Simulation\PlayableDemoScenario.cs(9,63): error CS0246: 找不到類型或命名空間名稱 'DemoStartingRole' (是否遺漏了 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d11-event-cancellation\pure-source\src\Simulation\Simulation.csproj]
+G:\git\autoGame\.tools\d11-event-cancellation\pure-source\src\Simulation\PlayableDemoScenario.cs(12,67): error CS0246: 找不到類型或命名空間名稱 'DemoStartingRole' (是否遺漏了 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d11-event-cancellation\pure-source\src\Simulation\Simulation.csproj]
+G:\git\autoGame\.tools\d11-event-cancellation\pure-source\src\Simulation\PlayableDemoScenario.cs(18,69): error CS0246: 找不到類型或命名空間名稱 'DemoStartingRole' (是否遺漏了 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d11-event-cancellation\pure-source\src\Simulation\Simulation.csproj]
+G:\git\autoGame\.tools\d11-event-cancellation\pure-source\src\Simulation\PlayableDemoScenario.cs(206,112): error CS0246: 找不到類型或命名空間名稱 'DemoStartingRole' (是否遺漏了 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d11-event-cancellation\pure-source\src\Simulation\Simulation.csproj]
+建置失敗。
+G:\git\autoGame\.tools\d11-event-cancellation\pure-source\src\Simulation\PlayableDemoScenario.cs(9,63): error CS0246: 找不到類型或命名空間名稱 'DemoStartingRole' (是否遺漏了 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d11-event-cancellation\pure-source\src\Simulation\Simulation.csproj]
+G:\git\autoGame\.tools\d11-event-cancellation\pure-source\src\Simulation\PlayableDemoScenario.cs(12,67): error CS0246: 找不到類型或命名空間名稱 'DemoStartingRole' (是否遺漏了 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d11-event-cancellation\pure-source\src\Simulation\Simulation.csproj]
+G:\git\autoGame\.tools\d11-event-cancellation\pure-source\src\Simulation\PlayableDemoScenario.cs(18,69): error CS0246: 找不到類型或命名空間名稱 'DemoStartingRole' (是否遺漏了 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d11-event-cancellation\pure-source\src\Simulation\Simulation.csproj]
+G:\git\autoGame\.tools\d11-event-cancellation\pure-source\src\Simulation\PlayableDemoScenario.cs(206,112): error CS0246: 找不到類型或命名空間名稱 'DemoStartingRole' (是否遺漏了 using 指示詞或組件參考?) [G:\git\autoGame\.tools\d11-event-cancellation\pure-source\src\Simulation\Simulation.csproj]
+    0 個警告
+    4 個錯誤
+經過時間 00:00:01.87
