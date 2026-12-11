@@ -5,7 +5,9 @@ Wolf attack sampled at 0.12 seconds with the actual board Tween, then resumed to
 Program baseline 23d51de; issued build uses the verified 33 existing source overlay paths.
 Export via tests/WindowsDemo/ExportPackage.ps1 -ProjectDirectory .tools/d12-clean-0244235/checkout/src/Presentation -ExportAppData .tools/d12-appdata.
 Simulation core unchanged from bb2f561; 675/675 tests in d11-discrete-validation-full.log.
-Performance measurements from 4afe8aa remain applicable: new changes only expose the existing animation for the diagnostic and update the smoke probe. d11-wolf-trail-signal-fps-{500,1000}.log.
+Direct performance retest from this export: d11-wolf-step-final-fps-{500,1000}.log.
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=57.33 p99_frame_ms=36.79 max_frame_ms=145.01 simulation_mean_ms=37.13 simulation_max_ms=138.48 world_seconds=4800 peak_working_bytes=436019200
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=51.76 p99_frame_ms=75.35 max_frame_ms=331.87 simulation_mean_ms=96.55 simulation_max_ms=326.93 world_seconds=19200 peak_working_bytes=447033344
 The host desktop refresh rate is reported as 59 Hz. See d11-wolf-trail-display-host.json.
 39879179D60E180CDE56764EBA431E8922625E39EFCD85E23BE6394DA8C89C1B Workspace-match config/characters/playable-demo-patient.json
 DD5B46009761AE6ED3F7AB55BA060C5EA8239CAE169009F79D0576F73C1EC787 Workspace-match config/characters/playable-demo-roles.json
