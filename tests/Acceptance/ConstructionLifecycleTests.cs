@@ -112,10 +112,28 @@ internal static class ConstructionLifecycleTests
             var (world,i)=Fixture();
             i = i with { Plan = new(i.ActorId, "Build before travelling", [ActionKind.ConstructBuilding, ActionKind.Travel], 30, i.MissionId) };
             var e=Start(world,i);var w=e.Snapshot();long balance=Inventory.Balance(w,"sect","spirit-stone")+i.Quantity;long due=w.Scheduled.Single(t=>t.Intent.Id==i.Id).DueAtSeconds!.Value;
-            int n=w.Time!.Budgets.FindIndex(b=>b.ActorId=="player");w.Time.Budgets[n]=w.Time.Budgets[n] with {BusyThroughTick=w.Clock.Tick};e=new SimulationEngine(w);
-            e.Submit(new("r2-cancel","player",i.Id,"spirit-stone",1,0,DecisionSource.Player,ActionKind.CancelBuilding,OrganizationId:"sect"));e.AdvanceTo(due);w=e.Snapshot();
+            Check(w.Time!.Budgets.Single(b=>b.ActorId=="player").BusyThroughTick > w.Clock.Tick, "Construction did not reserve the builder's time");
+            var cancel = new ActionIntent("r2-cancel","player",i.Id,"spirit-stone",1,0,DecisionSource.Player,ActionKind.CancelBuilding,OrganizationId:"sect");
+            e.Submit(cancel);
+            e.AdvanceTo(e.WorldTimeSeconds!.Value);
+            var pending = e.Snapshot();
+            long cancelDue = pending.Time!.Deferred.Single(work => work.Intent.Id == cancel.Id).DueAtSeconds!.Value;
+            Check(cancelDue < due, "Cancellation fixture must settle before original completion");
+            var restored = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(pending)));
+            e.AdvanceTo(cancelDue);
+            restored.AdvanceTo(cancelDue);
+            w = e.Snapshot();
+            Check(WorldCodec.Digest(w) == WorldCodec.Digest(restored.Snapshot()), "Cancellation changed after reload");
             Check(w.Time!.ActionRuntime!.Actions["r2-cancel"].Phase==ActionPhase.Completed&&w.Time.ActionRuntime.Actions[i.Id].Phase==ActionPhase.Cancelled&&w.Time.ActionRuntime.Reservations[i.Id+":building-funds"].Released==i.Quantity&&Inventory.Balance(w,"sect","spirit-stone")==balance&&w.Ledger.Count(x=>x.ActionId==i.Id&&x.Reason=="BuildingRefund")==1&&!w.Ledger.Any(x=>x.ActionId==i.Id&&x.Reason=="BuildingConsumed"),"Refund or cancellation failed");
             Check(w.Plans.All(plan => plan.ActorId != i.ActorId), "Cancelled construction retained its plan");
+            var budget = w.Time.Budgets.Single(b => b.ActorId == i.ActorId);
+            Check(budget.BusyThroughTick <= w.Clock.Tick, "Cancelled construction kept the leader busy until the old completion");
+            Check(budget.Remaining == w.Time.Rules.DailyActionPoints - 11, "Construction or cancellation AP was refunded");
+            var next = new ActionIntent("wait-after-cancel", i.ActorId, i.ActorId, "time", 1, 0, DecisionSource.Player, ActionKind.Wait);
+            Check(ActionValidator.Validate(w, next) is null, "Leader could not act immediately after cancellation");
+            e.AdvanceTo(due);
+            Check(!e.Snapshot().Ledger.Any(entry => entry.ActionId == i.Id && entry.Reason == "BuildingConsumed"),
+                "The cancelled event consumed reserved materials at its old deadline");
         }),
         ("R2 construction rejects missing reservation",()=>{
             var (world,i)=Fixture();var w=Start(world,i).Snapshot();w.Time!.ActionRuntime!.Reservations.Remove(i.Id+":building-funds");bool rejected=false;try{WorldIntegrity.Validate(w);}catch(InvalidDataException){rejected=true;}Check(rejected,"Invalid building reservation accepted");

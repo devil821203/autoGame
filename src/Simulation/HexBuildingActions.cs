@@ -95,23 +95,25 @@ internal static class HexBuildingActions
         {
             int index = map.Buildings.FindIndex(b => b.Id == i.TargetId);
             var b = map.Buildings[index]; var d = map.BuildingDefinitions.Single(d => d.Id == b.DefinitionId);
-            var original = w.Scheduled.SingleOrDefault(t => t.Intent.Id == b.IntentId)?.Intent ??
+            var scheduled = w.Scheduled.SingleOrDefault(t => t.Intent.Id == b.IntentId);
+            var original = scheduled?.Intent ??
                 new ActionIntent(b.IntentId!, i.ActorId, b.Coord.ToString(), "spirit-stone", d.Cost, 0, i.Source, ActionKind.ConstructBuilding);
             if (Tracked(w, b.IntentId!))
             {
                 ActionLifecycle.RequireRunning(w, b.IntentId!);
                 foreach (var (resource, amount) in Costs(d))
                     ReservationService.Settle(w, ReservationId(b.IntentId!, resource), amount, false, b.OrganizationId, "BuildingRefund");
-                if(Wage(w,b.IntentId!) is { } wage)
-                {
+                if (Wage(w, b.IntentId!) is { } wage)
                     ReservationService.Settle(w,wage.Id,wage.Remaining,false,b.OrganizationId,"ConstructionWageRefund");
-                    int indexBudget=w.Time!.Budgets.FindIndex(p=>p.ActorId==original.ActorId && p.BusyThroughTick==b.DueTick);
-                    if(indexBudget>=0) w.Time.Budgets[indexBudget]=w.Time.Budgets[indexBudget] with {BusyThroughTick=w.Clock.Tick};
-                }
                 ActionLifecycle.Finish(w, b.IntentId!, ActionPhase.Cancelled, "建造取消，原預留全額退回");
             }
             else ActionExecutor.Transfer(w, original, ActionExecutor.Escrow(b.IntentId!), b.OrganizationId, "BuildingRefund");
             w.Scheduled.RemoveAll(t => t.Intent.Id == b.IntentId);
+            if (scheduled is not null && w.Time is { } time)
+            {
+                int budget = time.Budgets.FindIndex(entry => entry.ActorId == original.ActorId && entry.BusyThroughTick == b.DueTick);
+                if (budget >= 0) time.Budgets[budget] = time.Budgets[budget] with { BusyThroughTick = w.Clock.Tick };
+            }
             ActionPlans.Invalidate(w, original, "建造已取消，需重新評估");
             map.Buildings[index] = b with { Status = BuildingStatus.Cancelled };
             ActionExecutor.Emit(w, i.Id, "BuildingCancelled", b.Id); return;
