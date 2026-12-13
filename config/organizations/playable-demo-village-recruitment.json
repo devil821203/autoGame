@@ -7,6 +7,7 @@
   "MemberCost": 30,
   "NpcPlanning": {
     "TargetMembers": 4,
-    "TreasuryReserve": 60
+    "TreasuryReserve": 60,
+    "VisitKnownSettlements": true
   }
 }

@@ -43,10 +43,33 @@ internal static class OrganizationLaborDecisions
         HexCoord position = HexNavigation.Position(map, actor);
         var town = world.Settlements.FirstOrDefault(settlement =>
             map.Sites.Any(site => site.Id == settlement.SiteId && site.Anchor == position));
-        if (town is null) return null;
+        if (town is null)
+            return planning.VisitKnownSettlements ? ChooseRecruitmentTravel(world, actor, map, position) : null;
         var order = new ActionIntent($"village-npc-recruit:{actor.Id}:{world.Clock.Tick}", actor.Id, town.Id, "recruit", 1, 0,
             DecisionSource.Npc, ActionKind.RecruitOrganizationMember,
             "在到訪的聚落依招募政策邀請成員，保留組織周轉金", OrganizationId: owner);
         return ActionValidator.Validate(world, order) is null ? order : null;
+    }
+
+    private static ActionIntent? ChooseRecruitmentTravel(WorldState world, CharacterState actor, HexMapState map, HexCoord position)
+    {
+        if (RegionGeometry.At(map, position) is not { } region) return null;
+        var known = HexTravelKnowledge.Observe(world, actor.Id);
+        int burden = DemoTravelLoad.For(world, actor)?.Burden?.StepTicks ?? 0;
+        var knownVillages = from settlement in world.Settlements
+                            join site in map.Sites on settlement.SiteId equals site.Id
+                            where known.Contains(site.Anchor) && RegionGeometry.At(map, site.Anchor)?.Id == region.Id &&
+                                (site.Anchor == region.Town || position.DistanceTo(site.Anchor) <= 1) &&
+                                !DemoVillageRecruitment.KnowsExhaustedSlots(world, actor, settlement)
+                            select site;
+        foreach (var site in knownVillages.OrderBy(site => position.DistanceTo(site.Anchor)).ThenBy(site => site.Id, StringComparer.Ordinal))
+        {
+            var waypoint = HexTravelKnowledge.Waypoint(map, position, site.Anchor, known, burden);
+            if (waypoint is null) continue;
+            var order = new ActionIntent($"village-npc-travel:{actor.Id}:{world.Clock.Tick}", actor.Id, waypoint.Value.ToString(),
+                "travel", 1, 0, DecisionSource.Npc, ActionKind.Travel, "前往已掌握路線的聚落招募，抵達後核對名額與預算");
+            if (ActionValidator.Validate(world, order) is null) return order;
+        }
+        return null;
     }
 }

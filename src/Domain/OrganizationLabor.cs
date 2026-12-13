@@ -26,7 +26,9 @@ public sealed record DemoVillageRecruitmentRules(int DaysPerWindow, int IdleWork
     }
 }
 
-public sealed record DemoVillageRecruitmentPlanning(int TargetMembers, long TreasuryReserve);
+public sealed record DemoVillageRecruitmentPlanning(int TargetMembers, long TreasuryReserve,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool VisitKnownSettlements = false);
 
 public sealed record DemoVillageRecruitmentAttempt(string Id, string SettlementId, string OrganizationId, string RecruiterId,
     long Tick, long Sequence, long Window, int Slot, int SlotsAtOpening, int IdleWorkersAtOpening, int Age,

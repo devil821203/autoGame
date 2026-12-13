@@ -142,6 +142,37 @@ internal static class OrganizationLaborTests
             var remoteLeader = visitingLeader with { HexPosition = map.Regional!.Regions[0].Resource, DemoLocationId = "grove" };
             Check(OrganizationLaborDecisions.Choose(autonomous, remoteLeader) is null,
                 "An NPC recruited at a village it had not reached");
+            var traveling = WorldCodec.Clone(autonomous);
+            var village = traveling.HexMap!.Sites.Single(place => place.Id == settlement.SiteId);
+            var neighbor = traveling.HexMap.Tiles.First(tile => tile.Coord.IsAdjacentTo(village.Anchor) &&
+                HexNavigation.Passable(tile) && RegionGeometry.At(traveling.HexMap, tile.Coord)?.Id == visitingLeader.RegionId);
+            int visitingIndex = traveling.Characters.FindIndex(actor => actor.Id == visitingLeader.Id);
+            traveling.Characters[visitingIndex] = visitingLeader with
+            {
+                HexPosition = neighbor.Coord, DemoLocationId = RegionGeometry.LocalPlace(traveling.HexMap, neighbor.Coord)
+            };
+            var visiting = traveling.Characters[visitingIndex];
+            var journey = OrganizationLaborDecisions.Choose(traveling, visiting);
+            Check(journey is { Kind: ActionKind.Travel, Source: DecisionSource.Npc } && journey.TargetId == village.Anchor.ToString(),
+                "An eligible leader did not choose the observed local village");
+            var old = WorldCodec.Clone(traveling);
+            var original = old.DemoVillageRecruitment!.Rules;
+            old.DemoVillageRecruitment = new()
+            {
+                Rules = original with { NpcPlanning = original.NpcPlanning! with { VisitKnownSettlements = false } }
+            };
+            Check(OrganizationLaborDecisions.Choose(old, visiting) is null,
+                "An older recruitment policy gained visits");
+            traveling.Time!.EventDecisions!.Ready.Clear();
+            EventDecisions.Request(traveling, visiting.Id, DecisionTrigger.Startup);
+            var visitor = new SimulationEngine(traveling);
+            visitor.AdvanceTo(DiscreteTime.SecondsPerStep(traveling) * 12, autonomous: true);
+            var visited = visitor.Snapshot();
+            var arrival = visited.Events.Single(item => item.Kind == "HexArrived" && item.Detail == $"{visiting.Id}:{village.Anchor}");
+            var invitation = visited.DemoVillageRecruitment!.Attempts.Single(attempt => attempt.RecruiterId == visiting.Id);
+            Check(invitation.Accepted && arrival.Sequence < invitation.Sequence && invitation.SettlementId == settlement.Id &&
+                Inventory.Balance(visited, rival, "spirit-stone") >= 60,
+                "NPC recruitment did not wait for arrival or failed to preserve the reserve");
             autonomous.Time!.EventDecisions!.Ready.Clear();
             EventDecisions.Request(autonomous, visitingLeader.Id, DecisionTrigger.Startup);
             var simulated = new SimulationEngine(autonomous);

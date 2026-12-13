@@ -1,0 +1,5 @@
+2026-12-14 Asia/Taipei, base e78a8ed and working tree containing the S08 weak-spot changes later committed at 310321f; .NET SDK 8.0.428.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s05-known-village/core; dotnet .tools/s05-known-village/core/Acceptance.dll --organization-labor-only: 123/123; --board-battle-only: 20/20; no flags: 758/758.
+Raw .tools/s05-known-village/{build,organization,current-board,current-full}.log.
+Actual decision scheduling verifies optical/remembered known route boundary, original policy and treasury checks, real arrival before intent, no remote issuance, consent, and legacy local-only behavior.
+No UI changes in this work packet. Remaining candidate evaluation and full founding/staffing work stay in testing.

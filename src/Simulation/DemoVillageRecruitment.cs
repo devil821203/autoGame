@@ -29,6 +29,14 @@ public static class DemoVillageRecruitment
             : (latest.Slot + 1, latest.SlotsAtOpening);
     }
 
+    internal static bool KnowsExhaustedSlots(WorldState world, CharacterState actor, SettlementState settlement)
+    {
+        long window = Window(world, world.Clock.Tick);
+        return world.DemoVillageRecruitment!.Attempts.LastOrDefault(attempt => attempt.RecruiterId == actor.Id &&
+            attempt.SettlementId == settlement.Id && attempt.Window == window) is { } previous &&
+            previous.Slot + 1 >= previous.SlotsAtOpening;
+    }
+
     internal static string? ValidateOrder(WorldState world, ActionIntent intent)
     {
         if (intent.Quantity != 1 || intent.DurationTicks != 0 || intent.MissionId is not null || intent.ResourceId != "recruit" ||
