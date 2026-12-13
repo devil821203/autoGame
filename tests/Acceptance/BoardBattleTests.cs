@@ -54,6 +54,25 @@ internal static class BoardBattleTests
             int defender = battle.BoardBattle.Fighters.FindIndex(fighter => fighter.ActorId == wolf.Id);
             battle.BoardBattle.Fighters[defender] = battle.BoardBattle.Fighters[defender] with { Cell = front };
             var rules = battle.CombatRules!.DemoChannels!;
+            var missed = WorldCodec.Clone(battle);
+            missed.CombatRules = missed.CombatRules! with { DemoChannels = rules with { Hit = new(100, 0, 2) } };
+            missed.DemoAttributes = missed.DemoAttributes! with
+            {
+                Attributes = missed.DemoAttributes.Attributes.Select(rule => rule.Id switch
+                {
+                    DemoAttribute.QiPrecision => rule with { BaseValue = 0 },
+                    DemoAttribute.QiSense => rule with { BaseValue = 100 },
+                    _ => rule
+                }).ToArray()
+            };
+            var unlucky = new SimulationEngine(missed);
+            unlucky.Submit(Strike(missed, "s08-spell-miss", BoardAttackChannel.Spell));
+            unlucky.Step();
+            var missedTurn = unlucky.Snapshot();
+            Check(missedTurn.Characters.Single(character => character.Id == wolf.Id).Health == wolf.Health &&
+                missedTurn.Characters[index].MortalCultivation!.DemoLife!.TrueQi == 16 - rules.TrueQiCost &&
+                missedTurn.Events.Any(item => item.Kind == "BoardAttackMissed" && item.Detail.StartsWith(actor.Id + "->", StringComparison.Ordinal)),
+                "A legal spell miss skipped its casting cost or damaged the target");
             var auto = WorldCodec.Clone(battle);
             auto.BoardBattle!.PlayerAutoCombat = true;
             auto.DemoAttributes = auto.DemoAttributes! with

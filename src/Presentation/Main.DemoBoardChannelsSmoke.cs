@@ -53,6 +53,32 @@ public partial class Main
                 item.Detail.Contains("|Spirit|", StringComparison.Ordinal)) != 1 ||
                 !board.CombatLogText.Contains("靈魂攻擊", StringComparison.Ordinal))
                 throw new InvalidOperationException("Board channel did not dispatch and display the resolved skill");
+
+            var rules = battle.CombatRules!.DemoChannels!;
+            battle.CombatRules = battle.CombatRules with { DemoChannels = rules with { Hit = new(100, 0, 2) } };
+            battle.DemoAttributes = battle.DemoAttributes! with
+            {
+                Attributes = battle.DemoAttributes.Attributes.Select(rule => rule.Id switch
+                {
+                    DemoAttribute.QiPrecision => rule with { BaseValue = 0 },
+                    DemoAttribute.QiSense => rule with { BaseValue = 100 },
+                    _ => rule
+                }).ToArray()
+            };
+            simulation = new SimulationEngine(battle);
+            board.Refresh(battle);
+            board.ChooseAttackTarget(wolf.Id);
+            channel.Select((int)BoardAttackChannel.Spell);
+            channel.EmitSignal(OptionButton.SignalName.ItemSelected, (long)BoardAttackChannel.Spell);
+            board.PressAttackButton();
+            simulation.Step();
+            var missed = simulation.Snapshot();
+            board.Refresh(missed);
+            if (missed.Characters.Single(item => item.Id == wolf.Id).Health != wolf.Health ||
+                missed.Characters[actorIndex].MortalCultivation!.DemoLife!.TrueQi != 16 - rules.TrueQiCost ||
+                !board.CombatLogText.Contains("未命中", StringComparison.Ordinal))
+                throw new InvalidOperationException("Board did not display a spell miss with its casting cost");
+            GD.Print("DEMO_BOARD_ACCURACY_PASS missed=true cost_paid=true target_unchanged=true");
             GD.Print("DEMO_BOARD_CHANNELS_PASS mortal_hidden=true cultivator_selection=true skill_settled=true");
             GetTree().Quit();
         }

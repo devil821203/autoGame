@@ -117,15 +117,27 @@ internal static class BoardBattleActions
                 if (target is not null && BoardBattleGeometry.CanTarget(actor, target, enemies) &&
                     DemoBoardChannels.SkillError(w, Actor(id), order.Channel) is null)
                 {
-                    var attack = CharacterProgression.Stats(Actor(id), w.Advancement); var defense = CharacterProgression.Stats(Actor(targetId), w.Advancement);
-                    int damage = order.Channel == BoardAttackChannel.Physical
-                        ? CombatMath.Damage(attack.Attack, defense.Defense, defenseScale: w.CombatRules?.PhysicalDefenseScale)
-                        : DemoBoardChannels.Apply(w, b, Actor(id), Actor(targetId), order.Channel);
-                    int index = w.Characters.FindIndex(c => c.Id == targetId);
-                    w.Characters[index] = Actor(targetId) with { Health = Math.Max(0, Actor(targetId).Health - damage) };
-                    EventDecisions.Request(w,targetId,DecisionTrigger.StateChanged);
-                    if (order.Channel == BoardAttackChannel.Physical) EquipmentDurabilityActions.CombatHit(w,b.Id,id,targetId,damage);
-                    ActionExecutor.Emit(w, b.Id, "BoardAttacked", $"{id}->{targetId}:{damage}");
+                    var attacker = Actor(id);
+                    var defender = Actor(targetId);
+                    bool hits = DemoBoardChannels.Hits(w, attacker, defender, order.Channel);
+                    int damage = 0;
+                    if (order.Channel != BoardAttackChannel.Physical)
+                        damage = DemoBoardChannels.Apply(w, b, attacker, defender, order.Channel, hits);
+                    else if (hits)
+                    {
+                        var attack = CharacterProgression.Stats(attacker, w.Advancement);
+                        var defense = CharacterProgression.Stats(defender, w.Advancement);
+                        damage = CombatMath.Damage(attack.Attack, defense.Defense, defenseScale: w.CombatRules?.PhysicalDefenseScale);
+                    }
+                    if (hits)
+                    {
+                        int index = w.Characters.FindIndex(c => c.Id == targetId);
+                        w.Characters[index] = defender with { Health = Math.Max(0, defender.Health - damage) };
+                        EventDecisions.Request(w,targetId,DecisionTrigger.StateChanged);
+                        if (order.Channel == BoardAttackChannel.Physical) EquipmentDurabilityActions.CombatHit(w,b.Id,id,targetId,damage);
+                        ActionExecutor.Emit(w, b.Id, "BoardAttacked", $"{id}->{targetId}:{damage}");
+                    }
+                    else ActionExecutor.Emit(w, b.Id, "BoardAttackMissed", $"{id}->{targetId}:{order.Channel}");
                 }
                 else ActionExecutor.Emit(w, b.Id, "BoardAttackRejected", $"{id}->{targetId}:目標已失能或不符當下射程");
             }

@@ -1,0 +1,7 @@
+2026-12-13 S08 三系戰棋命中與閃避 G06，沿用 39 屬性及既有世界亂數狀態。
+物理用身手／感官，靈魂用神元精度／神識，術法用真炁精度／炁感。命中率基礎 100%、保底 10%、差值每點 2 個百分點，實測可設定到 0。舊檔未配置維持既有必中。
+術法未命中仍扣真炁，護盾與氣血未受影響。畫面顯示未命中，人機共享戰棋。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s08-accuracy/core：0 errors，0 warnings。
+dotnet .tools/s08-accuracy/core/Acceptance.dll --board-battle-only：14/14，完整回歸 736/736。
+dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false：0 errors，0 warnings。Godot --path src/Presentation --resolution <1280x720|1920x1080> -- --demo-board-channels-smoke：2/2。Godot 有既知本機 root certificate store 警訊，兩次均取得實際出手及未命中標記。
+證據 .tools/s08-accuracy/{build,board,full,presentation-debug,gui-1280x720,gui-1920x1080}.log。S08 穿透、會心、控制、五行弱點及學技仍待執行。

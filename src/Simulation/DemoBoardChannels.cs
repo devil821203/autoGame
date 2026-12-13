@@ -44,11 +44,29 @@ public static class DemoBoardChannels
         return selected;
     }
 
-    internal static int Apply(WorldState world, BoardBattle battle, CharacterState actor, CharacterState target, BoardAttackChannel channel)
+    internal static bool Hits(WorldState world, CharacterState actor, CharacterState target, BoardAttackChannel channel)
+    {
+        if (world.CombatRules?.DemoChannels?.Hit is not { } rules || world.DemoAttributes is null) return true;
+        var (precision, perception) = channel switch
+        {
+            BoardAttackChannel.Spirit => (DemoAttribute.SpiritPrecision, DemoAttribute.DivineSense),
+            BoardAttackChannel.Spell => (DemoAttribute.QiPrecision, DemoAttribute.QiSense),
+            _ => (DemoAttribute.Dexterity, DemoAttribute.Senses)
+        };
+        int chance = rules.Chance(Stat(world, actor, precision), Stat(world, target, perception));
+        if (chance >= 100) return true;
+        if (chance <= 0) return false;
+        var random = new SeededRandom(world.RandomState);
+        int roll = (int)((ulong)random.NextUInt32() * 100 >> 32);
+        world.RandomState = random.State;
+        return roll < chance;
+    }
+
+    internal static int Apply(WorldState world, BoardBattle battle, CharacterState actor, CharacterState target, BoardAttackChannel channel, bool hits)
     {
         var rules = world.CombatRules!.DemoChannels!;
         var barrier = Reserve(battle, target.Id);
-        var (reduced, blocked) = Preview(world, battle, actor, target, channel, rules);
+        var (reduced, blocked) = hits ? Preview(world, battle, actor, target, channel, rules) : (0, 0);
         if (channel == BoardAttackChannel.Spirit)
         {
             var charge = Reserve(battle, actor.Id);
@@ -69,8 +87,9 @@ public static class DemoBoardChannels
             if (blocked > 0) Set(battle, target.Id, barrier with { QiAbsorbed = checked(barrier.QiAbsorbed + blocked) });
         }
 
-        ActionExecutor.Emit(world, battle.Id, "BoardChannelAttack",
-            $"{battle.Round}|{channel}|{actor.Id}|{target.Id}|{reduced}|{blocked}");
+        if (hits)
+            ActionExecutor.Emit(world, battle.Id, "BoardChannelAttack",
+                $"{battle.Round}|{channel}|{actor.Id}|{target.Id}|{reduced}|{blocked}");
         return reduced - blocked;
     }
 

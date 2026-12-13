@@ -3,5 +3,10 @@
   "SpellDefenseScale": 100,
   "SpiritCost": 8,
   "TrueQiCost": 8,
-  "AutomaticReserveCasts": 1
+  "AutomaticReserveCasts": 1,
+  "Hit": {
+    "BasePercent": 100,
+    "MinimumPercent": 10,
+    "PercentPerPoint": 2
+  }
 }
