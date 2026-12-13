@@ -546,7 +546,11 @@ public partial class Main : Control
         try
         {
             CreateBoardBattleWorld();
-            await VerifyWolfBoardIcon(engine.Snapshot());
+            // The wolf probe renders its own snapshot while the main loop normally reads the live engine.
+            bool processed = IsProcessing();
+            SetProcess(false);
+            try { await VerifyWolfBoardIcon(engine.Snapshot()); }
+            finally { SetProcess(processed); }
             if (engine.Snapshot().BoardBattle is null) throw new InvalidOperationException("Board scenario missing");
                         boardBattlePanel.Refresh(engine.Snapshot());
             if (boardBattlePanel.AttackEnabled) throw new InvalidOperationException("Attack enabled without target");
