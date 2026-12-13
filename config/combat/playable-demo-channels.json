@@ -12,5 +12,10 @@
   "Critical": {
     "ChancePercent": 10,
     "DamagePercent": 150
+  },
+  "Penetration": {
+    "PhysicalPercent": 10,
+    "SpiritPercent": 10,
+    "SpellPercent": 10
   }
 }

@@ -54,7 +54,8 @@ internal static class BoardBattleTests
             int defender = battle.BoardBattle.Fighters.FindIndex(fighter => fighter.ActorId == wolf.Id);
             battle.BoardBattle.Fighters[defender] = battle.BoardBattle.Fighters[defender] with { Cell = front };
             var rules = battle.CombatRules!.DemoChannels!;
-            int DamageReported(BoardAttackChannel channel, DemoCriticalRules? critical, out WorldState settled)
+            int DamageReported(BoardAttackChannel channel, DemoCriticalRules? critical, out WorldState settled,
+                DemoPenetrationRules? penetration = null)
             {
                 var snapshot = WorldCodec.Clone(battle);
                 int opponent = snapshot.Characters.FindIndex(character => character.Id == wolf.Id);
@@ -64,7 +65,7 @@ internal static class BoardBattleTests
                 };
                 snapshot.CombatRules = snapshot.CombatRules! with
                 {
-                    DemoChannels = rules with { Hit = null, Critical = critical }
+                    DemoChannels = rules with { Hit = null, Critical = critical, Penetration = penetration }
                 };
                 var simulated = new SimulationEngine(snapshot);
                 simulated.Submit(Strike(snapshot, "s08-critical", channel));
@@ -78,6 +79,13 @@ internal static class BoardBattleTests
             {
                 int baseDamage = DamageReported(channel, null, out var ordinary);
                 int criticalDamage = DamageReported(channel, new(100, 200), out var critical);
+                var sameChannel = new DemoPenetrationRules(channel == BoardAttackChannel.Physical ? 100 : 0,
+                    channel == BoardAttackChannel.Spirit ? 100 : 0, channel == BoardAttackChannel.Spell ? 100 : 0);
+                var otherChannels = new DemoPenetrationRules(100 - sameChannel.PhysicalPercent,
+                    100 - sameChannel.SpiritPercent, 100 - sameChannel.SpellPercent);
+                Check(DamageReported(channel, null, out var penetrated, sameChannel) > baseDamage &&
+                    DamageReported(channel, null, out _, otherChannels) == baseDamage,
+                    $"{channel} penetration failed to reduce its own defense or crossed into other channels");
                 Check(criticalDamage > baseDamage &&
                     !ordinary.Events.Any(item => item.Kind == "BoardCriticalHit") &&
                     critical.Events.Any(item => item.Kind == "BoardCriticalHit" &&
@@ -89,6 +97,9 @@ internal static class BoardBattleTests
                         item.Detail.Split('|').ElementAtOrDefault(2) == actor.Id).Detail.Split('|');
                     Check(int.Parse(settlement[5]) == (channel == BoardAttackChannel.Spirit ? 3 : 4),
                         $"{channel} critical bypassed or crossed its own barrier");
+                    Check(penetrated.Events.Any(item => item.Kind == "BoardChannelAttack" &&
+                        item.Detail.Split('|').ElementAtOrDefault(2) == actor.Id && item.Detail.EndsWith("|" + settlement[5], StringComparison.Ordinal)),
+                        $"{channel} penetration bypassed its own barrier");
                 }
             }
             var missed = WorldCodec.Clone(battle);

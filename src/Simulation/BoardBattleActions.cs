@@ -128,7 +128,8 @@ internal static class BoardBattleActions
                     {
                         var attack = CharacterProgression.Stats(attacker, w.Advancement);
                         var defense = CharacterProgression.Stats(defender, w.Advancement);
-                        damage = CombatMath.Damage(attack.Attack, defense.Defense,
+                        int resistance = DemoBoardChannels.DefenseAfterPenetration(w, order.Channel, defense.Defense);
+                        damage = CombatMath.Damage(attack.Attack, resistance,
                             defenseScale: w.CombatRules?.PhysicalDefenseScale, damagePercent: damagePercent);
                     }
                     if (hits)

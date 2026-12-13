@@ -7,7 +7,9 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     DemoHitRules? Hit = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    DemoCriticalRules? Critical = null)
+    DemoCriticalRules? Critical = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    DemoPenetrationRules? Penetration = null)
 {
     public const string ConfigurationPath = "combat/playable-demo-channels.json";
 
@@ -18,6 +20,7 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
             throw new InvalidDataException($"{ConfigurationPath}: invalid channel defense scale or casting cost");
         Hit?.Validate();
         Critical?.Validate();
+        Penetration?.Validate();
     }
 }
 
@@ -41,6 +44,23 @@ public sealed record DemoCriticalRules(int ChancePercent, int DamagePercent)
         if (ChancePercent is < 0 or > 100 || DamagePercent is < 101 or > 300)
             throw new InvalidDataException($"{DemoCombatChannelRules.ConfigurationPath}: invalid critical chance or damage percent");
     }
+}
+
+public sealed record DemoPenetrationRules(int PhysicalPercent, int SpiritPercent, int SpellPercent)
+{
+    internal void Validate()
+    {
+        if (PhysicalPercent is < 0 or > 100 || SpiritPercent is < 0 or > 100 || SpellPercent is < 0 or > 100)
+            throw new InvalidDataException($"{DemoCombatChannelRules.ConfigurationPath}: invalid defense penetration percent");
+    }
+
+    public int Percent(BoardAttackChannel channel) => channel switch
+    {
+        BoardAttackChannel.Physical => PhysicalPercent,
+        BoardAttackChannel.Spirit => SpiritPercent,
+        BoardAttackChannel.Spell => SpellPercent,
+        _ => throw new ArgumentOutOfRangeException(nameof(channel))
+    };
 }
 
 public sealed record DemoBattleReserve(int SpentSpirit, int SpiritAbsorbed, int QiAbsorbed);

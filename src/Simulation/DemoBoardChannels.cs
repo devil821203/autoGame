@@ -62,6 +62,12 @@ public static class DemoBoardChannels
         return rules is not null && Roll(world, rules.ChancePercent) ? rules.DamagePercent : 100;
     }
 
+    internal static int DefenseAfterPenetration(WorldState world, BoardAttackChannel channel, int defense)
+    {
+        int percent = world.CombatRules?.DemoChannels?.Penetration?.Percent(channel) ?? 0;
+        return defense > 0 ? defense - (int)((long)defense * percent / 100) : defense;
+    }
+
     private static bool Roll(WorldState world, int chance)
     {
         if (chance >= 100) return true;
@@ -111,6 +117,7 @@ public static class DemoBoardChannels
         bool spirit = channel == BoardAttackChannel.Spirit;
         int attack = Stat(world, actor, spirit ? DemoAttribute.SpiritAttack : DemoAttribute.SpellAttack);
         int defense = Stat(world, target, spirit ? DemoAttribute.SpiritDefense : DemoAttribute.SpellDefense);
+        defense = DefenseAfterPenetration(world, channel, defense);
         int reduced = CombatMath.Damage(attack, defense,
             defenseScale: spirit ? rules.SpiritDefenseScale : rules.SpellDefenseScale, damagePercent: damagePercent);
         int barrier = Stat(world, target, spirit ? DemoAttribute.SpiritShield : DemoAttribute.QiShield);
