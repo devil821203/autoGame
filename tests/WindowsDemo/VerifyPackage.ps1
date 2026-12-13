@@ -38,7 +38,7 @@ $cases = [ordered]@{
     'governance-smoke' = 'GOVERNANCE_UI_SMOKE_PASS'
     'sect-facility-smoke' = 'SECT_FACILITY_UI_SMOKE_PASS'
     'combat-smoke' = 'COMBAT_UI_SMOKE_PASS'
-    'character-follow-smoke' = @('CHARACTER_FOLLOW_UI_SMOKE_PASS', 'CHARACTER_JOURNAL_HISTORY_REFRESH_PASS')
+    'character-follow-smoke' = @('CHARACTER_FOLLOW_UI_SMOKE_PASS', 'CHARACTER_JOURNAL_HISTORY_REFRESH_PASS', 'CHARACTER_JOURNAL_PAGE_PASS')
     'character-attributes-smoke' = @('CHARACTER_ATTRIBUTES_UI_SMOKE_PASS', 'skipped=True')
     'life-skills-smoke' = 'LIFE_SKILLS_UI_SMOKE_PASS'
     'settlement-smoke' = 'SETTLEMENT_MAP_INFLUENCE_VISIBILITY_PASS'

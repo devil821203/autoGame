@@ -51,6 +51,7 @@ public partial class Main
 			string digest=WorldCodec.Digest(engine.Snapshot()); Render();
 			if (WorldCodec.Digest(engine.Snapshot())!=digest) throw new InvalidOperationException("Journal or camera changed simulation");
 			VerifyJournalHistoryRefresh();
+			VerifyJournalFullPageRefresh();
 			CreateTimeWorld();
 			if (characterJournal.DisplayText.Contains("journal-buy") || characterJournal.DisplayText.Contains("生命 70 → 80")) throw new InvalidOperationException("New world retained old journal");
 			GD.Print("CHARACTER_FOLLOW_UI_SMOKE_PASS: follow travel, selection independence, action/item/state journal, no duplicates, hidden recording, actor authority, reset, read-only");
@@ -99,5 +100,31 @@ public partial class Main
 			!characterJournal.DisplayText.EndsWith("AfterPruneMarker｜" + actor, StringComparison.Ordinal))
 			throw new InvalidOperationException("Pruning and appending caused a missed or repeated event");
 		GD.Print(FormattableString.Invariant($"CHARACTER_JOURNAL_HISTORY_REFRESH_PASS historical_rows={historySize * 2} refreshes={repetitions} ms={stopwatch.Elapsed.TotalMilliseconds:F2}"));
+	}
+
+	private void VerifyJournalFullPageRefresh()
+	{
+		var world = engine.Snapshot();
+		string actor = world.ControlledCharacterId;
+		var session = new object();
+		characterJournal.Observe(world, session);
+		for (int index = 0; index <= 310; index++)
+			world.Events.Add(new(world.NextSequence++, world.Clock.Tick, $"ai:{actor}:page:{index}", "JournalPage",
+				$"page-{index:D3} Resident action detail."));
+		characterJournal.Observe(world, session);
+		string expected = characterJournal.DisplayText;
+		if (expected.Count(character => character == '\n') != 299 || expected.Contains("page-010") ||
+			!expected.Contains("page-011") || !expected.Contains("page-310"))
+			throw new InvalidOperationException("The character journal did not retain the most recent 300 visible entries");
+
+		const int repetitions = 120;
+		long before = GC.GetAllocatedBytesForCurrentThread();
+		long start = System.Diagnostics.Stopwatch.GetTimestamp();
+		for (int index = 0; index < repetitions; index++) characterJournal.Observe(world, session);
+		double elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+		long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+		if (characterJournal.DisplayText != expected)
+			throw new InvalidOperationException("Unchanged refresh altered the complete journal page");
+		GD.Print(FormattableString.Invariant($"CHARACTER_JOURNAL_PAGE_PASS rows=300 refreshes={repetitions} bytes={allocated} ms={elapsed:F2}"));
 	}
 }

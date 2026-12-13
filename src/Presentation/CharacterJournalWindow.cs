@@ -8,12 +8,15 @@ public partial class CharacterJournalWindow : Window
 {
     public bool PlayerKnowledgeOnly { get; init; }
     public override void _ExitTree() => text.Clear();
-    private sealed class Journal
+    private sealed class Journal(string actorId)
     {
+        public readonly string[] ActionPrefixes =
+            [$"ai:{actorId}:", $"player-auto:{actorId}:", $"rest:{actorId}:", $"player-rest:{actorId}:", $"board-player-auto:{actorId}:"];
         public List<string> Lines = [];
         public HashSet<string> Actions = new(StringComparer.Ordinal);
         public Dictionary<string, string> Previous = [];
         public long NextSequence;
+        public long Revision;
     }
     private readonly Dictionary<string, Journal> journals = new(StringComparer.Ordinal);
     private List<string> lines => journals[actorId!].Lines;
@@ -25,6 +28,8 @@ public partial class CharacterJournalWindow : Window
     private OptionButton characters = null!;
     private string[] ids = [], names = [];
     private WorldState? snapshot;
+    private Journal? displayedJournal;
+    private long displayedRevision;
     private RichTextLabel text = null!;
     public string DisplayText => text.Text;
     public string? SelectedActorId => actorId;
@@ -72,10 +77,11 @@ public partial class CharacterJournalWindow : Window
         var actor = w.Characters.Single(c => c.Id == actorId);
         if (!journals.ContainsKey(actor.Id))
         {
-            journals.Add(actor.Id, new());
+            journals.Add(actor.Id, new(actor.Id));
             nextSequence = w.NextSequence;
             Add(w.Clock.Tick, "開始觀察", $"{actor.Name} ({actor.Id})；位置 {actor.DemoLocationId}，生命 {actor.Health}");
         }
+        var journal = journals[actor.Id];
         Title = $"角色紀錄 — {actor.Name}";
         foreach (var intent in w.Pending.Select(p => p.Intent).Concat(w.Scheduled.Select(s => s.Intent))) Track(intent, actor.Id);
         foreach (var charge in w.Time?.Charges.Where(c => c.ActorId == actor.Id) ?? []) actions.Add(charge.ActionId);
@@ -89,11 +95,12 @@ public partial class CharacterJournalWindow : Window
             long delta = (entry.To == actor.Id ? entry.Quantity : 0) - (entry.From == actor.Id ? entry.Quantity : 0);
             Add(entry.Tick, "物品", $"{item} {delta:+0;-0;0}｜{entry.Reason}｜{entry.From} → {entry.To}");
         }
+        string detailPrefix = actor.Id + ":";
         foreach (var e in NewSince(w.Events, nextSequence, static entry => entry.Sequence))
         {
             bool own = actions.Contains(e.ActionId) || battles.Contains(e.ActionId) ||
-                new[] { "ai:", "player-auto:", "rest:", "player-rest:", "board-player-auto:" }.Any(prefix => e.ActionId.StartsWith(prefix + actor.Id + ":", StringComparison.Ordinal)) ||
-                e.Detail == actor.Id || e.Detail.StartsWith(actor.Id + ":", StringComparison.Ordinal);
+                HasActionPrefix(e.ActionId, journal.ActionPrefixes) || e.Detail == actor.Id ||
+                e.Detail.StartsWith(detailPrefix, StringComparison.Ordinal);
             if (own) Add(e.Tick, "行動", $"{e.Kind}｜{e.Detail}");
         }
         var values = new Dictionary<string, string> {
@@ -114,7 +121,19 @@ public partial class CharacterJournalWindow : Window
         previous = values;
         nextSequence = w.NextSequence;
         if (lines.Count > 300) lines.RemoveRange(0, lines.Count - 300);
-        text.Text = string.Join("\n", lines);
+        if (!ReferenceEquals(displayedJournal, journal) || displayedRevision != journal.Revision)
+        {
+            text.Text = string.Join("\n", journal.Lines);
+            displayedJournal = journal;
+            displayedRevision = journal.Revision;
+        }
+    }
+
+    private static bool HasActionPrefix(string actionId, string[] prefixes)
+    {
+        foreach (string prefix in prefixes)
+            if (actionId.StartsWith(prefix, StringComparison.Ordinal)) return true;
+        return false;
     }
 
     private static IEnumerable<T> NewSince<T>(List<T> entries, long nextSequence, Func<T, long> sequence)
@@ -127,5 +146,10 @@ public partial class CharacterJournalWindow : Window
             yield return entries[index];
     }
 
-    private void Add(long tick, string category, string detail) => lines.Add($"[Tick {tick}] {category}｜{detail}");
+    private void Add(long tick, string category, string detail)
+    {
+        var journal = journals[actorId!];
+        journal.Lines.Add($"[Tick {tick}] {category}｜{detail}");
+        journal.Revision++;
+    }
 }
