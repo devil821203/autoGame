@@ -1,0 +1,5 @@
+調整01-20261213 S02／D04，2026-12-13，dev 基準 d547122。Windows x64、.NET SDK 8.0.428、Godot 4.7.2 Mono。
+使用角色原有性命炁級數及可對應的舊屬性，新增 Demo 專屬 39 項候選公式、規則快照、來源顯示。固定值後套用合計百分比，負有效值截零。凡人真元與炁障的候選有效值為零。此輪接入唯讀屬性查詢；實際餘額、裝備至各派生值、心境變化、戰鬥及突破結算分別待接線。
+dotnet build .tools/s02-adjustment-attributes/checkout/tests/Acceptance/Acceptance.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o .tools/s02-adjustment-attributes/final -v:q，0 警告 0 錯誤。Acceptance.dll --mortal-only 227/227，完整 701/701。固定 Seed 73419 的可玩散修，驗證 3×13、根基及具名修正、非破壞舊欄、快照與凡人真元限制。
+dotnet build .tools/s02-adjustment-attributes/checkout/src/Presentation/CultivationGame.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -v:q，0 警告 0 錯誤。Godot --path <隔離 Presentation> --resolution <1280x720 或 1920x1080> -- --developer-mode --character-attributes-smoke 兩次退出 0。新局資料使用正常可玩出身，展開來源後摘要一致。前次重導入受 PowerShell 將 Godot 憑證警示當作終止錯誤；保留警告並依 Godot 實際程序結束碼判定，重導入及視窗通過。
+純 Git 來源採納、正式候選校準、玩家實際操作觀感未驗。既有 S01 ZIP 屬前一個工作步驟。

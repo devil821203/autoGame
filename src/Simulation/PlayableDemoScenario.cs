@@ -19,6 +19,7 @@ public static class PlayableDemoScenario
     {
         var rules = config.Read<RegionalGenerationRules>("world/playable-demo-regions.json");
         var world = RegionalWorldScenario.Create(name, seed, config, rules, enableTestProcurement:false);
+        world.DemoAttributes = config.Read<DemoAttributeRules>(DemoAttributeRules.ConfigurationPath);
         var topology = world.HexMap!.Regional!;
         topology.Frontier = new() { Rules = config.Read<FrontierRules>(RegionalFrontierGeneration.RulesPath) };
         RegionalFrontierGeneration.Validate(topology);

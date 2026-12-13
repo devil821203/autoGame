@@ -499,3 +499,5 @@ W3 獨立藥圃再生測試在世界快照指定同區的栽培格，沿用 `wor
 
 
 Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的 TownHouseholds。每區每筆一戶，身分引用 playable-demo-roles.json 的 RoleId，Stock 以正整數列創世資產。候選藥師 15 錢、散修 6 藥草、鍛造師 2 鐵材、醫師 3 藥草及 12 錢（以一件藥膏的開局參考價校準）。醫師玩家已擔任其開局市鎮的醫席。僅於新局建立，讀檔沿用原有居民及帳本。
+
+調整01-20261213 S02 使用 characters/playable-demo-attributes.json。每系 13 項，BaseValue 為起始點數，各 PerLevel 為每級根基點數，非負。候選基值為 0／10／100，主根基係數 1，其他係數 0，指定 LegacyAttribute 時沿用原起始與同項成長。正常可玩 Demo 新局保存規則快照，舊世界缺欄時繼續使用既有屬性。此輪接入屬性查詢及 UI，後續資源上限與戰鬥公式待校準。

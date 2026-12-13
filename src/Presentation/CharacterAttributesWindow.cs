@@ -10,6 +10,7 @@ public partial class CharacterAttributesWindow : Window
     public bool PlayerKnowledgeOnly { get; init; }
     public override void _ExitTree() => details.Clear();
     private OptionButton characters = null!;
+    private CheckButton attributeSources = null!;
     private RichTextLabel details = null!;
     private WorldState? snapshot;
     private object? session;
@@ -32,6 +33,9 @@ public partial class CharacterAttributesWindow : Window
         column.AddChild(new Label { Text = PlayerKnowledgeOnly ? "選擇本人或視野內的角色。" : "唯讀觀察：預設主角色；選取NPC不會改變玩家操控角色。" });
         characters = new OptionButton(); column.AddChild(characters);
         characters.ItemSelected += n => SelectActor(ids[(int)n]);
+        attributeSources = new CheckButton { Text = "顯示屬性數值來源", Visible = false };
+        attributeSources.Toggled += _ => Render();
+        column.AddChild(attributeSources);
         details = new RichTextLabel { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; column.AddChild(details);
     }
     public void SelectActor(string id)
@@ -62,6 +66,8 @@ public partial class CharacterAttributesWindow : Window
         if (snapshot is not { } w || selectedId is null) return;
         var a = w.Characters.Single(c=>c.Id==selectedId); var lines = new List<string> { $"{a.Name}｜目前Tick {w.Clock.Tick}" };
         Title = "角色完整屬性 — " + a.Name;
+        attributeSources.Visible = w.DemoAttributes is not null && a.MortalCultivation is not null &&
+            (!PlayerKnowledgeOnly || a.Id == w.ControlledCharacterId);
         if (PlayerKnowledgeOnly && a.Id!=w.ControlledCharacterId)
         {
             Title="觀察角色 — "+a.Name;
@@ -127,7 +133,30 @@ public partial class CharacterAttributesWindow : Window
         }        lines.Add("\n【目前庫存】");
         var resources=w.Items.Select(i=>i.Id).Concat(w.Ledger.Where(l=>l.To==a.Id||l.From==a.Id).Select(l=>l.ResourceId)).Distinct().OrderBy(id=>id,StringComparer.Ordinal);
         foreach(var id in resources) lines.Add($"{w.Items.SingleOrDefault(i=>i.Id==id)?.Name??id}：{Inventory.Balance(w,a.Id,id)}");
-        lines.Add(a.MortalCultivation is null ? "\n精神力、靈力、性命炁基礎屬性與其他技藝尚未在此情境啟用。" : "\n精神力、靈力與未定派生公式尚未接入；凡人屬性基值與修練成長列於下方。");
+        if (attributeSources.Visible && w.DemoAttributes is { } attributes)
+        {
+            lines.Add("\n【三系屬性（Demo 候選）】");
+            foreach (var group in attributes.Attributes.GroupBy(rule => rule.PrimaryAspect))
+            {
+                lines.Add(group.Key switch
+                {
+                    CultivationAspect.Spirit => "\n【性】",
+                    CultivationAspect.Body => "\n【命】",
+                    _ => "\n【炁】"
+                });
+                foreach (var rule in group)
+                {
+                    var value = DemoAttributeCalculator.Value(a, rule);
+                    lines.Add($"{rule.Name}：{value.EffectiveValue:0.##}");
+                    if (!attributeSources.ButtonPressed) continue;
+                    lines.Add($"  起始 {value.StartingValue:0.##}｜根基 +{value.FoundationBonus:0.##}｜基礎 {value.BaseValue:0.##}");
+                    foreach (var change in value.Sources)
+                        lines.Add($"  {change.Source}：固定 {change.Flat:+0.##;-0.##;0}｜百分比 {change.Percent:+0.##;-0.##;0}%");
+                }
+            }
+        }
+        else if (a.MortalCultivation is null)
+            lines.Add("\n精神力、靈力與性命炁屬性未在此情境啟用。");
         if (a.MortalCultivation is not null) lines.Add("\n【凡人修為】\n" + MortalCultivationPanel.Describe(w, a, showActionDiagnostics: !PlayerKnowledgeOnly));
         var equipped=new[]{a.CraftedWeaponId,a.EquippedWeaponId,a.EquippedArmorId}.Where(id=>id is not null).Select(id=>id!).ToArray();
         if(equipped.Length>0)lines.Add("\n【裝備耐久】\n"+string.Join("\n",equipped.Select(id=>$"{w.Items.SingleOrDefault(i=>i.Id==id)?.Name??id}：{EquipmentCondition.Description(w,id)}")));

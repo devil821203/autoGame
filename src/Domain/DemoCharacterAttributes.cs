@@ -1,0 +1,77 @@
+namespace Cultivation.Domain;
+
+public enum DemoAttribute
+{
+    SpiritShield, SpiritEnergy, SpiritAttack, SpiritDefense, SpiritResistance, SoulFoundation,
+    SpiritEfficiency, SpiritRecovery, SpiritShieldRecovery, SpiritPrecision, DivineSense, SpiritSpeed, SpiritControl,
+    Health, Stamina, PhysicalAttack, PhysicalDefense, PhysicalResistance, Physique,
+    PhysicalEfficiency, StaminaRecovery, HealthRecovery, Dexterity, Senses, Agility, PhysicalControl,
+    QiShield, TrueQi, SpellAttack, SpellDefense, QiResistance, Meridians,
+    QiEfficiency, QiRecovery, QiShieldRecovery, QiPrecision, QiSense, QiSpeed, QiControl
+}
+
+public sealed record DemoAttributeRule(DemoAttribute Id, string Name, CultivationAspect PrimaryAspect,
+    decimal BaseValue, decimal SpiritPerLevel, decimal BodyPerLevel, decimal QiPerLevel, MortalAttribute? LegacyAttribute = null);
+
+public sealed record DemoAttributeAdjustment(string Source, decimal Flat, decimal Percent, bool Persistent = false);
+
+public sealed record DemoAttributeValue(decimal StartingValue, decimal FoundationBonus, decimal BaseValue,
+    decimal EffectiveValue, IReadOnlyList<DemoAttributeAdjustment> Sources);
+
+public sealed record DemoAttributeRules(DemoAttributeRule[] Attributes)
+{
+    public const string ConfigurationPath = "characters/playable-demo-attributes.json";
+
+    public void Validate()
+    {
+        const int count = (int)DemoAttribute.QiControl + 1;
+        if (Attributes is null || Attributes.Length != count)
+            throw new InvalidDataException($"{ConfigurationPath}: Attributes must contain each of the 39 IDs once");
+        ulong seen = 0;
+        foreach (var rule in Attributes)
+        {
+            if (rule is null || (uint)rule.Id >= count || (seen & (1UL << (int)rule.Id)) != 0)
+                throw new InvalidDataException($"{ConfigurationPath}: missing, invalid or duplicate attribute ID");
+            seen |= 1UL << (int)rule.Id;
+            // Each range has the same thirteen roles, and IDs are stable in saves/settings.
+            var primary = (CultivationAspect)((int)rule.Id / 13);
+            if (rule.PrimaryAspect != primary || string.IsNullOrWhiteSpace(rule.Name) || rule.BaseValue < 0 ||
+                rule.SpiritPerLevel < 0 || rule.BodyPerLevel < 0 || rule.QiPerLevel < 0 ||
+                rule.LegacyAttribute is { } legacy && !Enum.IsDefined(legacy))
+                throw new InvalidDataException($"{ConfigurationPath}: invalid base, name, aspect or coefficient for {rule.Id}");
+        }
+    }
+}
+
+public static class DemoAttributeCalculator
+{
+    public static DemoAttributeValue Value(CharacterState actor, DemoAttributeRule rule,
+        IEnumerable<DemoAttributeAdjustment>? adjustments = null)
+    {
+        var cultivation = actor.MortalCultivation;
+        decimal starting = rule.BaseValue;
+        decimal foundation = 0;
+        var sources = new List<DemoAttributeAdjustment>();
+        if (cultivation is not null)
+        {
+            foundation = cultivation.SpiritLevel * rule.SpiritPerLevel +
+                cultivation.BodyLevel * rule.BodyPerLevel + cultivation.QiLevel * rule.QiPerLevel;
+            if (rule.LegacyAttribute is { } legacy)
+            {
+                starting = cultivation.BaseAttributes.TryGetValue(legacy, out int original) ? original : starting;
+                foundation += cultivation.AttributeGrowth.GetValueOrDefault(legacy);
+                foreach (var (source, modifiers) in actor.CurrentAttributeModifiers)
+                    if (modifiers.TryGetValue(legacy, out long value) && value != 0)
+                        sources.Add(new(source, value, 0));
+            }
+        }
+        if (adjustments is not null) sources.AddRange(adjustments);
+        decimal core = starting + foundation;
+        // Apply fixed contributions before the combined percentage. Round when a consumer needs whole units.
+        decimal fixedValue = Math.Max(0, core + sources.Sum(source => source.Flat));
+        decimal factor = Math.Max(0, 1 + sources.Sum(source => source.Percent) / 100);
+        bool locked = rule.Id is DemoAttribute.TrueQi or DemoAttribute.QiShield &&
+            (cultivation is null || cultivation.Stage == CultivationStage.Mortal);
+        return new(starting, foundation, core, locked ? 0 : fixedValue * factor, sources.AsReadOnly());
+    }
+}

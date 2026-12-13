@@ -36,6 +36,7 @@ public static class WorldIntegrity
         SettlementPopulationIncome.Validate(world);
         SettlementPopulationGrowth.Validate(world);
         MortalCultivationIntegrity.Validate(world);
+        world.DemoAttributes?.Validate();
         MethodTraining.ValidateWorld(world);
         SpecialistProfile.Validate(world);
         PaidLifeServiceIntegrity.Validate(world);

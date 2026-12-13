@@ -127,6 +127,8 @@ public sealed class WorldState
     public BoardBattleRules? BoardRules { get; set; }
     public BoardBattle? BoardBattle { get; set; }
     public MindsetRules? MindsetRules { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DemoAttributeRules? DemoAttributes { get; set; }
     public MortalTrainingRules? MortalTrainingRules { get; set; }
     public MethodWorldState? Methods { get; set; }
     public QiAwakeningRules? QiAwakeningRules { get; set; }

@@ -34,6 +34,19 @@ public partial class Main
             CreatePlayerDemo();
             if(!characterAttributes.DisplayText.Contains("AP：此情境未啟用")||!characterAttributes.DisplayText.Contains("體力狀態：無／未啟用"))throw new InvalidOperationException("Legacy optional state displayed fake values");
             MeasureHiddenAttributeRefresh();
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+            engine = new(PlayableDemoScenario.Create("屬性驗收", 73419, role));
+            characterAttributes.PopupCentered();
+            Render();
+            foreach (string label in new[] { "【性】", "【命】", "【炁】", "神障：", "氣血：", "真元：0", "經脈：" })
+                if (!characterAttributes.DisplayText.Contains(label)) throw new InvalidOperationException("Missing Demo attribute: " + label);
+            var sourceToggle = characterAttributes.FindChildren("*", "CheckButton", recursive: true, owned: false)
+                .OfType<CheckButton>().Single(button => button.Text == "顯示屬性數值來源");
+            string roleDigest = WorldCodec.Digest(engine.Snapshot());
+            sourceToggle.ButtonPressed = true;
+            if (!characterAttributes.DisplayText.Contains("起始") || !characterAttributes.DisplayText.Contains("根基 +") ||
+                WorldCodec.Digest(engine.Snapshot()) != roleDigest) throw new InvalidOperationException("Demo attribute sources did not render read-only");
+            GD.Print("DEMO_ATTRIBUTE_SOURCES_PASS aspects=3 locked_qi=true readonly=true");
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             GD.Print("CHARACTER_ATTRIBUTES_UI_SMOKE_PASS: complete current fields, derived stats, live HP/AP, read-only NPC selector, hidden/reopen, save/load, legacy unset values"); GetTree().Quit();

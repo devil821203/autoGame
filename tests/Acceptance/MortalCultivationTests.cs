@@ -22,6 +22,41 @@ internal static class MortalCultivationTests
 
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("S02 Demo derives 39 attributes from the saved roots and describes adjustments", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("三系屬性", 73419, role);
+            var rules = world.DemoAttributes ?? throw new InvalidOperationException("Demo omitted attribute rules");
+            Check(rules.Attributes.GroupBy(rule => rule.PrimaryAspect).Select(group => group.Count()).SequenceEqual(new[] { 13, 13, 13 }),
+                "The configuration did not expose thirteen attributes per foundation");
+            var actor = world.Characters.Single(item => item.Id == world.ControlledCharacterId);
+            var state = actor.MortalCultivation! with
+            {
+                SpiritLevel = 3, BodyLevel = 5, QiLevel = 7,
+                BaseAttributes = new() { [MortalAttribute.Strength] = 12 },
+                AttributeGrowth = new() { [MortalAttribute.Strength] = 2 }
+            };
+            actor = actor with
+            {
+                MortalCultivation = state,
+                CurrentAttributeModifiers = new() { ["裝備"] = new() { [MortalAttribute.Strength] = 2 } }
+            };
+            var physical = rules.Attributes.Single(rule => rule.Id == DemoAttribute.PhysicalAttack);
+            var value = DemoAttributeCalculator.Value(actor, physical, [new("傷勢", -1, -10), new("功法", 0, 20, Persistent: true)]);
+            Check(value is { StartingValue: 12, FoundationBonus: 7, BaseValue: 19, EffectiveValue: 22 } &&
+                value.Sources.Select(source => source.Source).SequenceEqual(new[] { "裝備", "傷勢", "功法" }) &&
+                value.Sources[^1].Persistent && actor.MortalCultivation == state, "Attribute sources or calculation changed foundations");
+            var trueQi = rules.Attributes.Single(rule => rule.Id == DemoAttribute.TrueQi);
+            Check(DemoAttributeCalculator.Value(actor, trueQi).EffectiveValue == 0, "Mortal true Qi was enabled");
+            var cultivator = actor with { MortalCultivation = state with { Stage = CultivationStage.Cultivator } };
+            Check(DemoAttributeCalculator.Value(cultivator, trueQi).EffectiveValue == 7,
+                "Cultivator true Qi did not use the Qi foundation");
+            var restored = WorldCodec.Clone(world);
+            Check(restored.DemoAttributes!.Attributes.SequenceEqual(rules.Attributes) && DemoWorld.Create().DemoAttributes is null,
+                "Rules did not round-trip, or a legacy world unexpectedly enabled the candidate");
+            Reject(() => new DemoAttributeRules(rules.Attributes[..38]).Validate(), "39");
+        }),
         ("D04 vitality covers every threshold, exhaustion, natural death and extension",()=>{
             var rules=GameConfiguration.Find().Read<DemoVitalityRules>(DemoVitalityRules.ConfigurationPath);
             var example=new DemoLifeSpan(20,100,80);
