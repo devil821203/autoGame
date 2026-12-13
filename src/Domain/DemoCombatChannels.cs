@@ -17,7 +17,9 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     bool ChannelInitiative = false,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    DemoBoardRetreatRules? Retreat = null)
+    DemoBoardRetreatRules? Retreat = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string[]? PhysicalTechniques = null)
 {
     public const string ConfigurationPath = "combat/playable-demo-channels.json";
 
@@ -31,6 +33,9 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
         Penetration?.Validate();
         Control?.Validate();
         Retreat?.Validate();
+        if (PhysicalTechniques is { } techniques && (techniques.Length == 0 || techniques.Any(string.IsNullOrWhiteSpace) ||
+            techniques.Distinct(StringComparer.Ordinal).Count() != techniques.Length))
+            throw new InvalidDataException($"{ConfigurationPath}: invalid physical technique list");
         if (EfficiencyReference is < 0 or > 1000)
             throw new InvalidDataException($"{ConfigurationPath}: invalid casting efficiency reference");
     }

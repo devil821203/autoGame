@@ -366,6 +366,83 @@ internal static class BoardBattleTests
             Check(engine.Snapshot().BoardBattle is { PlayerAutoRetreat: false, RetreatedActorId: null },
                 "Revoking the authorization still consumed the player's turn on automatic retreat");
         }),
+        ("S08 a learned Liuxi sword motion spends real stamina and practices only on an effective hit", () =>
+        {
+            const string skill = "LiuxiSword";
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("柳溪劍法驗收", 73419, role);
+            string playerId = world.ControlledCharacterId;
+            world.Ledger.Add(new(world.NextSequence++, 0, "s08-technique-training-manual", "$genesis", playerId,
+                MethodTraining.ManualId(skill), 1, "Genesis"));
+            var training = new SimulationEngine(world);
+            var learn = training.ExecutePlayerActivity(new("s08-study-sword", playerId, playerId, "method:" + skill, 1, 0,
+                DecisionSource.Player, ActionKind.TrainMortalAttribute));
+            Check(learn.Accepted, "The actual manual could not be studied");
+            var learned = training.Snapshot();
+            Check(learned.Methods!.Learners[playerId].ContainsKey(skill), "The training never learned the technique");
+            int index = learned.Characters.FindIndex(actor => actor.Id == playerId);
+            int enemyIndex = learned.Characters.FindIndex(actor => actor.MonsterKind == MonsterKind.Wolf);
+            var wolf = learned.Characters[enemyIndex] with { Health = 85 };
+            learned.Characters[enemyIndex] = wolf;
+            learned.Characters[index] = learned.Characters[index] with
+            {
+                HexPosition = wolf.HexPosition, RegionId = wolf.RegionId, DemoLocationId = wolf.DemoLocationId
+            };
+            learned.CombatRules = learned.CombatRules! with
+            {
+                DemoChannels = learned.CombatRules.DemoChannels! with { Hit = null, Critical = null }
+            };
+            var engine = new SimulationEngine(learned);
+            engine.Submit(new("s08-sword-fight", playerId, wolf.Id, "combat", 1, 0, DecisionSource.Player, ActionKind.Engage));
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value);
+            var battle = engine.Snapshot();
+            var plain = Turn(battle, "s08-plain-sword", target: wolf.Id, actor: playerId);
+            var strike = plain with { Id = "s08-cast-sword", BoardTurn = plain.BoardTurn! with { TechniqueId = skill } };
+            var unlearned = WorldCodec.Clone(battle);
+            unlearned.Methods!.Learners[playerId].Remove(skill);
+            Check(ActionValidator.Validate(unlearned, strike) is not null, "Holding a manual without learning qualified for the technique");
+            var tired = WorldCodec.Clone(battle);
+            tired.Characters[index] = tired.Characters[index] with { Stamina = tired.Characters[index].Stamina! with { Current = 1 } };
+            Check(ActionValidator.Validate(tired, strike) is not null, "The technique ignored insufficient stamina");
+            var ordinary = new SimulationEngine(battle);
+            ordinary.Submit(plain);
+            ordinary.Step();
+
+            decimal progress = battle.Methods!.Learners[playerId][skill];
+            int stamina = battle.Characters[index].Stamina!.Current;
+            int cost = BoardTechniques.Available(battle, battle.BoardBattle!, battle.Characters[index]).Single().StaminaCost;
+            engine.Submit(strike);
+            var restored = new SimulationEngine(WorldCodec.Clone(engine.Snapshot()));
+            engine.Step();
+            restored.Step();
+            var settled = restored.Snapshot();
+            Check(WorldCodec.Digest(settled) == WorldCodec.Digest(engine.Snapshot()) &&
+                settled.Characters[enemyIndex].Health < ordinary.Snapshot().Characters[enemyIndex].Health &&
+                settled.Characters[index].Stamina!.Current == stamina - cost &&
+                settled.BoardBattle!.TechniqueUses!.Single() == new BoardTechniqueUse(playerId, skill, 1, cost) &&
+                settled.Methods!.Learners[playerId][skill] == progress + battle.Methods.Catalog.TrainingRules.BaseSkillProficiency,
+                "The actual technique did not apply authored damage, stamina, practice and deterministic replay");
+
+            var missed = WorldCodec.Clone(battle);
+            missed.CombatRules = missed.CombatRules! with { DemoChannels = missed.CombatRules.DemoChannels! with { Hit = new(100, 0, 2) } };
+            missed.DemoAttributes = missed.DemoAttributes! with
+            {
+                Attributes = missed.DemoAttributes.Attributes.Select(rule => rule.Id switch
+                {
+                    DemoAttribute.Dexterity => rule with { BaseValue = 0 },
+                    DemoAttribute.Senses => rule with { BaseValue = 100 },
+                    _ => rule
+                }).ToArray()
+            };
+            var misses = new SimulationEngine(missed);
+            misses.Submit(strike);
+            misses.Step();
+            var ineffective = misses.Snapshot();
+            Check(ineffective.Characters[enemyIndex].Health == wolf.Health && ineffective.Characters[index].Stamina!.Current == stamina - cost &&
+                ineffective.Methods!.Learners[playerId][skill] == progress,
+                "A missed technique awarded practice or avoided the actual stamina charge");
+        }),
         ("S08 physical defense adds diminishing damage reduction and keeps the legacy calculation", () =>
         {
             int Damage(int defense) => CombatMath.Damage(100, defense, defenseScale: 100);

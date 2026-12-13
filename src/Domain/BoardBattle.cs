@@ -14,8 +14,11 @@ public sealed record BoardTurn(string BattleId, int Round, BattleCell? MoveTo = 
     public BoardAttackChannel Channel { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool Retreat { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? TechniqueId { get; init; }
 }
 public sealed record BoardQueuedTurn(string ActorId, BoardTurn Order);
+public sealed record BoardTechniqueUse(string ActorId, string TechniqueId, int Round, int StaminaCost);
 public sealed class BoardBattle
 {
     public bool PlayerAutoCombat { get; set; }
@@ -32,6 +35,8 @@ public sealed class BoardBattle
     public Dictionary<string, DemoBattleReserve>? DemoReserves { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? RetreatedActorId { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<BoardTechniqueUse>? TechniqueUses { get; set; }
 }
 public sealed record BoardBattleRules(int MaximumRounds = 100);
 public sealed record BoardScenarioSettings(List<BoardFighter> Fighters);

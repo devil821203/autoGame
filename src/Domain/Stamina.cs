@@ -23,9 +23,11 @@ public static class StaminaCalculator
     public static int Cost(ActionKind kind, StaminaRules rules) => kind is ActionKind.Travel or ActionKind.Gather or ActionKind.HuntSmallGame or ActionKind.GatherWildFood
         or ActionKind.Brew or ActionKind.Cultivate or ActionKind.LearnMethod or ActionKind.StudyWithMentor
         or ActionKind.SectGather or ActionKind.SectBrew or ActionKind.Breakthrough or ActionKind.CraftLifeItem ? rules.ActivityCost : 0;
-    public static int Cost(WorldState world, CharacterState actor, ActionKind kind, StaminaRules rules)
+    public static int Cost(WorldState world, CharacterState actor, ActionKind kind, StaminaRules rules) =>
+        PhysicalCost(world, actor, Cost(kind, rules), rules);
+
+    public static int PhysicalCost(WorldState world, CharacterState actor, int baseline, StaminaRules rules)
     {
-        int baseline = Cost(kind, rules);
         if (baseline == 0 || world.DemoAttributes is not { PhysicalEffortReference: int reference } attributes)
             return baseline;
         var rule = attributes.Attributes.Single(item => item.Id == DemoAttribute.PhysicalEfficiency);

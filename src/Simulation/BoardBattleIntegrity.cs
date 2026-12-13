@@ -30,8 +30,11 @@ internal static class BoardBattleIntegrity
                 o.Order.Round != b.Round + 1 || o.Order.MoveTo is { InBounds: false } || !Enum.IsDefined(o.Order.Channel) ||
                 o.Order.Channel != BoardAttackChannel.Physical && (o.Order.AttackTargetId is null || w.CombatRules?.DemoChannels is null) ||
                 o.Order.Retreat && (w.CombatRules?.DemoChannels?.Retreat is null || b.Fighters.Count != 2 ||
-                    o.Order is not { MoveTo: null, AttackTargetId: null, Channel: BoardAttackChannel.Physical })))
+                    o.Order is not { MoveTo: null, AttackTargetId: null, TechniqueId: null, Channel: BoardAttackChannel.Physical }) ||
+                o.Order.TechniqueId is { } id && (o.Order is not { Channel: BoardAttackChannel.Physical, AttackTargetId: not null } ||
+                    w.CombatRules?.DemoChannels?.PhysicalTechniques?.Contains(id, StringComparer.Ordinal) != true)))
             throw new InvalidDataException("Invalid board battle turn state");
+        BoardTechniques.ValidateUses(w, b);
         if (b.DemoReserves is { } reserves && (w.CombatRules?.DemoChannels is not { SpiritCost: > 0 } channels ||
             reserves.Any(pair => !b.Fighters.Any(fighter => fighter.ActorId == pair.Key) || pair.Value is not { } used ||
                 !channels.ValidSpiritExpenditure(used.SpentSpirit, b.Round) ||

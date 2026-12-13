@@ -37,8 +37,11 @@ public partial class BoardBattlePanel : VBoxContainer
     private RichTextLabel log = null!;
     private CheckButton autoCombat = null!, autoRetreat = null!;
     private Button submit = null!, attack = null!, retreat = null!;
+    private Button useTechnique = null!;
     private OptionButton attackTargets = null!;
     private OptionButton attackChannel = null!;
+    private OptionButton techniqueChoices = null!;
+    private BoardTechniqueChoice[] techniques = [];
     private string[] enemyIds = [];
     public bool AttackEnabled => attack is not null && !attack.Disabled;
     private BattleCell? move;
@@ -115,6 +118,17 @@ public partial class BoardBattlePanel : VBoxContainer
             if (world.BoardBattle is { } battle)
                 Requested?.Invoke(new("ui-auto-retreat:" + world.NextSequence, world.ControlledCharacterId, battle.Id,
                     "auto-retreat", enabled ? 1 : 0, 0, DecisionSource.Player, ActionKind.SetBoardAutoRetreat));
+        };
+        techniqueChoices = new OptionButton { Name = "BoardTechniqueChoices", Visible = false };
+        strategy.AddChild(techniqueChoices);
+        techniqueChoices.ItemSelected += _ => Refresh(ReadWorld());
+        useTechnique = new Button { Name = "UseBoardTechnique", Text = "施展招式", Visible = false };
+        strategy.AddChild(useTechnique);
+        useTechnique.Pressed += () =>
+        {
+            var world = ReadWorld();
+            if (TechniqueIntent(world) is { } order && ActionValidator.Validate(world, order) is null)
+                Requested?.Invoke(order);
         };
         controls.AddChild(new Label { Text = "攻擊目標：" });
         attackTargets = new OptionButton { CustomMinimumSize = new(180, 0) }; controls.AddChild(attackTargets);
@@ -227,6 +241,22 @@ public partial class BoardBattlePanel : VBoxContainer
     private static ActionIntent RetreatIntent(WorldState w, BoardBattle battle) =>
         new("ui-board-retreat:" + w.NextSequence, w.ControlledCharacterId, battle.Id, "board-turn", 1, 0,
             DecisionSource.Player, ActionKind.BoardTurn, BoardTurn: new(battle.Id, battle.Round + 1) { Retreat = true });
+    private ActionIntent? TechniqueIntent(WorldState world)
+    {
+        if (world.BoardBattle is not { Phase: BoardBattlePhase.Active } battle ||
+            battle.Fighters.SingleOrDefault(fighter => fighter.ActorId == world.ControlledCharacterId) is not { } actor ||
+            techniques.ElementAtOrDefault(techniqueChoices.Selected) is not { } skill)
+            return null;
+        var enemies = battle.Fighters.Where(fighter => fighter.Side != actor.Side &&
+            world.Characters.Any(character => character.Id == fighter.ActorId && character.Health > 0)).ToArray();
+        var enemy = enemies.Where(fighter => BoardBattleGeometry.CanTarget(actor, fighter, enemies))
+            .OrderByDescending(fighter => fighter.ActorId == target)
+            .ThenBy(fighter => BoardBattleGeometry.Distance(actor.Cell, fighter.Cell))
+            .ThenBy(fighter => fighter.ActorId, StringComparer.Ordinal).FirstOrDefault();
+        return enemy is null ? null : new("ui-board-technique:" + world.NextSequence, actor.ActorId, battle.Id,
+            "board-turn", 1, 0, DecisionSource.Player, ActionKind.BoardTurn,
+            BoardTurn: new(battle.Id, battle.Round + 1, AttackTargetId: enemy.ActorId) { TechniqueId = skill.Id });
+    }
     public void Attack()
     {
         var w = ReadWorld();
@@ -349,6 +379,24 @@ public partial class BoardBattlePanel : VBoxContainer
                 item.Intent.ActorId == w.ControlledCharacterId)?.Intent;
             autoRetreat.SetPressedNoSignal(pending is null ? w.BoardBattle!.PlayerAutoRetreat : pending.Quantity == 1);
             autoRetreat.TooltipText = $"生命降至 {threshold} 點時，自動嘗試撤退。手動回合指令優先。";
+        }
+        var available = w.BoardBattle is { Phase: BoardBattlePhase.Active } current && player is not null
+            ? BoardTechniques.Available(w, current, w.Characters.Single(actor => actor.Id == player.ActorId)).ToArray() : [];
+        if (!available.SequenceEqual(techniques))
+        {
+            string? selected = techniques.ElementAtOrDefault(techniqueChoices.Selected)?.Id;
+            techniques = available;
+            techniqueChoices.Clear();
+            foreach (var technique in techniques) techniqueChoices.AddItem($"{technique.Name}（體力 {technique.StaminaCost}）");
+            if (techniques.Length > 0) techniqueChoices.Select(Math.Max(0, Array.FindIndex(techniques, choice => choice.Id == selected)));
+        }
+        techniqueChoices.Visible = useTechnique.Visible = techniques.Length > 0;
+        if (useTechnique.Visible)
+        {
+            var order = TechniqueIntent(w);
+            string? techniqueError = order is null ? "需要進入近戰範圍。" : ActionValidator.Validate(w, order);
+            useTechnique.Disabled = techniqueError is not null;
+            useTechnique.TooltipText = techniqueError ?? $"以 {techniques[techniqueChoices.Selected].Name} 攻擊目前可達敵人。";
         }
         if (retreat.Visible)
         {
@@ -485,13 +533,17 @@ public partial class BoardBattlePanel : VBoxContainer
         status.Text = $"第 {b.Round} 回合｜{phase}";
         if (b.Phase == BoardBattlePhase.Finished) status.Text += $"｜{result}";
         if (b.LastInitiative.Count > 0) status.Text += $"｜先攻順序 {string.Join(" → ", initiative)}";
-        log.Text = string.Join("\n", battleEvents.Reverse().Select(e => PlayerBattleLog(e, names, result))
+        log.Text = string.Join("\n", battleEvents.Reverse().Select(e => PlayerBattleLog(e, names, result, w.Methods?.Catalog))
             .OfType<string>().Take(8).Reverse());
     }
 
-    private static string? PlayerBattleLog(WorldEvent e, Dictionary<string, string> names, string result)
+    private static string? PlayerBattleLog(WorldEvent e, Dictionary<string, string> names, string result, CultivationMethodCatalog? catalog)
     {
         if (e.Kind == "BoardBattleEnded") return result;
+        if (e.Kind == "BoardTechniqueUsed" && e.Detail.Split('|') is [var practitioner, var techniqueId, var stamina] &&
+            names.TryGetValue(practitioner, out var user) &&
+            catalog?.Methods.SelectMany(method => method.Skills).SingleOrDefault(skill => skill.Id == techniqueId) is { } technique)
+            return $"{user} 施展{technique.Name}，消耗 {stamina} 點體力";
         if (e.Kind == "BoardChannelAttack" && e.Detail.Split('|') is [_, var channel, var source, var recipient, _, var absorbed] &&
             Enum.TryParse<BoardAttackChannel>(channel, out var type) && names.TryGetValue(source, out string? caster) &&
             names.TryGetValue(recipient, out string? guarded) && int.TryParse(absorbed, out int blocked))
@@ -507,6 +559,7 @@ public partial class BoardBattlePanel : VBoxContainer
             if (e.Kind == "BoardControlResisted") return $"{affected} 抵抗魂擾";
             if (e.Kind == "BoardControlSkipped") return $"{affected} 因魂擾失去本回合行動";
             if (e.Kind == "BoardRetreatFailed") return $"{affected} 撤退失敗";
+            if (e.Kind == "BoardExhausted") return $"{affected} 體力耗盡，無法行動";
         }
         if (e.Kind is not ("BoardMoved" or "BoardAttacked" or "BoardAttackRejected" or "BoardAttackMissed" or "BoardCriticalHit")) return null;
         int suffix = e.Detail.LastIndexOf(':');

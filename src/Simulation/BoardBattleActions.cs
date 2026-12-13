@@ -31,9 +31,13 @@ internal static class BoardBattleActions
         if (actor is null || b.Orders.Any(o => o.ActorId == i.ActorId)) return "Not a combatant or turn already submitted";
         if (order.Retreat)
             return w.CombatRules?.DemoChannels?.Retreat is not null && b.Fighters.Count == 2 &&
-                order is { MoveTo: null, AttackTargetId: null, Channel: BoardAttackChannel.Physical } &&
+                order is { MoveTo: null, AttackTargetId: null, TechniqueId: null, Channel: BoardAttackChannel.Physical } &&
                 !UsedCombatItem(w, b, i.ActorId, order.Round)
                 ? null : "目前只能在單人對戰中提交獨立撤退指令。";
+        if (order.TechniqueId is { } technique &&
+            (order is not { Channel: BoardAttackChannel.Physical, AttackTargetId: not null } ||
+             BoardTechniques.Technique(w, b, w.Characters.Single(character => character.Id == i.ActorId), technique, order.Round) is null))
+            return "需先習得招式，並確認目標、體力及冷卻。";
         if (order.Channel != BoardAttackChannel.Physical)
         {
             if (order.AttackTargetId is null) return "靈魂或術法攻擊需要指定敵方目標。";
@@ -103,7 +107,14 @@ internal static class BoardBattleActions
         var order = BoardBattlePlanner.Choose(battle, actorId, world.Characters);
         if (order.AttackTargetId is null) return order;
         var attacker = world.Characters.Single(character => character.Id == actorId);
-        return order with { Channel = DemoBoardChannels.Select(world, battle, attacker) };
+        var channel = DemoBoardChannels.Select(world, battle, attacker);
+        if (channel != BoardAttackChannel.Physical) return order with { Channel = channel };
+        if (world.CombatRules?.DemoChannels?.PhysicalTechniques is null ||
+            world.StaminaRules is not { } stamina || attacker.Stamina is not { } available) return order;
+
+        var choice = BoardTechniques.Available(world, battle, attacker).FirstOrDefault(skill =>
+            available.Current - skill.StaminaCost >= stamina.FatigueThreshold);
+        return choice is null ? order : order with { TechniqueId = choice.Id };
     }
     internal static void Advance(WorldState w)
     {
@@ -128,6 +139,11 @@ internal static class BoardBattleActions
             var actor = b.Fighters.Single(f => f.ActorId == id);
             var order = b.Orders.SingleOrDefault(o => o.ActorId == id)?.Order;
             ActionExecutor.Emit(w, b.Id, "BoardTurnStarted", $"{b.Round}:{id}");
+            if (w.CombatRules?.DemoChannels?.PhysicalTechniques is not null && Actor(id).Stamina is { Unconscious: true })
+            {
+                ActionExecutor.Emit(w, b.Id, "BoardExhausted", id);
+                continue;
+            }
             if (DemoBoardChannels.IsControlled(b, id, b.Round))
             {
                 ActionExecutor.Emit(w, b.Id, "BoardControlSkipped", id);
@@ -173,6 +189,17 @@ internal static class BoardBattleActions
                 {
                     var attacker = Actor(id);
                     var defender = Actor(targetId);
+                    MethodSkillDefinition? technique = null;
+                    if (order.TechniqueId is { } requested)
+                    {
+                        technique = BoardTechniques.Technique(w, b, attacker, requested, b.Round);
+                        if (technique is null)
+                        {
+                            ActionExecutor.Emit(w, b.Id, "BoardAttackRejected", $"{id}->{targetId}:招式條件已改變");
+                            continue;
+                        }
+                        BoardTechniques.Spend(w, b, attacker, technique);
+                    }
                     bool hits = DemoBoardChannels.Hits(w, attacker, defender, order.Channel);
                     int damagePercent = hits ? DemoBoardChannels.CriticalDamagePercent(w) : 100;
                     int damage = 0;
@@ -183,7 +210,8 @@ internal static class BoardBattleActions
                         var attack = CharacterProgression.Stats(attacker, w.Advancement);
                         var defense = CharacterProgression.Stats(defender, w.Advancement);
                         int resistance = DemoBoardChannels.DefenseAfterPenetration(w, order.Channel, defense.Defense);
-                        damage = CombatMath.Damage(attack.Attack, resistance,
+                        int power = technique is null ? attack.Attack : BoardTechniques.Attack(w, attacker, technique, attack.Attack);
+                        damage = CombatMath.Damage(power, resistance,
                             defenseScale: w.CombatRules?.PhysicalDefenseScale, damagePercent: damagePercent);
                     }
                     if (hits)
@@ -192,6 +220,7 @@ internal static class BoardBattleActions
                         w.Characters[index] = defender with { Health = Math.Max(0, defender.Health - damage) };
                         EventDecisions.Request(w,targetId,DecisionTrigger.StateChanged);
                         if (order.Channel == BoardAttackChannel.Physical) EquipmentDurabilityActions.CombatHit(w,b.Id,id,targetId,damage);
+                        if (technique is not null && damage > 0) BoardTechniques.Practice(w, b, id, technique);
                         if (damagePercent > 100)
                             ActionExecutor.Emit(w, b.Id, "BoardCriticalHit", $"{id}->{targetId}:{order.Channel}");
                         ActionExecutor.Emit(w, b.Id, "BoardAttacked", $"{id}->{targetId}:{damage}");

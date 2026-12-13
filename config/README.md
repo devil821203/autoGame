@@ -597,3 +597,5 @@ Demo combat/playable-demo-channels.json 的 Retreat 調整單人撤退。基礎4
 Demo 村莊招募 NpcPlanning.TargetMembers 候選4，TreasuryReserve 候選60靈石。僅已到場且開啟招募的NPC組織依此選擇邀請。缺配置時沿原規則。
 
 Demo Retreat.AutomaticHealthThreshold（1–99，候選35）控制單人戰自動退出閾值。預設不替玩家開啟，並使用同一設定的撤退判定。缺欄無自動授權選項。
+
+Demo combat/playable-demo-channels.json 的 PhysicalTechniques 選用既有目錄物理招式，先啟用 LiuxiSword。倍率、迅捷係數、體力及冷卻沿用目錄資料，未配置的舊快照維持原攻擊。
