@@ -57,6 +57,15 @@ internal static class MarketOrderDecisions
             if (shortage<=0 || !market.Settings.BasePrices.ContainsKey(item)) continue;
             long price=checked((long)decimal.Ceiling(MarketOrders.Reference(w,venue.Id,item)));
             if (price <= 0 || cash <= 0) continue;
+            if (item == "mineral" && w.SettlementDailyEconomy?.Mines is not null &&
+                !market.Orders.Values.Any(order => order.VenueId == venue.Id && order.ResourceId == item &&
+                    order.Side == MarketOrderSide.Sell && order.Phase == MarketOrderPhase.Open && order.ExpiresAt > MarketOrders.Now(w) &&
+                    order.OwnerId != actor.Id && order.LimitPrice <= Math.Min(price, cash)))
+            {
+                var localOre = BuySettlementOre(w, actor, source);
+                if (localOre is not null) return localOre;
+                continue;
+            }
             if (cash < price)
             {
                 long now = MarketOrders.Now(w);
@@ -106,6 +115,21 @@ internal static class MarketOrderDecisions
             return ActionValidator.Validate(w,intent) is null ? intent : null;
         }
     }
+    private static ActionIntent? BuySettlementOre(WorldState world, CharacterState actor, DecisionSource source)
+    {
+        var map = world.HexMap!;
+        var position = HexNavigation.Position(map, actor);
+        foreach (var site in SceneSites.At(world, position))
+        {
+            var settlement = world.Settlements.SingleOrDefault(town => town.SiteId == site.Id);
+            if (settlement is null) continue;
+            var intent = new ActionIntent($"ore-shop:{actor.Id}:{world.NextSequence}", actor.Id, settlement.Id,
+                "mineral", 1, 0, source, ActionKind.SettlementBuy, "向同地聚落購買已有庫存的礦料。");
+            if (ActionValidator.Validate(world, intent) is null) return intent;
+        }
+        return null;
+    }
+
     internal static ScoredAction? Map(WorldState w,CharacterState actor,ScoredAction candidate)
     {
         var i=candidate.Intent;

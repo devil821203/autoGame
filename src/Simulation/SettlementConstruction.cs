@@ -44,7 +44,8 @@ internal static class SettlementConstruction
         bool staffed=w.SettlementBuildingRules!.Single(r=>r.Kind==kind).RequiresEmployees;
         s.Buildings.Add(new(buildingId,kind,i.SettlementBuildPosition!.Value,0,staffed ? w.SettlementRules!.EmployeeLimit : 0)
             { PaidThroughTick=w.Clock.Tick,OwnerOrganizationId=w.SettlementOperationRules is null?null:i.OrganizationId,
-                Level=w.SettlementOperationRules?.InitialBuildingLevel });
+                Level=w.SettlementOperationRules?.InitialBuildingLevel,
+                OreRemaining = kind == SettlementBuildingKind.Mine ? w.SettlementDailyEconomy?.Mines?.OrePerDeposit : null });
         if(kind==SettlementBuildingKind.Housing) s.PopulationCapacity=checked(s.PopulationCapacity+w.SettlementRules!.HousingCapacity);
         long points=w.SettlementRules!.BuildingInfluence;
         s.Influence[i.OrganizationId!]=checked(s.Influence.GetValueOrDefault(i.OrganizationId!)+points);

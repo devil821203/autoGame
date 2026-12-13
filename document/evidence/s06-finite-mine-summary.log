@@ -1,0 +1,15 @@
+2026-12-13 | S06 有限礦源、聚落購礦與訂單簿
+Base f49177f | .NET SDK 8.0.428 | fixed seeds 73419, 73420
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s06-finite-mine/retest-core
+dotnet .tools/s06-finite-mine/retest-core/Acceptance.dll --hex-geometry-only
+dotnet .tools/s06-finite-mine/retest-core/Acceptance.dll
+dotnet Headless.dll --demo-soak .tools/s06-finite-mine/annual <seed> 1 --checkpoint-days 7
+PASS S06 a paid finite settlement mine supplies the local smith and stops after the reserve is exhausted
+PASS S06 the smith buys real ore at the town book and settles it through refinement
+PASS D06 carrier buys real wood, travels to the sect and receives the construction escrow payment
+PASS D03 households migrate to a reachable paid job and transfer their own funds once
+57/57 passed
+Raw .tools/s06-finite-mine/{retest-build.log,retest-hex.log,retest-full.log,annual-processes.json}. Core full regression was still running at evidence checkpoint.
+Initial .tools/s06-ore-book/hex.log 54/56: speculative unsupplied ore bids delayed other actual work. Only affordable live listings or payable local stock are considered.
+Initial .tools/s06-finite-mine/hex.log 56/57: adding starter mines to all towns changed the existing migration fixture supply. Main-town starter mine uses existing idle residents only; migration fixture and depleted-mine behavior hold after retest.
+New annual PIDs 13232 and 28276 remain running. No long balance claims for this candidate yet.

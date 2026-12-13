@@ -20,6 +20,8 @@ public sealed record SettlementDayReceipt(string Id, string SettlementId, string
     public long? WorkerHours { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public FreshWaterLevel? FarmWater { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? OreBefore { get; init; }
     public int Laborers { get; init; }
     public string? OwnerId { get; init; }
     public bool Automatic { get; init; }

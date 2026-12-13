@@ -50,6 +50,7 @@ public static class PlayableDemoScenario
         PopulateRegions(world, config, performanceResidents, role);
         PopulateSettlements(world,config);
         world.LifeSystem!.Recipes.Add(config.Read<LifeRecipe>("life/playable-demo-refine-iron.json"));
+        demoMarket.Settings.BasePrices.TryAdd("mineral", world.SettlementRules!.Prices.Single(price => price.Item == "mineral").Sell);
         PopulateCourtyards(world,config);
         world.HexMap.BuildingDefinitions.Add(config.Read<BuildingDefinition>("buildings/playable-demo-quarry.json"));
         int playerIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
@@ -188,6 +189,7 @@ public static class PlayableDemoScenario
             Ages = config.Read<SettlementAgeRules>(SettlementDemographics.RulesPath),
             Income = config.Read<PopulationIncomeRules>(SettlementPopulationIncome.RulesPath),
             FarmWater = config.Read<SettlementFarmWaterRules>(SettlementFarmWaterRules.ConfigurationPath),
+            Mines = config.Read<SettlementMineRules>(SettlementMineRules.ConfigurationPath),
             PopulationGrowth = daily.PopulationGrowth! with
             {
                 Water = config.Read<SettlementPopulationWaterRules>(SettlementPopulationWaterRules.ConfigurationPath)
@@ -227,8 +229,23 @@ public static class PlayableDemoScenario
                 settlement.Buildings.Add(new(kind.ToString(),kind,tile.Coord,workers,rules.EmployeeLimit));
                 remaining -= workers;
             }
-            settlement.Buildings.Add(new("shop",SettlementBuildingKind.Shop,site.Anchor,
-                Math.Min(remaining,rules.EmployeeLimit),rules.EmployeeLimit));
+            int shopWorkers = Math.Min(remaining, rules.EmployeeLimit);
+            settlement.Buildings.Add(new("shop", SettlementBuildingKind.Shop, site.Anchor, shopWorkers, rules.EmployeeLimit));
+            if (world.SettlementDailyEconomy.Mines is { } mines && region.Id == map.Regional!.Regions[0].Id && site.Anchor == region.Town)
+            {
+                var requirement = world.SettlementBuildingRules.Single(rule => rule.Kind == SettlementBuildingKind.Mine);
+                var mountain = map.Tiles.Where(tile => !claimed.Contains(tile.Coord) && tile.PlaceId is null &&
+                    tile.LocalOrganizationId is null && RegionGeometry.At(map, tile.Coord)?.Id == region.Id &&
+                    SettlementPlacement.Allows(requirement, tile))
+                    .MinBy(tile => (site.Anchor.DistanceTo(tile.Coord), tile.Coord.Q, tile.Coord.R));
+                if (mountain is not null)
+                {
+                    claimed.Add(mountain.Coord);
+                    settlement.Territory.Add(mountain.Coord);
+                    settlement.Buildings.Add(new("mine", SettlementBuildingKind.Mine, mountain.Coord,
+                        Math.Min(remaining - shopWorkers, mines.InitialWorkers), mines.InitialWorkers) { OreRemaining = mines.OrePerDeposit });
+                }
+            }
             world.Settlements.Add(settlement);
             if (rules.InitialStones > 0)
                 world.Ledger.Add(new(world.NextSequence++,0,site.Id+":founding","$genesis",treasury,"spirit-stone",rules.InitialStones,"Genesis"));

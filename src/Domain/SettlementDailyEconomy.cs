@@ -58,6 +58,18 @@ public sealed record SettlementDailyEconomyRules(List<SettlementResidentConsumpt
     public SettlementPopulationGrowthRules? PopulationGrowth { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public SettlementFarmWaterRules? FarmWater { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SettlementMineRules? Mines { get; init; }
+}
+public sealed record SettlementMineRules(long OrePerDeposit, int InitialWorkers)
+{
+    public const string ConfigurationPath = "settlements/playable-demo-mines.json";
+
+    public void Validate(int employeeLimit)
+    {
+        if (OrePerDeposit is < 1 or > 1_000_000 || InitialWorkers < 1 || InitialWorkers > employeeLimit)
+            throw new InvalidDataException($"{ConfigurationPath}: invalid OrePerDeposit or InitialWorkers");
+    }
 }
 public sealed record SettlementAgeRules(int WorkingAge,int RetirementAge,int MaximumAge,SortedDictionary<int,int> InitialAgeWeights)
 {

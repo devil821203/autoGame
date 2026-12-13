@@ -531,3 +531,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `settlements/playable-demo-population-water.json` 為正常 Demo 聚落日結正成長的淡水倍率。候選缺水 0.75、普通 1.00、充足 1.25，正值遞增且最多 2。既有生活消耗流程先結算，正盈餘依地點淡水向下取整；缺額維持原扣分。新局規則隨快照保存，舊檔缺值沿用原規則。
 
 `world/playable-demo-frontier.json` 的 `Rivers.MountainHeadwaters` 設定最大山源數，候選 12，單位為山源地格數，可選 1–64。新局以固定湖海及下降的代理地勢產生固定河道，保存入快照，舊檔缺值繼續採用 Spacing 河帶規則。CrossingTicks、CrossingStamina、橋及淡水效果仍用共用入口。
+
+`settlements/playable-demo-mines.json` 保存正常 Demo 礦藏原料與開局用工候選。`OrePerDeposit` 為每礦上限 120 單位，可為 1–1000000。`InitialWorkers` 為主鎮初始礦工和該礦班額 1，須在聚落僱用上限內並保留既有農林及商店人力。市場礦料開局參考價沿用 settlements/runtime.json 店家賣價，成交後由市場機制更新。新局讀取快照；舊檔缺設定保留原礦及交易可用品項。

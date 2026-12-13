@@ -30,7 +30,7 @@ internal static class SettlementActions
             if(b is not null&&SettlementOperations.Automatic(w,s,b))return "Public building operates automatically without employees";
             if(b is not null&&w.SettlementOperationRules is not null&&!w.Organizations.Any(o=>o.Id==SettlementOperations.Owner(w,s,b)&&o.LeaderId==actor.Id))return "Building owner permission required";
             if (b is null || !w.SettlementBuildingRules!.Single(d => d.Kind == b.Kind).RequiresEmployees ||
-                b.Kind is SettlementBuildingKind.Smithy or SettlementBuildingKind.Pharmacy)
+                b.Kind is SettlementBuildingKind.Smithy or SettlementBuildingKind.Pharmacy || b.OreRemaining == 0 && i.Quantity > 0)
                 return "Building operation not enabled";
             if (i.Quantity < 0 || i.Quantity+b.LaborCount > b.EmployeeLimit ||
                 s.Buildings.Sum(b => (long)b.EmployeeCount) - b.EmployeeCount + i.Quantity > s.WorkingPopulation)
@@ -136,7 +136,7 @@ internal static class SettlementActions
             if (s.LastPayrollTick >= w.Clock.Tick) continue;
             foreach (var b in s.Buildings.OrderBy(b => b.Id, StringComparer.Ordinal))
             {
-                if (b.EmployeeCount == 0 || b.Kind is SettlementBuildingKind.Smithy or SettlementBuildingKind.Pharmacy) continue;
+                if (b.EmployeeCount == 0 || b.Kind is SettlementBuildingKind.Smithy or SettlementBuildingKind.Pharmacy || b.OreRemaining == 0) continue;
                 if (w.Clock.Tick - b.PaidThroughTick < w.Time.Rules.TicksPerDay) continue;
                 int index = s.Buildings.FindIndex(item => item.Id == b.Id);
                 s.Buildings[index] = b with { PaidThroughTick = w.Clock.Tick };
@@ -147,6 +147,13 @@ internal static class SettlementActions
                 Move(w, id, s.OrganizationId, s.ResidentsAccountId, "spirit-stone", wages, "SettlementWages");
                 string? output = r.Outputs.GetValueOrDefault(b.Kind);
                 long quantity = output is null ? 0 : checked(b.EmployeeCount * r.DailyOutput(b.Kind));
+                if (b.OreRemaining is long ore)
+                {
+                    quantity = Math.Min(quantity, ore);
+                    s.Buildings[index] = s.Buildings[index] with { OreRemaining = ore - quantity,
+                        EmployeeCount = quantity == ore ? 0 : b.EmployeeCount };
+                    if (quantity == ore) EventDecisions.SettlementPlanningChanged(w, s);
+                }
                 FreshWaterLevel? water = null;
                 if (output is not null && b.Kind == SettlementBuildingKind.Farm &&
                     w.SettlementDailyEconomy?.FarmWater is { } farmRules)
@@ -156,7 +163,7 @@ internal static class SettlementActions
                 }
                 Move(w, id, "$settlement-production", s.OrganizationId, output ?? "", quantity, "SettlementProduced");
                 w.SettlementDays.Add(new(id, s.Id, b.Id, w.Clock.Tick, b.EmployeeCount, wages, output, quantity)
-                    {WorkerHours=(long?)shift*b.EmployeeCount,FarmWater=water});
+                    { WorkerHours = (long?)shift * b.EmployeeCount, FarmWater = water, OreBefore = b.OreRemaining });
                 ActionExecutor.Emit(w, id, "SettlementDayCompleted", $"{b.Id}:wages={wages}:{output}={quantity}");
             }
             if (w.Clock.Tick % w.Time.Rules.TicksPerDay == 0) SettlementDailyEconomy.Advance(w,s);

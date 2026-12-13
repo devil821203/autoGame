@@ -24,6 +24,101 @@ internal static class HexWorldTests
             ActionKind.ConstructBuilding, MissionId: w.HexMap.BuildingDefinitions[0].Id, OrganizationId: "sect");
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("S06 a paid finite settlement mine supplies the local smith and stops after the reserve is exhausted", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "merchant");
+            var world = PlayableDemoScenario.Create("Finite town ore", 73419, role);
+            var map = world.HexMap!;
+            var town = map.Regional!.Regions[0].Town;
+            var source = world.Settlements.Single(settlement =>
+                map.Sites.Any(site => site.Id == settlement.SiteId && site.Anchor == town));
+            var daily = world.SettlementDailyEconomy!;
+            world.SettlementDailyEconomy = daily with { Mines = daily.Mines! with { OrePerDeposit = 3 } };
+            foreach (var settlement in world.Settlements)
+                for (int n = 0; n < settlement.Buildings.Count; n++)
+                    if (settlement.Buildings[n].OreRemaining.HasValue)
+                        settlement.Buildings[n] = settlement.Buildings[n] with { OreRemaining = 3 };
+            var mine = source.Buildings.Single(building => building.Kind == SettlementBuildingKind.Mine);
+            Check(mine.EmployeeCount > 0 && Inventory.Balance(world, source.OrganizationId, "mineral") == 0,
+                "The mine must use existing residents and no free starting mineral stock");
+            var smith = world.Characters.Single(actor => actor.Id == "npc:07");
+            world.Characters[world.Characters.IndexOf(smith)] = smith = smith with { HexPosition = town, DemoLocationId = "town" };
+            foreach (var (item, quantity) in DemoMarketTransport.MaterialRequirements(world, smith, world.LifeSystem!))
+            {
+                long deficit = quantity - Inventory.Balance(world, smith.Id, item);
+                if (item != "mineral" && deficit > 0)
+                    world.Ledger.Add(new(world.NextSequence++, 0, $"mine-fixture:{item}", "$genesis", smith.Id, item, deficit, "Genesis"));
+            }
+            Check(MarketOrderDecisions.LocalMaterialOrder(world, smith, DecisionSource.Npc)?.ResourceId != "mineral",
+                "The smith attempted to buy absent ore");
+            var simulator = new SimulationEngine(world);
+            long day = world.Time!.Rules.TicksPerDay * DiscreteTime.SecondsPerStep(world);
+            simulator.AdvanceTo(day);
+            var snapshot = simulator.Snapshot();
+            var purchase = MarketOrderDecisions.LocalMaterialOrder(snapshot, smith, DecisionSource.Npc);
+            Check(purchase is { Kind: ActionKind.SettlementBuy, ResourceId: "mineral" } && purchase.TargetId == source.Id,
+                "The smith did not find the actual local shop deposit output");
+            simulator.Submit(purchase!);
+            simulator.AdvanceTo(day * 3);
+            var settled = simulator.Snapshot();
+            var spent = settled.Settlements.Single(town => town.Id == source.Id).Buildings.Single(building => building.Id == mine.Id);
+            var paid = settled.SettlementDays.Where(row => row.SettlementId == source.Id && row.BuildingId == mine.Id).ToArray();
+            Check(spent.OreRemaining == 0 && spent.EmployeeCount == 0 && paid.Length <= 2 && paid.Sum(row => row.Quantity) == 3 &&
+                Inventory.Balance(settled, source.OrganizationId, "mineral") == 2 && Inventory.Balance(settled, smith.Id, "mineral") == 1,
+                "Mine production, settlement purchase and exhausted jobs did not preserve the finite balance");
+            var loaded = WorldCodec.Deserialize(WorldCodec.Serialize(settled));
+            Check(WorldCodec.Digest(loaded) == WorldCodec.Digest(settled), "Depleted stock did not survive save and reload");
+        }),
+        ("S06 the smith buys real ore at the town book and settles it through refinement", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "merchant");
+            var world = PlayableDemoScenario.Create("Ore supply", 73419, role);
+            var region = world.HexMap!.Regional!.Regions[0];
+            string seller = world.ControlledCharacterId;
+            var smith = world.Characters.Single(actor => actor.Id == "npc:07");
+            int position = world.Characters.IndexOf(smith);
+            world.Characters[position] = smith = smith with { HexPosition = region.Town, DemoLocationId = "town" };
+            long price = world.SettlementRules!.Prices.Single(item => item.Item == "mineral").Sell;
+            Check(world.Time!.MarketOrders!.Settings.BasePrices["mineral"] == price &&
+                Inventory.Balance(world, smith.Id, "mineral") == 0, "The ore reference must use the settlement price and supply no stock");
+            foreach (var (item, required) in DemoMarketTransport.MaterialRequirements(world, smith, world.LifeSystem!))
+                if (item != "mineral") Seed(smith.Id, item, Math.Max(0, required - Inventory.Balance(world, smith.Id, item)));
+            Seed(smith.Id, "spirit-stone", Math.Max(0, price - Inventory.Balance(world, smith.Id, "spirit-stone")));
+            Seed(seller, "mineral", 1);
+            long sellerMoney = Inventory.Balance(world, seller, "spirit-stone");
+            long ironBefore = Inventory.Balance(world, smith.Id, "iron-material");
+            var offer = new ActionIntent("ore-fixture-offer", seller, region.MarketOwner, "mineral", 1, 0,
+                DecisionSource.Player, ActionKind.PlaceMarketSell, LimitPrice: price);
+            var engine = new SimulationEngine(world);
+            long step = MarketOrders.Duration(world);
+            engine.Submit(offer);
+            engine.AdvanceTo(step);
+            var buy = MarketOrderDecisions.LocalMaterialOrder(engine.Snapshot(), smith, DecisionSource.Npc);
+            Check(buy is { Kind: ActionKind.PlaceMarketBuy, ResourceId: "mineral", Quantity: 1 }, "Smith did not choose an ordinary local ore purchase");
+            engine.Submit(buy!);
+            engine.AdvanceTo(2 * step);
+            var supplied = engine.Snapshot();
+            Check(supplied.Time!.MarketOrders!.Fills.Single(fill => fill.BuyOrderId == buy!.Id).SellOrderId == offer.Id &&
+                Inventory.Balance(supplied, seller, "mineral") == 0 && Inventory.Balance(supplied, seller, "spirit-stone") == sellerMoney + price &&
+                Inventory.Balance(supplied, smith.Id, "mineral") == 1, "Purchase bypassed finite stock or true payment");
+            var refine = new ActionIntent("refine-bought-ore", smith.Id, smith.Id, "refine-iron", 1, 0,
+                DecisionSource.Npc, ActionKind.CraftLifeItem);
+            engine.Submit(refine);
+            engine.AdvanceTo(2 * step);
+            var work = engine.Snapshot().LifeSystem!.Work.Single(item => item.Intent.Id == refine.Id);
+            engine.AdvanceTo(work.DueAtSeconds ?? work.DueTick * DiscreteTime.SecondsPerStep(world));
+            var finished = engine.Snapshot();
+            Check(Inventory.Balance(finished, smith.Id, "mineral") == 0 &&
+                Inventory.Balance(finished, smith.Id, "iron-material") == ironBefore + 1 &&
+                finished.LifeSystem!.Receipts.Count(item => item.ActionId == refine.Id) == 1, "Paid ore did not fund exactly one normal batch");
+
+            void Seed(string owner, string item, long quantity)
+            {
+                if (quantity > 0) world.Ledger.Add(new(world.NextSequence++, 0, $"ore-fixture:{owner}:{item}", "$genesis", owner, item, quantity, "Genesis"));
+            }
+        }),
         ("S06 a physician can deliver surplus herbs while retaining enough medicine for patients", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

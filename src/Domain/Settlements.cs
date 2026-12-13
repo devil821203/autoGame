@@ -12,6 +12,8 @@ public sealed record SettlementBuilding(string Id, SettlementBuildingKind Kind, 
     public int? Level { get; init; }
     public decimal TaxRemainder { get; init; }
     public int LaborCount { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? OreRemaining { get; init; }
 }
 // Assets belong to the existing OrganizationId ledger account, never a duplicate inventory.
 public sealed class SettlementState

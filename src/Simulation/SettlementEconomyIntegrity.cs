@@ -36,6 +36,10 @@ public static class SettlementEconomyIntegrity
         }
         ValidateRules(r);
         if (w.Time is null) throw new InvalidDataException("Settlement economy requires calendar");
+        var mineRules = w.SettlementDailyEconomy?.Mines;
+        mineRules?.Validate(r.EmployeeLimit);
+        if (mineRules is not null && w.SettlementOperationRules is not null)
+            throw new InvalidDataException("Finite deposits require the Demo's existing paid settlement operations");
         foreach (var s in w.Settlements)
         {
             if (!w.Organizations.Any(o => o.Id == s.ResidentsAccountId) || s.OrganizationId == s.ResidentsAccountId ||
@@ -48,6 +52,13 @@ public static class SettlementEconomyIntegrity
                 s.Buildings.Any(b => b.PaidThroughTick < 0 || b.PaidThroughTick > w.Clock.Tick || w.SettlementOperationRules is null&&b.EmployeeLimit > r.EmployeeLimit) ||
                 s.Influence.Any(p => p.Value < 0 || !w.Organizations.Any(o => o.Id == p.Key)))
                 throw new InvalidDataException("Invalid settlement runtime state: " + s.Id);
+            foreach (var building in s.Buildings)
+            {
+                bool finiteMine = mineRules is not null && building.Kind == SettlementBuildingKind.Mine;
+                if (finiteMine != building.OreRemaining.HasValue || building.OreRemaining is long remaining &&
+                    (remaining < 0 || remaining > mineRules!.OrePerDeposit || remaining == 0 && building.EmployeeCount != 0))
+                    throw new InvalidDataException("Invalid finite ore stock or staffing: " + building.Id);
+            }
         }
         if (w.SettlementDays.Select(d => d.Id).Distinct().Count() != w.SettlementDays.Count ||
             w.SettlementDays.Select(d => (d.SettlementId,d.BuildingId,d.Tick)).Distinct().Count() != w.SettlementDays.Count ||
@@ -56,6 +67,7 @@ public static class SettlementEconomyIntegrity
         var ledgerByAction=w.Ledger.Where(e=>e.Reason is "SettlementWages" or "SettlementProduced" or "SettlementSupport").ToLookup(e=>e.ActionId);
         var shift=w.SettlementDailyEconomy?.Ages?.HoursPerShift;
         var hoursByDay=new Dictionary<(string,long),long>();
+        var deposits = new Dictionary<(string Settlement, string Building), (long Remaining, long Tick)>();
         foreach (var d in w.SettlementDays)
         {
             if(d.WorkerHours != (long?)shift*d.Employees || shift.HasValue && d.Tick%w.Time.Rules.TicksPerDay!=0)
@@ -74,6 +86,16 @@ public static class SettlementEconomyIntegrity
                 throw new InvalidDataException("Missing or unexpected freshwater for farm production");
             long expected = d.Output is null ? 0 : checked(d.Employees * r.DailyOutput(b.Kind));
             if (farmRules is not null && d.FarmWater is { } water) expected = farmRules.Yield(expected, water);
+            if (b.OreRemaining.HasValue != d.OreBefore.HasValue) throw new InvalidDataException("Missing or unexpected ore receipt");
+            if (d.OreBefore is long ore)
+            {
+                var key = (s.Id, b.Id);
+                var prior = deposits.GetValueOrDefault(key, (Remaining: mineRules!.OrePerDeposit, Tick: 0L));
+                if (d.Tick <= prior.Tick || ore <= 0 || ore != prior.Remaining)
+                    throw new InvalidDataException("Ore history differs from the finite deposit");
+                expected = Math.Min(expected, ore);
+                deposits[key] = (ore - expected, d.Tick);
+            }
             if (d.Quantity != expected ||
                 ledgerByAction[d.Id].Count(e => e.Tick == d.Tick && e.From == s.OrganizationId &&
                     e.To == s.ResidentsAccountId && e.ResourceId == "spirit-stone" && e.Quantity == d.Wages && e.Reason == "SettlementWages") != 1 ||
@@ -81,6 +103,12 @@ public static class SettlementEconomyIntegrity
                     e.To == s.OrganizationId && e.Tick == d.Tick && e.ResourceId == d.Output && e.Quantity == d.Quantity && e.Reason == "SettlementProduced") != 1))
                 throw new InvalidDataException("Invalid settlement payroll/production receipt");
         }
+        if (mineRules is not null)
+            foreach (var s in w.Settlements)
+                foreach (var mine in s.Buildings.Where(building => building.OreRemaining.HasValue))
+                    if (mine.OreRemaining != deposits.GetValueOrDefault((s.Id, mine.Id),
+                        (Remaining: mineRules.OrePerDeposit, Tick: 0L)).Remaining)
+                        throw new InvalidDataException("Ore stock differs from actual settlement production");
         foreach(var population in w.SettlementPopulationGrowth)
         {
             hoursByDay.Remove((population.SettlementId,population.Tick),out long hours);
