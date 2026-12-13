@@ -1,0 +1,8 @@
+2026-12-14 | 調整01 S06、S07、S10 | 純 Git 6246a0e 雙種子首年。
+兩組各 120 日與 207372 筆決策，無日報缺漏，SQLite 日報及市場照帳稽核各 2/2，共 6/6。原日報具名族群連續 120 日未有正數。
+73419：70 筆委託、106 單位，末成交第 114 日，最長無成交 10 日、末段 6 日。小型獵物棲地 4059 格均可狩獵，1 格曾狩獵且已有回復。年檔 530837504 B，8F28A21016F7D652BC69E2DA8A6D946724C2D96964BE5F7CD94DA2B2C224C9B8。
+73420：69 筆委託、109 單位，末成交第 116 日，最長無成交 25 日、末段 4 日。小型獵物棲地 4060 格均可狩獵，1 格曾狩獵且已有回復。年檔 529522688 B，121BC942B0229492E1121387C550C33F6819831E162C718DBB5557C768F1AAA9。
+共用狩獵產能與曆日回復算法，為 --demo-ecology-audit 補上區域級小型獵物、可狩獵及曾恢復格數，保留日報結構與重播資料。實際兩份首年 SQLite 以新版 Headless --demo-ecology-audit 2/2。
+指令：.tools/s11-pure-6246a0e/headless/Headless.dll --demo-soak-audit <soak> <seed> 120、--demo-checkpoint-audit <year-1.sqlite> <day-000120.json>、--demo-market-audit <year-1.sqlite>。新版 .tools/s10-small-game-audit/headless/Headless.dll --demo-ecology-audit <year-1.sqlite>。
+Acceptance.dll --batch-only 204/204，完整 745/745。原始證據 .tools/s11-pure-6246a0e/year1-*.log 與 .tools/s10-small-game-audit/{seed-73419.json,seed-73420.json,batch.log,full.log}。
+兩組仍繼續至十年，該版本與舊版的種子相同但含多項變更，結果用於新版整體觀察。50、100 年未開始。

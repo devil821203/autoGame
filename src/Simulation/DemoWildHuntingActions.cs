@@ -2,6 +2,9 @@ using Cultivation.Domain;
 
 namespace Cultivation.Simulation;
 
+public sealed record SmallGameCoverage(string? RegionId, int HuntingCells, int CellsWithGame, int CellsBelowCapacity,
+    int VisitedHuntingCells, int RecoveredHuntingCells);
+
 public static class DemoWildHuntingActions
 {
     internal const string Source = "$demo-wild-hunt";
@@ -17,6 +20,26 @@ public static class DemoWildHuntingActions
         int capacity = Capacity(map, tile, state.Rules);
         var last = state.Hunts.LastOrDefault(hunt => hunt.Site == cell);
         return Restored(world.Time!.Rules.TicksPerDay, state.Rules, capacity, world.Clock.Tick, last);
+    }
+
+    public static SmallGameCoverage[] SummarizeForAudit(WorldState world)
+    {
+        if (world.HexMap is not { DemoWildHunting: { } state } map || world.Time is not { } time)
+            return [];
+
+        var lastByCell = new Dictionary<HexCoord, DemoWildHuntReceipt>();
+        foreach (var receipt in state.Hunts) lastByCell[receipt.Site] = receipt;
+        return map.Tiles.Where(IsHuntingGround).Select(tile =>
+            {
+                int capacity = Capacity(map, tile, state.Rules);
+                var last = lastByCell.GetValueOrDefault(tile.Coord);
+                int amount = Restored(time.Rules.TicksPerDay, state.Rules, capacity, world.Clock.Tick, last);
+                return (RegionId: RegionGeometry.At(map, tile.Coord)?.Id, Capacity: capacity, Amount: amount, Last: last);
+            })
+            .GroupBy(cell => cell.RegionId).OrderBy(cells => cells.Key, StringComparer.Ordinal)
+            .Select(cells => new SmallGameCoverage(cells.Key, cells.Count(), cells.Count(cell => cell.Amount > 0),
+                cells.Count(cell => cell.Amount < cell.Capacity), cells.Count(cell => cell.Last is not null),
+                cells.Count(cell => cell.Last is not null && cell.Amount > cell.Last.After))).ToArray();
     }
 
     internal static string? Validate(WorldState world, ActionIntent intent)

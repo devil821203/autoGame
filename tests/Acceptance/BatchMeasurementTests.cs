@@ -85,6 +85,42 @@ internal static class BatchMeasurementTests
         }
     }
 
+    private static void VerifySmallGameCoverage()
+    {
+        var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+            .Single(candidate => candidate.Id == "wanderer");
+        var world = PlayableDemoScenario.Create("Small game audit", 73419, role);
+        var map = world.HexMap!;
+        var tile = map.Tiles.First(item => item.Forest && HexNavigation.Passable(item) &&
+            item.Settlement is null && item.PlaceId is null && RegionGeometry.At(map, item.Coord) is not null);
+        int index = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+        var player = world.Characters[index] with
+        {
+            HexPosition = tile.Coord, DemoLocationId = RegionGeometry.LocalPlace(map, tile.Coord),
+            RegionId = RegionGeometry.At(map, tile.Coord)!.Id
+        };
+        world.Characters[index] = player;
+        string region = player.RegionId!;
+        var baseline = DemoWildHuntingActions.SummarizeForAudit(world).Single(row => row.RegionId == region);
+        int abundance = DemoWildHuntingActions.Abundance(world, player.Id, tile.Coord)!.Value;
+        Check(baseline.HuntingCells > 1 && baseline.CellsWithGame == baseline.HuntingCells &&
+            baseline.VisitedHuntingCells == 0, "The audit omitted fresh habitat with no stored receipts");
+        world.RandomState = Enumerable.Range(1, 1000).Select(value => (ulong)value).First(seed =>
+            (int)((ulong)new SeededRandom(seed).NextUInt32() * 100 >> 32) < abundance);
+        var engine = new SimulationEngine(world);
+        engine.Submit(new("s10-audit-hunt", player.Id, tile.Coord.ToString(), "food", 1, 0,
+            DecisionSource.Player, ActionKind.HuntSmallGame));
+        engine.AdvanceTo(DiscreteTime.SecondsPerStep(world));
+        var hunted = DemoWildHuntingActions.SummarizeForAudit(engine.Snapshot()).Single(row => row.RegionId == region);
+        Check(hunted is { VisitedHuntingCells: 1, RecoveredHuntingCells: 0, CellsBelowCapacity: 1 },
+            "The audit did not show the actual successful hunt's habitat as depleted");
+        engine.AdvanceTo(3L * world.Time!.Rules.TicksPerDay * DiscreteTime.SecondsPerStep(world));
+        var recovered = DemoWildHuntingActions.SummarizeForAudit(engine.Snapshot()).Single(row => row.RegionId == region);
+        Check(recovered is { VisitedHuntingCells: 1, RecoveredHuntingCells: 1, CellsBelowCapacity: 0 } &&
+            recovered.CellsWithGame == baseline.CellsWithGame,
+            "The audit did not show recovery through the shared simulation calendar");
+    }
+
     private static void VerifyMarketSnapshotCoverage()
     {
         var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
@@ -324,6 +360,7 @@ internal static class BatchMeasurementTests
         ("S10 sparse long-run checkpoints preserve daily replay and reject a conflicting prepublished report", VerifySoakCheckpointCadence),
         ("D11 daily audit rejects negative populations and resource imbalances before the final report", VerifySoakAuditDailyInvariants),
         ("D11 market audit reports stock and purchasing power even when the book is empty", VerifyMarketSnapshotCoverage),
+        ("S10 ecology audit counts fresh, hunted and recovered small-game habitat", VerifySmallGameCoverage),
         ("Long history snapshots preserve every ledger row, event and processed ID with independent lists",()=>{
             var original=DemoWorld.Create();
             for(int i=0;i<20000;i++)

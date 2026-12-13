@@ -97,6 +97,7 @@ public static class DemoSoakAudit
         {
             Seed = map.Regional?.Seed, WorldSeconds = world.Time?.DiscreteEvents?.WorldTime,
             ecology.Populations, Dens = denNodes, Danger = danger,
+            SmallGame = DemoWildHuntingActions.SummarizeForAudit(world),
             Combatants = world.Characters.Where(actor => linkedActors.ContainsKey(actor.Id))
                 .Select(actor => new { actor.Id, actor.Health, Population = linkedActors[actor.Id] }),
             Battles = battles, Settlements = settlements
