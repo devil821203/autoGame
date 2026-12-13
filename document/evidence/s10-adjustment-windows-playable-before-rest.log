@@ -1,0 +1,57 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2582)
+PLAYABLE_DEMO_ROLE_PASS mortal
+PLAYABLE_DEMO_ROLE_ACTIVITY_PASS mortal
+PLAYABLE_DEMO_ROLE_PASS wanderer
+D09_MAP_AVATAR_PASS wanderer hex:2:3 -> hex:2:4 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:2:4 -> hex:2:3 idle_up
+D09_MAP_AVATAR_PASS wanderer hex:2:3 -> hex:2:4 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:2:4 -> hex:2:5 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:2:5 -> hex:2:6 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:2:6 -> hex:2:7 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:2:7 -> hex:2:8 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:2:8 -> hex:2:9 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:2:9 -> hex:2:10 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:2:10 -> hex:3:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:3:10 -> hex:2:10 idle_left
+D09_MAP_AVATAR_PASS wanderer hex:2:10 -> hex:3:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:3:10 -> hex:4:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:4:10 -> hex:5:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:5:10 -> hex:6:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:6:10 -> hex:7:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:7:10 -> hex:8:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:8:10 -> hex:9:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:9:10 -> hex:10:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:10:10 -> hex:11:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:11:10 -> hex:12:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:12:10 -> hex:13:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:13:10 -> hex:14:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:14:10 -> hex:15:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:15:10 -> hex:16:10 idle_right
+D09_MAP_AVATAR_PASS wanderer hex:16:10 -> hex:16:11 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:11 -> hex:16:12 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:12 -> hex:16:13 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:13 -> hex:16:14 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:14 -> hex:16:15 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:15 -> hex:16:16 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:16 -> hex:16:17 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:17 -> hex:16:18 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:18 -> hex:16:19 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:19 -> hex:16:20 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:20 -> hex:16:21 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:21 -> hex:16:22 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:22 -> hex:16:23 idle_down
+D09_MAP_AVATAR_PASS wanderer hex:16:23 -> hex:16:24 idle_down
+ERROR: System.InvalidOperationException: Travel to visible neighbor hex:16:25 failed: Insufficient stamina; rest first
+   at Cultivation.Presentation.Main.VerifyPlayableDemoFirstActivity(DemoStartingRole role, WorldState opening) in G:\git\autoGame\.tools\s10-adjustment-performance\checkout\src\Presentation\Main.PlayableDemo.cs:line 460
+   at Cultivation.Presentation.Main.PlayableDemoSmoke(LineEdit characterName, LineEdit seed, OptionButton rolePicker, LineEdit playerGoal, DemoStartingRole[] roles, Button fixedWorld, Button customWorld) in G:\git\autoGame\.tools\s10-adjustment-performance\checkout\src\Presentation\Main.PlayableDemo.cs:line 327
+   at: void Cultivation.Presentation.Main.PlayableDemoSmoke(Godot.LineEdit, Godot.LineEdit, Godot.OptionButton, Godot.LineEdit, Cultivation.Domain.DemoStartingRole[], Godot.Button, Godot.Button) (G:/git/autoGame/.tools/s10-adjustment-performance/checkout/src/Presentation/Main.PlayableDemo.cs:327)
+   C# backtrace (most recent call first):
+       [0] void Godot.GD.PushError(string)
+       [1] void Cultivation.Presentation.Main.PlayableDemoSmoke(Godot.LineEdit, Godot.LineEdit, Godot.OptionButton, Godot.LineEdit, Cultivation.Domain.DemoStartingRole[], Godot.Button, Godot.Button) (G:\git\autoGame\.tools\s10-adjustment-performance\checkout\src\Presentation\Main.PlayableDemo.cs:327)
+       [2] void Cultivation.Presentation.Main+<>c__DisplayClass198_0.<OpenPlayableDemo>b__10() (G:\git\autoGame\.tools\s10-adjustment-performance\checkout\src\Presentation\Main.PlayableDemo.cs:206)
+       [3] void Godot.Callable.<From>g__Trampoline|1_0(object, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&)
+       [4] void Godot.DelegateUtils.InvokeWithVariantArgs(nint, System.Void*, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_variant*)

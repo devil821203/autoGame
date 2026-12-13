@@ -32,7 +32,7 @@ public static class DemoBreakthroughActions
 
     public static DemoLifeSpan? Life(WorldState world, CharacterState actor) =>
         world.Time?.DemoLifeRules is { } rules && actor.MortalCultivation is { DemoLife: { } life } state
-            ? life.At(CalendarCalculator.Date(world.Clock.Tick, world.Time.Rules).Year, state.Stage, rules)
+            ? life.At(CalendarCalculator.Year(world.Clock.Tick, world.Time.Rules), state.Stage, rules)
             : null;
 
     internal static string? Validate(WorldState world, ActionIntent intent)

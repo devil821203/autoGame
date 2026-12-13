@@ -54,6 +54,9 @@ public sealed class WorldTimeState
 }
 public static class CalendarCalculator
 {
+    public static long Year(long tick, TimeRules rules) =>
+        tick / rules.TicksPerDay / rules.DaysPerSeason / 4 + 1;
+
     public static CalendarDate Date(long tick, TimeRules rules)
     {
         long days = tick / rules.TicksPerDay;

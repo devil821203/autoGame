@@ -1,0 +1,26 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+Godot_v4.7.2-stable_mono_win64_console.exe : ERROR: Failed to read the root certificate store.
+位於 線路:14 字元:5
++     & $godot --path $project --resolution 1920x1080 -- @flags *> "$r/ ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: Failed t...tificate store.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2582)
+D11_UPDATE frame=0 world_seconds=600 frame_ms=148.77 advance_ms=143.05 clone_ms=9.23 validation_ms=17.51 decision_event_ms=78.89 decisions=24 pending=7 allocated_bytes=13478864
+D11_UPDATE frame=30 world_seconds=1200 frame_ms=45.79 advance_ms=42.62 clone_ms=4.14 validation_ms=9.74 decision_event_ms=24.24 decisions=12 pending=8 allocated_bytes=6865928
+D11_UPDATE frame=60 world_seconds=1800 frame_ms=46.69 advance_ms=43.53 clone_ms=4.27 validation_ms=13.13 decision_event_ms=19.39 decisions=12 pending=12 allocated_bytes=6078520
+D11_UPDATE frame=90 world_seconds=2400 frame_ms=26.48 advance_ms=23.39 clone_ms=2.29 validation_ms=6.85 decision_event_ms=10.57 decisions=12 pending=16 allocated_bytes=4505896
+D11_UPDATE frame=120 world_seconds=3000 frame_ms=16.62 advance_ms=13.31 clone_ms=1.98 validation_ms=5.45 decision_event_ms=4.76 decisions=12 pending=20 allocated_bytes=4814640
+D11_UPDATE frame=150 world_seconds=3600 frame_ms=17.64 advance_ms=14.39 clone_ms=4.55 validation_ms=5.90 decision_event_ms=3.25 decisions=12 pending=28 allocated_bytes=4604664
+D11_UPDATE frame=180 world_seconds=4200 frame_ms=16.65 advance_ms=10.90 clone_ms=1.86 validation_ms=5.70 decision_event_ms=2.66 decisions=12 pending=36 allocated_bytes=3843432
+D11_UPDATE frame=210 world_seconds=4800 frame_ms=16.77 advance_ms=12.56 clone_ms=3.95 validation_ms=5.29 decision_event_ms=2.56 decisions=12 pending=42 allocated_bytes=4561936
+D11_MAP cells=4096 frontier_chunks=0 simulation_multiplier=1
+D11_PACING mode=frames updates=8 elapsed_ms=4153.24
+D11_FRAME_COST renders=19 render_sum_ms=97.78 render_snapshot_sum_ms=71.66 simulation_clone_sum_ms=32.28 validation_sum_ms=69.56
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=57.79 p99_frame_ms=45.79 max_frame_ms=148.77 simulation_mean_ms=38.07 simulation_max_ms=143.76 world_seconds=4800 peak_working_bytes=481488896
+D11_FRAME_DISTRIBUTION p95_frame_ms=16.83 low_1pct_fps=12.44 process_cpu_ms=2062.50
+WARNING: 2 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

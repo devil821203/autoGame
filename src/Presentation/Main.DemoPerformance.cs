@@ -59,6 +59,7 @@ public partial class Main
             renderSnapshotSamples=[];
             long last = Stopwatch.GetTimestamp(), measureStart = last;
             using var process = Process.GetCurrentProcess();
+            TimeSpan initialCpu = process.TotalProcessorTime;
             while (realTimePacing
                 ? updates.Count < steps || Stopwatch.GetElapsedTime(measureStart, last).TotalSeconds < steps * secondsPerUpdate
                 : frames.Count < frameBudget)
@@ -85,12 +86,16 @@ public partial class Main
                 frames.Add(Stopwatch.GetElapsedTime(last,now).TotalMilliseconds);
                 last = now;
             }
+            double measuredCpuMilliseconds = (process.TotalProcessorTime - initialCpu).TotalMilliseconds;
             foreach (var sample in samples)
             {
                 var d = sample.Diagnostics;
                 GD.Print(FormattableString.Invariant($"D11_UPDATE frame={sample.Frame} world_seconds={sample.Seconds} frame_ms={frames[sample.Frame]:F2} advance_ms={d.TotalMilliseconds:F2} clone_ms={d.CloneMilliseconds:F2} validation_ms={d.ValidationMilliseconds:F2} decision_event_ms={d.AiMilliseconds:F2} decisions={d.Decisions} pending={d.PendingEvents} allocated_bytes={d.AllocatedBytes}"));
             }
             frames.Sort();
+            int tail = Math.Max(1, (int)Math.Ceiling(frames.Count * 0.01));
+            double lowOnePercentFps = 1000 / frames.TakeLast(tail).Average();
+            double p95 = frames[(int)Math.Ceiling(frames.Count * 0.95) - 1];
             var finalWorld = engine.Snapshot();
             var finalMap = finalWorld.HexMap!;
             if (updates.Count != steps || engine.WorldTimeSeconds != steps * 600L * multiplier)
@@ -102,6 +107,7 @@ public partial class Main
             if (realTimePacing) GD.Print($"D11_PACING_DIGEST {WorldCodec.Digest(finalWorld)}");
             GD.Print(FormattableString.Invariant($"D11_FRAME_COST renders={renderSamples.Count} render_sum_ms={renderSamples.Sum():F2} render_snapshot_sum_ms={renderSnapshotSamples.Sum():F2} simulation_clone_sum_ms={transactionClones.Sum():F2} validation_sum_ms={validations.Sum():F2}"));
             GD.Print(FormattableString.Invariant($"D11_MEASURE residents={residents} seed=73419 resolution=1920x1080 renderer={RenderingServer.GetVideoAdapterName()} frames={frames.Count} avg_fps={1000/frames.Average():F2} p99_frame_ms={frames[(int)Math.Ceiling(frames.Count*0.99)-1]:F2} max_frame_ms={frames[^1]:F2} simulation_mean_ms={updates.Average():F2} simulation_max_ms={updates.Max():F2} world_seconds={engine.WorldTimeSeconds} peak_working_bytes={process.PeakWorkingSet64}"));
+            GD.Print(FormattableString.Invariant($"D11_FRAME_DISTRIBUTION p95_frame_ms={p95:F2} low_1pct_fps={lowOnePercentFps:F2} process_cpu_ms={measuredCpuMilliseconds:F2}"));
             tree.Quit();
         }
         catch (Exception error) { GD.PrintErr("D11_MEASURE_FAIL " + error); GetTree().Quit(1); }
