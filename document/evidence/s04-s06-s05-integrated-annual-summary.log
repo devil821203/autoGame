@@ -1,0 +1,7 @@
+2026-12-13 S04／S05／S06 整合首年。兩組自同一個 eaa8e3c 候選新局出發，尚未含後續 S05 班次及 S08 命中更新。
+每組執行 Headless.dll --demo-checkpoint-audit <year-1.sqlite> <day-000120.json>、--demo-market-audit <year-1.sqlite>、--demo-soak-audit <folder> <seed> 120。六份稽核完成，可查回原始輸出。
+Seed 73419 120 日、207372 個決策、56 筆成交、93 單位。最後成交第 60 日，最長及期末無成交連續 60 日。
+Seed 73420 120 日、207372 個決策、64 筆成交、103 單位。最後成交第 111 日，最長 32 日，期末 9 日無成交。
+兩組期末谷地仍有 3 單位獸皮買單與 6 單位藥草買單，需繼續調查長期供應價格、旅程及剩餘資產。
+舊候選 Seed 73419 於第 62 日缺糧出現 Invalid stamina state or rules。保留舊 SQLite 後用修正版從複製件續至第 120 日，檢查點稽核通過，舊快照無森林採集選項。
+原始證據 .tools/s04-hunger-stamina/{fresh-audit-73419,audit-73420,audit-73419}-{checkpoint,market,days}.log。新局存檔在 integrated-annual 及續作存檔在 annual。
