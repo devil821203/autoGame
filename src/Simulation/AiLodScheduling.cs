@@ -5,24 +5,25 @@ namespace Cultivation.Simulation;
 
 internal static class AiLodScheduling
 {
-    internal static AiLod Level(WorldState w, CharacterState actor)
-    {
-        var player = w.Characters.Single(c => c.Id == w.ControlledCharacterId);
-        return actor.RegionId != player.RegionId ? AiLod.Remote : !w.DemoMapEnabled || actor.DemoLocationId == player.DemoLocationId ? AiLod.Nearby : AiLod.Regional;
-    }
-    internal static bool Due(WorldState w, CharacterState a, IReadOnlyDictionary<string, AiUpdateState> stamps, IReadOnlyDictionary<string, long> notifications)
+    private static AiLod Level(WorldState w, CharacterState actor, CharacterState player) =>
+        actor.RegionId != player.RegionId ? AiLod.Remote :
+            !w.DemoMapEnabled || actor.DemoLocationId == player.DemoLocationId ? AiLod.Nearby : AiLod.Regional;
+
+    internal static bool Due(WorldState w, CharacterState a, CharacterState player,
+        IReadOnlyDictionary<string, AiUpdateState> stamps, IReadOnlyDictionary<string, long> notifications)
     {
         if (w.Performance is not { } rules) return true;
-        if (!stamps.TryGetValue(a.Id, out var previous) || previous.RegionId != a.RegionId || previous.LocationId != a.DemoLocationId || previous.Lod != Level(w, a) ||
+        var level = Level(w, a, player);
+        if (!stamps.TryGetValue(a.Id, out var previous) || previous.RegionId != a.RegionId || previous.LocationId != a.DemoLocationId || previous.Lod != level ||
             a.Health < 30 || CombatActions.Active(w, a.Id) is not null || notifications.GetValueOrDefault(a.Id, -1) > previous.LastTick) return true;
-        int interval = Level(w, a) switch { AiLod.Nearby => rules.NearbyIntervalTicks, AiLod.Regional => rules.RegionalIntervalTicks, _ => rules.RemoteIntervalTicks };
+        int interval = level switch { AiLod.Nearby => rules.NearbyIntervalTicks, AiLod.Regional => rules.RegionalIntervalTicks, _ => rules.RemoteIntervalTicks };
         return w.Clock.Tick - previous.LastTick >= interval;
     }
-    internal static void Mark(WorldState w, CharacterState a)
+    internal static void Mark(WorldState w, CharacterState a, CharacterState player)
     {
         if (w.Performance is null) return;
         w.AiUpdates.RemoveAll(s => s.ActorId == a.Id);
-        w.AiUpdates.Add(new(a.Id, w.Clock.Tick, Level(w, a), a.RegionId, a.DemoLocationId));
+        w.AiUpdates.Add(new(a.Id, w.Clock.Tick, Level(w, a, player), a.RegionId, a.DemoLocationId));
     }
     internal static ScoredAction? RemoteChoice(WorldState w, CharacterState a)
     {

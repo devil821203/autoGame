@@ -102,6 +102,7 @@ public partial class Main
                 throw new InvalidOperationException("Performance probe did not run the expected simulation workload");
             int published = finalMap.Regional!.Frontier!.Published.Count;
             if (frontierTrip is not null && published == 0) throw new InvalidOperationException("Stress run did not publish a frontier chunk");
+            GD.Print(FormattableString.Invariant($"D11_DISPLAY refresh_hz={DisplayServer.ScreenGetRefreshRate(GetWindow().CurrentScreen):F2} vsync={DisplayServer.WindowGetVsyncMode()} max_fps={Engine.MaxFps}"));
             GD.Print($"D11_MAP cells={finalMap.Tiles.Count} frontier_chunks={published} simulation_multiplier={multiplier}");
             GD.Print(FormattableString.Invariant($"D11_PACING mode={(realTimePacing ? "real-time" : "frames")} updates={updates.Count} elapsed_ms={Stopwatch.GetElapsedTime(measureStart,last).TotalMilliseconds:F2}"));
             if (realTimePacing) GD.Print($"D11_PACING_DIGEST {WorldCodec.Digest(finalWorld)}");

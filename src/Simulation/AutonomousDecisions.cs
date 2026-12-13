@@ -19,6 +19,7 @@ internal static class AutonomousDecisions
                 .Concat(actors.Where(c => string.CompareOrdinal(c.Id, w.DecisionCursor) <= 0).OrderBy(c => c.Id, StringComparer.Ordinal)).ToArray();
         int evaluated = 0;
         var byId = spatial.ById;
+        var controlled = byId[w.ControlledCharacterId];
         var latestNotifications = requestedActors is null ? WorldSpatialIndex.LatestNotifications(w) : null;
         var stamps = requestedActors is null ? w.AiUpdates.ToDictionary(s => s.ActorId, StringComparer.Ordinal) : null;
         var relations = w.Relationships.ToLookup(r => r.FromId, StringComparer.Ordinal);
@@ -43,7 +44,8 @@ internal static class AutonomousDecisions
             if (requestedActors is null&&!NpcDecisionTiming.Ready(w, actor, latestNotifications!.GetValueOrDefault(actor.Id, -1))) continue;
             w.Time?.IdleDecisions.Remove(actor.Id);
             if (w.MortalTrainingWork.Any(t => t.Intent.ActorId == actor.Id) || spatial.ScheduledActors.Contains(actor.Id) || w.Pending.Any(t => t.Intent.ActorId == actor.Id) ||
-                w.Time is not null && TimeActions.Budget(w, actor.Id, budgets).BusyThroughTick > w.Clock.Tick || requestedActors is null&&!AiLodScheduling.Due(w, actor, stamps!, latestNotifications!)) continue;
+                w.Time is not null && TimeActions.Budget(w, actor.Id, budgets).BusyThroughTick > w.Clock.Tick ||
+                requestedActors is null && !AiLodScheduling.Due(w, actor, controlled, stamps!, latestNotifications!)) continue;
             if (actor.Stamina is { Resting: true } || w.Time?.ApRestingActors.Contains(actor.Id) == true || w.LifeSystem?.Work.Any(t => t.Intent.ActorId == actor.Id || t.Service?.ClientId == actor.Id) == true) continue;
             EventDecisions.RecordEvaluation(w, actor.Id);
             if (TimeActions.NeedsApRest(w, actor.Id, budgets) && TimeActions.Budget(w, actor.Id, budgets).Remaining == 0) {
@@ -69,7 +71,7 @@ internal static class AutonomousDecisions
                 evaluated++; continue;
             }
             evaluated++;
-            AiLodScheduling.Mark(w, actor);
+            AiLodScheduling.Mark(w, actor, controlled);
             if(EquipmentRepairActions.Decide(w,actor,source) is {} repair){
                 QueuePriority(repair, "Repair damaged equipment");
                 continue;
