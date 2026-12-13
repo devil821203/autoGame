@@ -51,10 +51,12 @@ internal static class StaminaActions
     }
     internal static void Complete(WorldState w, ActionIntent i)
     {
-        if (w.StaminaRules is not { } rules || w.Events.Any(e => e.ActionId == i.Id && e.Kind == "StaminaSpent")) return;
+        if (w.StaminaRules is not { } rules) return;
+        int activityCost = StaminaCalculator.Cost(i.Kind, rules);
+        if (activityCost == 0 || w.Events.Any(e => e.ActionId == i.Id && e.Kind == "StaminaSpent")) return;
         int index = w.Characters.FindIndex(c => c.Id == i.ActorId);
         var actor = w.Characters[index]; var state = actor.Stamina!;
-        int cost = Math.Min(state.Current, StaminaCalculator.Cost(i.Kind, rules));
+        int cost = Math.Min(state.Current, activityCost);
         if (cost == 0) return;
         int remaining = state.Current - cost;
         w.Characters[index] = actor with { Stamina = state with { Current = remaining, Unconscious = remaining == 0, Resting = remaining == 0 } };

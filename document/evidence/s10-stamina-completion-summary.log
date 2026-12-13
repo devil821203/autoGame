@@ -1,0 +1,10 @@
+2026-12-13 S10 無體力成本的委託結算直接結束體力流程。用於正常市場等不需體力扣帳的操作，仍有體力成本的操作保持原扣帳、重複識別與心境連動。
+Seed 73419 第 120 日真實 SQLite，825110 筆事件。舊函數、新函數各暖機 4 次後對無體力市場指令各測 100 次，沒有新增事件、體力相同。
+previous calls=100 ms=9386.170 bytes=10528
+current calls=100 ms=0.005 bytes=2528
+seed=73419 history_events=825110 parity=true
+同一份快照用 c3043a3 及新 Simulation.dll 正常自主推進 600 秒，完整摘要一致。由於單次測量，延遲僅記當次實測：
+start=10368000 until=10368600 elapsed_ms=1226.745 digest=E8CAFFDE4F9C725949BB8AC236F32C4C35528785C9DCD45E9D1916C108E3C40E
+start=10368000 until=10368600 elapsed_ms=1081.188 digest=E8CAFFDE4F9C725949BB8AC236F32C4C35528785C9DCD45E9D1916C108E3C40E
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s10-stamina-completion/core：成功。dotnet .tools/s10-stamina-completion/core/Acceptance.dll：737/737，失敗 0。
+原始輸出 .tools/s10-stamina-completion/{build,full,performance,advance-baseline,advance-current}.log。未從微量測推論 FPS，等候最新 Windows 候選。
