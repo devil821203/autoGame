@@ -51,6 +51,7 @@ public partial class Main
             await VerifyMapRest(viewport, canvas, sample);
             VerifyMapActivityPoses(canvas, sample);
             VerifyMapMealPose(canvas, sample, at);
+            VerifyMapDeliveryPose(canvas, sample);
             async Task<(Color Visible,Color Fog)> RenderAt(WorldState frame)
             {
                 canvas.Refresh(frame,null);
@@ -514,6 +515,57 @@ public partial class Main
         canvas.ResetAvatarPosition();
         canvas.Refresh(original, null);
         GD.Print("MAP_MEAL_POSE_PASS actual_ration=true paused=true expires=true same_snapshot_replay=false restored_replay=false");
+    }
+
+    private static void VerifyMapDeliveryPose(HexMapCanvas canvas, WorldState original)
+    {
+        var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+            .Single(item => item.Id == "sect-leader");
+        var start = PlayableDemoScenario.Create("搬運視窗驗收", 73420, role);
+        var actor = start.Characters.Single(character => character.Id == start.ControlledCharacterId);
+        var sect = start.Organizations.Single(organization => organization.Id == actor.OrganizationId);
+        if (Inventory.Balance(start, actor.Id, "herb") == 0)
+            start.Ledger.Add(new(start.NextSequence++, start.Clock.Tick, "map-carry-goods", "$genesis", actor.Id, "herb", 1, "Genesis"));
+        var simulation = new SimulationEngine(start);
+        const string mission = "map-carry-mission";
+        ActionIntent Command(ActionKind kind, string id) =>
+            new(id, actor.Id, sect.Id, "herb", 1, 0, DecisionSource.Player, kind, MissionId: mission);
+        simulation.Submit(Command(ActionKind.PublishMission, "map-carry-publish") with
+        {
+            MissionId = null, Offer = new(mission, 1, 1, start.Clock.Tick + 100, 1)
+        });
+        simulation.Step();
+        simulation.Submit(Command(ActionKind.AcceptMission, "map-carry-accept"));
+        simulation.Step();
+        var delivery = Command(ActionKind.DeliverMission, "map-carry-deliver");
+        simulation.Submit(delivery);
+        simulation.AdvanceTo(simulation.WorldTimeSeconds!.Value);
+        var pending = simulation.Snapshot();
+        var task = pending.Time!.Deferred.Single(item => item.Intent.Id == delivery.Id);
+        var avatar = canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
+        string digest = WorldCodec.Digest(pending);
+        canvas.ResetAvatarPosition();
+        canvas.SetWorldPaused(true);
+        canvas.Refresh(pending, null);
+        if (avatar.Animation.ToString() != "activity_carry" || avatar.IsPlaying() ||
+            avatar.SpriteFrames.GetFrameTexture("activity_carry", 0) is not AtlasTexture)
+            throw new InvalidOperationException("Accepted delivery did not show the frozen cargo pose");
+        canvas.ResetAvatarPosition();
+        var restored = WorldCodec.Deserialize(WorldCodec.Serialize(pending));
+        canvas.Refresh(restored, null);
+        if (avatar.Animation.ToString() != "activity_carry" || WorldCodec.Digest(restored) != digest)
+            throw new InvalidOperationException("Restored delivery lost its carry pose or changed the world");
+        var resumed = new SimulationEngine(restored);
+        resumed.AdvanceTo(task.DueAtSeconds ?? task.DueTick * DiscreteTime.SecondsPerStep(restored));
+        var settled = resumed.Snapshot();
+        canvas.Refresh(settled, null);
+        if (!avatar.Animation.ToString().StartsWith("idle_", StringComparison.Ordinal) ||
+            settled.Deliveries.Count(receipt => receipt.ActionId == delivery.Id && receipt.Quantity == 1) != 1)
+            throw new InvalidOperationException("Finished delivery did not settle once and return to the idle pose");
+        canvas.ResetAvatarPosition();
+        canvas.SetWorldPaused(false);
+        canvas.Refresh(original, null);
+        GD.Print("MAP_DELIVERY_POSE_PASS accepted=true paused=true restored=true settled_once=true idle_after=true");
     }
 
     private async Task VerifyMapAvatarFallback(SubViewport viewport, HexMapCanvas canvas, WorldState world)

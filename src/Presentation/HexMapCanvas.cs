@@ -254,6 +254,8 @@ public partial class HexMapCanvas : Control
         if (actor.Health <= 0) return "";
         if (actor.Stamina is { Resting: true } || snapshot.Time?.ApRestingActors.Contains(actor.Id) == true) return "rest";
         if (snapshot.MortalTrainingWork.Any(training => training.Intent.ActorId == actor.Id)) return "cultivate";
+        if (snapshot.Time?.Deferred.Any(task => task.Intent.ActorId == actor.Id && task.Intent.Kind == ActionKind.DeliverMission) == true)
+            return "carry";
         var work = snapshot.Scheduled.FirstOrDefault(task => task.Intent.ActorId == actor.Id)?.Intent.Kind;
         return work switch
         {
