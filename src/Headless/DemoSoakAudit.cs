@@ -191,10 +191,33 @@ public static class DemoSoakAudit
                 group.VenueId, group.ResourceId, group.OpenBuyUnits, group.OpenSellUnits,
                 group.ResidentStockAtVenue, group.ResidentStockAway
             });
+        var hunting = world.HexMap?.DemoWildHunting;
+        var hideSupply = hunting?.Hunts.Where(hunt => hunt.ActionId.StartsWith("hide-hunt:", StringComparison.Ordinal))
+            .GroupBy(hunt => hunt.Site).OrderBy(group => group.Key.Q).ThenBy(group => group.Key.R)
+            .Select(group =>
+            {
+                var last = group.Last();
+                return new
+                {
+                    Site = group.Key.ToString(),
+                    RegionId = RegionGeometry.At(world.HexMap!, group.Key)?.Id,
+                    Attempts = group.Count(),
+                    Catches = group.Count(hunt => hunt.Caught),
+                    HideUnits = group.Sum(hunt => (long)hunt.HideQuantity),
+                    LastAttemptTick = last.Tick,
+                    RemainingAfterLastAttempt = last.After,
+                    HabitatCapacityAtLastAttempt = last.Capacity
+                };
+            }).ToArray();
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             Seed = world.HexMap?.Regional?.Seed, WorldSeconds = now,
             Orders = orders, Providers = providers, StockByMarket = stockByMarket, MarketCoverage = marketCoverage,
+            CommercialHideSupply = hunting is null ? null : new
+            {
+                MinimumAbundance = hunting.Rules.MarketMinimumAbundance ?? 1,
+                Sites = hideSupply
+            },
             FillCount = book.Fills.Count, FilledUnits = book.Fills.Sum(f => f.Quantity)
         }));
     }

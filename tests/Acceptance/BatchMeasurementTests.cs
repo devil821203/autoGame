@@ -114,6 +114,10 @@ internal static class BatchMeasurementTests
             var result = JsonNode.Parse(output.ToString())!;
             Check(result["StockByMarket"]!.AsArray().Count == 0, "An empty order book reported live orders");
             Check(result["MarketCoverage"] is JsonArray, "Market audit omitted quiet venues");
+            var supply = result["CommercialHideSupply"]!;
+            Check(supply["Sites"]!.AsArray().Count == 0 &&
+                supply["MinimumAbundance"]!.GetValue<int>() == world.HexMap!.DemoWildHunting!.Rules.MarketMinimumAbundance,
+                "An untouched habitat reported commercial activity or the wrong threshold");
             var herb = result["MarketCoverage"]!.AsArray().Single(row =>
                 row!["VenueId"]!.GetValue<string>() == "market" && row["ResourceId"]!.GetValue<string>() == "herb")!;
             Check(herb["BestBid"] is null && herb["BestAsk"] is null &&
