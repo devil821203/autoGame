@@ -1,0 +1,15 @@
+2026-12-13 | S06/S10 Windows A94BC378 candidate, annual fixed-seed economic audit
+World source 41b03a8 plus verified scoped worktree overlay; Headless supports S10 cadence commit 6302317.
+dotnet Headless.dll --demo-soak .tools/s04-farm-water/annual-soak <seed> 1 --checkpoint-days 7
+dotnet Headless.dll --demo-checkpoint-audit <year-1.sqlite> <day-000120.json>
+dotnet Headless.dll --demo-market-audit <year-1.sqlite>
+dotnet Headless.dll --demo-soak-audit .tools/s04-farm-water/annual-soak <seed> 120
+D11_CHECKPOINT_AUDIT_PASS seed=73419 day=120 world_seconds=10368000
+seed=73419 decisions=207372 fills=51 units=88 first_fill_day=1 last_fill_day=11 closing_gap=109
+herb bid=4 demand=4 stock_at_venue=10 stock_away=8
+iron-material bid=5 demand=4 stock_at_venue=0 stock_away=0
+D11_CHECKPOINT_AUDIT_PASS seed=73420 day=120 world_seconds=10368000
+seed=73420 decisions=207372 fills=50 units=88 first_fill_day=1 last_fill_day=11 closing_gap=109
+herb bid=4 demand=4 stock_at_venue=10 stock_away=8
+iron-material bid=5 demand=4 stock_at_venue=0 stock_away=0
+Comparison: market-survey candidate 836c7cf each 37 trades / 56 items, 109 closing non-trade days. The newest candidate increases early fills; persistent iron inputs and herb availability remain unaddressed.
