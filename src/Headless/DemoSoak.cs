@@ -55,8 +55,11 @@ public static class DemoSoak
                     throw new InvalidOperationException($"Unattended run stopped at {time}: {progress}");
                 time = progress.WorldTime;
             } while (progress.Reason != AdvanceStopReason.TargetReached);
-            var sample = engine.Snapshot();
             long day = time/dayLength;
+            bool milestone = day % daysPerYear == 0 && day / daysPerYear is 1 or 10 or 50 or 100;
+            bool needsCheckpoint = milestone || day % checkpointDays == 0 || time == end;
+            var snapshot = needsCheckpoint ? engine.Snapshot() : null;
+            var sample = snapshot is null ? engine.CaptureDemoDailySample() : DemoDailySample.FromSnapshot(snapshot);
             string report = Path.Combine(root, $"day-{day:D6}.json");
             string payload = SerializeDailyReport(seed, day, time, sample);
             bool alreadyReported = File.Exists(report);
@@ -64,9 +67,8 @@ public static class DemoSoak
                 !JsonNode.DeepEquals(JsonNode.Parse(File.ReadAllText(report)), JsonNode.Parse(payload)))
                 throw new InvalidDataException($"Replayed day differs from its published report: {report}");
 
-            bool milestone = day % daysPerYear == 0 && day / daysPerYear is 1 or 10 or 50 or 100;
-            if (milestone || day % checkpointDays == 0 || time == end)
-                PublishCheckpoint(store, sample, checkpoint, milestone ? Path.Combine(root, $"year-{day / daysPerYear}.sqlite") : null);
+            if (snapshot is not null)
+                PublishCheckpoint(store, snapshot, checkpoint, milestone ? Path.Combine(root, $"year-{day / daysPerYear}.sqlite") : null);
             if (!alreadyReported) PublishDailyReport(report, payload);
             Console.WriteLine($"D11_DAY seed={seed} day={day} world_seconds={time}");
         }
@@ -113,18 +115,17 @@ public static class DemoSoak
         }
     }
 
-    internal static string SerializeDailyReport(ulong seed, long day, long time, WorldState sample)
+    internal static string SerializeDailyReport(ulong seed, long day, long time, WorldState sample) =>
+        SerializeDailyReport(seed, day, time, DemoDailySample.FromSnapshot(sample));
+
+    private static string SerializeDailyReport(ulong seed, long day, long time, DemoDailySample sample)
     {
         var summary = new
         {
-            Seed=seed, Day=day, WorldSeconds=time, Actors=sample.Characters.Count(a=>a.Health>0),
-            LivingResidents=sample.Characters.Count(a=>a.Health>0 && a.MonsterKind==MonsterKind.None && a.Id!=sample.ControlledCharacterId),
-            Settlements=sample.Settlements.Select(s=>new{s.Id,s.Population,s.WorkingPopulation}),
-            Ecology=sample.HexMap!.Ecology?.Populations,
+            Seed=seed, Day=day, WorldSeconds=time, sample.Actors,
+            sample.LivingResidents, sample.Settlements, sample.Ecology,
             Resources=DemoResourceAudit.ResourceReport(sample),
-            LastTrades=sample.Trades.GroupBy(t=>(t.MarketId,t.ResourceId)).Select(g=>g.Last()),
-            LastOrderBookFills=sample.Time!.MarketOrders?.Fills.GroupBy(f=>(f.VenueId,f.ResourceId)).Select(g=>g.Last()),
-            Decisions=sample.Time!.EventDecisions?.Evaluations
+            sample.LastTrades, sample.LastOrderBookFills, sample.Decisions
         };
         return JsonSerializer.Serialize(summary);
     }

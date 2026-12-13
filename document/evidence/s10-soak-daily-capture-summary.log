@@ -1,0 +1,9 @@
+2026-12-14 Asia/Taipei | 調整01 S10/T20 | dev f5f01f4
+前置原子 SQLite 與既有日報欄位。一般日期讀取明確的日報資料及可安全持有的帳本副本；檢查點時沿用完整保存與一致性驗證。未新增存檔欄位。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -m:1 -p:NuGetAudit=false -o .tools/s10-soak-daily-capture/out；0 警告、0 錯誤。
+dotnet .tools/s10-soak-daily-capture/out/Acceptance.dll --batch-only 207/207；完整 770/770。涵蓋每三日快照回放、每日報告與錯誤拒絕。
+以 Headless.dll --demo-checkpoint-report 核對已發布候選 d87b9b5 雙種子第 120 日及 73419 第 360 日；三份 JSON 文字均逐字一致，僅命令輸出行終止符不同。
+以 scratch `ReportCaptureProbe.dll` 比較完整世界快照擷取投影或直接日報擷取。每規模兩組前後各 7 筆，驗所有欄位及帳本內容一致，清除樣本帳本時正式引擎帳本保持。階段不含後續資源審計、序列化或存檔。
+第 120 日兩種子舊 488.80–715.11 ms／約 47.91–48.01 MB，新 0.0404–0.0485 ms／68968–71216 bytes。73419 第 360 日舊 2885.66／2887.96 ms、140887672／140888922 bytes，新 0.0701／0.0705 ms、237832 bytes。
+原始 `.tools/s10-soak-daily-capture/{build,batch,full}.log`、`probe-results.jsonl`、`probe-day360.jsonl`、`*-report-current.json`。
+準備沿用 d87b9b5 經濟與設定，僅替換報告擷取工具的隔離續作，尚未切換背景長測。查提交 git log -1 --format=%H -- document/evidence/s10-soak-daily-capture-summary.log。

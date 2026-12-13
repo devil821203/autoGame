@@ -1,4 +1,5 @@
 using Cultivation.Domain;
+using Cultivation.Simulation;
 
 namespace Cultivation.Headless;
 
@@ -7,7 +8,12 @@ public static class DemoResourceAudit
     public sealed record ResourceTotals(string Item, Dictionary<string,long> Sources,
         Dictionary<string,long> Consumed, long Available, long Reserved, long Circulating);
 
-    public static IEnumerable<ResourceTotals> ResourceReport(WorldState world)
+    public static IEnumerable<ResourceTotals> ResourceReport(WorldState world) => ResourceReport(world, world.Clock.Tick);
+
+    internal static IEnumerable<ResourceTotals> ResourceReport(DemoDailySample sample) =>
+        ResourceReport(new WorldState { Ledger = sample.Ledger }, sample.Tick);
+
+    private static IEnumerable<ResourceTotals> ResourceReport(WorldState world, long tick)
     {
         Inventory.BeginFrame(world);
         var flows = new Dictionary<string, LedgerFlows>(StringComparer.Ordinal);
@@ -35,13 +41,13 @@ public static class DemoResourceAudit
             {
                 long balance = Inventory.Balance(world, owner, resource);
                 if (balance < 0)
-                    throw new InvalidDataException($"Resource conservation failed for {resource} at tick {world.Clock.Tick}");
+                    throw new InvalidDataException($"Resource conservation failed for {resource} at tick {tick}");
                 if (owner.StartsWith('$')) reserved = checked(reserved + balance);
                 else if (owner != "consumed") available = checked(available + balance);
             }
             long circulating = checked(flow.Sources.Values.Sum() - flow.Consumed.Values.Sum());
             if (circulating != checked(available + reserved))
-                throw new InvalidDataException($"Resource conservation failed for {resource} at tick {world.Clock.Tick}");
+                throw new InvalidDataException($"Resource conservation failed for {resource} at tick {tick}");
             yield return new(resource, flow.Sources, flow.Consumed, available, reserved, circulating);
         }
     }
