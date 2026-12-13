@@ -1,0 +1,9 @@
+OpenAI built-in ImageGen, 2026-12-14 Asia/Taipei, wolf-combat-v01
+Reference: src/Presentation/assets/monsters/mountain_wolf_v01.png
+
+Use case: stylized-concept
+Asset type: transparent 2D Godot game sprite atlas master, one original mountain-wolf character.
+Input image: project-owned wolf reference for exact identity, palette, linework and proportions. This is a new pose sheet.
+Primary request: render the same gray-blue chibi mountain wolf, ivory chest and paws, amber eyes, upward cream-tipped tail, shaggy silhouette and soft ink outlines. One sprite per cell in a precise 3 columns by 2 rows grid, six isolated poses on true transparency.
+Layout in reading order: top left neutral standing with closed mouth, top middle alert standing with ears forward and chest slightly raised, top right walking with a clear staggered paw stride. Bottom left lunging forward with open mouth, bottom middle flinching backward with front paw lifted, bottom right collapsed on its side with eyes closed. All face left, 3/4 side view, same character scale and rendering. These poses must read at 32px.
+The 1536×1024 canvas is divided into six equal square cells. Center each wolf horizontally within its own cell, keep feet near 77% of that cell's height and leave generous clear margin, including the tail and ears. For the collapsed pose, keep ground contact at the same baseline. Strictly keep its whole silhouette inside each cell. Keep true RGBA transparency everywhere outside silhouettes. No grid lines, captions, typography, shadows, backdrop, effects, gore, equipment, recoloring, alternate species or props.

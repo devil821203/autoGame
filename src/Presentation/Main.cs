@@ -422,9 +422,10 @@ public partial class Main : Control
         var index = probe.Characters.FindIndex(c => c.Id == opponent.ActorId);
         probe.Characters[index] = probe.Characters[index] with { Name = "山狼", MonsterKind = MonsterKind.Wolf };
         boardBattlePanel.Refresh(probe);
-        var buttons = boardBattlePanel.FindChildren("*", "Button", true, false).OfType<Button>().ToArray();
-        var marked = buttons.Single(b => b.Icon?.ResourcePath.EndsWith("/mountain_wolf_v01.png") == true);
-        if (!marked.Text.StartsWith(probe.Characters[index].Name + "\nHP ") || marked.Icon.GetWidth() != 128)
+        var marked = (Button)boardBattlePanel.FindChild($"BattleCell_{opponent.Side}_{opponent.Cell.Row}_{opponent.Cell.Depth}", true, false);
+        if (!marked.Text.StartsWith(probe.Characters[index].Name + "\nHP ") ||
+            marked.Icon is not AtlasTexture { Atlas.ResourcePath: "res://assets/monsters/mountain_wolf_combat_atlas_v01.png" } ||
+            marked.Icon.GetWidth() != 128)
             throw new InvalidOperationException("Wolf portrait and combatant label did not match");
         var tabs = (TabContainer)boardBattlePanel.GetParent();
         tabs.CurrentTab = tabs.GetTabIdxFromControl(boardBattlePanel);
@@ -450,7 +451,7 @@ public partial class Main : Control
         string digest = WorldCodec.Digest(probe);
         boardBattlePanel.ShowResolvedRound(() => boardBattlePanel.Refresh(probe));
         if (marked.FindChild("WolfAttackTrail", true, false) is not TextureRect trail ||
-            !trail.IsVisibleInTree() || trail.Texture != marked.Icon ||
+            !trail.IsVisibleInTree() || trail.Texture != boardBattlePanel.WolfFrame(WolfPose.Lunge) || trail.Texture == marked.Icon ||
             trail.GetParent() is not Panel highlight || boardBattlePanel.AttackAnimation(highlight) is not { } motion)
             throw new InvalidOperationException("A wolf attack did not display the temporary motion trail");
         float startX = trail.Position.X;
@@ -473,9 +474,32 @@ public partial class Main : Control
         if (marked.FindChild("WolfAttackTrail", true, false) is Control { Visible: true } || WorldCodec.Digest(probe) != digest)
             throw new InvalidOperationException("Wolf attack effects outlasted or replayed the resolved round");
         GD.Print("BOARD_WOLF_ATTACK_TRAIL_PASS direction=true expires=true same_round_replay=false digest_unchanged=true");
+        var neighbor = new[]
+        {
+            opponent.Cell with { Depth = opponent.Cell.Depth + 1 }, opponent.Cell with { Depth = opponent.Cell.Depth - 1 },
+            opponent.Cell with { Row = opponent.Cell.Row + 1 }, opponent.Cell with { Row = opponent.Cell.Row - 1 }
+        }.First(cell => BoardBattleGeometry.CanMove(opponent, cell, fighters) && cell != opponent.Cell);
+        fighters[fighters.IndexOf(opponent)] = opponent with { Cell = neighbor };
+        battle.Round++;
+        boardBattlePanel.ShowResolvedRound(() => boardBattlePanel.Refresh(probe));
+        var moved = (Button)boardBattlePanel.FindChild($"BattleCell_{opponent.Side}_{neighbor.Row}_{neighbor.Depth}", true, false);
+        if (marked.Icon is not null || moved.Icon != boardBattlePanel.WolfFrame(WolfPose.Step))
+            throw new InvalidOperationException("Wolf step did not follow its actual movement");
+        probe.Characters[index] = probe.Characters[index] with { Health = probe.Characters[index].Health - 1 };
+        battle.Round++;
+        boardBattlePanel.ShowResolvedRound(() => boardBattlePanel.Refresh(probe));
+        if (moved.Icon != boardBattlePanel.WolfFrame(WolfPose.Hurt))
+            throw new InvalidOperationException("Wolf injury did not select its hurt pose");
+        probe.Characters[index] = probe.Characters[index] with { Health = 0 };
+        battle.Round++;
+        digest = WorldCodec.Digest(probe);
+        boardBattlePanel.ShowResolvedRound(() => boardBattlePanel.Refresh(probe));
+        if (moved.Icon != boardBattlePanel.WolfFrame(WolfPose.Down) || WorldCodec.Digest(probe) != digest)
+            throw new InvalidOperationException("Wolf defeat did not keep the still down pose independently of the model");
         probe.BoardBattle = null;
         boardBattlePanel.Refresh(probe);
-        if (marked.Icon is not null) throw new InvalidOperationException("Wolf portrait remained after leaving battle");
+        if (moved.Icon is not null) throw new InvalidOperationException("Wolf portrait remained after leaving battle");
+        GD.Print("BOARD_WOLF_POSES_PASS shared_atlas=true step=true lunge=true hurt=true down=true world_unchanged=true");
         GD.Print("BOARD_WOLF_ICON_PASS imported=128 label=true cleared=true");
     }
 

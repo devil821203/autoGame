@@ -62,6 +62,7 @@ public partial class BoardBattlePanel : VBoxContainer
     public override void _Ready()
     {
         wolfIcon = GD.Load<Texture2D>("res://assets/monsters/mountain_wolf_v01.png");
+        LoadWolfFrames();
         guidance = new Label(); AddChild(guidance);
         var strategy = new HFlowContainer(); AddChild(strategy);
         autoCombat = new CheckButton { Text = "玩家自動戰鬥", TooltipText = "啟用後每輪自動移動與普攻，手動提交的當輪指令優先；仍需推進Tick。" };
@@ -215,6 +216,7 @@ public partial class BoardBattlePanel : VBoxContainer
 
     public override void _Process(double delta)
     {
+        AnimateWolves();
         if (centerFrames == 0 || --centerFrames != 0 || !battlefield.IsVisibleInTree() ||
             !followCamera.ButtonPressed || followedCell is null) return;
 
@@ -428,7 +430,8 @@ public partial class BoardBattlePanel : VBoxContainer
                 var trail = new TextureRect
                 {
                     Name = "WolfAttackTrail",
-                    Texture = wolfIcon,
+                    Texture = WolfFrame(WolfPose.Lunge),
+                    FlipH = fighter.Side == BattleSide.Left,
                     ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                     StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                     MouseFilter = MouseFilterEnum.Ignore,
@@ -541,6 +544,7 @@ public partial class BoardBattlePanel : VBoxContainer
             {
                 ClearRoundEffects();
                 displayedHealth.Clear();
+                wolfViews.Clear();
                 foreach (var (key,button) in cells) { button.Text=$"{key.Item2},{key.Item3}"; button.Modulate=Colors.White; button.Icon=null; }
                 enemyIds=[]; attackTargets.Clear(); move=null; target=null; displayedRound=-1; displayedBattleId=null;
             }
@@ -575,7 +579,11 @@ public partial class BoardBattlePanel : VBoxContainer
             QueueCameraCenter();
         }
         bool showHits = advancingRound && !newBattle && displayedRound + 1 == b.Round && IsVisibleInTree();
-        if (newBattle || displayedRound > b.Round) displayedHealth.Clear();
+        if (newBattle || displayedRound > b.Round)
+        {
+            displayedHealth.Clear();
+            wolfViews.Clear();
+        }
         if (newBattle || displayedRound != b.Round)
         {
             ClearRoundEffects();
@@ -623,19 +631,22 @@ public partial class BoardBattlePanel : VBoxContainer
         guideWater.Disabled = waterIntent is null || waterError is not null;
         guideWater.TooltipText = waterError ?? (waterCost is int waterQi
             ? $"借用本地川湖水流，消耗 {waterQi} 點真炁。命中並使敵人受傷時推往後排空格。" : "");
+        wolfRefresh++;
         foreach (var pair in cells)
         {
             var f = b.Fighters.SingleOrDefault(f => f.Side == pair.Key.Item1 && f.Cell == new BattleCell(pair.Key.Item2, pair.Key.Item3) &&
                 (f.Side == player?.Side || b.Phase != BoardBattlePhase.Active || !BoardBattleGeometry.Concealed(b, f.ActorId, b.Round)));
             var actor = f is null ? null : w.Characters.Single(c => c.Id == f.ActorId);
             pair.Value.Text = actor is null ? $"{pair.Key.Item2},{pair.Key.Item3}" : $"{actor.Name}\nHP {actor.Health}";
-            pair.Value.Icon = actor?.MonsterKind == MonsterKind.Wolf ? wolfIcon : null;
+            RefreshWolf(pair.Value, actor, showHits);
             pair.Value.Modulate = actor?.Health == 0 ? Colors.Gray : f?.ActorId == w.ControlledCharacterId ? Colors.LightSkyBlue : f?.ActorId == target ? Colors.LightCoral : Colors.White;
             if (actor is null) continue;
             if (showHits && displayedHealth.TryGetValue(actor.Id, out int before) && actor.Health < before)
                 ShowHit(pair.Value, actor.Health == 0);
             displayedHealth[actor.Id] = actor.Health;
         }
+        foreach (var actorId in wolfViews.Where(pair => pair.Value.Refresh != wolfRefresh).Select(pair => pair.Key).ToArray())
+            wolfViews.Remove(actorId);
         string? error = ActionValidator.Validate(w, Intent(w)); submit.Disabled = error is not null;
         attack.Disabled = target is null || error is not null;
         attack.Text = (move is null ? "" : "移動後") + ChannelName(SelectedChannel) +
