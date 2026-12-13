@@ -1,0 +1,8 @@
+2026-12-14 | 調整01 S07／S10／S11 | 純 Git 0f05ffb。
+git archive --format=zip -o .tools/s11-pure-0f05ffb/source.zip 0f05ffb；.NET ZipFile 解壓隔離。Godot4.7.2 .NET，checkout/tests/WindowsDemo/ExportPackage.ps1 及 VerifyPackage.ps1 -VerifyDisplayPreferences，46/46 通過。
+Windows x64 檔 document/evidence/CultivationDemo-Adjustment01-Git-0f05ffb-Windows-x64.zip，91650257 B；SHA256 315C69B8A12A2897ED1879AE6AFBBD6D6477E86EE2DE5C16FCBF13B4CFA3E598。
+兩組用同 Git Headless 模擬一年，--demo-soak-audit、--demo-checkpoint-audit、--demo-market-audit、--demo-ecology-audit 各2/2。兩組前29日具名族群無正數，第30日開始各有自然活巢；第120日各總8巢，活7巢。
+73419／73420 小型獵物 4059／4060 格；市場成交 70／69 筆、106／109 單位，最後成交第114／116日，保留市場恢復。各207372決策。
+兩組首年快照 SHA256：96DA30471455703A0438FE87AB3E8ACB29A5F9FD36AFAC3D14CEBDF9D7491C16；D121D72930EE77AA5B870A9F13F1A48E0C9D8B70DDD0958EEAFDE282B5986D80。
+另從同版 73420 已驗證首年原位置復接至 --demo-soak <soak> 73420 100 --checkpoint-days 30。PID22252，開始剩餘空間 512826253312 B。依途經里程碑留 year-10.sqlite、year-50.sqlite、year-100.sqlite；完成待實測。
+原始 .tools/s11-pure-0f05ffb/{verify-command.log,verified,year1-*.log,century-73420-out.log}。最低規格實機、長時人工及最新 S05 應在下一支 Windows 候選。
