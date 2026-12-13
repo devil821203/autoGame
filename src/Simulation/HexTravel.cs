@@ -52,7 +52,7 @@ internal static class HexTravel
         if (stepStamina > 0 && actor.Stamina is { } stamina && w.StaminaRules is { } rules)
         {
             // Preserve the ordinary activity cost charged when the whole trip completes.
-            if (stamina.Current < stepStamina + StaminaCalculator.Cost(ActionKind.Travel, rules))
+            if (stamina.Current < stepStamina + StaminaCalculator.Cost(w, actor, ActionKind.Travel, rules))
                 return Interrupt(w, i, trip, index, actor, here, crossing > 0 ? "渡河體力不足" : "負重旅行體力不足");
             actor = actor with { Stamina = stamina with { Current = stamina.Current - stepStamina } };
             if (w.Time?.ActionRuntime?.Actions.GetValueOrDefault(i.Id) is { } action)
@@ -65,7 +65,7 @@ internal static class HexTravel
         ActionExecutor.Emit(w, i.Id, "HexArrived", $"{actor.Id}:{next}");
         RegionalFrontierGeneration.Observe(map,next);
         if (w.Time?.TravelRations is not null && actor.Stamina is { } remainingStamina && w.StaminaRules is { } travelRules &&
-            remainingStamina.Current < StaminaCalculator.Cost(ActionKind.Travel, travelRules))
+            remainingStamina.Current < StaminaCalculator.Cost(w, actor, ActionKind.Travel, travelRules))
             return Interrupt(w, i, trip, index, actor, next, "抵達後體力不足，於此地塊停止旅行。");
         map.Journeys.Remove(trip);
         if (trip.Remaining.Count > 1)

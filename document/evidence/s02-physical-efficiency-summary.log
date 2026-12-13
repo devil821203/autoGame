@@ -1,0 +1,5 @@
+2026-12-14 S02 耐力接入既有活動體力扣帳、正常旅行路線與環境額外成本。Demo 有效耐力相對候選基準 10 調整基礎成本，高耐力降低開支，低耐力提高；正成本向上整數化，最多等於既有體力上限。
+耗費、檢查、旅行估價與自主休息採同一數值；渡河或負重原額外成本照舊。舊快照未設定維持原成本。
+第一次用聚落採集夾具未能驗證活動條件，改用正常相鄰六角格旅行。有效耐力 20 時從 6 體力完成旅行扣到 1，無相容選項的舊世界同一命令拒絕，正常世界恰扣一次。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s02-physical-efficiency/retest-core：成功。dotnet .tools/s02-physical-efficiency/retest-core/Acceptance.dll：740/740，失敗 0。
+原始輸出 .tools/s02-physical-efficiency/{build,full,retest-build,retest-full}.log。下一步其他消耗資源及必要修練公式沿規格個別驗收。

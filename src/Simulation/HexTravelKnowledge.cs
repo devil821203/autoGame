@@ -19,7 +19,7 @@ public static class HexTravelKnowledge
         long? stamina = null;
         if (world.StaminaRules is { } rules && actor.Stamina is not null)
         {
-            long amount = StaminaCalculator.Cost(ActionKind.Travel, rules);
+            long amount = StaminaCalculator.Cost(world, actor, ActionKind.Travel, rules);
             var previous = from;
             foreach (var cell in route)
             {

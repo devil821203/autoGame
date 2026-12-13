@@ -105,6 +105,37 @@ internal static class RestHealthTests
             world.DemoAttributes = world.DemoAttributes! with { TrueQiRestMultiplier = null };
             Check(ActionValidator.Validate(world, Rest(actor.Id)) is not null, "An old snapshot gained true qi rest eligibility");
         }),
+        ("S02 effective physical efficiency is shared by activity validation and settlement", () =>
+        {
+            var world = World(100, 6);
+            var config = GameConfiguration.Find().Read<DemoAttributeRules>(DemoAttributeRules.ConfigurationPath);
+            world.DemoAttributes = config with
+            {
+                Attributes = config.Attributes.Select(rule => rule.Id == DemoAttribute.PhysicalEfficiency
+                    ? rule with { BaseValue = 20 } : rule).ToArray()
+            };
+            int index = world.Characters.FindIndex(person => person.Id == world.ControlledCharacterId);
+            var actor = world.Characters[index];
+            var map = world.HexMap!;
+            var home = HexNavigation.Position(map, actor);
+            var target = map.Tiles.First(tile => tile.Coord.IsAdjacentTo(home) && HexNavigation.Passable(tile) &&
+                HexNavigation.CrossingStamina(map, home, tile.Coord) == 0);
+            var travel = new ActionIntent("s02-efficient-travel", actor.Id, target.Coord.ToString(), "travel", 1, 0,
+                DecisionSource.Player, ActionKind.Travel);
+            var legacy = WorldCodec.Clone(world);
+            legacy.DemoAttributes = legacy.DemoAttributes! with { PhysicalEffortReference = null };
+            string? oldError = ActionValidator.Validate(legacy, travel), actualError = ActionValidator.Validate(world, travel);
+            Check(oldError is not null && actualError is null,
+                $"The enabled efficiency did not affect travel validation. Legacy={oldError}, current={actualError}");
+            var engine = new SimulationEngine(world);
+            engine.Submit(travel);
+            Check(engine.Step().Single().Accepted, "Efficient travel was rejected through the normal entrance");
+            for (int tick = 0; tick < 30 && engine.Snapshot().Scheduled.Count > 0; tick++) engine.Step();
+            var completed = engine.Snapshot();
+            Check(completed.Characters[index].Stamina is { Current: 1, Unconscious: false } &&
+                completed.Events.Count(item => item.ActionId == travel.Id && item.Kind == "StaminaSpent") == 1,
+                "Activity settlement did not use the same adjusted cost exactly once");
+        }),
         ("Rest never heals zero HP or during legacy and board combat", () =>
         {
             var w = World(0); w.Characters = w.Characters.Select(c => c.Id == "player" ? c with { Stamina = c.Stamina! with { Resting = true } } : c).ToList();

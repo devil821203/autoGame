@@ -450,7 +450,7 @@ public partial class Main
                 var before = engine.Snapshot();
                 int ap = before.Time!.Budgets.Single(b => b.ActorId == arrived.Id).Remaining;
                 var from = arrived.HexPosition!.Value;
-                int staminaCost = StaminaCalculator.Cost(ActionKind.Travel, before.StaminaRules!) +
+                int staminaCost = StaminaCalculator.Cost(before, arrived, ActionKind.Travel, before.StaminaRules!) +
                     HexNavigation.CrossingStamina(before.HexMap!, from, cell);
                 if (ap < HexNavigation.StepCost(before.HexMap!, from, before.HexMap!.Tiles.Single(t => t.Coord == cell)) ||
                     arrived.Stamina!.Current < staminaCost)

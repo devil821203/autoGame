@@ -569,3 +569,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `world/playable-demo-wildlife.json` 的 `HuntEncounter.TravelMaximumChancePercent` 是新 Demo 目的地遇狼候選，預設 4%（1–100）；同一地格危險門檻以上線性上升。舊快照缺欄位未啟用旅行觸發。
 
 `economy/playable-demo-cross-region-surplus.json` 新 Demo 候選 120 ticks（1–1440）。本人在外區市集親見的實際買單可供跨區運貨，期限受當時原單剩餘時間與此上限共同限制。舊快照缺欄位時只沿原本地運輸。
+
+`characters/playable-demo-attributes.json` 的 `PhysicalEffortReference` 為候選 10（1–100），既有一般活動基礎體力耗費依基準與有效耐力反比調整。正成本向上整數化並受既有體力上限限制，額外環境與負重成本照既有規則。未配置維持原成本。

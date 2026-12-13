@@ -23,6 +23,15 @@ public static class StaminaCalculator
     public static int Cost(ActionKind kind, StaminaRules rules) => kind is ActionKind.Travel or ActionKind.Gather or ActionKind.HuntSmallGame or ActionKind.GatherWildFood
         or ActionKind.Brew or ActionKind.Cultivate or ActionKind.LearnMethod or ActionKind.StudyWithMentor
         or ActionKind.SectGather or ActionKind.SectBrew or ActionKind.Breakthrough or ActionKind.CraftLifeItem ? rules.ActivityCost : 0;
+    public static int Cost(WorldState world, CharacterState actor, ActionKind kind, StaminaRules rules)
+    {
+        int baseline = Cost(kind, rules);
+        if (baseline == 0 || world.DemoAttributes is not { PhysicalEffortReference: int reference } attributes)
+            return baseline;
+        var rule = attributes.Attributes.Single(item => item.Id == DemoAttribute.PhysicalEfficiency);
+        decimal efficiency = Math.Max(1, DemoAttributeCalculator.Value(world, actor, rule).EffectiveValue);
+        return (int)decimal.Clamp(decimal.Ceiling(baseline * (decimal)reference / efficiency), 1, rules.Maximum);
+    }
     public static RestEnvironment Environment(CharacterState actor) =>
         actor.Stamina is { HasBed: true, HomeLocationId: { } home } && home == actor.DemoLocationId
             ? RestEnvironment.HomeBed : actor.DemoLocationId is "town" or "sect" or "alchemy"

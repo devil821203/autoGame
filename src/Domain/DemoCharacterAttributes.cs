@@ -24,7 +24,9 @@ public sealed record DemoAttributeRules(DemoAttributeRule[] Attributes,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     int? RestRecoveryReference = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    decimal? TrueQiRestMultiplier = null)
+    decimal? TrueQiRestMultiplier = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? PhysicalEffortReference = null)
 {
     public const string ConfigurationPath = "characters/playable-demo-attributes.json";
 
@@ -37,6 +39,8 @@ public sealed record DemoAttributeRules(DemoAttributeRule[] Attributes,
             throw new InvalidDataException($"{ConfigurationPath}: RestRecoveryReference must be between 1 and 100");
         if (TrueQiRestMultiplier is < 0.01m or > 1)
             throw new InvalidDataException($"{ConfigurationPath}: TrueQiRestMultiplier must be between 0.01 and 1");
+        if (PhysicalEffortReference is < 1 or > 100)
+            throw new InvalidDataException($"{ConfigurationPath}: PhysicalEffortReference must be between 1 and 100");
         ulong seen = 0;
         foreach (var rule in Attributes)
         {

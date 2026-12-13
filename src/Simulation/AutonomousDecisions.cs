@@ -65,7 +65,7 @@ internal static class AutonomousDecisions
                 }
             }
             if (w.StaminaRules is { } stamina && !actor.SeverelyInjured &&
-                (actor.Stamina!.Current < stamina.ActivityCost ||
+                (actor.Stamina!.Current < StaminaCalculator.Cost(w, actor, ActionKind.Travel, stamina) ||
                     stamina.HealthRecoveryPerTick > 0 && actor.Health is > 0 and < 100 && !canRequestHealing ||
                     StaminaActions.NeedsTrueQiRest(w, actor)) && CombatActions.Active(w, actor.Id) is null)
             {
