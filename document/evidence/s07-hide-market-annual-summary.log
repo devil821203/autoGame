@@ -1,0 +1,18 @@
+2026-12-13 | 調整01 S07/S06 狩獵獸皮市場雙首年
+基準 f3f8b43cc5d64c47108973b8d15c1007c4aef7de 及原工作樹角色資料。後續口糧和掠食遭遇未納入實測版本。
+dotnet .tools/s07-hide-market/headless/Headless.dll --demo-soak .tools/s07-hide-market/annual <seed> 1 --checkpoint-days 7
+dotnet .tools/s07-hide-market/headless/Headless.dll --demo-checkpoint-audit <year-1.sqlite> <day-000120.json>
+dotnet .tools/s07-hide-market/headless/Headless.dll --demo-market-audit <year-1.sqlite>
+dotnet .tools/s07-hide-market/headless/Headless.dll --demo-soak-audit .tools/s07-hide-market/annual <seed> 120
+D11_CHECKPOINT_AUDIT_PASS seed=73419 day=120 world_seconds=10368000 (retry)
+D11_CHECKPOINT_AUDIT_PASS seed=73420 day=120 world_seconds=10368000
+seed=73419 fills=64 units=101 last_fill_day=118 closing_gap=2 longest_gap=55 decisions=207372 actual_hides=12 actual_food=12
+seed=73420 fills=69 units=106 last_fill_day=117 closing_gap=3 longest_gap=16 decisions=207372 actual_hides=17 actual_food=17
+seed=73419 main venue open buys: beast-hide=2 at_venue_npc_stock=2, herb=6 at_venue_npc_stock=6
+seed=73420 main venue open buys: beast-hide=3 at_venue_npc_stock=1, herb=4 at_venue_npc_stock=8
+兩組終局無鐵材掛買單。相較有限礦源候選，成交最後日 12→118、10→117，全年最長無成交 55／16 日。
+資料為全市場成交總量及主市集未結量。沒有把未結買單算作成交。
+最終 6/6、0 失敗。73419 首次並行 SQLite 查核遇 EqualityComparer 初始化錯誤，同存檔單獨重跑通過。
+原始存檔及日報：.tools/s07-hide-market/annual/seed-{73419,73420}
+原始稽核：.tools/s07-hide-market/annual-{73419,73420}-{market,days,checkpoint}.*、annual-73419-checkpoint-retry.log
+較長期間與整合後的供需穩定性待驗證。
