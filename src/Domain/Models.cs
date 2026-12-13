@@ -62,6 +62,8 @@ public sealed record NpcPlan(string ActorId, string Goal, List<ActionKind> Steps
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? ResumeTravelTarget { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? RationDetourSettlementId { get; init; }
 }
 public sealed record ActionMemory(string ActorId, long Tick, ActionKind Kind, bool Success,
     string ResourceId, long StoneDelta, long ItemDelta, string Source);

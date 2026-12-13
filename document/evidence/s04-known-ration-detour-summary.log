@@ -1,0 +1,5 @@
+2026-12-14 Asia/Taipei | S04/T08 | one bounded route detour to a known town
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s04-known-ration-detour/core (0 warnings/0 errors).
+dotnet .tools/s04-known-ration-detour/core/Acceptance.dll --hex-geometry-only: 78/78. Autonomous route short detour, old rules disabled, valid address, SQLite between legs, real payment on arrival, sold-out fallback, real ration consumed and final destination checked.
+DOTNET_GCConserveMemory=9; dotnet .tools/s04-known-ration-detour/core/Acceptance.dll: 762/762. Raw .tools/s04-known-ration-detour/{final-build,final-hex,full}.log.
+Fresh Demo candidate 2 extra steps, 0 disables old compatible snapshots. No unknown route or remote shop stock knowledge. Windows and long-term drift remain under test.

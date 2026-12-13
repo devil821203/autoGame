@@ -47,7 +47,8 @@ public static class ActionValidator
         if (actor.Health == 0 && !(world.LifeSystem is not null && actor.SeverelyInjured && (intent.Kind == ActionKind.TreatSevereInjury || intent.Kind == ActionKind.RequestLifeService && intent.ResourceId == "severe-injury"))) return "Actor incapacitated";
         if (intent.Plan is not null && (intent.Plan.ActorId != intent.ActorId || intent.Plan.Steps.Count == 0 ||
             intent.Plan.Steps[0] != intent.Kind || intent.Plan.Steps.Any(s => !Enum.IsDefined(s)) ||
-            !DemoTravelMeals.ValidContinuation(world, intent.Plan))) return "Invalid plan";
+            !DemoTravelMeals.ValidContinuation(world, intent.Plan) || !DemoTravelMeals.MatchesDetour(world, intent)))
+            return "Invalid plan";
         if (intent.Kind == ActionKind.UseCombatMedicine) return LifeActions.Validate(world, intent);
         if (intent.Kind is ActionKind.SetBoardAutoCombat or ActionKind.SetBoardAutoRetreat)
             return BoardBattleActions.ValidateAutoSetting(world, intent);

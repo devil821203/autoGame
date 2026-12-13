@@ -1223,6 +1223,94 @@ internal static class HexWorldTests
                 arrived.Plans.All(plan => plan.ActorId != traveler.Id),
                 "The paid ration was not consumed on arrival or earlier hunger history was lost");
         }),
+        ("S04 NPC makes one known settlement detour for rations and resumes after SQLite restore", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("繞路口糧", 73419, role);
+            var map = world.HexMap!;
+            var region = map.Regional!.Regions[0];
+            var town = region.Town;
+            var settlement = world.Settlements.Single(item => map.Sites.Any(site => site.Id == item.SiteId && site.Anchor == town));
+            var pair = (from origin in town.Neighbors()
+                        from goal in town.Neighbors()
+                        where origin != goal && origin.IsAdjacentTo(goal) &&
+                            RegionGeometry.At(map, origin)?.Id == region.Id && RegionGeometry.At(map, goal)?.Id == region.Id &&
+                            HexNavigation.Path(map, origin, town)?.Count == 1 &&
+                            HexNavigation.Path(map, town, goal)?.Count == 1 &&
+                            HexNavigation.Path(map, origin, goal)?.Count == 1
+                        select (Origin: origin, Goal: goal)).First();
+            var candidate = world.Characters.FindIndex(actor => actor.Id != world.ControlledCharacterId && !actor.Hostile &&
+                actor.RegionId == region.Id && Inventory.Balance(world, actor.Id, "food") == 0);
+            var actor = world.Characters[candidate] with
+                { HexPosition = pair.Origin, DemoLocationId = RegionGeometry.LocalPlace(map, pair.Origin) };
+            world.Characters[candidate] = actor;
+            map.DemoForage = null;
+            map.DemoWildHunting = null;
+            world.Time!.TravelRations = new() { Rules = world.Time.TravelRations!.Rules with { StepsPerRation = 1 } };
+            world.Ledger.Add(new(world.NextSequence++, 0, "s04-detour-budget", "$genesis", actor.Id, "spirit-stone", 20, "Genesis"));
+            world.Ledger.Add(new(world.NextSequence++, 0, "s04-detour-food", "$genesis", settlement.OrganizationId, "food", 200, "Genesis"));
+            var travel = Travel("s04-detour-trip", pair.Goal.ToString(), actor.Id, DecisionSource.Npc);
+            var detour = DemoTravelMeals.LocalProvision(world, actor, travel);
+            Check(detour is { Kind: ActionKind.Travel, Plan: { Steps: [ActionKind.Travel, ActionKind.SettlementBuy, ActionKind.Travel] } } &&
+                detour.TargetId == town.ToString() && detour.Plan.ResumeTravelTarget == travel.TargetId &&
+                detour.Plan.RationDetourSettlementId == settlement.Id,
+                "An affordable known one-step detour did not retain both itinerary legs");
+            Check(ActionValidator.Validate(world, detour! with { TargetId = travel.TargetId }) is not null,
+                "A ration detour plan could be dispatched to the wrong first stop");
+
+            var legacy = WorldCodec.Clone(world);
+            legacy.Time!.TravelRations = new() { Rules = legacy.Time.TravelRations!.Rules with { MaximumDetourSteps = 0 } };
+            Check(DemoTravelMeals.LocalProvision(legacy, actor, travel) is null, "The compatible old snapshot used detours");
+            var engine = new SimulationEngine(world);
+            engine.Submit(detour!);
+            long tick = DiscreteTime.SecondsPerStep(world);
+            engine.AdvanceTo(4 * tick);
+            var atTown = engine.Snapshot();
+            var arrived = atTown.Characters[candidate];
+            Check(arrived.HexPosition == town && atTown.Plans.Single(plan => plan.ActorId == actor.Id) is
+                { Steps: [ActionKind.SettlementBuy, ActionKind.Travel], RationDetourSettlementId: not null },
+                "Detour arrival lost the itinerary or tried to spend before reaching the town");
+
+            string file = Path.Combine(Path.GetTempPath(), $"s04-ration-detour-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(file);
+                store.Save(file, atTown);
+                var restored = store.Load(file);
+                var soldOut = WorldCodec.Clone(restored);
+                long pantry = Inventory.Balance(soldOut, settlement.OrganizationId, "food");
+                soldOut.Ledger.Add(new(soldOut.NextSequence++, soldOut.Clock.Tick, "s04-detour-sold-out",
+                    settlement.OrganizationId, "consumed", "food", pantry, "FixtureTransfer"));
+                AutonomousDecisions.Queue(soldOut, new UtilityPlanner(), requestedActors: [actor.Id]);
+                var fallback = soldOut.Pending.Single(item => item.Intent.ActorId == actor.Id).Intent;
+                Check(fallback.Kind == ActionKind.Travel && fallback.TargetId == travel.TargetId &&
+                    fallback.Plan?.RationDetourSettlementId is null,
+                    "Depleted stock sent the actor to a second market or lost the original itinerary");
+                AutonomousDecisions.Queue(restored, new UtilityPlanner(), requestedActors: [actor.Id]);
+                var purchase = restored.Pending.Single(item => item.Intent.ActorId == actor.Id).Intent;
+                Check(purchase is { Kind: ActionKind.SettlementBuy, Quantity: 1 } && purchase.TargetId == settlement.Id,
+                    "A restored detour did not buy at the actual reached settlement");
+                engine = new SimulationEngine(restored);
+                engine.AdvanceTo(8 * tick);
+                var paid = engine.Snapshot();
+                Check(paid.Ledger.Count(entry => entry.ActionId == purchase.Id && entry.Reason == "SettlementShopPayment" &&
+                        entry.From == actor.Id) == 1 && paid.Plans.Single(plan => plan.ActorId == actor.Id) is
+                    { Steps: [ActionKind.Travel], RationDetourSettlementId: null }, "Detour purchase did not settle exactly once");
+                AutonomousDecisions.Queue(paid, new UtilityPlanner(), requestedActors: [actor.Id]);
+                var resume = paid.Pending.Single(item => item.Intent.ActorId == actor.Id).Intent;
+                Check(resume.Kind == ActionKind.Travel && resume.TargetId == travel.TargetId,
+                    "The actor planned another detour instead of resuming");
+                engine = new SimulationEngine(paid);
+                engine.AdvanceTo(12 * tick);
+                var done = engine.Snapshot();
+                Check(done.Characters[candidate].HexPosition == pair.Goal &&
+                    done.Ledger.Count(entry => entry.From == actor.Id && entry.ActionId == resume.Id &&
+                        entry.Reason == "TravelRationConsumed") == 1,
+                    "The NPC did not use its real purchased food on the original destination leg");
+            }
+            finally { if (File.Exists(file)) File.Delete(file); }
+        }),
         ("S04 severe hunger comes to rest on the arrived tile without negative stamina", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

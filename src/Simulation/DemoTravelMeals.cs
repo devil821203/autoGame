@@ -6,7 +6,7 @@ internal static class DemoTravelMeals
 {
     private const string Food = "food";
 
-    internal static ActionIntent? LocalProvision(WorldState world, CharacterState actor, ActionIntent travel)
+    internal static ActionIntent? LocalProvision(WorldState world, CharacterState actor, ActionIntent travel, bool allowDetour = true)
     {
         if (travel.Kind != ActionKind.Travel || world.Time?.TravelRations is not { } meals ||
             world.HexMap is not { } map)
@@ -18,7 +18,8 @@ internal static class DemoTravelMeals
 
         var load = DemoTravelLoad.For(world, actor);
         if (load is { Overloaded: true }) return null;
-        var path = HexNavigation.Path(map, here, destination, out _, null, load?.Burden?.StepTicks ?? 0);
+        int burdenTicks = load?.Burden?.StepTicks ?? 0;
+        var path = HexNavigation.Path(map, here, destination, out _, null, burdenTicks);
         if (path is not { Count: > 0 }) return null;
 
         long purchase = meals.Needed(actor.Id, path.Count) - Inventory.Balance(world, actor.Id, Food);
@@ -41,23 +42,40 @@ internal static class DemoTravelMeals
                 ActionKind.GatherWildFood, $"為前往 {destination} 的已知道路採集野生口糧。");
             provision = CanCarry(foodWeight) && DemoForageActions.Validate(world, forage) is null ? forage : null;
         }
-        if (provision is null)
+        if (provision is null && map.DemoWildHunting is { } wildlife &&
+            map.Tiles.FirstOrDefault(tile => tile.Coord == here) is { } ground)
         {
-            if (map.DemoWildHunting is not { } wildlife || map.Tiles.FirstOrDefault(tile => tile.Coord == here) is not { } ground)
-                return null;
             int hideWeight = map.TravelLoadRules?.ItemWeight.GetValueOrDefault("beast-hide") ?? 0;
-            if (!CanCarry(foodWeight + DemoWildHuntingActions.HideYield(wildlife.Rules, ground) * hideWeight)) return null;
-            provision = new(travel.Id + ":ration-hunt", actor.Id, here.ToString(), Food, 1, 0, travel.Source,
+            var hunt = new ActionIntent(travel.Id + ":ration-hunt", actor.Id, here.ToString(), Food, 1, 0, travel.Source,
                 ActionKind.HuntSmallGame, $"為前往 {destination} 的已知道路就地狩獵口糧。");
-            if (DemoWildHuntingActions.Validate(world, provision) is not null) return null;
+            if (CanCarry(foodWeight + DemoWildHuntingActions.HideYield(wildlife.Rules, ground) * hideWeight) &&
+                DemoWildHuntingActions.Validate(world, hunt) is null) provision = hunt;
         }
+
+        string? detour = null;
+        if (provision is null && allowDetour && meals.Rules.MaximumDetourSteps > 0 && CanCarry(foodWeight) &&
+            world.SettlementRules?.Prices.SingleOrDefault(price => price.Item == Food) is { } foodPrice &&
+            Inventory.Balance(world, actor.Id, "spirit-stone") >= foodPrice.Sell)
+        {
+            var stop = Detour(world, map, actor, here, destination, path.Count, burdenTicks, meals.Rules.MaximumDetourSteps);
+            if (stop is { } market)
+            {
+                detour = market.SettlementId;
+                provision = new(travel.Id + ":ration-detour", actor.Id, market.Cell.ToString(), "travel", 1, 0, travel.Source,
+                    ActionKind.Travel, "先繞到附近已知的聚落補充口糧。");
+            }
+        }
+        if (provision is null) return null;
         var retained = world.Plans.SingleOrDefault(plan => plan.ActorId == actor.Id && plan.ExpiresTick > world.Clock.Tick);
+        List<ActionKind> steps = detour is null
+            ? [provision.Kind, ActionKind.Travel, .. retained?.Steps ?? []]
+            : [ActionKind.Travel, ActionKind.SettlementBuy, ActionKind.Travel, .. retained?.Steps ?? []];
         var plan = new NpcPlan(actor.Id, retained?.Goal ?? "補給後旅行",
-            [provision.Kind, ActionKind.Travel, .. retained?.Steps ?? []],
-            retained?.ExpiresTick ?? checked(world.Clock.Tick + world.Rules.PlanLifetimeTicks),
+            steps, retained?.ExpiresTick ?? checked(world.Clock.Tick + world.Rules.PlanLifetimeTicks),
             retained?.MissionId, retained?.ObservedHerbPrice, retained?.ObservedPillPrice)
         {
-            ResumeTravelTarget = destination.ToString()
+            ResumeTravelTarget = destination.ToString(),
+            RationDetourSettlementId = detour
         };
         return provision with { Plan = plan };
 
@@ -85,9 +103,34 @@ internal static class DemoTravelMeals
             SettlementActions.Validate(world, request) is null;
     }
 
+    private static (string SettlementId, HexCoord Cell)? Detour(WorldState world, HexMapState map, CharacterState actor,
+        HexCoord origin, HexCoord destination, int directSteps, int burdenTicks, int maximumDetour)
+    {
+        (string SettlementId, HexCoord Cell)? selected = null;
+        int bestSteps = directSteps + maximumDetour + 1;
+        foreach (var settlement in world.Settlements.OrderBy(town => town.Id, StringComparer.Ordinal))
+        {
+            var stop = map.Sites.Single(site => site.Id == settlement.SiteId).Anchor;
+            if (stop == origin || stop == destination || origin.DistanceTo(stop) > maximumDetour + 1 ||
+                origin.DistanceTo(stop) + stop.DistanceTo(destination) >= bestSteps)
+                continue;
+            var outward = HexNavigation.Path(map, origin, stop, out _, null, burdenTicks);
+            var onward = HexNavigation.Path(map, stop, destination, out _, null, burdenTicks);
+            if (outward is not { Count: > 0 } || onward is not { Count: > 0 } ||
+                outward.Count + onward.Count >= bestSteps ||
+                !HexTravelKnowledge.KnowsRoute(world, actor.Id, origin, outward) ||
+                !HexTravelKnowledge.KnowsRoute(world, actor.Id, origin, onward) ||
+                !HexTravelKnowledge.KnowsRoute(world, actor.Id, stop, onward))
+                continue;
+            bestSteps = outward.Count + onward.Count;
+            selected = (settlement.Id, stop);
+        }
+        return selected;
+    }
+
     internal static ActionIntent? Resume(WorldState world, CharacterState actor, DecisionSource source, NpcPlan plan)
     {
-        if (plan.ExpiresTick <= world.Clock.Tick || plan.Steps[0] != ActionKind.Travel ||
+        if (plan.ExpiresTick <= world.Clock.Tick ||
             world.HexMap is not { } map || plan.ResumeTravelTarget is not { } target ||
             RegionGeometry.Resolve(map, actor, target) is not { } destination)
             return null;
@@ -96,14 +139,36 @@ internal static class DemoTravelMeals
         var here = HexNavigation.Position(map, actor);
         var path = HexNavigation.Path(map, here, destination, out _, null, load?.Burden?.StepTicks ?? 0);
         if (path is not { Count: > 0 } || !HexTravelKnowledge.KnowsRoute(world, actor.Id, here, path)) return null;
-        return new($"provisioned-trip:{actor.Id}:{world.Clock.Tick}", actor.Id, destination.ToString(), "travel", 1, 0,
+        var trip = new ActionIntent($"provisioned-trip:{actor.Id}:{world.Clock.Tick}", actor.Id, destination.ToString(), "travel", 1, 0,
             source, ActionKind.Travel, "補給行動結束，續走原定路線。", plan);
+        if (plan.Steps[0] == ActionKind.Travel && plan.RationDetourSettlementId is null) return trip;
+        if (plan.Steps[0] != ActionKind.SettlementBuy || plan.RationDetourSettlementId is not { } detour) return null;
+
+        var purchase = LocalProvision(world, actor, trip, allowDetour: false);
+        if (purchase is { Kind: ActionKind.SettlementBuy } && purchase.TargetId == detour)
+            return purchase with { Plan = plan };
+        return trip with { Plan = plan with { Steps = plan.Steps.Skip(1).ToList(), RationDetourSettlementId = null } };
     }
 
     internal static bool ValidContinuation(WorldState world, NpcPlan plan) =>
-        plan.ResumeTravelTarget is not { } target || world.Time?.TravelRations is not null &&
+        plan.ResumeTravelTarget is not { } target ? plan.RationDetourSettlementId is null : world.Time?.TravelRations is { } meals &&
         world.HexMap is { } map && HexNavigation.Resolve(map, target)?.ToString() == target &&
-        (plan.Steps is [ActionKind.Travel, ..] or [ActionKind.SettlementBuy or ActionKind.HuntSmallGame or ActionKind.GatherWildFood, ActionKind.Travel, ..]);
+        (plan.RationDetourSettlementId is { } settlement
+            ? meals.Rules.MaximumDetourSteps > 0 && world.Settlements.Any(town => town.Id == settlement) &&
+                (plan.Steps is [ActionKind.Travel, ActionKind.SettlementBuy, ActionKind.Travel, ..]
+                    or [ActionKind.SettlementBuy, ActionKind.Travel, ..])
+            : plan.Steps is [ActionKind.Travel, ..]
+                or [ActionKind.SettlementBuy or ActionKind.HuntSmallGame or ActionKind.GatherWildFood, ActionKind.Travel, ..]);
+
+    internal static bool MatchesDetour(WorldState world, ActionIntent intent)
+    {
+        if (intent.Plan?.RationDetourSettlementId is not { } id) return true;
+        var settlement = world.Settlements.Single(town => town.Id == id);
+        return intent.Kind == ActionKind.SettlementBuy
+            ? intent.TargetId == id && intent.ResourceId == Food
+            : intent.Kind == ActionKind.Travel &&
+                intent.TargetId == world.HexMap!.Sites.Single(site => site.Id == settlement.SiteId).Anchor.ToString();
+    }
 
     internal static CharacterState CompleteStep(WorldState world, CharacterState actor, ActionIntent journey)
     {

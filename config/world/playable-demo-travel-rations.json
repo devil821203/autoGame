@@ -2,5 +2,6 @@
   "StepsPerRation": 12,
   "HungryStamina": 2,
   "HungryMindset": 2,
-  "HungryHealth": 1
+  "HungryHealth": 1,
+  "MaximumDetourSteps": 2
 }
