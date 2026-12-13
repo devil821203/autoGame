@@ -29,6 +29,10 @@ internal static class BoardBattleActions
             i.Quantity != 1 || i.DurationTicks != 0 || i.Plan is not null || i.MissionId is not null) return "Invalid board order or round";
         var actor = b.Fighters.SingleOrDefault(f => f.ActorId == i.ActorId);
         if (actor is null || b.Orders.Any(o => o.ActorId == i.ActorId)) return "Not a combatant or turn already submitted";
+        if (order.Retreat)
+            return w.CombatRules?.DemoChannels?.Retreat is not null && b.Fighters.Count == 2 &&
+                order is { MoveTo: null, AttackTargetId: null, Channel: BoardAttackChannel.Physical }
+                ? null : "目前只能在單人對戰中提交獨立撤退指令。";
         if (order.Channel != BoardAttackChannel.Physical)
         {
             if (order.AttackTargetId is null) return "靈魂或術法攻擊需要指定敵方目標。";
@@ -105,6 +109,28 @@ internal static class BoardBattleActions
             if (DemoBoardChannels.IsControlled(b, id, b.Round))
             {
                 ActionExecutor.Emit(w, b.Id, "BoardControlSkipped", id);
+                continue;
+            }
+            if (order?.Retreat == true)
+            {
+                var pursuer = b.Fighters.Single(fighter => fighter.Side != actor.Side);
+                var retreat = w.CombatRules!.DemoChannels!.Retreat!;
+                var character = Actor(id);
+                bool forest = character.HexPosition is { } position &&
+                    w.HexMap?.Tiles.Any(tile => tile.Coord == position && tile.Forest) == true;
+                int chance = retreat.Chance(DemoBoardChannels.MovementSpeed(w, actor, character),
+                    DemoBoardChannels.MovementSpeed(w, pursuer, Actor(pursuer.ActorId)),
+                    BoardBattleGeometry.Distance(actor.Cell, pursuer.Cell), forest);
+                if (DemoBoardChannels.Roll(w, chance))
+                {
+                    b.RetreatedActorId = id;
+                    b.Phase = BoardBattlePhase.Finished;
+                    b.Orders.Clear();
+                    ActionExecutor.Emit(w, b.Id, "BoardRetreated", id);
+                    ActionExecutor.Emit(w, b.Id, "BoardBattleEnded", "Retreated");
+                    return;
+                }
+                ActionExecutor.Emit(w, b.Id, "BoardRetreatFailed", id);
                 continue;
             }
             if (order?.MoveTo is { } cell)

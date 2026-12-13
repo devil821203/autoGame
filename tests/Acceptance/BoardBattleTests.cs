@@ -267,6 +267,77 @@ internal static class BoardBattleTests
                 if (File.Exists(file)) File.Delete(file);
             }
         }),
+        ("S08 a queued duel retreat survives loading and ends without falsely killing the opponent", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("撤退驗收", 73419, role);
+            var wolf = world.Characters.Single(actor => actor.MonsterKind == MonsterKind.Wolf);
+            int index = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var player = world.Characters[index] with
+            {
+                HexPosition = wolf.HexPosition, RegionId = wolf.RegionId, DemoLocationId = wolf.DemoLocationId
+            };
+            world.Characters[index] = player;
+            var engine = new SimulationEngine(world);
+            engine.Submit(new("s08-duel-retreat", player.Id, wolf.Id, "combat", 1, 0, DecisionSource.Player, ActionKind.Engage));
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value);
+            var battle = engine.Snapshot();
+            var rules = battle.CombatRules!.DemoChannels!;
+            var retreat = rules.Retreat!;
+            Check(retreat.Chance(10, 10, 1, false) == 40 && retreat.Chance(15, 10, 3, true) == 70,
+                "Retreat did not use the separate movement speed, distance and cover contributions");
+            var turn = Turn(battle, "s08-withdraw", actor: player.Id);
+            var order = turn with { BoardTurn = turn.BoardTurn! with { Retreat = true } };
+            Check(ActionValidator.Validate(battle, order with { BoardTurn = order.BoardTurn! with { AttackTargetId = wolf.Id } }) is not null,
+                "A retreat was illegally combined with an attack");
+            foreach (bool succeeds in new[] { false, true })
+            {
+                var candidate = WorldCodec.Clone(battle);
+                int percent = succeeds ? 100 : 0;
+                candidate.CombatRules = candidate.CombatRules! with
+                {
+                    DemoChannels = rules with { Retreat = retreat with { MinimumPercent = percent, MaximumPercent = percent } }
+                };
+                engine = new SimulationEngine(candidate);
+                engine.Submit(order);
+                var service = WorldStores.ForPath(Path.Combine(Path.GetTempPath(), "retreat.sqlite"));
+                string file = Path.Combine(Path.GetTempPath(), $"s08-retreat-{Guid.NewGuid():N}.sqlite");
+                try
+                {
+                    service.Save(file, engine.Snapshot());
+                    var loaded = new SimulationEngine(service.Load(file));
+                    engine.Step();
+                    loaded.Step();
+                    var settled = loaded.Snapshot();
+                    Check(WorldCodec.Digest(settled) == WorldCodec.Digest(engine.Snapshot()), "Retreat was different after save replay");
+                    Check(settled.BoardBattle!.RetreatedActorId == (succeeds ? player.Id : null) &&
+                        settled.Events.Count(item => item.ActionId == candidate.BoardBattle!.Id &&
+                            item.Kind == (succeeds ? "BoardRetreated" : "BoardRetreatFailed")) == 1,
+                        "The scheduled retreat did not settle once");
+                    if (succeeds)
+                        Check(settled.Combats.Single(item => item.Id == candidate.BoardBattle!.Id).Status == CombatStatus.Retreated &&
+                            settled.HexMap!.Ecology!.Populations.Single().Count == 1 &&
+                            settled.Loot.All(receipt => receipt.CombatId != candidate.BoardBattle!.Id),
+                            "A successful retreat awarded loot or removed a living opponent");
+                }
+                finally { if (File.Exists(file)) File.Delete(file); }
+            }
+            var controlled = WorldCodec.Clone(battle);
+            controlled.BoardBattle!.Round = 1;
+            controlled.BoardBattle.DemoReserves = new(StringComparer.Ordinal) { [player.Id] = new(0, 0, 0, 2) };
+            controlled.CombatRules = controlled.CombatRules! with
+            {
+                DemoChannels = rules with { Retreat = retreat with { MinimumPercent = 100, MaximumPercent = 100 } }
+            };
+            engine = new SimulationEngine(controlled);
+            engine.Submit(order with { BoardTurn = order.BoardTurn! with { Round = 2 } });
+            engine.Step();
+            var interrupted = engine.Snapshot();
+            Check(interrupted.BoardBattle!.RetreatedActorId is null &&
+                interrupted.Events.Any(item => item.Kind == "BoardControlSkipped" && item.Detail == player.Id),
+                "A controlled fighter escaped instead of losing its turn");
+        }),
         ("S08 physical defense adds diminishing damage reduction and keeps the legacy calculation", () =>
         {
             int Damage(int defense) => CombatMath.Damage(100, defense, defenseScale: 100);

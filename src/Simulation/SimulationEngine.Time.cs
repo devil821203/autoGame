@@ -241,8 +241,11 @@ public sealed partial class SimulationEngine
         EcologyCombat.Finish(w, b.Id, defender, w.Characters.Single(c => c.Id == defender).Health <= 0);
         var allies = b.Fighters.Where(f => f.Side == BattleSide.Left && f.ActorId != initiator).Select(f => f.ActorId).ToList();
         string? winner = b.Winner is null ? null : b.Winner == BattleSide.Left ? initiator : defender;
+        var status = b.RetreatedActorId is not null ? CombatStatus.Retreated :
+            winner is null ? CombatStatus.Draw : CombatStatus.Victory;
         var history = new CombatEncounter(b.Id, initiator, defender, w.Clock.Tick, w.Clock.Tick, b.Round,
-            winner is null ? CombatStatus.Draw : CombatStatus.Victory, winner, w.Clock.Tick, Allies: allies.Count == 0 ? null : allies);
+            status, winner, w.Clock.Tick, Allies: allies.Count == 0 ? null : allies,
+            Withdrawn: b.RetreatedActorId is { } retreated ? [retreated] : null);
         w.Combats.Add(history);
         if (winner is not null)
         {

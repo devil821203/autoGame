@@ -15,7 +15,9 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     int EfficiencyReference = 0,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    bool ChannelInitiative = false)
+    bool ChannelInitiative = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    DemoBoardRetreatRules? Retreat = null)
 {
     public const string ConfigurationPath = "combat/playable-demo-channels.json";
 
@@ -28,6 +30,7 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
         Critical?.Validate();
         Penetration?.Validate();
         Control?.Validate();
+        Retreat?.Validate();
         if (EfficiencyReference is < 0 or > 1000)
             throw new InvalidDataException($"{ConfigurationPath}: invalid casting efficiency reference");
     }
@@ -36,6 +39,23 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
         (EfficiencyReference == 0
             ? spent % SpiritCost == 0 && (long)spent <= (long)rounds * SpiritCost
             : (long)spent <= (long)rounds * SpiritCost * 2);
+}
+
+public sealed record DemoBoardRetreatRules(int BasePercent, int PercentPerSpeedPoint, int PercentPerExtraHex,
+    int ForestCoverBonus, int MinimumPercent, int MaximumPercent)
+{
+    internal void Validate()
+    {
+        if (BasePercent is < 0 or > 100 || PercentPerSpeedPoint is < 0 or > 20 ||
+            PercentPerExtraHex is < 0 or > 20 || ForestCoverBonus is < 0 or > 50 ||
+            MinimumPercent < 0 || MaximumPercent > 100 || MinimumPercent > MaximumPercent)
+            throw new InvalidDataException($"{DemoCombatChannelRules.ConfigurationPath}: invalid board retreat chance");
+    }
+
+    public int Chance(int speed, int opponentSpeed, int distance, bool forest) =>
+        (int)Math.Clamp(BasePercent + (long)(speed - opponentSpeed) * PercentPerSpeedPoint +
+            (long)Math.Max(0, distance - 1) * PercentPerExtraHex + (forest ? ForestCoverBonus : 0),
+            MinimumPercent, MaximumPercent);
 }
 
 public sealed record DemoHitRules(int BasePercent, int MinimumPercent, int PercentPerPoint)

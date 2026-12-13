@@ -6,6 +6,11 @@ public static class DemoBoardChannels
 {
     private static readonly DemoBattleReserve Empty = new(0, 0, 0);
 
+    internal static int MovementSpeed(WorldState world, BoardFighter fighter, CharacterState actor) =>
+        world.CombatRules?.DemoChannels?.ChannelInitiative == true && world.DemoAttributes is not null
+            ? Stat(world, actor, DemoAttribute.Agility)
+            : fighter.Speed;
+
     internal static int Initiative(WorldState world, BoardBattle battle, BoardFighter fighter, CharacterState actor)
     {
         if (world.CombatRules?.DemoChannels?.ChannelInitiative != true || world.DemoAttributes is null)
@@ -117,7 +122,7 @@ public static class DemoBoardChannels
         ActionExecutor.Emit(world, battle.Id, "BoardControlApplied", target.Id);
     }
 
-    private static bool Roll(WorldState world, int chance)
+    internal static bool Roll(WorldState world, int chance)
     {
         if (chance >= 100) return true;
         if (chance <= 0) return false;

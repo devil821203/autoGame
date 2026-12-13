@@ -591,3 +591,5 @@ Demo world/playable-demo-wildlife.json 的 HuntEncounter.SpiritWolf 用於旅途
 Demo DenGrowth.Ambient 的 MinimumDanger 為地形與有效靈氣危險總門檻（1–100，候選17），CheckEveryDays 是週期日數（1–120，候選30）。缺節點時只用既有活巢擴散。
 
 Demo organizations/playable-demo-village-recruitment.json 控制共用招募：DaysPerWindow候選30、IdleWorkersPerSlot候選8、MaximumSlots候選5、BaseConsentPercent候選65、ActionPoints候選2、MemberCost候選30靈石。費用只在同意後以組織資產支付；舊場景使用既有設定。
+
+Demo combat/playable-demo-channels.json 的 Retreat 調整單人撤退。基礎40%、雙方速度差每點2%、額外格每格5%、林地10%，下限5%上限95%。舊存檔缺節點維持原戰棋規則。

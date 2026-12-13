@@ -36,7 +36,7 @@ public partial class BoardBattlePanel : VBoxContainer
     private Label status = null!, selection = null!;
     private RichTextLabel log = null!;
     private CheckButton autoCombat = null!;
-    private Button submit = null!, attack = null!;
+    private Button submit = null!, attack = null!, retreat = null!;
     private OptionButton attackTargets = null!;
     private OptionButton attackChannel = null!;
     private string[] enemyIds = [];
@@ -95,8 +95,18 @@ public partial class BoardBattlePanel : VBoxContainer
         SetCameraZoom(zoomIndex);
         selection = new(); AddChild(selection);
         var controls = manualOrders = new HFlowContainer(); AddChild(controls);
-        nextRound = new Button { Text = "觀看下一回合" }; AddChild(nextRound);
+        var roundActions = new HFlowContainer(); AddChild(roundActions);
+        nextRound = new Button { Text = "觀看下一回合" }; roundActions.AddChild(nextRound);
         nextRound.Pressed += () => ShowResolvedRound(() => AdvanceRound?.Invoke());
+        retreat = new Button { Name = "BoardRetreat", Text = "嘗試撤退", Visible = false };
+        roundActions.AddChild(retreat);
+        retreat.Pressed += () =>
+        {
+            var world = ReadWorld();
+            if (world.BoardBattle is not { } battle) return;
+            var order = RetreatIntent(world, battle);
+            if (ActionValidator.Validate(world, order) is null) Requested?.Invoke(order);
+        };
         controls.AddChild(new Label { Text = "攻擊目標：" });
         attackTargets = new OptionButton { CustomMinimumSize = new(180, 0) }; controls.AddChild(attackTargets);
         attackTargets.ItemSelected += index => { target = index > 0 && index <= enemyIds.Length ? enemyIds[index - 1] : null; Refresh(ReadWorld()); };
@@ -205,6 +215,9 @@ public partial class BoardBattlePanel : VBoxContainer
     private ActionIntent Intent(WorldState w) => new("ui-board:" + w.NextSequence, w.ControlledCharacterId, w.BoardBattle!.Id,
         "board-turn", 1, 0, DecisionSource.Player, ActionKind.BoardTurn,
         BoardTurn: new(w.BoardBattle.Id, w.BoardBattle.Round + 1, move, target) { Channel = SelectedChannel });
+    private static ActionIntent RetreatIntent(WorldState w, BoardBattle battle) =>
+        new("ui-board-retreat:" + w.NextSequence, w.ControlledCharacterId, battle.Id, "board-turn", 1, 0,
+            DecisionSource.Player, ActionKind.BoardTurn, BoardTurn: new(battle.Id, battle.Round + 1) { Retreat = true });
     public void Attack()
     {
         var w = ReadWorld();
@@ -317,6 +330,14 @@ public partial class BoardBattlePanel : VBoxContainer
         nextRound.Visible=playable;
         var player = w.BoardBattle?.Fighters.SingleOrDefault(f => f.ActorId == w.ControlledCharacterId);
         nextRound.Disabled = w.BoardBattle?.Phase != BoardBattlePhase.Active || player is null;
+        retreat.Visible = player is not null && w.BoardBattle is { Phase: BoardBattlePhase.Active, Fighters.Count: 2 } &&
+            w.CombatRules?.DemoChannels?.Retreat is not null;
+        if (retreat.Visible)
+        {
+            string? reason = ActionValidator.Validate(w, RetreatIntent(w, w.BoardBattle!));
+            retreat.Disabled = reason is not null;
+            retreat.TooltipText = reason ?? "本回合嘗試脫離戰場，成功率受雙方迅捷、距離及林地掩護影響。";
+        }
         foreach(var cell in cells.Values) cell.Disabled=playable;
         if (w.BoardBattle is not { } b || playable && player is null)
         {
@@ -440,7 +461,9 @@ public partial class BoardBattlePanel : VBoxContainer
             .ToDictionary(actor => actor.Id, actor => actor.Name, StringComparer.Ordinal);
         var initiative = b.LastInitiative.Where(names.ContainsKey).Select(id => names[id]);
         string phase = b.Phase == BoardBattlePhase.Active ? "交戰中" : "戰鬥已結束";
-        string result = b.Winner switch { BattleSide.Left => "左方勝利", BattleSide.Right => "右方勝利", _ => "平局" };
+        string result = b.RetreatedActorId is { } retreated && names.TryGetValue(retreated, out string? participant)
+            ? $"{participant} 已撤退"
+            : b.Winner switch { BattleSide.Left => "左方勝利", BattleSide.Right => "右方勝利", _ => "平局" };
         status.Text = $"第 {b.Round} 回合｜{phase}";
         if (b.Phase == BoardBattlePhase.Finished) status.Text += $"｜{result}";
         if (b.LastInitiative.Count > 0) status.Text += $"｜先攻順序 {string.Join(" → ", initiative)}";
@@ -462,9 +485,10 @@ public partial class BoardBattlePanel : VBoxContainer
         if (e.Kind == "BoardMoveRejected" && names.TryGetValue(e.Detail, out string? mover)) return $"{mover} 無法移動";
         if (names.TryGetValue(e.Detail, out string? affected))
         {
-            if (e.Kind == "BoardControlApplied") return $"{affected} 受魂擾，下一回合無法移動或攻擊";
+            if (e.Kind == "BoardControlApplied") return $"{affected} 受魂擾，下一回合無法行動";
             if (e.Kind == "BoardControlResisted") return $"{affected} 抵抗魂擾";
             if (e.Kind == "BoardControlSkipped") return $"{affected} 因魂擾失去本回合行動";
+            if (e.Kind == "BoardRetreatFailed") return $"{affected} 撤退失敗";
         }
         if (e.Kind is not ("BoardMoved" or "BoardAttacked" or "BoardAttackRejected" or "BoardAttackMissed" or "BoardCriticalHit")) return null;
         int suffix = e.Detail.LastIndexOf(':');

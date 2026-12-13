@@ -14,6 +14,10 @@ internal static class BoardBattleIntegrity
             b.Fighters.Any(f => !Enum.IsDefined(f.Side) || !f.Cell.InBounds || f.Speed is < 0 or > 10000 || f.Range is < 1 or > 100 ||
                 !w.Characters.Any(c => c.Id == f.ActorId)))
             throw new InvalidDataException("Invalid board battle definition");
+        if (b.RetreatedActorId is { } retreated &&
+            (w.CombatRules?.DemoChannels?.Retreat is null || b.Phase != BoardBattlePhase.Finished || b.Winner is not null ||
+                b.Fighters.Count != 2 || b.Round == 0 || !b.Fighters.Any(fighter => fighter.ActorId == retreated)))
+            throw new InvalidDataException("Invalid board retreat result");
         if (b.Fighters.Select(f => (f.Side, f.Cell)).Distinct().Count() != b.Fighters.Count) throw new InvalidDataException("Occupied board cell" );
         if ((b.Winner is { } winner && !Enum.IsDefined(winner)) || b.Phase == BoardBattlePhase.Active && b.Winner is not null ||
             b.LastInitiative.Distinct(StringComparer.Ordinal).Count() != b.LastInitiative.Count ||
@@ -21,7 +25,9 @@ internal static class BoardBattleIntegrity
             b.Orders.Select(o => o.ActorId).Distinct(StringComparer.Ordinal).Count() != b.Orders.Count ||
             b.Orders.Any(o => !b.Fighters.Any(f => f.ActorId == o.ActorId) || o.Order.BattleId != b.Id ||
                 o.Order.Round != b.Round + 1 || o.Order.MoveTo is { InBounds: false } || !Enum.IsDefined(o.Order.Channel) ||
-                o.Order.Channel != BoardAttackChannel.Physical && (o.Order.AttackTargetId is null || w.CombatRules?.DemoChannels is null)))
+                o.Order.Channel != BoardAttackChannel.Physical && (o.Order.AttackTargetId is null || w.CombatRules?.DemoChannels is null) ||
+                o.Order.Retreat && (w.CombatRules?.DemoChannels?.Retreat is null || b.Fighters.Count != 2 ||
+                    o.Order is not { MoveTo: null, AttackTargetId: null, Channel: BoardAttackChannel.Physical })))
             throw new InvalidDataException("Invalid board battle turn state");
         if (b.DemoReserves is { } reserves && (w.CombatRules?.DemoChannels is not { SpiritCost: > 0 } channels ||
             reserves.Any(pair => !b.Fighters.Any(fighter => fighter.ActorId == pair.Key) || pair.Value is not { } used ||
