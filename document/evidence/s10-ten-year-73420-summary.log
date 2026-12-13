@@ -1,0 +1,8 @@
+2026-12-14 Asia/Taipei | 調整01-20261213 S10 基準十年、Seed 73420。
+原程序 30204：dotnet .tools/s10-checkpoint-cadence/headless/Headless.dll --demo-soak .tools/s10-checkpoint-cadence/soak 73420 10 --checkpoint-days 7。
+同一執行檔 --demo-soak-audit .tools/s10-checkpoint-cadence/soak 73420 1200、--demo-checkpoint-audit <seed-73420/year-10.sqlite> <seed-73420/day-001200.json> 與 --demo-market-audit <seed-73420/year-10.sqlite>；稽核 3/3，失敗 0。
+共 1200 日日報，遊戲秒 103680000，決策 2073612，無缺決策日。居民 300，聚落人口 120。全期 1200 日無正數生態族群。
+委託成交 37 筆、56 單位，9 日出現成交，最後第 11 日，末連續 1189 日沒有委託成交。十年基準推進成功，市場供給與生態待新版驗證。
+里程碑 SQLite 5515984896 B，SHA256 66ABF63D8B896409C1A01F38A59ACDA1F6912457021F12E47CB054D1CA93097E；快照與第 1200 日日報對帳通過。
+原始證據 .tools/s10-checkpoint-cadence/seed-73420.stdout.log 及 .tools/s10-ten-year-73420/{day-audit,checkpoint-audit,checkpoint-sha256,market-audit}.log。種子 73419 的同版復接仍在前進。
+已從純 6246a0e 重建 Headless，啟動新版種子 73419/73420 十年，各每 14 日存檔，PID 23916/17060。存檔及原輸出 .tools/s11-pure-6246a0e/soak*。後續先稽核第 120 日，第 1200 日、50 年、100 年及人工驗收仍待。
