@@ -17,7 +17,7 @@ public static class StaminaCalculator
     {
         if (world.StaminaRules is not { } rules || actor.Stamina is not { } state) return null;
         return new(state.Current, rules.Maximum, Fatigued(actor, rules), state.Resting, state.Unconscious,
-            Environment(actor), Recovery(actor, rules), CharacterGrowthCalculator.Modifiers(world, actor).CombinedMultiplier);
+            Environment(actor), Recovery(world, actor, rules), CharacterGrowthCalculator.Modifiers(world, actor).CombinedMultiplier);
     }
     public static bool Fatigued(CharacterState actor, StaminaRules rules) => actor.Stamina!.Current < rules.FatigueThreshold;
     public static int Cost(ActionKind kind, StaminaRules rules) => kind is ActionKind.Travel or ActionKind.Gather or ActionKind.HuntSmallGame or ActionKind.GatherWildFood
@@ -30,6 +30,17 @@ public static class StaminaCalculator
     public static int Recovery(CharacterState actor, StaminaRules rules) => actor.Stamina!.Unconscious
         ? rules.UnconsciousRecovery : Environment(actor) switch
         { RestEnvironment.HomeBed => rules.HomeBedRecovery, RestEnvironment.Ordinary => rules.OrdinaryRecovery, _ => rules.OutdoorRecovery };
+    public static int Recovery(WorldState world, CharacterState actor, StaminaRules rules) =>
+        RecoveryRate(world, actor, DemoAttribute.StaminaRecovery, Recovery(actor, rules));
+    public static int HealthRecovery(WorldState world, CharacterState actor, StaminaRules rules) =>
+        RecoveryRate(world, actor, DemoAttribute.HealthRecovery, rules.HealthRecoveryPerTick);
+    private static int RecoveryRate(WorldState world, CharacterState actor, DemoAttribute id, int baseline)
+    {
+        if (baseline <= 0 || world.DemoAttributes is not { RestRecoveryReference: int reference } attributes) return baseline;
+        var rule = attributes.Attributes.Single(item => item.Id == id);
+        decimal effective = decimal.Clamp(DemoAttributeCalculator.Value(world, actor, rule).EffectiveValue, 0, 100_000);
+        return (int)decimal.Clamp(decimal.Floor(baseline * effective / reference), 1, 100);
+    }
     public static long Growth(WorldState world, CharacterState actor, long amount) =>
         CharacterGrowthCalculator.Growth(world, actor, amount);
 }

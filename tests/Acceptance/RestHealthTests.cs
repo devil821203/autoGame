@@ -35,6 +35,35 @@ internal static class RestHealthTests
             Check(WorldCodec.Digest(e.Snapshot()) == WorldCodec.Digest(resume.Snapshot()), "Save duplicated recovery");
             Check(e.Snapshot().Characters.Single(c => c.Id == "player") is { Health: 100, Stamina.Resting: false }, "Rest never completed");
         }),
+        ("S02 effective recovery attributes independently affect normal rest", () =>
+        {
+            var world = World(40, 40);
+            var config = GameConfiguration.Find().Read<DemoAttributeRules>(DemoAttributeRules.ConfigurationPath);
+            world.DemoAttributes = config with
+            {
+                Attributes = config.Attributes.Select(rule => rule.Id switch
+                {
+                    DemoAttribute.StaminaRecovery => rule with { BaseValue = 20 },
+                    DemoAttribute.HealthRecovery => rule with { BaseValue = 5 },
+                    _ => rule
+                }).ToArray()
+            };
+            var actor = world.Characters.Single(character => character.Id == "player");
+            int normal = StaminaCalculator.Recovery(actor, world.StaminaRules!);
+            Check(StaminaCalculator.Status(world, actor)!.RecoveryPerTick == normal * 2,
+                "The normal status read an unadjusted recovery rate");
+            var engine = new SimulationEngine(world);
+            engine.Submit(Rest());
+            Check(engine.Step().Single().Accepted, "Normal rest was rejected");
+            engine = new SimulationEngine(WorldCodec.Clone(engine.Snapshot()));
+            engine.Step();
+            var restored = engine.Snapshot().Characters.Single(character => character.Id == "player");
+            Check(restored.Health == 45 && restored.Stamina!.Current == Math.Min(100, 40 + normal * 2),
+                "Independent health or stamina recovery did not survive a mid-rest save");
+            world.DemoAttributes = world.DemoAttributes with { RestRecoveryReference = null };
+            Check(StaminaCalculator.Status(world, actor)!.RecoveryPerTick == normal &&
+                StaminaCalculator.HealthRecovery(world, actor, world.StaminaRules!) == 10, "Old snapshot recovery changed");
+        }),
         ("Rest never heals zero HP or during legacy and board combat", () =>
         {
             var w = World(0); w.Characters = w.Characters.Select(c => c.Id == "player" ? c with { Stamina = c.Stamina! with { Resting = true } } : c).ToList();

@@ -80,9 +80,9 @@ internal static class StaminaActions
     {
             var actor=w.Characters[n];var state=actor.Stamina!;
             if (!state.Resting || actor.Health == 0 || CombatActions.Active(w, actor.Id) is not null || BoardBattleActions.Participant(w, actor.Id)) return;
-            int value = Math.Min(rules.Maximum, state.Current + StaminaCalculator.Recovery(actor, rules));
+            int value = Math.Min(rules.Maximum, state.Current + StaminaCalculator.Recovery(w, actor, rules));
             bool unconscious = state.Unconscious && value <= rules.FatigueThreshold;
-            int health = Math.Min(100, actor.Health + rules.HealthRecoveryPerTick);
+            int health = Math.Min(100, actor.Health + StaminaCalculator.HealthRecovery(w, actor, rules));
         DemoMindsetActions.Recover(w, n);
         actor = w.Characters[n];
             bool resting = rules.HealthRecoveryPerTick > 0 ? unconscious || value < rules.Maximum || health < 100

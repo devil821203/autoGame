@@ -561,3 +561,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `combat/playable-demo-channels.json` 的 `Penetration` 候選分為物理、靈魂、術法，各預設 10%（0–100），只取對應防禦百分比，整數向下取整並沿原護盾。舊快照缺欄位等同 0%。
 
 `combat/playable-demo-channels.json` 的 `Control` 使用靈魂控制減對手靈魂抗性，差值至少 5（1–100），下一輪只跳過移動及攻擊，受控後短抗 1 輪（1–10）。未配置之舊快照沿原戰棋。
+
+`characters/playable-demo-attributes.json` 的 `RestRecoveryReference` 為 Demo 候選 10（1–100），有效回力及復元相對該值改變原恢復速率，正值最少 1、最高 100。未設定沿原恢復規則。
