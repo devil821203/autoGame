@@ -25,6 +25,12 @@ public static class PlayableDemoScenario
             DemoDynamics = config.Read<DemoMindsetDynamics>(DemoMindsetDynamics.ConfigurationPath)
         };
         var topology = world.HexMap!.Regional!;
+        string curveName = config.Read<string>(DemoExperienceCurve.SelectionPath);
+        var curves = config.Read<DemoExperienceCurve[]>(DemoExperienceCurve.ConfigurationPath);
+        var curve = curves.Where(candidate => candidate.Name == curveName).ToArray();
+        if (curve.Length != 1)
+            throw new InvalidDataException($"{DemoExperienceCurve.SelectionPath}: expected a unique configured curve name");
+        world.MortalTrainingRules = world.MortalTrainingRules! with { ExperienceCurve = curve[0] };
         world.CombatRules = world.CombatRules! with
         {
             PhysicalDefenseScale = config.Read<int>("combat/playable-demo-physical-defense.json")

@@ -519,3 +519,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `combat/playable-demo-physical-defense.json` 為新 Demo 的物理防禦半傷常數 K，正整數 1 至 1,000，候選值 100。原始物理量乘以 K／（K＋有效防禦），向下取整，沿用現行傷害的 1 至 100 範圍。設定只用於新局並保存在 `CombatRules`，讀檔以快照優先，缺值保持原規則。戰棋、一般及撤遠、隊伍和 AI 估算共用 `CombatMath`。
 
 `economy/playable-demo-market-survey-batches.json` 是 Demo 職人自主到場詢價最低餘料批數，單位為配方批，候選 2，允許 1 至 10。原先須附保留一批投入，體力與 AP 驗證沿用正常旅行。再訪冷卻沿用訂單簿到期日數；到場才可觀察實價。新局快照保存，缺欄位的舊局保留只用有效親見訂單資訊的規則。
+
+`cultivation/playable-demo-experience-curve.json` 是正常 Demo 新局的候選曲線名稱，取自 `cultivation/playable-demo-experience-candidates.json` 的唯一名稱。現選 A（基數 100、每級 1.3 倍、跨重額外 2 倍），B 留作平衡比較。分數序列向上取整，選中參數保存於 `MortalTrainingRules`，缺值的原快照保留每重規則。長期平衡仍需較新世界重驗。

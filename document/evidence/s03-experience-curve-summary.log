@@ -1,0 +1,4 @@
+調整01-20261213 S03／D04，2026-12-13，基準 7e6dadc，隔離核心對應 S06 詢價版，Windows x64、.NET 8.0.428。
+正常散修新局選既有曲線 A 作可校準候選。門檻以整數分數冪次計算、精確向上取整，涵蓋級數與累計跨重。維持既有 B 供比較與舊快照缺欄時的算法。原開始升級數值 100 維持，A 的第二級門檻 130，跨重另外加倍。
+Seed 73419 驗正常新局保存候選、前三重逐級和比較器一致，實際修練的累積經驗超過舊門檻到 100 時，舊快照升級，A 仍維持原級。早期生命、心境、首次突破及學習回歸維持門檻。長期平衡及本輪 Windows 封裝待後續整合。
+在 .tools/s03-experience-curve/checkout 執行 dotnet build tests/Acceptance/Acceptance.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o ../core -v:q，0 警告、0 錯誤。dotnet ../core/Acceptance.dll --mortal-only 233/233，完整核心 714/714。

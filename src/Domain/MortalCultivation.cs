@@ -8,7 +8,9 @@ public enum QiAwakeningStage { Unaware, Eligible, Awakened }
 // Required rule values come from config. No runtime fallback balance values.
 public sealed record MortalTrainingRules(int StaminaCostPerAction, decimal ExperiencePerAction,
     long BaseExperiencePerLevel, int LevelsPerLayer, decimal ExperienceMultiplierPerLayer,
-    int AttributePointsPerLevel, int FreePointsPerLevel);
+    int AttributePointsPerLevel, int FreePointsPerLevel,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    DemoExperienceCurve? ExperienceCurve = null);
 public sealed record QiAwakeningRules(
     [property: System.Text.Json.Serialization.JsonRequired] decimal SuccessProbabilityPerCompletedMeditation,
     [property: System.Text.Json.Serialization.JsonRequired] bool RollOnThresholdCompletion,
@@ -66,6 +68,7 @@ public static class MortalCultivationCalculator
 
     public static long Threshold(long level, MortalTrainingRules rules)
     {
+        if (rules.ExperienceCurve is { } curve) return curve.Threshold(level, rules.LevelsPerLayer);
         if (rules.BaseExperiencePerLevel <= 0 || rules.ExperienceMultiplierPerLayer < 1)
             throw new ArgumentOutOfRangeException(nameof(rules));
         long exponent = CompletedLayers(level, rules);

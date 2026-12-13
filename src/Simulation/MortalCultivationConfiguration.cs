@@ -24,6 +24,7 @@ public static class MortalCultivationConfiguration
         Require(r.ExperienceMultiplierPerLayer >= 1, nameof(r.ExperienceMultiplierPerLayer));
         Require(r.AttributePointsPerLevel > 0, nameof(r.AttributePointsPerLevel));
         Require(r.FreePointsPerLevel == 0, nameof(r.FreePointsPerLevel));
+        r.ExperienceCurve?.Validate(r.LevelsPerLayer);
         try { _ = MortalCultivationCalculator.Threshold(r.LevelsPerLayer, r); }
         catch (OverflowException e) { throw new InvalidDataException("cultivation/mortal-training.json: ExperienceMultiplierPerLayer/BaseExperiencePerLevel overflow", e); }
     }

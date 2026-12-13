@@ -19,6 +19,45 @@ internal static class MortalTrainingActionTests
     { var e = new SimulationEngine(w); e.Submit(Train(w, id, meditate)); Check(e.Step().Single().Accepted, "Training rejected"); return e.Snapshot(); }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("S03 playable training uses the saved continuous curve and replays legacy thresholds", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("成長曲線", 73419, role);
+            var rules = world.MortalTrainingRules!;
+            var curve = rules.ExperienceCurve!;
+            Check(curve is not null && curve == WorldCodec.Clone(world).MortalTrainingRules!.ExperienceCurve,
+                "The normal playable configuration did not save the chosen curve");
+            var firstThreeLayers = curve!.Thresholds(rules.LevelsPerLayer).Take(3 * rules.LevelsPerLayer);
+            Check(firstThreeLayers.Select((expected, level) => (long)expected ==
+                    MortalCultivationCalculator.Threshold(level, rules)).All(matches => matches),
+                "Gameplay thresholds diverge from the curve comparison");
+            Player(world, actor => actor with
+            {
+                MortalCultivation = actor.MortalCultivation! with
+                {
+                    SpiritLevel = 1,
+                    AttributeGrowth = new() { [MortalAttribute.Intelligence] = rules.AttributePointsPerLevel },
+                    Experience = new() { [MortalAttribute.Intelligence] = rules.BaseExperiencePerLevel - 0.1m }
+                }
+            });
+            var legacy = WorldCodec.Clone(world);
+            legacy.MortalTrainingRules = rules with { ExperienceCurve = null };
+            var current = Finish(world, "continuous-curve");
+            var previous = Finish(legacy, "legacy-curve");
+            Check(Player(current).MortalCultivation!.SpiritLevel == 1 &&
+                Player(current).MortalCultivation!.Experience[MortalAttribute.Intelligence] >= rules.BaseExperiencePerLevel &&
+                Player(previous).MortalCultivation!.SpiritLevel == 2,
+                "The real training action did not distinguish the new threshold from the saved legacy rule");
+
+            WorldState Finish(WorldState fixture, string id)
+            {
+                var engine = new SimulationEngine(fixture);
+                engine.Submit(Train(fixture, id));
+                engine.AdvanceTo(fixture.MortalActionRules!.DurationTicks * DiscreteTime.SecondsPerStep(fixture));
+                return engine.Snapshot();
+            }
+        }),
         ("S02 Demo Qi levels leave innate comprehension fixed and older snapshots retain their allocation", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
