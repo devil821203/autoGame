@@ -28,10 +28,23 @@ internal static class LifeSystemIntegrity
             r.Inputs.Any(p=>p.Value<1||p.Value>1000000||!w.Items.Any(i=>i.Id==p.Key))||!w.Items.Any(i=>i.Id==r.Output)||r.Slot is not (null or "weapon" or "armor")||r.Attack is <0 or >1000000||r.Defense is <0 or >1000000 ||
             r.DesiredStock is <1 or >1000000 || r.DesiredStock is not null && r.Slot is not null ||
             r.RequiredLocation is not (null or "town")))throw new InvalidDataException("Invalid life recipes");
-        if(s.Work.Select(t=>t.Intent.Id).Distinct().Count()!=s.Work.Count||s.Work.Select(t=>t.Intent.ActorId).Distinct().Count()!=s.Work.Count||s.Work.Any(t=>(t.DueAtSeconds is {} deadline?deadline<w.Time!.DiscreteEvents!.WorldTime:t.DueTick<=w.Clock.Tick)||!w.ProcessedIntentIds.Contains(t.Intent.Id)||!w.Characters.Any(a=>a.Id==t.Intent.ActorId)||!LifeActions.IsWork(t.Intent.Kind)||
+        var processed = s.Work.Select(work => work.Intent.Id).Concat(s.Receipts.Select(receipt => receipt.ActionId))
+            .ToHashSet(StringComparer.Ordinal);
+        processed.IntersectWith(w.ProcessedIntentIds);
+        if(s.Work.Select(t=>t.Intent.Id).Distinct().Count()!=s.Work.Count||s.Work.Select(t=>t.Intent.ActorId).Distinct().Count()!=s.Work.Count||s.Work.Any(t=>(t.DueAtSeconds is {} deadline?deadline<w.Time!.DiscreteEvents!.WorldTime:t.DueTick<=w.Clock.Tick)||!processed.Contains(t.Intent.Id)||!w.Characters.Any(a=>a.Id==t.Intent.ActorId)||!LifeActions.IsWork(t.Intent.Kind)||
             !t.Inputs.OrderBy(p=>p.Key).SequenceEqual(LifeActions.Inputs(w,t.Intent).OrderBy(p=>p.Key))||t.Inputs.Any(p=>Inventory.Balance(w,ActionExecutor.Escrow(t.Intent.Id),p.Key)!=p.Value)))throw new InvalidDataException("Invalid life work reservation");
-        if(s.Receipts.Select(r=>r.ActionId).Distinct().Count()!=s.Receipts.Count||s.Receipts.Any(r=>r.Tick<0||r.Tick>w.Clock.Tick||!w.ProcessedIntentIds.Contains(r.ActionId)||!s.Recipes.Any(d=>d.Id==r.RecipeId && r.Output==(d.Slot is null?d.Output:"gear:"+r.ActionId))||!w.Characters.Any(a=>a.Id==r.ActorId)||
-            w.Ledger.Count(l=>l.ActionId==r.ActionId&&l.From=="$life-production"&&l.To==r.ActorId&&l.ResourceId==r.Output&&l.Quantity==1&&l.Tick==r.Tick)!=1))throw new InvalidDataException("Invalid life production receipt");
+        if (s.Receipts.Count > 0)
+        {
+            var production = w.Ledger.Where(entry => entry.From == "$life-production")
+                .ToLookup(entry => entry.ActionId, StringComparer.Ordinal);
+            if (s.Receipts.Select(r => r.ActionId).Distinct().Count() != s.Receipts.Count ||
+                s.Receipts.Any(r => r.Tick < 0 || r.Tick > w.Clock.Tick || !processed.Contains(r.ActionId) ||
+                    !s.Recipes.Any(d => d.Id == r.RecipeId && r.Output == (d.Slot is null ? d.Output : "gear:" + r.ActionId)) ||
+                    !w.Characters.Any(a => a.Id == r.ActorId) ||
+                    production[r.ActionId].Count(entry => entry.To == r.ActorId && entry.ResourceId == r.Output &&
+                        entry.Quantity == 1 && entry.Tick == r.Tick) != 1))
+                throw new InvalidDataException("Invalid life production receipt");
+        }
         if(s.Equipment.Select(g=>g.Id).Distinct().Count()!=s.Equipment.Count||s.Equipment.Any(g=>!Enum.IsDefined(g.Quality)||g.Slot is not ("weapon" or "armor")||g.Id!="gear:"+g.ActionId||
             (!s.Receipts.Any(r=>r.ActionId==g.ActionId&&r.Output==g.Id&&r.RecipeId==g.DefinitionId)&&!(g.Quality==EquipmentQuality.Ordinary&&w.ExternalMarket?.Receipts.Any(r=>r.Kind==ActionKind.ExternalMarketBuy&&r.Id==g.ActionId&&r.DeliveredItemId==g.Id&&r.ItemId==g.DefinitionId&&r.Quantity==1)==true))||!w.Items.Any(i=>i.Id==g.Id)))throw new InvalidDataException("Invalid crafted equipment provenance");
         foreach(var g in s.Equipment)

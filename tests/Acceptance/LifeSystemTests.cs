@@ -72,6 +72,17 @@ internal static class LifeSystemTests
             e.Submit(I("ointment",ActionKind.CraftLifeItem,"ointment"));e.Step();
             Check(Inventory.Balance(e.Snapshot(),"player","ointment")==1&&e.Snapshot().LifeSystem!.Receipts.Count==1,"Duplicate crafting");
             Check(e.Snapshot().Characters.Single(c=>c.Id=="player").LifeSkills!.PharmacyExperience==10,"Pharmacy skill missing");
+            var settled = e.Snapshot();
+            var noProcessedAction = WorldCodec.Clone(settled);
+            noProcessedAction.ProcessedIntentIds.Remove("ointment");
+            var noProductionEntry = WorldCodec.Clone(settled);
+            noProductionEntry.Ledger.RemoveAll(row => row.ActionId == "ointment" && row.From == "$life-production");
+            foreach (var damaged in new[] { noProcessedAction, noProductionEntry })
+            {
+                try { LifeSystemIntegrity.Validate(damaged); }
+                catch (InvalidDataException) { continue; }
+                throw new InvalidOperationException("A production receipt without its processed action or ledger entry was accepted");
+            }
         }),
         ("Life medicine heals other present actors with level bonus and rejects invalid patients",()=>{
             var w=World();var p=w.Characters.Single(c=>c.Id=="player");
