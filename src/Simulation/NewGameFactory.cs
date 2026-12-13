@@ -9,10 +9,11 @@ public static class NewGameFactory
     {
         var config = configuration ?? GameConfiguration.Find();
         if (current.HexMap?.Regional is { } demoMap &&
-            current.Characters.FirstOrDefault(actor => actor.DemoRole is not null)?.DemoRole is { } start)
+            current.Characters.FirstOrDefault(actor => actor.DemoRole is not null) is { DemoRole: { } start } original)
         {
             var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r => r.Id == start.Id);
-            return PlayableDemoScenario.Create(playerName,demoMap.Seed,role with {PlayerGoal=start.PlayerGoal},config);
+            return PlayableDemoScenario.Create(playerName, demoMap.Seed, role with { PlayerGoal = start.PlayerGoal },
+                config, original.DemoAppearanceId);
         }
         if(current.Time?.IndependentLifeEvents==true)return LifeEventScenario.Create(playerName,config);
         if(current.Time?.EquipmentRepair is not null)return EquipmentRepairScenario.Create(playerName,config);

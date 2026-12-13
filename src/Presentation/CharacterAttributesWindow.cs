@@ -12,14 +12,17 @@ public partial class CharacterAttributesWindow : Window
     private OptionButton characters = null!;
     private CheckButton attributeSources = null!;
     private RichTextLabel details = null!;
+    private TextureRect portrait = null!;
+    private string? portraitAppearance;
     private WorldState? snapshot;
     private object? session;
     private string? selectedId;
     private string[] ids = [], names = [];
     public string DisplayText => details.Text;
+    internal string? PortraitPath => portrait.Texture?.ResourcePath;
     public string? SelectedActorId => selectedId;
     private static readonly (string Title, string Fields)[] Groups = [
-        ("身分與位置", "Id:角色ID|Name:姓名|Identity:身分|TestProfession:測試專職|Aspiration:志向|RegionId:區域|DemoLocationId:目前據點|HexPosition:六角座標|OrganizationId:組織|Position:職位|MentorId:師父|MonsterKind:怪物類型|Hostile:敵對"),
+        ("身分與位置", "Id:角色ID|Name:姓名|DemoAppearanceId:外觀識別碼|Identity:身分|TestProfession:測試專職|Aspiration:志向|RegionId:區域|DemoLocationId:目前據點|HexPosition:六角座標|OrganizationId:組織|Position:職位|MentorId:師父|MonsterKind:怪物類型|Hostile:敵對"),
         ("生命與狀態", "SeverelyInjured:重傷|Health:生命|Mindset:心境|Stamina:體力狀態"),
         ("養成、天賦與裝備", "MortalCultivation:凡人修為|CraftedWeaponId:鍛造武器|EquippedArmorId:防具|EquipmentAttackBonus:裝備攻擊加成|EquipmentDefenseBonus:裝備防禦加成|LifeSkills:生活技藝資料|Realm:境界|Cultivation:修為|MethodId:功法|MethodExperience:功法熟練|AlchemyTalent:煉丹天賦倍率|AlchemyChance:基礎煉丹成功率|AlchemyExperience:煉丹熟練|GatheringExperience:採集熟練|CombatExperience:戰鬥熟練|EquippedWeaponId:裝備武器|BaseAttack:基礎攻擊|BaseDefense:基礎防禦|Reputation:聲望"),
         ("性格、需求與決策參數", "WealthWeight:財富權重|GrowthWeight:成長權重|Caution:謹慎|SocialWeight:社交權重|MarketAffinity:市場偏好|SectAffinity:宗門偏好|CombatDrive:戰鬥動機|DesiredStones:期望錢財|DesiredCultivation:期望修為|DesiredReputation:期望聲望|SocialCooldownUntil:社交冷卻截止Tick")
@@ -33,6 +36,13 @@ public partial class CharacterAttributesWindow : Window
         column.AddChild(new Label { Text = PlayerKnowledgeOnly ? "選擇本人或視野內的角色。" : "唯讀觀察：預設主角色；選取NPC不會改變玩家操控角色。" });
         characters = new OptionButton(); column.AddChild(characters);
         characters.ItemSelected += n => SelectActor(ids[(int)n]);
+        portrait = new TextureRect
+        {
+            Visible = false, CustomMinimumSize = new(0, 100),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered
+        };
+        column.AddChild(portrait);
         attributeSources = new CheckButton { Text = "顯示屬性數值來源", Visible = false };
         attributeSources.Toggled += _ => Render();
         column.AddChild(attributeSources);
@@ -66,6 +76,13 @@ public partial class CharacterAttributesWindow : Window
         if (snapshot is not { } w || selectedId is null) return;
         var a = w.Characters.Single(c=>c.Id==selectedId); var lines = new List<string> { $"{a.Name}｜目前Tick {w.Clock.Tick}" };
         Title = "角色完整屬性 — " + a.Name;
+        string? appearance = a.DemoRole is null ? null : a.DemoAppearanceId ?? DemoAppearanceCatalog.DefaultId;
+        if (appearance != portraitAppearance)
+        {
+            portraitAppearance = appearance;
+            portrait.Texture = appearance is null ? null : DemoAppearanceCatalog.Portrait(appearance);
+            portrait.Visible = portrait.Texture is not null;
+        }
         attributeSources.Visible = w.DemoAttributes is not null && a.MortalCultivation is not null &&
             (!PlayerKnowledgeOnly || a.Id == w.ControlledCharacterId);
         if (PlayerKnowledgeOnly && a.Id!=w.ControlledCharacterId)

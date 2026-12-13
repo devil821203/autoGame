@@ -1,0 +1,7 @@
+調整01-20261213 S09 / A09 | 2026-12-14 Asia/Taipei | dev 41ed22f 以前置文檔提交為基準
+新增 src/Presentation/DemoAppearanceCatalog.cs。修改 src/Domain/Models.cs、src/Simulation/{NewGameFactory,WorldIntegrity,PlayableDemoScenario}.cs、src/Presentation/{CharacterAttributesWindow,HexMapCanvas,Main.PlayableDemo}.cs、tests/Acceptance/NewGameTests.cs、tests/WindowsDemo/VerifyPackage.ps1。
+可選 DemoAppearanceId 以既有 ArtDemo/appearances.json 的穩定 ID 載入地圖及立繪，舊檔缺欄時安全預設。非法資源路徑拒收，未知合法 ID 安全降級。新局可選兩套既有完整占位外觀。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s09-player-appearance/core → 0 警告 0 錯誤；dotnet .tools/s09-player-appearance/core/Acceptance.dll → 767/767。
+dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false -m:1 → 0 警告 0 錯誤；Godot 4.7.2 --path src/Presentation --resolution <1280x720|1920x1080> --position 0,0 -- --playable-demo --playable-demo-smoke → 2/2 視窗通過，兩窗均驗八身份及兩個完成標記。
+PLAYABLE_DEMO_APPEARANCE_PASS preview=true four_way=true portrait=true json=true sqlite=true restart=true。原始 .tools/s09-player-appearance/{core-build,full,presentation-build,1280x720-out,1920x1080-out}.log。
+狀態測試中。整套原型已實際接線，正式部件及人工素材待驗，獨立 Windows 待下一次重封裝。

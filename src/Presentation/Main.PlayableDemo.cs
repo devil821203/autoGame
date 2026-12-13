@@ -179,17 +179,38 @@ public partial class Main
         goal.Text = roles[0].FirstGoal;
         form.AddChild(rolePicker);
         form.AddChild(goal);
+        var appearances = DemoAppearanceCatalog.Options;
+        var appearancePicker = new OptionButton { Name = "StartingAppearance", Visible = appearances.Count > 0 };
+        var portrait = new TextureRect
+        {
+            Name = "StartingPortrait", CustomMinimumSize = new(0, 92),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered
+        };
+        form.AddChild(new Label { Text = "外觀", Visible = appearances.Count > 0 });
+        form.AddChild(appearancePicker);
+        form.AddChild(portrait);
+        foreach (var appearance in appearances)
+            appearancePicker.AddItem(appearance.Name);
+        string? SelectedAppearance() => appearances.ElementAtOrDefault(appearancePicker.Selected)?.Id;
+        void UpdatePortrait()
+        {
+            portrait.Texture = DemoAppearanceCatalog.Portrait(SelectedAppearance());
+            portrait.Visible = portrait.Texture is not null;
+        }
+        appearancePicker.ItemSelected += _ => UpdatePortrait();
+        UpdatePortrait();
         var playerGoal = new LineEdit { PlaceholderText = "個人目標（選填）" };
         form.AddChild(playerGoal);
         DemoStartingRole SelectedRole() => roles[rolePicker.Selected] with
         {
             PlayerGoal = string.IsNullOrWhiteSpace(playerGoal.Text) ? null : playerGoal.Text.Trim()
         };
-        var fixedWorld = AddButton(form, "新建固定世界", () => StartPlayableDemo(characterName.Text, null, SelectedRole()));
+        var fixedWorld = AddButton(form, "新建固定世界", () => StartPlayableDemo(characterName.Text, null, SelectedRole(), SelectedAppearance()));
         var customWorld = AddButton(form, "新建自訂世界", () =>
         {
             if (ulong.TryParse(seed.Text, NumberStyles.None, CultureInfo.InvariantCulture, out ulong value))
-                StartPlayableDemo(characterName.Text, value, SelectedRole());
+                StartPlayableDemo(characterName.Text, value, SelectedRole(), SelectedAppearance());
             else
                 playableDemoStatus.Text = "世界種子須為有效的非負整數。";
         });
@@ -203,10 +224,11 @@ public partial class Main
         form.AddChild(playableDemoStatus);
         characterName.GrabFocus();
         if (smoke)
-            Callable.From(() => PlayableDemoSmoke(characterName, seed, rolePicker, playerGoal, roles, fixedWorld, customWorld)).CallDeferred();
+            Callable.From(() => PlayableDemoSmoke(characterName, seed, rolePicker, appearancePicker, portrait, playerGoal,
+                roles, fixedWorld, customWorld)).CallDeferred();
     }
 
-    private void StartPlayableDemo(string characterName, ulong? seed, DemoStartingRole role)
+    private void StartPlayableDemo(string characterName, ulong? seed, DemoStartingRole role, string? appearanceId = null)
     {
         if (string.IsNullOrWhiteSpace(characterName))
         {
@@ -216,7 +238,7 @@ public partial class Main
 
         try
         {
-            var world = PlayableDemoScenario.Create(characterName.Trim(), seed, role);
+            var world = PlayableDemoScenario.Create(characterName.Trim(), seed, role, appearanceId: appearanceId);
             var replacement = new SimulationEngine(world);
             pump = new(replacement, TimeSpan.FromMilliseconds(250), autonomous: true);
             engine = replacement;
@@ -300,7 +322,8 @@ public partial class Main
         tabs.CurrentTab = tabs.GetTabIdxFromControl(destination);
     }
 
-    private void PlayableDemoSmoke(LineEdit characterName, LineEdit seed, OptionButton rolePicker, LineEdit playerGoal,
+    private void PlayableDemoSmoke(LineEdit characterName, LineEdit seed, OptionButton rolePicker,
+        OptionButton appearancePicker, TextureRect portrait, LineEdit playerGoal,
         DemoStartingRole[] roles, Button fixedWorld, Button customWorld)
     {
         try
@@ -340,6 +363,12 @@ public partial class Main
                 throw new InvalidOperationException("Fixed world did not open.");
             playableDemoMenu.Show();
             rolePicker.Select(7);
+            int appearanceIndex = DemoAppearanceCatalog.Options.ToList().FindIndex(appearance => appearance.Id == "wanderer_female");
+            appearancePicker.Select(appearanceIndex);
+            appearancePicker.EmitSignal(OptionButton.SignalName.ItemSelected, (long)appearanceIndex);
+            const string femalePortrait = "res://assets/characters/portraits/wanderer_female_v01.png";
+            if (portrait.Texture?.ResourcePath != femalePortrait)
+                throw new InvalidOperationException("Appearance selection did not preview the matching portrait");
             playerGoal.Text = "修好第一件裝備";
             characterName.Text = "Demo 遊俠";
             const ulong customSeed = 73419;
@@ -348,15 +377,27 @@ public partial class Main
             var created = engine.Snapshot();
             if (playableDemoMenu.Visible || created.HexMap?.Regional?.Seed != customSeed ||
                 created.Characters.Single(actor => actor.Id == created.ControlledCharacterId) is not
-                    { DemoRole.Id: "smith" } createdPlayer || createdPlayer.Name != characterName.Text ||
+                    { DemoRole.Id: "smith", DemoAppearanceId: "wanderer_female" } createdPlayer || createdPlayer.Name != characterName.Text ||
                 createdPlayer.DemoRole.PlayerGoal != playerGoal.Text)
                 throw new InvalidOperationException("Custom world lost the chosen seed or name.");
+            void VerifySelectedAppearance()
+            {
+                characterAttributes.Refresh(engine.Snapshot(), engine);
+                var avatar = hexMap.Canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
+                var frames = avatar.SpriteFrames;
+                if (frames.GetFrameTexture("idle_down", 0) is not AtlasTexture
+                    { Atlas.ResourcePath: "res://assets/characters/animations/wanderer_female_four_way_placeholder_v01.png" } ||
+                    frames.GetFrameCount("walk_left") != 6 || characterAttributes.PortraitPath != femalePortrait)
+                    throw new InvalidOperationException("The controlled actor's map sprite or detail portrait did not follow its saved appearance");
+            }
+            VerifySelectedAppearance();
             Save();
             string path = lastSave ?? throw new InvalidOperationException("New save was not written.");
             playableDemoMenu.Show();
             savePicker.EmitSignal(FileDialog.SignalName.FileSelected, path);
             if (playableDemoMenu.Visible || WorldCodec.Digest(created) != WorldCodec.Digest(engine.Snapshot()))
                 throw new InvalidOperationException("Continuing did not restore the JSON world.");
+            VerifySelectedAppearance();
             lastSave = null;
             SaveSqlite();
             string sqlite = lastSave ?? throw new InvalidOperationException("SQLite save was not written.");
@@ -370,6 +411,7 @@ public partial class Main
                 !playableDemoGuide.Visible || !playableDemoGoal.Text.Contains(playerGoal.Text) ||
                 WorldCodec.Digest(created) != WorldCodec.Digest(engine.Snapshot()))
                 throw new InvalidOperationException("Continuing did not restore the SQLite world.");
+            VerifySelectedAppearance();
             var tabs = (TabContainer)hexMap.GetParent();
             tabs.CurrentTab = tabs.GetTabIdxFromControl(hexMap);
             playableDemoGuideButton.EmitSignal(BaseButton.SignalName.Pressed);
@@ -382,6 +424,10 @@ public partial class Main
                 restarted.HexMap?.Regional?.Seed != customSeed || restarted.HexMap.Tiles.Count != 4096 ||
                 restarted.HexMap.Ecology?.Populations.Count != 1 || restarted.Clock.Tick != 0)
                 throw new InvalidOperationException("New-save command did not recreate the playable world");
+            if (restarted.Characters.Single(actor => actor.Id == restarted.ControlledCharacterId).DemoAppearanceId != "wanderer_female")
+                throw new InvalidOperationException("Recreating the same scenario lost the selected appearance");
+            VerifySelectedAppearance();
+            GD.Print("PLAYABLE_DEMO_APPEARANCE_PASS preview=true four_way=true portrait=true json=true sqlite=true restart=true");
             GD.Print("PLAYABLE_DEMO_ENTRY_SMOKE_PASS");
             GetTree().Quit();
         }

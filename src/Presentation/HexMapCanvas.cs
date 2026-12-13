@@ -17,8 +17,8 @@ public partial class HexMapCanvas : Control
     private bool dragging;
     private const float Radius = 26;
     private AnimatedSprite2D? playerAvatar;
-    private bool avatarSetupAttempted;
-    internal string AvatarAppearance { get; init; } = "wanderer_male";
+    private string? attemptedAppearance;
+    internal string AvatarAppearance { get; init; } = DemoAppearanceCatalog.DefaultId;
     private HexCoord walkFrom;
     private HexCoord walkTo;
     private float walkFraction=1;
@@ -91,10 +91,18 @@ public partial class HexMapCanvas : Control
             SetProcess(false);
             return;
         }
-        if(playerAvatar is null)
+        var actor = snapshot.Characters.Single(c => c.Id == snapshot.ControlledCharacterId);
+        string appearance = actor.DemoAppearanceId ?? AvatarAppearance;
+        if (attemptedAppearance != appearance)
         {
-            if (avatarSetupAttempted) return;
-            avatarSetupAttempted = true;
+            attemptedAppearance = appearance;
+            if (playerAvatar is { } oldAvatar)
+            {
+                RemoveChild(oldAvatar);
+                oldAvatar.QueueFree();
+                playerAvatar = null;
+            }
+            ResetAvatarPosition();
             const string controllerPath = "res://ArtDemo/FourWayAvatar.gd";
             var controller = ResourceLoader.Exists(controllerPath) ? GD.Load<GDScript>(controllerPath) : null;
             if (controller is null || !controller.CanInstantiate())
@@ -105,18 +113,17 @@ public partial class HexMapCanvas : Control
             var sprite = controller.New().As<AnimatedSprite2D>();
             sprite.Name = "WorldPlayerAvatar";
             AddChild(sprite);
-            if (!sprite.Call("configure_appearance", AvatarAppearance).AsBool())
+            if (!sprite.Call("configure_appearance", appearance).AsBool())
             {
                 RemoveChild(sprite);
                 sprite.QueueFree();
-                GD.PushWarning($"地圖角色動畫無法載入，改用待機標記：{AvatarAppearance}");
+                GD.PushWarning($"地圖角色動畫無法載入，改用待機標記：{appearance}");
                 return;
             }
             playerAvatar = sprite;
         }
-        if(playerAvatar.SpriteFrames is null) return;
+        if (playerAvatar?.SpriteFrames is null) return;
         playerAvatar.Show();
-        var actor=snapshot.Characters.Single(c=>c.Id==snapshot.ControlledCharacterId);
         var next=HexNavigation.Position(snapshot.HexMap,actor);
         bool sameActor = SameAvatarWorld(snapshot);
         avatarPositionValid = true;

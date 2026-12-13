@@ -31,6 +31,29 @@ internal static class NewGameTests
             bool rejected = false;
             try { NewGameFactory.CreateLike(original, " "); } catch (ArgumentException) { rejected = true; }
             if (!rejected || WorldCodec.Digest(original) != digest) throw new Exception("Invalid new game changed original world");
+        }),
+        ("S09 optional starting appearance survives serialization and new game while older worlds retain their default", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var legacy = PlayableDemoScenario.Create("行者", 73419, role);
+            string legacyJson = WorldCodec.Serialize(legacy);
+            var legacyRestored = WorldCodec.Deserialize(legacyJson);
+            CharacterState Player(WorldState world) => world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
+            if (legacyJson.Contains(@"""DemoAppearanceId""", StringComparison.Ordinal) || Player(legacyRestored).DemoAppearanceId is not null ||
+                WorldCodec.Digest(legacy) != WorldCodec.Digest(legacyRestored))
+                throw new InvalidOperationException("An older appearance-free world changed across serialization");
+            const string appearance = "wanderer_female";
+            var selected = PlayableDemoScenario.Create("行者", 73419, role, appearanceId: appearance);
+            var restored = WorldCodec.Deserialize(WorldCodec.Serialize(selected));
+            var restarted = NewGameFactory.CreateLike(restored, "新行者");
+            if (Player(restored).DemoAppearanceId != appearance || Player(restarted).DemoAppearanceId != appearance ||
+                restarted.Characters.Any(actor => actor.Id != restarted.ControlledCharacterId && actor.DemoAppearanceId is not null))
+                throw new InvalidOperationException("The selected appearance was lost or applied to other residents");
+            string invalid = WorldCodec.Serialize(selected).Replace(appearance, "res://unrelated.png", StringComparison.Ordinal);
+            try { _ = new SimulationEngine(WorldCodec.Deserialize(invalid)); }
+            catch (InvalidDataException) { return; }
+            throw new InvalidOperationException("An asset path was accepted as a stable appearance ID");
         })
     };
 }

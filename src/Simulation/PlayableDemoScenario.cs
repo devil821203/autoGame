@@ -6,16 +6,18 @@ public static class PlayableDemoScenario
 {
     public const string RolesPath = "characters/playable-demo-roles.json";
 
-    public static WorldState Create(string name, ulong? seed, DemoStartingRole role,GameConfiguration? configuration=null)
-        => CreateWorld(name,seed,role,configuration ?? GameConfiguration.Find(),null);
+    public static WorldState Create(string name, ulong? seed, DemoStartingRole role, GameConfiguration? configuration = null,
+        string? appearanceId = null)
+        => CreateWorld(name, seed, role, configuration ?? GameConfiguration.Find(), null, appearanceId);
 
     public static WorldState CreatePerformanceFixture(ulong seed, DemoStartingRole role, int residents)
     {
         if (residents is not (500 or 1000)) throw new ArgumentOutOfRangeException(nameof(residents));
-        return CreateWorld("效能量測",seed,role,GameConfiguration.Find(),residents);
+        return CreateWorld("效能量測", seed, role, GameConfiguration.Find(), residents, null);
     }
 
-    private static WorldState CreateWorld(string name, ulong? seed, DemoStartingRole role, GameConfiguration config, int? performanceResidents)
+    private static WorldState CreateWorld(string name, ulong? seed, DemoStartingRole role, GameConfiguration config,
+        int? performanceResidents, string? appearanceId)
     {
         var rules = config.Read<RegionalGenerationRules>("world/playable-demo-regions.json");
         var world = RegionalWorldScenario.Create(name, seed, config, rules, enableTestProcurement:false);
@@ -105,6 +107,7 @@ public static class PlayableDemoScenario
         world.Characters[playerIndex] = player with
         {
             DemoRole = role,
+            DemoAppearanceId = appearanceId,
             Aspiration = role.Aspiration,
             TestProfession = role.Profession,
             Position = role.Position,
