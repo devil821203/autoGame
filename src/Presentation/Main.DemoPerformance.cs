@@ -57,6 +57,8 @@ public partial class Main
             var validations = new List<double>();
             renderSamples=[];
             renderSnapshotSamples=[];
+            int focusedFrames = 0;
+            var initialDrawnFrames = Engine.GetFramesDrawn();
             long last = Stopwatch.GetTimestamp(), measureStart = last;
             using var process = Process.GetCurrentProcess();
             TimeSpan initialCpu = process.TotalProcessorTime;
@@ -84,8 +86,10 @@ public partial class Main
                 await ToSignal(tree,SceneTree.SignalName.ProcessFrame);
                 long now = Stopwatch.GetTimestamp();
                 frames.Add(Stopwatch.GetElapsedTime(last,now).TotalMilliseconds);
+                if (GetWindow().HasFocus()) focusedFrames++;
                 last = now;
             }
+            var drawnFrames = Engine.GetFramesDrawn() - initialDrawnFrames;
             double measuredCpuMilliseconds = (process.TotalProcessorTime - initialCpu).TotalMilliseconds;
             foreach (var sample in samples)
             {
@@ -103,6 +107,7 @@ public partial class Main
             int published = finalMap.Regional!.Frontier!.Published.Count;
             if (frontierTrip is not null && published == 0) throw new InvalidOperationException("Stress run did not publish a frontier chunk");
             GD.Print(FormattableString.Invariant($"D11_DISPLAY refresh_hz={DisplayServer.ScreenGetRefreshRate(GetWindow().CurrentScreen):F2} vsync={DisplayServer.WindowGetVsyncMode()} max_fps={Engine.MaxFps}"));
+            GD.Print($"D11_WINDOW focused_frames={focusedFrames} sampled_frames={frames.Count} drawn_frames={drawnFrames} mode={GetWindow().Mode}");
             GD.Print($"D11_MAP cells={finalMap.Tiles.Count} frontier_chunks={published} simulation_multiplier={multiplier}");
             GD.Print(FormattableString.Invariant($"D11_PACING mode={(realTimePacing ? "real-time" : "frames")} updates={updates.Count} elapsed_ms={Stopwatch.GetElapsedTime(measureStart,last).TotalMilliseconds:F2}"));
             if (realTimePacing) GD.Print($"D11_PACING_DIGEST {WorldCodec.Digest(finalWorld)}");
