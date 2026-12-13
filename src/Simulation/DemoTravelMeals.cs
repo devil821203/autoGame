@@ -19,11 +19,10 @@ internal static class DemoTravelMeals
         var load = DemoTravelLoad.For(world, actor);
         if (load is { Overloaded: true }) return null;
         var path = HexNavigation.Path(map, here, destination, out _, null, load?.Burden?.StepTicks ?? 0);
-        if (path is not { Count: > 0 } || !path.All(HexTravelKnowledge.Observe(world, actor.Id).Contains))
-            return null;
+        if (path is not { Count: > 0 }) return null;
 
         long purchase = meals.Needed(actor.Id, path.Count) - Inventory.Balance(world, actor.Id, Food);
-        if (purchase <= 0) return null;
+        if (purchase <= 0 || !HexTravelKnowledge.KnowsRoute(world, actor.Id, here, path)) return null;
 
         bool CanCarry(decimal addedWeight) => load is not { } carrying || map.TravelLoadRules is not { } rules ||
             carrying.Weight + addedWeight <= carrying.Limit &&
@@ -71,8 +70,9 @@ internal static class DemoTravelMeals
             return null;
 
         var load = DemoTravelLoad.For(world, actor);
-        var path = HexNavigation.Path(map, HexNavigation.Position(map, actor), destination, out _, null, load?.Burden?.StepTicks ?? 0);
-        if (path is not { Count: > 0 } || !path.All(HexTravelKnowledge.Observe(world, actor.Id).Contains)) return null;
+        var here = HexNavigation.Position(map, actor);
+        var path = HexNavigation.Path(map, here, destination, out _, null, load?.Burden?.StepTicks ?? 0);
+        if (path is not { Count: > 0 } || !HexTravelKnowledge.KnowsRoute(world, actor.Id, here, path)) return null;
         return new($"provisioned-trip:{actor.Id}:{world.Clock.Tick}", actor.Id, destination.ToString(), "travel", 1, 0,
             source, ActionKind.Travel, "補給行動結束，續走原定路線。", plan);
     }

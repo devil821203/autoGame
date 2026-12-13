@@ -193,13 +193,17 @@ internal static class HexSandboxTests
         var map = world.HexMap!;
         var remote = map.Regional!.Regions[1].Town;
         var origin = HexNavigation.Position(map, player);
+        var adjacent = origin.Neighbors().First();
         var initial = HexTravelKnowledge.Observe(world, player.Id);
         Check(initial.Contains(origin) && !initial.Contains(remote), "Initial role knowledge was too broad");
         world.Events.Add(new(world.NextSequence++, world.Clock.Tick, "npc-route", "HexArrived", $"npc:03:{remote}"));
-        Check(!HexTravelKnowledge.Observe(world, player.Id).Contains(remote), "Another actor disclosed a cell");
+        Check(!HexTravelKnowledge.Observe(world, player.Id).Contains(remote) &&
+            HexTravelKnowledge.KnowsRoute(world, player.Id, origin, [adjacent]) &&
+            !HexTravelKnowledge.KnowsRoute(world, player.Id, origin, [adjacent, remote]), "Another actor disclosed a cell");
         world.Events.Add(new(world.NextSequence++, world.Clock.Tick, "player-route", "HexArrived", $"{player.Id}:{remote}"));
         var restored = WorldCodec.Clone(world);
-        Check(HexTravelKnowledge.Observe(restored, player.Id).Contains(remote), "Own travel memory was lost");
+        Check(HexTravelKnowledge.Observe(restored, player.Id).Contains(remote) &&
+            HexTravelKnowledge.KnowsRoute(restored, player.Id, origin, [adjacent, remote]), "Own travel memory was lost");
     });
 
     internal static (string Name, Action Body) Construction => ("W8 local blueprints preview without debiting, then complete or refund through existing actions", () =>

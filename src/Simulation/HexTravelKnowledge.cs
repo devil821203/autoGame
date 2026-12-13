@@ -63,15 +63,30 @@ public static class HexTravelKnowledge
         known.Add(position);
         string prefix = actorId + ":hex:";
         foreach (var entry in world.Events)
-        {
-            if (entry.Kind != "HexArrived" || !entry.Detail.StartsWith(prefix, StringComparison.Ordinal)) continue;
-            var coordinate = entry.Detail.AsSpan(prefix.Length);
-            int separator = coordinate.IndexOf(':');
-            if (separator >= 0 && int.TryParse(coordinate[..separator], out int q) &&
-                int.TryParse(coordinate[(separator + 1)..], out int r))
-                known.Add(new(q, r));
-        }
+            if (Arrival(entry, prefix) is { } cell) known.Add(cell);
         known.IntersectWith(map.Tiles.Select(tile => tile.Coord));
         return known;
+    }
+
+    internal static bool KnowsRoute(WorldState world, string actorId, HexCoord here, IReadOnlyList<HexCoord> path)
+    {
+        HashSet<HexCoord>? distantCells = null;
+        for (int index = 0; index < path.Count; index++)
+            if (here.DistanceTo(path[index]) > 1) (distantCells ??= []).Add(path[index]);
+        if (distantCells is null) return true;
+        string prefix = actorId + ":hex:";
+        for (int index = world.Events.Count - 1; index >= 0; index--)
+            if (Arrival(world.Events[index], prefix) is { } cell && distantCells.Remove(cell) && distantCells.Count == 0)
+                return true;
+        return false;
+    }
+
+    private static HexCoord? Arrival(WorldEvent entry, string prefix)
+    {
+        if (entry.Kind != "HexArrived" || !entry.Detail.StartsWith(prefix, StringComparison.Ordinal)) return null;
+        var coordinate = entry.Detail.AsSpan(prefix.Length);
+        int separator = coordinate.IndexOf(':');
+        return separator >= 0 && int.TryParse(coordinate[..separator], out int q) &&
+            int.TryParse(coordinate[(separator + 1)..], out int r) ? new(q, r) : null;
     }
 }
