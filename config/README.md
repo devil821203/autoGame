@@ -541,3 +541,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `world/playable-demo-travel-rations.json` 是 Demo 逐步口糧規則，快照優先於後續設定更改。每 `StepsPerRation` 12 格消耗 `food` 一件，合法 1–100 格。缺糧 `HungryStamina` 2（1–20）、`HungryMindset` 2（1–100）、`HungryHealth` 1（1–20）。各角色走格進度跨命令保存，預覽與執行共用計數。舊檔缺此設定沿用原旅行。
 
 `world/playable-demo-wildlife.json` 的 `HuntEncounter` 僅供 Demo 狩獵失手後的野狼。`MinimumDanger` 50（1–99），超過門檻按當地危險線性增加至 `MaximumChancePercent` 20（1–100）。狼的健康 30（1–100）、攻擊 4、防禦 1（皆 0–1000）。現有可選規則快照優先，舊檔無欄位沿原狩獵。
+
+`combat/playable-demo-channels.json` 提供靈魂與術法各自的防禦曲線尺度 100（1–1000），`SpiritCost` 和 `TrueQiCost` 均為 8（1–1000）。既有 39 屬性提供神元、真炁、神障與炁障，候選只在新 Demo 戰棋生效並保存於設定快照，舊檔缺值沿既有普攻。

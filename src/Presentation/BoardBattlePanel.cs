@@ -38,6 +38,7 @@ public partial class BoardBattlePanel : VBoxContainer
     private CheckButton autoCombat = null!;
     private Button submit = null!, attack = null!;
     private OptionButton attackTargets = null!;
+    private OptionButton attackChannel = null!;
     private string[] enemyIds = [];
     public bool AttackEnabled => attack is not null && !attack.Disabled;
     private BattleCell? move;
@@ -96,9 +97,13 @@ public partial class BoardBattlePanel : VBoxContainer
         var controls = manualOrders = new HFlowContainer(); AddChild(controls);
         nextRound = new Button { Text = "觀看下一回合" }; AddChild(nextRound);
         nextRound.Pressed += () => ShowResolvedRound(() => AdvanceRound?.Invoke());
-        controls.AddChild(new Label { Text = "普攻目標：" });
+        controls.AddChild(new Label { Text = "攻擊目標：" });
         attackTargets = new OptionButton { CustomMinimumSize = new(180, 0) }; controls.AddChild(attackTargets);
         attackTargets.ItemSelected += index => { target = index > 0 && index <= enemyIds.Length ? enemyIds[index - 1] : null; Refresh(ReadWorld()); };
+        attackChannel = new OptionButton { Name = "AttackChannel", Visible = false };
+        foreach (var channel in Enum.GetValues<BoardAttackChannel>()) attackChannel.AddItem(ChannelName(channel), (int)channel);
+        controls.AddChild(attackChannel);
+        attackChannel.ItemSelected += _ => Refresh(ReadWorld());
         attack = new Button { Text = "普攻" }; controls.AddChild(attack); attack.Pressed += Attack;
         submit = new() { Text = "提交本輪指令" }; controls.AddChild(submit); submit.Pressed += SubmitTurn;
         var clear = new Button { Text = "清除選擇／原地等待" }; controls.AddChild(clear);
@@ -189,9 +194,17 @@ public partial class BoardBattlePanel : VBoxContainer
     }
     public void SelectMove(BattleCell? cell) { move = cell; }
     public void SelectTarget(string? id) { target = id; }
+    private static string ChannelName(BoardAttackChannel channel) => channel switch
+    {
+        BoardAttackChannel.Spirit => "靈魂攻擊",
+        BoardAttackChannel.Spell => "術法攻擊",
+        _ => "普攻"
+    };
+    private BoardAttackChannel SelectedChannel => attackChannel.Visible && target is not null
+        ? (BoardAttackChannel)attackChannel.GetSelectedId() : BoardAttackChannel.Physical;
     private ActionIntent Intent(WorldState w) => new("ui-board:" + w.NextSequence, w.ControlledCharacterId, w.BoardBattle!.Id,
         "board-turn", 1, 0, DecisionSource.Player, ActionKind.BoardTurn,
-        BoardTurn: new(w.BoardBattle.Id, w.BoardBattle.Round + 1, move, target));
+        BoardTurn: new(w.BoardBattle.Id, w.BoardBattle.Round + 1, move, target) { Channel = SelectedChannel });
     public void Attack()
     {
         var w = ReadWorld();
@@ -322,6 +335,7 @@ public partial class BoardBattlePanel : VBoxContainer
                 enemyIds=[]; attackTargets.Clear(); move=null; target=null; displayedRound=-1; displayedBattleId=null;
             }
             autoCombat.Disabled = submit.Disabled = attack.Disabled = attackTargets.Disabled = true;
+            attackChannel.Hide();
             autoCombat.SetPressedNoSignal(false);
             return;
         }
@@ -338,6 +352,7 @@ public partial class BoardBattlePanel : VBoxContainer
         followCamera.Disabled = nextFollowedCell is null;
         if (newBattle)
         {
+            attackChannel.Select(0);
             battlefield.ScrollHorizontal = 0;
             battlefield.ScrollVertical = 0;
             followCamera.SetPressedNoSignal(nextFollowedCell is not null);
@@ -363,7 +378,7 @@ public partial class BoardBattlePanel : VBoxContainer
         var ids = enemies.Select(f => f.ActorId).ToArray();
         if (!ids.SequenceEqual(enemyIds) || attackTargets.ItemCount == 0)
         {
-            enemyIds = ids; attackTargets.Clear(); attackTargets.AddItem("選擇普攻目標");
+            enemyIds = ids; attackTargets.Clear(); attackTargets.AddItem("選擇攻擊目標");
             foreach (var enemy in enemies)
             {
                 var character = w.Characters.Single(c => c.Id == enemy.ActorId);
@@ -377,6 +392,10 @@ public partial class BoardBattlePanel : VBoxContainer
         }
         attackTargets.Select(target is not null && Array.IndexOf(enemyIds, target) >= 0 ? Array.IndexOf(enemyIds, target) + 1 : 0);
         attackTargets.Disabled = b.Phase != BoardBattlePhase.Active || player is null || w.Characters.Single(c => c.Id == w.ControlledCharacterId).Health == 0;
+        attackChannel.Visible = player is not null && w.CombatRules?.DemoChannels is not null &&
+            w.Characters.Single(character => character.Id == w.ControlledCharacterId).MortalCultivation?.Stage is
+                CultivationStage.Cultivator or CultivationStage.Divinity or CultivationStage.Immortal;
+        attackChannel.Disabled = attackTargets.Disabled;
         foreach (var pair in cells)
         {
             var f = b.Fighters.SingleOrDefault(f => f.Side == pair.Key.Item1 && f.Cell == new BattleCell(pair.Key.Item2, pair.Key.Item3));
@@ -391,8 +410,8 @@ public partial class BoardBattlePanel : VBoxContainer
         }
         string? error = ActionValidator.Validate(w, Intent(w)); submit.Disabled = error is not null;
         attack.Disabled = target is null || error is not null;
-        attack.Text = move is null ? "普攻" : "移動後普攻";
-        attack.TooltipText = target is null ? "先從選單選擇敵人，或點棋盤上的敵人。" : error ?? "提交玩家本輪的普通攻擊，推進Tick後結算；出手時重驗射程。";
+        attack.Text = (move is null ? "" : "移動後") + ChannelName(SelectedChannel);
+        attack.TooltipText = target is null ? "先從選單選擇敵人，或點棋盤上的敵人。" : error ?? "提交玩家本輪的攻擊，出手時重驗射程與消耗。";
         selection.Text = $"移動 {move?.ToString() ?? "原地"}｜目標 {target ?? "等待"}｜{error ?? "可提交，出手時重驗射程"}";
         if (playable && player is not null)
         {
@@ -424,6 +443,14 @@ public partial class BoardBattlePanel : VBoxContainer
     private static string? PlayerBattleLog(WorldEvent e, Dictionary<string, string> names, string result)
     {
         if (e.Kind == "BoardBattleEnded") return result;
+        if (e.Kind == "BoardChannelAttack" && e.Detail.Split('|') is [_, var channel, var source, var recipient, _, var absorbed] &&
+            Enum.TryParse<BoardAttackChannel>(channel, out var type) && names.TryGetValue(source, out string? caster) &&
+            names.TryGetValue(recipient, out string? guarded) && int.TryParse(absorbed, out int blocked))
+        {
+            string shield = type == BoardAttackChannel.Spirit ? "神障" : "炁障";
+            return blocked > 0 ? $"{caster} 施展{ChannelName(type)}，{guarded}的{shield}吸收 {blocked} 點" :
+                $"{caster} 對 {guarded} 施展{ChannelName(type)}";
+        }
         if (e.Kind == "BoardMoveRejected" && names.TryGetValue(e.Detail, out string? mover)) return $"{mover} 無法移動";
         if (e.Kind is not ("BoardMoved" or "BoardAttacked" or "BoardAttackRejected")) return null;
         int suffix = e.Detail.LastIndexOf(':');

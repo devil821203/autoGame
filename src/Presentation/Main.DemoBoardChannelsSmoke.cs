@@ -1,0 +1,65 @@
+using Cultivation.Domain;
+using Cultivation.Simulation;
+using Godot;
+
+namespace Cultivation.Presentation;
+
+public partial class Main
+{
+    private void VerifyDemoBoardChannels()
+    {
+        try
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("戰鬥屬性驗收", 73419, role);
+            var wolf = world.Characters.Single(actor => actor.MonsterKind == MonsterKind.Wolf);
+            var den = world.HexMap!.NodeHistory!.Single(node => node.Kind == HexWorldNodeKind.MonsterDen);
+            int actorIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var actor = world.Characters[actorIndex] with { HexPosition = den.Anchor, DemoLocationId = "dungeon" };
+            world.Characters[actorIndex] = actor;
+            var simulation = new SimulationEngine(world);
+            simulation.Submit(new("ui-demo-channel", actor.Id, wolf.Id, "combat", 1, 0, DecisionSource.Player, ActionKind.Engage));
+            simulation.AdvanceTo(simulation.WorldTimeSeconds!.Value);
+            var board = new BoardBattlePanel { ReadWorld = () => simulation.Snapshot() };
+            AddChild(board);
+            board.Requested += intent => simulation.Submit(intent);
+            var battle = simulation.Snapshot();
+            board.Refresh(battle);
+            var channel = (OptionButton)board.FindChild("AttackChannel", true, false);
+            if (channel.Visible) throw new InvalidOperationException("Mortal board presented active spirit or spell attacks");
+
+            var cultivation = battle.Characters[actorIndex].MortalCultivation!;
+            battle.Characters[actorIndex] = battle.Characters[actorIndex] with
+            {
+                MortalCultivation = cultivation with
+                {
+                    Stage = CultivationStage.Cultivator, Awakening = QiAwakeningStage.Awakened,
+                    QiInitiationExperience = battle.MortalActionRules!.InitiationExperienceRequired,
+                    DemoLife = cultivation.DemoLife! with { VitalityLimit = battle.Time!.DemoLifeRules!.FirstRealmYears, TrueQi = 16 }
+                }
+            };
+            simulation = new SimulationEngine(battle);
+            board.Refresh(battle);
+            if (!channel.Visible || channel.ItemCount != 3) throw new InvalidOperationException("Cultivator attack selector is missing channels");
+            board.ChooseAttackTarget(wolf.Id);
+            channel.Select((int)BoardAttackChannel.Spirit);
+            channel.EmitSignal(OptionButton.SignalName.ItemSelected, (long)BoardAttackChannel.Spirit);
+            board.PressAttackButton();
+            simulation.Step();
+            var settled = simulation.Snapshot();
+            board.Refresh(settled);
+            if (settled.Events.Count(item => item.ActionId == "ui-demo-channel" && item.Kind == "BoardChannelAttack" &&
+                item.Detail.Contains("|Spirit|", StringComparison.Ordinal)) != 1 ||
+                !board.CombatLogText.Contains("靈魂攻擊", StringComparison.Ordinal))
+                throw new InvalidOperationException("Board channel did not dispatch and display the resolved skill");
+            GD.Print("DEMO_BOARD_CHANNELS_PASS mortal_hidden=true cultivator_selection=true skill_settled=true");
+            GetTree().Quit();
+        }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
+    }
+}

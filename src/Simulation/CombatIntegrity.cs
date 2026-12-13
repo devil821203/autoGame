@@ -15,6 +15,9 @@ internal static class CombatIntegrity
         }
         if (r.PhysicalDefenseScale is < 1 or > 1000)
             throw new InvalidDataException("combat/playable-demo-physical-defense.json: expected a defense scale of 1 through 1000");
+        r.DemoChannels?.Validate();
+        if (r.DemoChannels is not null && w.DemoAttributes is null)
+            throw new InvalidDataException("Demo combat channels require character attribute rules.");
         if (r.RoundTicks <= 0 || r.MaximumRounds is < 1 or > 1000 || r.DamageVariance is < 0 or > 1000 || r.PowerMultiplier is < 1 or > 10 ||
             !double.IsFinite(r.RetreatChance) || r.RetreatChance is < 0 or > 1 || r.MinimumEngageHealth is < 1 or > 100 || r.MaximumLootStones < 0 || r.VictoryExperience < 0 || !w.Organizations.Any(o => o.Id == "consumed")) throw new InvalidDataException("Invalid combat rules.");
         if (w.Combats.Select(c => c.Id).Distinct().Count() != w.Combats.Count) throw new InvalidDataException("Duplicate combat ID.");

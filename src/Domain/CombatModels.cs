@@ -4,7 +4,11 @@ public sealed record CombatRules(long RoundTicks = 2, int MaximumRounds = 20,
     int DamageVariance = 2, int PowerMultiplier = 2, double RetreatChance = 0.8,
     int MinimumEngageHealth = 30, long MaximumLootStones = 25, long VictoryExperience = 5,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    int? PhysicalDefenseScale = null);
+    int? PhysicalDefenseScale = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DemoCombatChannelRules? DemoChannels { get; init; }
+}
 public enum CombatStatus { Active, Victory, Draw, Retreated }
 public sealed record CombatEncounter(string Id, string InitiatorId, string DefenderId,
     long StartedTick, long NextRoundTick, int Rounds = 0, CombatStatus Status = CombatStatus.Active,

@@ -8,7 +8,11 @@ public readonly record struct BattleCell(int Row, int Depth)
 }
 public sealed record BoardFighter(string ActorId, BattleSide Side, BattleCell Cell,
     int Speed, int Range, bool Ranged = false);
-public sealed record BoardTurn(string BattleId, int Round, BattleCell? MoveTo = null, string? AttackTargetId = null);
+public sealed record BoardTurn(string BattleId, int Round, BattleCell? MoveTo = null, string? AttackTargetId = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public BoardAttackChannel Channel { get; init; }
+}
 public sealed record BoardQueuedTurn(string ActorId, BoardTurn Order);
 public sealed class BoardBattle
 {
@@ -20,6 +24,8 @@ public sealed class BoardBattle
     public List<BoardFighter> Fighters { get; set; } = [];
     public List<BoardQueuedTurn> Orders { get; set; } = [];
     public List<string> LastInitiative { get; set; } = [];
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, DemoBattleReserve>? DemoReserves { get; set; }
 }
 public sealed record BoardBattleRules(int MaximumRounds = 100);
 public sealed record BoardScenarioSettings(List<BoardFighter> Fighters);

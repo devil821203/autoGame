@@ -33,7 +33,8 @@ public static class PlayableDemoScenario
         world.MortalTrainingRules = world.MortalTrainingRules! with { ExperienceCurve = curve[0] };
         world.CombatRules = world.CombatRules! with
         {
-            PhysicalDefenseScale = config.Read<int>("combat/playable-demo-physical-defense.json")
+            PhysicalDefenseScale = config.Read<int>("combat/playable-demo-physical-defense.json"),
+            DemoChannels = config.Read<DemoCombatChannelRules>(DemoCombatChannelRules.ConfigurationPath)
         };
         world.HexMap.DemoWildlifeDanger = config.Read<DemoWildlifeDangerRules>(DemoWildlifeDangerRules.ConfigurationPath);
         world.HexMap.DemoWildHunting = new() { Rules = config.Read<DemoWildHuntingRules>(DemoWildHuntingRules.ConfigurationPath) };

@@ -29,6 +29,12 @@ internal static class BoardBattleActions
             i.Quantity != 1 || i.DurationTicks != 0 || i.Plan is not null || i.MissionId is not null) return "Invalid board order or round";
         var actor = b.Fighters.SingleOrDefault(f => f.ActorId == i.ActorId);
         if (actor is null || b.Orders.Any(o => o.ActorId == i.ActorId)) return "Not a combatant or turn already submitted";
+        if (order.Channel != BoardAttackChannel.Physical)
+        {
+            if (order.AttackTargetId is null) return "靈魂或術法攻擊需要指定敵方目標。";
+            if (DemoBoardChannels.SkillError(w, w.Characters.Single(character => character.Id == i.ActorId), order.Channel) is { } skillError)
+                return skillError;
+        }
         if (order.MoveTo is { } cell && !BoardBattleGeometry.CanMove(actor, cell, b.Fighters)) return "Illegal move or occupied cell";
         if (order.AttackTargetId is { } target && !b.Fighters.Any(f => f.ActorId == target && f.Side != actor.Side && w.Characters.Single(c => c.Id == target).Health > 0)) return "Invalid enemy target";
         return null;
@@ -97,15 +103,17 @@ internal static class BoardBattleActions
             {
                 var enemies = b.Fighters.Where(f => f.Side != actor.Side && Actor(f.ActorId).Health > 0).ToArray();
                 var target = enemies.SingleOrDefault(f => f.ActorId == targetId);
-                if (target is not null && BoardBattleGeometry.CanTarget(actor, target, enemies))
+                if (target is not null && BoardBattleGeometry.CanTarget(actor, target, enemies) &&
+                    DemoBoardChannels.SkillError(w, Actor(id), order.Channel) is null)
                 {
                     var attack = CharacterProgression.Stats(Actor(id), w.Advancement); var defense = CharacterProgression.Stats(Actor(targetId), w.Advancement);
-                    int damage = CombatMath.Damage(attack.Attack, defense.Defense,
-                        defenseScale: w.CombatRules?.PhysicalDefenseScale);
+                    int damage = order.Channel == BoardAttackChannel.Physical
+                        ? CombatMath.Damage(attack.Attack, defense.Defense, defenseScale: w.CombatRules?.PhysicalDefenseScale)
+                        : DemoBoardChannels.Apply(w, b, Actor(id), Actor(targetId), order.Channel);
                     int index = w.Characters.FindIndex(c => c.Id == targetId);
                     w.Characters[index] = Actor(targetId) with { Health = Math.Max(0, Actor(targetId).Health - damage) };
                     EventDecisions.Request(w,targetId,DecisionTrigger.StateChanged);
-                    EquipmentDurabilityActions.CombatHit(w,b.Id,id,targetId,damage);
+                    if (order.Channel == BoardAttackChannel.Physical) EquipmentDurabilityActions.CombatHit(w,b.Id,id,targetId,damage);
                     ActionExecutor.Emit(w, b.Id, "BoardAttacked", $"{id}->{targetId}:{damage}");
                 }
                 else ActionExecutor.Emit(w, b.Id, "BoardAttackRejected", $"{id}->{targetId}:目標已失能或不符當下射程");

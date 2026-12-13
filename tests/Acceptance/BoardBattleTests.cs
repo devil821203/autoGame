@@ -1,5 +1,6 @@
 ﻿using Cultivation.Domain;
 using Cultivation.Simulation;
+using Cultivation.Persistence;
 
 internal static class BoardBattleTests
 {
@@ -9,6 +10,88 @@ internal static class BoardBattleTests
             ActionKind.BoardTurn, BoardTurn: new(w.BoardBattle.Id, w.BoardBattle.Round + 1, move, target));
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("S08 separate spirit and spell costs and shields replay during an actual battle", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Combat channels", 73419, role);
+            var wolf = world.Characters.Single(actor => actor.MonsterKind == MonsterKind.Wolf);
+            var den = world.HexMap!.NodeHistory!.Single(node => node.Kind == HexWorldNodeKind.MonsterDen);
+            int index = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var actor = world.Characters[index] with { HexPosition = den.Anchor, DemoLocationId = "dungeon" };
+            world.Characters[index] = actor;
+            world.DemoAttributes = world.DemoAttributes! with
+            {
+                Attributes = world.DemoAttributes.Attributes.Select(rule => rule.Id switch
+                {
+                    DemoAttribute.SpiritShield => rule with { BaseValue = 3 },
+                    DemoAttribute.QiShield => rule with { BaseValue = 4 },
+                    _ => rule
+                }).ToArray()
+            };
+            var engine = new SimulationEngine(world);
+            engine.Submit(new("s08-channel-den", actor.Id, wolf.Id, "combat", 1, 0, DecisionSource.Player, ActionKind.Engage));
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value);
+            var battle = engine.Snapshot();
+            ActionIntent Strike(WorldState snapshot, string id, BoardAttackChannel channel)
+            {
+                var turn = Turn(snapshot, id, target: wolf.Id, actor: actor.Id);
+                return turn with { BoardTurn = turn.BoardTurn! with { Channel = channel } };
+            }
+            var spirit = Strike(battle, "s08-spirit", BoardAttackChannel.Spirit);
+            Check(ActionValidator.Validate(battle, spirit) is not null, "A mortal could use an active spirit attack");
+            var cultivation = battle.Characters[index].MortalCultivation!;
+            battle.Characters[index] = battle.Characters[index] with
+            {
+                MortalCultivation = cultivation with
+                {
+                    Stage = CultivationStage.Cultivator, Awakening = QiAwakeningStage.Awakened,
+                    QiInitiationExperience = battle.MortalActionRules!.InitiationExperienceRequired,
+                    DemoLife = cultivation.DemoLife! with { VitalityLimit = battle.Time!.DemoLifeRules!.FirstRealmYears, TrueQi = 16 }
+                }
+            };
+            var front = battle.BoardBattle!.Fighters.Single(fighter => fighter.ActorId == actor.Id).Cell;
+            int defender = battle.BoardBattle.Fighters.FindIndex(fighter => fighter.ActorId == wolf.Id);
+            battle.BoardBattle.Fighters[defender] = battle.BoardBattle.Fighters[defender] with { Cell = front };
+            var rules = battle.CombatRules!.DemoChannels!;
+            engine = new SimulationEngine(battle);
+            engine.Submit(spirit);
+            engine.Step();
+            var charged = engine.Snapshot();
+            Check(charged.BoardBattle!.DemoReserves?.GetValueOrDefault(wolf.Id) is { SpiritAbsorbed: 3, QiAbsorbed: 0 } &&
+                charged.BoardBattle.DemoReserves[actor.Id].SpentSpirit == rules.SpiritCost &&
+                charged.Characters[index].MortalCultivation!.DemoLife!.TrueQi == 16,
+                "Spirit damage crossed channels or charged true qi");
+            int wolfIndex = charged.Characters.FindIndex(character => character.Id == wolf.Id);
+            var trained = charged.Characters[index].MortalCultivation!;
+            charged.Characters[wolfIndex] = charged.Characters[wolfIndex] with { MortalCultivation = trained };
+            engine = new SimulationEngine(charged);
+
+            string file = Path.Combine(Path.GetTempPath(), $"s08-battle-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(file);
+                store.Save(file, charged);
+                var restored = new SimulationEngine(store.Load(file));
+                var spell = Strike(charged, "s08-spell", BoardAttackChannel.Spell);
+                restored.Submit(spell);
+                engine.Submit(spell);
+                restored.Step();
+                engine.Step();
+                var end = restored.Snapshot();
+                var finalShield = end.BoardBattle!.DemoReserves![wolf.Id];
+                var finalQi = end.Characters[index].MortalCultivation!.DemoLife!.TrueQi;
+                var attacks = end.Events.Where(item => item.Kind == "BoardChannelAttack").Select(item => item.Detail).ToArray();
+                Check(finalShield is { SpiritAbsorbed: 3, QiAbsorbed: 4 } &&
+                    finalQi == 16 - rules.TrueQiCost && attacks.Length == 2,
+                    $"Unexpected channel settlement: shield={finalShield}, qi={finalQi}, attacks={string.Join(", ", attacks)}");
+                Check(WorldCodec.Digest(end) == WorldCodec.Digest(engine.Snapshot()), "SQLite restore changed channel replay");
+            }
+            finally
+            {
+                if (File.Exists(file)) File.Delete(file);
+            }
+        }),
         ("S08 physical defense adds diminishing damage reduction and keeps the legacy calculation", () =>
         {
             int Damage(int defense) => CombatMath.Damage(100, defense, defenseScale: 100);

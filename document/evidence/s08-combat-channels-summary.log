@@ -1,0 +1,12 @@
+2026-12-13 | S08 戰棋靈魂與術法分量
+基準 ad1e069／後續 S04 53117c7，工作樹已有正常角色與呈現覆疊。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s08-combat-channels/final-core
+dotnet .tools/s08-combat-channels/final-core/Acceptance.dll --board-battle-only：14/14。
+dotnet .tools/s08-combat-channels/final-core/Acceptance.dll：731/731。
+dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false：零警告、零錯誤。
+Godot --path src/Presentation --resolution <1280x720|1920x1080> -- --demo-board-channels-smoke：兩視窗 2/2。
+Godot --path src/Presentation --resolution 1280x720 -- --board-battle-smoke：既有視窗 1/1。
+原始過程中確認未突破者無炁障吸收。將炁障比對放在合規修士防護測試，分別扣神元與正式角色真炁、SQLite 戰中還原兩邊一致。
+各視窗出現根憑證讀取訊息，獨立標記已驗證。
+原始證據 .tools/s08-combat-channels/{board,diagnostic-board,final-board,final-full,gui-board,gui-channel-1280x720,gui-channel-1920x1080}.log。
+新 Windows 候選尚未含此子步驟；AI 策略、命中、更多技能、五行與弱點待續。
