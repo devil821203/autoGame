@@ -27,6 +27,11 @@
       "DamageBonusPercent": 15
     }
   },
+  "Medicine": {
+    "SpiritEfficiencyReference": 10,
+    "BonusPercentPerPoint": 5,
+    "MaximumBonusPercent": 50
+  },
   "Retreat": {
     "BasePercent": 40,
     "PercentPerSpeedPoint": 2,

@@ -78,9 +78,12 @@ internal static class LifeActions
             else
             {
                 int count=w.LifeSkillRules!.BleedingPowderRounds;
+                int bonus = i.Kind == ActionKind.UseCombatMedicine ? DemoCombatMedicine.BleedingPowderBonus(w, a) : 0;
                 life.Effects.Add(new(i.Id,a.Id,count,w.LifeSkillRules.BleedingPowderHealing/count,
-                    i.Kind==ActionKind.UseCombatMedicine?w.BoardBattle!.Id:null,w.BoardBattle?.Round+1??0,w.Clock.Tick+1));
+                    i.Kind==ActionKind.UseCombatMedicine?w.BoardBattle!.Id:null,w.BoardBattle?.Round+1??0,w.Clock.Tick+1,
+                    BonusHealing: bonus));
                 if(i.Kind==ActionKind.UseCombatMedicine)life.CombatUses.Add(new(w.BoardBattle!.Id,a.Id,w.BoardBattle.Round+1));
+                if (bonus > 0) ActionExecutor.Emit(w, i.Id, "BoardMedicineAmplified", $"{a.Id}|{bonus}");
             }
             ActionExecutor.Emit(w,i.Id,"MedicineUsed",$"{a.Id}:{i.ResourceId}");return;
         }
@@ -183,7 +186,7 @@ internal static class LifeActions
         {
             bool due=battleId is null?e.BattleId is null&&(w.Time?.IndependentRecoveryEvents==true?effectId is not null&&e.NextAtSeconds<=w.Time.DiscreteEvents!.WorldTime:e.NextTick<=w.Clock.Tick):e.BattleId==battleId&&e.NextRound<=round;
             if(!due)continue;int n=w.Characters.FindIndex(c=>c.Id==e.ActorId);var a=w.Characters[n];
-            int amount=e.Healing+(e.Remaining==1?w.LifeSkillRules!.BleedingPowderHealing%w.LifeSkillRules.BleedingPowderRounds:0);
+            int amount = e.NextHealing(w.LifeSkillRules!);
             int heal=a.Health>0?Math.Min(amount,100-a.Health):0;w.Characters[n]=a with {Health=a.Health+heal};
             long? next=w.Time?.IndependentRecoveryEvents==true&&battleId is null?checked(w.Time.DiscreteEvents!.WorldTime+DiscreteTime.SecondsPerStep(w)):null;
             life.Effects.Remove(e);if(e.Remaining>1&&a.Health>0)life.Effects.Add(e with {Remaining=e.Remaining-1,NextTick=w.Clock.Tick+1,NextRound=round+1,NextAtSeconds=next});

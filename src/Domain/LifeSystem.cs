@@ -14,7 +14,18 @@ public sealed record LifeOptions(int TreatmentTicks = 2, int SevereTreatmentTick
 public sealed record LifeWork(ActionIntent Intent, long DueTick, Dictionary<string,long> Inputs, PaidServiceContract? Service = null,long? DueAtSeconds=null);
 public sealed record LifeProductionReceipt(string ActionId, string ActorId, long Tick, string RecipeId, string Output);
 public sealed record CraftedEquipment(string Id, string DefinitionId, EquipmentQuality Quality, string Slot, int Attack, int Defense, string ActionId);
-public sealed record MedicineEffect(string Id, string ActorId, int Remaining, int Healing, string? BattleId, int NextRound, long NextTick,long? NextAtSeconds=null);
+public sealed record MedicineEffect(string Id, string ActorId, int Remaining, int Healing, string? BattleId, int NextRound,
+    long NextTick, long? NextAtSeconds = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    int BonusHealing = 0)
+{
+    public int NextHealing(LifeSkillRules rules)
+    {
+        long total = (long)rules.BleedingPowderHealing + BonusHealing;
+        int rounds = rules.BleedingPowderRounds;
+        return (int)Math.Min(int.MaxValue, total / rounds + (Remaining == 1 ? total % rounds : 0));
+    }
+}
 public sealed record CombatMedicineUse(string BattleId, string ActorId, int Round);
 public sealed class LifeSystemState
 {

@@ -25,7 +25,9 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     DemoReinforcementRules? Reinforcement = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    DemoCombatElementRules? Elements = null)
+    DemoCombatElementRules? Elements = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    DemoCombatMedicineRules? Medicine = null)
 {
     public const string ConfigurationPath = "combat/playable-demo-channels.json";
 
@@ -42,6 +44,7 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
         EarthStep?.Validate();
         Reinforcement?.Validate();
         Elements?.Validate();
+        Medicine?.Validate();
         if (PhysicalTechniques is { } techniques && (techniques.Length == 0 || techniques.Any(string.IsNullOrWhiteSpace) ||
             techniques.Distinct(StringComparer.Ordinal).Count() != techniques.Length))
             throw new InvalidDataException($"{ConfigurationPath}: invalid physical technique list");
@@ -71,6 +74,15 @@ public sealed record DemoReinforcementRules(int TrueQiCost, int NeighborDistance
         if (TrueQiCost is < 1 or > 1000 || NeighborDistance is < 1 or > 4 ||
             PhysicalDefenseBonus is < 1 or > 100 || DurationRounds is < 1 or > 3)
             throw new InvalidDataException($"{DemoCombatChannelRules.ConfigurationPath}: invalid physical reinforcement rules");
+    }
+}
+
+public sealed record DemoCombatMedicineRules(int SpiritEfficiencyReference, int BonusPercentPerPoint, int MaximumBonusPercent)
+{
+    internal void Validate()
+    {
+        if (SpiritEfficiencyReference is < 0 or > 1000 || BonusPercentPerPoint is < 1 or > 100 || MaximumBonusPercent is < 1 or > 100)
+            throw new InvalidDataException($"{DemoCombatChannelRules.ConfigurationPath}: invalid medicine amplification rules");
     }
 }
 

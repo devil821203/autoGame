@@ -40,6 +40,7 @@ public partial class BoardBattlePanel : VBoxContainer
     private Button useTechnique = null!;
     private Button earthStep = null!;
     private Button reinforce = null!;
+    private Button combatMedicine = null!;
     private OptionButton attackTargets = null!;
     private OptionButton attackChannel = null!;
     private OptionButton attackElement = null!;
@@ -155,6 +156,14 @@ public partial class BoardBattlePanel : VBoxContainer
             choosingEarthStep = false;
             Requested?.Invoke(order);
             Refresh(ReadWorld());
+        };
+        combatMedicine = new Button { Name = "BoardCombatMedicine", Text = "使用止血散", Visible = false };
+        strategy.AddChild(combatMedicine);
+        combatMedicine.Pressed += () =>
+        {
+            var world = ReadWorld();
+            var order = CombatMedicineIntent(world);
+            if (ActionValidator.Validate(world, order) is null) Requested?.Invoke(order);
         };
         controls.AddChild(new Label { Text = "攻擊目標：" });
         attackTargets = new OptionButton { Name = "BoardAttackTargets", CustomMinimumSize = new(180, 0) }; controls.AddChild(attackTargets);
@@ -301,6 +310,9 @@ public partial class BoardBattlePanel : VBoxContainer
     private static ActionIntent ReinforcementIntent(WorldState w, BoardBattle battle) =>
         new("ui-board-reinforce:" + w.NextSequence, w.ControlledCharacterId, battle.Id, "board-turn", 1, 0,
             DecisionSource.Player, ActionKind.BoardTurn, BoardTurn: new(battle.Id, battle.Round + 1) { Reinforce = true });
+    private static ActionIntent CombatMedicineIntent(WorldState w) =>
+        new("ui-board-medicine:" + w.NextSequence, w.ControlledCharacterId, w.ControlledCharacterId,
+            "bleeding-powder", 1, 0, DecisionSource.Player, ActionKind.UseCombatMedicine);
     private ActionIntent? TechniqueIntent(WorldState world)
     {
         if (world.BoardBattle is not { Phase: BoardBattlePhase.Active } battle ||
@@ -471,6 +483,16 @@ public partial class BoardBattlePanel : VBoxContainer
             retreat.TooltipText = reason ?? "本回合嘗試脫離戰場，成功率受雙方迅捷、距離及林地掩護影響。";
         }
         var controlled = w.Characters.Single(actor => actor.Id == w.ControlledCharacterId);
+        combatMedicine.Visible = activePlayer && w.LifeSystem is not null && Inventory.Balance(w, controlled.Id, "bleeding-powder") > 0;
+        if (combatMedicine.Visible)
+        {
+            string? medicineError = ActionValidator.Validate(w, CombatMedicineIntent(w));
+            int bonus = DemoCombatMedicine.BleedingPowderBonus(w, controlled);
+            combatMedicine.Disabled = medicineError is not null;
+            combatMedicine.TooltipText = medicineError ?? (bonus > 0
+                ? $"使用一份止血散並取代本輪攻擊，凝神額外提高總回復 {bonus} 點。"
+                : "使用一份止血散並取代本輪攻擊。");
+        }
         int? reinforcementCost = player is null || w.BoardBattle?.Phase != BoardBattlePhase.Active
             ? null : DemoBoardChannels.ReinforcementCost(w, controlled);
         reinforce.Visible = reinforcementCost.HasValue;

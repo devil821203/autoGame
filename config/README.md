@@ -617,3 +617,5 @@ Demo characters/playable-demo-attributes.json 的 SpiritRestMultiplier（0.01–
 `organizations/playable-demo-village-recruitment.json` 的 `NpcPlanning.VisitKnownSettlements` 允許符合政策與現金保留的首領前往當區已知原始聚落、或鄰近可見聚落。舊存檔缺欄維持在地招募。
 
 `organizations/playable-demo-village-recruitment.json` 的 `Assessment` 僅適用新 Demo。在地首領看到 10 歲年齡區間，有效五感 15 或醫術至少一級時可估到單歲。維持原邀請擲骰和雙方同意，缺欄舊檔不顯示。
+
+`combat/playable-demo-channels.json` 的 `Medicine` 為 Demo 戰鬥止血散增幅。得炁後凝神高於 10 時，每點增加總藥效 5%，最高 50%。使用一份真實道具，當輪由藥品取代攻擊。非戰鬥及缺設定的既有藥效沿用。

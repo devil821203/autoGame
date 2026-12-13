@@ -48,6 +48,8 @@ internal static class LifeSystemIntegrity
         }
         if(s.Effects.Select(e=>e.Id).Distinct().Count()!=s.Effects.Count||s.Effects.Select(e=>e.ActorId).Distinct().Count()!=s.Effects.Count||s.Effects.Any(e=>e.Remaining<1||e.Remaining>w.LifeSkillRules.BleedingPowderRounds||e.Healing!=w.LifeSkillRules.BleedingPowderHealing/w.LifeSkillRules.BleedingPowderRounds||!w.Characters.Any(a=>a.Id==e.ActorId)||
             e.BattleId is null&&(w.Time?.IndependentRecoveryEvents==true?e.NextAtSeconds is null||e.NextAtSeconds<w.Time.DiscreteEvents!.WorldTime:e.NextTick<=w.Clock.Tick)||e.BattleId is not null&&(w.BoardBattle?.Id!=e.BattleId||w.BoardBattle.Phase!=BoardBattlePhase.Active||e.NextRound<=w.BoardBattle.Round)))throw new InvalidDataException("Invalid medicine effect timing");
+        if (s.Effects.Any(effect => !DemoCombatMedicine.ValidBonus(w, effect)))
+            throw new InvalidDataException("Invalid combat medicine amplification");
         if(s.CombatUses.Select(u=>(u.BattleId,u.ActorId,u.Round)).Distinct().Count()!=s.CombatUses.Count||s.CombatUses.Any(u=>u.Round<1||!w.Characters.Any(a=>a.Id==u.ActorId)))throw new InvalidDataException("Invalid combat medicine use");
     }
 }

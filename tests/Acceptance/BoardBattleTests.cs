@@ -524,6 +524,75 @@ internal static class BoardBattleTests
             }
             finally { if (File.Exists(file)) File.Delete(file); }
         }),
+        ("S08 awakened combat medicine uses one real dose and persists capped spirit amplification", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("戰鬥藥效驗收", 73419, role);
+            var wolf = world.Characters.Single(actor => actor.MonsterKind == MonsterKind.Wolf);
+            int index = world.Characters.FindIndex(person => person.Id == world.ControlledCharacterId);
+            var player = world.Characters[index] with
+            {
+                HexPosition = wolf.HexPosition, RegionId = wolf.RegionId, DemoLocationId = wolf.DemoLocationId, Health = 70
+            };
+            world.Characters[index] = player;
+            world.Ledger.Add(new(world.NextSequence++, 0, "medicine-dose-fixture", "$genesis", player.Id,
+                "bleeding-powder", 1, "Genesis"));
+            world.DemoAttributes = world.DemoAttributes! with
+            {
+                Attributes = world.DemoAttributes.Attributes.Select(rule => rule.Id == DemoAttribute.SpiritEfficiency
+                    ? rule with { BaseValue = 100 } : rule).ToArray()
+            };
+            var initial = new SimulationEngine(world);
+            initial.Submit(new("s08-medicine-battle", player.Id, wolf.Id, "combat", 1, 0, DecisionSource.Player, ActionKind.Engage));
+            initial.AdvanceTo(initial.WorldTimeSeconds!.Value);
+            var mortal = initial.Snapshot();
+            mortal.BoardBattle!.PlayerAutoCombat = false;
+            var awakened = WorldCodec.Clone(mortal);
+            awakened.Characters[index] = awakened.Characters[index] with
+            {
+                MortalCultivation = player.MortalCultivation! with
+                {
+                    Awakening = QiAwakeningStage.Awakened,
+                    QiInitiationExperience = world.MortalActionRules!.InitiationExperienceRequired
+                }
+            };
+            var medicine = new ActionIntent("s08-combat-dose", player.Id, player.Id, "bleeding-powder", 1, 0,
+                DecisionSource.Player, ActionKind.UseCombatMedicine);
+            var old = new SimulationEngine(mortal);
+            var enhanced = new SimulationEngine(awakened);
+            Check(old.ExecutePlayerActivity(medicine).Accepted && enhanced.ExecutePlayerActivity(medicine).Accepted,
+                "The normal combat medicine entry point rejected a stocked player");
+            var ordinary = old.Snapshot();
+            var strong = enhanced.Snapshot();
+            var regularEffect = ordinary.LifeSystem!.Effects.Single(effect => effect.Id == medicine.Id);
+            var cappedEffect = strong.LifeSystem!.Effects.Single(effect => effect.Id == medicine.Id);
+            Check(regularEffect.BonusHealing == 0 && cappedEffect.BonusHealing == 25 &&
+                cappedEffect.NextHealing(strong.LifeSkillRules!) == 15 &&
+                Inventory.Balance(strong, player.Id, "bleeding-powder") == 0 &&
+                strong.Ledger.Count(entry => entry.ActionId == medicine.Id && entry.Reason == "MedicineConsumed") == 1 &&
+                !strong.Events.Any(item => item.ActionId == strong.BoardBattle!.Id && item.Kind == "BoardAttacked" &&
+                    item.Detail.StartsWith(player.Id + "->", StringComparison.Ordinal)),
+                "Amplification exceeded its cap, did not debit precisely one dose, or allowed another player attack");
+
+            string path = Path.Combine(Path.GetTempPath(), $"s08-amplified-dose-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(path);
+                store.Save(path, strong);
+                var loaded = new SimulationEngine(store.Load(path));
+                loaded.Step();
+                enhanced.Step();
+                Check(WorldCodec.Digest(loaded.Snapshot()) == WorldCodec.Digest(enhanced.Snapshot()),
+                    "The boosted dose changed after an active-battle SQLite reload");
+                var forged = WorldCodec.Clone(strong);
+                forged.LifeSystem!.Effects[0] = cappedEffect with { BonusHealing = 26 };
+                try { WorldIntegrity.Validate(forged); }
+                catch (InvalidDataException error) when (error.Message == "Invalid combat medicine amplification") { return; }
+                throw new InvalidOperationException("A forged oversized medicine effect was accepted");
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }),
         ("S08 single elemental imbuement is separate from all three damage channels and spends actual true qi", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

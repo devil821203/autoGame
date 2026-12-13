@@ -111,6 +111,7 @@ public partial class Main
             GD.Print("DEMO_BOARD_CHANNELS_PASS mortal_hidden=true cultivator_selection=true skill_settled=true");
             board.Hide();
             VerifyDemoWeaknessRecognition(role);
+            VerifyCombatMedicine(battle, actorIndex);
             GetTree().Quit();
         }
         catch (Exception error)
@@ -173,5 +174,34 @@ public partial class Main
         if (targets.ItemCount != 2 || !targets.GetItemText(1).Contains("已識別弱點") || !board.CombatLogText.Contains("已識別"))
             throw new InvalidOperationException("Actual attacks did not reveal the known weakness in the visible UI");
         GD.Print("DEMO_BOARD_WEAKNESS_PASS unknown_hidden=true observed_visible=true actual_hits=true");
+        board.Hide();
+    }
+
+    private void VerifyCombatMedicine(WorldState initial, int actorIndex)
+    {
+        var fixture = WorldCodec.Clone(initial);
+        var player = fixture.Characters[actorIndex];
+        fixture.Characters[actorIndex] = player with { Health = 70 };
+        fixture.DemoAttributes = fixture.DemoAttributes! with
+        {
+            Attributes = fixture.DemoAttributes.Attributes.Select(rule => rule.Id == DemoAttribute.SpiritEfficiency
+                ? rule with { BaseValue = 100 } : rule).ToArray()
+        };
+        fixture.Ledger.Add(new(fixture.NextSequence++, fixture.Clock.Tick, "medicine-ui-dose", "$genesis", player.Id,
+            "bleeding-powder", 1, "Genesis"));
+        var simulation = new SimulationEngine(fixture);
+        var board = new BoardBattlePanel { ReadWorld = () => simulation.Snapshot() };
+        AddChild(board);
+        board.Requested += order => simulation.ExecutePlayerActivity(order);
+        board.Refresh(fixture);
+        var button = (Button)board.FindChild("BoardCombatMedicine", true, false);
+        if (!button.IsVisibleInTree() || button.Disabled || !button.TooltipText.Contains("25 點"))
+            throw new InvalidOperationException("The playable board did not offer the capped combat medicine");
+        button.EmitSignal(Button.SignalName.Pressed);
+        var after = simulation.Snapshot();
+        if (Inventory.Balance(after, player.Id, "bleeding-powder") != 0 ||
+            after.LifeSystem!.Effects.Single(effect => effect.ActorId == player.Id).BonusHealing != 25)
+            throw new InvalidOperationException("Combat medicine was not consumed or did not store the announced effect");
+        GD.Print("DEMO_BOARD_MEDICINE_PASS visible=true consumed=true capped_effect=true");
     }
 }

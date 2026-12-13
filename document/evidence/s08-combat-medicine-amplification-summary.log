@@ -1,0 +1,5 @@
+2026-12-14 Asia/Taipei; baseline fb98643; includes candidate preview later committed 48c3a08; .NET SDK 8.0.428, Godot 4.7.2 stable mono.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s08-combat-medicine/core; dotnet .tools/s08-combat-medicine/core/Acceptance.dll --board-battle-only 21/21; --organization-labor-only 123/123; no flags 759/759. Raw .tools/s08-combat-medicine/{build,board,organization,full}.log.
+dotnet build src/Presentation/CultivationGame.csproj -p:NuGetAudit=false. Godot Windows 1280x720 and 1920x1080: --playable-demo --demo-board-channels-smoke, --demo-den-smoke, --expedition-smoke, --demo-earth-step-smoke, --demo-village-recruitment-smoke; --developer-mode --board-battle-smoke. 12/12. Raw .tools/s08-combat-medicine/retry-*.log.
+Verified mortal base and awakened capped +25 healing from a base 50-point single paid dose, normal board input, no additional attack, raw consumption, timing and active SQLite replay, and rejected forged excessive effect.
+Previous exported fb98643 package passed both Windows 50/50 and clean Git core 743/743; new medicine build still needs pure-source packaging.
