@@ -411,7 +411,15 @@ public partial class BoardBattlePanel : VBoxContainer
         string? error = ActionValidator.Validate(w, Intent(w)); submit.Disabled = error is not null;
         attack.Disabled = target is null || error is not null;
         attack.Text = (move is null ? "" : "移動後") + ChannelName(SelectedChannel);
-        attack.TooltipText = target is null ? "先從選單選擇敵人，或點棋盤上的敵人。" : error ?? "提交玩家本輪的攻擊，出手時重驗射程與消耗。";
+        string attackHint = "提交玩家本輪的攻擊，出手時重驗射程與消耗。";
+        if (target is not null && player is not null && SelectedChannel != BoardAttackChannel.Physical)
+        {
+            var caster = w.Characters.Single(character => character.Id == player.ActorId);
+            int cost = DemoBoardChannels.CastingCost(w, caster, SelectedChannel);
+            string resource = SelectedChannel == BoardAttackChannel.Spirit ? "靈魂能量" : "真炁";
+            attackHint = $"消耗 {cost} 點{resource}。{attackHint}";
+        }
+        attack.TooltipText = target is null ? "先從選單選擇敵人，或點棋盤上的敵人。" : error ?? attackHint;
         selection.Text = $"移動 {move?.ToString() ?? "原地"}｜目標 {target ?? "等待"}｜{error ?? "可提交，出手時重驗射程"}";
         if (playable && player is not null)
         {

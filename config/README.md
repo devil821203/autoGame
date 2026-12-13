@@ -577,3 +577,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `world/playable-demo-spirit-generator.json` 新 Demo 每日取用上限 15、每顆耗 5、保留最低 20。建造 `buildings/playable-demo-spirit-generator.json` 候選需 40 錢財、木材 4、礦物 2、8 ticks。舊快照缺欄位沿既有系統。
 
 Demo config/world/playable-demo-spirit-deposits.json 於新底圖產生時使用，最低品級（1–4）決定可成立礦藏，基礎儲量為最低品級單位數，品級倍率套用到更高一品。候選值 2、500、3，規則隨 Demo 地圖資料持久化，舊檔不補礦。
+
+Demo combat/playable-demo-channels.json 的 EfficiencyReference 為有效消耗效率參考值（1–1000，候選 10）。有效凝神調整神元，斂炁調整真元。實際每次消耗至少 1，最多基礎值兩倍；合法舊存檔缺省或設 0 沿固定消耗。

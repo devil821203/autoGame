@@ -25,7 +25,7 @@ internal static class BoardBattleIntegrity
             throw new InvalidDataException("Invalid board battle turn state");
         if (b.DemoReserves is { } reserves && (w.CombatRules?.DemoChannels is not { SpiritCost: > 0 } channels ||
             reserves.Any(pair => !b.Fighters.Any(fighter => fighter.ActorId == pair.Key) || pair.Value is not { } used ||
-                used.SpentSpirit < 0 || used.SpentSpirit % channels.SpiritCost != 0 || (long)used.SpentSpirit > (long)b.Round * channels.SpiritCost ||
+                !channels.ValidSpiritExpenditure(used.SpentSpirit, b.Round) ||
                 used.SpiritAbsorbed < 0 || used.QiAbsorbed < 0 || used.SkipTurnRound < 0 ||
                 used.SkipTurnRound > 0 && (channels.Control is null || used.SkipTurnRound < 2 ||
                     used.SkipTurnRound > Math.Min(rules.MaximumRounds, b.Round + 1)))))

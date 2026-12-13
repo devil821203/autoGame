@@ -11,7 +11,9 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     DemoPenetrationRules? Penetration = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    DemoControlRules? Control = null)
+    DemoControlRules? Control = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    int EfficiencyReference = 0)
 {
     public const string ConfigurationPath = "combat/playable-demo-channels.json";
 
@@ -24,7 +26,14 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
         Critical?.Validate();
         Penetration?.Validate();
         Control?.Validate();
+        if (EfficiencyReference is < 0 or > 1000)
+            throw new InvalidDataException($"{ConfigurationPath}: invalid casting efficiency reference");
     }
+
+    public bool ValidSpiritExpenditure(int spent, int rounds) => spent >= 0 &&
+        (EfficiencyReference == 0
+            ? spent % SpiritCost == 0 && (long)spent <= (long)rounds * SpiritCost
+            : (long)spent <= (long)rounds * SpiritCost * 2);
 }
 
 public sealed record DemoHitRules(int BasePercent, int MinimumPercent, int PercentPerPoint)

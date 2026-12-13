@@ -6,18 +6,32 @@ public static class DemoBoardChannels
 {
     private static readonly DemoBattleReserve Empty = new(0, 0, 0);
 
+    public static int CastingCost(WorldState world, CharacterState actor, BoardAttackChannel channel)
+    {
+        if (channel == BoardAttackChannel.Physical || world.CombatRules?.DemoChannels is not { } rules)
+            return 0;
+
+        bool spirit = channel == BoardAttackChannel.Spirit;
+        int baseCost = spirit ? rules.SpiritCost : rules.TrueQiCost;
+        if (rules.EfficiencyReference == 0 || world.DemoAttributes is null) return baseCost;
+
+        int efficiency = Stat(world, actor, spirit ? DemoAttribute.SpiritEfficiency : DemoAttribute.QiEfficiency);
+        return Math.Clamp(baseCost * rules.EfficiencyReference / Math.Max(1, efficiency), 1, baseCost * 2);
+    }
+
     public static string? SkillError(WorldState world, CharacterState actor, BoardAttackChannel channel)
     {
         if (channel == BoardAttackChannel.Physical) return null;
-        if (!Enum.IsDefined(channel) || world.CombatRules?.DemoChannels is not { } rules || world.DemoAttributes is null ||
+        if (!Enum.IsDefined(channel) || world.CombatRules?.DemoChannels is null || world.DemoAttributes is null ||
             world.BoardBattle is not { } battle)
             return "此傷害方式尚未開啟。";
         if (actor.MortalCultivation?.Stage is not (CultivationStage.Cultivator or CultivationStage.Divinity or CultivationStage.Immortal))
             return "首次突破後才能主動施展靈魂與術法技能。";
-        if (channel == BoardAttackChannel.Spell && (actor.MortalCultivation.DemoLife?.TrueQi ?? 0) < rules.TrueQiCost)
+        int cost = CastingCost(world, actor, channel);
+        if (channel == BoardAttackChannel.Spell && (actor.MortalCultivation.DemoLife?.TrueQi ?? 0) < cost)
             return "真炁不足。";
         if (channel == BoardAttackChannel.Spirit &&
-            Stat(world, actor, DemoAttribute.SpiritEnergy) - Reserve(battle, actor.Id).SpentSpirit < rules.SpiritCost)
+            Stat(world, actor, DemoAttribute.SpiritEnergy) - Reserve(battle, actor.Id).SpentSpirit < cost)
             return "本場可用神元不足。";
         return null;
     }
@@ -32,10 +46,10 @@ public static class DemoBoardChannels
         foreach (var channel in new[] { BoardAttackChannel.Spirit, BoardAttackChannel.Spell })
         {
             if (SkillError(world, actor, channel) is not null) continue;
-            bool hasReserve = channel == BoardAttackChannel.Spirit
-                ? Stat(world, actor, DemoAttribute.SpiritEnergy) - Reserve(battle, actor.Id).SpentSpirit >= minimumCasts * rules.SpiritCost
-                : actor.MortalCultivation.DemoLife!.TrueQi >= minimumCasts * rules.TrueQiCost;
-            if (!hasReserve) continue;
+            decimal available = channel == BoardAttackChannel.Spirit
+                ? Stat(world, actor, DemoAttribute.SpiritEnergy) - Reserve(battle, actor.Id).SpentSpirit
+                : actor.MortalCultivation.DemoLife?.TrueQi ?? 0;
+            if (available < minimumCasts * CastingCost(world, actor, channel)) continue;
             int attack = Stat(world, actor, channel == BoardAttackChannel.Spirit ? DemoAttribute.SpiritAttack : DemoAttribute.SpellAttack);
             if (attack <= best) continue;
             best = attack;
@@ -103,10 +117,11 @@ public static class DemoBoardChannels
         var rules = world.CombatRules!.DemoChannels!;
         var barrier = Reserve(battle, target.Id);
         var (reduced, blocked) = hits ? Preview(world, battle, actor, target, channel, rules, damagePercent) : (0, 0);
+        int cost = CastingCost(world, actor, channel);
         if (channel == BoardAttackChannel.Spirit)
         {
             var charge = Reserve(battle, actor.Id);
-            Set(battle, actor.Id, charge with { SpentSpirit = checked(charge.SpentSpirit + rules.SpiritCost) });
+            Set(battle, actor.Id, charge with { SpentSpirit = checked(charge.SpentSpirit + cost) });
             if (blocked > 0) Set(battle, target.Id, barrier with { SpiritAbsorbed = checked(barrier.SpiritAbsorbed + blocked) });
         }
         else
@@ -117,7 +132,7 @@ public static class DemoBoardChannels
             {
                 MortalCultivation = cultivation with { DemoLife = cultivation.DemoLife! with
                 {
-                    TrueQi = cultivation.DemoLife.TrueQi - rules.TrueQiCost
+                    TrueQi = cultivation.DemoLife.TrueQi - cost
                 }}
             };
             if (blocked > 0) Set(battle, target.Id, barrier with { QiAbsorbed = checked(barrier.QiAbsorbed + blocked) });

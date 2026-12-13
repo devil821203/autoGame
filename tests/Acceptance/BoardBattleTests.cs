@@ -53,7 +53,47 @@ internal static class BoardBattleTests
             var front = battle.BoardBattle!.Fighters.Single(fighter => fighter.ActorId == actor.Id).Cell;
             int defender = battle.BoardBattle.Fighters.FindIndex(fighter => fighter.ActorId == wolf.Id);
             battle.BoardBattle.Fighters[defender] = battle.BoardBattle.Fighters[defender] with { Cell = front };
-            var rules = battle.CombatRules!.DemoChannels!;
+            var configured = battle.CombatRules!.DemoChannels!;
+            Check(configured.EfficiencyReference == 10, "Playable combat did not load the efficiency reference");
+            var efficient = WorldCodec.Clone(battle);
+            efficient.DemoAttributes = efficient.DemoAttributes! with
+            {
+                Attributes = efficient.DemoAttributes.Attributes.Select(rule => rule.Id switch
+                {
+                    DemoAttribute.SpiritEfficiency => rule with { BaseValue = 20 },
+                    DemoAttribute.QiEfficiency => rule with { BaseValue = 5 },
+                    DemoAttribute.SpellAttack => rule with { BaseValue = 100 },
+                    _ => rule
+                }).ToArray()
+            };
+            var efficientCaster = efficient.Characters[index];
+            Check(DemoBoardChannels.CastingCost(efficient, efficientCaster, BoardAttackChannel.Spirit) == 4 &&
+                DemoBoardChannels.CastingCost(efficient, efficientCaster, BoardAttackChannel.Spell) == 16,
+                "Efficiency did not change only the corresponding casting resource");
+            efficient.BoardBattle!.PlayerAutoCombat = true;
+            BoardBattleActions.QueuePlayerAuto(efficient);
+            Check(efficient.BoardBattle.Orders.Single(item => item.ActorId == actor.Id).Order.Channel != BoardAttackChannel.Spell,
+                "Auto combat ignored the adjusted reserve cost");
+            efficient.BoardBattle.PlayerAutoCombat = false;
+            efficient.BoardBattle.Orders.Clear();
+            var efficientEngine = new SimulationEngine(efficient);
+            efficientEngine.Submit(Strike(efficient, "s02-efficient-spirit", BoardAttackChannel.Spirit));
+            efficientEngine.Step();
+            var firstCast = WorldCodec.Clone(efficientEngine.Snapshot());
+            Check(firstCast.BoardBattle!.DemoReserves![actor.Id].SpentSpirit == 4 &&
+                firstCast.Characters[index].MortalCultivation!.DemoLife!.TrueQi == 16,
+                "Adjusted spirit cost was not charged and preserved through serialization");
+            efficientEngine = new SimulationEngine(firstCast);
+            efficientEngine.Submit(Strike(firstCast, "s02-inefficient-qi", BoardAttackChannel.Spell));
+            efficientEngine.Step();
+            var lastCast = efficientEngine.Snapshot();
+            Check(lastCast.Characters[index].MortalCultivation!.DemoLife!.TrueQi == 0 &&
+                DemoBoardChannels.SkillError(lastCast, lastCast.Characters[index], BoardAttackChannel.Spell) is not null &&
+                ActionValidator.Validate(lastCast, Strike(lastCast, "s02-spell-no-qi", BoardAttackChannel.Spell)) is not null,
+                "Manual spell cost and subsequent validation disagreed");
+
+            var rules = configured with { EfficiencyReference = 0 };
+            battle.CombatRules = battle.CombatRules with { DemoChannels = rules };
             var control = WorldCodec.Clone(battle);
             control.CombatRules = control.CombatRules! with
             {

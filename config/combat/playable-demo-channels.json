@@ -3,6 +3,7 @@
   "SpellDefenseScale": 100,
   "SpiritCost": 8,
   "TrueQiCost": 8,
+  "EfficiencyReference": 10,
   "AutomaticReserveCasts": 1,
   "Hit": {
     "BasePercent": 100,
