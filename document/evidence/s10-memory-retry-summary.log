@@ -1,0 +1,10 @@
+2026-12-13 | S10 Seed73419 長測 SQLite 7 隔離續作
+原版本 .tools/s10-checkpoint-cadence/headless/Headless.dll，原快照分段、每7日、著手範圍 10 年。
+原始 .tools/s10-checkpoint-cadence/seed-73419.stderr.log: SQLite 7: out of memory
+原始 stdout 最後第489日。原檔 d11-current.sqlite 2,232,422,400 bytes，SHA-256 69E949D96ABCEDCFAACA81188533F3AB396CF01C33BA795A8B6E25BB1A3F9C4E。
+原快照與報表複製至 .tools/s10-memory-retry/soak/seed-73419。
+新版程式可讀檔至第483日，但與既有第484日日報不同，程式阻止混版重播。失敗輸出 resume-73419.err。
+DOTNET_GCConserveMemory=9，原 Headless.dll --demo-soak .tools/s10-memory-retry/soak 73419 10 --checkpoint-days 14。
+原版已重播 484–489 日並等同已發日報，通過第490日快照；新檔 2,264,465,408 bytes。第492日起持續執行。
+原始 stdout／stderr .tools/s10-memory-retry/exact-73419.{log,err}，PID 30684。
+保留原快照。僅驗到曾失敗點之後，未驗 10／50／100 年完成或證實整體記憶體門檻。
