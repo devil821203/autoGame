@@ -22,19 +22,37 @@ public static class DemoBoardChannels
         return null;
     }
 
+    internal static BoardAttackChannel Select(WorldState world, BoardBattle battle, CharacterState actor)
+    {
+        if (world.CombatRules?.DemoChannels is not { } rules || actor.MortalCultivation?.Stage != CultivationStage.Cultivator)
+            return BoardAttackChannel.Physical;
+        int best = CharacterProgression.Stats(actor, world.Advancement).Attack;
+        var selected = BoardAttackChannel.Physical;
+        long minimumCasts = 1L + rules.AutomaticReserveCasts;
+        foreach (var channel in new[] { BoardAttackChannel.Spirit, BoardAttackChannel.Spell })
+        {
+            if (SkillError(world, actor, channel) is not null) continue;
+            bool hasReserve = channel == BoardAttackChannel.Spirit
+                ? Stat(world, actor, DemoAttribute.SpiritEnergy) - Reserve(battle, actor.Id).SpentSpirit >= minimumCasts * rules.SpiritCost
+                : actor.MortalCultivation.DemoLife!.TrueQi >= minimumCasts * rules.TrueQiCost;
+            if (!hasReserve) continue;
+            int attack = Stat(world, actor, channel == BoardAttackChannel.Spirit ? DemoAttribute.SpiritAttack : DemoAttribute.SpellAttack);
+            if (attack <= best) continue;
+            best = attack;
+            selected = channel;
+        }
+        return selected;
+    }
+
     internal static int Apply(WorldState world, BoardBattle battle, CharacterState actor, CharacterState target, BoardAttackChannel channel)
     {
         var rules = world.CombatRules!.DemoChannels!;
         var barrier = Reserve(battle, target.Id);
-        int reduced;
-        int blocked;
+        var (reduced, blocked) = Preview(world, battle, actor, target, channel, rules);
         if (channel == BoardAttackChannel.Spirit)
         {
             var charge = Reserve(battle, actor.Id);
             Set(battle, actor.Id, charge with { SpentSpirit = checked(charge.SpentSpirit + rules.SpiritCost) });
-            reduced = CombatMath.Damage(Stat(world, actor, DemoAttribute.SpiritAttack),
-                Stat(world, target, DemoAttribute.SpiritDefense), defenseScale: rules.SpiritDefenseScale);
-            blocked = Math.Min(reduced, Math.Max(0, Stat(world, target, DemoAttribute.SpiritShield) - barrier.SpiritAbsorbed));
             if (blocked > 0) Set(battle, target.Id, barrier with { SpiritAbsorbed = checked(barrier.SpiritAbsorbed + blocked) });
         }
         else
@@ -48,15 +66,25 @@ public static class DemoBoardChannels
                     TrueQi = cultivation.DemoLife.TrueQi - rules.TrueQiCost
                 }}
             };
-            reduced = CombatMath.Damage(Stat(world, actor, DemoAttribute.SpellAttack),
-                Stat(world, target, DemoAttribute.SpellDefense), defenseScale: rules.SpellDefenseScale);
-            blocked = Math.Min(reduced, Math.Max(0, Stat(world, target, DemoAttribute.QiShield) - barrier.QiAbsorbed));
             if (blocked > 0) Set(battle, target.Id, barrier with { QiAbsorbed = checked(barrier.QiAbsorbed + blocked) });
         }
 
         ActionExecutor.Emit(world, battle.Id, "BoardChannelAttack",
             $"{battle.Round}|{channel}|{actor.Id}|{target.Id}|{reduced}|{blocked}");
         return reduced - blocked;
+    }
+
+    private static (int Reduced, int Blocked) Preview(WorldState world, BoardBattle battle, CharacterState actor,
+        CharacterState target, BoardAttackChannel channel, DemoCombatChannelRules rules)
+    {
+        var shield = Reserve(battle, target.Id);
+        bool spirit = channel == BoardAttackChannel.Spirit;
+        int attack = Stat(world, actor, spirit ? DemoAttribute.SpiritAttack : DemoAttribute.SpellAttack);
+        int defense = Stat(world, target, spirit ? DemoAttribute.SpiritDefense : DemoAttribute.SpellDefense);
+        int reduced = CombatMath.Damage(attack, defense, defenseScale: spirit ? rules.SpiritDefenseScale : rules.SpellDefenseScale);
+        int barrier = Stat(world, target, spirit ? DemoAttribute.SpiritShield : DemoAttribute.QiShield);
+        int spent = spirit ? shield.SpiritAbsorbed : shield.QiAbsorbed;
+        return (reduced, Math.Min(reduced, Math.Max(0, barrier - spent)));
     }
 
     private static DemoBattleReserve Reserve(BoardBattle battle, string actor) =>

@@ -342,7 +342,7 @@ public partial class BoardBattlePanel : VBoxContainer
         var pendingAuto = w.Pending.LastOrDefault(p => p.Intent.Kind == ActionKind.SetBoardAutoCombat && p.Intent.ActorId == w.ControlledCharacterId)?.Intent;
         autoCombat.SetPressedNoSignal(pendingAuto is null ? b.PlayerAutoCombat : pendingAuto.Quantity == 1);
         autoCombat.Text = pendingAuto is null ? "玩家自動戰鬥" : "玩家自動戰鬥（設定已排隊）";
-        autoCombat.TooltipText=playable ? "啟用後由角色選擇移動與普攻；關閉時角色原地等待。" :
+        autoCombat.TooltipText=playable ? "啟用後由角色選擇移動及可負擔的攻擊，並保留施放資源。關閉時角色原地等待。" :
             "啟用後每輪自動移動與普攻，手動提交的當輪指令優先；仍需推進Tick。";
         autoCombat.Disabled = b.Phase != BoardBattlePhase.Active || w.Characters.Single(c => c.Id == w.ControlledCharacterId).Health == 0;
         bool newBattle = displayedBattleId != b.Id;

@@ -50,23 +50,34 @@ internal static class BoardBattleActions
             b.Orders.Any(o => o.ActorId == w.ControlledCharacterId) ||
             !b.Fighters.Any(f => f.ActorId == w.ControlledCharacterId) || w.Characters.Single(c => c.Id == w.ControlledCharacterId).Health == 0) return;
         string id = $"board-player-auto:{b.Id}:{w.ControlledCharacterId}:{b.Round + 1}";
-        var order = BoardBattlePlanner.Choose(b, w.ControlledCharacterId, w.Characters);
+        var order = AutomaticOrder(w, b, w.ControlledCharacterId);
         var intent = new ActionIntent(id, w.ControlledCharacterId, b.Id, "board-turn", 1, 0, DecisionSource.Player,
             ActionKind.BoardTurn, BoardTurn: order);
         if (w.ProcessedIntentIds.Contains(id) || ActionValidator.Validate(w, intent) is not null) return;
         w.ProcessedIntentIds.Add(id); ActionExecutor.Execute(w, intent);
-        ActionExecutor.Emit(w, id, "Decision", "玩家授權自動戰鬥：依可見站位選擇移動與普攻，手動當輪指令優先");
+        ActionExecutor.Emit(w, id, "Decision", order.Channel == BoardAttackChannel.Physical
+            ? "玩家授權自動戰鬥：依可見站位選擇移動與普攻，手動當輪指令優先"
+            : "玩家授權自動戰鬥：依傷害與可用資源選擇施放本輪技能，手動當輪指令優先");
     }    internal static void QueueNpc(WorldState w)
     {
         if (w.BoardBattle is not { Phase: BoardBattlePhase.Active } b) return;
         foreach (var f in b.Fighters.Where(f => f.ActorId != w.ControlledCharacterId).OrderBy(f => f.ActorId, StringComparer.Ordinal))
         {
             if (w.Characters.Single(c => c.Id == f.ActorId).Health == 0 || b.Orders.Any(o => o.ActorId == f.ActorId) || w.Pending.Any(p => p.Intent.ActorId == f.ActorId)) continue;
-            var order = BoardBattlePlanner.Choose(b, f.ActorId, w.Characters);
+            var order = AutomaticOrder(w, b, f.ActorId);
             var intent = new ActionIntent($"board-ai:{b.Id}:{f.ActorId}:{b.Round + 1}", f.ActorId, b.Id, "board-turn", 1, 0, DecisionSource.Npc,
-                ActionKind.BoardTurn, "依可見站位與生命評估合法射程，先移動後攻擊", BoardTurn: order);
+                ActionKind.BoardTurn, order.Channel == BoardAttackChannel.Physical
+                    ? "依可見站位與生命評估合法射程，先移動後攻擊"
+                    : "依可見站位與自身能力選擇技能，保留最後一次施放資源", BoardTurn: order);
             w.Pending.Add(new(w.NextSequence++, intent));
         }
+    }
+    private static BoardTurn AutomaticOrder(WorldState world, BoardBattle battle, string actorId)
+    {
+        var order = BoardBattlePlanner.Choose(battle, actorId, world.Characters);
+        if (order.AttackTargetId is null) return order;
+        var attacker = world.Characters.Single(character => character.Id == actorId);
+        return order with { Channel = DemoBoardChannels.Select(world, battle, attacker) };
     }
     internal static void Advance(WorldState w)
     {

@@ -54,6 +54,20 @@ internal static class BoardBattleTests
             int defender = battle.BoardBattle.Fighters.FindIndex(fighter => fighter.ActorId == wolf.Id);
             battle.BoardBattle.Fighters[defender] = battle.BoardBattle.Fighters[defender] with { Cell = front };
             var rules = battle.CombatRules!.DemoChannels!;
+            var auto = WorldCodec.Clone(battle);
+            auto.BoardBattle!.PlayerAutoCombat = true;
+            auto.DemoAttributes = auto.DemoAttributes! with
+            {
+                Attributes = auto.DemoAttributes.Attributes.Select(rule => rule.Id == DemoAttribute.SpellAttack
+                    ? rule with { BaseValue = 25 } : rule).ToArray()
+            };
+            BoardBattleActions.QueuePlayerAuto(auto);
+            Check(auto.BoardBattle.Orders.Single(item => item.ActorId == actor.Id).Order.Channel == BoardAttackChannel.Spell,
+                "Authorized auto-combat did not use the strongest available attack");
+            BoardBattleActions.Advance(auto);
+            BoardBattleActions.QueuePlayerAuto(auto);
+            Check(auto.BoardBattle.Orders.Single(item => item.ActorId == actor.Id).Order.Channel != BoardAttackChannel.Spell,
+                "Auto-combat spent the reserved final spell cast");
             engine = new SimulationEngine(battle);
             engine.Submit(spirit);
             engine.Step();
@@ -81,7 +95,8 @@ internal static class BoardBattleTests
                 var end = restored.Snapshot();
                 var finalShield = end.BoardBattle!.DemoReserves![wolf.Id];
                 var finalQi = end.Characters[index].MortalCultivation!.DemoLife!.TrueQi;
-                var attacks = end.Events.Where(item => item.Kind == "BoardChannelAttack").Select(item => item.Detail).ToArray();
+                var attacks = end.Events.Where(item => item.Kind == "BoardChannelAttack" &&
+                    item.Detail.Split('|').ElementAtOrDefault(2) == actor.Id).Select(item => item.Detail).ToArray();
                 Check(finalShield is { SpiritAbsorbed: 3, QiAbsorbed: 4 } &&
                     finalQi == 16 - rules.TrueQiCost && attacks.Length == 2,
                     $"Unexpected channel settlement: shield={finalShield}, qi={finalQi}, attacks={string.Join(", ", attacks)}");
