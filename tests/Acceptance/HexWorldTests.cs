@@ -294,6 +294,50 @@ internal static class HexWorldTests
             }
             finally { if (File.Exists(file)) File.Delete(file); }
         }),
+        ("S04 paid farm production uses its freshwater level and persists the actual harvest", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("農田淡水", 73419, role);
+            var waterRules = world.SettlementDailyEconomy!.FarmWater!;
+            Check(waterRules.Yield(100, FreshWaterLevel.Scarce) == 75 &&
+                waterRules.Yield(100, FreshWaterLevel.Ordinary) == 100 &&
+                waterRules.Yield(100, FreshWaterLevel.Abundant) == 125, "The configured productivity tiers diverged");
+            var prior = WorldCodec.Clone(world);
+            prior.SettlementDailyEconomy = prior.SettlementDailyEconomy! with { FarmWater = null };
+            var normal = new SimulationEngine(world);
+            var legacy = new SimulationEngine(prior);
+            long day = world.Time!.Rules.TicksPerDay * DiscreteTime.SecondsPerStep(world);
+            normal.AdvanceTo(day);
+            legacy.AdvanceTo(day);
+            var harvest = normal.Snapshot();
+            var priorHarvest = legacy.Snapshot();
+            var rows = harvest.SettlementDays.Where(row => row.Output == "food").ToArray();
+            Check(rows.Length > 0 && rows.Any(row => row.FarmWater != FreshWaterLevel.Ordinary),
+                "The fixture needs actual farm work outside the neutral tier");
+            foreach(var record in rows)
+            {
+                var farm = harvest.Settlements.Single(town => town.Id == record.SettlementId)
+                    .Buildings.Single(building => building.Id == record.BuildingId);
+                var level = FreshWater.At(harvest.HexMap!, farm.Position);
+                var before = priorHarvest.SettlementDays.Single(row => row.Id == record.Id);
+                Check(record.FarmWater == level && before.FarmWater is null &&
+                    record.WorkerHours == before.WorkerHours && record.Wages == before.Wages &&
+                    record.Quantity == waterRules.Yield(before.Quantity, level) &&
+                    harvest.Ledger.Where(entry => entry.ActionId == record.Id && entry.Reason == "SettlementProduced")
+                        .Sum(entry => entry.Quantity) == record.Quantity,
+                    "Actual paid production altered wages or diverged from the saved freshwater rate");
+            }
+            string file = Path.Combine(Path.GetTempPath(), "s04-farm-water-" + Guid.NewGuid() + ".sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(file);
+                store.Save(file, harvest);
+                Check(WorldCodec.Digest(store.Load(file)) == WorldCodec.Digest(harvest),
+                    "The freshwater production evidence was lost on reload");
+            }
+            finally { if (File.Exists(file)) File.Delete(file); }
+        }),
         ("S04 static freshwater takes the strongest nearby source and water tiles block travel", () =>
         {
             var lake = new HexTile(new(0, 0), HexTerrain.Lake);

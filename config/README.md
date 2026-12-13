@@ -523,3 +523,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `cultivation/playable-demo-experience-curve.json` 是正常 Demo 新局的候選曲線名稱，取自 `cultivation/playable-demo-experience-candidates.json` 的唯一名稱。現選 A（基數 100、每級 1.3 倍、跨重額外 2 倍），B 留作平衡比較。分數序列向上取整，選中參數保存於 `MortalTrainingRules`，缺值的原快照保留每重規則。長期平衡仍需較新世界重驗。
 
 `life/playable-demo-refine-iron.json` 為 Demo 鎮內鐵材配方。每批投入 1 礦料、產出 1 鐵材、耗時 3 Tick，原有製作技能、位置及材料門檻生效，NPC 保留 2 鐵材目標庫存。配方隨新局保存，缺少配方的舊檔沿用原規則。
+
+`settlements/playable-demo-farm-water.json` 為正常 Demo 農田的缺水／普通／充足乘數。候選 0.75／1.00／1.25 為產量比例，需依序非遞減且大於 0、最多 10。新存檔規則快照優先，缺欄位維持原產量。結算依當時地塊淡水分級，記入歷史收據供驗證。

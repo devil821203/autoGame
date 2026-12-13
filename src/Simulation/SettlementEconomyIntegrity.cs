@@ -67,8 +67,14 @@ public static class SettlementEconomyIntegrity
             var b = s?.Buildings.SingleOrDefault(b => b.Id == d.BuildingId);
             if (s is null || b is null || d.Employees <= 0 || d.Employees > r.EmployeeLimit ||
                 d.Tick <= 0 || d.Tick > w.Clock.Tick || d.Wages != checked(d.Employees * r.DailyWage) ||
-                d.Output != r.Outputs.GetValueOrDefault(b.Kind) ||
-                d.Quantity != (d.Output is null ? 0 : checked(d.Employees * r.DailyOutput(b!.Kind))) ||
+                d.Output != r.Outputs.GetValueOrDefault(b.Kind))
+                throw new InvalidDataException("Invalid settlement payroll/production receipt");
+            var farmRules = b.Kind == SettlementBuildingKind.Farm && d.Output is not null ? w.SettlementDailyEconomy?.FarmWater : null;
+            if ((farmRules is null) != (d.FarmWater is null))
+                throw new InvalidDataException("Missing or unexpected freshwater for farm production");
+            long expected = d.Output is null ? 0 : checked(d.Employees * r.DailyOutput(b.Kind));
+            if (farmRules is not null && d.FarmWater is { } water) expected = farmRules.Yield(expected, water);
+            if (d.Quantity != expected ||
                 ledgerByAction[d.Id].Count(e => e.Tick == d.Tick && e.From == s.OrganizationId &&
                     e.To == s.ResidentsAccountId && e.ResourceId == "spirit-stone" && e.Quantity == d.Wages && e.Reason == "SettlementWages") != 1 ||
                 (d.Quantity > 0 && ledgerByAction[d.Id].Count(e => e.From == "$settlement-production" &&

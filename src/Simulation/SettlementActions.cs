@@ -147,9 +147,16 @@ internal static class SettlementActions
                 Move(w, id, s.OrganizationId, s.ResidentsAccountId, "spirit-stone", wages, "SettlementWages");
                 string? output = r.Outputs.GetValueOrDefault(b.Kind);
                 long quantity = output is null ? 0 : checked(b.EmployeeCount * r.DailyOutput(b.Kind));
+                FreshWaterLevel? water = null;
+                if (output is not null && b.Kind == SettlementBuildingKind.Farm &&
+                    w.SettlementDailyEconomy?.FarmWater is { } farmRules)
+                {
+                    water = FreshWater.At(w.HexMap!, b.Position);
+                    quantity = farmRules.Yield(quantity, water.Value);
+                }
                 Move(w, id, "$settlement-production", s.OrganizationId, output ?? "", quantity, "SettlementProduced");
                 w.SettlementDays.Add(new(id, s.Id, b.Id, w.Clock.Tick, b.EmployeeCount, wages, output, quantity)
-                    {WorkerHours=(long?)shift*b.EmployeeCount});
+                    {WorkerHours=(long?)shift*b.EmployeeCount,FarmWater=water});
                 ActionExecutor.Emit(w, id, "SettlementDayCompleted", $"{b.Id}:wages={wages}:{output}={quantity}");
             }
             if (w.Clock.Tick % w.Time.Rules.TicksPerDay == 0) SettlementDailyEconomy.Advance(w,s);

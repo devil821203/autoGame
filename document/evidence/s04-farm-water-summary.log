@@ -1,0 +1,13 @@
+2026-12-13 | S04 淡水分級接入正常營運及存讀驗證
+dev baseline 836c7cf | .NET SDK 8.0.428 | 固定 Seed 見測試
+dotnet run --project tests/Acceptance -c Release --no-build -- hex
+dotnet run --project tests/Acceptance -c Release --no-build
+.tools/s04-farm-water/priority-hex.log
+PASS S04 paid farm production uses its freshwater level and persists the actual harvest
+PASS S04 static freshwater takes the strongest nearby source and water tiles block travel
+53/53 passed
+.tools/s04-farm-water/priority-full.log
+PASS S04 paid farm production uses its freshwater level and persists the actual harvest
+PASS S04 static freshwater takes the strongest nearby source and water tiles block travel
+718/718 passed
+合併初測 D06 承運回歸失敗，歷史診斷 .tools/s04-farm-water/debug-hex.log；S06 調整既有持貨任務排序之後，整合重測保留原斷言並通過。

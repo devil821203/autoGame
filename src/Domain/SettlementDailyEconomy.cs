@@ -8,6 +8,25 @@ public sealed record SettlementResidentConsumption(string ResourceId, long Units
 }
 public sealed record SettlementPopulationGrowthRules(long InitialValue, long MinimumValue, long Threshold,
     long PointsPerGroup, int PopulationPerThreshold);
+public sealed record SettlementFarmWaterRules(decimal Scarce, decimal Ordinary, decimal Abundant)
+{
+    public const string ConfigurationPath = "settlements/playable-demo-farm-water.json";
+
+    public void Validate()
+    {
+        if (Scarce <= 0 || Scarce > Ordinary || Ordinary > Abundant || Abundant > 2)
+            throw new InvalidDataException($"{ConfigurationPath}: expected ordered productivity ratios above zero through 2");
+    }
+
+    public long Yield(long baseYield, FreshWaterLevel water) => checked((long)decimal.Floor(baseYield * (water switch
+    {
+        FreshWaterLevel.Scarce => Scarce,
+        FreshWaterLevel.Ordinary => Ordinary,
+        FreshWaterLevel.Abundant => Abundant,
+        _ => throw new InvalidDataException("Invalid freshwater level for farm production")
+    })));
+}
+
 public sealed record SettlementDailyEconomyRules(List<SettlementResidentConsumption> Consumption)
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -15,6 +34,8 @@ public sealed record SettlementDailyEconomyRules(List<SettlementResidentConsumpt
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public SettlementAgeRules? Ages { get; init; }
     public SettlementPopulationGrowthRules? PopulationGrowth { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SettlementFarmWaterRules? FarmWater { get; init; }
 }
 public sealed record SettlementAgeRules(int WorkingAge,int RetirementAge,int MaximumAge,SortedDictionary<int,int> InitialAgeWeights)
 {

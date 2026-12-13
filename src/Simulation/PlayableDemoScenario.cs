@@ -183,7 +183,8 @@ public static class PlayableDemoScenario
         world.SettlementDailyEconomy = config.Read<SettlementDailyEconomyRules>("settlements/daily-economy.json") with
         {
             Ages = config.Read<SettlementAgeRules>(SettlementDemographics.RulesPath),
-            Income = config.Read<PopulationIncomeRules>(SettlementPopulationIncome.RulesPath)
+            Income = config.Read<PopulationIncomeRules>(SettlementPopulationIncome.RulesPath),
+            FarmWater = config.Read<SettlementFarmWaterRules>(SettlementFarmWaterRules.ConfigurationPath)
         };
         world.SettlementBuildingRules = SettlementIntegrity.ReadRules(config);
         foreach (var item in config.Read<List<ItemDefinition>>("settlements/items.json"))
