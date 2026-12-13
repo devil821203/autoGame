@@ -60,11 +60,14 @@ internal static class HexTravel
             if (crossing > 0) ActionExecutor.Emit(w, i.Id, "RiverCrossingStaminaSpent", $"{actor.Id}:{here}->{next}:{crossing}");
             if (burdenCost > 0) ActionExecutor.Emit(w, i.Id, "TravelBurdenStaminaSpent", $"{actor.Id}:{here}->{next}:{burdenCost}");
         }
-        actor = DemoTravelMeals.CompleteStep(w, actor, i);
-        w.Characters[index] = actor with { HexPosition = next,RegionId=RegionGeometry.At(map,next)?.Id??actor.RegionId };
-        map.Journeys.Remove(trip);
+        actor = DemoTravelMeals.CompleteStep(w, actor, i) with { HexPosition = next, RegionId = RegionGeometry.At(map,next)?.Id ?? actor.RegionId };
+        w.Characters[index] = actor;
         ActionExecutor.Emit(w, i.Id, "HexArrived", $"{actor.Id}:{next}");
         RegionalFrontierGeneration.Observe(map,next);
+        if (w.Time?.TravelRations is not null && actor.Stamina is { } remainingStamina && w.StaminaRules is { } travelRules &&
+            remainingStamina.Current < StaminaCalculator.Cost(ActionKind.Travel, travelRules))
+            return Interrupt(w, i, trip, index, actor, next, "抵達後體力不足，於此地塊停止旅行。");
+        map.Journeys.Remove(trip);
         if (trip.Remaining.Count > 1)
         {
             var remaining = trip.Remaining.Skip(1).ToList(); map.Journeys.Add(trip with { Remaining = remaining });

@@ -549,3 +549,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `world/playable-demo-wildlife.json` 的 `HuntEncounter.DefeatedWolfDangerReduction` 新局候選 8（0–100），僅在該格真實狼群已清除時生效。舊快照缺欄位等同 0，遵守原危險值。
 
 `settlements/playable-demo-maintenance.json` 候選間隔 30 日（1–120），當日實際營運設施耗損 5（1–100）、修繕 10（1–100）、最低營運耐久 60（1–100）。每次支付 2 木材、3 錢財並使用一個實有閒置居民班次。生產在日結完成前檢查，低耐久修復當日維持停工，次日才恢復。舊存檔缺設定沿原設施。
+
+`world/playable-demo-forage.json` 提供森林每格每日 2 份（1–10），淡水充沛加 1 份（0–10），採集耗 1 AP（1–10）及同類活動體力。每日依共用日曆重置可採量，保留已採收據；舊檔無配置沿原旅行與狩獵。

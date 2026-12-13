@@ -33,6 +33,7 @@ public partial class HexMapPanel : VBoxContainer
     private Label reason = null!;
     private Button travel = null!;
     private Button hunt = null!;
+    private Button forage = null!;
     private Button enter = null!;
     private Button build = null!;
     private Button cancel = null!;
@@ -66,6 +67,7 @@ public partial class HexMapPanel : VBoxContainer
         travel = Add(row, "旅行至選取地塊", Travel);
         enter = Add(row, "舊版青雲宗操作場景", () => EnterSect?.Invoke());
         hunt = Add(row, "狩獵小型獵物", HuntSmallGame);
+        forage = Add(row, "採集野生食物", GatherWildFood);
         siteChoices = new OptionButton(); row.AddChild(siteChoices);
         siteChoices.ItemSelected += _ => Refresh(ReadWorld());
         siteEnter = Add(row, "進入選取場景", EnterSelectedSite);
@@ -214,6 +216,16 @@ public partial class HexMapPanel : VBoxContainer
     private static ActionIntent HuntIntent(WorldState world, HexCoord cell) =>
         Intent(world, ActionKind.HuntSmallGame, cell.ToString()) with { ResourceId = "food", OrganizationId = null };
 
+    private void GatherWildFood()
+    {
+        var world = ReadWorld();
+        if (Selection is { } cell && DemoForageActions.Available(world, world.ControlledCharacterId, cell) is > 0)
+            Requested?.Invoke(ForageIntent(world, cell));
+    }
+
+    private static ActionIntent ForageIntent(WorldState world, HexCoord cell) =>
+        Intent(world, ActionKind.GatherWildFood, cell.ToString()) with { ResourceId = "food", OrganizationId = null };
+
     private string TravelTarget(WorldState world, HexCoord destination)
     {
         var actor = world.Characters.Single(c => c.Id == world.ControlledCharacterId);
@@ -250,6 +262,8 @@ public partial class HexMapPanel : VBoxContainer
     {
         var map = w.HexMap;
         hunt.Visible = false;
+        forage.Visible = false;
+        knowledgeBox.Visible = !w.Characters.Any(actor => actor.DemoRole is not null);
         canvas.KnownCells = KnownCells(w);
         canvas.SettlementInfluence.Clear();
         if (map is not null && canvas.ShowInfluence)
@@ -336,6 +350,12 @@ public partial class HexMapPanel : VBoxContainer
                 details.Text += "｜成功可取得獸皮";
             hunt.Visible = true;
             hunt.Disabled = ActionValidator.Validate(w, HuntIntent(w, tile.Coord)) is not null;
+        }
+        if (DemoForageActions.Available(w, actor.Id, tile.Coord) is int wildFood)
+        {
+            details.Text += $"\n今日可採食物：{wildFood} 份";
+            forage.Visible = true;
+            forage.Disabled = ActionValidator.Validate(w, ForageIntent(w, tile.Coord)) is not null;
         }
         if (canvas.SettlementInfluence.TryGetValue(tile.Coord, out var influence))
             details.Text += $"\n聚落影響力（紫點）：{influence}";

@@ -20,7 +20,7 @@ public static class StaminaCalculator
             Environment(actor), Recovery(actor, rules), CharacterGrowthCalculator.Modifiers(world, actor).CombinedMultiplier);
     }
     public static bool Fatigued(CharacterState actor, StaminaRules rules) => actor.Stamina!.Current < rules.FatigueThreshold;
-    public static int Cost(ActionKind kind, StaminaRules rules) => kind is ActionKind.Travel or ActionKind.Gather or ActionKind.HuntSmallGame
+    public static int Cost(ActionKind kind, StaminaRules rules) => kind is ActionKind.Travel or ActionKind.Gather or ActionKind.HuntSmallGame or ActionKind.GatherWildFood
         or ActionKind.Brew or ActionKind.Cultivate or ActionKind.LearnMethod or ActionKind.StudyWithMentor
         or ActionKind.SectGather or ActionKind.SectBrew or ActionKind.Breakthrough or ActionKind.CraftLifeItem ? rules.ActivityCost : 0;
     public static RestEnvironment Environment(CharacterState actor) =>

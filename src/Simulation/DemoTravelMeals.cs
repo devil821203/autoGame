@@ -38,6 +38,12 @@ internal static class DemoTravelMeals
             : null;
         if (provision is null || SettlementActions.Validate(world, provision) is not null)
         {
+            var forage = new ActionIntent(travel.Id + ":ration-forage", actor.Id, here.ToString(), Food, 1, 0, travel.Source,
+                ActionKind.GatherWildFood, $"為前往 {destination} 的已知道路採集野生口糧。");
+            provision = CanCarry(foodWeight) && DemoForageActions.Validate(world, forage) is null ? forage : null;
+        }
+        if (provision is null)
+        {
             if (map.DemoWildHunting is not { } wildlife || map.Tiles.FirstOrDefault(tile => tile.Coord == here) is not { } ground)
                 return null;
             int hideWeight = map.TravelLoadRules?.ItemWeight.GetValueOrDefault("beast-hide") ?? 0;
@@ -74,7 +80,7 @@ internal static class DemoTravelMeals
     internal static bool ValidContinuation(WorldState world, NpcPlan plan) =>
         plan.ResumeTravelTarget is not { } target || world.Time?.TravelRations is not null &&
         world.HexMap is { } map && HexNavigation.Resolve(map, target)?.ToString() == target &&
-        (plan.Steps is [ActionKind.Travel, ..] or [ActionKind.SettlementBuy or ActionKind.HuntSmallGame, ActionKind.Travel, ..]);
+        (plan.Steps is [ActionKind.Travel, ..] or [ActionKind.SettlementBuy or ActionKind.HuntSmallGame or ActionKind.GatherWildFood, ActionKind.Travel, ..]);
 
     internal static CharacterState CompleteStep(WorldState world, CharacterState actor, ActionIntent journey)
     {
@@ -99,10 +105,17 @@ internal static class DemoTravelMeals
         meals.Progress[actor.Id] = new(0, checked(prior.MissedMeals + 1));
         ActionExecutor.Emit(world, journey.Id, "TravelRationMissed", actor.Id);
         actor = DemoMindsetActions.ApplyCost(world, actor, journey.Id, rules.HungryMindset);
+        var stamina = actor.Stamina;
+        if (stamina is not null)
+        {
+            int remaining = Math.Max(0, stamina.Current - rules.HungryStamina);
+            stamina = stamina with { Current = remaining, Unconscious = stamina.Unconscious || remaining == 0,
+                Resting = stamina.Resting || remaining == 0 };
+        }
         return actor with
         {
             Health = actor.Health == 0 ? 0 : Math.Max(1, actor.Health - rules.HungryHealth),
-            Stamina = actor.Stamina is { } stamina ? stamina with { Current = Math.Max(0, stamina.Current - rules.HungryStamina) } : null
+            Stamina = stamina
         };
     }
 

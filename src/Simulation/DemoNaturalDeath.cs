@@ -23,7 +23,7 @@ internal static class DemoNaturalDeath
             {
                 Health = 0,
                 SeverelyInjured = false,
-                Stamina = actor.Stamina is { } stamina ? stamina with { Resting = false } : null,
+                Stamina = actor.Stamina is { } stamina ? stamina with { Resting = stamina.Unconscious } : null,
                 MortalCultivation = cultivation with { DemoLife = life with { NaturalDeathAtTick = world.Clock.Tick } }
             };
             world.Plans.RemoveAll(plan => plan.ActorId == actor.Id);

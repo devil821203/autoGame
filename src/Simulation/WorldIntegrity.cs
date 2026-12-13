@@ -152,8 +152,10 @@ public static class WorldIntegrity
                 entry.Tick == world.Time.DiscreteEvents!.WorldTime / DiscreteTime.SecondsPerStep(world);
             if (entry.Quantity <= 0 || string.IsNullOrWhiteSpace(entry.ResourceId) || entry.Tick < 0 || entry.Tick > world.Clock.Tick && !exactResourceBoundary || entry.From == entry.To)
                 throw new InvalidDataException("Invalid ledger entry.");
-            if (!KnownAccount(entry.To) || (!KnownAccount(entry.From) && entry.From != "$genesis" && entry.From != "$alchemy" && entry.From != "$regeneration" && entry.From != "$dungeon" && entry.From != "$test-procurement" && entry.From != "$dungeon-herb" && entry.From != "$contribution" && entry.From != "$life-production" && entry.From != "$settlement-production" && entry.From != SettlementPopulationIncome.Source && entry.From != "$settlement-residents" && entry.From != "$external-market" && entry.From != "$recruitment" && entry.From != "$equipment-instance" && entry.From != DemoWildHuntingActions.Source))
+            if (!KnownAccount(entry.To) || (!KnownAccount(entry.From) && entry.From != "$genesis" && entry.From != "$alchemy" && entry.From != "$regeneration" && entry.From != "$dungeon" && entry.From != "$test-procurement" && entry.From != "$dungeon-herb" && entry.From != "$contribution" && entry.From != "$life-production" && entry.From != "$settlement-production" && entry.From != SettlementPopulationIncome.Source && entry.From != "$settlement-residents" && entry.From != "$external-market" && entry.From != "$recruitment" && entry.From != "$equipment-instance" && entry.From != DemoWildHuntingActions.Source && entry.From != DemoForageActions.Source))
                 throw new InvalidDataException("Unknown ledger account.");
+            if (entry.Reason == DemoForageActions.Reward && entry.From != DemoForageActions.Source)
+                throw new InvalidDataException("Invalid wild food source");
             if (entry.Reason == "TravelRationConsumed" && (world.Time?.TravelRations is null || !characters.Contains(entry.From) ||
                 entry.To != "consumed" || entry.ResourceId != "food" || entry.Quantity != 1))
                 throw new InvalidDataException("Invalid travel ration consumption");
@@ -166,6 +168,11 @@ public static class WorldIntegrity
                 if (world.HexMap?.DemoWildHunting?.Hunts.Count is null or 0)
                     throw new InvalidDataException("Wild hunting reward without history");
                 // The exact issue and matching receipt are verified together by ValidateHistory.
+            }
+            else if (entry.From == DemoForageActions.Source)
+            {
+                if (world.HexMap?.DemoForage?.Harvests.Count is null or 0 || entry.Reason != DemoForageActions.Reward)
+                    throw new InvalidDataException("Wild food reward without matching history");
             }
             else if (entry.From == "$recruitment")
             {

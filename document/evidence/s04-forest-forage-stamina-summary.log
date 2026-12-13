@@ -1,0 +1,11 @@
+2026-12-13 | S04 森林口糧與長測體力一致性
+基準 842b275／同一工作樹原角色資料。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s04-hunger-stamina/retest-core
+dotnet .tools/s04-hunger-stamina/retest-core/Acceptance.dll --hex-geometry-only：67/67。
+dotnet .tools/s04-hunger-stamina/retest-core/Acceptance.dll：736/736。
+dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false：通過。
+Godot --path src/Presentation --resolution <1280x720|1920x1080> -- --map-daylight-smoke：2/2；MAP_FORAGE_ENTRY_PASS local=true unknown_hidden=true action_settled=true。
+有限森林食物、恢復、計畫續行及原位置，缺糧時扣除資源並設正確昏厥／休息狀態，不扣負體力，也不走出額外格。
+初次森林 fixture 找不到森林加充沛水格，改以正常生成的有效森林及其實際淡水驗證。耗竭測試也揭露中斷依然走共用扣點，最終扣點不逾實有體力。
+原始：.tools/s04-hunger-stamina/{hex,retest-build,retest-hex,retest-full,recovered-73419.*}、.tools/s04-forest-forage/{hex,gui-*.log}。
+首次整合 Seed73419 原版在日62停；保留原檔，複本重跑超過日63。整年與較新候選仍執行。

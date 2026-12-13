@@ -73,6 +73,7 @@ public static class ActionValidator
         if (world.Scheduled.Any(t => t.Intent.ActorId == intent.ActorId && t.Intent.Kind == ActionKind.Travel)) return "Actor traveling";
         if (intent.Kind == ActionKind.FirstRealmBreakthrough) return DemoBreakthroughActions.Validate(world, intent);
         if (intent.Kind == ActionKind.HuntSmallGame) return DemoWildHuntingActions.Validate(world, intent);
+        if (intent.Kind == ActionKind.GatherWildFood) return DemoForageActions.Validate(world, intent);
         if (intent.Kind == ActionKind.Rest) return null;
         if(MarketOrders.Handles(intent.Kind))return MarketOrders.Validate(world,intent);
         if (intent.Kind == ActionKind.Wait) return world.Time?.ActionDriven is null || intent.TargetId != intent.ActorId || intent.ResourceId != "time" ||

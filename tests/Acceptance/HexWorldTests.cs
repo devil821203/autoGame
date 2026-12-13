@@ -579,6 +579,50 @@ internal static class HexWorldTests
             }
             finally { if (File.Exists(file)) File.Delete(file); }
         }),
+        ("S04 fresh forest forage provides a finite daily source for travel provisions and restores exactly", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Forest provisions", 73419, role);
+            var map = world.HexMap!;
+            int index = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var actor = world.Characters[index];
+            var forest = map.Tiles.First(tile => tile.Forest && !tile.Mountain && HexNavigation.Passable(tile) &&
+                tile.PlaceId is null && tile.Settlement is null &&
+                !map.Sites.Any(site => site.Anchor == tile.Coord) && RegionGeometry.At(map, tile.Coord)?.Id == actor.RegionId &&
+                tile.Coord.Neighbors().Any(cell => HexNavigation.Path(map, tile.Coord, cell)?.Count == 1));
+            actor = actor with { HexPosition = forest.Coord, DemoLocationId = forest.Coord.ToString() };
+            world.Characters[index] = actor;
+            var goal = forest.Coord.Neighbors().First(cell => HexNavigation.Path(map, forest.Coord, cell)?.Count == 1);
+            var meals = world.Time!.TravelRations!.Rules;
+            world.Time.TravelRations = new() { Rules = meals with { StepsPerRation = 1 } };
+            var rules = map.DemoForage!.Rules;
+            int limit = rules.ForestDailyLimit + (FreshWater.At(map, forest.Coord) == FreshWaterLevel.Abundant ? rules.AbundantWaterBonus : 0);
+            long startingFood = Inventory.Balance(world, actor.Id, "food");
+            Check(DemoForageActions.Available(world, actor.Id, forest.Coord) == limit &&
+                DemoForageActions.Available(world, actor.Id, goal) is null, "Foraging crossed out of the current forest tile");
+            var planned = Travel("s04-foraged-trip", goal.ToString(), actor.Id);
+            Check(DemoTravelMeals.LocalProvision(world, actor, planned) is { Kind: ActionKind.GatherWildFood, Plan.ResumeTravelTarget: not null },
+                "Travel preparations could not plan to forage in the current forest");
+
+            var engine = new SimulationEngine(world);
+            long tick = DiscreteTime.SecondsPerStep(world);
+            ActionIntent Gather(int attempt) => new($"s04-forage-{attempt}", actor.Id, forest.Coord.ToString(), "food", 1, 0,
+                DecisionSource.Player, ActionKind.GatherWildFood);
+            for (int attempt = 0; attempt <= limit; attempt++)
+            {
+                engine.Submit(Gather(attempt));
+                engine.AdvanceTo((attempt + 1) * tick);
+            }
+            var depleted = engine.Snapshot();
+            Check(Inventory.Balance(depleted, actor.Id, "food") == startingFood + limit &&
+                depleted.HexMap!.DemoForage!.Harvests.Count == limit && DemoForageActions.Available(depleted, actor.Id, forest.Coord) == 0,
+                "Forage issued outside the actual daily limit");
+            var restored = new SimulationEngine(WorldCodec.Clone(depleted));
+            restored.AdvanceTo(tick * world.Time.Rules.TicksPerDay);
+            Check(DemoForageActions.Available(restored.Snapshot(), actor.Id, forest.Coord) == limit,
+                "Forage did not recover at the same world day after reading the save");
+        }),
         ("S04 a traveler without a shop can hunt one real ration and continue the saved route", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
@@ -589,7 +633,7 @@ internal static class HexWorldTests
                 actor.RegionId == map.Regional!.Regions[0].Id && Inventory.Balance(world, actor.Id, "food") == 0);
             var actor = world.Characters[index];
             var origin = map.Tiles.First(tile => tile.Terrain == HexTerrain.Plains && HexNavigation.Passable(tile) &&
-                !tile.Mountain && tile.PlaceId is null && tile.Settlement is null &&
+                !tile.Mountain && !tile.Forest && tile.PlaceId is null && tile.Settlement is null &&
                 RegionGeometry.At(map, tile.Coord)?.Id == actor.RegionId &&
                 tile.Coord.Neighbors().Any(cell => HexNavigation.Path(map, tile.Coord, cell)?.Count == 1)).Coord;
             actor = actor with { HexPosition = origin, DemoLocationId = origin.ToString() };
@@ -670,6 +714,36 @@ internal static class HexWorldTests
                 arrived.Time!.TravelRations!.Progress[traveler.Id].MissedMeals == 1 &&
                 arrived.Plans.All(plan => plan.ActorId != traveler.Id),
                 "The paid ration was not consumed on arrival or earlier hunger history was lost");
+        }),
+        ("S04 severe hunger comes to rest on the arrived tile without negative stamina", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Hunger exhaustion", 73419, role);
+            int index = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var actor = world.Characters[index];
+            var map = world.HexMap!;
+            var from = HexNavigation.Position(map, actor);
+            var to = from.Neighbors().First(cell => HexNavigation.Path(map, from, cell)?.Count == 1 &&
+                !HexNavigation.IsUnbridgedRiverCrossing(map, from, cell));
+            int ordinary = StaminaCalculator.Cost(ActionKind.Travel, world.StaminaRules!);
+            var rules = world.Time!.TravelRations!.Rules;
+            world.Time.TravelRations = new() { Rules = rules with { StepsPerRation = 1, HungryStamina = ordinary } };
+            world.Characters[index] = actor with { Stamina = actor.Stamina! with { Current = ordinary } };
+            long food = Inventory.Balance(world, actor.Id, "food");
+            if (food > 0) world.Ledger.Add(new(world.NextSequence++, 0, "s04-empty-rations", actor.Id, "consumed", "food", food, "FixtureTransfer"));
+            var engine = new SimulationEngine(world);
+            var departure = Travel("s04-exhaustion-trip", to.ToString(), actor.Id);
+            engine.Submit(departure);
+            long arrival = HexNavigation.Duration(world, world.Characters[index], to.ToString()) * DiscreteTime.SecondsPerStep(world);
+            engine.AdvanceTo(arrival);
+            var exhausted = engine.Snapshot();
+            Check(exhausted.Characters[index].HexPosition == to &&
+                exhausted.Characters[index].Stamina is { Current: 0, Unconscious: true, Resting: true } &&
+                exhausted.HexMap!.Journeys.Count == 0 &&
+                exhausted.Time!.ActionRuntime!.Actions[departure.Id].Phase == ActionPhase.Interrupted &&
+                exhausted.Events.Count(item => item.ActionId == departure.Id && item.Kind == "TravelRationMissed") == 1,
+                "The traveler overcharged stamina, continued walking exhausted, or lost the last real position");
         }),
         ("S04 travel across short commands eats actual food and restores hunger progress exactly", () =>
         {
