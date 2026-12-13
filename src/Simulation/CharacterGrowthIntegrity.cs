@@ -16,5 +16,6 @@ internal static class CharacterGrowthIntegrity
             !double.IsFinite(r.MultiplierPerPoint) || r.MultiplierPerPoint is < 0 or > 0.1 ||
             world.Characters.Any(c => c.Mindset is null || c.Mindset < r.Minimum || c.Mindset > r.Maximum))
             throw new InvalidDataException("Invalid mindset state or rules");
+        r.DemoDynamics?.Validate();
     }
 }

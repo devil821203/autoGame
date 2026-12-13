@@ -1,0 +1,16 @@
+{
+  "WorkCost": 1,
+  "TrainingCost": 1,
+  "RestRecovery": 2,
+  "RestTarget": 50,
+  "CollapseThreshold": 10,
+  "Bands": [
+    { "Minimum": 90, "EfficiencyPercent": 130 },
+    { "Minimum": 75, "EfficiencyPercent": 120 },
+    { "Minimum": 60, "EfficiencyPercent": 110 },
+    { "Minimum": 40, "EfficiencyPercent": 100 },
+    { "Minimum": 25, "EfficiencyPercent": 90 },
+    { "Minimum": 10, "EfficiencyPercent": 70 },
+    { "Minimum": 0, "EfficiencyPercent": 70 }
+  ]
+}

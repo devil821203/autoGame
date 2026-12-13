@@ -139,6 +139,7 @@ internal static class LifeActions
                     ActionExecutor.Transfer(w,i with {ResourceId=output},"$life-production",a.Id,"LifeProduced");Gain(w,a.Id,recipe.Skill);
                     ActionExecutor.Emit(w,i.Id,"LifeCrafted",$"{a.Id}:{output}");
                 }
+                DemoMindsetActions.CompleteWork(w, w.Characters.FindIndex(actor => actor.Id == a.Id), i.Id);
             }
             else ActionExecutor.Emit(w,i.Id,"LifeWorkCancelled","Work eligibility or output capacity changed; materials refunded, AP retained");
             PaidLifeServices.Settle(w, task, valid);

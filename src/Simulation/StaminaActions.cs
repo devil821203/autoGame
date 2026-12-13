@@ -27,7 +27,9 @@ internal static class StaminaActions
         var state = actor.Stamina!;
         if (i.Kind == ActionKind.Rest)
             return i.TargetId != actor.Id || i.ResourceId != "stamina" || i.Quantity != 1 || i.DurationTicks != 0 || i.MissionId is not null ||
-                state.Resting || (state.Current == rules.Maximum && (rules.HealthRecoveryPerTick == 0 || actor.Health == 100) && !TimeActions.NeedsApRest(w, actor.Id)) || w.Scheduled.Any(t => t.Intent.ActorId == actor.Id)
+                state.Resting || (state.Current == rules.Maximum && (rules.HealthRecoveryPerTick == 0 || actor.Health == 100) &&
+                    !TimeActions.NeedsApRest(w, actor.Id) && !DemoMindsetActions.NeedsRest(w, actor)) ||
+                w.Scheduled.Any(t => t.Intent.ActorId == actor.Id)
                 ? "Cannot rest while busy, already resting or full" : null;
         if (state.Unconscious || state.Resting) return "Actor resting or unconscious";
         return state.Current < StaminaCalculator.Cost(i.Kind, rules) ? "Insufficient stamina; rest first" : null;
@@ -56,6 +58,8 @@ internal static class StaminaActions
         if (cost == 0) return;
         int remaining = state.Current - cost;
         w.Characters[index] = actor with { Stamina = state with { Current = remaining, Unconscious = remaining == 0, Resting = remaining == 0 } };
+        if (i.Kind is ActionKind.Gather or ActionKind.Brew or ActionKind.SectGather or ActionKind.SectBrew)
+            DemoMindsetActions.CompleteWork(w, index, i.Id);
         ActionExecutor.Emit(w, i.Id, "StaminaSpent", $"{actor.Id}:{cost}:{remaining}");
     }
     internal static void Advance(WorldState w, Func<CharacterState, bool>? canRecover = null)
@@ -79,9 +83,11 @@ internal static class StaminaActions
             int value = Math.Min(rules.Maximum, state.Current + StaminaCalculator.Recovery(actor, rules));
             bool unconscious = state.Unconscious && value <= rules.FatigueThreshold;
             int health = Math.Min(100, actor.Health + rules.HealthRecoveryPerTick);
+        DemoMindsetActions.Recover(w, n);
+        actor = w.Characters[n];
             bool resting = rules.HealthRecoveryPerTick > 0 ? unconscious || value < rules.Maximum || health < 100
                 : state.Unconscious ? unconscious : value < rules.Maximum;
-            resting |= TimeActions.NeedsApRest(w, actor.Id);
+        resting |= TimeActions.NeedsApRest(w, actor.Id) || DemoMindsetActions.NeedsRest(w, actor);
             w.Characters[n] = actor with { Health = health, Stamina = state with { Current = value, Unconscious = unconscious, Resting = resting } };
             if(!resting)EventDecisions.Request(w,actor.Id,DecisionTrigger.RestCompleted);
             if (health != actor.Health) ActionExecutor.Emit(w, "stamina:" + actor.Id, "RestHealthRecovered", $"{actor.Id}:{actor.Health}->{health}");

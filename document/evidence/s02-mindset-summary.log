@@ -1,0 +1,5 @@
+調整01-20261213 S02／D04，2026-12-13，dev 基準 672c6d3。Windows x64，.NET SDK 8.0.428。
+可玩 Demo 使用獨立候選心境設定，沿既有人物心境欄及修練、工作、休息結算。完成工作或修練才扣候選成本，休息逐段回復並在安全值停止。心境跨過崩潰門檻才發事件。候選區間邊界依規格保留，舊情境無動態規則時乘數及既有存檔照常。
+dotnet build .tools/s02-adjustment-mindset/checkout/tests/Acceptance/Acceptance.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o .tools/s02-adjustment-mindset/verified-core -v:q，0 警告、0 錯誤。Acceptance.dll --mortal-only 229/229，無參數 705/705。
+Seed 73419 由可玩散修的正常修練及休息入口，跨 SQLite 半批接續，門檻事件只有一次。採藥驗收由外區實際藥地走共用採集入口，進行中未扣心境，交付時扣一次。前兩次採集測試分別使用僅可接宗門工作之主區地塊，以及將外區完整到訪代號用作簡名，均未符合情境，修正為正常外區在場命令。原始失敗位於 .tools/s02-adjustment-mindset/{final-mortal,retest-mortal}.log。
+具體崩潰行為及加權仍待確認，娛樂、專用打坐、魂基及資源上限仍待接線。Windows 重新封裝已成功，視窗驗證執行中。

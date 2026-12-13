@@ -1,4 +1,5 @@
 using Cultivation.Domain;
+using Cultivation.Persistence;
 using Cultivation.Simulation;
 
 internal static class MortalTrainingActionTests
@@ -18,6 +19,85 @@ internal static class MortalTrainingActionTests
     { var e = new SimulationEngine(w); e.Submit(Train(w, id, meditate)); Check(e.Step().Single().Accepted, "Training rejected"); return e.Snapshot(); }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("S02 Demo training drains mindset once per segment and rest restores it after SQLite reload", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("心境續玩", 73419, role);
+            var rules = world.MindsetRules!.DemoDynamics!;
+            foreach (var (mindset, expected) in new[]
+            {
+                (0, 0.7), (9, 0.7), (10, 0.7), (24, 0.7), (25, 0.9), (39, 0.9), (40, 1.0),
+                (59, 1.0), (60, 1.1), (74, 1.1), (75, 1.2), (89, 1.2), (90, 1.3), (100, 1.3)
+            })
+                Check(CharacterGrowthCalculator.Modifiers(world, Player(world) with { Mindset = mindset })
+                    .MindsetMultiplier == expected, $"Incorrect mindset band at {mindset}");
+            Player(world, actor => actor with { Mindset = rules.CollapseThreshold });
+            long step = DiscreteTime.SecondsPerStep(world);
+            long segment = step * world.MortalActionRules!.DurationTicks;
+            var engine = new SimulationEngine(world);
+            var train = Train(world, "mindset-training") with { Quantity = 2 };
+            engine.Submit(train);
+            engine.AdvanceTo(segment);
+            var between = engine.Snapshot();
+            Check(Player(between).Mindset == rules.CollapseThreshold - rules.TrainingCost &&
+                between.MortalTrainingWork.Single().RemainingIterations == 1, "Training drained before or more than once per segment");
+            Check(between.Events.Count(entry => entry.Kind == "MindsetCollapseThresholdReached" && entry.ActionId == train.Id) == 1,
+                "Crossing the threshold did not publish one event");
+
+            string folder = Path.Combine(Path.GetTempPath(), "s02-mindset-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            string save = Path.Combine(folder, "state.sqlite");
+            try
+            {
+                var store = new SqliteWorldStore();
+                store.Save(save, between);
+                var reloaded = new SimulationEngine(store.Load(save));
+                engine.AdvanceTo(segment * 2);
+                reloaded.AdvanceTo(segment * 2);
+                var after = reloaded.Snapshot();
+                Check(WorldCodec.Digest(after) == WorldCodec.Digest(engine.Snapshot()) &&
+                    Player(after).Mindset == rules.CollapseThreshold - 2 * rules.TrainingCost &&
+                    after.Events.Count(entry => entry.Kind == "MindsetCollapseThresholdReached") == 1,
+                    "Reload repeated threshold event or changed training results");
+                var rest = new ActionIntent("mindset-rest", after.ControlledCharacterId, after.ControlledCharacterId,
+                    "stamina", 1, 0, DecisionSource.Player, ActionKind.Rest);
+                Check(ActionValidator.Validate(after, rest) is null, "Mindset rest was rejected");
+                reloaded.Submit(rest);
+                reloaded.AdvanceTo(segment * 2 + 30 * step);
+                var rested = Player(reloaded.Snapshot());
+                Check(rested.Mindset == rules.RestTarget && !rested.Stamina!.Resting, "Rest did not stop at the mindset target");
+            }
+            finally
+            {
+                if (File.Exists(save)) File.Delete(save);
+                Directory.Delete(folder);
+            }
+        }),
+        ("S02 Demo gathering drains mindset only after gathering settles", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("心境採藥", 73419, role);
+            var map = world.HexMap!;
+            var region = map.Regional!.Regions[1];
+            Player(world, actor => actor with { RegionId = region.Id, HexPosition = region.Resource, DemoLocationId = "grove" });
+            var player = Player(world);
+            var engine = new SimulationEngine(world);
+            var gather = new ActionIntent("mindset-gather", player.Id, "grove", "herb", 1, 0, DecisionSource.Player, ActionKind.Gather);
+            var error = ActionValidator.Validate(world, gather);
+            Check(error is null, "Gather fixture unavailable: " + error);
+            engine.Submit(gather);
+            engine.AdvanceTo(0);
+            var pending = engine.Snapshot();
+            Check(Player(pending).Mindset == player.Mindset, "Gather cost charged before settlement");
+            long due = pending.Scheduled.Single(action => action.Intent.Id == gather.Id).DueTick * DiscreteTime.SecondsPerStep(world);
+            engine.AdvanceTo(due);
+            var collected = engine.Snapshot();
+            Check(collected.Ledger.Count(entry => entry.ActionId == gather.Id && entry.Reason == "Gathered") == 1 &&
+                Player(collected).Mindset == player.Mindset - world.MindsetRules!.DemoDynamics!.WorkCost,
+                "Gather did not charge its work cost once");
+        }),
         ("Mortal actions pay AP once and award on completion", () =>
         {
             var w = Run(World()); var a = Player(w);
