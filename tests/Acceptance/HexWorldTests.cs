@@ -368,8 +368,13 @@ internal static class HexWorldTests
                 !map.Sites.Any(site => site.Anchor == tile.Coord));
             var trip = Travel("s07-road-encounter", target.Coord.ToString(), actor.Id);
             long arrival = HexNavigation.Duration(world, actor, trip.TargetId) * DiscreteTime.SecondsPerStep(world);
+            string randomBeforePreview = WorldCodec.Digest(world);
+            Check(HexTravelKnowledge.Estimate(world, actor, trip.TargetId, nearbyOnly: true)?.HighestPredatorChance == 100 &&
+                WorldCodec.Digest(world) == randomBeforePreview, "Visible danger forecast differed from the encounter or changed the world");
             var legacy = WorldCodec.Clone(world);
             legacy.HexMap!.DemoWildlifeDanger = rules with { HuntEncounter = rules.HuntEncounter with { TravelMaximumChancePercent = null } };
+            Check(HexTravelKnowledge.Estimate(legacy, actor, trip.TargetId, nearbyOnly: true)?.HighestPredatorChance is null,
+                "An older snapshot displayed an encounter chance");
             var oldEngine = new SimulationEngine(legacy);
             oldEngine.Submit(trip);
             oldEngine.AdvanceTo(arrival);
@@ -925,7 +930,8 @@ internal static class HexWorldTests
                 long ticks = HexNavigation.StepCost(fixture.HexMap!, from, land[to]);
                 long expectedStamina = StaminaCalculator.Cost(ActionKind.Travel, expectedRules) +
                     (bridge ? 0 : map.Regional!.Frontier!.Rules.Rivers!.CrossingStamina!.Value);
-                Check(HexTravelKnowledge.Estimate(fixture, fixture.Characters[roleIndex], to.ToString(), nearbyOnly: true) ==
+                var forecast = HexTravelKnowledge.Estimate(fixture, fixture.Characters[roleIndex], to.ToString(), nearbyOnly: true);
+                Check(forecast is { } present && present with { HighestPredatorChance = null } ==
                     new HexTravelEstimate(ticks, TimeActions.Cost(fixture, request), expectedStamina),
                     "Forecast diverged from the travel cost or bridge discount");
                 var distant = land.Keys.First(cell => cell.DistanceTo(from) > 1 &&

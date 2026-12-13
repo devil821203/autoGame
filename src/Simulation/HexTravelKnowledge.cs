@@ -2,7 +2,8 @@ using Cultivation.Domain;
 
 namespace Cultivation.Simulation;
 
-public readonly record struct HexTravelEstimate(long DurationTicks, long? ActionPoints, long? Stamina, long? Rations = null);
+public readonly record struct HexTravelEstimate(long DurationTicks, long? ActionPoints, long? Stamina,
+    long? Rations = null, int? HighestPredatorChance = null);
 
 public static class HexTravelKnowledge
 {
@@ -29,7 +30,15 @@ public static class HexTravelKnowledge
             stamina = amount;
         }
         long? rations = world.Time?.TravelRations?.Needed(actor.Id, route.Count);
-        return new(duration, world.Time is null ? null : duration, stamina, rations is > 0 ? rations : null);
+        int? highestPredatorChance = null;
+        if (map.DemoWildlifeDanger?.HuntEncounter is { TravelMaximumChancePercent: not null } predators)
+        {
+            var cells = route.ToHashSet();
+            highestPredatorChance = map.Tiles.Where(tile => cells.Contains(tile.Coord))
+                .Max(tile => DemoPredatorEncounters.LocalChance(world, map, tile, predators, travel: true));
+        }
+        return new(duration, world.Time is null ? null : duration, stamina,
+            rations is > 0 ? rations : null, highestPredatorChance);
     }
 
     // Movement commands use the normal shortest path. Pick the furthest waypoint on

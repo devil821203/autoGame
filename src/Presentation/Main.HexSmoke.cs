@@ -32,10 +32,48 @@ public partial class Main
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (WorldCodec.Digest(engine.Snapshot()) != digest) throw new InvalidOperationException("Drawing advanced simulation");
+            await VerifyVisibleTravelRisk();
             GD.Print("HEX_WORLD_UI_SMOKE_PASS: map, tile selection, travel, internal scene, construction/refund, save/load, draw without Tick advancement");
             GetTree().Quit();
         }
         catch (Exception error) { GD.PrintErr("HEX_WORLD_UI_SMOKE_FAIL: " + error); GetTree().Quit(1); }
+    }
+
+    private async Task VerifyVisibleTravelRisk()
+    {
+        var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+            .Single(item => item.Id == "wanderer");
+        var world = PlayableDemoScenario.Create("旅行風險驗收", 73419, role);
+        var map = world.HexMap!;
+        map.DemoWildlifeDanger = map.DemoWildlifeDanger! with
+        {
+            Plains = 100,
+            HuntEncounter = new(1, 100, 30, 4, 1, TravelMaximumChancePercent: 100)
+        };
+        var traveler = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
+        var home = HexNavigation.Position(map, traveler);
+        var wild = map.Tiles.First(tile => tile.Coord.IsAdjacentTo(home) && tile.Terrain == HexTerrain.Plains &&
+            HexNavigation.Passable(tile) && !map.Sites.Any(site => site.Anchor == tile.Coord));
+        var distant = map.Tiles.First(tile => tile.Coord.DistanceTo(home) > 1 && HexNavigation.Passable(tile));
+        var tabs = (TabContainer)hexMap.GetParent();
+        var panel = new HexMapPanel
+        {
+            ReadWorld = () => world,
+            ReadKnownCells = snapshot => HexTravelKnowledge.Observe(snapshot, traveler.Id)
+        };
+        tabs.AddChild(panel);
+        tabs.CurrentTab = tabs.GetTabIdxFromControl(panel);
+        string digest = WorldCodec.Digest(world);
+        panel.Select(wild.Coord);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        bool ShowsRisk() => panel.FindChildren("*", "Label", true, false).OfType<Label>()
+            .Any(label => label.IsVisibleInTree() && label.Text.Contains("沿途單格最高狼襲機率 100%", StringComparison.Ordinal));
+        if (!ShowsRisk()) throw new InvalidOperationException("Visible travel did not show the configured wolf encounter chance");
+        panel.Select(distant.Coord);
+        if (ShowsRisk() || WorldCodec.Digest(world) != digest)
+            throw new InvalidOperationException("Travel preview exposed distant danger or advanced simulation");
+        GD.Print("TRAVEL_RISK_UI_PASS nearby=true unseen_hidden=true unchanged_world=true");
+        panel.QueueFree();
     }
 
     private async Task VerifySiteViewport(TabContainer tabs)

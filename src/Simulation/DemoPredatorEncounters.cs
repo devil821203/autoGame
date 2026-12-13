@@ -39,19 +39,27 @@ internal static class DemoPredatorEncounters
         return TryEncounter(world, travel, actor, tile, travel: true);
     }
 
+    internal static int LocalChance(WorldState world, HexMapState map, HexTile tile,
+        DemoPredatorEncounterRules rules, bool travel)
+    {
+        if (tile.Terrain != HexTerrain.Plains || map.Sites.Any(site => site.Anchor == tile.Coord)) return 0;
+        int chance = rules.Chance(DemoWildlifeDanger.At(world, tile) ?? 0, travel);
+        if (chance == 0) return 0;
+        string animalId = "hunt-wolf:" + tile.Coord;
+        return world.Characters.Any(character => character.Id == animalId && character.Health == 0) ? 0 : chance;
+    }
+
     private static bool TryEncounter(WorldState world, ActionIntent activity, CharacterState actor, HexTile tile, bool travel)
     {
-        if (world.HexMap is not { DemoWildlifeDanger.HuntEncounter: { } rules } map || tile.Terrain != HexTerrain.Plains ||
+        if (world.HexMap is not { DemoWildlifeDanger.HuntEncounter: { } rules } map ||
             world.CombatRules is not { } combat || actor.SeverelyInjured || actor.Health < combat.MinimumEngageHealth ||
             rules.WolfHealth < combat.MinimumEngageHealth || world.BoardBattle is { Phase: BoardBattlePhase.Active } ||
-            world.Time is not { } time || TimeActions.Budget(world, actor.Id).Remaining < time.Rules.BattleActionPoints ||
-            map.Sites.Any(site => site.Anchor == tile.Coord))
+            world.Time is not { } time || TimeActions.Budget(world, actor.Id).Remaining < time.Rules.BattleActionPoints)
             return false;
-        int chance = rules.Chance(DemoWildlifeDanger.At(world, tile) ?? 0, travel);
+        int chance = LocalChance(world, map, tile, rules, travel);
         if (chance == 0) return false;
         string animalId = "hunt-wolf:" + tile.Coord;
         var defender = world.Characters.SingleOrDefault(character => character.Id == animalId);
-        if (defender is { Health: 0 }) return false;
         var random = new SeededRandom(world.RandomState);
         int roll = (int)((ulong)random.NextUInt32() * 100 >> 32);
         world.RandomState = random.State;

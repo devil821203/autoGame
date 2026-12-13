@@ -443,6 +443,7 @@ public partial class HexMapPanel : VBoxContainer
             travelDetails = $"預計 {GameTimeDisplay.Duration(w, estimate.DurationTicks)}";
             if (estimate.ActionPoints is long ap) travelDetails += $"｜{ap} AP";
             if (estimate.Stamina is long stamina) travelDetails += $"｜體力 {stamina}";
+            if (estimate.HighestPredatorChance is int chance) travelDetails += $"｜沿途單格最高狼襲機率 {chance}%";
             if (estimate.Rations is > 0)
                 travelDetails += $"｜口糧 {Inventory.Balance(w, actor.Id, "food")}/{estimate.Rations}";
         }
