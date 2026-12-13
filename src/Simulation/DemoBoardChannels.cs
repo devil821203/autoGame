@@ -6,6 +6,22 @@ public static class DemoBoardChannels
 {
     private static readonly DemoBattleReserve Empty = new(0, 0, 0);
 
+    internal static int Initiative(WorldState world, BoardBattle battle, BoardFighter fighter, CharacterState actor)
+    {
+        if (world.CombatRules?.DemoChannels?.ChannelInitiative != true || world.DemoAttributes is null)
+            return fighter.Speed;
+
+        var order = battle.Orders.SingleOrDefault(item => item.ActorId == fighter.ActorId)?.Order;
+        var channel = order is { AttackTargetId: not null } && SkillError(world, actor, order.Channel) is null
+            ? order.Channel : BoardAttackChannel.Physical;
+        return Stat(world, actor, channel switch
+        {
+            BoardAttackChannel.Spirit => DemoAttribute.SpiritSpeed,
+            BoardAttackChannel.Spell => DemoAttribute.QiSpeed,
+            _ => DemoAttribute.Agility
+        });
+    }
+
     public static int CastingCost(WorldState world, CharacterState actor, BoardAttackChannel channel)
     {
         if (channel == BoardAttackChannel.Physical || world.CombatRules?.DemoChannels is not { } rules)

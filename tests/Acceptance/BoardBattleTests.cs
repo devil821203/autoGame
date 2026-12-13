@@ -54,7 +54,8 @@ internal static class BoardBattleTests
             int defender = battle.BoardBattle.Fighters.FindIndex(fighter => fighter.ActorId == wolf.Id);
             battle.BoardBattle.Fighters[defender] = battle.BoardBattle.Fighters[defender] with { Cell = front };
             var configured = battle.CombatRules!.DemoChannels!;
-            Check(configured.EfficiencyReference == 10, "Playable combat did not load the efficiency reference");
+            Check(configured is { EfficiencyReference: 10, ChannelInitiative: true },
+                "Playable combat did not load efficiency and initiative rules");
             var efficient = WorldCodec.Clone(battle);
             efficient.DemoAttributes = efficient.DemoAttributes! with
             {
@@ -62,6 +63,9 @@ internal static class BoardBattleTests
                 {
                     DemoAttribute.SpiritEfficiency => rule with { BaseValue = 20 },
                     DemoAttribute.QiEfficiency => rule with { BaseValue = 5 },
+                    DemoAttribute.SpiritSpeed => rule with { BaseValue = 30 },
+                    DemoAttribute.QiSpeed => rule with { BaseValue = 1 },
+                    DemoAttribute.Agility => rule with { BaseValue = 15 },
                     DemoAttribute.SpellAttack => rule with { BaseValue = 100 },
                     _ => rule
                 }).ToArray()
@@ -81,18 +85,20 @@ internal static class BoardBattleTests
             efficientEngine.Step();
             var firstCast = WorldCodec.Clone(efficientEngine.Snapshot());
             Check(firstCast.BoardBattle!.DemoReserves![actor.Id].SpentSpirit == 4 &&
+                firstCast.BoardBattle.LastInitiative[0] == actor.Id &&
                 firstCast.Characters[index].MortalCultivation!.DemoLife!.TrueQi == 16,
-                "Adjusted spirit cost was not charged and preserved through serialization");
+                "The fast spirit turn or adjusted spirit charge was not preserved");
             efficientEngine = new SimulationEngine(firstCast);
             efficientEngine.Submit(Strike(firstCast, "s02-inefficient-qi", BoardAttackChannel.Spell));
             efficientEngine.Step();
             var lastCast = efficientEngine.Snapshot();
-            Check(lastCast.Characters[index].MortalCultivation!.DemoLife!.TrueQi == 0 &&
+            Check(lastCast.BoardBattle!.LastInitiative[0] == wolf.Id &&
+                lastCast.Characters[index].MortalCultivation!.DemoLife!.TrueQi == 0 &&
                 DemoBoardChannels.SkillError(lastCast, lastCast.Characters[index], BoardAttackChannel.Spell) is not null &&
                 ActionValidator.Validate(lastCast, Strike(lastCast, "s02-spell-no-qi", BoardAttackChannel.Spell)) is not null,
-                "Manual spell cost and subsequent validation disagreed");
+                "The low-speed spell ignored initiative or its validated casting cost");
 
-            var rules = configured with { EfficiencyReference = 0 };
+            var rules = configured with { EfficiencyReference = 0, ChannelInitiative = false };
             battle.CombatRules = battle.CombatRules with { DemoChannels = rules };
             var control = WorldCodec.Clone(battle);
             control.CombatRules = control.CombatRules! with

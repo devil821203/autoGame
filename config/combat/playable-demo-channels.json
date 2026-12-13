@@ -4,6 +4,7 @@
   "SpiritCost": 8,
   "TrueQiCost": 8,
   "EfficiencyReference": 10,
+  "ChannelInitiative": true,
   "AutomaticReserveCasts": 1,
   "Hit": {
     "BasePercent": 100,

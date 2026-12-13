@@ -93,7 +93,8 @@ internal static class BoardBattleActions
         }
         if (Finish(true)) return;
         b.Round++;
-        b.LastInitiative = b.Fighters.Where(f => Actor(f.ActorId).Health > 0).OrderByDescending(f => f.Speed)
+        b.LastInitiative = b.Fighters.Where(f => Actor(f.ActorId).Health > 0)
+            .OrderByDescending(f => DemoBoardChannels.Initiative(w, b, f, Actor(f.ActorId)))
             .ThenBy(f => f.ActorId, StringComparer.Ordinal).Select(f => f.ActorId).ToList();
         foreach (string id in b.LastInitiative)
         {
