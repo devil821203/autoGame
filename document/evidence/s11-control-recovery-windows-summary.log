@@ -1,0 +1,8 @@
+2026-12-13 S11 Windows x64 獨立候選，內容基準 c3043a3。
+從隔離 cd889c8 候選套用已提交的三系穿透、魂擾短抗、有效回力／復元、商業獵場折返與市場稽核。最新 545ea72 的零成本優化排入下版。
+在本機用 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/ExportPackage.ps1 建置並封裝，使用 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/VerifyPackage.ps1 -VerifyDisplayPreferences 驗證。45/45，失敗 0。
+正常戰棋畫面確認 DEMO_BOARD_ACCURACY_PASS、DEMO_BOARD_CRITICAL_PASS、DEMO_BOARD_CONTROL_PASS。
+原始輸出 .tools/s11-control-recovery-windows/{import.log,export.log,windows.log,source-paths.txt,source-hashes.csv,verified/demo-board-channels-smoke.log}。
+交付候選 document/evidence/CultivationDemo-Adjustment01-Control-Recovery-Windows-x64.zip
+SHA256 2AA8883B8605EE443063FD7422E17C39A2301F5CE1571E19EEBD6CE025465B45
+D12-R01 純提交閉包、最低規格機與正式人工遊玩仍待驗收。
