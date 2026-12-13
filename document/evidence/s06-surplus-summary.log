@@ -1,0 +1,4 @@
+調整01-20261213，S06／D03，本地餘料，2026-12-13。程式基準 18ad8cb，Windows x64、.NET SDK 8.0.428 及 Godot 4.7.2 Mono。
+年度快照已有主市集的獸皮委買及場外現貨。本地市場子步驟驗證正常商人新局 Seed 73419、實際掛單保留款項、鍛造師餘料依區域參考價回應、使用既有交易媒合且保持配方最大單批需求。存檔缺少候選倍率、買價低於參考、鍛造師場外三情況均禁止新版餘料出售。相容欄位由可玩 Demo 新局設定注入。若整體停滯要解除，仍須供應位於可到場的位置並具有合法情報。
+隔離建置在 .tools/s06-adjustment-surplus/checkout，dotnet build tests/Acceptance/Acceptance.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o ../final -v:q，0 警告、0 錯誤。由同一工作目錄執行 dotnet ../final/Acceptance.dll --hex-geometry-only 為 50/50，無參數完整測試 710/710。
+Windows x64 使用 tests/WindowsDemo/ExportPackage.ps1 與 VerifyPackage.ps1 -VerifyDisplayPreferences，實際封裝及 43/43（zero failures）。SHA256 3CD07383CA72730F60BDB9DB1573E61BADEC018DC9E7ABFFEBC4AAFFCEC16552。此版範圍含本地餘料交易，不含後續運輸。

@@ -509,3 +509,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 調整01-20261213 S04：world/playable-demo-frontier.json 的 Rivers.CrossingStamina 為每次實際渡河額外體力，候選 1，允許 0–100。橋梁免額外體力，舊快照缺欄延用原規則。
 
 調整01-20261213 S07 的 world/playable-demo-wildlife.json 為可玩新局危險度候選，保存於六角世界。基值、巢穴強度為 0–100 量級，每格減低 10、封閉後鄰格每世界日降低 5。舊檔未配置時不顯示候選。無新怪物或資源生成規則。
+
+`economy/playable-demo-surplus-bid-ratio.json` 是正常可玩 Demo 的職人自有餘料最低買單價／區域成交參考價，候選值 1.0、單位為倍率、有效範圍大於 0 至 10。新局保存於訂單簿設定，讀檔以快照優先，舊檔缺值時使用原存錢規則。只在本地實際出價且保留一批配方投入時接線。

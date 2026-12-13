@@ -26,6 +26,11 @@ public static class PlayableDemoScenario
         };
         var topology = world.HexMap!.Regional!;
         world.HexMap.DemoWildlifeDanger = config.Read<DemoWildlifeDangerRules>(DemoWildlifeDangerRules.ConfigurationPath);
+        var demoMarket = world.Time!.MarketOrders!;
+        demoMarket.Settings = demoMarket.Settings with { Rules = demoMarket.Settings.Rules with
+        {
+            DemoSurplusBidRatio = config.Read<decimal>("economy/playable-demo-surplus-bid-ratio.json")
+        }};
         topology.Frontier = new() { Rules = config.Read<FrontierRules>(RegionalFrontierGeneration.RulesPath) };
         RegionalFrontierGeneration.Validate(topology);
         PopulateWolfDen(world,config);

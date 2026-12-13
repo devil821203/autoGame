@@ -15,6 +15,8 @@ public static class MarketOrderIntegrity
     private static void ValidateCore(WorldState w,MarketOrderState m)
     {
         var r=m.Settings?.Rules;var events=w.Time!.DiscreteEvents;
+        if (r?.DemoSurplusBidRatio is <= 0 or > 10)
+            throw new InvalidDataException("economy/playable-demo-surplus-bid-ratio.json: expected ratio above zero through 10");
         if(w.Time.Content is null||events is null||m.FormatVersion!=1||r is null||r.Priority!="PriceTime"||r.ExecutionPrice!="RestingOrder"||r.AllowSelfTrade||r.TransactionFeeRate!=0||
             r.ReferenceTradeWindow<=0||r.DefaultExpiryDays<=0||r.OperationMinutes<=0||r.OperationActionPoints<=0||r.OperationActionPoints>w.Time.Rules.DailyActionPoints||
             r.OperationMinutes%w.Time.ActionDriven!.MinutesPerActionPoint!=0||r.OperationActionPoints!=r.OperationMinutes/w.Time.ActionDriven.MinutesPerActionPoint||

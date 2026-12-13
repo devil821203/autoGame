@@ -81,7 +81,9 @@ internal static class MarketOrderDecisions
             var order=Offer(ActionKind.PlaceMarketBuy,item,Math.Min(shortage,cash/price),price,"為本業預備一批材料");
             if (order is not null) return order;
         }
-        if (cash>=actor.DesiredStones) return null;
+        bool needsCash = cash < actor.DesiredStones;
+        decimal? surplusBidRatio = market.Settings.Rules.DemoSurplusBidRatio;
+        if (!needsCash && (skill is null || surplusBidRatio is null)) return null;
         foreach (var bid in market.Orders.Values.Where(o=>o.VenueId==venue.Id && o.Side==MarketOrderSide.Buy &&
                      o.Phase==MarketOrderPhase.Open && o.ExpiresAt>MarketOrders.Now(w) && o.OwnerId!=actor.Id)
                      .OrderByDescending(o=>o.LimitPrice).ThenBy(o=>o.Sequence))
@@ -92,6 +94,8 @@ internal static class MarketOrderDecisions
             long reserve = residentMedicine ? 1 : materials.GetValueOrDefault(bid.ResourceId);
             long surplus = Inventory.Balance(w, actor.Id, bid.ResourceId) - reserve;
             if (surplus<=0) continue;
+            if (!needsCash && (!materials.ContainsKey(bid.ResourceId) || bid.LimitPrice <
+                MarketOrders.Reference(w, venue.Id, bid.ResourceId) * surplusBidRatio!.Value)) continue;
             var order=Offer(ActionKind.PlaceMarketSell,bid.ResourceId,Math.Min(surplus,bid.Remaining),bid.LimitPrice,"出售自用以外材料以滿足當地買單");
             if (order is not null) return order;
         }

@@ -24,6 +24,62 @@ internal static class HexWorldTests
             ActionKind.ConstructBuilding, MissionId: w.HexMap.BuildingDefinitions[0].Id, OrganizationId: "sect");
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("S06 a funded smith can sell surplus materials at a fair local bid without abandoning production stock", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "merchant");
+            var world = PlayableDemoScenario.Create("市集餘料", 73419, role);
+            var region = world.HexMap!.Regional!.Regions[0];
+            const string item = "beast-hide";
+            const string smithId = "npc:07";
+            var smith = world.Characters.Single(actor => actor.Id == smithId);
+            Check(smith.TestProfession == TestProfession.Smith, "Fixture requires the actual smith");
+            int index = world.Characters.IndexOf(smith);
+            world.Characters[index] = smith with { HexPosition = region.Town, DemoLocationId = "town" };
+            long reserve = world.LifeSystem!.Recipes.Where(recipe => recipe.Skill == LifeSkillKind.Smithing)
+                .Select(recipe => recipe.Inputs.GetValueOrDefault(item)).Max();
+            long owned = Inventory.Balance(world, smithId, item);
+            if (owned < reserve + 2)
+                world.Ledger.Add(new(world.NextSequence++, 0, "surplus-test-stock", "$genesis", smithId, item, reserve + 2 - owned, "Genesis"));
+            long funds = Inventory.Balance(world, smithId, "spirit-stone");
+            if (funds < smith.DesiredStones)
+                world.Ledger.Add(new(world.NextSequence++, 0, "surplus-test-cash", "$genesis", smithId, "spirit-stone", smith.DesiredStones - funds, "Genesis"));
+            var buyer = world.ControlledCharacterId;
+            long price = world.Time!.MarketOrders!.Settings.BasePrices[item];
+            var bid = new ActionIntent("surplus-test-bid", buyer, region.MarketOwner, item, 2, 0,
+                DecisionSource.Player, ActionKind.PlaceMarketBuy, LimitPrice: price);
+            var opened = new SimulationEngine(world);
+            opened.Submit(bid);
+            opened.AdvanceTo(600);
+            var observed = opened.Snapshot();
+            Check(observed.Time!.MarketOrders!.Orders[bid.Id].Phase == MarketOrderPhase.Open, "The buyer did not post a live bid");
+            var seller = observed.Characters.Single(actor => actor.Id == smithId);
+            var comparable = WorldCodec.Clone(observed);
+            var settings = comparable.Time!.MarketOrders!.Settings;
+            comparable.Time.MarketOrders.Settings = settings with { Rules = settings.Rules with { DemoSurplusBidRatio = null } };
+            Check(MarketOrderDecisions.LocalMaterialOrder(comparable, seller, DecisionSource.Npc)?.Kind != ActionKind.PlaceMarketSell,
+                "The legacy rules unexpectedly offered a surplus sale");
+            var belowReference = WorldCodec.Clone(observed);
+            var belowReferenceMarket = belowReference.Time!.MarketOrders!;
+            belowReferenceMarket.Settings = belowReferenceMarket.Settings with
+            {
+                BasePrices = new(belowReferenceMarket.Settings.BasePrices) { [item] = price + 1 }
+            };
+            Check(MarketOrderDecisions.LocalMaterialOrder(belowReference, seller, DecisionSource.Npc)?.Kind != ActionKind.PlaceMarketSell,
+                "The funded smith accepted a bid below the regional reference");
+            var distant = seller with { HexPosition = smith.HexPosition, DemoLocationId = smith.DemoLocationId };
+            Check(MarketOrderDecisions.LocalMaterialOrder(observed, distant, DecisionSource.Npc) is null,
+                "The absent smith used the live local order book");
+            var order = MarketOrderDecisions.LocalMaterialOrder(observed, seller, DecisionSource.Npc);
+            Check(order is { Kind: ActionKind.PlaceMarketSell, Quantity: 2 } && order.ResourceId == item,
+                "The new rules did not offer the owned surplus to the local bid");
+            opened.Submit(order!);
+            opened.AdvanceTo(1200);
+            var settled = opened.Snapshot();
+            Check(Inventory.Balance(settled, smithId, item) >= reserve &&
+                settled.Time!.MarketOrders!.Fills.Count(fill => fill.BuyOrderId == bid.Id && fill.SellOrderId == order!.Id) == 1,
+                "The actual market did not conserve reserve stock and fill once");
+        }),
         ("S04 actual unbridged travel spends crossing stamina and stops safely when exhausted", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
