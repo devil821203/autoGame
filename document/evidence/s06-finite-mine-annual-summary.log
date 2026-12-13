@@ -1,0 +1,20 @@
+2026-12-13 | S06/S10 有限主鎮礦藏雙首年稽核
+Candidate 888130e1dbe9ac25d03449b77fe107f2d6ca57bb and working overlay. Separate from newer travel burden candidate.
+Core dotnet .tools/s06-finite-mine/retest-core/Acceptance.dll: 724/724, 0 failed.
+dotnet Headless.dll --demo-soak .tools/s06-finite-mine/annual <seed> 1 --checkpoint-days 7
+dotnet Headless.dll --demo-checkpoint-audit <year-1.sqlite> <day-000120.json>
+dotnet Headless.dll --demo-market-audit <year-1.sqlite>
+dotnet Headless.dll --demo-soak-audit .tools/s06-finite-mine/annual <seed> 120
+D11_CHECKPOINT_AUDIT_PASS seed=73419 day=120 world_seconds=10368000
+seed=73419 fills=52 units=90 last_day=12 closing_gap=108 decisions=207372
+{"Item":"iron-material","Sources":{"$genesis":28,"$life-production":38},"Consumed":{"LifeConsumed":62},"Available":4,"Reserved":0,"Circulating":4}
+{"Item":"mineral","Sources":{"$settlement-production":120},"Consumed":{"LifeConsumed":38},"Available":82,"Reserved":0,"Circulating":82}
+open_buy beast-hide units=2 bid=4 at_venue=0 away=0
+open_buy herb units=5 bid=4 at_venue=9 away=8
+D11_CHECKPOINT_AUDIT_PASS seed=73420 day=120 world_seconds=10368000
+seed=73420 fills=52 units=90 last_day=10 closing_gap=110 decisions=207372
+{"Item":"iron-material","Sources":{"$genesis":28,"$life-production":38},"Consumed":{"LifeConsumed":62},"Available":4,"Reserved":0,"Circulating":4}
+{"Item":"mineral","Sources":{"$settlement-production":120},"Consumed":{"LifeConsumed":38},"Available":82,"Reserved":0,"Circulating":82}
+open_buy beast-hide units=4 bid=4 at_venue=0 away=0
+open_buy herb units=5 bid=4 at_venue=9 away=8
+Both seeds: 120 actual ore issued by paid settlement mining, 38 consumed by real life work, 38 new refined iron, no outstanding end-of-year iron bids at main market. Remaining supply obstacles: zero available hides, local/remote herb offers, long inactive market tails.
