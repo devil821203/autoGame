@@ -44,6 +44,7 @@ internal static class HexIntegrity
             throw new InvalidDataException("Invalid construction offers.");
         SimulationEngine.ValidateEcologyEvents(w);
         map.DemoWildlifeDanger?.Validate();
+        DemoWildHuntingActions.ValidateHistory(w);
         if (!w.DemoMapEnabled || map.Version != 1 || w.Organizations.Any(o => !Enum.IsDefined(o.Kind)) || map.Tiles.Count < 1 || (map.Regional?.Frontier is null && map.Tiles.Count > 16384) ||
             map.Movement.PlainsTicks is < 1 or > 1000 || map.Movement.ForestTicks is < 1 or > 1000 || map.Movement.DesertTicks is < 1 or > 1000 ||
             map.Tiles.Where(t => t.PlaceId is not null).Select(t => t.PlaceId).Distinct().Count() != map.Tiles.Count(t => t.PlaceId is not null))

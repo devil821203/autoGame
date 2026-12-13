@@ -41,6 +41,7 @@ public partial class Main
             GD.Print("MAP_FRESHWATER_PASS observed=true unknown_hidden=true readonly=true");
             GD.Print("MAP_DANGER_PASS observed=true unknown_hidden=true readonly=true");
             GD.Print("MAP_TRAVEL_ESTIMATE_PASS observed=true ap=true stamina=true unknown_hidden=true");
+            VerifyHuntMapEntry(sample);
             canvas.KnownCells=new HashSet<HexCoord>{at};
             await VerifyMapAvatarPause(canvas, sample, at);
             VerifyMapAvatarCatchup(canvas, sample, at);
@@ -295,6 +296,35 @@ public partial class Main
             GetTree().Quit();
         }
         catch(Exception error){ GD.PushError(error.ToString()); GetTree().Quit(1); }
+    }
+
+    private void VerifyHuntMapEntry(WorldState sample)
+    {
+        var world = WorldCodec.Clone(sample);
+        var map = world.HexMap!;
+        int actorIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+        var actor = world.Characters[actorIndex];
+        var cell = map.Tiles.First(tile => tile.Forest && HexNavigation.Passable(tile) && tile.PlaceId is null &&
+            tile.Settlement is null && RegionGeometry.At(map, tile.Coord)?.Id == actor.RegionId).Coord;
+        world.Characters[actorIndex] = actor with { HexPosition = cell, DemoLocationId = cell.ToString() };
+        var simulator = new SimulationEngine(world);
+        var panel = new HexMapPanel { ReadWorld = simulator.Snapshot, ReadKnownCells = _ => new HashSet<HexCoord> { cell } };
+        AddChild(panel);
+        panel.Requested += simulator.Submit;
+        var hunt = panel.FindChildren("*", "Button", recursive: true, owned: false).OfType<Button>()
+            .Single(button => button.Text == "狩獵小型獵物");
+        bool ShowsAbundance() => panel.FindChildren("*", "Label", recursive: true, owned: false).OfType<Label>()
+            .Any(label => label.Text.Contains("小型獵物豐富度"));
+        panel.Select(map.Tiles.First(tile => tile.Coord.DistanceTo(cell) > 2).Coord);
+        if (hunt.Visible || ShowsAbundance()) throw new InvalidOperationException("Hunting information escaped the map fog");
+        panel.Select(cell);
+        if (!hunt.Visible || hunt.Disabled || !ShowsAbundance()) throw new InvalidOperationException("Local hunting entry unavailable");
+        hunt.EmitSignal(Button.SignalName.Pressed);
+        simulator.AdvanceTo(DiscreteTime.SecondsPerStep(world));
+        if (simulator.Snapshot().HexMap?.DemoWildHunting?.Hunts.Single().Site != cell)
+            throw new InvalidOperationException("Map hunting action did not settle at the selected tile");
+        panel.QueueFree();
+        GD.Print("MAP_WILD_HUNT_ENTRY_PASS local=true unknown_hidden=true action_settled=true");
     }
 
     private async Task VerifyMapRest(SubViewport viewport, HexMapCanvas canvas, WorldState original)

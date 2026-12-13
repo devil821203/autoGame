@@ -29,6 +29,7 @@ internal static class ActionExecutor
         StaminaActions.Start(world, intent);
         if (intent.Kind == ActionKind.Rest) return;
         if (intent.Kind == ActionKind.FirstRealmBreakthrough) { DemoBreakthroughActions.Resolve(world, intent); return; }
+        if (intent.Kind == ActionKind.HuntSmallGame) { DemoWildHuntingActions.Resolve(world, intent); return; }
         if(intent.Kind==ActionKind.InvestSettlementPopulation){PopulationInvestmentActions.Execute(world,intent);return;}
         if(OrganizationLaborActions.Handles(intent.Kind)){OrganizationLaborActions.Execute(world,intent);return;}
         if (ExternalMarketActions.Handles(intent.Kind)) { ExternalMarketActions.Execute(world,intent); return; }

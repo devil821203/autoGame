@@ -36,6 +36,7 @@ public static class PlayableDemoScenario
             PhysicalDefenseScale = config.Read<int>("combat/playable-demo-physical-defense.json")
         };
         world.HexMap.DemoWildlifeDanger = config.Read<DemoWildlifeDangerRules>(DemoWildlifeDangerRules.ConfigurationPath);
+        world.HexMap.DemoWildHunting = new() { Rules = config.Read<DemoWildHuntingRules>(DemoWildHuntingRules.ConfigurationPath) };
         var demoMarket = world.Time!.MarketOrders!;
         demoMarket.Settings = demoMarket.Settings with { Rules = demoMarket.Settings.Rules with
         {

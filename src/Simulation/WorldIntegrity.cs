@@ -149,11 +149,17 @@ public static class WorldIntegrity
                 entry.Tick == world.Time.DiscreteEvents!.WorldTime / DiscreteTime.SecondsPerStep(world);
             if (entry.Quantity <= 0 || string.IsNullOrWhiteSpace(entry.ResourceId) || entry.Tick < 0 || entry.Tick > world.Clock.Tick && !exactResourceBoundary || entry.From == entry.To)
                 throw new InvalidDataException("Invalid ledger entry.");
-            if (!KnownAccount(entry.To) || (!KnownAccount(entry.From) && entry.From != "$genesis" && entry.From != "$alchemy" && entry.From != "$regeneration" && entry.From != "$dungeon" && entry.From != "$test-procurement" && entry.From != "$dungeon-herb" && entry.From != "$contribution" && entry.From != "$life-production" && entry.From != "$settlement-production" && entry.From != SettlementPopulationIncome.Source && entry.From != "$settlement-residents" && entry.From != "$external-market" && entry.From != "$recruitment" && entry.From != "$equipment-instance"))
+            if (!KnownAccount(entry.To) || (!KnownAccount(entry.From) && entry.From != "$genesis" && entry.From != "$alchemy" && entry.From != "$regeneration" && entry.From != "$dungeon" && entry.From != "$test-procurement" && entry.From != "$dungeon-herb" && entry.From != "$contribution" && entry.From != "$life-production" && entry.From != "$settlement-production" && entry.From != SettlementPopulationIncome.Source && entry.From != "$settlement-residents" && entry.From != "$external-market" && entry.From != "$recruitment" && entry.From != "$equipment-instance" && entry.From != DemoWildHuntingActions.Source))
                 throw new InvalidDataException("Unknown ledger account.");
             if (entry.From == "$equipment-instance")
             {
                 if(world.EquipmentDurability is null)throw new InvalidDataException("Equipment instance without durability rules");
+            }
+            else if (entry.From == DemoWildHuntingActions.Source)
+            {
+                if (world.HexMap?.DemoWildHunting?.Hunts.Count is null or 0)
+                    throw new InvalidDataException("Wild hunting reward without history");
+                // The exact issue and matching receipt are verified together by ValidateHistory.
             }
             else if (entry.From == "$recruitment")
             {

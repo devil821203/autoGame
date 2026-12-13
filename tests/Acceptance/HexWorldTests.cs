@@ -338,6 +338,64 @@ internal static class HexWorldTests
             }
             finally { if (File.Exists(file)) File.Delete(file); }
         }),
+        ("S07 small-game hunting at the current hex depletes abundance, recovers and settles once after reload", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Small game", 73419, role);
+            var map = world.HexMap!;
+            int index = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var actor = world.Characters[index];
+            var region = map.Regional!.Regions.Single(item => item.Id == actor.RegionId);
+            var tile = map.Tiles.First(item => item.Forest && HexNavigation.Passable(item) && item.Settlement is null &&
+                item.PlaceId is null && RegionGeometry.At(map, item.Coord) == region);
+            world.Characters[index] = actor with { HexPosition = tile.Coord, DemoLocationId = tile.Coord.ToString() };
+            int before = DemoWildHuntingActions.Abundance(world, actor.Id, tile.Coord)!.Value;
+            world.RandomState = Enumerable.Range(1, 1000).Select(value => (ulong)value).First(seed =>
+                (int)((ulong)new SeededRandom(seed).NextUInt32() * 100 >> 32) < before);
+            var hunt = new ActionIntent("s07-small-game", actor.Id, tile.Coord.ToString(), "food", 1, 0,
+                DecisionSource.Player, ActionKind.HuntSmallGame);
+            var remote = region.Town;
+            Check(DemoWildHuntingActions.Abundance(world, actor.Id, remote) is null &&
+                ActionValidator.Validate(world, hunt with { TargetId = remote.ToString() }) is not null,
+                "Remote hunting disclosed information or passed validation");
+            var existing = WorldCodec.Clone(world);
+            existing.HexMap!.DemoWildHunting = null;
+            Check(ActionValidator.Validate(existing, hunt) is not null, "A legacy snapshot unexpectedly enabled hunting");
+
+            var engine = new SimulationEngine(world);
+            engine.Submit(hunt);
+            engine.AdvanceTo(0);
+            string file = Path.Combine(Path.GetTempPath(), "s07-small-game-" + Guid.NewGuid() + ".sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(file);
+                store.Save(file, engine.Snapshot());
+                var resumed = new SimulationEngine(store.Load(file));
+                long finish = DiscreteTime.SecondsPerStep(world);
+                engine.AdvanceTo(finish);
+                resumed.AdvanceTo(finish);
+                var result = resumed.Snapshot();
+                var receipt = result.HexMap!.DemoWildHunting!.Hunts.Single();
+                int reduced = DemoWildHuntingActions.Abundance(result, actor.Id, tile.Coord)!.Value;
+                Check(WorldCodec.Digest(result) == WorldCodec.Digest(engine.Snapshot()) && receipt.Caught &&
+                    result.Ledger.Count(entry => entry.ActionId == hunt.Id && entry.ResourceId == "food" && entry.To == actor.Id) == 1 &&
+                    result.Time!.Charges.Any(charge => charge.ActionId == hunt.Id && charge.Cost == 1) &&
+                    result.Characters.Single(item => item.Id == actor.Id).Stamina!.Current < actor.Stamina!.Current && reduced < before,
+                    "Hunt failed to settle with the same draw, costs, reward and depletion after reload");
+                resumed.Submit(hunt);
+                resumed.AdvanceTo(finish + DiscreteTime.SecondsPerStep(world));
+                Check(resumed.Snapshot().HexMap!.DemoWildHunting!.Hunts.Count == 1, "A replay duplicated the hunt");
+                resumed.AdvanceTo(3L * world.Time!.Rules.TicksPerDay * DiscreteTime.SecondsPerStep(world));
+                Check(DemoWildHuntingActions.Abundance(resumed.Snapshot(), actor.Id, tile.Coord) == before,
+                    "Abundance did not restore through the normal calendar");
+                result.HexMap.DemoWildHunting.Hunts.Clear();
+                try { _ = new SimulationEngine(result); }
+                catch (InvalidDataException) { return; }
+                throw new Exception("An unbacked hunt reward survived loading");
+            }
+            finally { if (File.Exists(file)) File.Delete(file); }
+        }),
         ("S04 static freshwater takes the strongest nearby source and water tiles block travel", () =>
         {
             var lake = new HexTile(new(0, 0), HexTerrain.Lake);

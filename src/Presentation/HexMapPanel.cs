@@ -32,6 +32,7 @@ public partial class HexMapPanel : VBoxContainer
     private Label details = null!;
     private Label reason = null!;
     private Button travel = null!;
+    private Button hunt = null!;
     private Button enter = null!;
     private Button build = null!;
     private Button cancel = null!;
@@ -64,6 +65,7 @@ public partial class HexMapPanel : VBoxContainer
         routeLayer.Toggled += visible => { canvas.ShowRoutes = visible; canvas.QueueRedraw(); };
         travel = Add(row, "旅行至選取地塊", Travel);
         enter = Add(row, "舊版青雲宗操作場景", () => EnterSect?.Invoke());
+        hunt = Add(row, "狩獵小型獵物", HuntSmallGame);
         siteChoices = new OptionButton(); row.AddChild(siteChoices);
         siteChoices.ItemSelected += _ => Refresh(ReadWorld());
         siteEnter = Add(row, "進入選取場景", EnterSelectedSite);
@@ -201,6 +203,16 @@ public partial class HexMapPanel : VBoxContainer
         if (Selection is { } cell && world.HexMap is not null && KnownTravelTarget(world, cell, KnownCells(world)) is { } target)
             Requested?.Invoke(Intent(world, ActionKind.Travel, target));
     }
+    public void HuntSmallGame()
+    {
+        var world = ReadWorld();
+        if (Selection is { } cell && DemoWildHuntingActions.Abundance(world, world.ControlledCharacterId, cell) is > 0)
+            Requested?.Invoke(HuntIntent(world, cell));
+    }
+
+    private static ActionIntent HuntIntent(WorldState world, HexCoord cell) =>
+        Intent(world, ActionKind.HuntSmallGame, cell.ToString()) with { ResourceId = "food", OrganizationId = null };
+
     public void Build()
     {
         var w = ReadWorld(); if (Selection is not { } cell || w.HexMap is null || definitions.Selected < 0 || !IsKnown(w, cell)) return;
@@ -217,6 +229,7 @@ public partial class HexMapPanel : VBoxContainer
     public void Refresh(WorldState w)
     {
         var map = w.HexMap;
+        hunt.Visible = false;
         canvas.KnownCells = KnownCells(w);
         canvas.SettlementInfluence.Clear();
         if (map is not null && canvas.ShowInfluence)
@@ -291,6 +304,12 @@ public partial class HexMapPanel : VBoxContainer
             (trip is null ? "" : $"｜旅行剩餘 {trip.Remaining.Count} 格") + "\n建築：" +
             string.Join("、", buildings.Select(b => map.BuildingDefinitions.Single(d => d.Id == b.DefinitionId).Name + " " + StatusName(b.Status)));
         if (DemoWildlifeDanger.At(w, tile) is int danger) details.Text += $"\n地區危險度：{danger}/100";
+        if (DemoWildHuntingActions.Abundance(w, w.ControlledCharacterId, tile.Coord) is int abundance)
+        {
+            details.Text += $"\n小型獵物豐富度：{abundance}/100";
+            hunt.Visible = true;
+            hunt.Disabled = ActionValidator.Validate(w, HuntIntent(w, tile.Coord)) is not null;
+        }
         if (canvas.SettlementInfluence.TryGetValue(tile.Coord, out var influence))
             details.Text += $"\n聚落影響力（紫點）：{influence}";
         if (map.Regional is { } topology)

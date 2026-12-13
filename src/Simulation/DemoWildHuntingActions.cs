@@ -1,0 +1,109 @@
+using Cultivation.Domain;
+
+namespace Cultivation.Simulation;
+
+public static class DemoWildHuntingActions
+{
+    internal const string Source = "$demo-wild-hunt";
+    internal const string Resource = "food";
+    internal const string Reward = "WildGameHarvested";
+
+    public static int? Abundance(WorldState world, string actorId, HexCoord cell)
+    {
+        if (HuntingSite(world, actorId, cell) is not { } tile) return null;
+        var map = world.HexMap!;
+        var state = map.DemoWildHunting!;
+        int capacity = Capacity(map, tile, state.Rules);
+        var last = state.Hunts.LastOrDefault(hunt => hunt.Site == cell);
+        return Restored(world.Time!.Rules.TicksPerDay, state.Rules, capacity, world.Clock.Tick, last);
+    }
+
+    internal static string? Validate(WorldState world, ActionIntent intent)
+    {
+        var actor = world.Characters.Single(character => character.Id == intent.ActorId);
+        if (actor.HexPosition is not { } cell || intent.TargetId != cell.ToString() || intent.ResourceId != Resource ||
+            intent.Quantity != 1 || intent.DurationTicks != 0 || intent.MissionId is not null || intent.OrganizationId is not null ||
+            Abundance(world, actor.Id, cell) is not > 0)
+            return "需在當前有小型獵物的野地狩獵。";
+        return InventoryCapacity.CanReceive(world, intent.ActorId, Resource, 1) ? null : "行囊無法容納獵獲。";
+    }
+
+    internal static void Resolve(WorldState world, ActionIntent intent)
+    {
+        var actor = world.Characters.Single(character => character.Id == intent.ActorId);
+        var cell = actor.HexPosition!.Value;
+        var map = world.HexMap!;
+        var state = map.DemoWildHunting!;
+        var tile = map.Tiles.Single(tile => tile.Coord == cell);
+        int capacity = Capacity(map, tile, state.Rules);
+        int abundance = Abundance(world, actor.Id, cell)!.Value;
+        var random = new SeededRandom(world.RandomState);
+        int roll = (int)((ulong)random.NextUInt32() * 100 >> 32);
+        world.RandomState = random.State;
+        bool caught = roll < abundance;
+        int depletion = caught ? state.Rules.HarvestDepletion : state.Rules.SearchDepletion;
+        state.Hunts.Add(new(intent.Id, actor.Id, cell, world.Clock.Tick, capacity, abundance, roll,
+            Math.Max(0, abundance - depletion)));
+        if (caught) ActionExecutor.Transfer(world, intent, Source, actor.Id, Reward);
+        ActionExecutor.Emit(world, intent.Id, caught ? "WildHuntCaught" : "WildHuntMissed", actor.Id);
+    }
+
+    internal static void ValidateHistory(WorldState world)
+    {
+        if (world.HexMap is not { DemoWildHunting: { } state } map) return;
+        state.Rules.Validate();
+        if (world.Time is not { Rules.TicksPerDay: > 0 } time || state.Hunts is null)
+            throw new InvalidDataException("Missing wild hunting calendar or history");
+        if (state.Hunts.Count == 0) return;
+        var bySite = new Dictionary<HexCoord, DemoWildHuntReceipt>();
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var tiles = map.Tiles.ToDictionary(tile => tile.Coord);
+        var actors = world.Characters.Select(actor => actor.Id).ToHashSet(StringComparer.Ordinal);
+        var processed = world.ProcessedIntentIds.ToHashSet(StringComparer.Ordinal);
+        var events = world.Events.Where(item => item.Kind is "WildHuntCaught" or "WildHuntMissed").ToLookup(item => item.ActionId);
+        var rewards = world.Ledger.Where(item => item.From == Source).ToLookup(item => item.ActionId);
+        foreach (var hunt in state.Hunts)
+        {
+            var last = bySite.GetValueOrDefault(hunt.Site);
+            if (!tiles.TryGetValue(hunt.Site, out var tile) || !IsHuntingGround(tile) || !actors.Contains(hunt.ActorId) ||
+                !ids.Add(hunt.ActionId) || !processed.Contains(hunt.ActionId) || hunt.Tick < (last?.Tick ?? 0) ||
+                hunt.Tick > world.Clock.Tick || hunt.Roll is < 0 or >= 100 || !PossibleCapacity(tile, state.Rules, hunt.Capacity) ||
+                hunt.Before <= 0 || hunt.Before != Restored(time.Rules.TicksPerDay, state.Rules, hunt.Capacity, hunt.Tick, last) ||
+                hunt.After != Math.Max(0, hunt.Before - (hunt.Caught ? state.Rules.HarvestDepletion : state.Rules.SearchDepletion)) ||
+                events[hunt.ActionId].Count() != 1 || !events[hunt.ActionId].Any(item => item.Tick == hunt.Tick &&
+                    item.Kind == (hunt.Caught ? "WildHuntCaught" : "WildHuntMissed") && item.Detail == hunt.ActorId) ||
+                rewards[hunt.ActionId].Count() != (hunt.Caught ? 1 : 0) || hunt.Caught && !rewards[hunt.ActionId].Any(item =>
+                    item.Tick == hunt.Tick && item.To == hunt.ActorId && item.ResourceId == Resource && item.Quantity == 1 && item.Reason == Reward))
+                throw new InvalidDataException("Invalid wild hunting history or reward");
+            bySite[hunt.Site] = hunt;
+        }
+        if (rewards.Any(group => !ids.Contains(group.Key))) throw new InvalidDataException("Unbacked hunting reward");
+    }
+
+    private static HexTile? HuntingSite(WorldState world, string actorId, HexCoord cell) =>
+        world.Time is not null && world.HexMap is { DemoWildHunting: not null } map &&
+        world.Characters.Any(actor => actor.Id == actorId && actor.HexPosition == cell)
+            ? map.Tiles.FirstOrDefault(tile => tile.Coord == cell && IsHuntingGround(tile)) : null;
+
+    private static bool IsHuntingGround(HexTile tile) => HexNavigation.Passable(tile) && tile.Settlement is null && tile.PlaceId is null;
+
+    private static int Capacity(HexMapState map, HexTile tile, DemoWildHuntingRules rules) =>
+        Math.Min(100, TerrainCapacity(tile, rules) +
+            (FreshWater.At(map, tile.Coord) != FreshWaterLevel.Scarce ? rules.FreshWaterBonus : 0));
+
+    private static bool PossibleCapacity(HexTile tile, DemoWildHuntingRules rules, int capacity)
+    {
+        int terrain = TerrainCapacity(tile, rules);
+        return capacity == Math.Min(100, terrain) || capacity == Math.Min(100, terrain + rules.FreshWaterBonus);
+    }
+
+    private static int TerrainCapacity(HexTile tile, DemoWildHuntingRules rules) =>
+        (tile.Terrain == HexTerrain.Desert ? rules.Desert : rules.Plains) + (tile.Forest ? rules.ForestBonus : 0);
+
+    private static int Restored(int ticksPerDay, DemoWildHuntingRules rules, int capacity, long tick, DemoWildHuntReceipt? last)
+    {
+        if (last is null) return capacity;
+        long days = Math.Min(capacity, tick / ticksPerDay - last.Tick / ticksPerDay);
+        return (int)Math.Min(capacity, last.After + days * rules.RecoveryPerDay);
+    }
+}

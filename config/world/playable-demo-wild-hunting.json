@@ -1,0 +1,9 @@
+{
+  "Plains": 40,
+  "Desert": 12,
+  "ForestBonus": 25,
+  "FreshWaterBonus": 8,
+  "RecoveryPerDay": 8,
+  "HarvestDepletion": 20,
+  "SearchDepletion": 5
+}
