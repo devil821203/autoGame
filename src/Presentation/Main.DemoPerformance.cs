@@ -1,4 +1,5 @@
 using Cultivation.Domain;
+using Cultivation.Persistence;
 using Cultivation.Simulation;
 using Godot;
 using System.Diagnostics;
@@ -114,8 +115,29 @@ public partial class Main
             GD.Print(FormattableString.Invariant($"D11_FRAME_COST renders={renderSamples.Count} render_sum_ms={renderSamples.Sum():F2} render_snapshot_sum_ms={renderSnapshotSamples.Sum():F2} simulation_clone_sum_ms={transactionClones.Sum():F2} validation_sum_ms={validations.Sum():F2}"));
             GD.Print(FormattableString.Invariant($"D11_MEASURE residents={residents} seed=73419 resolution=1920x1080 renderer={RenderingServer.GetVideoAdapterName()} frames={frames.Count} avg_fps={1000/frames.Average():F2} p99_frame_ms={frames[(int)Math.Ceiling(frames.Count*0.99)-1]:F2} max_frame_ms={frames[^1]:F2} simulation_mean_ms={updates.Average():F2} simulation_max_ms={updates.Max():F2} world_seconds={engine.WorldTimeSeconds} peak_working_bytes={process.PeakWorkingSet64}"));
             GD.Print(FormattableString.Invariant($"D11_FRAME_DISTRIBUTION p95_frame_ms={p95:F2} low_1pct_fps={lowOnePercentFps:F2} process_cpu_ms={measuredCpuMilliseconds:F2}"));
+            if (options.Contains("--demo-performance-save")) MeasurePerformanceSave(finalWorld, residents, process);
             tree.Quit();
         }
         catch (Exception error) { GD.PrintErr("D11_MEASURE_FAIL " + error); GetTree().Quit(1); }
+    }
+
+    private static void MeasurePerformanceSave(WorldState world, int residents, Process process)
+    {
+        string directory = ProjectSettings.GlobalizePath("user://performance");
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, $"npc-{residents}-{Guid.NewGuid():N}.sqlite");
+        var store = new SqliteWorldStore();
+        long start = Stopwatch.GetTimestamp();
+        store.Save(path, world);
+        double saveMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        start = Stopwatch.GetTimestamp();
+        var restored = store.Load(path);
+        double loadMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        string digest = WorldCodec.Digest(restored);
+        if (digest != WorldCodec.Digest(world))
+            throw new InvalidDataException("Performance fixture differs after SQLite round-trip");
+        process.Refresh();
+        GD.Print(FormattableString.Invariant($"D11_SAVE residents={residents} bytes={new FileInfo(path).Length} save_ms={saveMs:F2} load_ms={loadMs:F2} peak_working_bytes={process.PeakWorkingSet64} digest={digest}"));
+        GD.Print($"D11_SAVE_PATH {path}");
     }
 }
