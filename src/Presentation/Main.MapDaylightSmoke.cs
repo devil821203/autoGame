@@ -50,6 +50,7 @@ public partial class Main
             await VerifyMapAvatarFallback(viewport, canvas, sample);
             await VerifyMapRest(viewport, canvas, sample);
             VerifyMapActivityPoses(canvas, sample);
+            VerifyMapMealPose(canvas, sample, at);
             async Task<(Color Visible,Color Fog)> RenderAt(WorldState frame)
             {
                 canvas.Refresh(frame,null);
@@ -471,6 +472,48 @@ public partial class Main
         }
         canvas.Refresh(original, null);
         GD.Print("MAP_ACTIVITY_POSES_PASS gather=true build=true cultivate=true unchanged_world=true");
+    }
+
+    private static void VerifyMapMealPose(HexMapCanvas canvas, WorldState original, HexCoord at)
+    {
+        var start = WorldCodec.Clone(original);
+        var actor = start.Characters.Single(character => character.Id == start.ControlledCharacterId);
+        var map = start.HexMap!;
+        var destination = at.Neighbors().First(cell => HexNavigation.Path(map, at, cell)?.Count == 1 &&
+            !HexNavigation.IsUnbridgedRiverCrossing(map, at, cell));
+        if (Inventory.Balance(start, actor.Id, "food") == 0)
+            start.Ledger.Add(new(start.NextSequence++, start.Clock.Tick, "map-meal-seed", "$genesis", actor.Id, "food", 1, "Genesis"));
+        start.Time!.TravelRations = new() { Rules = start.Time.TravelRations!.Rules with { StepsPerRation = 1 } };
+        canvas.ResetAvatarPosition();
+        canvas.SetWorldPaused(true);
+        canvas.Refresh(start, null);
+        var simulation = new SimulationEngine(start);
+        var trip = new ActionIntent("map-meal-trip", actor.Id, destination.ToString(), "travel", 1, 0,
+            DecisionSource.Player, ActionKind.Travel);
+        simulation.Submit(trip);
+        long arrival = simulation.WorldTimeSeconds!.Value +
+            HexNavigation.Duration(start, actor, trip.TargetId) * DiscreteTime.SecondsPerStep(start);
+        simulation.AdvanceTo(arrival);
+        var settled = simulation.Snapshot();
+        if (!settled.Ledger.Any(row => row.ActionId == trip.Id && row.Reason == "TravelRationConsumed" && row.From == actor.Id))
+            throw new InvalidOperationException("The map meal probe never consumed a real ration");
+        var avatar = canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
+        string digest = WorldCodec.Digest(settled);
+        canvas.Refresh(settled, null);
+        if (avatar.Animation.ToString() != "activity_eat" || avatar.IsPlaying())
+            throw new InvalidOperationException("The real travel meal did not set a frozen meal pose while paused");
+        canvas.SetWorldPaused(false);
+        canvas._Process(1);
+        canvas.Refresh(settled, null);
+        if (!avatar.Animation.ToString().StartsWith("idle_", StringComparison.Ordinal))
+            throw new InvalidOperationException("Refreshing the settled meal replayed its pose");
+        canvas.ResetAvatarPosition();
+        canvas.Refresh(WorldCodec.Clone(settled), null);
+        if (!avatar.Animation.ToString().StartsWith("idle_", StringComparison.Ordinal) || WorldCodec.Digest(settled) != digest)
+            throw new InvalidOperationException("Restoring an already consumed ration replayed it or changed the game");
+        canvas.ResetAvatarPosition();
+        canvas.Refresh(original, null);
+        GD.Print("MAP_MEAL_POSE_PASS actual_ration=true paused=true expires=true same_snapshot_replay=false restored_replay=false");
     }
 
     private async Task VerifyMapAvatarFallback(SubViewport viewport, HexMapCanvas canvas, WorldState world)

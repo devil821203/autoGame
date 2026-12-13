@@ -26,6 +26,9 @@ public partial class HexMapCanvas : Control
     private bool avatarPositionValid;
     private bool worldPaused;
     private string avatarActivity = "";
+    private long avatarEventBoundary;
+    private bool mealPending;
+    private float mealSeconds;
 
     public void SetWorldPaused(bool paused)
     {
@@ -40,13 +43,15 @@ public partial class HexMapCanvas : Control
         else
         {
             avatar.Play(avatar.Animation);
-            SetProcess(walkFraction < 1);
+            SetProcess(walkFraction < 1 || mealSeconds > 0);
         }
     }
 
     public void ResetAvatarPosition()
     {
         avatarPositionValid = false;
+        mealPending = false;
+        mealSeconds = 0;
         SetProcess(false);
     }
     public bool FollowPlayer { get; set; } = true;
@@ -113,9 +118,7 @@ public partial class HexMapCanvas : Control
         playerAvatar.Show();
         var actor=snapshot.Characters.Single(c=>c.Id==snapshot.ControlledCharacterId);
         var next=HexNavigation.Position(snapshot.HexMap,actor);
-        bool sameActor=avatarPositionValid && world?.HexMap?.Regional?.Frontier is not null &&
-            world.HexMap.Regional.Seed==snapshot.HexMap.Regional.Seed && world.ControlledCharacterId==actor.Id &&
-            snapshot.Time?.DiscreteEvents?.WorldTime >= world.Time?.DiscreteEvents?.WorldTime;
+        bool sameActor = SameAvatarWorld(snapshot);
         avatarPositionValid = true;
         if(sameActor && next==walkTo) return;
         walkFrom=walkTo;
@@ -150,14 +153,38 @@ public partial class HexMapCanvas : Control
 
     public override void _Process(double delta)
     {
-        if (worldPaused || !avatarPositionValid || walkFraction >= 1) return;
-        walkFraction=Math.Min(1,walkFraction+(float)delta/walkDuration);
-        if(walkFraction>=1)
+        if (worldPaused || !avatarPositionValid) return;
+        if (walkFraction < 1)
         {
-            playerAvatar!.Call("update_activity",avatarActivity,false);
-            SetProcess(false);
+            walkFraction = Math.Min(1, walkFraction + (float)delta / walkDuration);
+            PositionAvatar();
+            if (walkFraction >= 1) ShowStationaryPose();
         }
-        PositionAvatar();
+        else if (mealSeconds > 0)
+        {
+            mealSeconds = Math.Max(0, mealSeconds - (float)delta);
+            if (mealSeconds == 0) ShowStationaryPose();
+        }
+        SetProcess(walkFraction < 1 || mealSeconds > 0);
+    }
+
+    private bool SameAvatarWorld(WorldState snapshot) =>
+        avatarPositionValid && world?.HexMap?.Regional?.Frontier is not null &&
+        world.HexMap.Regional.Seed == snapshot.HexMap?.Regional?.Seed &&
+        world.ControlledCharacterId == snapshot.ControlledCharacterId &&
+        snapshot.Time?.DiscreteEvents?.WorldTime >= world.Time?.DiscreteEvents?.WorldTime &&
+        snapshot.NextSequence >= avatarEventBoundary;
+
+    private void ShowStationaryPose()
+    {
+        if (mealPending)
+        {
+            mealPending = false;
+            if (avatarActivity.Length == 0) mealSeconds = .45f;
+        }
+        string pose = avatarActivity.Length > 0 ? avatarActivity : mealSeconds > 0 ? "eat" : "";
+        playerAvatar!.Call("update_activity", pose, worldPaused);
+        SetProcess(!worldPaused && mealSeconds > 0);
     }
 
     private void PositionAvatar()
@@ -191,12 +218,29 @@ public partial class HexMapCanvas : Control
             foreach (var elite in ecology.Individuals)
                 if (elite.Health > 0) RecordMonster(elite.Cell, elite.Species);
         }
+        bool sameAvatar = SameAvatarWorld(snapshot);
+        if (!sameAvatar)
+        {
+            mealPending = false;
+            mealSeconds = 0;
+        }
+        else
+        {
+            for (int index = snapshot.Events.Count - 1; index >= 0 && snapshot.Events[index].Sequence >= avatarEventBoundary; index--)
+            {
+                var item = snapshot.Events[index];
+                if (item.Kind != "TravelRationConsumed" || item.Detail != snapshot.ControlledCharacterId) continue;
+                mealPending = true;
+                break;
+            }
+        }
         UpdateAvatar(snapshot);
+        avatarEventBoundary = snapshot.NextSequence;
         if (playerAvatar is { Visible: true, SpriteFrames: not null })
         {
             var actor = snapshot.Characters.Single(character => character.Id == snapshot.ControlledCharacterId);
             avatarActivity = ActivePose(snapshot, actor);
-            if (walkFraction >= 1) playerAvatar.Call("update_activity", avatarActivity, worldPaused);
+            if (walkFraction >= 1) ShowStationaryPose();
         }
         world = snapshot;
         selected = selection;
