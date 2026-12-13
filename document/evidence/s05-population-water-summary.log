@@ -1,0 +1,12 @@
+2026-12-13 | S04/S05 淡水與聚落成長
+dev code baseline cee4f99 | SDK 8.0.428 | SettlementScenario controlled fixture
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false
+dotnet run --project tests/Acceptance/Acceptance.csproj -c Release --no-build -- --settlement-population-only
+dotnet run --project tests/Acceptance/Acceptance.csproj -c Release --no-build
+.tools/s05-population-water/population.log
+PASS S04/S05 freshwater changes only funded settlement growth and preserves its daily result on reload
+145/145 passed
+.tools/s05-population-water/full.log
+PASS S04/S05 freshwater changes only funded settlement growth and preserves its daily result on reload
+721/721 passed
+In the paid twenty-resident fixture, 20 surplus growth points become 25 beside a lake, while a 15 group shortage still loses 15. Save/reload retained the actual water classification, and a forged classification was rejected.

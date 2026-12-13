@@ -7,7 +7,29 @@ public sealed record SettlementResidentConsumption(string ResourceId, long Units
     public long MaximumUnits => MaximumUnitsPerResident ?? UnitsPerResident;
 }
 public sealed record SettlementPopulationGrowthRules(long InitialValue, long MinimumValue, long Threshold,
-    long PointsPerGroup, int PopulationPerThreshold);
+    long PointsPerGroup, int PopulationPerThreshold)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SettlementPopulationWaterRules? Water { get; init; }
+}
+public sealed record SettlementPopulationWaterRules(decimal Scarce, decimal Ordinary, decimal Abundant)
+{
+    public const string ConfigurationPath = "settlements/playable-demo-population-water.json";
+
+    public void Validate()
+    {
+        if (Scarce <= 0 || Scarce > Ordinary || Ordinary > Abundant || Abundant > 2)
+            throw new InvalidDataException($"{ConfigurationPath}: expected ordered growth ratios above zero through 2");
+    }
+
+    public long PositiveGrowth(long points, FreshWaterLevel source) => checked((long)decimal.Floor(points * (source switch
+    {
+        FreshWaterLevel.Scarce => Scarce,
+        FreshWaterLevel.Ordinary => Ordinary,
+        FreshWaterLevel.Abundant => Abundant,
+        _ => throw new InvalidDataException("Invalid freshwater level for population growth")
+    })));
+}
 public sealed record SettlementFarmWaterRules(decimal Scarce, decimal Ordinary, decimal Abundant)
 {
     public const string ConfigurationPath = "settlements/playable-demo-farm-water.json";
@@ -55,4 +77,6 @@ public sealed record SettlementPopulationReceipt(string Id, string SettlementId,
     public int NaturalDeaths { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public int? WorkingPopulationBefore { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public FreshWaterLevel? SettlementWater { get; init; }
 }

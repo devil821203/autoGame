@@ -18,6 +18,46 @@ internal static class SettlementPopulationTests
     }
     private static void Reject(WorldState w){try{_ = new SimulationEngine(w);}catch(InvalidDataException){return;}throw new Exception("Invalid population state accepted");}
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("S04/S05 freshwater changes only funded settlement growth and preserves its daily result on reload", () =>
+        {
+            var rules = GameConfiguration.Find().Read<SettlementPopulationWaterRules>(SettlementPopulationWaterRules.ConfigurationPath);
+            Check(rules.PositiveGrowth(20, FreshWaterLevel.Scarce) == 15 &&
+                rules.PositiveGrowth(20, FreshWaterLevel.Ordinary) == 20 &&
+                rules.PositiveGrowth(20, FreshWaterLevel.Abundant) == 25, "Water growth tiers differ from the candidate");
+            var legacy = World(41, 41);
+            var waterWorld = WorldCodec.Clone(legacy);
+            var settlement = waterWorld.Settlements.Single();
+            var map = waterWorld.HexMap!;
+            var site = map.Sites.Single(item => item.Id == settlement.SiteId);
+            var neighbor = map.Tiles.FindIndex(tile => tile.Coord.IsAdjacentTo(site.Anchor) && tile.PlaceId is null &&
+                tile.Settlement is null && !settlement.Buildings.Any(building => building.Position == tile.Coord));
+            map.Tiles[neighbor] = map.Tiles[neighbor] with { Terrain = HexTerrain.Lake };
+            Activate(waterWorld, rules);
+            var wet = new SimulationEngine(waterWorld);
+            var reference = new SimulationEngine(legacy);
+            Advance(wet, 30);
+            Advance(reference, 30);
+            var result = wet.Snapshot();
+            var receipt = result.SettlementPopulationGrowth.Single();
+            var referenceReceipt = reference.Snapshot().SettlementPopulationGrowth.Single();
+            Check(receipt.SettlementWater == FreshWaterLevel.Abundant && referenceReceipt.SettlementWater is null &&
+                receipt.ConsumedGroups == referenceReceipt.ConsumedGroups && receipt.MinimumGroups == referenceReceipt.MinimumGroups &&
+                receipt.Delta == 25 && referenceReceipt.Delta == 20, "Water changed resource backing or failed to scale surplus growth");
+            var copy = WorldCodec.Deserialize(WorldCodec.Serialize(result));
+            Check(WorldCodec.Digest(copy) == WorldCodec.Digest(result), "Settlement water evidence did not survive reload");
+            copy.SettlementPopulationGrowth[0] = copy.SettlementPopulationGrowth[0] with { SettlementWater = FreshWaterLevel.Scarce };
+            Reject(copy);
+
+            var shortage = World(5, 5, progress: 30);
+            Activate(shortage, rules);
+            var dry = new SimulationEngine(shortage);
+            Advance(dry, 30);
+            Check(dry.Snapshot().SettlementPopulationGrowth.Single().Delta == -15, "Freshwater displaced a real food or wood shortage");
+
+            static void Activate(WorldState world, SettlementPopulationWaterRules settings) =>
+                world.SettlementDailyEconomy = world.SettlementDailyEconomy! with
+                { PopulationGrowth = world.SettlementDailyEconomy.PopulationGrowth! with { Water = settings } };
+        }),
         ("Twenty residents consume twenty one complete groups and gain one growth point",()=>{
             var e=new SimulationEngine(World(21,21));Advance(e,30);var w=e.Snapshot();var s=w.Settlements.Single();
             Check(s.GrowthProgress==1&&s.Population==20&&w.SettlementConsumption.All(c=>c.Quantity==21),"21 group example wrong");
