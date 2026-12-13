@@ -529,6 +529,52 @@ internal static class HexWorldTests
             }
             finally { if (File.Exists(save)) File.Delete(save); }
         }),
+        ("S07 a ranked wolf matures at its own habitat without respawn, healing or duplicate growth after load", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(candidate => candidate.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("妖狼個體成長", 73419, role);
+            var map = world.HexMap!;
+            var field = map.DemoSpiritField!;
+            var rules = map.DemoWildlifeDanger!.HuntEncounter!;
+            var growth = rules.SpiritWolf!;
+            var site = map.DemoSpiritDeposits!.Deposits[0].Cell;
+            string place = RegionGeometry.LocalPlace(map, site);
+            string region = RegionGeometry.At(map, site)!.Id;
+            field.Cells[site.ToString()] = new(site, 1, 0);
+            var wolf = DemoPredatorEncounters.AddWolf(world, map, site, region, place, rules, useLocalSpirit: true);
+            int index = world.Characters.FindIndex(actor => actor.Id == wolf.Id);
+            int injuredHealth = wolf.Health - 2;
+            world.Characters[index] = wolf with { Health = injuredHealth };
+            Check(wolf is { DemoWolfRank: 1, DemoWolfGrowthDay: 0 }, "The depleted habitat did not produce a young ranked individual");
+            long daySeconds = DiscreteTime.SecondsPerStep(world) * world.Time!.Rules.TicksPerDay;
+            long firstGrowth = daySeconds * growth.GrowthIntervalDays;
+            var engine = new SimulationEngine(world);
+            engine.AdvanceTo(firstGrowth - daySeconds);
+            var before = engine.Snapshot();
+            Check(before.Characters[index].DemoWolfRank == 1, "Wolf matured before its own waiting period");
+            string save = Path.Combine(Path.GetTempPath(), $"s07-wolf-growth-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(save);
+                store.Save(save, before);
+                var replay = new SimulationEngine(store.Load(save));
+                engine.AdvanceTo(firstGrowth + daySeconds);
+                replay.AdvanceTo(firstGrowth + daySeconds);
+                var after = replay.Snapshot();
+                var grown = after.Characters[index];
+                Check(WorldCodec.Digest(after) == WorldCodec.Digest(engine.Snapshot()) &&
+                    grown.Id == wolf.Id && grown.DemoWolfRank == 2 && grown.DemoWolfGrowthDay == growth.GrowthIntervalDays &&
+                    grown.BaseAttack == wolf.BaseAttack + growth.AttackPerRank &&
+                    grown.BaseDefense == wolf.BaseDefense + growth.DefensePerRank && grown.Health == injuredHealth &&
+                    after.Events.Count(item => item.ActionId == wolf.Id && item.Kind == "SpiritWolfMatured") == 1 &&
+                    after.HexMap!.EcologyCombatants![wolf.Id] == map.EcologyCombatants![wolf.Id],
+                    "A growing wolf was reset, healed for free, rerolled, or promoted twice");
+                after.Characters[index] = grown with { DemoWolfGrowthDay = growth.GrowthIntervalDays + 2 };
+                Reject(after);
+            }
+            finally { if (File.Exists(save)) File.Delete(save); }
+        }),
         ("S06 a regional buyer can fund the first local herb delivery without prior trades", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

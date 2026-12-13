@@ -1,0 +1,5 @@
+2026-12-14 Asia/Taipei | S07/T14 | environmental maturation of persistent ranked wolves
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s07-ranked-wolf-growth/core (0 warnings / 0 errors).
+dotnet .tools/s07-ranked-wolf-growth/core/Acceptance.dll --hex-geometry-only (79/79); full dotnet .tools/s07-ranked-wolf-growth/core/Acceptance.dll (763/763). Raw .tools/s07-ranked-wolf-growth/{build,hex,full}.log.
+Test uses recovered spiritual energy in the same tile, timed real calendar events, injured persistent ranked wolf, actual SQLite before growth, equal digest, identity/HP/provenance retained, one upgrade, rejection of a future growth date.
+Optional GrowthIntervalDays uses Demo candidate 7 and retains old snapshots at zero; no automatic growth in a live battle. Active cross-region behavior, long-run same-version validation and Windows smoke still due.

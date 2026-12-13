@@ -103,6 +103,7 @@ public sealed partial class SimulationEngine
                 {
                     ActionExecutor.Emit(w, "calendar:" + w.Clock.Tick, "DayStarted", CalendarCalculator.Date(w.Clock.Tick, w.Time.Rules).ToString());
                     DemoSpiritGenerators.Advance(w);
+                    DemoPredatorEncounters.MatureRankedWolves(w);
                     DemoDenGrowth.Advance(w);
                 }
             }

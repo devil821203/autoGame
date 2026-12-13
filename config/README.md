@@ -629,3 +629,5 @@ Demo characters/playable-demo-attributes.json 的 SpiritRestMultiplier（0.01–
 `combat/playable-demo-channels.json` 的 `WaterGuidance` 只啟用新 Demo 在河段或湖岸使用術法＋水屬性；重用兩者原本真炁消耗，命中受傷且存活的敵人只在後方空格時退一格。活動指令及規則為可選欄，舊快照缺值視為停用。
 
 `world/playable-demo-travel-rations.json` 的 `MaximumDetourSteps` 允許額外 0–4 格，新 Demo 候選 2。只有本地取不到口糧且可支付至少一份時，才按本人已知格選一個附近聚落，一次改道。舊快照缺欄視為 0，未抵達不讀取該店庫存。
+
+`world/playable-demo-wildlife.json` 的 `SpiritWolf.GrowthIntervalDays` 設新 Demo 候選 7 日，0 停用，範圍 0–120。活著的非戰鬥有階狼在固定棲地靈氣可支持時，於日結升一階。`DemoWolfGrowthDay` 由同一個體保存，舊檔缺欄位維持原規則。

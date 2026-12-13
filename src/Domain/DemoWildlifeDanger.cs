@@ -52,7 +52,7 @@ public sealed record DemoPredatorEncounterRules(int MinimumDanger, int MaximumCh
             spirit.AttackPerRank is < 0 or > 1000 || spirit.DefensePerRank is < 0 or > 1000 ||
             WolfHealth + spirit.MaximumRank * spirit.HealthPerRank > 100 ||
             WolfAttack + spirit.MaximumRank * spirit.AttackPerRank > 1000 ||
-            WolfDefense + spirit.MaximumRank * spirit.DefensePerRank > 1000))
+            WolfDefense + spirit.MaximumRank * spirit.DefensePerRank > 1000 || spirit.GrowthIntervalDays is < 0 or > 120))
             throw new InvalidDataException($"{DemoWildlifeDangerRules.ConfigurationPath}: invalid ranked spirit wolves");
     }
 
@@ -62,7 +62,9 @@ public sealed record DemoPredatorEncounterRules(int MinimumDanger, int MaximumCh
     public static string PopulationId(HexCoord cell) => "hunt-wolves:" + cell;
 }
 
-public sealed record DemoSpiritWolfRules(int MaximumRank, int HealthPerRank, int AttackPerRank, int DefensePerRank);
+public sealed record DemoSpiritWolfRules(int MaximumRank, int HealthPerRank, int AttackPerRank, int DefensePerRank,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    int GrowthIntervalDays = 0);
 
 public static class DemoWildlifeDanger
 {

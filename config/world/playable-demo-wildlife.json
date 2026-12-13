@@ -27,7 +27,8 @@
       "MaximumRank": 4,
       "HealthPerRank": 4,
       "AttackPerRank": 1,
-      "DefensePerRank": 1
+      "DefensePerRank": 1,
+      "GrowthIntervalDays": 7
     }
   }
 }

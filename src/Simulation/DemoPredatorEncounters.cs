@@ -17,13 +17,39 @@ internal static class DemoPredatorEncounters
 
     internal static bool ValidRank(WorldState world, CharacterState character)
     {
-        if (character.DemoWolfRank == 0) return true;
+        if (character.DemoWolfRank == 0) return character.DemoWolfGrowthDay is null;
         int rank = character.DemoWolfRank;
         return world.HexMap?.DemoWildlifeDanger?.HuntEncounter is { SpiritWolf: { } spirit } rules &&
             rank > 0 && rank <= spirit.MaximumRank && IsBoundWolf(world, character) &&
             character.BaseAttack == rules.WolfAttack + rank * spirit.AttackPerRank &&
             character.BaseDefense == rules.WolfDefense + rank * spirit.DefensePerRank &&
-            character.Health <= rules.WolfHealth + rank * spirit.HealthPerRank;
+            character.Health <= rules.WolfHealth + rank * spirit.HealthPerRank &&
+            (character.DemoWolfGrowthDay is not { } growth || (spirit.GrowthIntervalDays > 0 && growth >= 0 &&
+                world.Time is { } time && growth <= world.Clock.Tick / time.Rules.TicksPerDay));
+    }
+
+    internal static void MatureRankedWolves(WorldState world)
+    {
+        if (world.HexMap is not { DemoWildlifeDanger.HuntEncounter: { SpiritWolf: { GrowthIntervalDays: > 0 } spirit } rules,
+                DemoSpiritField: { } field } || world.Time is not { } time) return;
+        long day = world.Clock.Tick / time.Rules.TicksPerDay;
+        for (int index = 0; index < world.Characters.Count; index++)
+        {
+            var wolf = world.Characters[index];
+            if (wolf is not { Health: > 0, DemoWolfRank: > 0, DemoWolfGrowthDay: { } lastDay, HexPosition: { } cell } ||
+                wolf.DemoWolfRank >= spirit.MaximumRank || day - lastDay < spirit.GrowthIntervalDays ||
+                BoardBattleActions.Participant(world, wolf.Id) || CombatActions.Active(world, wolf.Id) is not null ||
+                SpiritualEnergy.ReadField(field, cell, day).EffectiveLevel <= wolf.DemoWolfRank)
+                continue;
+            int rank = wolf.DemoWolfRank + 1;
+            world.Characters[index] = wolf with
+            {
+                Name = $"妖狼（{rank}階）", DemoWolfRank = rank, DemoWolfGrowthDay = day,
+                BaseAttack = rules.WolfAttack + rank * spirit.AttackPerRank,
+                BaseDefense = rules.WolfDefense + rank * spirit.DefensePerRank
+            };
+            ActionExecutor.Emit(world, wolf.Id, "SpiritWolfMatured", FormattableString.Invariant($"{rank}|{day}"));
+        }
     }
 
     internal static void AfterFailedHunt(WorldState world, ActionIntent hunt, CharacterState actor, HexTile tile) =>
@@ -92,6 +118,8 @@ internal static class DemoPredatorEncounters
         var defender = new CharacterState(id, rank > 0 ? $"妖狼（{rank}階）" : "野狼")
         {
             MonsterKind = MonsterKind.Wolf, DemoWolfRank = rank, Hostile = true,
+            DemoWolfGrowthDay = rank > 0 && spirit is { GrowthIntervalDays: > 0 }
+                ? world.Clock.Tick / world.Time!.Rules.TicksPerDay : null,
             Health = rules.WolfHealth + rank * (spirit?.HealthPerRank ?? 0),
             BaseAttack = rules.WolfAttack + rank * (spirit?.AttackPerRank ?? 0),
             BaseDefense = rules.WolfDefense + rank * (spirit?.DefensePerRank ?? 0), HexPosition = cell,
