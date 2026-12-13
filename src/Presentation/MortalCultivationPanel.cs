@@ -73,6 +73,7 @@ public partial class MortalCultivationPanel : VBoxContainer
             if (s.Awakening == QiAwakeningStage.Awakened && s.Stage == CultivationStage.Mortal)
                 lines.Add($"首次突破成功率 {lifeRules.SuccessChance(s):P1}｜耗用 {lifeRules.AttemptActionPoints} AP");
             if (s.DemoLife?.TrueQi is decimal qi) lines.Add($"真元 {qi:0.##}");
+            if (s.DemoLife?.SpiritEnergy is decimal spirit) lines.Add($"神元 {spirit:0.##}");
         }
         foreach (var aspect in Enum.GetValues<CultivationAspect>())
         {

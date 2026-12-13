@@ -443,6 +443,87 @@ internal static class BoardBattleTests
                 ineffective.Methods!.Learners[playerId][skill] == progress,
                 "A missed technique awarded practice or avoided the actual stamina charge");
         }),
+        ("S02 spirit energy remains spent across battles and recovers through ordinary rest", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("神元存續驗收", 73419, role);
+            var wolf = world.Characters.Single(actor => actor.MonsterKind == MonsterKind.Wolf);
+            int index = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var actor = world.Characters[index];
+            var cultivation = actor.MortalCultivation!;
+            actor = actor with
+            {
+                HexPosition = wolf.HexPosition, RegionId = wolf.RegionId, DemoLocationId = wolf.DemoLocationId,
+                MortalCultivation = cultivation with
+                {
+                    Stage = CultivationStage.Cultivator, Awakening = QiAwakeningStage.Awakened,
+                    QiInitiationExperience = world.MortalActionRules!.InitiationExperienceRequired,
+                    DemoLife = cultivation.DemoLife! with { VitalityLimit = world.Time!.DemoLifeRules!.FirstRealmYears, TrueQi = 16 }
+                }
+            };
+            world.Characters[index] = actor;
+            world.DemoAttributes = world.DemoAttributes! with
+            {
+                Attributes = world.DemoAttributes.Attributes.Select(rule => rule.Id switch
+                {
+                    DemoAttribute.SpiritEnergy or DemoAttribute.SpiritRecovery => rule with { BaseValue = 10 },
+                    DemoAttribute.TrueQi => rule with { BaseValue = 16 },
+                    _ => rule
+                }).ToArray()
+            };
+            var rules = world.CombatRules!.DemoChannels!;
+            world.CombatRules = world.CombatRules with
+            {
+                DemoChannels = rules with
+                {
+                    Hit = null, Critical = null,
+                    Retreat = rules.Retreat! with { MinimumPercent = 100, MaximumPercent = 100 }
+                }
+            };
+            var engine = new SimulationEngine(world);
+            ActionIntent Encounter(string id) => new(id, actor.Id, wolf.Id, "combat", 1, 0, DecisionSource.Player, ActionKind.Engage);
+            engine.Submit(Encounter("s02-spirit-first-battle"));
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value);
+            var first = engine.Snapshot();
+            var attack = Turn(first, "s02-spend-persistent-spirit", target: wolf.Id, actor: actor.Id);
+            engine.Submit(attack with { BoardTurn = attack.BoardTurn! with { Channel = BoardAttackChannel.Spirit } });
+            engine.Step();
+            var used = engine.Snapshot();
+            Check(used.Characters[index].MortalCultivation!.DemoLife is { SpiritEnergy: 2, TrueQi: 16 },
+                "The active spirit attack charged the wrong persistent resource");
+            var withdrawal = Turn(used, "s02-leave-first-battle", actor: actor.Id);
+            engine.Submit(withdrawal with { BoardTurn = withdrawal.BoardTurn! with { Retreat = true } });
+            engine.Step();
+            var escaped = engine.Snapshot();
+            string file = Path.Combine(Path.GetTempPath(), $"s02-spirit-reserve-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(file);
+                store.Save(file, escaped);
+                var resumed = new SimulationEngine(store.Load(file));
+                long beforeRest = resumed.WorldTimeSeconds!.Value + world.Time!.Rules.BattleActionPoints * DiscreteTime.SecondsPerStep(world);
+                resumed.AdvanceTo(beforeRest);
+                var saved = resumed.Snapshot();
+                resumed.Submit(Encounter("s02-spirit-second-battle"));
+                resumed.AdvanceTo(resumed.WorldTimeSeconds!.Value);
+                var second = resumed.Snapshot();
+                Check(second.BoardBattle is { Phase: BoardBattlePhase.Active, Id: "s02-spirit-second-battle" } &&
+                    DemoBoardChannels.SkillError(second, second.Characters[index], BoardAttackChannel.Spirit) is not null &&
+                    DemoBoardChannels.SkillError(second, second.Characters[index], BoardAttackChannel.Spell) is null,
+                    "Opening another battle refilled spirit charge or crossed into true qi");
+
+                var resting = new SimulationEngine(saved);
+                var rest = resting.ExecutePlayerActivity(new("s02-rest-persistent-spirit", actor.Id, actor.Id,
+                    "stamina", 1, 0, DecisionSource.Player, ActionKind.Rest));
+                Check(rest.Accepted, $"Ordinary rest was rejected for the depleted spirit reserve: {rest}");
+                resting.AdvanceTo(resting.WorldTimeSeconds!.Value + 2 * DiscreteTime.SecondsPerStep(world));
+                var recovered = resting.Snapshot().Characters[index].MortalCultivation!.DemoLife!;
+                Check(recovered.SpiritEnergy is > 2 and <= 10 && recovered.TrueQi == 16,
+                    "Rest failed to recover persistent spirit independently and within its cap");
+            }
+            finally { if (File.Exists(file)) File.Delete(file); }
+        }),
         ("S08 physical defense adds diminishing damage reduction and keeps the legacy calculation", () =>
         {
             int Damage(int defense) => CombatMath.Damage(100, defense, defenseScale: 100);

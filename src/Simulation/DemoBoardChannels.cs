@@ -51,8 +51,7 @@ public static class DemoBoardChannels
         int cost = CastingCost(world, actor, channel);
         if (channel == BoardAttackChannel.Spell && (actor.MortalCultivation.DemoLife?.TrueQi ?? 0) < cost)
             return "真炁不足。";
-        if (channel == BoardAttackChannel.Spirit &&
-            Stat(world, actor, DemoAttribute.SpiritEnergy) - Reserve(battle, actor.Id).SpentSpirit < cost)
+        if (channel == BoardAttackChannel.Spirit && AvailableSpirit(world, battle, actor) < cost)
             return "本場可用神元不足。";
         return null;
     }
@@ -68,7 +67,7 @@ public static class DemoBoardChannels
         {
             if (SkillError(world, actor, channel) is not null) continue;
             decimal available = channel == BoardAttackChannel.Spirit
-                ? Stat(world, actor, DemoAttribute.SpiritEnergy) - Reserve(battle, actor.Id).SpentSpirit
+                ? AvailableSpirit(world, battle, actor)
                 : actor.MortalCultivation.DemoLife?.TrueQi ?? 0;
             if (available < minimumCasts * CastingCost(world, actor, channel)) continue;
             int attack = Stat(world, actor, channel == BoardAttackChannel.Spirit ? DemoAttribute.SpiritAttack : DemoAttribute.SpellAttack);
@@ -141,6 +140,15 @@ public static class DemoBoardChannels
         int cost = CastingCost(world, actor, channel);
         if (channel == BoardAttackChannel.Spirit)
         {
+            if (world.DemoAttributes?.SpiritRestMultiplier is not null && actor.MortalCultivation is { DemoLife: { } life } cultivation)
+            {
+                decimal remaining = AvailableSpirit(world, battle, actor) - cost;
+                int index = world.Characters.FindIndex(character => character.Id == actor.Id);
+                world.Characters[index] = actor with
+                {
+                    MortalCultivation = cultivation with { DemoLife = life with { SpiritEnergy = remaining } }
+                };
+            }
             var charge = Reserve(battle, actor.Id);
             Set(battle, actor.Id, charge with { SpentSpirit = checked(charge.SpentSpirit + cost) });
             if (blocked > 0) Set(battle, target.Id, barrier with { SpiritAbsorbed = checked(barrier.SpiritAbsorbed + blocked) });
@@ -182,6 +190,14 @@ public static class DemoBoardChannels
 
     private static DemoBattleReserve Reserve(BoardBattle battle, string actor) =>
         battle.DemoReserves?.GetValueOrDefault(actor) ?? Empty;
+
+    private static decimal AvailableSpirit(WorldState world, BoardBattle battle, CharacterState actor)
+    {
+        int maximum = Stat(world, actor, DemoAttribute.SpiritEnergy);
+        return actor.MortalCultivation?.DemoLife?.SpiritEnergy is { } current
+            ? Math.Min(current, maximum)
+            : Math.Max(0, maximum - Reserve(battle, actor.Id).SpentSpirit);
+    }
 
     private static void Set(BoardBattle battle, string actor, DemoBattleReserve reserve) =>
         (battle.DemoReserves ??= new(StringComparer.Ordinal))[actor] = reserve;

@@ -99,7 +99,8 @@ internal static class MortalCultivationIntegrity
                     throw new InvalidDataException($"Demo lifespan requires rules: {actor.Id}");
                 DemoBreakthroughActions.Life(world, actor)!.Value.Validate();
                 if (life.MortalBaseYears < lifeRules.MortalMinimumYears || life.MortalBaseYears > lifeRules.MortalMaximumYears ||
-                    life.AdditionalYears < 0 || (s.Stage == CultivationStage.Mortal ? life.TrueQi.HasValue : life.TrueQi is null or < 0))
+                    life.AdditionalYears < 0 || (s.Stage == CultivationStage.Mortal ? life.TrueQi.HasValue : life.TrueQi is null or < 0) ||
+                    life.SpiritEnergy is { } spirit && (spirit < 0 || world.DemoAttributes?.SpiritRestMultiplier is null))
                     throw new InvalidDataException($"Invalid Demo lifespan or first-realm resource: {actor.Id}");
                 if (life.NaturalDeathAtTick is long deathTick && (deathTick <= 0 || deathTick > world.Clock.Tick ||
                     actor.Health != 0 || actor.SeverelyInjured ||

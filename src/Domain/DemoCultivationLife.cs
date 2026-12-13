@@ -28,6 +28,8 @@ public sealed record DemoCultivationLife(long BirthYear, int MortalBaseYears, lo
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public long? NaturalDeathAtTick { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? SpiritEnergy { get; init; }
 
     public DemoLifeSpan At(long year, CultivationStage stage, DemoCultivationLifeRules rules)
     {

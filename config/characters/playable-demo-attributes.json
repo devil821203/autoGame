@@ -2,6 +2,7 @@
   "InnateComprehension": true,
   "RestRecoveryReference": 10,
   "TrueQiRestMultiplier": 0.2,
+  "SpiritRestMultiplier": 0.1,
   "PhysicalEffortReference": 10,
   "Attributes": [
     {"Id": "SpiritShield", "Name": "神障", "PrimaryAspect": "Spirit", "BaseValue": 0, "SpiritPerLevel": 1, "BodyPerLevel": 0, "QiPerLevel": 0},
