@@ -9,7 +9,7 @@ internal static class DemoDenGrowth
     internal static void Advance(WorldState world)
     {
         if (world.HexMap is not { Regional.Frontier: not null, NodeHistory: { } history, Ecology: { } ecology,
-                DemoWildlifeDanger: { DenGrowth: { } growth, HuntEncounter: { } predators } } map ||
+                DemoWildlifeDanger: { DenGrowth: { } growth, HuntEncounter: { } predators } danger } map ||
             world.Time is not { } time || world.Clock.Tick <= 0 || world.Clock.Tick % time.Rules.TicksPerDay != 0)
             return;
 
@@ -25,15 +25,26 @@ internal static class DemoDenGrowth
             .Select(population => population.Id).ToHashSet(StringComparer.Ordinal);
         var nearby = established.Where(source => livingSources.Contains(source.SourceId))
             .SelectMany(source => source.Anchor.Neighbors()).Where(cell => !occupied.Contains(cell)).ToHashSet();
-        if (nearby.Count == 0) return;
+        long day = world.Clock.Tick / time.Rules.TicksPerDay;
+        bool checkAmbient = growth.Ambient is { } ambient && day % ambient.CheckEveryDays == 0;
+        if (nearby.Count == 0 && !checkAmbient) return;
 
-        var candidate = map.Tiles.Where(tile => nearby.Contains(tile.Coord) && tile.Terrain == HexTerrain.Plains &&
-                HexNavigation.Passable(tile) && tile.PlaceId is null && tile.Settlement is null && tile.LocalOrganizationId is null)
+        var candidate = map.Tiles.Where(tile => (checkAmbient || nearby.Contains(tile.Coord)) && tile.Terrain == HexTerrain.Plains &&
+                HexNavigation.Passable(tile) && tile.PlaceId is null && tile.Settlement is null && tile.LocalOrganizationId is null &&
+                !occupied.Contains(tile.Coord))
             .Select(tile => (Tile: tile, Region: RegionGeometry.At(map, tile.Coord)))
             .Where(site => site.Region is not null && regionDens[site.Region.Id].Count() < growth.MaximumActiveDensPerRegion)
-            .Select(site => (site.Tile, RegionId: site.Region!.Id, Danger: DemoWildlifeDanger.At(world, site.Tile) ?? 0))
-            .Where(site => site.Danger >= growth.MinimumDanger)
-            .OrderByDescending(site => site.Danger).ThenBy(site => site.Tile.Coord.Q).ThenBy(site => site.Tile.Coord.R)
+            .Select(site =>
+            {
+                int spread = nearby.Contains(site.Tile.Coord) ? DemoWildlifeDanger.At(world, site.Tile) ?? 0 : 0;
+                int ambientDanger = checkAmbient ? DemoWildlifeDanger.AmbientAt(map, site.Tile, danger, day) : 0;
+                return (site.Tile, RegionId: site.Region!.Id, Spread: spread, Ambient: ambientDanger);
+            })
+            .Where(site => site.Spread >= growth.MinimumDanger ||
+                checkAmbient && site.Ambient >= growth.Ambient!.MinimumDanger)
+            .OrderByDescending(site => site.Spread >= growth.MinimumDanger)
+            .ThenByDescending(site => Math.Max(site.Spread, site.Ambient))
+            .ThenBy(site => site.Tile.Coord.Q).ThenBy(site => site.Tile.Coord.R)
             .FirstOrDefault();
         if (candidate.Tile is not { } tile) return;
 

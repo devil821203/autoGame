@@ -1,0 +1,6 @@
+2026-12-14 | 調整01 S07 F32／F40／T14，獨立自然棲地。
+純 a6c35d4 雙種子首年無新巢，原初活巢鄰地可用危險 40，低於既有擴散 48。兩個 Seed 四地區無活巢時各有強靈氣生境地格危險 17。原始 .tools/s07-den-calibration/probe.log。
+每30日採樣一次符合環境危險17的既有野地，分開計算地形與有效靈氣；既有巢穴殘留不列為自然成巢門檻。舊擴散仍要求48，同日最多一處，按原地區上限、用地保護、既有歷史及生態占用。
+用 73419／73420 的正常新局縮短採樣間距至2日驗證：首日無自然成巢、耗盡靈氣者到第2日仍無新巢、充足地格按正常日結成立並產出妖狼階級。無新增固定生成地點。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false；Acceptance.dll --hex-geometry-only 74/74、完整 748/748。原始 .tools/s07-ambient-den/{build,hex,full}.log。
+待新版原始30日設定雙種子實測、Windows 整合與人工。配對目標選擇已依實測，保留原始分布及設定的差異。

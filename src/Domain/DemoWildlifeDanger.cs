@@ -20,12 +20,18 @@ public sealed record DemoWildlifeDangerRules(int Plains, int Desert, int ForestB
             throw new InvalidDataException($"{ConfigurationPath}: invalid terrain or den danger values");
         HuntEncounter?.Validate();
         if (DenGrowth is { } growth && (HuntEncounter is null ||
-            growth.MinimumDanger is < 1 or > 100 || growth.MaximumActiveDensPerRegion is < 1 or > 10))
+            growth.MinimumDanger is < 1 or > 100 || growth.MaximumActiveDensPerRegion is < 1 or > 10 ||
+            growth.Ambient is { } ambient &&
+            (ambient.MinimumDanger is < 1 or > 100 || ambient.CheckEveryDays is < 1 or > 120)))
             throw new InvalidDataException($"{ConfigurationPath}: invalid den growth values");
     }
 }
 
-public sealed record DemoDenGrowthRules(int MinimumDanger, int MaximumActiveDensPerRegion);
+public sealed record DemoDenGrowthRules(int MinimumDanger, int MaximumActiveDensPerRegion,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    DemoAmbientDenRules? Ambient = null);
+
+public sealed record DemoAmbientDenRules(int MinimumDanger, int CheckEveryDays);
 
 public sealed record DemoPredatorEncounterRules(int MinimumDanger, int MaximumChancePercent, int WolfHealth,
     int WolfAttack, int WolfDefense,
@@ -60,13 +66,24 @@ public sealed record DemoSpiritWolfRules(int MaximumRank, int HealthPerRank, int
 
 public static class DemoWildlifeDanger
 {
+    public static int AmbientAt(HexMapState map, HexTile tile, DemoWildlifeDangerRules rules, long day)
+    {
+        if (HexNavigation.IsWater(tile)) return 0;
+        int terrain = (tile.Terrain == HexTerrain.Desert ? rules.Desert : rules.Plains) +
+            (tile.Forest ? rules.ForestBonus : 0) + (tile.Mountain ? rules.MountainBonus : 0);
+        int spirit = rules.DangerPerSpiritLevel > 0 && map.DemoSpiritField is { } field
+            ? SpiritualEnergy.ReadField(field, tile.Coord, day).EffectiveLevel * rules.DangerPerSpiritLevel
+            : 0;
+        return Math.Min(100, terrain + spirit);
+    }
+
     public static int? At(WorldState world, HexTile tile)
     {
         if (world.HexMap?.DemoWildlifeDanger is not { } rules || world.Time is not { } time)
             return null;
         if (HexNavigation.IsWater(tile)) return 0;
-        int terrain = (tile.Terrain == HexTerrain.Desert ? rules.Desert : rules.Plains) +
-            (tile.Forest ? rules.ForestBonus : 0) + (tile.Mountain ? rules.MountainBonus : 0);
+        long day = world.Clock.Tick / time.Rules.TicksPerDay;
+        int ambient = AmbientAt(world.HexMap, tile, rules, day);
         int strongestDen = 0;
         foreach (var den in world.HexMap.NodeHistory ?? [])
         {
@@ -85,11 +102,7 @@ public static class DemoWildlifeDanger
             }
             strongestDen = Math.Max(strongestDen, (int)contribution);
         }
-        int spiritDanger = rules.DangerPerSpiritLevel > 0 && world.HexMap.DemoSpiritField is { } field
-            ? SpiritualEnergy.ReadField(field, tile.Coord, world.Clock.Tick / time.Rules.TicksPerDay).EffectiveLevel *
-                rules.DangerPerSpiritLevel
-            : 0;
-        int danger = Math.Min(100, terrain + strongestDen + spiritDanger);
+        int danger = Math.Min(100, ambient + strongestDen);
         if (rules.HuntEncounter is { DefeatedWolfDangerReduction: > 0 } encounters &&
             world.HexMap.Ecology is { } ecology && ecology.Populations.Any(group => group.Count == 0 && group.Cell == tile.Coord &&
                 group.Species == "wolf" && group.Capacity == 1 && group.Id == DemoPredatorEncounterRules.PopulationId(tile.Coord)))

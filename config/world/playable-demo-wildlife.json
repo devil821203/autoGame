@@ -9,7 +9,11 @@
   "DangerPerSpiritLevel": 4,
   "DenGrowth": {
     "MinimumDanger": 48,
-    "MaximumActiveDensPerRegion": 2
+    "MaximumActiveDensPerRegion": 2,
+    "Ambient": {
+      "MinimumDanger": 17,
+      "CheckEveryDays": 30
+    }
   },
   "HuntEncounter": {
     "MinimumDanger": 50,

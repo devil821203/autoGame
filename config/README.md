@@ -587,3 +587,5 @@ Demo world/playable-demo-wildlife.json 的 DenGrowth.MinimumDanger（1–100，�
 Demo combat/playable-demo-channels.json 的 ChannelInitiative 開啟有效的三系先攻。合法靈魂攻擊使用神速，合法術法攻擊使用運炁，其他動作用迅捷。缺省或 false 沿原保存速度。
 
 Demo world/playable-demo-wildlife.json 的 HuntEncounter.SpiritWolf 用於旅途及新巢守衛首次生成，MaximumRank 1–30 候選4、每階 HealthPerRank 候選4、AttackPerRank 與 DefensePerRank 均1。配置驗證總生命不超過100、攻防不超過1000；老存檔缺節點沿原狼。
+
+Demo DenGrowth.Ambient 的 MinimumDanger 為地形與有效靈氣危險總門檻（1–100，候選17），CheckEveryDays 是週期日數（1–120，候選30）。缺節點時只用既有活巢擴散。

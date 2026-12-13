@@ -242,6 +242,46 @@ internal static class HexWorldTests
             }
             finally { if (File.Exists(path)) File.Delete(path); }
         }),
+        ("S07 periodically forms a habitat den only where actual ambient danger supports it", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            foreach (ulong seed in new ulong[] { 73419, 73420 })
+            {
+                var world = PlayableDemoScenario.Create("棲地巢穴驗收", seed, role);
+                var map = world.HexMap!;
+                var rules = map.DemoWildlifeDanger!;
+                var growth = rules.DenGrowth!;
+                Check(growth.Ambient is { MinimumDanger: 17, CheckEveryDays: 30 }, "The habitat rules did not load");
+                map.DemoWildlifeDanger = rules with { DenGrowth = growth with { Ambient = growth.Ambient! with { CheckEveryDays = 2 } } };
+                var original = map.NodeHistory!.Single(node => node.Kind == HexWorldNodeKind.MonsterDen);
+                long day = world.Time!.Rules.TicksPerDay * DiscreteTime.SecondsPerStep(world);
+                var engine = new SimulationEngine(world);
+                engine.AdvanceTo(day);
+                var before = engine.Snapshot();
+                Check(before.HexMap!.NodeHistory!.All(node => !node.Id.StartsWith("wild-den:", StringComparison.Ordinal)),
+                    "The world seeded a den before the configured habitat check");
+
+                var depleted = WorldCodec.Clone(before);
+                var field = depleted.HexMap!.DemoSpiritField!;
+                foreach (var tile in depleted.HexMap.Tiles.Where(tile => HexNavigation.Passable(tile)))
+                    if (SpiritualEnergy.BaseLevel(tile.Coord, field.Veins) > 0)
+                        field.Cells[tile.Coord.ToString()] = new(tile.Coord, 0, 1);
+                var control = new SimulationEngine(depleted);
+                control.AdvanceTo(day * 2);
+                Check(control.Snapshot().HexMap!.NodeHistory!.All(node => !node.Id.StartsWith("wild-den:", StringComparison.Ordinal)),
+                    "The world seeded an ambient den without the necessary local spirit");
+
+                engine.AdvanceTo(day * 2);
+                var founded = engine.Snapshot();
+                var den = founded.HexMap!.NodeHistory!.Single(node => node.Id.StartsWith("wild-den:", StringComparison.Ordinal));
+                var selected = founded.HexMap.Tiles.Single(tile => tile.Coord == den.Anchor);
+                Check(!den.Anchor.IsAdjacentTo(original.Anchor) && selected.LocalOrganizationId is null &&
+                    DemoWildlifeDanger.AmbientAt(founded.HexMap, selected, rules, 2) >= 17 &&
+                    founded.Characters.Any(actor => actor.HexPosition == den.Anchor && actor.DemoWolfRank >= 3),
+                    "A real habitat did not found its own persistent, ranked wolf den");
+            }
+        }),
         ("S07 a failed hunt at a dangerous hex opens and restores one real predator battle", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
