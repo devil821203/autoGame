@@ -1,0 +1,8 @@
+2026-12-14 Asia/Taipei | 調整01 S09／D10 | dev 52e07b7
+前置既有唯讀角色紀錄及 R3 實際 Trace。僅在開發模式為被觀察角色保留於既有 300 行、存讀不寫新增欄位，未抓取畫面兩次更新之間的每次內部決策。
+dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false -m:1；0 警告、0 錯誤。
+Godot 4.7.2 Mono --path src/Presentation --resolution <1280x720|1920x1080> --position 0,0 -- --developer-mode --event-decisions-smoke。兩視窗均有 NPC_DECISION_JOURNAL_PASS、EVENT_DECISIONS_UI_SMOKE_PASS。
+Godot 1280x720 -- --playable-demo --player-panels-smoke，維持玩家模式診斷資訊限制。三程序退出 0，3/3。
+兩次不同 NPC 真實決策皆保留；重繪相同 Trace 無重複。現有存讀接續、市場、福利及玩家面板案同於此次回歸。
+`.tools/s09-npc-decision-journal/{build,developer-1280x720,developer-1920x1080,player}.log`；核心前輪 769/769。新增 Windows dev case 待下一封裝。
+查此筆提交 git log -1 --format=%H -- document/evidence/s09-npc-decision-journal-summary.log。

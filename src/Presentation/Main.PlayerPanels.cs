@@ -53,7 +53,7 @@ public partial class Main
             if (!actorDetails.Text.Contains($"{crystal.Name} {Inventory.Balance(world,world.ControlledCharacterId,crystal.ResourceId!)}｜") ||
                 !actorDetails.Text.Contains($"錢財 {Inventory.Balance(world,world.ControlledCharacterId,"spirit-stone")}｜") ||
                 !actorDetails.Text.Contains(role.ActiveGoal) || !actorDetails.Text.Contains("依本人已知藥價採買") ||
-                actorDetails.Text.Contains("他人未送達的原因"))
+                actorDetails.Text.Contains("他人未送達的原因") || characterJournal.DisplayText.Contains("決策｜"))
                 throw new InvalidOperationException("Player goal or personal decision attribution failed");
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             if(!actorDetails.Text.Contains("生命") || actorDetails.Text.Contains("煉丹熟練") || actorDetails.Text.Contains("財富需求") || status.Text.Contains("相容步進"))

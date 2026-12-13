@@ -17,6 +17,7 @@ public partial class CharacterJournalWindow : Window
         public Dictionary<string, string> Previous = [];
         public long NextSequence;
         public long Revision;
+        public long? LastDecisionAt;
     }
     private readonly Dictionary<string, Journal> journals = new(StringComparer.Ordinal);
     private List<string> lines => journals[actorId!].Lines;
@@ -42,7 +43,7 @@ public partial class CharacterJournalWindow : Window
         var column = new VBoxContainer(); margin.AddChild(column);
         column.AddChild(new Label { Text = PlayerKnowledgeOnly
             ? "本人行動、物品收支與狀態變化｜保留最近300筆。"
-            : "唯讀角色觀察｜行動、物品收支與狀態變化\n每人保留開始觀察後最近300筆；切角色保留紀錄，切世界／讀檔重新開始。" });
+            : "唯讀角色觀察｜行動、物品收支、狀態與觀察到的決策\n每人保留開始觀察後最近300筆；切角色保留紀錄，切世界／讀檔重新開始。" });
         characters = new OptionButton { Visible = !PlayerKnowledgeOnly }; column.AddChild(characters);
         characters.ItemSelected += n => SelectActor(ids[(int)n]);
         text = new RichTextLabel { SizeFlagsVertical = Control.SizeFlags.ExpandFill, ScrollFollowing = true }; column.AddChild(text);
@@ -102,6 +103,16 @@ public partial class CharacterJournalWindow : Window
                 HasActionPrefix(e.ActionId, journal.ActionPrefixes) || e.Detail == actor.Id ||
                 e.Detail.StartsWith(detailPrefix, StringComparison.Ordinal);
             if (own) Add(e.Tick, "行動", $"{e.Kind}｜{e.Detail}");
+        }
+        if (!PlayerKnowledgeOnly && w.Time?.EventDecisions?.Traces.TryGetValue(actor.Id, out var trace) == true &&
+            journal.LastDecisionAt != trace.AtSeconds)
+        {
+            journal.LastDecisionAt = trace.AtSeconds;
+            var rejected = trace.Candidates.Where(candidate => candidate.Rejected is not null).ToArray();
+            string decision = $"{trace.AtSeconds} 秒｜{trace.Detail}｜選擇 {trace.SelectedAction ?? "無"}";
+            if (rejected.Length > 0)
+                decision += $"｜{rejected.Length} 個候選未通過｜{rejected[0].Kind} {rejected[0].Rejected}";
+            Add(w.Clock.Tick, "決策", decision);
         }
         var values = new Dictionary<string, string> {
             ["位置"] = actor.DemoLocationId + (actor.HexPosition is { } hex ? $" ({hex.Q},{hex.R})" : ""),

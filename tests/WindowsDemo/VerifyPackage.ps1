@@ -21,6 +21,7 @@ $requiredFiles = @(
 $previousProfile = $env:APPDATA
 $cases = [ordered]@{
     'journal-visibility-smoke' = @('JOURNAL_VISIBILITY_PASS playerView=True', 'JOURNAL_EVENT_KIND_SCOPE_PASS')
+    'event-decisions-smoke' = @('EVENT_DECISIONS_UI_SMOKE_PASS', 'NPC_DECISION_JOURNAL_PASS')
     'journey-journal-smoke' = @('JOURNEY_JOURNAL_PASS live_arrival=true known_map_focus=true foreign_arrival_hidden=true', 'CHARACTER_JOURNAL_PLAYER_SCOPE_PASS')
     'settlement-visibility-smoke' = 'SETTLEMENT_VISIBILITY_PASS'
     'equipment-repair-smoke' = @('EQUIPMENT_REPAIR_UI_SMOKE_PASS playerKnowledgeOnly=True', 'EQUIPMENT_REPAIR_SELECTION_PASS')
@@ -105,7 +106,7 @@ try {
     $retainSandbox = $true
     foreach ($name in $cases.Keys) {
         $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox ('profile-' + $name))).FullName
-        $developerCase = $name -in @('market-orders-smoke', 'external-market-smoke', 'settlement-smoke', 'regional-world-smoke', 'player-control-smoke', 'method-smoke', 'board-battle-smoke', 'phase2-smoke', 'settlement-management-smoke', 'organization-labor-smoke', 'w8-construction-smoke', 'specialists-smoke', 'social-smoke', 'governance-smoke', 'sect-facility-smoke', 'combat-smoke', 'character-follow-smoke', 'character-attributes-smoke', 'life-skills-smoke')
+        $developerCase = $name -in @('event-decisions-smoke', 'market-orders-smoke', 'external-market-smoke', 'settlement-smoke', 'regional-world-smoke', 'player-control-smoke', 'method-smoke', 'board-battle-smoke', 'phase2-smoke', 'settlement-management-smoke', 'organization-labor-smoke', 'w8-construction-smoke', 'specialists-smoke', 'social-smoke', 'governance-smoke', 'sect-facility-smoke', 'combat-smoke', 'character-follow-smoke', 'character-attributes-smoke', 'life-skills-smoke')
         $resolution = if ($developerCase) { '1920x1080' } else { '1280x720' }
         $options = @()
         if ($developerCase -or $name -in @('sect-scene-smoke', 'hex-world-smoke')) { $options += '--developer-mode' }
