@@ -49,6 +49,7 @@ public partial class Main
             VerifyMapAvatarCatchup(canvas, sample, at);
             await VerifyMapAvatarFallback(viewport, canvas, sample);
             await VerifyMapRest(viewport, canvas, sample);
+            VerifyMapActivityPoses(canvas, sample);
             async Task<(Color Visible,Color Fog)> RenderAt(WorldState frame)
             {
                 canvas.Refresh(frame,null);
@@ -87,7 +88,9 @@ public partial class Main
                 ?? throw new InvalidOperationException("Meditation did not start: " + accepted);
             var original = sample;
             sample = WorldCodec.Deserialize(WorldCodec.Serialize(running));
-            if (idle.SequenceEqual(await AvatarPixels())) throw new InvalidOperationException("Restored running meditation missing from map");
+            if (idle.SequenceEqual(await AvatarPixels()) ||
+                canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar").Animation.ToString() != "activity_cultivate")
+                throw new InvalidOperationException("Restored running meditation is missing its map pose");
             using (var capture = viewport.GetTexture().GetImage())
             {
                 var path = ProjectSettings.GlobalizePath("user://restored-training.png");
@@ -133,6 +136,8 @@ public partial class Main
             int fill = await WorkPixels(halfway);
             if (fill is < 11 or > 15 || fill != await WorkPixels(WorldCodec.Clone(halfway)))
                 throw new InvalidOperationException($"Gather progress did not reflect elapsed time or replay: {fill}");
+            if (canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar").Animation.ToString() != "activity_gather")
+                throw new InvalidOperationException("Running gathering is missing its map pose");
             using (var capture = viewport.GetTexture().GetImage())
                 if (capture.SavePng(ProjectSettings.GlobalizePath("user://gather-halfway.png")) != Error.Ok)
                     throw new IOException("Unable to capture gather progress");
@@ -423,17 +428,49 @@ public partial class Main
 
         string digest = WorldCodec.Digest(resting);
         int shown = await MarkerPixels(resting);
+        var avatar = canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
+        if (avatar.Animation.ToString() != "activity_rest")
+            throw new InvalidOperationException("Real rest did not select the resting pose");
         var restored = WorldCodec.Deserialize(WorldCodec.Serialize(resting));
-        if (shown == 0 || await MarkerPixels(restored) != shown || WorldCodec.Digest(resting) != digest)
+        if (shown == 0 || await MarkerPixels(restored) != shown || WorldCodec.Digest(resting) != digest ||
+            avatar.Animation.ToString() != "activity_rest")
             throw new InvalidOperationException("Rest did not render consistently across refresh and save/load");
+        using (var image = viewport.GetTexture().GetImage())
+            if (image.SavePng(ProjectSettings.GlobalizePath("user://world-avatar-rest.png")) != Error.Ok)
+                throw new IOException("Unable to capture the resting map avatar");
         var resumed = new SimulationEngine(restored);
         for (int pulse = 0; pulse < 10 && IsResting(resumed.Snapshot()); pulse++)
             resumed.AdvanceTo(resumed.WorldTimeSeconds!.Value + DiscreteTime.SecondsPerStep(restored));
         var settled = resumed.Snapshot();
-        if (IsResting(settled) || await MarkerPixels(settled) != 0)
+        if (IsResting(settled) || await MarkerPixels(settled) != 0 ||
+            !avatar.Animation.ToString().StartsWith("idle_", StringComparison.Ordinal))
             throw new InvalidOperationException("Rest marker remained after the actual recovery resolved");
         canvas.Refresh(original, null);
         GD.Print($"MAP_REST_PASS real_start=true pixels={shown} restored=true settled=true unchanged_world=true");
+    }
+
+    private static void VerifyMapActivityPoses(HexMapCanvas canvas, WorldState original)
+    {
+        var avatar = canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
+        var probes = new (ActionKind Kind, string Pose)[]
+        {
+            (ActionKind.Gather, "gather"), (ActionKind.ConstructBuilding, "build"), (ActionKind.Cultivate, "cultivate")
+        };
+        foreach (var (kind, pose) in probes)
+        {
+            var fixture = WorldCodec.Clone(original);
+            var action = new ActionIntent($"activity-visual:{pose}", fixture.ControlledCharacterId, fixture.ControlledCharacterId,
+                "fixture", 1, 0, DecisionSource.Player, kind);
+            fixture.Scheduled.Add(new(fixture.NextSequence++, fixture.Clock.Tick + 1, action));
+            string digest = WorldCodec.Digest(fixture);
+            canvas.Refresh(fixture, null);
+            var name = "activity_" + pose;
+            if (avatar.Animation.ToString() != name || avatar.SpriteFrames.GetFrameTexture(name, 0) is not AtlasTexture ||
+                WorldCodec.Digest(fixture) != digest)
+                throw new InvalidOperationException($"Visible scheduled {pose} did not use its atlas pose independently of the world");
+        }
+        canvas.Refresh(original, null);
+        GD.Print("MAP_ACTIVITY_POSES_PASS gather=true build=true cultivate=true unchanged_world=true");
     }
 
     private async Task VerifyMapAvatarFallback(SubViewport viewport, HexMapCanvas canvas, WorldState world)

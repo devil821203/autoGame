@@ -1,0 +1,9 @@
+OpenAI built-in ImageGen, 2026-12-14 Asia/Taipei, wanderer-activities-v01
+Reference: src/Presentation/assets/characters/portraits/wanderer_male_v01.png
+
+Use case: stylized-concept.
+Asset type: transparent Godot 2D world-map activity sprite atlas, same character as the reference image supplied by the project.
+Composition: one six-frame master sheet in landscape 1536 by 1024, exact 3 columns by 2 rows, equal 512x512 cells, one complete standalone figure to a cell. Preserve generous true transparent margin between figures. Character face and props must read at small sprite scale. Common bottom contact at about 80% of each cell, no pose crosses cell boundary.
+Subject: same original chibi ancient Chinese cultivator, dark hair in topknot with teal jade hairpin and streamer, desaturated pine-teal outer robes with gold cuff trim, ivory bamboo-patterned inner robe, black cloth boots. Slightly angled toward the lower-right camera, full figure. Hand-painted non-pixel-art 2D style, muted soft colors, same scale and identity across sprites.
+Top left gathers herbs, kneeling one knee, touching a tiny jade-green sprig. Top middle builds, using a short wooden mallet over a short single piece of yellow-brown wood. Top right cultivates, upright cross-legged dispassionate meditation, palms meeting and dark topknot accent. Bottom left rests lying on side with head supported by bent arm and a folded sleeve, eyes closed, no bed. Bottom middle eats, standing while eating from a small bowl, one hand lifted. Bottom right carries, standing with a tied plain light brown material bundle held in both hands. Keep props within each silhouette.
+Real RGBA alpha: fully transparent everywhere outside individual figures and minimal associated props. No grid marks, lettering, backdrops, panels, fog, luminous halos, cast shadows, floating effects, extra objects or figures.

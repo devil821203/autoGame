@@ -25,6 +25,7 @@ public partial class HexMapCanvas : Control
     private float walkDuration;
     private bool avatarPositionValid;
     private bool worldPaused;
+    private string avatarActivity = "";
 
     public void SetWorldPaused(bool paused)
     {
@@ -153,7 +154,7 @@ public partial class HexMapCanvas : Control
         walkFraction=Math.Min(1,walkFraction+(float)delta/walkDuration);
         if(walkFraction>=1)
         {
-            playerAvatar!.Call("update_motion",Vector2.Zero,false);
+            playerAvatar!.Call("update_activity",avatarActivity,false);
             SetProcess(false);
         }
         PositionAvatar();
@@ -191,11 +192,32 @@ public partial class HexMapCanvas : Control
                 if (elite.Health > 0) RecordMonster(elite.Cell, elite.Species);
         }
         UpdateAvatar(snapshot);
+        if (playerAvatar is { Visible: true, SpriteFrames: not null })
+        {
+            var actor = snapshot.Characters.Single(character => character.Id == snapshot.ControlledCharacterId);
+            avatarActivity = ActivePose(snapshot, actor);
+            if (walkFraction >= 1) playerAvatar.Call("update_activity", avatarActivity, worldPaused);
+        }
         world = snapshot;
         selected = selection;
         Follow();
         PositionAvatar();
         QueueRedraw();
+    }
+
+    private static string ActivePose(WorldState snapshot, CharacterState actor)
+    {
+        if (actor.Health <= 0) return "";
+        if (actor.Stamina is { Resting: true } || snapshot.Time?.ApRestingActors.Contains(actor.Id) == true) return "rest";
+        if (snapshot.MortalTrainingWork.Any(training => training.Intent.ActorId == actor.Id)) return "cultivate";
+        var work = snapshot.Scheduled.FirstOrDefault(task => task.Intent.ActorId == actor.Id)?.Intent.Kind;
+        return work switch
+        {
+            ActionKind.ConstructBuilding => "build",
+            ActionKind.Gather or ActionKind.SectGather or ActionKind.GatherWildFood => "gather",
+            ActionKind.Cultivate or ActionKind.StudyWithMentor => "cultivate",
+            _ => ""
+        };
     }
 
     private void RecordMonster(HexCoord cell, string species) =>

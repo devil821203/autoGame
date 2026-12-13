@@ -1,6 +1,9 @@
 param(
     [string]$MasterPath = (Join-Path $PSScriptRoot 'mountain_wolf_combat_master_v01.png'),
-    [string]$AtlasPath = (Join-Path $PSScriptRoot '../../src/Presentation/assets/monsters/mountain_wolf_combat_atlas_v01.png')
+    [string]$AtlasPath = (Join-Path $PSScriptRoot '../../src/Presentation/assets/monsters/mountain_wolf_combat_atlas_v01.png'),
+    [ValidateRange(90, 120)][int]$FootY = 112,
+    [ValidateRange(0.16, 0.25)][double]$Scale = 0.25,
+    [ValidateRange(0, 32)][int]$MinimumMargin = 20
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,7 +31,8 @@ try {
                 $bottom = [Math]::Max($bottom, $scanY)
             }
         }
-        if ($left -lt 20 -or $right -gt 491 -or $top -lt 20 -or $bottom -gt 491 -or $right -le $left -or $bottom -le $top) {
+        if ($left -lt $MinimumMargin -or $right -gt (511 - $MinimumMargin) -or $top -lt $MinimumMargin -or
+            $bottom -gt (511 - $MinimumMargin) -or $right -le $left -or $bottom -le $top) {
             throw "Pose $index does not have a complete isolated silhouette"
         }
         $frame = [Drawing.Bitmap]::new(128, 128, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
@@ -36,14 +40,15 @@ try {
         try {
             $graphics.CompositingMode = [Drawing.Drawing2D.CompositingMode]::SourceCopy
             $graphics.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-            $destination = [Drawing.Rectangle]::new([int][Math]::Round(64 - ($left + $right) / 8),
-                [int][Math]::Round(112 - $bottom / 4), 128, 128)
+            $size = [int][Math]::Round(512 * $Scale)
+            $destination = [Drawing.Rectangle]::new([int][Math]::Round(64 - ($left + $right) * $Scale / 2),
+                [int][Math]::Round($FootY - $bottom * $Scale), $size, $size)
             $graphics.DrawImage($source, $destination, $x, $y, 512, 512, [Drawing.GraphicsUnit]::Pixel)
         }
         finally { $graphics.Dispose() }
         try { $target.DrawImageUnscaled($frame, $column * 128, $row * 128) }
         finally { $frame.Dispose() }
-        "pose=$index bounds=$left,$top,$right,$bottom baseline=112"
+        "pose=$index bounds=$left,$top,$right,$bottom baseline=$FootY"
     }
     $atlas.Save([IO.Path]::GetFullPath($AtlasPath), [Drawing.Imaging.ImageFormat]::Png)
 }

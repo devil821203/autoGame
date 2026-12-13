@@ -34,11 +34,16 @@ func configure(atlas: Texture2D, definition: Dictionary) -> bool:
 			return false
 		seen[direction] = true
 	var layouts: Dictionary = atlas.get_meta(&"cultivation_four_way_frames", {})
-	var key := [cell, walk_frames, fps, rows.duplicate()]
+	var activity: Variant = definition.get("activities")
+	var activity_path := str(activity.get("atlas", "")) if activity is Dictionary else ""
+	var configured_poses: Variant = activity.get("poses") if activity is Dictionary else null
+	var poses: Array = configured_poses if configured_poses is Array else []
+	var key := [cell, walk_frames, fps, rows.duplicate(), activity_path, poses.duplicate()]
 	var existing: WeakRef = layouts.get(key)
 	var frames: SpriteFrames = existing.get_ref() if existing else null
 	if frames == null:
 		frames = build_frames(atlas, cell, walk_frames, fps, rows)
+		append_activities(frames, activity_path, poses, cell)
 		layouts[key] = weakref(frames)
 		atlas.set_meta(&"cultivation_four_way_frames", layouts)
 	sprite_frames = frames
@@ -66,6 +71,39 @@ func build_frames(atlas: Texture2D, cell: int, walk_frames: int, fps: float, row
 			tile.filter_clip = true
 			frames.add_frame(idle if column == 0 else walk, tile)
 	return frames
+
+func append_activities(frames: SpriteFrames, path: String, poses: Array, cell: int) -> void:
+	if path.is_empty() or poses.is_empty() or not ResourceLoader.exists(path, "Texture2D"):
+		return
+	var atlas := load(path) as Texture2D
+	const COLUMNS := 3
+	if atlas == null or atlas.get_width() != COLUMNS * cell or atlas.get_height() < ceili(float(poses.size()) / COLUMNS) * cell:
+		return
+	for index in poses.size():
+		var activity: Variant = poses[index]
+		if not activity is String or activity.is_empty():
+			continue
+		var pose := StringName("activity_" + activity)
+		if frames.has_animation(pose):
+			continue
+		var tile := AtlasTexture.new()
+		tile.atlas = atlas
+		@warning_ignore("integer_division")
+		tile.region = Rect2((index % COLUMNS) * cell, (index / COLUMNS) * cell, cell, cell)
+		tile.filter_clip = true
+		frames.add_animation(pose)
+		frames.add_frame(pose, tile)
+
+func update_activity(activity: String, world_paused: bool) -> void:
+	if sprite_frames == null:
+		return
+	var next := "activity_" + activity
+	if activity.is_empty() or not sprite_frames.has_animation(next):
+		next = "idle_" + facing
+	if animation != next or not world_paused and not is_playing():
+		play(next)
+	if world_paused:
+		pause()
 
 func reset_facing() -> void:
 	facing = "down"
