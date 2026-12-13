@@ -1,0 +1,30 @@
+2026-12-13 | 調整01-20261213 S01／T01 獨立驗收
+Runtime Windows x64, .NET SDK 8.0.428, c71879134e0fca0eb5ac2bc7bf4fb82dd405e75d baseline
+Candidate 5ecac40214e188eb77d3ca3353196ccc175f5ee2; seven source and test files only.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -v:q
+dotnet run --project tests/Acceptance/Acceptance.csproj -c Release --no-build -- --sqlite-only
+dotnet run --project tests/Acceptance/Acceptance.csproj -c Release --no-build -- --w9-only
+dotnet run --project tests/Acceptance/Acceptance.csproj -c Release --no-build -- --w9-current-saves
+The initial wider trial included S10-only tests and failed their missing DemoSoak references; removed those unrelated additions only. All remote baseline tests were retained.
+12/12 SQLite, 5/5 live save and 617/617 complete regression, 0 failed.
+s01-sqlite.log
+PASS S01 segmented SQLite preserves the JSON payload and resumes live work
+PASS S01 segmented SQLite rejects missing extra or corrupted chunks without changing the file
+PASS S01 segmented SQLite interruption leaves no partial save and retry preserves the old file
+PASS R4 concurrent publication preserves the first complete snapshot
+PASS R4 JSON compatibility and wire guard retain config snapshot instead of live values
+12/12 passed
+s01-w9-live.log
+PASS S01 segmented SQLite resumes travel construction and gathering across successive saves
+PASS S01 segmented SQLite resumes live board battles with single settlement
+5/5 passed
+s01-full.log
+PASS S01 segmented SQLite preserves the JSON payload and resumes live work
+PASS S01 segmented SQLite rejects missing extra or corrupted chunks without changing the file
+PASS S01 segmented SQLite interruption leaves no partial save and retry preserves the old file
+PASS R4 concurrent publication preserves the first complete snapshot
+PASS R4 JSON compatibility and wire guard retain config snapshot instead of live values
+PASS S01 segmented SQLite resumes travel construction and gathering across successive saves
+PASS S01 segmented SQLite resumes live board battles with single settlement
+617/617 passed
+Integrated branch separate scope already wrote and reread two day-264 payloads beyond 1 GB with exact continuation. The isolated remote-scope regression uses the new segment, missing/corrupt segment, fault-injection and battle fixtures. S10 multi-year cap and S11 release verification remain later stages.
