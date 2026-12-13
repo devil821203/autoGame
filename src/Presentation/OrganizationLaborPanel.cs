@@ -11,8 +11,10 @@ public partial class OrganizationLaborPanel : VBoxContainer
     public event Action<ActionIntent>? Requested;
     private readonly OptionButton places=new(),owners=new(),buildings=new();
     private readonly SpinBox workers=new(){MinValue=0,MaxValue=int.MaxValue,Step=1};
+    private readonly HBoxContainer assignments=new();
     private readonly Label overview=new(){AutowrapMode=TextServer.AutowrapMode.WordSmart};
     private readonly Label hint=new(){AutowrapMode=TextServer.AutowrapMode.WordSmart};
+    private readonly Label dormitoryHint=new(){Text="宿舍在「聚落營運→建造與援助」興建，占組織建築配額；先建立分舵／總舵。調整居民僱員仍在原建築頁操作。",AutowrapMode=TextServer.AutowrapMode.WordSmart};
     private readonly List<string> placeIds=[],ownerIds=[],buildingIds=[];
     private readonly Dictionary<ActionKind,Button> commands=[];
     private bool rendering;
@@ -23,9 +25,9 @@ public partial class OrganizationLaborPanel : VBoxContainer
         var recruits=new HBoxContainer();AddChild(recruits);
         Add(recruits,"投入人口資源（抽一次）",ActionKind.InvestSettlementPopulation);
         Add(recruits,"招攬一名雜役",ActionKind.RecruitOrganizationLabor);Add(recruits,"招攬一名成員",ActionKind.RecruitOrganizationMember);
-        var assign=new HBoxContainer();AddChild(assign);assign.AddChild(buildings);assign.AddChild(workers);
-        Add(assign,"設定雜役數",ActionKind.SetOrganizationLabor);Add(assign,"升級所選建築",ActionKind.UpgradeSettlementBuilding);
-        AddChild(new Label(){Text="宿舍在「聚落營運→建造與援助」興建，占組織建築配額；先建立分舵／總舵。調整居民僱員仍在原建築頁操作。",AutowrapMode=TextServer.AutowrapMode.WordSmart});
+        AddChild(assignments);assignments.AddChild(buildings);assignments.AddChild(workers);
+        Add(assignments,"設定雜役數",ActionKind.SetOrganizationLabor);Add(assignments,"升級所選建築",ActionKind.UpgradeSettlementBuilding);
+        AddChild(dormitoryHint);
         AddChild(hint);
         places.ItemSelected+=_=>RefreshControls();owners.ItemSelected+=_=>RefreshControls();buildings.ItemSelected+=_=>RefreshControls();workers.ValueChanged+=_=>RefreshControls();
     }
@@ -66,7 +68,25 @@ public partial class OrganizationLaborPanel : VBoxContainer
             string? owner=ownerIds.ElementAtOrDefault(owners.Selected);
             Options(buildings,buildingIds,s?.Buildings.Where(b=>b.OwnerOrganizationId==owner&&(w.SettlementRules!.Outputs.ContainsKey(b.Kind)||b.Kind is SettlementBuildingKind.Dormitory or SettlementBuildingKind.SeniorDormitory))
                 .Select(b=>(b.Id,$"{b.Kind} Lv.{b.Level}｜居民{b.EmployeeCount}＋雜役{b.LaborCount}/{b.EmployeeLimit}"))??[]);
-            if(w.OrganizationLaborRules is not { } r||w.MemberRecruitmentRules is null||s is null||owner is null)
+            bool villageRecruitment = w.DemoVillageRecruitment is not null;
+            assignments.Visible = dormitoryHint.Visible = !villageRecruitment;
+            commands[ActionKind.InvestSettlementPopulation].Visible = !villageRecruitment;
+            commands[ActionKind.RecruitOrganizationLabor].Visible = !villageRecruitment;
+            commands[ActionKind.RecruitOrganizationMember].Text = villageRecruitment ? "邀請當地成員" : "招攬一名成員";
+            if (villageRecruitment)
+            {
+                overview.Text = "組織首領可在親自到訪的聚落邀請有意願的居民。";
+                if (s is not null && owner is not null &&
+                    DemoVillageRecruitment.LocalSlots(w, w.ControlledCharacterId, s) is { } slots)
+                {
+                    overview.Text = $"聚落共用名額 {slots.Used}/{slots.Total}｜接受後支付 {w.MemberRecruitmentRules!.Options.MemberCost} 顆靈石";
+                    var last = w.DemoVillageRecruitment!.Attempts.LastOrDefault(row =>
+                        row.SettlementId == s.Id && row.OrganizationId == owner && row.RecruiterId == w.ControlledCharacterId);
+                    if (last is not null)
+                        overview.Text += last.Accepted ? "\n最近一次邀請已接受" : "\n最近一次邀請已婉拒";
+                }
+            }
+            else if(w.OrganizationLaborRules is not { } r||w.MemberRecruitmentRules is null||s is null||owner is null)
                 overview.Text=PlayerKnowledgeOnly ? "須有可查詢的聚落與本人管理的組織，才能查看人力配置。" : "尚未啟用組織人力，請新建聚落情境；舊存檔保留原規則。";
             else
             {

@@ -1,4 +1,5 @@
 using Cultivation.Domain;
+using Cultivation.Persistence;
 using Cultivation.Simulation;
 
 internal static class OrganizationLaborTests
@@ -28,6 +29,100 @@ internal static class OrganizationLaborTests
     }
     private static void AdvanceTo(SimulationEngine e,long tick){while(e.Snapshot().Clock.Tick<tick)e.Step();}
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("S05 villages share recruitment slots and only accepted offers move population into NPCs", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "sect-leader");
+            var world = PlayableDemoScenario.Create("聚落共同招募", 73419, role);
+            var player = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
+            string sect = player.OrganizationId!;
+            var map = world.HexMap!;
+            var settlement = world.Settlements.First(town => map.Sites.Any(site => site.Id == town.SiteId && site.Anchor == map.Regional!.Regions[0].Town));
+            var site = map.Sites.Single(item => item.Id == settlement.SiteId);
+            const string rival = "s05-guest-rival";
+            int rivalIndex = world.Characters.FindIndex(actor => !actor.Hostile && actor.OrganizationId is null &&
+                actor.DemoRole is null && actor.TestProfession == TestProfession.None);
+            var visitingLeader = world.Characters[rivalIndex] with
+            {
+                OrganizationId = rival, Position = OrganizationPosition.Leader, HexPosition = site.Anchor,
+                DemoLocationId = RegionGeometry.LocalPlace(map, site.Anchor), RegionId = player.RegionId
+            };
+            world.Characters[rivalIndex] = visitingLeader;
+            world.Organizations.Add(new(rival, "訪客組織", visitingLeader.Id, RegionId: player.RegionId));
+            foreach (string org in new[] { sect, rival })
+                world.Ledger.Add(new(world.NextSequence++, 0, "s05-demo-offer-funds:" + org, "$genesis", org, "spirit-stone", 60, "Genesis"));
+            world.Ledger.Add(new(world.NextSequence++, 0, "s05-existing-household-funds", "$genesis",
+                settlement.ResidentsAccountId, "spirit-stone", 200, "Genesis"));
+            var invite = new ActionIntent("s05-demo-invite", player.Id, settlement.Id, "recruit", 1, 0,
+                DecisionSource.Player, ActionKind.RecruitOrganizationMember, OrganizationId: sect);
+            Check(ActionValidator.Validate(world, invite) is not null, "A distant member recruitment was permitted");
+            int index = world.Characters.FindIndex(actor => actor.Id == player.Id);
+            world.Characters[index] = player with { HexPosition = site.Anchor, DemoLocationId = RegionGeometry.LocalPlace(map, site.Anchor) };
+            var staffedBuilding = settlement.Buildings.First(building => building.EmployeeCount > 1);
+            settlement.Buildings[settlement.Buildings.IndexOf(staffedBuilding)] = staffedBuilding with { EmployeeCount = staffedBuilding.EmployeeCount - 2 };
+            var alternate = invite with { Id = "s05-rival", ActorId = visitingLeader.Id, Source = DecisionSource.Npc, OrganizationId = rival };
+            Check(ActionValidator.Validate(world, alternate) is null, "The second visiting leader did not qualify for the shared quota");
+            var legacy = WorldCodec.Clone(world);
+            legacy.DemoVillageRecruitment = null;
+            legacy.MemberRecruitmentRules = null;
+            Check(ActionValidator.Validate(new SimulationEngine(legacy).Snapshot(), invite) is not null,
+                "An older Demo began using new village recruitment rules");
+            foreach (var branch in new[] { false, true })
+            {
+                var fixture = WorldCodec.Clone(world);
+                fixture.DemoVillageRecruitment = new()
+                {
+                    Rules = fixture.DemoVillageRecruitment!.Rules with { MaximumSlots = 1, BaseConsentPercent = branch ? 99 : 1 }
+                };
+                var engine = new SimulationEngine(fixture);
+                long beforeFee = Inventory.Balance(fixture, sect, "spirit-stone");
+                long beforeHousehold = Inventory.Balance(fixture, settlement.ResidentsAccountId, "spirit-stone");
+                var order = engine.ExecutePlayerActivity(invite);
+                Check(order.Accepted, $"Normal recruitment could not be offered: {order}");
+                var after = engine.Snapshot();
+                var attempt = after.DemoVillageRecruitment!.Attempts.Single();
+                var inspected = after.Settlements.Single(town => town.Id == settlement.Id);
+                Check(attempt.Accepted == branch && after.Characters.Count == world.Characters.Count + (branch ? 1 : 0) &&
+                    inspected.Population == settlement.Population - (branch ? 1 : 0) &&
+                    inspected.WorkingPopulation == settlement.WorkingPopulation - (branch ? 1 : 0) &&
+                    Inventory.Balance(after, sect, "spirit-stone") == beforeFee - (branch ? 30 : 0),
+                    "Candidate outcome changed the wrong population, individual roster or treasury");
+                Check(DemoVillageRecruitment.LocalSlots(after, visitingLeader.Id, inspected) == (1, 1) &&
+                    OrganizationLaborActions.Validate(after, alternate)?.Contains("共同招募名額", StringComparison.Ordinal) == true &&
+                    ActionValidator.Validate(after, alternate) is not null,
+                    "A second organization reused the village slot");
+                if (branch)
+                {
+                    var recruitment = after.MemberRecruitments.Single();
+                    var member = after.Characters.Single(actor => actor.Id == recruitment.MemberId);
+                    Check(member.OrganizationId == sect && member.HexPosition == site.Anchor &&
+                        DemoBreakthroughActions.Life(after, member)?.Age == attempt.Age,
+                        "The new member did not carry the actual resident age and local placement");
+                    long carried = recruitment.Stock["spirit-stone"];
+                    Check(carried > 0 && carried <= beforeHousehold / settlement.Population &&
+                        Inventory.Balance(after, settlement.ResidentsAccountId, "spirit-stone") == beforeHousehold - carried &&
+                        after.Ledger.All(entry => entry.ActionId != invite.Id || entry.From != "$recruitment"),
+                        "The recruitment created free property or took more than an actual household share");
+                }
+                else Check(after.Ledger.All(entry => entry.ActionId != invite.Id), "A refusal paid the fee or moved household stock");
+
+                string file = Path.Combine(Path.GetTempPath(), $"s05-village-recruit-{Guid.NewGuid():N}.sqlite");
+                try
+                {
+                    var store = WorldStores.ForPath(file);
+                    store.Save(file, after);
+                    var resumed = new SimulationEngine(store.Load(file));
+                    Check(!resumed.ExecutePlayerActivity(invite).Accepted &&
+                        WorldCodec.Digest(after) == WorldCodec.Digest(resumed.Snapshot()), "Reload or repeat consumed an additional slot");
+                    long nextDay = 2 * world.Time!.Rules.TicksPerDay * DiscreteTime.SecondsPerStep(world);
+                    engine.AdvanceTo(nextDay);
+                    resumed.AdvanceTo(nextDay);
+                    Check(WorldCodec.Digest(resumed.Snapshot()) == WorldCodec.Digest(engine.Snapshot()),
+                        "Recruitment diverged from population settlement after read-back");
+                }
+                finally { if (File.Exists(file)) File.Delete(file); }
+            }
+        }),
         ("R3 recruited member receives one startup request and deterministic first evaluation after snapshot",()=>{
             var w=EventFixture();var e=new SimulationEngine(w);Site(e);Build(e,SettlementBuildingKind.SeniorDormitory);
             w=e.Snapshot();w.Time!.EventDecisions!.Ready.Clear();e=new(w);

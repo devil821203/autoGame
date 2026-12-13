@@ -1,0 +1,8 @@
+{
+  "DaysPerWindow": 30,
+  "IdleWorkersPerSlot": 8,
+  "MaximumSlots": 5,
+  "BaseConsentPercent": 65,
+  "ActionPoints": 2,
+  "MemberCost": 30
+}

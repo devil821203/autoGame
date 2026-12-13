@@ -158,6 +158,8 @@ public static class WorldIntegrity
                 throw new InvalidDataException("Invalid wild food source");
             if (entry.Reason == DemoSpiritGenerators.Reason && entry.From != DemoSpiritGenerators.Source)
                 throw new InvalidDataException("Invalid spirit generation source");
+            if (entry.Reason == "RecruitHouseholdStock" && world.DemoVillageRecruitment is null)
+                throw new InvalidDataException("Village household assets without recruitment rules");
             if (entry.Reason == "TravelRationConsumed" && (world.Time?.TravelRations is null || !characters.Contains(entry.From) ||
                 entry.To != "consumed" || entry.ResourceId != "food" || entry.Quantity != 1))
                 throw new InvalidDataException("Invalid travel ration consumption");

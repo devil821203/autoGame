@@ -10,6 +10,34 @@ public sealed record RecruitStockRange(int Minimum,int Maximum);
 public sealed record MemberRecruitmentOptions(string MemberTemplateId,string MemberName,long MemberCost,
     int MoneyMinimum,int MoneyMaximum,Dictionary<string,RecruitStockRange> Supplies);
 public sealed record MemberRecruitmentRules(MemberRecruitmentOptions Options,CharacterState Template);
+public sealed record DemoVillageRecruitmentRules(int DaysPerWindow, int IdleWorkersPerSlot, int MaximumSlots,
+    int BaseConsentPercent, int ActionPoints, long MemberCost)
+{
+    public const string ConfigurationPath = "organizations/playable-demo-village-recruitment.json";
+
+    public void Validate()
+    {
+        if (DaysPerWindow is < 1 or > 120 || IdleWorkersPerSlot is < 1 or > 1000 || MaximumSlots is < 1 or > 100 ||
+            BaseConsentPercent is < 1 or > 99 || ActionPoints is < 1 or > 30 || MemberCost <= 0)
+            throw new InvalidDataException($"{ConfigurationPath}: invalid recruitment window, capacity, willingness or action points");
+    }
+}
+
+public sealed record DemoVillageRecruitmentAttempt(string Id, string SettlementId, string OrganizationId, string RecruiterId,
+    long Tick, long Sequence, long Window, int Slot, int SlotsAtOpening, int IdleWorkersAtOpening, int Age,
+    int Reputation, int ConsentPercent, int Roll,
+    int PopulationBefore, bool AfterDailySettlement)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Accepted => Roll < ConsentPercent;
+}
+
+public sealed class DemoVillageRecruitmentState
+{
+    public required DemoVillageRecruitmentRules Rules { get; init; }
+    public List<DemoVillageRecruitmentAttempt> Attempts { get; init; } = [];
+}
+
 public sealed record LaborAutonomyRules(int TargetLaborers,int TargetMembers,int SalaryReserveDays,int DormitoryTargetLevel);
 public sealed record OrganizationLaborState(string OrganizationId,string PayrollAccountId,int Count);
 public sealed record LaborRecruitmentReceipt(string Id,string OrganizationId,string SettlementId,long Tick,int CountBefore);

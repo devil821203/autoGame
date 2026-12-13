@@ -14,6 +14,8 @@ internal static class TimeActions
         if (i.Kind == ActionKind.Wait && time.ActionDriven?.WaitActionPoints is { } waitCost) return waitCost;
         if (i.Kind == ActionKind.Rest && time.ActionDriven?.RestActionPointsPerStep is > 0) return 0;
         if(i.Kind==ActionKind.InvestSettlementPopulation)return w.PopulationInvestmentRules?.ActionPoints??0;
+        if(i.Kind==ActionKind.RecruitOrganizationMember&&w.DemoVillageRecruitment is { } recruitment)
+            return recruitment.Rules.ActionPoints;
         if(OrganizationLaborActions.Handles(i.Kind))return w.OrganizationLaborRules?.ActionPoints??0;
         if (ExternalMarketActions.Handles(i.Kind)) return w.ExternalMarket?.Rules.ActionPoints ?? 0;
         if (i.Kind == ActionKind.RequestLifeService) return w.PaidServiceRules?.RequestActionPoints ?? 0;

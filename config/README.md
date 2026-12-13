@@ -589,3 +589,5 @@ Demo combat/playable-demo-channels.json 的 ChannelInitiative 開啟有效的三
 Demo world/playable-demo-wildlife.json 的 HuntEncounter.SpiritWolf 用於旅途及新巢守衛首次生成，MaximumRank 1–30 候選4、每階 HealthPerRank 候選4、AttackPerRank 與 DefensePerRank 均1。配置驗證總生命不超過100、攻防不超過1000；老存檔缺節點沿原狼。
 
 Demo DenGrowth.Ambient 的 MinimumDanger 為地形與有效靈氣危險總門檻（1–100，候選17），CheckEveryDays 是週期日數（1–120，候選30）。缺節點時只用既有活巢擴散。
+
+Demo organizations/playable-demo-village-recruitment.json 控制共用招募：DaysPerWindow候選30、IdleWorkersPerSlot候選8、MaximumSlots候選5、BaseConsentPercent候選65、ActionPoints候選2、MemberCost候選30靈石。費用只在同意後以組織資產支付；舊場景使用既有設定。

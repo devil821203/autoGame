@@ -9,6 +9,10 @@ public static class OrganizationLaborActions
     internal static void EnableFresh(WorldState w,GameConfiguration config)
     {
         w.OrganizationLaborRules=config.Read<OrganizationLaborRules>("organizations/labor.json");
+        EnableMembers(w,config);
+    }
+    internal static void EnableMembers(WorldState w,GameConfiguration config)
+    {
         var o=config.Read<MemberRecruitmentOptions>("organizations/recruitment.json");
         var template=config.Read<List<CharacterState>>("characters/autonomous.json").SingleOrDefault(c=>c.Id==o.MemberTemplateId)
             ??throw new InvalidDataException("organizations/recruitment.json: unknown MemberTemplateId");
@@ -16,6 +20,8 @@ public static class OrganizationLaborActions
     }
     public static string? Validate(WorldState w,ActionIntent i)
     {
+        if (i.Kind == ActionKind.RecruitOrganizationMember && w.DemoVillageRecruitment is not null)
+            return DemoVillageRecruitment.ValidateOrder(w, i);
         if(w.OrganizationLaborRules is not { } r||w.MemberRecruitmentRules is null||i.DurationTicks!=0||i.MissionId is not null||
             i.OrganizationId is null||!w.Organizations.Any(o=>o.Id==i.OrganizationId&&o.LeaderId==i.ActorId))return "Organization labor unavailable or leader permission required";
         var s=w.Settlements.SingleOrDefault(s=>s.Id==i.TargetId);var actor=w.Characters.Single(c=>c.Id==i.ActorId);
@@ -62,6 +68,8 @@ public static class OrganizationLaborActions
         {
             var rules=w.MemberRecruitmentRules!;var s=w.Settlements.Single(s=>s.Id==i.TargetId);var anchor=w.HexMap!.Sites.Single(t=>t.Id==s.SiteId).Anchor;
             var recruiter=w.Characters.Single(c=>c.Id==i.ActorId);
+            var attempt = w.DemoVillageRecruitment is null ? null : DemoVillageRecruitment.Attempt(w, s, i, recruiter);
+            if (attempt is { Accepted: false }) return;
             string region=RegionGeometry.At(w.HexMap!,anchor)?.Id ?? recruiter.RegionId;
             string location=w.HexMap!.Regional is null ? anchor.ToString() : RegionGeometry.LocalPlace(w.HexMap,anchor);
             string id="recruited:"+i.Id;var t=rules.Template;
@@ -70,11 +78,23 @@ public static class OrganizationLaborActions
                 Stamina=w.StaminaRules is { } stamina?new(stamina.Maximum):null,Mindset=w.MindsetRules?.Initial,
                 LifeSkills=w.LifeSkillRules is null?null:new(),MortalCultivation=w.MortalActionRules is { } mortal?
                     new(){BaseAttributes=Enum.GetValues<MortalAttribute>().ToDictionary(a=>a,_=>mortal.InitialAttributeValue)}:null};
+            if (attempt is not null && character.MortalCultivation is { } cultivation && w.Time?.DemoLifeRules is { } life)
+            {
+                long birthYear = CalendarCalculator.Year(w.Clock.Tick, w.Time.Rules) - attempt.Age;
+                int lifespan = Math.Min(life.MortalMaximumYears,
+                    Math.Max(attempt.Age + 1, (life.MortalMinimumYears + life.MortalMaximumYears) / 2));
+                character = character with { MortalCultivation = cultivation with { DemoLife = new(birthYear, lifespan, 0, lifespan) } };
+            }
             w.Characters.Add(character);
             ulong before=w.RandomState;var stock=InitialStock(rules.Options,before,out ulong after);w.RandomState=after;
+            if (attempt is not null)
+                stock = stock.ToDictionary(row => row.Key, row => Math.Min(row.Value,
+                    checked((long)(Inventory.Balance(w, s.ResidentsAccountId, row.Key) / attempt.PopulationBefore))),
+                    StringComparer.Ordinal);
             w.Ledger.Add(new(w.NextSequence++,w.Clock.Tick,i.Id,org,id,"spirit-stone",rules.Options.MemberCost,"MemberRecruitmentFee"));
             foreach(var(item,quantity)in stock.Where(p=>p.Value>0))
-                w.Ledger.Add(new(w.NextSequence++,w.Clock.Tick,i.Id,RecruitSource,id,item,quantity,"RecruitInitialStock"));
+                w.Ledger.Add(new(w.NextSequence++,w.Clock.Tick,i.Id,attempt is null ? RecruitSource : s.ResidentsAccountId,
+                    id,item,quantity,attempt is null ? "RecruitInitialStock" : "RecruitHouseholdStock"));
             w.MemberRecruitments.Add(new(i.Id,org,s.Id,id,w.Clock.Tick,before,after,stock));
             TimeActions.Refresh(w);
             // The new actor did not exist when R3 seeded its startup requests.

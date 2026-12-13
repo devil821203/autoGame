@@ -8,17 +8,28 @@ internal static class OrganizationLaborIntegrity
     {
         if(w.OrganizationLaborRules is not { } r)
         {
-            if(w.OrganizationLabor.Count+w.LaborRecruitments.Count+w.LaborPayroll.Count+w.MemberRecruitments.Count>0||w.Settlements.SelectMany(s=>s.Buildings).Any(b=>b.LaborCount!=0))
+            if(w.OrganizationLabor.Count+w.LaborRecruitments.Count+w.LaborPayroll.Count>0||
+                w.DemoVillageRecruitment is null&&w.MemberRecruitments.Count>0||w.Settlements.SelectMany(s=>s.Buildings).Any(b=>b.LaborCount!=0))
                 throw new InvalidDataException("Organization labor data without rules");
+            if (w.DemoVillageRecruitment is not null)
+            {
+                var options = ValidateMemberRules(w);
+                DemoVillageRecruitment.ValidateHistory(w);
+                var memberIds = w.MemberRecruitments.Select(receipt => receipt.Id).ToHashSet(StringComparer.Ordinal);
+                if (memberIds.Count > 0)
+                    ValidateMembers(w, options, w.Ledger.Where(entry => memberIds.Contains(entry.ActionId)).ToLookup(entry => entry.ActionId));
+                if (w.Ledger.Any(entry => (entry.From == OrganizationLaborActions.RecruitSource ||
+                    entry.Reason is "MemberRecruitmentFee" or "RecruitHouseholdStock") &&
+                    !memberIds.Contains(entry.ActionId)))
+                    throw new InvalidDataException("Unbacked member recruitment ledger");
+            }
             return;
         }
-        var member=w.MemberRecruitmentRules;var o=member?.Options;
+        var o = ValidateMemberRules(w);
         if(w.SettlementRules is null||w.Time is null||w.SettlementOperationRules is null||r.RecruitmentCost<=0||r.DailySalary<=0||
-            r.DailySalary>long.MaxValue/int.MaxValue||r.DormitoryBaseCapacity<=0||r.DormitoryCapacityPerLevel<=0||r.BaseMemberCapacity<=0||r.SeniorDormitoryCapacityPerLevel<=0||r.ActionPoints is <1 or >30||
-            member is null||o is null||string.IsNullOrWhiteSpace(o.MemberName)||member.Template.Id!=o.MemberTemplateId||member.Template.OrganizationId is not null||member.Template.Position!=OrganizationPosition.None||member.Template.Hostile||
-            member.Template.EquippedWeaponId is not null||o.MemberCost<=0||o.MoneyMinimum<1||o.MoneyMaximum<o.MoneyMinimum||o.Supplies is null||
-            o.Supplies.Any(p=>p.Key is "spirit-stone" or "contribution" or "pill"||!w.Items.Any(i=>i.Id==p.Key)||p.Value.Minimum<0||p.Value.Maximum<p.Value.Minimum))
+            r.DailySalary>long.MaxValue/int.MaxValue||r.DormitoryBaseCapacity<=0||r.DormitoryCapacityPerLevel<=0||r.BaseMemberCapacity<=0||r.SeniorDormitoryCapacityPerLevel<=0||r.ActionPoints is <1 or >30)
             throw new InvalidDataException("config/organizations/labor.json or recruitment.json: invalid costs, capacity, salary, AP, fixed member template or random stock ranges");
+        DemoVillageRecruitment.ValidateHistory(w);
         if(w.LaborAutonomy is { } auto&&(w.SettlementOrganizationDemo is null||auto.TargetLaborers<0||auto.TargetMembers<1||auto.SalaryReserveDays<1||auto.DormitoryTargetLevel<w.SettlementOperationRules.InitialBuildingLevel))
             throw new InvalidDataException("config/organizations/labor-autonomy.json: invalid target count, salary reserve or dormitory level");
         if(w.OrganizationLabor.Select(l=>l.OrganizationId).Distinct().Count()!=w.OrganizationLabor.Count||
@@ -54,20 +65,45 @@ internal static class OrganizationLaborIntegrity
         if(w.SettlementDays.Where(d=>d.Laborers>0).GroupBy(d=>(d.OwnerId,d.Tick)).Any(g=>g.Sum(d=>d.Laborers)>
             (w.LaborPayroll.SingleOrDefault(p=>p.OrganizationId==g.Key.OwnerId&&p.Tick==g.Key.Tick&&p.Paid)?.Count??0)))
             throw new InvalidDataException("Labor produced in multiple buildings beyond paid headcount");
-        foreach(var m in w.MemberRecruitments)
-        {
-            var expected=OrganizationLaborActions.InitialStock(o,m.RandomBefore,out ulong after);
-            if(m.Tick<=0||m.Tick>w.Clock.Tick||m.RandomBefore==0||m.RandomAfter!=after||m.MemberId!="recruited:"+m.Id||!w.ProcessedIntentIds.Contains(m.Id)||
-                !w.Characters.Any(c=>c.Id==m.MemberId)||!w.Organizations.Any(org=>org.Id==m.OrganizationId)||!w.Settlements.Any(s=>s.Id==m.SettlementId)||
-                !m.Stock.OrderBy(p=>p.Key).SequenceEqual(expected.OrderBy(p=>p.Key))||entries[m.Id].Count()!=1+expected.Count(p=>p.Value>0)||
-                !entries[m.Id].Any(e=>e.Tick==m.Tick&&e.From==m.OrganizationId&&e.To==m.MemberId&&e.ResourceId=="spirit-stone"&&e.Quantity==o.MemberCost&&e.Reason=="MemberRecruitmentFee")||
-                expected.Where(p=>p.Value>0).Any(p=>entries[m.Id].Count(e=>e.Tick==m.Tick&&e.From==OrganizationLaborActions.RecruitSource&&e.To==m.MemberId&&e.ResourceId==p.Key&&e.Quantity==p.Value&&e.Reason=="RecruitInitialStock")!=1))
-                throw new InvalidDataException("Invalid fixed member recruitment or random stock backing");
-        }
+        ValidateMembers(w, o, entries);
         var hired=w.LaborRecruitments.Select(r=>r.Id).ToHashSet();var paid=w.LaborPayroll.Select(r=>r.Id).ToHashSet();var joined=w.MemberRecruitments.Select(r=>r.Id).ToHashSet();
         if(w.LaborRecruitments.Any(h=>!w.OrganizationLabor.Any(l=>l.OrganizationId==h.OrganizationId))||w.Ledger.Any(e=>
             e.Reason=="LaborRecruitmentFee"&&!hired.Contains(e.ActionId)||e.Reason=="OrganizationLaborWages"&&!paid.Contains(e.ActionId)||
             (e.From==OrganizationLaborActions.RecruitSource||e.Reason=="MemberRecruitmentFee")&&!joined.Contains(e.ActionId)))
             throw new InvalidDataException("Unbacked organization recruitment or salary ledger");
+    }
+
+    private static MemberRecruitmentOptions ValidateMemberRules(WorldState w)
+    {
+        if (w.MemberRecruitmentRules is not { Options: { } o, Template: { } template } ||
+            string.IsNullOrWhiteSpace(o.MemberName) || template.Id != o.MemberTemplateId || template.OrganizationId is not null ||
+            template.Position != OrganizationPosition.None || template.Hostile || template.EquippedWeaponId is not null ||
+            o.MemberCost <= 0 || o.MoneyMinimum < 1 || o.MoneyMaximum < o.MoneyMinimum || o.Supplies is null ||
+            o.Supplies.Any(p => p.Key is "spirit-stone" or "contribution" or "pill" || !w.Items.Any(i => i.Id == p.Key) ||
+                p.Value.Minimum < 0 || p.Value.Maximum < p.Value.Minimum))
+            throw new InvalidDataException("config/organizations/recruitment.json: invalid member template, price or stock ranges");
+        return o;
+    }
+
+    private static void ValidateMembers(WorldState w, MemberRecruitmentOptions o, ILookup<string, LedgerEntry> entries)
+    {
+        foreach(var m in w.MemberRecruitments)
+        {
+            var expected=OrganizationLaborActions.InitialStock(o,m.RandomBefore,out ulong after);
+            var household = w.DemoVillageRecruitment is null ? null : w.Settlements.SingleOrDefault(settlement => settlement.Id == m.SettlementId);
+            bool stockMatches = household is null
+                ? m.Stock.OrderBy(row => row.Key).SequenceEqual(expected.OrderBy(row => row.Key))
+                : m.Stock.Count == expected.Count && m.Stock.All(row => expected.TryGetValue(row.Key, out long cap) && row.Value >= 0 && row.Value <= cap);
+            string stockSource = household?.ResidentsAccountId ?? OrganizationLaborActions.RecruitSource;
+            string stockReason = household is null ? "RecruitInitialStock" : "RecruitHouseholdStock";
+            if(m.Tick<0||m.Tick==0&&w.DemoVillageRecruitment is null||m.Tick>w.Clock.Tick||
+                m.RandomBefore==0||m.RandomAfter!=after||m.MemberId!="recruited:"+m.Id||!w.ProcessedIntentIds.Contains(m.Id)||
+                !w.Characters.Any(c=>c.Id==m.MemberId)||!w.Organizations.Any(org=>org.Id==m.OrganizationId)||!w.Settlements.Any(s=>s.Id==m.SettlementId)||
+                !stockMatches||entries[m.Id].Count()!=1+m.Stock.Count(p=>p.Value>0)||
+                !entries[m.Id].Any(e=>e.Tick==m.Tick&&e.From==m.OrganizationId&&e.To==m.MemberId&&e.ResourceId=="spirit-stone"&&e.Quantity==o.MemberCost&&e.Reason=="MemberRecruitmentFee")||
+                m.Stock.Where(p=>p.Value>0).Any(p=>entries[m.Id].Count(e=>e.Tick==m.Tick&&e.From==stockSource&&
+                    e.To==m.MemberId&&e.ResourceId==p.Key&&e.Quantity==p.Value&&e.Reason==stockReason)!=1))
+                throw new InvalidDataException("Invalid fixed member recruitment or random stock backing");
+        }
     }
 }

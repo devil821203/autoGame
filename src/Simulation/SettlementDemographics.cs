@@ -78,6 +78,30 @@ internal static class SettlementDemographics
         settlement.WorkingPopulation = checked(settlement.WorkingPopulation + count);
     }
 
+    internal static bool HasIdleWorker(SettlementState settlement) =>
+        settlement.WorkingPopulation > settlement.Buildings.Sum(building => building.EmployeeCount);
+
+    internal static bool IsWorkingAge(SettlementAgeRules rules, int age) =>
+        age >= rules.WorkingAge && age < rules.RetirementAge;
+
+    internal static void RemoveIdleWorker(SettlementState settlement, SettlementAgeRules rules, int age)
+    {
+        var cohorts = settlement.ResidentsByAge!;
+        if (!HasIdleWorker(settlement) || !IsWorkingAge(rules, age) || cohorts.GetValueOrDefault(age) <= 0)
+            throw new InvalidOperationException("A working resident is no longer available to leave");
+        if (--cohorts[age] == 0) cohorts.Remove(age);
+        settlement.Population--;
+        settlement.WorkingPopulation--;
+    }
+
+    internal static void AddArrivingWorker(SettlementState settlement, int age)
+    {
+        var cohorts = settlement.ResidentsByAge!;
+        cohorts[age] = checked(cohorts.GetValueOrDefault(age) + 1);
+        settlement.Population = checked(settlement.Population + 1);
+        settlement.WorkingPopulation = checked(settlement.WorkingPopulation + 1);
+    }
+
     internal static void Validate(WorldState world, SettlementState settlement)
     {
         if (world.SettlementDailyEconomy?.Ages is not { } rules)

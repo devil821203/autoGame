@@ -303,6 +303,7 @@ public partial class Main : Control
         if (OS.GetCmdlineUserArgs().Contains("--board-battle-smoke")) BoardBattleSmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--demo-board-channels-smoke")) VerifyDemoBoardChannels();
         if (OS.GetCmdlineUserArgs().Contains("--demo-spirit-deposit-smoke")) VerifyDemoSpiritDeposit();
+        if (OS.GetCmdlineUserArgs().Contains("--demo-village-recruitment-smoke")) VerifyDemoVillageRecruitment();
         if (OS.GetCmdlineUserArgs().Contains("--stamina-smoke")) StaminaSmokeTest();
         if (launchOptions.Contains("--sect-scene-smoke"))
         {

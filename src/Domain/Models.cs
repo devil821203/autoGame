@@ -102,6 +102,8 @@ public sealed class WorldState
     public List<PopulationInvestmentReceipt> PopulationInvestments { get; set; } = [];
     public OrganizationLaborRules? OrganizationLaborRules { get; set; }
     public MemberRecruitmentRules? MemberRecruitmentRules { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DemoVillageRecruitmentState? DemoVillageRecruitment { get; set; }
     public LaborAutonomyRules? LaborAutonomy { get; set; }
     public List<OrganizationLaborState> OrganizationLabor { get; set; } = [];
     public List<LaborRecruitmentReceipt> LaborRecruitments { get; set; } = [];

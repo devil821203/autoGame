@@ -38,7 +38,7 @@ internal static class SettlementMigrationActions
         }
         foreach (var origin in w.Settlements.OrderBy(s=>s.Id,StringComparer.Ordinal))
         {
-            if (origin.WorkingPopulation <= origin.Buildings.Sum(b=>b.EmployeeCount) || Vacancy(w,origin) is not null) continue;
+            if (!SettlementDemographics.HasIdleWorker(origin) || Vacancy(w,origin) is not null) continue;
             var destinations=w.Settlements.Where(s=>s!=origin && s.Population<s.PopulationCapacity &&
                 s.WorkingPopulation==s.Buildings.Sum(b=>b.EmployeeCount)).Select(s=>(Town:s,Job:Vacancy(w,s)))
                 .Where(p=>p.Job is not null)
@@ -47,13 +47,10 @@ internal static class SettlementMigrationActions
                 .Where(p=>p.Distance<long.MaxValue).OrderBy(p=>p.Distance).ThenBy(p=>p.Town.Id,StringComparer.Ordinal);
             var choice=destinations.FirstOrDefault();
             if (choice.Town is not { } target || choice.Job is not { } job) continue;
-            var groups=origin.ResidentsByAge!;
-            int age=groups.Keys.First(age=>age>=rules.WorkingAge && age<rules.RetirementAge);
+            int age=origin.ResidentsByAge!.Keys.First(age=>SettlementDemographics.IsWorkingAge(rules,age));
             long money=Inventory.Balance(w,origin.ResidentsAccountId,"spirit-stone")/origin.Population;
-            if (--groups[age]==0) groups.Remove(age);
-            origin.Population--; origin.WorkingPopulation--;
-            target.Population++; target.WorkingPopulation++;
-            target.ResidentsByAge![age]=target.ResidentsByAge.GetValueOrDefault(age)+1;
+            SettlementDemographics.RemoveIdleWorker(origin,rules,age);
+            SettlementDemographics.AddArrivingWorker(target,age);
             target.Buildings[target.Buildings.IndexOf(job)]=job with {EmployeeCount=job.EmployeeCount+1};
             string id=$"migration:{origin.Id}:{w.Clock.Tick}";
             if (money>0) w.Ledger.Add(new(w.NextSequence++,w.Clock.Tick,id,origin.ResidentsAccountId,target.ResidentsAccountId,"spirit-stone",money,"HouseholdMigration"));
@@ -75,7 +72,7 @@ internal static class SettlementMigrationActions
             if(w.SettlementDailyEconomy?.Ages is not { } rules || move.Tick<=0 || move.Tick>w.Clock.Tick ||
                 move.Tick%Interval(w)!=0 || !seen.Add((move.Origin,move.Tick)) || move.Origin==move.Destination ||
                 !towns.TryGetValue(move.Origin,out var origin) || !towns.TryGetValue(move.Destination,out var target) ||
-                move.Age<rules.WorkingAge || move.Age>=rules.RetirementAge || !target.Buildings.Any(b=>b.Id==move.BuildingId) ||
+                !SettlementDemographics.IsWorkingAge(rules,move.Age) || !target.Buildings.Any(b=>b.Id==move.BuildingId) ||
                 move.HouseholdMoney<0)
                 throw new InvalidDataException("Invalid settlement migration");
             payments.Remove($"migration:{origin.Id}:{move.Tick}",out var row);

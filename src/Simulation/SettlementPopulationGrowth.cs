@@ -74,25 +74,33 @@ internal static class SettlementPopulationGrowth
                 throw new InvalidDataException("Invalid settlement population threshold result");
         }
         var moves=SettlementMigrationActions.Validate(w);
+        var recruits = (w.DemoVillageRecruitment?.Attempts ?? []).Where(attempt => attempt.Accepted)
+            .ToLookup(attempt => attempt.SettlementId);
         foreach(var s in w.Settlements)
         {
             long progress=rules.InitialValue;int? population=null;
-            var investments=w.PopulationInvestments.Where(p=>p.SettlementId==s.Id).OrderBy(p=>p.Tick).ThenBy(p=>p.Sequence).ToList();
+            var changes = new Queue<(long Tick, long Sequence, int Before, int After, bool AfterDailySettlement)>(
+                w.PopulationInvestments.Where(row => row.SettlementId == s.Id)
+                    .Select(row => (row.Tick, row.Sequence, Before: row.PopulationBefore,
+                        After: checked(row.PopulationBefore + row.AddedPopulation), AfterDailySettlement: false))
+                    .Concat(recruits[s.Id].Select(row => (row.Tick, row.Sequence, Before: row.PopulationBefore,
+                        After: row.PopulationBefore - 1, row.AfterDailySettlement)))
+                    .OrderBy(row => row.Tick).ThenBy(row => row.AfterDailySettlement).ThenBy(row => row.Sequence));
+            void CheckChange()
+            {
+                var change = changes.Dequeue();
+                if (population is { } old && change.Before != old)
+                    throw new InvalidDataException("Population investment or recruitment history mismatch");
+                population = change.After;
+            }
             foreach(var p in w.SettlementPopulationGrowth.Where(p=>p.SettlementId==s.Id).OrderBy(p=>p.Tick))
             {
-                foreach(var investment in investments.Where(i=>i.Tick<=p.Tick).ToArray())
-                {
-                    if(population is { } prior&&investment.PopulationBefore!=prior)throw new InvalidDataException("Investment population history mismatch");
-                    population=checked(investment.PopulationBefore+investment.AddedPopulation);investments.Remove(investment);
-                }
+                while (changes.TryPeek(out var change) &&
+                    (change.Tick < p.Tick || change.Tick == p.Tick && !change.AfterDailySettlement)) CheckChange();
                 if(p.ProgressBefore!=progress||population is { } previous&&p.PopulationBefore!=previous)throw new InvalidDataException("Population growth history mismatch");
                 progress=p.ProgressAfter;population=checked(p.PopulationAfter+moves.GetValueOrDefault((s.Id,p.Tick)));
             }
-            foreach(var investment in investments)
-            {
-                if(population is { } prior&&investment.PopulationBefore!=prior)throw new InvalidDataException("Investment population history mismatch");
-                population=checked(investment.PopulationBefore+investment.AddedPopulation);
-            }
+            while (changes.Count > 0) CheckChange();
             if(s.GrowthProgress!=progress||s.Population>s.PopulationCapacity||population is { } end&&s.Population!=end)
                 throw new InvalidDataException("Population growth state mismatch");
         }

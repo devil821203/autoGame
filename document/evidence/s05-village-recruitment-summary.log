@@ -1,0 +1,8 @@
+2026-12-14 | 調整01 S05、D03 S05 人口守恆、T09 部分。
+正常可玩 Demo 聚落入口：到場的現任組織首領可發邀請。閒置成年人口每8人一名額（向上取整），每30日共用，最多5。拒絕占用名額、扣該次行動點，不扣人口或扣錢。
+候選與同意抽值以區域種子、聚落、期間及名額固定；存檔保存嘗試、實際來源及順序。同意後扣除一名工作年齡人口、建立相同年齡的個人角色，費用30靈石直接支付給本人。初期家戶資產從實際村民帳轉移，受現有資產和人口比例限制。
+招募與原遷徙共用拆出閒置適齡人口的程序。薪資及舊聚落招募繼續使用原相容規則。讀回跨日一致，另一組織無法重用該名額。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false；Acceptance.dll --organization-labor-only 122/122，完整 749/749。Presentation Debug 建置成功，Godot --playable-demo --demo-village-recruitment-smoke 1280x720 及 1920x1080 2/2。
+首次編譯修正曆年型別，首次完整回歸的既有工作樹 D03 舊樣本需同時移除其原版本不存在的招募快照，兩行僅留於原工作樹。加強跨組織斷言時另驗共用領域門檻及正常指令拒絕。
+原始 .tools/s05-village-recruitment/{initial-build,final-full,verified-labor,sharing-fixed-build,sharing-fixed-labor,sharing-fixed-full,gui-1280x720,gui-1920x1080}.log。
+待原設定自然可招募機會與同版Windows 47項。玩家可用本人所在聚落、實際名額及最近結果；尚待可感知的候選人細節、後續NPC自主招募、雜役政策與宗門升級共同驗收。
