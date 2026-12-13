@@ -1,0 +1,5 @@
+2026-12-14 Asia/Taipei, base fb98643; .NET SDK 8.0.428; Godot 4.7.2 stable mono.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s08-combat-medicine/core; dotnet .tools/s08-combat-medicine/core/Acceptance.dll --organization-labor-only 123/123; raw .tools/s08-combat-medicine/{build,organization}.log.
+Initial .tools/s05-candidate-assessment/{organization,final-organization}.log 122/123. The fixture changed config's fallback instead of the character's overriding Sensitivity, corrected the fixture and kept the evidence.
+dotnet build src/Presentation/CultivationGame.csproj -p:NuGetAudit=false. Godot --path src/Presentation --resolution 1280x720|1920x1080 -- --playable-demo --demo-village-recruitment-smoke, 2/2 Raw .tools/s05-candidate-assessment/{1280x720,1920x1080}.log.
+Same persisted population and quota reproduce the candidate at SQLite load. No advance, global RNG change, premature decision, or new NPC until normal invitation. Full regression separately in progress.

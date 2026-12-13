@@ -13,7 +13,9 @@ public sealed record MemberRecruitmentRules(MemberRecruitmentOptions Options,Cha
 public sealed record DemoVillageRecruitmentRules(int DaysPerWindow, int IdleWorkersPerSlot, int MaximumSlots,
     int BaseConsentPercent, int ActionPoints, long MemberCost,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    DemoVillageRecruitmentPlanning? NpcPlanning = null)
+    DemoVillageRecruitmentPlanning? NpcPlanning = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    DemoVillageCandidateAssessmentRules? Assessment = null)
 {
     public const string ConfigurationPath = "organizations/playable-demo-village-recruitment.json";
 
@@ -23,12 +25,16 @@ public sealed record DemoVillageRecruitmentRules(int DaysPerWindow, int IdleWork
             BaseConsentPercent is < 1 or > 99 || ActionPoints is < 1 or > 30 || MemberCost <= 0 ||
             NpcPlanning is { } plan && (plan.TargetMembers is < 1 or > 100 || plan.TreasuryReserve < 0))
             throw new InvalidDataException($"{ConfigurationPath}: invalid recruitment window, capacity, willingness or action points");
+        if (Assessment is { } assessment && (assessment.AgeBandYears is < 2 or > 50 ||
+            assessment.ExactPerception is < 1 or > 1000 || assessment.ExactMedicineLevel is < 1 or > 100))
+            throw new InvalidDataException($"{ConfigurationPath}: invalid candidate assessment settings");
     }
 }
 
 public sealed record DemoVillageRecruitmentPlanning(int TargetMembers, long TreasuryReserve,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     bool VisitKnownSettlements = false);
+public sealed record DemoVillageCandidateAssessmentRules(int AgeBandYears, int ExactPerception, int ExactMedicineLevel);
 
 public sealed record DemoVillageRecruitmentAttempt(string Id, string SettlementId, string OrganizationId, string RecruiterId,
     long Tick, long Sequence, long Window, int Slot, int SlotsAtOpening, int IdleWorkersAtOpening, int Age,

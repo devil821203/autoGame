@@ -7,6 +7,28 @@ namespace Cultivation.Simulation;
 
 public static class DemoVillageRecruitment
 {
+    public static (int MinimumAge, int MaximumAge)? LocalCandidateAge(WorldState world, string actorId, string settlementId)
+    {
+        if (world.DemoVillageRecruitment?.Rules.Assessment is not { } assessment ||
+            world.SettlementDailyEconomy?.Ages is not { } ages ||
+            !world.Organizations.Any(organization => organization.LeaderId == actorId) ||
+            world.Settlements.SingleOrDefault(town => town.Id == settlementId) is not { } settlement ||
+            LocalSlots(world, actorId, settlement) is not { } slots || slots.Used >= slots.Total ||
+            !SettlementDemographics.HasIdleWorker(settlement))
+            return null;
+
+        var actor = world.Characters.Single(person => person.Id == actorId);
+        var senses = world.DemoAttributes?.Attributes.Single(attribute => attribute.Id == DemoAttribute.Senses);
+        bool perceptive = senses is not null &&
+            DemoAttributeCalculator.Value(world, actor, senses).EffectiveValue >= assessment.ExactPerception;
+        bool medicallyTrained = world.LifeSkillRules is { } lifeRules && actor.LifeSkills is { } skills &&
+            LifeSkillCalculator.Level(skills, LifeSkillKind.Medicine, lifeRules) >= assessment.ExactMedicineLevel;
+        var (age, _) = Candidate(world, settlement, ages, Window(world, world.Clock.Tick), slots.Used);
+        if (perceptive || medicallyTrained) return (age, age);
+        int lower = ages.WorkingAge + (age - ages.WorkingAge) / assessment.AgeBandYears * assessment.AgeBandYears;
+        return (lower, Math.Min(ages.RetirementAge - 1, lower + assessment.AgeBandYears - 1));
+    }
+
     internal static void EnableFresh(WorldState world, GameConfiguration config)
     {
         var rules = config.Read<DemoVillageRecruitmentRules>(DemoVillageRecruitmentRules.ConfigurationPath);
@@ -67,17 +89,7 @@ public static class DemoVillageRecruitment
         int slot = latest is null ? 0 : latest.Slot + 1;
         int opening = latest?.IdleWorkersAtOpening ?? Idle(settlement);
         int reputation = (int)Math.Clamp(recruiter.Reputation, -20, 20);
-        var random = CandidateRandom(world, settlement.Id, window, slot);
-        int roll = (int)((ulong)random.NextUInt32() * 100 >> 32);
-        int candidate = (int)((ulong)random.NextUInt32() * (uint)settlement.WorkingPopulation >> 32);
-        int age = 0;
-        foreach (var cohort in settlement.ResidentsByAge!.Where(group => SettlementDemographics.IsWorkingAge(ages, group.Key)))
-        {
-            candidate -= cohort.Value;
-            if (candidate >= 0) continue;
-            age = cohort.Key;
-            break;
-        }
+        var (age, roll) = Candidate(world, settlement, ages, window, slot);
         var attempt = new DemoVillageRecruitmentAttempt(intent.Id, settlement.Id, intent.OrganizationId!, recruiter.Id,
             world.Clock.Tick, world.NextSequence, window, slot, Slots(rules, opening), opening, age,
             reputation, Consent(rules, reputation), roll, settlement.Population,
@@ -156,6 +168,20 @@ public static class DemoVillageRecruitment
 
     private static long Window(WorldState world, long tick) => tick /
         ((long)world.Time!.Rules.TicksPerDay * world.DemoVillageRecruitment!.Rules.DaysPerWindow);
+
+    private static (int Age, int ConsentRoll) Candidate(WorldState world, SettlementState settlement, SettlementAgeRules ages,
+        long window, int slot)
+    {
+        var random = CandidateRandom(world, settlement.Id, window, slot);
+        int roll = (int)((ulong)random.NextUInt32() * 100 >> 32);
+        int candidate = (int)((ulong)random.NextUInt32() * (uint)settlement.WorkingPopulation >> 32);
+        foreach (var cohort in settlement.ResidentsByAge!.Where(group => SettlementDemographics.IsWorkingAge(ages, group.Key)))
+        {
+            candidate -= cohort.Value;
+            if (candidate < 0) return (cohort.Key, roll);
+        }
+        throw new InvalidDataException($"Working-age recruitment cohort is missing for {settlement.Id}.");
+    }
 
     private static SeededRandom CandidateRandom(WorldState world, string town, long window, int slot)
     {

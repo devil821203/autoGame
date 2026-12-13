@@ -55,11 +55,43 @@ internal static class OrganizationLaborTests
                 settlement.ResidentsAccountId, "spirit-stone", 200, "Genesis"));
             var invite = new ActionIntent("s05-demo-invite", player.Id, settlement.Id, "recruit", 1, 0,
                 DecisionSource.Player, ActionKind.RecruitOrganizationMember, OrganizationId: sect);
-            Check(ActionValidator.Validate(world, invite) is not null, "A distant member recruitment was permitted");
+            Check(ActionValidator.Validate(world, invite) is not null &&
+                DemoVillageRecruitment.LocalCandidateAge(world, player.Id, settlement.Id) is null,
+                "A distant leader could recruit or look up a candidate");
             int index = world.Characters.FindIndex(actor => actor.Id == player.Id);
             world.Characters[index] = player with { HexPosition = site.Anchor, DemoLocationId = RegionGeometry.LocalPlace(map, site.Anchor) };
             var staffedBuilding = settlement.Buildings.First(building => building.EmployeeCount > 1);
             settlement.Buildings[settlement.Buildings.IndexOf(staffedBuilding)] = staffedBuilding with { EmployeeCount = staffedBuilding.EmployeeCount - 2 };
+            var untrained = WorldCodec.Clone(world);
+            untrained.Characters[index] = untrained.Characters[index] with { LifeSkills = new() };
+            untrained.Characters[index].MortalCultivation!.BaseAttributes[MortalAttribute.Sensitivity] = 0;
+            var untrainedEstimate = DemoVillageRecruitment.LocalCandidateAge(untrained, player.Id, settlement.Id);
+            var perception = WorldCodec.Clone(untrained);
+            perception.Characters[index].MortalCultivation!.BaseAttributes[MortalAttribute.Sensitivity] = 100;
+            string beforeAssessment = WorldCodec.Digest(perception);
+            var perceptiveEstimate = DemoVillageRecruitment.LocalCandidateAge(perception, player.Id, settlement.Id);
+            var learned = WorldCodec.Clone(untrained);
+            learned.Characters[index] = learned.Characters[index] with
+            {
+                LifeSkills = new(MedicineExperience: learned.LifeSkillRules!.ExperiencePerLevel)
+            };
+            Check(untrainedEstimate is { } untrainedAge && untrainedAge.MinimumAge < untrainedAge.MaximumAge &&
+                perceptiveEstimate is { } preciseAge && preciseAge.MinimumAge == preciseAge.MaximumAge &&
+                preciseAge.MinimumAge >= untrainedAge.MinimumAge && preciseAge.MaximumAge <= untrainedAge.MaximumAge &&
+                DemoVillageRecruitment.LocalCandidateAge(learned, player.Id, settlement.Id) == perceptiveEstimate &&
+                DemoVillageRecruitment.LocalCandidateAge(WorldCodec.Clone(perception), player.Id, settlement.Id) == perceptiveEstimate &&
+                WorldCodec.Digest(perception) == beforeAssessment,
+                "Candidate age detail did not depend on local perception or medical training, or preview changed the world");
+            string previewPath = Path.Combine(Path.GetTempPath(), $"s05-candidate-preview-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var previewStore = WorldStores.ForPath(previewPath);
+                previewStore.Save(previewPath, perception);
+                var remembered = previewStore.Load(previewPath);
+                Check(DemoVillageRecruitment.LocalCandidateAge(remembered, player.Id, settlement.Id) == perceptiveEstimate,
+                    "The saved recruitment window produced a different candidate after loading");
+            }
+            finally { if (File.Exists(previewPath)) File.Delete(previewPath); }
             var alternate = invite with { Id = "s05-rival", ActorId = visitingLeader.Id, Source = DecisionSource.Npc, OrganizationId = rival };
             Check(ActionValidator.Validate(world, alternate) is null, "The second visiting leader did not qualify for the shared quota");
             var legacy = WorldCodec.Clone(world);
@@ -82,7 +114,8 @@ internal static class OrganizationLaborTests
                 var after = engine.Snapshot();
                 var attempt = after.DemoVillageRecruitment!.Attempts.Single();
                 var inspected = after.Settlements.Single(town => town.Id == settlement.Id);
-                Check(attempt.Accepted == branch && after.Characters.Count == world.Characters.Count + (branch ? 1 : 0) &&
+                Check(attempt.Accepted == branch && attempt.Age == perceptiveEstimate!.Value.MinimumAge &&
+                    after.Characters.Count == world.Characters.Count + (branch ? 1 : 0) &&
                     inspected.Population == settlement.Population - (branch ? 1 : 0) &&
                     inspected.WorkingPopulation == settlement.WorkingPopulation - (branch ? 1 : 0) &&
                     Inventory.Balance(after, sect, "spirit-stone") == beforeFee - (branch ? 30 : 0),

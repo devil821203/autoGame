@@ -5,6 +5,11 @@
   "BaseConsentPercent": 65,
   "ActionPoints": 2,
   "MemberCost": 30,
+  "Assessment": {
+    "AgeBandYears": 10,
+    "ExactPerception": 15,
+    "ExactMedicineLevel": 1
+  },
   "NpcPlanning": {
     "TargetMembers": 4,
     "TreasuryReserve": 60,

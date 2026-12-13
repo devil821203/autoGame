@@ -615,3 +615,5 @@ Demo characters/playable-demo-attributes.json 的 SpiritRestMultiplier（0.01–
 `combat/playable-demo-channels.json` 的妖狼弱點候選為物理。由本人兩次實際造成傷害後辨識，後續相符攻擊增加減傷後基礎傷害的 15%。候選相剋和已知弱點各以該基礎加算，缺欄存檔不啟用。
 
 `organizations/playable-demo-village-recruitment.json` 的 `NpcPlanning.VisitKnownSettlements` 允許符合政策與現金保留的首領前往當區已知原始聚落、或鄰近可見聚落。舊存檔缺欄維持在地招募。
+
+`organizations/playable-demo-village-recruitment.json` 的 `Assessment` 僅適用新 Demo。在地首領看到 10 歲年齡區間，有效五感 15 或醫術至少一級時可估到單歲。維持原邀請擲骰和雙方同意，缺欄舊檔不顯示。

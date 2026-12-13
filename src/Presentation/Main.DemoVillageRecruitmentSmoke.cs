@@ -36,7 +36,7 @@ public partial class Main
             panel.Refresh(world);
             var invite = panel.FindChildren("*", "Button", true, false).OfType<Button>()
                 .Single(button => button.Text == "邀請當地成員");
-            if (!invite.Disabled || panel.DetailsText.Contains("0/1"))
+            if (!invite.Disabled || panel.DetailsText.Contains("0/1") || panel.DetailsText.Contains("候選年齡"))
                 throw new InvalidOperationException("The recruitment panel exposed a distant settlement's quota");
 
             world.Characters[index] = leader with { HexPosition = location.Anchor, DemoLocationId = RegionGeometry.LocalPlace(map, location.Anchor) };
@@ -45,17 +45,19 @@ public partial class Main
             simulation = new SimulationEngine(world);
             panel.Refresh(world);
             panel.ChooseOrganization(owner);
-            if (invite.Disabled || !panel.DetailsText.Contains("0/1"))
+            if (invite.Disabled || !panel.DetailsText.Contains("0/1") || !panel.DetailsText.Contains("候選年齡"))
                 throw new InvalidOperationException("A present leader could not invite a qualified resident");
             invite.EmitSignal(Button.SignalName.Pressed);
             var after = simulation.Snapshot();
             panel.Refresh(after);
             if (after.DemoVillageRecruitment!.Attempts.Single() is not { Accepted: true } ||
                 after.Settlements.Single(item => item.Id == town.Id).Population != town.Population - 1 ||
-                !invite.Disabled || !panel.DetailsText.Contains("1/1") || !panel.DetailsText.Contains("已接受"))
+                !invite.Disabled || panel.DetailsText.Contains("候選年齡") ||
+                !panel.DetailsText.Contains("1/1") || !panel.DetailsText.Contains("已接受"))
                 throw new InvalidOperationException("Recruitment did not update the actual population, quota and consent feedback");
 
             GD.Print("DEMO_VILLAGE_RECRUITMENT_PASS local_quota=true consent_feedback=true resident_transfer=true");
+            GD.Print("DEMO_VILLAGE_ASSESSMENT_PASS nearby_only=true age_estimate=true filled_slot_hidden=true");
             GetTree().Quit();
         }
         catch (Exception error)
