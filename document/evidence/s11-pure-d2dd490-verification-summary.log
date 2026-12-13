@@ -1,0 +1,6 @@
+2026-12-14 Asia/Taipei; clean git archive d2dd490; Windows x64; .NET SDK 8.0.428; Godot 4.7.2 stable mono.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false; dotnet core/Acceptance.dll: 736/736, raw .tools/s11-pure-d2dd490/core-full.log
+tests/WindowsDemo/ExportPackage.ps1 and VerifyPackage.ps1 -VerifyDisplayPreferences: 49/49, raw .tools/s11-pure-d2dd490/verify-command.log
+Native traces .tools/s11-pure-d2dd490/verified/demo-board-technique-smoke.log and board-battle-smoke.log
+document/evidence/CultivationDemo-Adjustment01-Git-d2dd490-Windows-x64.zip, 91697973 bytes; SHA256 16C75220DECFE81A61F841DF82CFB173D49A0BAD62FB53E4D8F8CC2BFBBB0AB4
+Target-machine and manual extended play pending.
