@@ -1504,8 +1504,8 @@ public partial class Main : Control
         simulation = new SimulationEngine(remote);
         panel.Refresh(remote);
         var accept = (Button)panel.FindChild("AcceptHuntCommission", true, false);
-        if (!accept.IsVisibleInTree() || !accept.Disabled)
-            throw new InvalidOperationException("A remote player could use the local hunt board");
+        if (!accept.IsVisibleInTree() || !accept.Disabled || panel.DisplayText.Contains("每隻", StringComparison.Ordinal))
+            throw new InvalidOperationException("A remote player could see or use unaccepted contracts on the local hunt board");
         accept.EmitSignal(Button.SignalName.Pressed);
         if (submitted is not null) throw new InvalidOperationException("A remote click dispatched an unavailable contract");
         simulation = new SimulationEngine(board);
@@ -1515,8 +1515,15 @@ public partial class Main : Control
         if (submitted is not { Accepted: true } ||
             !simulation.Snapshot().Hunts.Any(hunt => hunt.Participants.Contains(board.ControlledCharacterId)))
             throw new InvalidOperationException("A legal on-site click did not accept the hunt");
+        var departure = simulation.Snapshot();
+        departure.Characters[player] = departure.Characters[player] with { HexPosition = den.Anchor, DemoLocationId = "dungeon" };
+        simulation = new SimulationEngine(departure);
+        panel.Refresh(departure);
+        if (!panel.DisplayText.Contains("狼 0/", StringComparison.Ordinal) ||
+            panel.DisplayText.Contains("山匪 0/", StringComparison.Ordinal) || !accept.Disabled)
+            throw new InvalidOperationException("The remote board lost the accepted commission or disclosed another offer");
         panel.QueueFree();
-        GD.Print("DEMO_HUNT_BOARD_PASS remote_disabled=true local_commission=true actual_action=true");
+        GD.Print("DEMO_HUNT_BOARD_PASS remote_disabled=true remote_unaccepted_hidden=true accepted_retained=true local_commission=true actual_action=true");
     }
 
     private void Load()

@@ -43,7 +43,10 @@ public partial class ExpeditionPanel : VBoxContainer
             ActionKind.AcceptHunt => hunts.Selected >= 0 && hunts.Selected < huntIds.Length ? huntIds[hunts.Selected] : null,
             _ => w.Parties.SingleOrDefault(p => p.Members.Contains(actor))?.Id
         };
-        if (target is not null) Requested?.Invoke(Intent(w, actor, kind, target));
+        if (target is null) return;
+        var intent = Intent(w, actor, kind, target);
+        if (kind != ActionKind.AcceptHunt || ActionValidator.Validate(w, intent) is null)
+            Requested?.Invoke(intent);
     }
     private static ActionIntent Intent(WorldState world, string actor, ActionKind kind, string target) =>
         new("ui-expedition:" + world.NextSequence, actor, target, kind == ActionKind.AcceptHunt ? "combat" : "party", 1, 0, DecisionSource.Player, kind);
@@ -60,7 +63,8 @@ public partial class ExpeditionPanel : VBoxContainer
         var a = w.Characters.Single(c => c.Id == w.ControlledCharacterId);
         contactIds = w.Characters.Where(c => PartyActions.Nearby(w,a,c)).Select(c => c.Id).ToArray();
         invitationIds = w.PartyInvitations.Where(v => v.ToId == a.Id && v.Status == PartyInviteStatus.Pending && v.ExpiresTick > w.Clock.Tick).Select(v => v.Id).ToArray();
-        huntIds = w.Hunts.Where(h => h.OrganizationId == a.OrganizationId && h.Kills < h.Required &&
+        var knownHunts = PlayerKnowledgeOnly ? ExpeditionObservations.VisibleCommissions(w, a) : w.Hunts;
+        huntIds = knownHunts.Where(h => h.OrganizationId == a.OrganizationId && h.Kills < h.Required &&
             h.DeadlineTick > w.Clock.Tick && !h.Participants.Contains(a.Id) &&
             ActionValidator.Validate(w, Intent(w, a.Id, ActionKind.AcceptHunt, h.Id)) is null).Select(h => h.Id).ToArray();
         acceptHunt.Disabled = huntIds.Length == 0;
@@ -68,7 +72,6 @@ public partial class ExpeditionPanel : VBoxContainer
         Fill(contacts, contactIds, Name); Fill(invitations, invitationIds, id => Name(w.PartyInvitations.Single(v => v.Id == id).FromId));
         Fill(hunts, huntIds, id => w.Hunts.Single(h => h.Id == id).Target == MonsterKind.Wolf ? "清剿狼" : "清剿山匪");
         var parties = PlayerKnowledgeOnly ? w.Parties.Where(p => p.Members.Contains(a.Id)) : w.Parties;
-        var knownHunts = PlayerKnowledgeOnly ? w.Hunts.Where(h => h.OrganizationId == a.OrganizationId || h.Participants.Contains(a.Id)) : w.Hunts;
         var received = PlayerKnowledgeOnly ? w.Notifications.Where(n => n.RecipientId == a.Id).Select(n => n.EventSequence).ToHashSet() : null;
         string Member(string id)
         {
