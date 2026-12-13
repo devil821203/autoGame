@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization.Metadata;
 using Cultivation.Domain;
-using Cultivation.Simulation;
 
 namespace Cultivation.Persistence;
 
@@ -16,22 +16,86 @@ internal static class SaveMigration
     internal const int ControlSaveVersion = 10;
     internal const int RepairSaveVersion = 11;
     internal const int LifeEventSaveVersion = 23;
-    internal static string Write(WorldState world)
+    private static readonly JsonSerializerOptions SaveOptions = BuildSaveOptions();
+
+    private static JsonSerializerOptions BuildSaveOptions()
     {
-        if (world.Time?.DiscreteEvents is null) return WorldCodec.Serialize(world);
-        var root = JsonSerializer.SerializeToNode(world)!.AsObject();
-        // Wire schema 4 prevents an old schema-3 engine from silently dropping the seconds queue.
-        // The detached in-memory WorldState schema remains unchanged for legacy systems.
-        root["SchemaVersion"] = world.Time.IndependentLifeEvents?LifeEventSaveVersion:world.Time.EquipmentRepair is not null?RepairSaveVersion:world.Time.PlayerControl is not null ? ControlSaveVersion : world.HexMap?.Regional is not null ? RegionSaveVersion : world.Time.MarketOrders is not null ? OrderSaveVersion : world.Time.Content is not null ? ContentSaveVersion : world.Time.EventDecisions is not null ? DecisionSaveVersion : world.Time.ActionRuntime is null ? DiscreteSaveVersion : LifecycleSaveVersion;
-        return root.ToJsonString();
+        var resolver = new DefaultJsonTypeInfoResolver();
+        resolver.Modifiers.Add(info =>
+        {
+            if (info.Type == typeof(WorldState))
+                info.Properties.Single(p => p.Name == nameof(WorldState.SchemaVersion)).Get = value => WireVersion((WorldState)value);
+        });
+        return new JsonSerializerOptions { TypeInfoResolver = resolver };
     }
-    internal static WorldState Read(string json)
+
+    private static int WireVersion(WorldState world)
+    {
+        if (world.Time?.DiscreteEvents is null) return world.SchemaVersion;
+        if (world.Time.IndependentLifeEvents) return LifeEventSaveVersion;
+        if (world.Time.EquipmentRepair is not null) return RepairSaveVersion;
+        if (world.Time.PlayerControl is not null) return ControlSaveVersion;
+        if (world.HexMap?.Regional is not null) return RegionSaveVersion;
+        if (world.Time.MarketOrders is not null) return OrderSaveVersion;
+        if (world.Time.Content is not null) return ContentSaveVersion;
+        if (world.Time.EventDecisions is not null) return DecisionSaveVersion;
+        return world.Time.ActionRuntime is null ? DiscreteSaveVersion : LifecycleSaveVersion;
+    }
+
+    internal static void Write(Stream stream, WorldState world) => JsonSerializer.Serialize(stream, world, SaveOptions);
+
+    internal static WorldState Read(string json) => Read(() => JsonNode.Parse(json));
+
+    internal static WorldState ReadUtf8(ReadOnlyMemory<byte> json) => Read(() => JsonNode.Parse(json.Span));
+
+    // The segmented container is written only for current, validated worlds. Decode
+    // directly so large arrays do not require a second copy of the complete JSON.
+    internal static WorldState ReadSegmented(Stream payload)
     {
         try
         {
-            var root = JsonNode.Parse(json) as JsonObject ?? throw new InvalidDataException("存檔根節點必須是物件。");
+            var world = JsonSerializer.Deserialize<WorldState>(payload) ?? throw new InvalidDataException("Empty world.");
+            var time = world.Time;
+            var events = time?.DiscreteEvents;
+            if (time?.Content is null || events is null || time.ActionRuntime is null || time.EventDecisions is null ||
+                world.SchemaVersion != WireVersion(world) ||
+                (time.IndependentLifeEvents && (time.PlayerControl is null ||
+                 !events.IndependentWorldEvents || !time.IndependentScheduledEvents || !time.IndependentRecoveryEvents ||
+                 !time.IndependentResourceEvents || !time.IndependentPayrollEvents ||
+                 !time.IndependentMissionExpiryEvents || !time.IndependentSocialExpiryEvents)))
+                throw new InvalidDataException("SQLite snapshot wire version does not match its world state");
+            world.SchemaVersion = WorldState.CurrentSchemaVersion;
+            NormalizeItemNames(world);
+            return world;
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidDataException("存檔JSON損壞或欄位格式不符。", error);
+        }
+    }
+
+    // Display-only rename. Resource IDs, quantities and historical configuration stay intact.
+    private static void NormalizeItemNames(WorldState world)
+    {
+        for (int i = 0; i < world.Items.Count; i++)
+        {
+            var item = world.Items[i];
+            if (item is { Id: "spirit-stone", Name: "靈石" }) world.Items[i] = item with { Name = "錢財" };
+            else if (item is { Id: "beast-hide", Name: "狼皮" }) world.Items[i] = item with { Name = "獸皮" };
+        }
+    }
+
+    private static WorldState Read(Func<JsonNode?> parse)
+    {
+        try
+        {
+            var root = parse() as JsonObject ?? throw new InvalidDataException("存檔根節點必須是物件。");
             if (root["SchemaVersion"] is not JsonValue versionNode || !versionNode.TryGetValue<int>(out int version))
                 throw new InvalidDataException("存檔缺少有效的SchemaVersion。");
+            if (version is not (1 or 2 or WorldState.CurrentSchemaVersion or DiscreteSaveVersion or LifecycleSaveVersion or
+                DecisionSaveVersion or ContentSaveVersion or OrderSaveVersion or RegionSaveVersion or ControlSaveVersion or
+                RepairSaveVersion or LifeEventSaveVersion))
+                throw new InvalidDataException($"不支援存檔版本 {version}。");
             bool discrete = root["Time"] is JsonObject time && time["DiscreteEvents"] is JsonObject;
             bool lifecycle = root["Time"] is JsonObject lifeTime && lifeTime["ActionRuntime"] is JsonObject;
             bool decisions = root["Time"] is JsonObject decisionTime && decisionTime["EventDecisions"] is JsonObject;
@@ -105,8 +169,6 @@ internal static class SaveMigration
                 root["SchemaVersion"] = WorldState.CurrentSchemaVersion;
             }
             else if (version == 2) root["SchemaVersion"] = WorldState.CurrentSchemaVersion;
-            else if (version != WorldState.CurrentSchemaVersion)
-                throw new InvalidDataException($"不支援存檔版本 {version}，目前支援1、2、{WorldState.CurrentSchemaVersion}與格式{DiscreteSaveVersion}／{LifecycleSaveVersion}／{DecisionSaveVersion}／{ContentSaveVersion}。");
             bool RemovedCountry(JsonNode? kind) => kind is JsonValue value &&
                 (value.TryGetValue<int>(out int number) && number == 0 || value.TryGetValue<string>(out string? name) && name == "State");
             if (root["Organizations"] is JsonArray organizations && organizations.OfType<JsonObject>().Any(o => RemovedCountry(o["Kind"])) ||
@@ -114,17 +176,9 @@ internal static class SaveMigration
                 (map["Sites"] is JsonArray sites && sites.OfType<JsonObject>().Any(s => RemovedCountry(s["Kind"])) ||
                  map["Tiles"] is JsonArray tiles && tiles.OfType<JsonObject>().Any(t => t["StateId"] is not null)))
                 throw new InvalidDataException("此存檔含已移除的國家組織、國家領地或治所，無法直接載入新版；請建立新情境。原存檔不會被修改。");
-            // Display-only rename of the historical currency. Never rewrite resource IDs,
-            // balances, prices, or load present-day configuration into an old world.
-            if (root["Items"] is JsonArray items)
-                foreach (var item in items.OfType<JsonObject>())
-                {
-                    if (item["Id"]?.GetValue<string>() == "spirit-stone" && item["Name"]?.GetValue<string>() == "靈石")
-                        item["Name"] = "錢財";
-                    if (item["Id"]?.GetValue<string>() == "beast-hide" && item["Name"]?.GetValue<string>() == "狼皮")
-                        item["Name"] = "獸皮";
-                }
-            return WorldCodec.Deserialize(root.ToJsonString());
+            var world = root.Deserialize<WorldState>() ?? throw new InvalidDataException("Empty world.");
+            NormalizeItemNames(world);
+            return world;
         }
         catch (JsonException error) { throw new InvalidDataException("存檔JSON損壞或欄位格式不符。", error); }
     }
