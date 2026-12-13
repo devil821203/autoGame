@@ -1,0 +1,7 @@
+調整01-20261213 S10 | 2026-12-14 Asia/Taipei | 分析來源純 Git 69476e5；報告程式 dev e564c01 基準
+改動 src/Headless/DemoSoakAudit.cs。現有 --demo-market-audit 額外輸出 ExecutedByMarketAndResource，依實際撮合憑證核對筆數、數量、實付幣、交易日、首末秒。既有覆蓋欄輸出逐項相同。無執行時行為、存檔或規則變更。
+兩種子：dotnet <pure headless> --demo-soak <soak> <seed> 1 --checkpoint-days 10；各實際到第120日／10368000秒。
+原版稽核按各種子執行 --demo-soak-audit <soak> <seed> 120、--demo-checkpoint-audit <year-1.sqlite> <day-000120.json>、--demo-market-audit <year-1.sqlite>、--demo-ecology-audit <year-1.sqlite>，8/8。原始 .tools/s10-69476e5-market-year1/{73419,73420}-{soak,checkpoint,market,ecology}-audit.log。
+dotnet build src/Headless/Headless.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-market-resource-fills/headless → 0 警告 0 錯誤。以新版 --demo-market-audit 測相同兩份真實 SQLite，逐組筆數及數量總合等於完整成交，與舊版逐市場可用庫存覆蓋欄 JSON 一致，2/2。原始 .tools/s10-market-resource-fills/{73419,73420}-executed.json、verification.log。
+73419：73筆112單位；73420：70筆109單位。各有10組成交市場＋品項。主市場各16筆43份藥草、實付172、成交3日，各1筆1份藥膏實付12。全區各38筆71份藥草，最後成交時點304800／248400秒；藥膏各4筆4份，最後成交76200／76800秒。
+結果未顯示散修供貨版在首年自然模擬改善交易量。未將撮合歸因個別行為。仍需十年重測與供貨限制改善。

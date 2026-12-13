@@ -141,8 +141,21 @@ public static class DemoSoakAudit
         long now = world.Time!.DiscreteEvents!.WorldTime;
         var activeOrders = book.Orders.Values.Where(order => order.Phase == MarketOrderPhase.Open &&
             order.ExpiresAt > now).ToLookup(order => (order.VenueId, order.ResourceId));
-        var lastFills = book.Fills.GroupBy(fill => (fill.VenueId, fill.ResourceId))
-            .ToDictionary(group => group.Key, group => group.Last());
+        long secondsPerDay = checked(DiscreteTime.SecondsPerStep(world) * world.Time.Rules.TicksPerDay);
+        var completed = book.Fills.GroupBy(fill => (fill.VenueId, fill.ResourceId))
+            .OrderBy(group => group.Key.VenueId, StringComparer.Ordinal)
+            .ThenBy(group => group.Key.ResourceId, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => new
+            {
+                group.Key.VenueId,
+                group.Key.ResourceId,
+                Fills = group.Count(),
+                Units = group.Sum(fill => fill.Quantity),
+                PaidMoney = group.Sum(fill => checked(fill.Quantity * fill.UnitPrice)),
+                ActiveDays = group.Select(fill => (fill.AtSeconds - 1) / secondsPerDay).Distinct().Count(),
+                FirstFillAtSeconds = group.Min(fill => fill.AtSeconds),
+                LastFillAtSeconds = group.Max(fill => fill.AtSeconds)
+            });
         var baseGoods = book.Settings.BasePrices.Keys
             .Where(item => item is not ("spirit-stone" or "contribution" or "pill")).ToArray();
         var marketCoverage = book.Settings.Rules.Venues.OrderBy(venue => venue.Id, StringComparer.Ordinal)
@@ -152,7 +165,7 @@ public static class DemoSoakAudit
                     .Select(actor => (actor.Id, AtVenue: MarketOrders.IsAtVenue(world, actor, venue),
                         Cash: Inventory.Balance(world, actor.Id, money),
                         IsNpcResident: actor.Id != world.ControlledCharacterId && actor.MonsterKind == MonsterKind.None)).ToArray();
-                var goods = baseGoods.Concat(activeOrders.Select(group => group.Key).Concat(lastFills.Keys)
+                var goods = baseGoods.Concat(activeOrders.Select(group => group.Key).Concat(completed.Keys)
                     .Where(key => key.VenueId == venue.Id).Select(key => key.ResourceId))
                     .Distinct(StringComparer.Ordinal).OrderBy(item => item, StringComparer.Ordinal);
                 return goods.Select(item =>
@@ -185,7 +198,7 @@ public static class DemoSoakAudit
                         NpcResidentsAtVenueWithCashAtBudgetPrice = budgetPrice > 0
                             ? residents.Count(actor => actor.IsNpcResident && actor.AtVenue && actor.Cash >= budgetPrice) : (int?)null,
                         BudgetPrice = budgetPrice > 0 ? budgetPrice : (decimal?)null,
-                        LastFillAtSeconds = lastFills.GetValueOrDefault((venue.Id, item))?.AtSeconds
+                        LastFillAtSeconds = completed.GetValueOrDefault((venue.Id, item))?.LastFillAtSeconds
                     };
                 });
             }).ToArray();
@@ -217,6 +230,7 @@ public static class DemoSoakAudit
         {
             Seed = world.HexMap?.Regional?.Seed, WorldSeconds = now,
             Orders = orders, Providers = providers, StockByMarket = stockByMarket, MarketCoverage = marketCoverage,
+            ExecutedByMarketAndResource = completed.Values,
             CommercialHideSupply = hunting is null ? null : new
             {
                 MinimumAbundance = hunting.Rules.MarketMinimumAbundance ?? 1,
