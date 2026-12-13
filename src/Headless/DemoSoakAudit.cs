@@ -167,6 +167,8 @@ public static class DemoSoakAudit
                         VenueId = venue.Id, ResourceId = item,
                         OpenBuyUnits = bids.Sum(order => order.Remaining),
                         OpenSellUnits = asks.Sum(order => order.Remaining),
+                        OpenBuyEscrowMoney = bids.Sum(order => (decimal)order.EscrowRemaining),
+                        OpenSellEscrowUnits = asks.Sum(order => (decimal)order.EscrowRemaining),
                         ResidentStockAtVenue = residents.Where(actor => actor.AtVenue)
                             .Sum(actor => Inventory.Balance(world, actor.Id, item)),
                         ResidentStockAway = residents.Where(actor => !actor.AtVenue)
@@ -193,6 +195,24 @@ public static class DemoSoakAudit
                 group.VenueId, group.ResourceId, group.OpenBuyUnits, group.OpenSellUnits,
                 group.ResidentStockAtVenue, group.ResidentStockAway
             });
+        var topology = world.HexMap?.Regional;
+        var herbSources = topology?.Regions.Select(region =>
+        {
+            var facility = region.Id == topology.Regions[0].Id ? world.SectFacilities : null;
+            return new
+            {
+                RegionId = region.Id,
+                region.ResourceOwner,
+                Cell = region.Resource.ToString(),
+                SourceHerbs = Inventory.Balance(world, region.ResourceOwner, "herb"),
+                SectFacility = facility is null ? null : new
+                {
+                    facility.OrganizationId,
+                    TreasuryHerbs = Inventory.Balance(world, facility.OrganizationId, "herb"),
+                    facility.ReservedHerbs
+                }
+            };
+        }).ToArray();
         var hunting = world.HexMap?.DemoWildHunting;
         var hideSupply = hunting?.Hunts.Where(hunt => hunt.ActionId.StartsWith("hide-hunt:", StringComparison.Ordinal))
             .GroupBy(hunt => hunt.Site).OrderBy(group => group.Key.Q).ThenBy(group => group.Key.R)
@@ -215,6 +235,7 @@ public static class DemoSoakAudit
         {
             Seed = world.HexMap?.Regional?.Seed, WorldSeconds = now,
             Orders = orders, Providers = providers, StockByMarket = stockByMarket, MarketCoverage = marketCoverage,
+            HerbSources = herbSources,
             ExecutedByMarketAndResource = completed.Values,
             CommercialHideSupply = hunting is null ? null : new
             {

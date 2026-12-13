@@ -159,6 +159,27 @@ internal static class BatchMeasurementTests
             Check(herb["BestBid"] is null && herb["BestAsk"] is null &&
                 herb["BudgetPrice"]!.GetValue<decimal>() == expectedPrice,
                 "Empty quotes should remain absent and the budget estimate should use the reference price");
+            Check(herb["OpenBuyEscrowMoney"]!.GetValue<decimal>() == 0 && herb["OpenSellEscrowUnits"]!.GetValue<decimal>() == 0,
+                "An empty order book reported escrow");
+            var regions = world.HexMap!.Regional!.Regions;
+            var herbSources = result["HerbSources"]!.AsArray();
+            Check(herbSources.Count == regions.Count, "The audit omitted a regional herb source");
+            foreach (var region in regions)
+            {
+                var source = herbSources.Single(row => row!["RegionId"]!.GetValue<string>() == region.Id)!;
+                Check(source["SourceHerbs"]!.GetValue<long>() == Inventory.Balance(world, region.ResourceOwner, "herb") &&
+                    source["Cell"]!.GetValue<string>() == region.Resource.ToString(), "The audit reported incorrect source stock or location");
+                var facility = source["SectFacility"];
+                if (region.Id != regions[0].Id) Check(facility is null, "The sect facility was assigned to an outer region");
+                else
+                {
+                    var sect = world.SectFacilities!;
+                    Check(facility!["OrganizationId"]!.GetValue<string>() == sect.OrganizationId &&
+                        facility["ReservedHerbs"]!.GetValue<long>() == sect.ReservedHerbs &&
+                        facility["TreasuryHerbs"]!.GetValue<long>() == Inventory.Balance(world, sect.OrganizationId, "herb"),
+                        "Sect treasury and reserved herbs were not independently reported");
+                }
+            }
             Check(herb["ResidentsAtVenue"]!.GetValue<int>() == local.Length &&
                 herb["ResidentsAtVenueWithCashAtBudgetPrice"]!.GetValue<int>() ==
                     local.Count(actor => Inventory.Balance(world, actor.Id, "spirit-stone") >= expectedPrice),
