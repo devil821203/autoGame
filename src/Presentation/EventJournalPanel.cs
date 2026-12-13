@@ -8,24 +8,30 @@ public partial class EventJournalPanel : VBoxContainer
 {
     private const int DisplayLimit = 100;
     public Func<WorldState> ReadWorld { get; set; } = null!;
-    private LineEdit kind = null!, search = null!;
+    private OptionButton kinds = null!;
+    private LineEdit search = null!;
     private RichTextLabel entries = null!;
     private CheckBox mine = null!;
     private Button locate = null!;
     private HexCoord? latestLocation;
+    private string eventKind = "";
+    private string[] knownKinds = [];
     public event Action<HexCoord>? LocationRequested;
     public bool PlayerKnowledgeOnly { get; init; }
     public void OnlyPlayerNotifications(bool value) { mine.ButtonPressed = PlayerKnowledgeOnly || value; Refresh(); }
     public string DisplayText => entries.Text;
-    public void Filter(string eventKind, string query) { kind.Text = eventKind; search.Text = query; Refresh(); }
+    public void Filter(string kind, string query) { eventKind = kind; search.Text = query; Refresh(); }
     public override void _Ready()
     {
         mine = new() { Text = PlayerKnowledgeOnly ? "我的通知與抵達紀錄" : "只看玩家實際收到的世界通知" }; AddChild(mine); mine.Toggled += _ => Refresh();
         mine.SetPressedNoSignal(PlayerKnowledgeOnly);
         mine.Disabled = PlayerKnowledgeOnly;
-        kind = new() { PlaceholderText = "事件類型，例如 ResourceRegenerated；空白為全部" }; AddChild(kind);
+        kinds = new() { Name = "EventKindChoices", TooltipText = "依目前可讀的事件類型篩選" };
+        kinds.AddItem("全部事件");
+        kinds.ItemSelected += index => { eventKind = index == 0 ? "" : knownKinds[(int)index - 1]; Refresh(); };
+        AddChild(kinds);
         search = new() { PlaceholderText = "搜尋角色ID、內容或行動ID" }; AddChild(search);
-        kind.TextChanged += _ => Refresh(); search.TextChanged += _ => Refresh();
+        search.TextChanged += _ => Refresh();
         locate = new Button { Text = "在地圖查看最近地點", Disabled = true };
         locate.Pressed += LocateLatest;
         AddChild(locate);
@@ -54,19 +60,31 @@ public partial class EventJournalPanel : VBoxContainer
         bool OwnArrival(WorldEvent e) => e.Kind == "HexArrived" && e.Detail.StartsWith(arrivalPrefix, StringComparison.Ordinal) &&
             e.Detail.LastIndexOf(":hex:", StringComparison.Ordinal) == world.ControlledCharacterId.Length;
 
-        string eventKind = kind.Text, query = search.Text;
+        string query = search.Text;
         int matchCount = 0;
         var shown = new List<WorldEvent>(Math.Min(world.Events.Count, DisplayLimit));
+        var recognizedKinds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int index = world.Events.Count - 1; index >= 0; index--)
         {
             var entry = world.Events[index];
-            if (received is not null && !received.Contains(entry.Sequence) && !(PlayerKnowledgeOnly && OwnArrival(entry)) ||
-                eventKind.Length > 0 && !entry.Kind.Equals(eventKind, StringComparison.OrdinalIgnoreCase) ||
+            if (received is not null && !received.Contains(entry.Sequence) && !(PlayerKnowledgeOnly && OwnArrival(entry))) continue;
+            recognizedKinds.Add(entry.Kind);
+            if (eventKind.Length > 0 && !entry.Kind.Equals(eventKind, StringComparison.OrdinalIgnoreCase) ||
                 query.Length > 0 && !(entry.ActionId + " " + entry.Detail).Contains(query, StringComparison.OrdinalIgnoreCase))
                 continue;
             matchCount++;
             if (shown.Count < DisplayLimit) shown.Add(entry);
         }
+        var options = recognizedKinds.Order(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (!knownKinds.SequenceEqual(options, StringComparer.Ordinal))
+        {
+            knownKinds = options;
+            kinds.Clear();
+            kinds.AddItem("全部事件");
+            foreach (string kind in knownKinds) kinds.AddItem(kind == "HexArrived" ? "抵達地塊" : kind);
+        }
+        int selectedKind = Array.FindIndex(knownKinds, kind => kind.Equals(eventKind, StringComparison.OrdinalIgnoreCase));
+        kinds.Select(eventKind.Length == 0 ? 0 : selectedKind < 0 ? -1 : selectedKind + 1);
         shown.Reverse();
         entries.Text = $"符合 {matchCount} 筆，顯示最近{DisplayLimit}筆\n" + string.Join("\n", shown.Select(e => PlayerKnowledgeOnly && OwnArrival(e)
             ? $"[{e.Tick}] 抵達地塊 ({e.Detail[arrivalPrefix.Length..].Replace(':', ',')})" : $"[{e.Tick}] {e.Kind} {e.ActionId}: {e.Detail}"));

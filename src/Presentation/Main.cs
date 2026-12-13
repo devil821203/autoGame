@@ -257,14 +257,19 @@ public partial class Main : Control
             long first = sample.NextSequence;
             sample.Events.Add(new(first, 0, "public", "ScopeTest", "已收到通知"));
             sample.Events.Add(new(first + 1, 0, "private", "ScopeTest", "未送達通知"));
+            sample.Events.Add(new(first + 2, 0, "private-kind", "ScopePrivateKind", "未送達類型"));
             sample.Notifications.Add(new(first, sample.ControlledCharacterId));
             journal.OnlyPlayerNotifications(false);
             journal.Filter("ScopeTest", "");
             journal.Refresh(sample);
+            var kinds = (OptionButton)journal.FindChild("EventKindChoices", recursive: true, owned: false);
+            var options = Enumerable.Range(0, kinds.ItemCount).Select(kinds.GetItemText).ToArray();
+            bool correctCategories = options.Contains("ScopeTest") && options.Contains("ScopePrivateKind") == !playerView;
+            if (correctCategories) GD.Print("JOURNAL_EVENT_KIND_SCOPE_PASS");
             bool passed = journal.DisplayText.Contains("已收到通知") &&
                 journal.DisplayText.Contains("未送達通知") == !playerView &&
                 tabs.IsTabHidden(tabs.GetTabIdxFromControl(developer)) == playerView &&
-                actors.Visible == !playerView && revokeControl.Visible == !playerView;
+                actors.Visible == !playerView && revokeControl.Visible == !playerView && correctCategories;
             GD.Print($"JOURNAL_VISIBILITY_{(passed ? "PASS" : "FAIL")} playerView={playerView}");
             GetTree().Quit(passed ? 0 : 1);
             return;
@@ -991,8 +996,14 @@ public partial class Main : Control
             CreateSocialWorld(); var w = engine.Snapshot(); w.HerbRegeneration = new(2, 3, 5);
             w.Ledger.RemoveAll(e => e.To == "grove"); engine = new(w);
             for (int n = 0; n < 4; n++) engine.Step();
-            Render(); journal.Filter("ResourceRegenerated", "grove");
-            if (!journal.DisplayText.StartsWith("符合 2 筆")) throw new InvalidOperationException("Event query failed");
+            Render();
+            journal.Filter("", "grove");
+            var kinds = (OptionButton)journal.FindChild("EventKindChoices", recursive: true, owned: false);
+            int regeneration = Enumerable.Range(0, kinds.ItemCount)
+                .Single(index => kinds.GetItemText(index) == "ResourceRegenerated");
+            kinds.Select(regeneration);
+            kinds.EmitSignal(OptionButton.SignalName.ItemSelected, (long)regeneration);
+            if (!journal.DisplayText.StartsWith("符合 2 筆")) throw new InvalidOperationException("Event category and text query failed");
             journal.OnlyPlayerNotifications(true);
             if (!journal.DisplayText.StartsWith("符合 2 筆")) throw new InvalidOperationException("Player notifications missing");
             journal.OnlyPlayerNotifications(false);

@@ -20,7 +20,7 @@ $requiredFiles = @(
 )
 $previousProfile = $env:APPDATA
 $cases = [ordered]@{
-    'journal-visibility-smoke' = 'JOURNAL_VISIBILITY_PASS playerView=True'
+    'journal-visibility-smoke' = @('JOURNAL_VISIBILITY_PASS playerView=True', 'JOURNAL_EVENT_KIND_SCOPE_PASS')
     'journey-journal-smoke' = @('JOURNEY_JOURNAL_PASS live_arrival=true known_map_focus=true foreign_arrival_hidden=true', 'CHARACTER_JOURNAL_PLAYER_SCOPE_PASS')
     'settlement-visibility-smoke' = 'SETTLEMENT_VISIBILITY_PASS'
     'equipment-repair-smoke' = @('EQUIPMENT_REPAIR_UI_SMOKE_PASS playerKnowledgeOnly=True', 'EQUIPMENT_REPAIR_SELECTION_PASS')
