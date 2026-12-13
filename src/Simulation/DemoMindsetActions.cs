@@ -6,13 +6,19 @@ internal static class DemoMindsetActions
 {
     internal static void CompleteWork(WorldState world, int actorIndex, string actionId, bool training = false)
     {
-        if (world.MindsetRules?.DemoDynamics is not { } rules ||
-            world.Characters[actorIndex] is not { Mindset: int previous } actor) return;
-        int next = Math.Max(0, previous - (training ? rules.TrainingCost : rules.WorkCost));
-        if (next == previous) return;
-        world.Characters[actorIndex] = actor with { Mindset = next };
+        if (world.MindsetRules?.DemoDynamics is not { } rules) return;
+        world.Characters[actorIndex] = ApplyCost(world, world.Characters[actorIndex], actionId,
+            training ? rules.TrainingCost : rules.WorkCost);
+    }
+
+    internal static CharacterState ApplyCost(WorldState world, CharacterState actor, string actionId, int cost)
+    {
+        if (world.MindsetRules?.DemoDynamics is not { } rules || actor.Mindset is not int previous) return actor;
+        int next = Math.Max(0, previous - cost);
+        if (next == previous) return actor;
         if (previous >= rules.CollapseThreshold && next < rules.CollapseThreshold)
             ActionExecutor.Emit(world, actionId, "MindsetCollapseThresholdReached", actor.Id);
+        return actor with { Mindset = next };
     }
 
     internal static bool NeedsRest(WorldState world, CharacterState actor) =>

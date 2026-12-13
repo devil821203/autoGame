@@ -43,6 +43,7 @@ public partial class Main
             GD.Print("MAP_TRAVEL_ESTIMATE_PASS observed=true ap=true stamina=true unknown_hidden=true");
             VerifyHuntMapEntry(sample);
             VerifyTravelWeightEntry(sample);
+            VerifyTravelRationsEntry(sample);
             canvas.KnownCells=new HashSet<HexCoord>{at};
             await VerifyMapAvatarPause(canvas, sample, at);
             VerifyMapAvatarCatchup(canvas, sample, at);
@@ -348,6 +349,29 @@ public partial class Main
             throw new InvalidOperationException("Map accepted an overloaded departure or omitted the current carry limit");
         panel.QueueFree();
         GD.Print("MAP_TRAVEL_WEIGHT_PASS overload_blocked=true status_visible=true");
+    }
+
+    private void VerifyTravelRationsEntry(WorldState sample)
+    {
+        var world = WorldCodec.Clone(sample);
+        var map = world.HexMap!;
+        var rules = world.Time!.TravelRations!.Rules;
+        world.Time.TravelRations = new() { Rules = rules with { StepsPerRation = 1 } };
+        var actor = world.Characters.Single(character => character.Id == world.ControlledCharacterId);
+        var from = HexNavigation.Position(map, actor);
+        var to = from.Neighbors().First(cell => HexNavigation.Path(map, from, cell)?.Count == 1);
+        var panel = new HexMapPanel { ReadWorld = () => world, ReadKnownCells = _ => new HashSet<HexCoord> { from, to } };
+        AddChild(panel);
+        bool ShowsRations() => panel.FindChildren("*", "Label", recursive: true, owned: false).OfType<Label>()
+            .Any(label => label.Text.Contains("口糧 ", StringComparison.Ordinal) && label.Text.Contains("/1", StringComparison.Ordinal));
+        var digest = WorldCodec.Digest(world);
+        panel.Select(to);
+        if (!ShowsRations()) throw new InvalidOperationException("Visible travel omitted its one required ration");
+        panel.Select(map.Tiles.First(tile => tile.Coord.DistanceTo(from) > 2).Coord);
+        if (ShowsRations() || WorldCodec.Digest(world) != digest)
+            throw new InvalidOperationException("Ration preview escaped the map fog or changed the world");
+        panel.QueueFree();
+        GD.Print("MAP_TRAVEL_RATIONS_PASS visible=true unknown_hidden=true readonly=true");
     }
 
     private async Task VerifyMapRest(SubViewport viewport, HexMapCanvas canvas, WorldState original)

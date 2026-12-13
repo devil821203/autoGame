@@ -2,7 +2,7 @@ using Cultivation.Domain;
 
 namespace Cultivation.Simulation;
 
-public readonly record struct HexTravelEstimate(long DurationTicks, long? ActionPoints, long? Stamina);
+public readonly record struct HexTravelEstimate(long DurationTicks, long? ActionPoints, long? Stamina, long? Rations = null);
 
 public static class HexTravelKnowledge
 {
@@ -28,7 +28,8 @@ public static class HexTravelKnowledge
             }
             stamina = amount;
         }
-        return new(duration, world.Time is null ? null : duration, stamina);
+        long? rations = world.Time?.TravelRations?.Needed(actor.Id, route.Count);
+        return new(duration, world.Time is null ? null : duration, stamina, rations is > 0 ? rations : null);
     }
 
     // Movement commands use the normal shortest path. Pick the furthest waypoint on

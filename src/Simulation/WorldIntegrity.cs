@@ -151,6 +151,9 @@ public static class WorldIntegrity
                 throw new InvalidDataException("Invalid ledger entry.");
             if (!KnownAccount(entry.To) || (!KnownAccount(entry.From) && entry.From != "$genesis" && entry.From != "$alchemy" && entry.From != "$regeneration" && entry.From != "$dungeon" && entry.From != "$test-procurement" && entry.From != "$dungeon-herb" && entry.From != "$contribution" && entry.From != "$life-production" && entry.From != "$settlement-production" && entry.From != SettlementPopulationIncome.Source && entry.From != "$settlement-residents" && entry.From != "$external-market" && entry.From != "$recruitment" && entry.From != "$equipment-instance" && entry.From != DemoWildHuntingActions.Source))
                 throw new InvalidDataException("Unknown ledger account.");
+            if (entry.Reason == "TravelRationConsumed" && (world.Time?.TravelRations is null || !characters.Contains(entry.From) ||
+                entry.To != "consumed" || entry.ResourceId != "food" || entry.Quantity != 1))
+                throw new InvalidDataException("Invalid travel ration consumption");
             if (entry.From == "$equipment-instance")
             {
                 if(world.EquipmentDurability is null)throw new InvalidDataException("Equipment instance without durability rules");

@@ -50,6 +50,7 @@ public static class PlayableDemoScenario
         PopulateRegions(world, config, performanceResidents, role);
         PopulateSettlements(world,config);
         world.HexMap.TravelLoadRules = config.Read<DemoTravelLoadRules>(DemoTravelLoadRules.ConfigurationPath);
+        world.Time.TravelRations = new() { Rules = config.Read<DemoTravelRationRules>(DemoTravelRationRules.ConfigurationPath) };
         world.LifeSystem!.Recipes.Add(config.Read<LifeRecipe>("life/playable-demo-refine-iron.json"));
         demoMarket.Settings.BasePrices.TryAdd("mineral", world.SettlementRules!.Prices.Single(price => price.Item == "mineral").Sell);
         PopulateCourtyards(world,config);

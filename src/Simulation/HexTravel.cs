@@ -58,6 +58,7 @@ internal static class HexTravel
             if (crossing > 0) ActionExecutor.Emit(w, i.Id, "RiverCrossingStaminaSpent", $"{actor.Id}:{here}->{next}:{crossing}");
             if (burdenCost > 0) ActionExecutor.Emit(w, i.Id, "TravelBurdenStaminaSpent", $"{actor.Id}:{here}->{next}:{burdenCost}");
         }
+        actor = DemoTravelMeals.CompleteStep(w, actor, i);
         w.Characters[index] = actor with { HexPosition = next,RegionId=RegionGeometry.At(map,next)?.Id??actor.RegionId };
         map.Journeys.Remove(trip);
         ActionExecutor.Emit(w, i.Id, "HexArrived", $"{actor.Id}:{next}");

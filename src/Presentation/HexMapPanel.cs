@@ -367,6 +367,8 @@ public partial class HexMapPanel : VBoxContainer
             travelDetails = $"預計 {GameTimeDisplay.Duration(w, estimate.DurationTicks)}";
             if (estimate.ActionPoints is long ap) travelDetails += $"｜{ap} AP";
             if (estimate.Stamina is long stamina) travelDetails += $"｜體力 {stamina}";
+            if (estimate.Rations is > 0)
+                travelDetails += $"｜口糧 {Inventory.Balance(w, actor.Id, "food")}/{estimate.Rations}";
         }
         reason.Text = $"旅行：{travelDetails}｜建造：{buildError ?? "可興建，從組織庫存保留錢財"}";
         canvas.Refresh(w, Selection);

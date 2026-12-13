@@ -452,6 +452,57 @@ internal static class HexWorldTests
             }
             finally { if (File.Exists(file)) File.Delete(file); }
         }),
+        ("S04 travel across short commands eats actual food and restores hunger progress exactly", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Travel rations", 73419, role);
+            var map = world.HexMap!;
+            var ration = world.Time!.TravelRations!.Rules with { StepsPerRation = 2 };
+            world.Time.TravelRations = new() { Rules = ration };
+            string player = world.ControlledCharacterId;
+            var actor = world.Characters.Single(character => character.Id == player);
+            var from = HexNavigation.Position(map, actor);
+            var to = from.Neighbors().First(cell => map.Tiles.Any(tile => tile.Coord == cell && HexNavigation.Passable(tile)) &&
+                RegionGeometry.Allows(map, from, cell) && !HexNavigation.IsUnbridgedRiverCrossing(map, from, cell));
+            long pantry = Inventory.Balance(world, player, "food");
+            if (pantry > 0) world.Ledger.Add(new(world.NextSequence++, 0, "travel-ration-fixture-clear", player, "consumed", "food", pantry, "FixtureTransfer"));
+            world.Ledger.Add(new(world.NextSequence++, 0, "travel-ration-fixture", "$genesis", player, "food", 1, "Genesis"));
+            var engine = new SimulationEngine(world);
+            Walk(engine, to, "ration-1");
+            var midpoint = engine.Snapshot();
+            var halfway = midpoint.Characters.Single(character => character.Id == player);
+            Check(midpoint.Time!.TravelRations!.Progress[player].Steps == 1 && Inventory.Balance(midpoint, player, "food") == 1 &&
+                HexTravelKnowledge.Estimate(midpoint, halfway, from.ToString(), nearbyOnly: true)?.Rations == 1,
+                "Travel did not save distance between short commands or forecast the meal");
+            var resumed = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(midpoint)));
+            Walk(engine, from, "ration-2");
+            Walk(resumed, from, "ration-2");
+            var fed = engine.Snapshot();
+            Check(Inventory.Balance(fed, player, "food") == 0 && fed.Ledger.Count(item => item.Reason == "TravelRationConsumed") == 1 &&
+                fed.Time!.TravelRations!.Progress.GetValueOrDefault(player) is null &&
+                WorldCodec.Digest(fed) == WorldCodec.Digest(resumed.Snapshot()), "One meal was not charged exactly once across the reload");
+            Walk(engine, to, "ration-3");
+            var before = engine.Snapshot().Characters.Single(character => character.Id == player);
+            Walk(engine, from, "ration-4");
+            var starved = engine.Snapshot();
+            var after = starved.Characters.Single(character => character.Id == player);
+            Check(after.Health == before.Health - ration.HungryHealth && after.Mindset == before.Mindset - ration.HungryMindset &&
+                before.Stamina!.Current - after.Stamina!.Current == ration.HungryStamina + StaminaCalculator.Cost(ActionKind.Travel, world.StaminaRules!) &&
+                starved.Time!.TravelRations!.Progress[player].MissedMeals == 1 &&
+                starved.Events.Count(item => item.Kind == "TravelRationMissed") == 1 &&
+                starved.Ledger.Count(item => item.Reason == "TravelRationConsumed") == 1, "Missing food did not apply one real hunger penalty");
+
+            void Walk(SimulationEngine simulator, HexCoord target, string id)
+            {
+                var before = simulator.Snapshot();
+                var traveler = before.Characters.Single(character => character.Id == player);
+                long steps = HexNavigation.Duration(before, traveler, target.ToString());
+                simulator.Submit(Travel(id, target.ToString(), player));
+                simulator.AdvanceTo(simulator.WorldTimeSeconds!.Value + steps * DiscreteTime.SecondsPerStep(world));
+                Check(simulator.Snapshot().Characters.Single(character => character.Id == player).HexPosition == target, "The ration journey failed");
+            }
+        }),
         ("S04 heavy inventory changes actual travel AP time and stamina while overload blocks departure", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

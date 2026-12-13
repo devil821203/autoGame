@@ -58,6 +58,7 @@ internal static class HexIntegrity
                 throw new InvalidDataException("Invalid hex territory");
         HexRiverGeneration.Validate(map, tilesByCell);
         map.TravelLoadRules?.Validate(w.Items);
+        DemoTravelMeals.Validate(w);
         if (map.Bridges is { } bridges)
         {
             var directions = new HashSet<(HexCoord, HexCoord)>();
