@@ -1,0 +1,6 @@
+2026-12-14 S11 純本地提交重建版本 c96d12d1d37367883061005d72574ae4892c004a。
+使用 git archive 匯出，.NET ZipFile 解壓到隔離 checkout，Godot .NET 正常匯入，再執行 tests/WindowsDemo/ExportPackage.ps1 與 VerifyPackage.ps1 -VerifyDisplayPreferences。
+實際 Windows 獨立項目 45/45，失敗 0。版本包含族群棲地折返、魂擾、穿透、真元與耐力成本、旅行抵達遭遇、親見市集跨區運送以及非消耗行動的效能優化。正式玩法的確切條件另以各自自動化案例驗證。
+交付 document/evidence/CultivationDemo-Adjustment01-Git-c96d12d-Windows-x64.zip
+SHA256 6F2DEB1E2268B8677D4E23517928CDD0789FC396245E00EF935FB8573D848E16
+證據 .tools/s11-pure-c96d12d/{baseline.txt,import.log,export.log,windows.log}，最低規格實機、正式人工遊玩、多年度與當版全場景幀率未驗收。
