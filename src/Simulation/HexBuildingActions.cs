@@ -173,7 +173,10 @@ internal static class HexBuildingActions
     {
         var map = w.HexMap!;
         if (map.BuildingDefinitions.Select(d => d.Id).Distinct().Count() != map.BuildingDefinitions.Count ||
-            map.BuildingDefinitions.Any(d => string.IsNullOrWhiteSpace(d.Id) || string.IsNullOrWhiteSpace(d.Name) || !Enum.IsDefined(d.Kind) || d.Cost <= 0 || d.Ticks <= 0 || d.Ticks > 100000 || d.Service is not ("grove" or "alchemy" or "mine")))
+            map.BuildingDefinitions.Any(d => string.IsNullOrWhiteSpace(d.Id) || string.IsNullOrWhiteSpace(d.Name) || !Enum.IsDefined(d.Kind) ||
+                d.Cost <= 0 || d.Ticks <= 0 || d.Ticks > 100000 ||
+                d.Service is not ("grove" or "alchemy" or "mine") && (d.Service != DemoSpiritGeneratorRules.BuildingId ||
+                    d.Id != DemoSpiritGeneratorRules.BuildingId || map.DemoSpiritGenerator is null)))
             throw new InvalidDataException("Invalid building definitions");
         if (map.BuildingDefinitions.Any(d => d.Materials?.Any(m => m.Value <= 0 || m.Key == "spirit-stone" ||
             !w.Items.Any(item => item.Id == m.Key && item.Category == "material")) == true))

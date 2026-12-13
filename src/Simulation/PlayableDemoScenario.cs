@@ -53,6 +53,8 @@ public static class PlayableDemoScenario
             Rules = spiritual,
             Veins = topology.Regions.Select(region => new SpiritVein(region.Resource, spiritual.VeinGrade)).ToArray()
         };
+        world.HexMap.DemoSpiritGenerator = new() { Rules = config.Read<DemoSpiritGeneratorRules>(DemoSpiritGeneratorRules.ConfigurationPath) };
+        world.HexMap.BuildingDefinitions.Add(config.Read<BuildingDefinition>(DemoSpiritGeneratorRules.BuildingPath));
         HexRiverGeneration.EnableFresh(world.HexMap);
         PopulateWolfDen(world,config);
         PopulateRegions(world, config, performanceResidents, role);

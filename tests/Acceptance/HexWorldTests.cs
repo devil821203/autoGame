@@ -24,6 +24,79 @@ internal static class HexWorldTests
             ActionKind.ConstructBuilding, MissionId: w.HexMap.BuildingDefinitions[0].Id, OrganizationId: "sect");
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("S06 a built spirit generator respects the shared reserve and issues only paid conversion", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "sect-leader");
+            var world = PlayableDemoScenario.Create("靈氣產生器驗收", 73419, role);
+            var leader = world.Characters.Single(person => person.Id == world.ControlledCharacterId);
+            string owner = leader.OrganizationId!;
+            var map = world.HexMap!;
+            var definition = map.BuildingDefinitions.Single(item => item.Id == DemoSpiritGeneratorRules.BuildingId);
+            var site = map.Tiles.First(tile => tile.LocalOrganizationId == owner && HexNavigation.Passable(tile) &&
+                map.Buildings.All(building => building.Coord != tile.Coord));
+            foreach (var (item, quantity) in definition.Materials!.Prepend(new("spirit-stone", definition.Cost)))
+            {
+                long shortage = quantity - Inventory.Balance(world, owner, item);
+                if (shortage > 0) world.Ledger.Add(new(world.NextSequence++, 0, $"generator-fixture:{item}",
+                    "$genesis", owner, item, shortage, "Genesis"));
+            }
+            var field = map.DemoSpiritField!;
+            field.Cells[site.Coord.ToString()] = new(site.Coord, 0, 0);
+            var courtyard = map.Sites.First(place => place.OrganizationId == owner &&
+                map.LocalSites!.Any(layout => layout.SiteId == place.Id));
+            var layout = map.LocalSites!.Single(item => item.SiteId == courtyard.Id);
+            var planner = new LocalConstruction(world, layout);
+            var blueprint = layout.Walkable.SelectMany(entry => layout.Walkable
+                    .Where(cell => Math.Abs(cell.X - entry.X) + Math.Abs(cell.Y - entry.Y) == 1)
+                    .Select(cell => new LocalBlueprint("s06-built-generator", definition.Id, site.Coord, entry, [cell])))
+                .First(candidate => planner.Preview(world, candidate) is null);
+            var build = new ActionIntent("s06-built-generator", leader.Id, site.Coord.ToString(), "spirit-stone",
+                definition.Cost, 0, DecisionSource.Player, ActionKind.ConstructBuilding,
+                MissionId: definition.Id, OrganizationId: owner);
+            var engine = new SimulationEngine(world);
+            Check(engine.PublishConstructionOffer(courtyard.Id, leader.Id, new(blueprint, 10)),
+                "The established courtyard did not publish the configured generator");
+            string? buildError = ActionValidator.Validate(engine.Snapshot(), build);
+            Check(buildError is null, $"The published generator construction was rejected: {buildError}");
+            engine.Submit(build);
+            long step = DiscreteTime.SecondsPerStep(world);
+            long day = world.Time!.Rules.TicksPerDay * step;
+            engine.AdvanceTo(day);
+            var firstDay = engine.Snapshot();
+            Check(firstDay.HexMap!.Buildings.Any(building => building.Id == build.Id && building.Status == BuildingStatus.Complete) &&
+                firstDay.Ledger.Any(entry => entry.ActionId == build.Id && entry.Reason == "BuildingConsumed") &&
+                firstDay.HexMap.DemoSpiritGenerator!.Receipts.Count == 0,
+                $"The generator construction or reserve did not settle at tick {firstDay.Clock.Tick}. " +
+                $"Events={string.Join(';', firstDay.Events.Where(item => item.ActionId == build.Id).Select(item => item.Kind + ':' + item.Detail))}");
+            engine.AdvanceTo(day * 2);
+            var nextDay = engine.Snapshot();
+            var receipt = nextDay.HexMap!.DemoSpiritGenerator!.Receipts.Single();
+            string resource = MarketOrders.SpiritStoneResource(nextDay)!;
+            Check(receipt is { Before: 40, Remaining: 25, SpiritStones: 3 } &&
+                nextDay.HexMap.DemoSpiritField!.Cells[site.Coord.ToString()].Remaining == 25 &&
+                nextDay.Ledger.Count(row => row.From == DemoSpiritGenerators.Source && row.ResourceId == resource &&
+                    row.To == owner && row.Quantity == 3) == 1, "Paid output did not match the exact draw from the shared pool");
+            string savePath = Path.Combine(Path.GetTempPath(), $"s06-generator-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(savePath);
+                store.Save(savePath, nextDay);
+                var resumed = new SimulationEngine(store.Load(savePath));
+                resumed.AdvanceTo(day * 2);
+                Check(resumed.Snapshot().HexMap!.DemoSpiritGenerator!.Receipts.Count == 1 &&
+                    WorldCodec.Digest(resumed.Snapshot()) == WorldCodec.Digest(nextDay),
+                    "Replaying the day's SQLite checkpoint changed the stock or repeated its output");
+            }
+            finally
+            {
+                if (File.Exists(savePath)) File.Delete(savePath);
+            }
+            var forged = WorldCodec.Clone(nextDay);
+            int index = forged.Ledger.FindIndex(item => item.From == DemoSpiritGenerators.Source);
+            forged.Ledger[index] = forged.Ledger[index] with { Quantity = 4 };
+            Reject(forged);
+        }),
         ("S07 a failed hunt at a dangerous hex opens and restores one real predator battle", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

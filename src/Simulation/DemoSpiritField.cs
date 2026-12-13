@@ -23,15 +23,14 @@ public static class DemoSpiritField
         long day = world.Clock.Tick / world.Time!.Rules.TicksPerDay;
         var before = Read(field, point, day);
         if (before.Available < field.Rules.MeditationCost) return false;
-        var settlement = SpiritualEnergy.Settle(before.Available, before.Capacity, 0, 0, [field.Rules.MeditationCost]);
-        field.Cells[point.ToString()] = new(point, settlement.Remaining, day);
+        long remaining = Withdraw(field, point, day, before, field.Rules.MeditationCost, 0);
         growthMultiplier += (decimal)before.EffectiveLevel * field.Rules.ExperiencePercentPerLevel / 100;
         ActionExecutor.Emit(world, actionId, "MeditationSpiritEnergySpent",
-            FormattableString.Invariant($"{actor.Id}|{point}|{settlement.Drawn[0]}|{settlement.Remaining}"));
+            FormattableString.Invariant($"{actor.Id}|{point}|{field.Rules.MeditationCost}|{remaining}"));
         return true;
     }
 
-    private static SpiritFieldView Read(DemoSpiritFieldState field, HexCoord point, long day)
+    internal static SpiritFieldView Read(DemoSpiritFieldState field, HexCoord point, long day)
     {
         int level = SpiritualEnergy.BaseLevel(point, field.Veins);
         long capacity = Capacity(field.Rules, level);
@@ -41,6 +40,15 @@ public static class DemoSpiritField
         long available = remaining + Math.Min(recovery, capacity - remaining);
         int effective = (int)((level * available + capacity - 1) / capacity);
         return new(effective, available, capacity);
+    }
+
+    internal static long Withdraw(DemoSpiritFieldState field, HexCoord point, long day, SpiritFieldView before, long amount, long reserve)
+    {
+        if (before != Read(field, point, day)) throw new InvalidOperationException("Spiritual energy changed before withdrawal");
+        var settlement = SpiritualEnergy.Settle(before.Available, before.Capacity, 0, reserve, [amount]);
+        if (settlement.Drawn[0] != amount) throw new InvalidOperationException("Spiritual energy changed before withdrawal");
+        field.Cells[point.ToString()] = new(point, settlement.Remaining, day);
+        return settlement.Remaining;
     }
 
     private static long Capacity(DemoSpiritFieldRules rules, int level) =>

@@ -100,7 +100,10 @@ public sealed partial class SimulationEngine
                     ActionExecutor.Emit(w, catchup.BattleId, "BattleWorldTickReplayed", $"remaining:{catchup.RemainingTicks - 1}");
                 }
                 if (w.Clock.Tick % w.Time.Rules.TicksPerDay == 0)
+                {
                     ActionExecutor.Emit(w, "calendar:" + w.Clock.Tick, "DayStarted", CalendarCalculator.Date(w.Clock.Tick, w.Time.Rules).ToString());
+                    DemoSpiritGenerators.Advance(w);
+                }
             }
         }
         if (drainCatchup && !WorldPeriodEvents.Enabled(w))

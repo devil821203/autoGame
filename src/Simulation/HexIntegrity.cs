@@ -58,6 +58,7 @@ internal static class HexIntegrity
                 t.LocalOrganizationId is not null && !w.Organizations.Any(o => o.Id == t.LocalOrganizationId))
                 throw new InvalidDataException("Invalid hex territory");
         DemoSpiritField.Validate(w, tilesByCell);
+        DemoSpiritGenerators.Validate(w);
         HexRiverGeneration.Validate(map, tilesByCell);
         map.TravelLoadRules?.Validate(w.Items);
         DemoTravelMeals.Validate(w);

@@ -573,3 +573,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `characters/playable-demo-attributes.json` 的 `PhysicalEffortReference` 為候選 10（1–100），既有一般活動基礎體力耗費依基準與有效耐力反比調整。正成本向上整數化並受既有體力上限限制，額外環境與負重成本照既有規則。未配置維持原成本。
 
 `world/playable-demo-spirit-field.json` 新 Demo 四品靈脈、常態容量 100、每級容量 100、每日恢復 20；打坐消耗 1，依有效級別每級增加 20% 練習。已保存世界沿自身規則，無選用欄位的舊檔沿原流程。
+
+`world/playable-demo-spirit-generator.json` 新 Demo 每日取用上限 15、每顆耗 5、保留最低 20。建造 `buildings/playable-demo-spirit-generator.json` 候選需 40 錢財、木材 4、礦物 2、8 ticks。舊快照缺欄位沿既有系統。

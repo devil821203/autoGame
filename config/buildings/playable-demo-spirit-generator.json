@@ -1,0 +1,9 @@
+{
+  "Id": "spirit-generator",
+  "Name": "靈氣產生器",
+  "Kind": "Sect",
+  "Cost": 40,
+  "Ticks": 8,
+  "Service": "spirit-generator",
+  "Materials": { "wood": 4, "mineral": 2 }
+}
