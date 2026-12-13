@@ -1,0 +1,8 @@
+2026-12-14 Asia/Taipei | 調整01 S11/D12 | 來源 ffdbe21
+純 git archive ffdbe21；Godot Mono 4.7.2 與 .NET SDK 8.0.428。
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/ExportPackage.ps1 -Archive <zip> -EvidenceDirectory <export> -ProjectDirectory <isolated-checkout>/src/Presentation -GodotExecutable <Godot console> -ExportAppData <isolated export profile>
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/VerifyPackage.ps1 -Archive <zip> -EvidenceDirectory <verified> -VerifyDisplayPreferences
+50/50 通過、0 失敗。玩家面板要求 PLAYER_PERSONAL_FINANCE_PASS，其餘索引及完整原始輸出 .tools/s11-pure-ffdbe21/。
+Windows ZIP document/evidence/CultivationDemo-Adjustment01-Git-ffdbe21-Windows-x64.zip，92116583 bytes；SHA256 53BF04FB2B5560898F707E25DD431C2C41D38FBF62D8C7D408273C5830B80D81。
+Windows_Demo_操作說明.md 路徑及八個操作稱呼、已知情況表結構、diff whitespace 均通過。新手冊目前在源碼，本份 ZIP 仍含 ffdbe21 版手冊，待重新匯出逐位元核對。
+T25 真人長局、資產審核與正式硬體仍待，未推送。查證據提交 git log -1 --format=%H -- document/evidence/s11-ffdbe21-windows-summary.log。
