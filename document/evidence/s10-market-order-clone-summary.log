@@ -1,0 +1,5 @@
+2026-12-14 Asia/Taipei; baseline 615a4b2 and candidate working tree; .NET SDK 8.0.428.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s10-market-clone/core; dotnet .tools/s10-market-clone/core/Acceptance.dll --discrete-events-only: 78/78, no flags: 756/756. Includes full S06 listing interval. Raw .tools/s10-market-clone/{build,discrete,full}.log.
+--demo-snapshot-benchmark .tools/s10-pharmacy-dbac521/soak/seed-73419/year-1.sqlite; order baseline/candidate/candidate/baseline; 10 samples each; identical digest 2FF34276B7AB8B50B3C8B10D1737ED6578647C6221BF8EB5E0B73EBCA5C64B67.
+Allocated: baseline 45269096/45264970 bytes; candidate 44345798/44352119. Median ms baseline 176.4444/231.77315; candidate 248.1671/203.64305. Concurrent soak load, no consistent elapsed-time gain. Raw baseline.log, candidate.log, candidate-repeat.log, baseline-repeat.log.
+Actual partially filled market transaction proves order and list independence. Public serialization shape and on-disk payload format unchanged. Target realtime playback requires separate measurement.

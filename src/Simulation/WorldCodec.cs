@@ -40,6 +40,13 @@ public static class WorldCodec
                         property.ShouldSerialize = static (_, _) => false;
                 return;
             }
+            if (info.Type == typeof(MarketOrderState))
+            {
+                foreach (var property in info.Properties)
+                    if (property.Name is nameof(MarketOrderState.Orders) or nameof(MarketOrderState.Fills))
+                        property.ShouldSerialize = static (_, _) => false;
+                return;
+            }
             if (info.Type == typeof(ActionRuntimeState) || info.Type == typeof(WorldTimeState))
             {
                 string collection = info.Type == typeof(ActionRuntimeState) ? nameof(ActionRuntimeState.Actions) : nameof(WorldTimeState.Charges);
@@ -101,6 +108,12 @@ public static class WorldCodec
                 clone.Time.ActionRuntime!.Actions = runtime.Actions?.ToDictionary(pair => pair.Key, pair =>
                     pair.Value is { } action ? action with { Transitions = action.Transitions is null ? null! : new(action.Transitions) } : null!,
                     StringComparer.Ordinal)!;
+            if (time.MarketOrders is { } market)
+            {
+                var marketCopy = clone.Time.MarketOrders!;
+                marketCopy.Orders = market.Orders?.ToDictionary(pair => pair.Key, pair => pair.Value?.Copy()!, StringComparer.Ordinal)!;
+                marketCopy.Fills = market.Fills is null ? null! : new(market.Fills);
+            }
         }
         if (world.HexMap is { } map)
         {

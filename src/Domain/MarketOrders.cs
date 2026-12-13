@@ -37,6 +37,8 @@ public sealed class MarketOrder
     public long Consumed { get; set; }
     public long Refunded { get; set; }
     public long EscrowRemaining=>Reserved-Consumed-Refunded;
+
+    public MarketOrder Copy() => (MarketOrder)MemberwiseClone();
 }
 public sealed record MarketFill(string Id,string BuyOrderId,string SellOrderId,string VenueId,string ResourceId,long Quantity,long UnitPrice,long AtSeconds);
 public sealed record PublicOrderQuote(long Price,long Quantity);

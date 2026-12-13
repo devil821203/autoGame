@@ -93,6 +93,27 @@ internal static class DiscreteEventTests
             Check(WorldCodec.Digest(world) == digest && WorldCodec.Digest(clone) != digest,
                 "Editing a copied decision or budget affected the original");
         }),
+        ("World clone isolates mutable market orders and the fill list without changing their digest", () => {
+            var engine = new SimulationEngine(MarketOrderTests.Fresh());
+            engine.Submit(MarketOrderTests.Post("clone-market-ask", "npc:03", false, 5, 2));
+            engine.AdvanceTo(600);
+            engine.Submit(MarketOrderTests.Post("clone-market-bid", "player", true, 5));
+            engine.AdvanceTo(1200);
+            var world = engine.Snapshot();
+            var market = world.Time!.MarketOrders!;
+            Check(market.Orders["clone-market-ask"].Remaining == 1 && market.Fills.Count == 1,
+                "Market fixture needs one partially filled open order and a real fill");
+            string originalDigest = WorldCodec.Digest(world);
+            var clone = WorldCodec.Clone(world);
+            Check(WorldCodec.Digest(clone) == originalDigest, "Cloning changed the persisted market values or key order");
+            var copy = clone.Time!.MarketOrders!;
+            copy.Orders["clone-market-ask"].Phase = MarketOrderPhase.Cancelled;
+            copy.Orders["clone-market-ask"].Refunded = 1;
+            copy.Orders.Remove("clone-market-bid");
+            copy.Fills.Clear();
+            Check(WorldCodec.Digest(world) == originalDigest && WorldCodec.Digest(clone) != originalDigest,
+                "Editing the copied order, dictionary or fill list changed the original");
+        }),
         ("DES exact 17 and 30 minute events resolve at their due seconds in stable order", () => {
             var s = Fresh(); var q = new EventScheduler(s); var seen = new List<string>();
             q.Schedule(1800, SimulationEventKind.Signal, "a"); q.Schedule(1020, SimulationEventKind.Signal, "b");
