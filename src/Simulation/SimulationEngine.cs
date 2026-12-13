@@ -152,7 +152,11 @@ public sealed partial class SimulationEngine
 
     private static void CompleteHexTravelPlan(WorldState world, ActionIntent intent, HexTravel.StepOutcome outcome)
     {
-        if (outcome == HexTravel.StepOutcome.Arrived) CompletePlan(world, intent);
+        if (outcome == HexTravel.StepOutcome.Arrived)
+        {
+            CompletePlan(world, intent);
+            if (DemoPredatorEncounters.AfterTravelArrival(world, intent)) ConvertTimedCombats(world);
+        }
         if (outcome != HexTravel.StepOutcome.Interrupted) return;
 
         InterruptPlan(world, intent, "旅行中斷，需重新評估目的地");

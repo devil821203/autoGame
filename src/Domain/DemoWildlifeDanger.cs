@@ -20,17 +20,20 @@ public sealed record DemoWildlifeDangerRules(int Plains, int Desert, int ForestB
 public sealed record DemoPredatorEncounterRules(int MinimumDanger, int MaximumChancePercent, int WolfHealth,
     int WolfAttack, int WolfDefense,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    int DefeatedWolfDangerReduction = 0)
+    int DefeatedWolfDangerReduction = 0,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? TravelMaximumChancePercent = null)
 {
     internal void Validate()
     {
         if (MinimumDanger is < 1 or >= 100 || MaximumChancePercent is < 1 or > 100 ||
             WolfHealth is < 1 or > 100 || WolfAttack is < 0 or > 1000 || WolfDefense is < 0 or > 1000 ||
-            DefeatedWolfDangerReduction is < 0 or > 100)
+            DefeatedWolfDangerReduction is < 0 or > 100 || TravelMaximumChancePercent is < 1 or > 100)
             throw new InvalidDataException($"{DemoWildlifeDangerRules.ConfigurationPath}: invalid HuntEncounter values");
     }
 
-    public int Chance(int danger) => Math.Max(0, danger - MinimumDanger) * MaximumChancePercent / (100 - MinimumDanger);
+    public int Chance(int danger, bool travel = false) =>
+        Math.Max(0, danger - MinimumDanger) * (travel ? TravelMaximumChancePercent ?? 0 : MaximumChancePercent) / (100 - MinimumDanger);
 
     public static string PopulationId(HexCoord cell) => "hunt-wolves:" + cell;
 }

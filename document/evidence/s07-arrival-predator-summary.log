@@ -1,0 +1,4 @@
+2026-12-14 S07，抵達高危險野地才以實際地格危險擲旅行遭遇，沿用狩獵遭遇的狼、地格危險及戰棋結算。配置最高機率 4%，已具不起戰資格時不啟動，舊快照未配置沿原旅行。只實作抵達目的地事件，尚未實作所有中途格與靈氣怪物級別。
+透過實際旅行命令到場、付體力及完成路線後轉正常戰棋，載入進行中遭遇時不重複。第一次測試證明產生舊式戰鬥但未進入計時制戰棋，已加回該入口遺漏的同一轉換，保留中間失敗紀錄。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s06-s07-cross-region/retest-core：成功。dotnet .tools/s06-s07-cross-region/retest-core/Acceptance.dll --hex-geometry-only：68/68；完整配置回歸 739/739，失敗 0。
+原件 .tools/s07-travel-encounter/{w7,diagnostic-build,combined-w7}.log 及 .tools/s06-s07-cross-region/{retest-build,retest-w7,retest-full}.log。

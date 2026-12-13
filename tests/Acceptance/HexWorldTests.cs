@@ -87,6 +87,49 @@ internal static class HexWorldTests
             }
             finally { if (File.Exists(path)) File.Delete(path); }
         }),
+        ("S07 reaching a dangerous wild hex starts one travel encounter without replaying the trip", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("旅途遭遇", 73419, role);
+            var map = world.HexMap!;
+            var rules = map.DemoWildlifeDanger! with
+            {
+                Plains = 100,
+                HuntEncounter = new(1, 100, 30, 4, 1, DefeatedWolfDangerReduction: 8, TravelMaximumChancePercent: 100)
+            };
+            map.DemoWildlifeDanger = rules;
+            var actor = world.Characters.Single(person => person.Id == world.ControlledCharacterId);
+            var home = HexNavigation.Position(map, actor);
+            var target = map.Tiles.First(tile => tile.Coord.IsAdjacentTo(home) && HexNavigation.Passable(tile) &&
+                tile.Terrain == HexTerrain.Plains && tile.PlaceId is null && tile.Settlement is null &&
+                !map.Sites.Any(site => site.Anchor == tile.Coord));
+            var trip = Travel("s07-road-encounter", target.Coord.ToString(), actor.Id);
+            long arrival = HexNavigation.Duration(world, actor, trip.TargetId) * DiscreteTime.SecondsPerStep(world);
+            var legacy = WorldCodec.Clone(world);
+            legacy.HexMap!.DemoWildlifeDanger = rules with { HuntEncounter = rules.HuntEncounter with { TravelMaximumChancePercent = null } };
+            var oldEngine = new SimulationEngine(legacy);
+            oldEngine.Submit(trip);
+            oldEngine.AdvanceTo(arrival);
+            Check(oldEngine.Snapshot().BoardBattle is null, "An older snapshot gained a travel encounter");
+            var engine = new SimulationEngine(world);
+            engine.Submit(trip);
+            engine.AdvanceTo(arrival);
+            var reached = engine.Snapshot();
+            var battle = reached.BoardBattle!;
+            Check(battle is { Phase: BoardBattlePhase.Active } && battle.Id == trip.Id + ":predator" &&
+                reached.HexMap!.Journeys.All(item => item.IntentId != trip.Id) &&
+                reached.Characters.Single(person => person.Id == actor.Id).HexPosition == target.Coord &&
+                reached.Events.Count(item => item.ActionId == battle.Id && item.Kind == "TravelPredatorEncounter") == 1,
+                $"Travel did not settle at {target.Coord} before opening one encounter. " +
+                $"Board={battle?.Id}, activeCombat={string.Join(',', reached.Combats.Select(item => item.Id))}, " +
+                $"events={string.Join(';', reached.Events.Where(item => item.ActionId.StartsWith(trip.Id, StringComparison.Ordinal))
+                    .Select(item => item.Kind + ':' + item.Detail))}");
+            var restored = new SimulationEngine(WorldCodec.Clone(reached));
+            restored.AdvanceTo(arrival);
+            Check(restored.Snapshot().Events.Count(item => item.ActionId == battle!.Id && item.Kind == "TravelPredatorEncounter") == 1,
+                "Loading a travel encounter caused another arrival or encounter");
+        }),
         ("S06 a regional buyer can fund the first local herb delivery without prior trades", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

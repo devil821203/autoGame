@@ -15,24 +15,37 @@ internal static class DemoPredatorEncounters
             population.Species == "wolf" && population.Capacity == 1);
     }
 
-    internal static void AfterFailedHunt(WorldState world, ActionIntent hunt, CharacterState actor, HexTile tile)
+    internal static void AfterFailedHunt(WorldState world, ActionIntent hunt, CharacterState actor, HexTile tile) =>
+        TryEncounter(world, hunt, actor, tile, travel: false);
+
+    internal static bool AfterTravelArrival(WorldState world, ActionIntent travel)
+    {
+        if (world.HexMap is not { DemoWildlifeDanger.HuntEncounter.TravelMaximumChancePercent: not null } map)
+            return false;
+        var actor = world.Characters.Single(person => person.Id == travel.ActorId);
+        if (actor.Stamina is { Unconscious: true }) return false;
+        var tile = map.Tiles.Single(item => item.Coord == HexNavigation.Position(map, actor));
+        return TryEncounter(world, travel, actor, tile, travel: true);
+    }
+
+    private static bool TryEncounter(WorldState world, ActionIntent activity, CharacterState actor, HexTile tile, bool travel)
     {
         if (world.HexMap is not { DemoWildlifeDanger.HuntEncounter: { } rules } map || tile.Terrain != HexTerrain.Plains ||
             world.CombatRules is not { } combat || actor.SeverelyInjured || actor.Health < combat.MinimumEngageHealth ||
             rules.WolfHealth < combat.MinimumEngageHealth || world.BoardBattle is { Phase: BoardBattlePhase.Active } ||
             world.Time is not { } time || TimeActions.Budget(world, actor.Id).Remaining < time.Rules.BattleActionPoints ||
             map.Sites.Any(site => site.Anchor == tile.Coord))
-            return;
-        int chance = rules.Chance(DemoWildlifeDanger.At(world, tile) ?? 0);
-        if (chance == 0) return;
+            return false;
+        int chance = rules.Chance(DemoWildlifeDanger.At(world, tile) ?? 0, travel);
+        if (chance == 0) return false;
         string populationId = DemoPredatorEncounterRules.PopulationId(tile.Coord);
         string animalId = "hunt-wolf:" + tile.Coord;
         var defender = world.Characters.SingleOrDefault(character => character.Id == animalId);
-        if (defender is { Health: 0 }) return;
+        if (defender is { Health: 0 }) return false;
         var random = new SeededRandom(world.RandomState);
         int roll = (int)((ulong)random.NextUInt32() * 100 >> 32);
         world.RandomState = random.State;
-        if (roll >= chance) return;
+        if (roll >= chance) return false;
 
         if (defender is null)
         {
@@ -51,10 +64,12 @@ internal static class DemoPredatorEncounters
             TimeActions.Refresh(world);
         }
 
-        var encounter = new ActionIntent(hunt.Id + ":predator", actor.Id, defender.Id, "combat", 1, 0,
-            hunt.Source, ActionKind.Engage, "狩獵失手後遭遇當地掠食動物。");
-        if (CombatActions.Validate(world, encounter) is not null) return;
-        ActionExecutor.Emit(world, encounter.Id, "HuntPredatorEncounter", $"{actor.Id}:{defender.Id}:{chance}:{roll}");
+        var encounter = new ActionIntent(activity.Id + ":predator", actor.Id, defender.Id, "combat", 1, 0,
+            activity.Source, ActionKind.Engage, travel ? "抵達危險野地時遇到掠食動物。" : "狩獵失手後遭遇當地掠食動物。");
+        if (CombatActions.Validate(world, encounter) is not null) return false;
+        ActionExecutor.Emit(world, encounter.Id, travel ? "TravelPredatorEncounter" : "HuntPredatorEncounter",
+            $"{actor.Id}:{defender.Id}:{chance}:{roll}");
         CombatActions.Execute(world, encounter);
+        return true;
     }
 }
