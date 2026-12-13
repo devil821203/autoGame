@@ -348,6 +348,73 @@ internal static class HexWorldTests
             Check(restored.Snapshot().Events.Count(item => item.ActionId == battle!.Id && item.Kind == "TravelPredatorEncounter") == 1,
                 "Loading a travel encounter caused another arrival or encounter");
         }),
+        ("S07 arriving at the same danger with more local spirit creates a stronger persistent wolf", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(candidate => candidate.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("妖狼階級驗收", 73419, role);
+            var map = world.HexMap!;
+            var field = map.DemoSpiritField!;
+            var target = map.DemoSpiritDeposits!.Deposits[0].Cell;
+            var region = RegionGeometry.At(map, target)!;
+            var origin = map.Tiles.First(tile => tile.Coord.IsAdjacentTo(target) && HexNavigation.Passable(tile) &&
+                RegionGeometry.At(map, tile.Coord)?.Id == region.Id);
+            int index = world.Characters.FindIndex(person => person.Id == world.ControlledCharacterId);
+            var actor = world.Characters[index] with
+            {
+                HexPosition = origin.Coord, RegionId = region.Id, DemoLocationId = RegionGeometry.LocalPlace(map, origin.Coord)
+            };
+            world.Characters[index] = actor;
+            var configured = map.DemoWildlifeDanger!.HuntEncounter!;
+            var rankRules = configured.SpiritWolf!;
+            map.DemoWildlifeDanger = map.DemoWildlifeDanger with
+            {
+                Plains = 100, DangerPerSpiritLevel = 0,
+                HuntEncounter = configured with { MinimumDanger = 1, TravelMaximumChancePercent = 100 }
+            };
+            var drained = WorldCodec.Clone(world);
+            drained.HexMap!.DemoSpiritField!.Cells[target.ToString()] = new(target, 0, 0);
+            var trip = Travel("s07-ranked-predator", target.ToString(), actor.Id);
+            long at = HexNavigation.Duration(world, actor, trip.TargetId) * DiscreteTime.SecondsPerStep(world);
+
+            WorldState Arrive(WorldState start)
+            {
+                var simulator = new SimulationEngine(start);
+                simulator.Submit(trip);
+                simulator.AdvanceTo(at);
+                return simulator.Snapshot();
+            }
+
+            var low = Arrive(drained);
+            var high = Arrive(world);
+            string encounter = trip.Id + ":predator";
+            string wolfId = "hunt-wolf:" + target;
+            var plain = low.Characters.Single(person => person.Id == wolfId);
+            var ranked = high.Characters.Single(person => person.Id == wolfId);
+            int expected = Math.Min(rankRules.MaximumRank, SpiritualEnergy.BaseLevel(target, field.Veins));
+            Check(plain.DemoWolfRank == 0 && expected > 0 && ranked.DemoWolfRank == expected &&
+                ranked.Health == plain.Health + expected * rankRules.HealthPerRank &&
+                ranked.BaseAttack == plain.BaseAttack + expected * rankRules.AttackPerRank &&
+                ranked.BaseDefense == plain.BaseDefense + expected * rankRules.DefensePerRank &&
+                high.Events.Single(item => item.ActionId == encounter && item.Kind == "TravelPredatorEncounter").Detail ==
+                low.Events.Single(item => item.ActionId == encounter && item.Kind == "TravelPredatorEncounter").Detail,
+                "Local spirit changed encounter odds or failed to set the generated wolf's actual grade");
+
+            string save = Path.Combine(Path.GetTempPath(), $"s07-ranked-wolf-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(save);
+                store.Save(save, high);
+                var restored = new SimulationEngine(store.Load(save)).Snapshot();
+                Check(WorldCodec.Digest(high) == WorldCodec.Digest(restored) && restored.BoardBattle?.Id == encounter &&
+                    restored.Characters.Single(person => person.Id == wolfId).DemoWolfRank == expected,
+                    "Reading an active encounter rolled a new wolf rank");
+                int wolfIndex = restored.Characters.FindIndex(person => person.Id == wolfId);
+                restored.Characters[wolfIndex] = ranked with { DemoWolfRank = rankRules.MaximumRank + 1 };
+                Reject(restored);
+            }
+            finally { if (File.Exists(save)) File.Delete(save); }
+        }),
         ("S06 a regional buyer can fund the first local herb delivery without prior trades", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

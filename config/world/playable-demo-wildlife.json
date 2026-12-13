@@ -18,6 +18,12 @@
     "WolfAttack": 4,
     "WolfDefense": 1,
     "DefeatedWolfDangerReduction": 8,
-    "TravelMaximumChancePercent": 4
+    "TravelMaximumChancePercent": 4,
+    "SpiritWolf": {
+      "MaximumRank": 4,
+      "HealthPerRank": 4,
+      "AttackPerRank": 1,
+      "DefensePerRank": 1
+    }
   }
 }

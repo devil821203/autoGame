@@ -1,0 +1,5 @@
+2026-12-14 | 調整01 S07 F33、T14 的危險機率與靈氣階級。
+自然旅途遇狼及新形成巢穴守衛首次生成時依地格的有效靈氣分階，最高四階。每階基礎健康 +4、攻擊 +1、防禦 +1。既有狼、一般狩獵失手單獨生成的動物及舊快照維持原參數。
+測試由正常旅途抵同一格，同一危險、同一種子與機率，空靈氣狼為 0 階，高靈氣狼使用正確階級及實際數值。讀寫戰中 SQLite 保留階級及摘要，偽造超限階級拒絕。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false；Acceptance.dll --hex-geometry-only 73/73、--board-battle-only 14/14、完整 747/747。
+原始證據 .tools/s07-spirit-wolf/{build,hex,board,full}.log。現有普通狼物種外的獨立高階生物、巡邏和自然長測仍待，視窗及封裝需含最新階級。

@@ -32,7 +32,9 @@ public sealed record DemoPredatorEncounterRules(int MinimumDanger, int MaximumCh
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     int DefeatedWolfDangerReduction = 0,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    int? TravelMaximumChancePercent = null)
+    int? TravelMaximumChancePercent = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    DemoSpiritWolfRules? SpiritWolf = null)
 {
     internal void Validate()
     {
@@ -40,6 +42,12 @@ public sealed record DemoPredatorEncounterRules(int MinimumDanger, int MaximumCh
             WolfHealth is < 1 or > 100 || WolfAttack is < 0 or > 1000 || WolfDefense is < 0 or > 1000 ||
             DefeatedWolfDangerReduction is < 0 or > 100 || TravelMaximumChancePercent is < 1 or > 100)
             throw new InvalidDataException($"{DemoWildlifeDangerRules.ConfigurationPath}: invalid HuntEncounter values");
+        if (SpiritWolf is { } spirit && (spirit.MaximumRank is < 1 or > 30 || spirit.HealthPerRank is < 1 or > 99 ||
+            spirit.AttackPerRank is < 0 or > 1000 || spirit.DefensePerRank is < 0 or > 1000 ||
+            WolfHealth + spirit.MaximumRank * spirit.HealthPerRank > 100 ||
+            WolfAttack + spirit.MaximumRank * spirit.AttackPerRank > 1000 ||
+            WolfDefense + spirit.MaximumRank * spirit.DefensePerRank > 1000))
+            throw new InvalidDataException($"{DemoWildlifeDangerRules.ConfigurationPath}: invalid ranked spirit wolves");
     }
 
     public int Chance(int danger, bool travel = false) =>
@@ -47,6 +55,8 @@ public sealed record DemoPredatorEncounterRules(int MinimumDanger, int MaximumCh
 
     public static string PopulationId(HexCoord cell) => "hunt-wolves:" + cell;
 }
+
+public sealed record DemoSpiritWolfRules(int MaximumRank, int HealthPerRank, int AttackPerRank, int DefensePerRank);
 
 public static class DemoWildlifeDanger
 {

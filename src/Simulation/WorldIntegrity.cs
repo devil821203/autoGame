@@ -59,7 +59,7 @@ public static class WorldIntegrity
         TravelActions.ValidateWorld(world);
         TestEconomyIntegrity.Validate(world);
         SectFacilityIntegrity.Validate(world);
-        if (world.Characters.Any(c => !Enum.IsDefined(c.MonsterKind) || c.MonsterKind != MonsterKind.None &&
+        if (world.Characters.Any(c => !Enum.IsDefined(c.MonsterKind) || !DemoPredatorEncounters.ValidRank(world, c) || c.MonsterKind != MonsterKind.None &&
             (!c.Hostile || (c.DemoLocationId != "dungeon" || world.Dungeon is null) && !DemoPredatorEncounters.IsBoundWolf(world, c))))
             throw new InvalidDataException("Invalid dungeon or local wildlife monster");
         if (world.Dungeon is { } dungeon && (!world.DemoMapEnabled || world.CombatRules is null || new[] { dungeon.EncounterChance, dungeon.WolfChance, dungeon.BanditStoneChance, dungeon.BanditPillChance, dungeon.HerbSuccessChance }.Any(p => !double.IsFinite(p) || p < 0 || p > 1))) throw new InvalidDataException("Invalid dungeon rules");

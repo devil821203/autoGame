@@ -42,7 +42,7 @@ internal static class DemoDenGrowth
         var pack = new MonsterPopulation(DemoPredatorEncounterRules.PopulationId(tile.Coord), "wolf", tile.Coord, 1, 1);
         if (!new HexWorldNodes(history).EstablishDen(world, pack, id, eventId)) return;
         DemoPredatorEncounters.AddWolf(world, map, tile.Coord, candidate.RegionId,
-            RegionGeometry.LocalPlace(map, tile.Coord), predators);
+            RegionGeometry.LocalPlace(map, tile.Coord), predators, useLocalSpirit: true);
         ActionExecutor.Emit(world, eventId, "WildDenFounded", id);
     }
 

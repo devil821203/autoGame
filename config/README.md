@@ -585,3 +585,5 @@ Demo world/playable-demo-wildlife.json 的 DangerPerSpiritLevel 為地格每有�
 Demo world/playable-demo-wildlife.json 的 DenGrowth.MinimumDanger（1–100，候選 48）與 MaximumActiveDensPerRegion（1–10，候選 2）控制每日鄰近活巢新建。只支援已有狼的選址與正常戰鬥。舊快照缺欄位沿原規則。
 
 Demo combat/playable-demo-channels.json 的 ChannelInitiative 開啟有效的三系先攻。合法靈魂攻擊使用神速，合法術法攻擊使用運炁，其他動作用迅捷。缺省或 false 沿原保存速度。
+
+Demo world/playable-demo-wildlife.json 的 HuntEncounter.SpiritWolf 用於旅途及新巢守衛首次生成，MaximumRank 1–30 候選4、每階 HealthPerRank 候選4、AttackPerRank 與 DefensePerRank 均1。配置驗證總生命不超過100、攻防不超過1000；老存檔缺節點沿原狼。

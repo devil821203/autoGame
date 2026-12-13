@@ -15,6 +15,17 @@ internal static class DemoPredatorEncounters
             population.Species == "wolf" && population.Capacity == 1);
     }
 
+    internal static bool ValidRank(WorldState world, CharacterState character)
+    {
+        if (character.DemoWolfRank == 0) return true;
+        int rank = character.DemoWolfRank;
+        return world.HexMap?.DemoWildlifeDanger?.HuntEncounter is { SpiritWolf: { } spirit } rules &&
+            rank > 0 && rank <= spirit.MaximumRank && IsBoundWolf(world, character) &&
+            character.BaseAttack == rules.WolfAttack + rank * spirit.AttackPerRank &&
+            character.BaseDefense == rules.WolfDefense + rank * spirit.DefensePerRank &&
+            character.Health <= rules.WolfHealth + rank * spirit.HealthPerRank;
+    }
+
     internal static void AfterFailedHunt(WorldState world, ActionIntent hunt, CharacterState actor, HexTile tile) =>
         TryEncounter(world, hunt, actor, tile, travel: false);
 
@@ -48,7 +59,7 @@ internal static class DemoPredatorEncounters
 
         if (defender is null)
         {
-            defender = AddWolf(world, map, tile.Coord, actor.RegionId, actor.DemoLocationId, rules);
+            defender = AddWolf(world, map, tile.Coord, actor.RegionId, actor.DemoLocationId, rules, useLocalSpirit: travel);
         }
 
         var encounter = new ActionIntent(activity.Id + ":predator", actor.Id, defender.Id, "combat", 1, 0,
@@ -61,14 +72,21 @@ internal static class DemoPredatorEncounters
     }
 
     internal static CharacterState AddWolf(WorldState world, HexMapState map, HexCoord cell,
-        string regionId, string placeId, DemoPredatorEncounterRules rules)
+        string regionId, string placeId, DemoPredatorEncounterRules rules, bool useLocalSpirit)
     {
         string id = "hunt-wolf:" + cell;
         string populationId = DemoPredatorEncounterRules.PopulationId(cell);
-        var defender = new CharacterState(id, "野狼")
+        var spirit = rules.SpiritWolf;
+        int rank = useLocalSpirit && spirit is not null && map.DemoSpiritField is { } field && world.Time is { } time
+            ? Math.Min(spirit.MaximumRank,
+                SpiritualEnergy.ReadField(field, cell, world.Clock.Tick / time.Rules.TicksPerDay).EffectiveLevel)
+            : 0;
+        var defender = new CharacterState(id, rank > 0 ? $"妖狼（{rank}階）" : "野狼")
         {
-            MonsterKind = MonsterKind.Wolf, Hostile = true, Health = rules.WolfHealth,
-            BaseAttack = rules.WolfAttack, BaseDefense = rules.WolfDefense, HexPosition = cell,
+            MonsterKind = MonsterKind.Wolf, DemoWolfRank = rank, Hostile = true,
+            Health = rules.WolfHealth + rank * (spirit?.HealthPerRank ?? 0),
+            BaseAttack = rules.WolfAttack + rank * (spirit?.AttackPerRank ?? 0),
+            BaseDefense = rules.WolfDefense + rank * (spirit?.DefensePerRank ?? 0), HexPosition = cell,
             RegionId = regionId, DemoLocationId = placeId, Mindset = world.MindsetRules?.Initial,
             Stamina = world.StaminaRules is { } stamina ? new(stamina.Maximum) : null
         };

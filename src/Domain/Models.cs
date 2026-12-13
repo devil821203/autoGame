@@ -21,6 +21,8 @@ public sealed record CharacterState(string Id, string Name)
     public string RegionId { get; init; } = "valley";
     public string DemoLocationId { get; init; } = "town";
     public MonsterKind MonsterKind { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int DemoWolfRank { get; init; }
     public double AlchemyChance { get; init; }
     public double WealthWeight { get; init; } = 1;
     public double GrowthWeight { get; init; } = 1;
