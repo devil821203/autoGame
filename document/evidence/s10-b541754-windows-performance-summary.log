@@ -1,0 +1,9 @@
+2026-12-14 Asia/Taipei | 調整01 S10／T21 | Windows b541754
+來源已驗 SHA256 5723B714E4D2AE18AAB9AC87907B43280624C2EE362E780CE841333FB11379C0；乾淨解壓，隔離 APPDATA。
+CultivationDemo.exe --resolution 1920x1080 --position 0,0 --log-file <worklog> -- --playable-demo --demo-performance --demo-performance-real-time --demo-performance-save
+1000 人兩輪另帶 --stress-1000 --demo-performance-4x。Seed 73419，RTX 3070 Ti，Godot 4.7.2 Mono；桌面 59.95 Hz，VSync Enabled，MaxFPS 0。焦點與引擎繪製幀 1035/1035、1077/1077（500）；752/752、757/757（1000）。長測同時在背景執行。
+500 人世界 4800 秒，平均引擎 258.68／269.22 FPS；P95 3.66／3.38 ms，P99 19.40／20.99 ms，低 1% 19.29／22.79 FPS；最大幀 220.66／171.59 ms；模擬平均 51.96／46.53 ms。兩份 2756608 bytes，存 53.22／72.31 ms，讀 121.79／96.95 ms，峰 466178048／455663616 bytes。
+1000 人世界 19200 秒並發佈 1 區，平均引擎 187.94／189.24 FPS；P95 4.12／4.08 ms，P99 55.66／64.25 ms，低 1% 9.05／8.62 FPS；最大幀 289.87／292.67 ms；模擬平均 106.56／110.66 ms。兩份 6217728 bytes，存 97.19／84.24 ms，讀 78.82／75.47 ms，峰 466812928／458027008 bytes。
+500 兩組存讀及模擬摘要 EF02747541B14A701BC09F035FE94BD417921B5F105CB28A3EA48CDCE71D0DC7。1000 兩組 8E4665EE2F5AC55E448B4B8A73F4C9D416CA0A537A0FAE276FDF00E5219192C4。
+四個程序均退出 0，測量及 SQLite 4/4，必要標記 36/36。四輪 P99 與長尾均記錄。目標機實際顯示能力及正式 60 FPS 驗收仍待。
+原始證據 .tools/s10-b541754-performance/{500-a,500-b,1000-a,1000-b}.godot.log、measurements.log 與隔離存讀檔案；查紀錄提交 git log -1 --format=%H -- document/evidence/s10-b541754-windows-performance-summary.log。
