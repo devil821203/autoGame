@@ -73,7 +73,8 @@ Copy-Item -LiteralPath $guide -Destination $product
 $archiveDirectory = Split-Path -Parent $archivePath
 $stagedArchive = Join-Path $archiveDirectory ('CultivationDemo-' + [guid]::NewGuid().ToString('N') + '.partial.zip')
 try {
-    Compress-Archive -Path (Join-Path $product '*') -DestinationPath $stagedArchive
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::CreateFromDirectory($product, $stagedArchive, [IO.Compression.CompressionLevel]::Fastest, $false)
     [IO.File]::Move($stagedArchive, $archivePath)
 } finally {
     if (Test-Path -LiteralPath $stagedArchive -PathType Leaf) {
