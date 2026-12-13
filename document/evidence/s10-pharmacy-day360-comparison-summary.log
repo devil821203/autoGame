@@ -1,0 +1,8 @@
+2026-12-14 Asia/Taipei | S10 | dbac521 and 615a4b2 exact day 360 across seeds 73419 and 73420
+dotnet <corresponding headless>/Headless.dll --demo-soak-audit <soak-root> <seed> 360: 4/4. 31104000 seconds, 622092 decisions each.
+dotnet <corresponding headless>/Headless.dll --demo-market-audit <seed-day360.sqlite>: 4/4, actual database time verified. Initial dbac521 seed73420 audit hit SQLite native out-of-memory and recovered after pausing the older comparators; retry is the named market-retry output.
+dbac521 seed73419: 52 fill days, 98 fills/134 units, final fill D282, closing gap78, four filled ointment sell orders, 998 expired. Seed73420: 52 fill days, 99/139, final D257, gap103, four filled and 997 expired.
+615a4b2 seed73419: 51 fill days, 98/134, final D297, gap63, four filled and 153 expired ointment asks. Seed73420: 53 fill days, 99/139, final D229, gap131, four filled and 152 expired.
+Raw .tools/s10-medicine-day360/{status.log,*-days.json,*-market*.json,*-day360.sqlite}; SQLite copies shared read from the campaign after committed day-360 checkpoint.
+Old dbac521 agents 19748/29452 stopped after day 390 real checkpoint, day 403/404 reports, committed data retained. Verified paused-for-memory-confirmed.log. Restart only if needed with its original headless and --demo-soak .tools/s10-pharmacy-dbac521/soak <seed> 10 --checkpoint-days 30.
+Original seed 73419 ten-year market audit also returned exact 103680000 seconds, 37 fills/56 units. Raw .tools/s10-ten-year-73419/market-audit.log. New c0d71b6 clean work headless has both new seeds starting with optional repricing enabled; no balance claim.
