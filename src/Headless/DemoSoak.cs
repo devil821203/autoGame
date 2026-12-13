@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Cultivation.Domain;
 using Cultivation.Persistence;
 using Cultivation.Simulation;
@@ -7,9 +8,10 @@ namespace Cultivation.Headless;
 
 public static class DemoSoak
 {
-    public static void Run(string output, ulong seed, int years)
+    public static void Run(string output, ulong seed, int years, int checkpointDays = 1)
     {
         if (years is not (1 or 10 or 50 or 100)) throw new ArgumentOutOfRangeException(nameof(years));
+        if (checkpointDays is < 1 or > 30) throw new ArgumentOutOfRangeException(nameof(checkpointDays));
         string root = Path.Combine(Path.GetFullPath(output), $"seed-{seed}");
         Directory.CreateDirectory(root);
         using var writerLock = new FileStream(Path.Combine(root,"d11.lock"),FileMode.OpenOrCreate,FileAccess.Write,FileShare.None);
@@ -25,7 +27,7 @@ public static class DemoSoak
         var engine = new SimulationEngine(world);
         long time = engine.WorldTimeSeconds!.Value;
         long end = checked(dayLength * daysPerYear * years);
-        Console.WriteLine($"D11_SOAK seed={seed} start={time} target={end} day_seconds={dayLength} days_per_year={daysPerYear}");
+        Console.WriteLine($"D11_SOAK seed={seed} start={time} target={end} day_seconds={dayLength} days_per_year={daysPerYear} checkpoint_days={checkpointDays}");
         if (time > 0 && time % dayLength == 0)
         {
             long savedDay = time / dayLength;
@@ -36,7 +38,7 @@ public static class DemoSoak
             }
             else
             {
-                PublishDailyReport(root, seed, savedDay, time, world);
+                PublishDailyReport(savedReport, SerializeDailyReport(seed, savedDay, time, world));
                 Console.WriteLine($"D11_REPORT_RESTORED seed={seed} day={savedDay} world_seconds={time}");
             }
         }
@@ -55,23 +57,33 @@ public static class DemoSoak
             } while (progress.Reason != AdvanceStopReason.TargetReached);
             var sample = engine.Snapshot();
             long day = time/dayLength;
-            string staged = Path.Combine(root,$"d11-{Guid.NewGuid():N}.sqlite");
-            store.Save(staged,sample);
-            try
-            {
-                if (day % daysPerYear == 0 && day/daysPerYear is 1 or 10 or 50 or 100)
-                {
-                    string milestone = Path.Combine(root,$"year-{day/daysPerYear}.sqlite");
-                    PublishMilestone(store,sample,staged,milestone);
-                }
-                File.Move(staged, checkpoint, overwrite:true);
-            }
-            finally
-            {
-                File.Delete(staged);
-            }
-            PublishDailyReport(root, seed, day, time, sample);
+            string report = Path.Combine(root, $"day-{day:D6}.json");
+            string payload = SerializeDailyReport(seed, day, time, sample);
+            bool alreadyReported = File.Exists(report);
+            if (alreadyReported &&
+                !JsonNode.DeepEquals(JsonNode.Parse(File.ReadAllText(report)), JsonNode.Parse(payload)))
+                throw new InvalidDataException($"Replayed day differs from its published report: {report}");
+
+            bool milestone = day % daysPerYear == 0 && day / daysPerYear is 1 or 10 or 50 or 100;
+            if (milestone || day % checkpointDays == 0 || time == end)
+                PublishCheckpoint(store, sample, checkpoint, milestone ? Path.Combine(root, $"year-{day / daysPerYear}.sqlite") : null);
+            if (!alreadyReported) PublishDailyReport(report, payload);
             Console.WriteLine($"D11_DAY seed={seed} day={day} world_seconds={time}");
+        }
+    }
+
+    private static void PublishCheckpoint(SqliteWorldStore store, WorldState sample, string checkpoint, string? milestone)
+    {
+        string staged = Path.Combine(Path.GetDirectoryName(checkpoint)!, $"d11-{Guid.NewGuid():N}.sqlite");
+        store.Save(staged, sample);
+        try
+        {
+            if (milestone is not null) PublishMilestone(store, sample, staged, milestone);
+            File.Move(staged, checkpoint, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(staged);
         }
     }
 
@@ -115,11 +127,9 @@ public static class DemoSoak
         return JsonSerializer.Serialize(summary);
     }
 
-    private static void PublishDailyReport(string root, ulong seed, long day, long time, WorldState sample)
+    private static void PublishDailyReport(string report, string payload)
     {
-        string report = Path.Combine(root,$"day-{day:D6}.json");
-        string staged = Path.Combine(root, $"d11-report-{Guid.NewGuid():N}.json");
-        string payload = SerializeDailyReport(seed, day, time, sample);
+        string staged = Path.Combine(Path.GetDirectoryName(report)!, $"d11-report-{Guid.NewGuid():N}.json");
         bool ownsStagingFile = false;
         try
         {
@@ -129,7 +139,7 @@ public static class DemoSoak
                 using var writer = new StreamWriter(stream);
                 writer.Write(payload);
             }
-            File.Move(staged, report, overwrite:true);
+            File.Move(staged, report);
         }
         finally
         {

@@ -1,0 +1,14 @@
+2026-12-13 | S10 長測間隔檢查點
+SDK 8.0.428 | seeds 73419, 73420 | 10 year target | 7 day checkpoint interval
+dotnet run --project tests/Acceptance -c Release --no-build -- --batch-only
+dotnet run --project tests/Acceptance -c Release --no-build
+dotnet Headless.dll --demo-soak .tools/s10-checkpoint-cadence/soak <seed> 10 --checkpoint-days 7
+.tools/s10-checkpoint-cadence/retest-batch.log
+PASS S10 sparse long-run checkpoints preserve daily replay and reject a conflicting prepublished report
+202/202 passed
+.tools/s10-checkpoint-cadence/final-full.log
+PASS S10 sparse long-run checkpoints preserve daily replay and reject a conflicting prepublished report
+716/716 passed
+既有每日寫入為預設。重播已存在的日報以完全一致驗證，衝突停止並保留原檔；里程碑與終點強制快照。
+原始失敗 .tools/s10-checkpoint-cadence/batch.log：測試夾具季長不合日曆。修正為正常規則前進到第 117 日，未變更門檻。
+兩組程序 29244／30204 已完成首年寫檔，最新觀察到第 158／157 日。仍在執行 10 年；此輪較 S04 農田及 S06 診間、煉鐵候選早。

@@ -63,6 +63,11 @@ try
         DemoSoak.Run(args[1], ulong.Parse(args[2]), int.Parse(args[3]));
         return 0;
     }
+    if (args is ["--demo-soak", var soakOutput, var soakSeed, var soakYears, "--checkpoint-days", var checkpointDays])
+    {
+        DemoSoak.Run(soakOutput, ulong.Parse(soakSeed), int.Parse(soakYears), int.Parse(checkpointDays));
+        return 0;
+    }
     if (args.Length == 3 && args[0] == "--w9-render-fixture")
     {
         var configuration = GameConfiguration.Find();

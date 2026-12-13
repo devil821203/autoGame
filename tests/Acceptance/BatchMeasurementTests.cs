@@ -13,6 +13,78 @@ internal static class BatchMeasurementTests
     }
     static void Check(bool ok,string message){if(!ok)throw new Exception(message);}
 
+    private static void VerifySoakCheckpointCadence()
+    {
+        const ulong seed = 73419;
+        var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+            .Single(candidate => candidate.Id == "wanderer");
+        var fixture = PlayableDemoScenario.Create("Checkpoint cadence", seed, role);
+        fixture.PlayerAutoSchedule = false;
+        const int startDay = 117;
+        long startTime = startDay * fixture.Time!.Rules.TicksPerDay * DiscreteTime.SecondsPerStep(fixture);
+        var preparation = new SimulationEngine(fixture);
+        while (preparation.WorldTimeSeconds < startTime)
+        {
+            long before = preparation.WorldTimeSeconds!.Value;
+            preparation.AdvanceTo(startTime);
+            Check(preparation.WorldTimeSeconds > before, "The reference world could not reach the fixture's checkpoint");
+        }
+        fixture = preparation.Snapshot();
+        var parent = Directory.CreateTempSubdirectory("d11-checkpoint-cadence-");
+        var store = new SqliteWorldStore();
+        string baseline = CreateRun("baseline", out string baselineSeed);
+        string sparse = CreateRun("sparse", out string sparseSeed);
+        string corrupt = CreateRun("corrupt", out string corruptSeed);
+        try
+        {
+            Cultivation.Headless.DemoSoak.Run(baseline, seed, 1);
+            string replayName = $"day-{startDay + 1:D6}.json";
+            string dayTwo = Path.Combine(baselineSeed, replayName);
+            File.Copy(dayTwo, Path.Combine(sparseSeed, replayName));
+            var altered = JsonNode.Parse(File.ReadAllText(dayTwo))!;
+            altered["Decisions"] = altered["Decisions"]!.GetValue<long>() + 1;
+            string corruptReport = Path.Combine(corruptSeed, replayName);
+            File.WriteAllText(corruptReport, altered.ToJsonString());
+            try
+            {
+                Cultivation.Headless.DemoSoak.Run(corrupt, seed, 1, checkpointDays: 3);
+                throw new InvalidOperationException("An inconsistent replay report was accepted");
+            }
+            catch (InvalidDataException error) when (error.Message.Contains("Replayed day differs", StringComparison.Ordinal))
+            {
+                Check(File.ReadAllText(corruptReport) == altered.ToJsonString() &&
+                    store.Load(Path.Combine(corruptSeed, "d11-current.sqlite")).Time!.DiscreteEvents!.WorldTime == startTime,
+                    "A conflicting report was overwritten or published into the checkpoint");
+            }
+            Cultivation.Headless.DemoSoak.Run(sparse, seed, 1, checkpointDays: 3);
+            foreach (var report in Directory.EnumerateFiles(baselineSeed, "day-*.json"))
+                Check(File.ReadAllBytes(report).SequenceEqual(File.ReadAllBytes(Path.Combine(sparseSeed, Path.GetFileName(report)))),
+                    "A missing checkpoint changed daily replay");
+            foreach (string name in new[] { "d11-current.sqlite", "year-1.sqlite" })
+                Check(WorldCodec.Digest(store.Load(Path.Combine(baselineSeed, name))) ==
+                    WorldCodec.Digest(store.Load(Path.Combine(sparseSeed, name))),
+                    "Sparse checkpoint cadence changed the final world or annual milestone");
+        }
+        finally
+        {
+            foreach (string folder in new[] { baselineSeed, sparseSeed, corruptSeed })
+            {
+                foreach (string file in Directory.EnumerateFiles(folder)) File.Delete(file);
+                Directory.Delete(folder);
+                Directory.Delete(Path.GetDirectoryName(folder)!);
+            }
+            parent.Delete();
+        }
+
+        string CreateRun(string name, out string seedFolder)
+        {
+            string run = Path.Combine(parent.FullName, name);
+            seedFolder = Directory.CreateDirectory(Path.Combine(run, $"seed-{seed}")).FullName;
+            store.Save(Path.Combine(seedFolder, "d11-current.sqlite"), fixture);
+            return run;
+        }
+    }
+
     private static void VerifyMarketSnapshotCoverage()
     {
         var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
@@ -245,6 +317,7 @@ internal static class BatchMeasurementTests
         Clean(node);return node.ToJsonString();
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new(string,Action)[]{
+        ("S10 sparse long-run checkpoints preserve daily replay and reject a conflicting prepublished report", VerifySoakCheckpointCadence),
         ("D11 daily audit rejects negative populations and resource imbalances before the final report", VerifySoakAuditDailyInvariants),
         ("D11 market audit reports stock and purchasing power even when the book is empty", VerifyMarketSnapshotCoverage),
         ("Long history snapshots preserve every ledger row, event and processed ID with independent lists",()=>{
