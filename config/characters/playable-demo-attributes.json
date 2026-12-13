@@ -1,6 +1,7 @@
 {
   "InnateComprehension": true,
   "RestRecoveryReference": 10,
+  "TrueQiRestMultiplier": 0.2,
   "Attributes": [
     {"Id": "SpiritShield", "Name": "神障", "PrimaryAspect": "Spirit", "BaseValue": 0, "SpiritPerLevel": 1, "BodyPerLevel": 0, "QiPerLevel": 0},
     {"Id": "SpiritEnergy", "Name": "神元", "PrimaryAspect": "Spirit", "BaseValue": 100, "SpiritPerLevel": 1, "BodyPerLevel": 0, "QiPerLevel": 0},

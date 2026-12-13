@@ -28,7 +28,7 @@ internal static class StaminaActions
         if (i.Kind == ActionKind.Rest)
             return i.TargetId != actor.Id || i.ResourceId != "stamina" || i.Quantity != 1 || i.DurationTicks != 0 || i.MissionId is not null ||
                 state.Resting || (state.Current == rules.Maximum && (rules.HealthRecoveryPerTick == 0 || actor.Health == 100) &&
-                    !TimeActions.NeedsApRest(w, actor.Id) && !DemoMindsetActions.NeedsRest(w, actor)) ||
+                    !TimeActions.NeedsApRest(w, actor.Id) && !DemoMindsetActions.NeedsRest(w, actor) && !NeedsTrueQiRest(w, actor)) ||
                 w.Scheduled.Any(t => t.Intent.ActorId == actor.Id)
                 ? "Cannot rest while busy, already resting or full" : null;
         if (state.Unconscious || state.Resting) return "Actor resting or unconscious";
@@ -78,6 +78,21 @@ internal static class StaminaActions
     {
         if(w.StaminaRules is {} rules)Recover(w,w.Characters.FindIndex(c=>c.Id==actor),rules);
     }
+    internal static bool NeedsTrueQiRest(WorldState world, CharacterState actor) =>
+        TrueQiRecovery(world, actor) is { } amount && amount.Next > amount.Before;
+
+    private static (decimal Before, decimal Next, decimal Maximum)? TrueQiRecovery(WorldState world, CharacterState actor)
+    {
+        if (world.DemoAttributes is not { TrueQiRestMultiplier: decimal multiplier } attributes ||
+            actor.MortalCultivation?.DemoLife?.TrueQi is not decimal current) return null;
+        decimal Attribute(DemoAttribute id) => DemoAttributeCalculator.Value(world, actor,
+            attributes.Attributes.Single(rule => rule.Id == id)).EffectiveValue;
+        decimal maximum = decimal.Clamp(Attribute(DemoAttribute.TrueQi), 0, long.MaxValue);
+        if (current >= maximum) return (current, maximum, maximum);
+        decimal rate = decimal.Clamp(Attribute(DemoAttribute.QiRecovery), 0, long.MaxValue) * multiplier;
+        return (current, Math.Min(maximum, current + rate), maximum);
+    }
+
     private static void Recover(WorldState w,int n,StaminaRules rules)
     {
             var actor=w.Characters[n];var state=actor.Stamina!;
@@ -90,6 +105,14 @@ internal static class StaminaActions
             bool resting = rules.HealthRecoveryPerTick > 0 ? unconscious || value < rules.Maximum || health < 100
                 : state.Unconscious ? unconscious : value < rules.Maximum;
         resting |= TimeActions.NeedsApRest(w, actor.Id) || DemoMindsetActions.NeedsRest(w, actor);
+        if (TrueQiRecovery(w, actor) is { } qi && qi.Before != qi.Next)
+        {
+            var cultivation = actor.MortalCultivation!;
+            actor = actor with { MortalCultivation = cultivation with { DemoLife = cultivation.DemoLife! with { TrueQi = qi.Next } } };
+            resting |= qi.Next > qi.Before && qi.Next < qi.Maximum;
+            ActionExecutor.Emit(w, "stamina:" + actor.Id, qi.Next > qi.Before ? "RestTrueQiRecovered" : "RestTrueQiClamped",
+                FormattableString.Invariant($"{actor.Id}:{qi.Before}->{qi.Next}"));
+        }
             w.Characters[n] = actor with { Health = health, Stamina = state with { Current = value, Unconscious = unconscious, Resting = resting } };
             if(!resting)EventDecisions.Request(w,actor.Id,DecisionTrigger.RestCompleted);
             if (health != actor.Health) ActionExecutor.Emit(w, "stamina:" + actor.Id, "RestHealthRecovered", $"{actor.Id}:{actor.Health}->{health}");

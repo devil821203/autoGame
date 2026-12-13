@@ -64,6 +64,47 @@ internal static class RestHealthTests
             Check(StaminaCalculator.Status(world, actor)!.RecoveryPerTick == normal &&
                 StaminaCalculator.HealthRecovery(world, actor, world.StaminaRules!) == 10, "Old snapshot recovery changed");
         }),
+        ("S02 first realm rest replenishes only the unlocked true qi pool", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("真元回復", 73419, role);
+            int index = world.Characters.FindIndex(person => person.Id == world.ControlledCharacterId);
+            var actor = world.Characters[index];
+            var cultivation = actor.MortalCultivation!;
+            Check(cultivation.DemoLife!.TrueQi is null && !StaminaActions.NeedsTrueQiRest(world, actor),
+                "Recovery opened a mortal true qi pool");
+            world.Characters[index] = actor with
+            {
+                Health = 100,
+                Mindset = 100,
+                Stamina = actor.Stamina! with { Current = 100 },
+                MortalCultivation = cultivation with
+                {
+                    Stage = CultivationStage.Cultivator,
+                    Awakening = QiAwakeningStage.Awakened,
+                    QiInitiationExperience = world.MortalActionRules!.InitiationExperienceRequired,
+                    DemoLife = cultivation.DemoLife with { TrueQi = 2, VitalityLimit = world.Time!.DemoLifeRules!.FirstRealmYears }
+                }
+            };
+            var engine = new SimulationEngine(world);
+            engine.Submit(Rest(actor.Id));
+            long step = DiscreteTime.SecondsPerStep(world);
+            engine.AdvanceTo(step);
+            var checkpoint = engine.Snapshot();
+            var resting = checkpoint.Characters[index];
+            Check(resting.MortalCultivation!.DemoLife!.TrueQi == 4 && resting.Stamina is { Current: 100, Resting: true } &&
+                resting.Health == 100, "The true qi recovery did not use its independent real rest event");
+            var resumed = new SimulationEngine(WorldCodec.Clone(checkpoint));
+            resumed.AdvanceTo(step * 12);
+            var settled = resumed.Snapshot();
+            Check(settled.Characters[index].MortalCultivation!.DemoLife!.TrueQi == 10 &&
+                settled.Characters[index].Stamina is { Current: 100, Resting: false } &&
+                settled.Events.Count(item => item.Kind == "RestTrueQiRecovered") == 4,
+                "Mid-rest reload duplicated a pulse or failed to stop at the true qi cap");
+            world.DemoAttributes = world.DemoAttributes! with { TrueQiRestMultiplier = null };
+            Check(ActionValidator.Validate(world, Rest(actor.Id)) is not null, "An old snapshot gained true qi rest eligibility");
+        }),
         ("Rest never heals zero HP or during legacy and board combat", () =>
         {
             var w = World(0); w.Characters = w.Characters.Select(c => c.Id == "player" ? c with { Stamina = c.Stamina! with { Resting = true } } : c).ToList();
