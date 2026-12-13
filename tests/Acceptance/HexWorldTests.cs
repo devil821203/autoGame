@@ -1166,8 +1166,11 @@ internal static class HexWorldTests
             engine.Submit(bid);
             engine.AdvanceTo(MarketOrders.Duration(world));
             var observed = engine.Snapshot();
-            Check(MarketOrders.Observe(observed, carrier.Id, region.MarketOwner, "herb")?.Bids.Length == 1,
-                "The carrier never saw the actual funded bid at the market");
+            var localSale = MarketOrderDecisions.LocalMaterialOrder(observed, observed.Characters[carrierIndex], DecisionSource.Npc);
+            var facts = observed.Time!.MarketOrders!.Knowledge.GetValueOrDefault(carrier.Id);
+            Check(localSale is { Kind: ActionKind.PlaceMarketSell } &&
+                facts?.GetValueOrDefault(region.MarketOwner + ":herb")?.Bids.Length == 1,
+                "A normal local decision did not learn the actual funded public bid");
             map = observed.HexMap!;
             carrier = observed.Characters[carrierIndex] with
             {
@@ -1187,6 +1190,11 @@ internal static class HexWorldTests
             oldMarket.Settings = oldMarket.Settings with { Rules = oldMarket.Settings.Rules with { DemoOrdinaryHerbHaul = false } };
             Check(DemoMarketTransport.Choose(old, carrier, DecisionSource.Npc) is null,
                 "Ordinary carriers in old market snapshots started new remote dispatches");
+            var unobserved = WorldCodec.Clone(observed);
+            unobserved.Time!.MarketOrders!.Knowledge.Remove(carrier.Id);
+            MarketOrderDecisions.LocalMaterialOrder(unobserved, carrier, DecisionSource.Npc);
+            Check(DemoMarketTransport.Choose(unobserved, carrier, DecisionSource.Npc) is null,
+                "An owner outside the market acquired current bids before visiting");
             var trip = DemoMarketTransport.Choose(observed, carrier, DecisionSource.Npc);
             Check(trip is { Kind: ActionKind.Travel } && trip.TargetId == region.Town.ToString(),
                 "The ordinary carrier did not follow its own quote and mapped road");

@@ -13,10 +13,7 @@ internal static class DemoMarketTransport
             !market.Knowledge.TryGetValue(actor.Id, out var facts))
             return null;
 
-        bool herbHauler = market.Settings.Rules.DemoOrdinaryHerbHaul && source == DecisionSource.Npc &&
-            actor is { TestProfession: TestProfession.None, Aspiration: Aspiration.Wealth, Health: >= 50, SeverelyInjured: false } &&
-            Inventory.Balance(world, actor.Id, "herb") > 0 &&
-            Inventory.Balance(world, actor.Id, "spirit-stone") < actor.DesiredStones;
+        bool herbHauler = CanHaulOwnedHerbs(world, actor, source, market);
         if (!herbHauler && !HasMaterialReserve(actor)) return null;
 
         long now = MarketOrders.Now(world);
@@ -61,6 +58,25 @@ internal static class DemoMarketTransport
         }
         return null;
     }
+
+    internal static void RememberHerbBid(WorldState world, CharacterState actor, DecisionSource source,
+        MarketOrderState market, MarketVenue venue)
+    {
+        if (!CanHaulOwnedHerbs(world, actor, source, market)) return;
+        long now = MarketOrders.Now(world);
+        if (market.Knowledge.GetValueOrDefault(actor.Id)?.GetValueOrDefault(venue.Id + ":herb")?.ObservedAt == now)
+            return;
+        if (market.Orders.Values.Any(order => order.VenueId == venue.Id && order.ResourceId == "herb" &&
+            order.Side == MarketOrderSide.Buy && order.Phase == MarketOrderPhase.Open && order.ExpiresAt > now &&
+            order.OwnerId != actor.Id))
+            MarketOrders.Observe(world, actor.Id, venue.Id, "herb");
+    }
+
+    private static bool CanHaulOwnedHerbs(WorldState world, CharacterState actor, DecisionSource source, MarketOrderState market) =>
+        market.Settings.Rules.DemoOrdinaryHerbHaul && source == DecisionSource.Npc &&
+        actor is { TestProfession: TestProfession.None, Aspiration: Aspiration.Wealth, Hostile: false, Health: >= 50, SeverelyInjured: false } &&
+        Inventory.Balance(world, actor.Id, "herb") > 0 &&
+        Inventory.Balance(world, actor.Id, "spirit-stone") < actor.DesiredStones;
 
     internal static ActionIntent? Survey(WorldState world, CharacterState actor, DecisionSource source)
     {

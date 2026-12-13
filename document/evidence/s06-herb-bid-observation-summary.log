@@ -1,0 +1,5 @@
+調整01-20261213 S06 / F12、F14 | 2026-12-14 Asia/Taipei | dev db0557a
+修改 src/Simulation/{DemoMarketTransport,MarketOrderDecisions}.cs 和 tests/Acceptance/HexWorldTests.cs。共用現有 Demo 普通運藥條件；NPC 於當地可觀察的開放備款買單從正常商業決策建立記憶，無當地該品買單時不建立。後續查詢仍守原有期限、已知路徑、實物交割及舊存檔設定。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s06-herb-bid-observation/core → 0 警告 0 錯誤。dotnet <out>/Acceptance.dll --hex-geometry-only → 80/80。案例由正常到場交易決策取得買單，離場時驗不會新取得；已知路線後實際付幣與送貨。完整 regression 在本地執行中。
+純 c0d71b6 雙第600日 SQLite 以新版 --demo-market-audit 實際核對 2/2。兩種子總 99／101 筆，138／140 單位，和第360日相同。主市場藥草開放買單12／8份、賣單0、當地 NPC 持貨0／4份、該區非市集各8份，三遠區各3–4份在地。主市場 NPC 藥膏在場108／106份、離場各27份，公開買賣單皆0；外地有少量掛賣與低購買力。
+證據 .tools/s06-herb-bid-observation/{build,geometry,full}.log 和 .tools/s10-day600-market-coverage/{market-73419,market-73420}.json。仍需完整回歸結果、自然長跑與流動性平衡；不將隔離個案當作自然市場改善。

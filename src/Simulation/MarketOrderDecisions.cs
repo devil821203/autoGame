@@ -94,6 +94,7 @@ internal static class MarketOrderDecisions
             market.Orders.Count==0) return null;
         var venue=market.Settings.Rules.Venues.FirstOrDefault(v=>MarketOrders.IsAtVenue(w,actor,v));
         if (venue is null) return null;
+        DemoMarketTransport.RememberHerbBid(w, actor, source, market, venue);
         var skill = DemoMarketTransport.ProductionSkill(actor);
         var materials = DemoMarketTransport.MaterialRequirements(w, actor, life);
         long cash=Inventory.Balance(w,actor.Id,"spirit-stone");
