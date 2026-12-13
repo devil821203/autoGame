@@ -68,6 +68,7 @@ public partial class Main
                 !panel.CombatLogText.Contains("土遁移位"))
                 throw new InvalidOperationException("Earth step did not move, report and charge the real action");
             GD.Print("DEMO_EARTH_STEP_PASS realm_guard=true real_qi=true cell_selection=true");
+            VerifyDemoWaterGuidance(role);
             GetTree().Quit();
         }
         catch (Exception error)
@@ -75,5 +76,68 @@ public partial class Main
             GD.PushError(error.ToString());
             GetTree().Quit(1);
         }
+    }
+
+    private void VerifyDemoWaterGuidance(DemoStartingRole role)
+    {
+        var world = PlayableDemoScenario.Create("御水視窗驗收", 73419, role);
+        var map = world.HexMap!;
+        var river = map.RiverNetwork!.Reaches.First(reach =>
+            map.Tiles.Any(tile => tile.Coord == reach.From && HexNavigation.Passable(tile)) &&
+            !map.Sites.Any(site => site.Anchor == reach.From));
+        var cell = river.From;
+        string region = RegionGeometry.At(map, cell)!.Id;
+        string place = RegionGeometry.LocalPlace(map, cell);
+        world.Characters.Add(new CharacterState("water-target", "御水試煉對手")
+        {
+            Hostile = true, Health = 80, RegionId = region, DemoLocationId = place, HexPosition = cell,
+            Stamina = new(world.StaminaRules!.Maximum), Mindset = world.MindsetRules?.Initial
+        });
+        int index = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+        var actor = world.Characters[index] with { HexPosition = cell, RegionId = region, DemoLocationId = place };
+        world.Characters[index] = actor;
+        world.CombatRules = world.CombatRules! with
+        {
+            DemoChannels = world.CombatRules.DemoChannels! with { Hit = null, Critical = null }
+        };
+        var simulation = new SimulationEngine(world);
+        simulation.Submit(new("ui-water-battle", actor.Id, "water-target", "combat", 1, 0, DecisionSource.Player, ActionKind.Engage));
+        simulation.AdvanceTo(simulation.WorldTimeSeconds!.Value);
+        var panel = new BoardBattlePanel { ReadWorld = () => simulation.Snapshot() };
+        AddChild(panel);
+        panel.Requested += order =>
+        {
+            simulation.Submit(order);
+            simulation.Step();
+        };
+        panel.Refresh(simulation.Snapshot());
+        var water = (Button)panel.FindChild("BoardGuideWater", true, false);
+        if (water.Visible) throw new InvalidOperationException("Mortal river combat offered water guidance");
+        var state = simulation.Snapshot();
+        var cultivation = actor.MortalCultivation!;
+        state.Characters[index] = actor with
+        {
+            MortalCultivation = cultivation with
+            {
+                Stage = CultivationStage.Cultivator, Awakening = QiAwakeningStage.Awakened,
+                QiInitiationExperience = world.MortalActionRules!.InitiationExperienceRequired,
+                DemoLife = cultivation.DemoLife! with { VitalityLimit = world.Time!.DemoLifeRules!.FirstRealmYears, TrueQi = 30 }
+            }
+        };
+        simulation = new SimulationEngine(state);
+        panel.Refresh(state);
+        var manual = (CheckButton)panel.FindChild("BoardManualOrders", true, false);
+        manual.ButtonPressed = true;
+        panel.ChooseAttackTarget("water-target");
+        int cost = DemoWaterGuidance.Cost(state, state.Characters[index])!.Value;
+        if (!water.IsVisibleInTree() || water.Disabled) throw new InvalidOperationException("Riverside cast unavailable in manual orders");
+        water.EmitSignal(Button.SignalName.Pressed);
+        var result = simulation.Snapshot();
+        panel.Refresh(result);
+        if (result.BoardBattle!.Fighters.Single(fighter => fighter.ActorId == "water-target").Cell != new BattleCell(0, 1) ||
+            result.Characters[index].MortalCultivation!.DemoLife!.TrueQi != 30 - cost ||
+            !panel.CombatLogText.Contains("御水將", StringComparison.Ordinal))
+            throw new InvalidOperationException("Water guidance did not push, report or charge through the normal player button");
+        GD.Print("DEMO_WATER_GUIDANCE_PASS riverside_source=true real_qi=true forced_step=true mortal_guard=true");
     }
 }

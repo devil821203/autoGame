@@ -29,6 +29,9 @@ internal static class BoardBattleActions
             i.Quantity != 1 || i.DurationTicks != 0 || i.Plan is not null || i.MissionId is not null) return "Invalid board order or round";
         var actor = b.Fighters.SingleOrDefault(f => f.ActorId == i.ActorId);
         if (actor is null || b.Orders.Any(o => o.ActorId == i.ActorId)) return "Not a combatant or turn already submitted";
+        if (order.GuideWater &&
+            DemoWaterGuidance.Validate(w, w.Characters.Single(character => character.Id == i.ActorId), order) is { } waterError)
+            return waterError;
         if (order.Reinforce)
             return UsedCombatItem(w, b, i.ActorId, order.Round)
                 ? "本輪已使用道具，無法護體。" : DemoBoardChannels.ReinforcementError(w,
@@ -220,7 +223,8 @@ internal static class BoardBattleActions
                 var target = enemies.SingleOrDefault(f => f.ActorId == targetId);
                 if (target is not null && BoardBattleGeometry.CanTarget(actor, target, enemies) &&
                     DemoBoardChannels.SkillError(w, Actor(id), order.Channel) is null &&
-                    DemoBoardElements.Validate(w, Actor(id), order) is null)
+                    DemoBoardElements.Validate(w, Actor(id), order) is null &&
+                    (!order.GuideWater || DemoWaterGuidance.Validate(w, Actor(id), order) is null))
                 {
                     var attacker = Actor(id);
                     var defender = Actor(targetId);
@@ -265,6 +269,8 @@ internal static class BoardBattleActions
                         if (order.Channel == BoardAttackChannel.Physical) EquipmentDurabilityActions.CombatHit(w,b.Id,id,targetId,damage);
                         if (technique is not null && damage > 0) BoardTechniques.Practice(w, b, id, technique);
                         DemoBoardWeaknesses.Observe(w, b, attacker, defender, order.Channel, damage);
+                        if (order.GuideWater && damage > 0 && damage < defender.Health)
+                            DemoWaterGuidance.Push(w, b, target, id);
                         if (damagePercent > 100)
                             ActionExecutor.Emit(w, b.Id, "BoardCriticalHit", $"{id}->{targetId}:{order.Channel}");
                         ActionExecutor.Emit(w, b.Id, "BoardAttacked", $"{id}->{targetId}:{damage}");

@@ -22,6 +22,8 @@ public sealed record BoardTurn(string BattleId, int Round, BattleCell? MoveTo = 
     public bool Reinforce { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DemoCombatElement? Element { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool GuideWater { get; init; }
 }
 public sealed record BoardQueuedTurn(string ActorId, BoardTurn Order);
 public sealed record BoardTechniqueUse(string ActorId, string TechniqueId, int Round, int StaminaCost);

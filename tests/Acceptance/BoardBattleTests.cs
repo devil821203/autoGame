@@ -913,6 +913,86 @@ internal static class BoardBattleTests
             }
             finally { if (File.Exists(file)) File.Delete(file); }
         }),
+        ("S08 first realm water guidance uses real rivers, pays spell resources and restores forced movement", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("御水驗收", 73419, role);
+            var map = world.HexMap!;
+            var river = map.RiverNetwork!.Reaches.First(reach =>
+                map.Tiles.Any(tile => tile.Coord == reach.From && HexNavigation.Passable(tile)) &&
+                !map.Sites.Any(site => site.Anchor == reach.From));
+            var cell = river.From;
+            var region = RegionGeometry.At(map, cell)!.Id;
+            string place = RegionGeometry.LocalPlace(map, cell);
+            var channels = world.CombatRules!.DemoChannels! with { Hit = null, Critical = null };
+            world.CombatRules = world.CombatRules with { DemoChannels = channels };
+            int index = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var original = world.Characters[index];
+            var cultivation = original.MortalCultivation!;
+            var player = original with
+            {
+                HexPosition = cell, RegionId = region, DemoLocationId = place,
+                MortalCultivation = cultivation with
+                {
+                    Stage = CultivationStage.Cultivator, Awakening = QiAwakeningStage.Awakened,
+                    QiInitiationExperience = world.MortalActionRules!.InitiationExperienceRequired,
+                    DemoLife = cultivation.DemoLife! with { VitalityLimit = world.Time!.DemoLifeRules!.FirstRealmYears, TrueQi = 30 }
+                }
+            };
+            world.Characters[index] = player;
+            var wolf = DemoPredatorEncounters.AddWolf(world, map, cell, region, place,
+                map.DemoWildlifeDanger!.HuntEncounter!, useLocalSpirit: false);
+            int enemyIndex = world.Characters.FindIndex(actor => actor.Id == wolf.Id);
+            world.Characters[enemyIndex] = wolf with { Health = 80 };
+            var engine = new SimulationEngine(world);
+            const string id = "s08-water-guided-battle";
+            engine.Submit(new(id, player.Id, wolf.Id, "combat", 1, 0, DecisionSource.Player, ActionKind.Engage));
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value);
+            var battle = engine.Snapshot();
+            var cast = Turn(battle, "s08-cast-water", target: wolf.Id, actor: player.Id);
+            cast = cast with { BoardTurn = cast.BoardTurn! with
+                { GuideWater = true, Channel = BoardAttackChannel.Spell, Element = DemoCombatElement.Water } };
+            int cost = DemoWaterGuidance.Cost(battle, battle.Characters[index])!.Value;
+            Check(cost == DemoBoardChannels.CastingCost(battle, player, BoardAttackChannel.Spell) +
+                DemoBoardElements.ImbuementCost(battle, player) && ActionValidator.Validate(battle, cast) is null,
+                "A river did not permit a legal spell at the ordinary combined casting cost");
+            Check(DemoWaterGuidance.Cost(battle, player with { MortalCultivation = cultivation }) is null &&
+                DemoWaterGuidance.Cost(battle, original with { MortalCultivation = player.MortalCultivation }) is null &&
+                ActionValidator.Validate(battle, cast with { BoardTurn = cast.BoardTurn! with { MoveTo = new(0, 1) } }) is not null,
+                "A mortal, dry ground or combined movement allowed water guidance");
+            var legacy = WorldCodec.Clone(battle);
+            legacy.CombatRules = legacy.CombatRules! with { DemoChannels = channels with { WaterGuidance = false } };
+            Check(ActionValidator.Validate(legacy, cast) is not null, "An older combat snapshot gained water guidance");
+            var blocked = WorldCodec.Clone(battle);
+            var opponent = blocked.BoardBattle!.Fighters.Single(fighter => fighter.ActorId == wolf.Id);
+            var rear = opponent.Cell with { Depth = 4 };
+            blocked.BoardBattle.Fighters[blocked.BoardBattle.Fighters.IndexOf(opponent)] = opponent with { Cell = rear };
+            DemoWaterGuidance.Push(blocked, blocked.BoardBattle, opponent with { Cell = rear }, player.Id);
+            Check(blocked.BoardBattle.Fighters.Single(fighter => fighter.ActorId == wolf.Id).Cell == rear &&
+                !blocked.Events.Any(item => item.Kind == "BoardWaterPushed"), "Water pushed a combatant outside the board");
+
+            engine = new SimulationEngine(battle);
+            engine.Submit(cast);
+            string file = Path.Combine(Path.GetTempPath(), $"s08-water-guidance-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(file);
+                store.Save(file, engine.Snapshot());
+                var loaded = new SimulationEngine(store.Load(file));
+                engine.Step(true);
+                loaded.Step(true);
+                var result = loaded.Snapshot();
+                Check(WorldCodec.Digest(result) == WorldCodec.Digest(engine.Snapshot()) &&
+                    result.BoardBattle!.Fighters.Single(fighter => fighter.ActorId == wolf.Id).Cell == new BattleCell(0, 1) &&
+                    result.Characters[index].MortalCultivation!.DemoLife!.TrueQi == 30 - cost &&
+                    result.Characters[enemyIndex].Health is > 0 and < 80 &&
+                    result.Events.Count(item => item.ActionId == id && item.Kind == "BoardWaterPushed") == 1 &&
+                    map.RiverNetwork.Reaches.SequenceEqual(result.HexMap!.RiverNetwork!.Reaches),
+                    "The cast did not charge, damage, push once or preserve the actual river after reload");
+            }
+            finally { if (File.Exists(file)) File.Delete(file); }
+        }),
         ("S08 physical defense adds diminishing damage reduction and keeps the legacy calculation", () =>
         {
             int Damage(int defense) => CombatMath.Damage(100, defense, defenseScale: 100);

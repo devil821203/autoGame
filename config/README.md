@@ -625,3 +625,5 @@ Demo characters/playable-demo-attributes.json 的 SpiritRestMultiplier（0.01–
 `combat/playable-demo-channels.json` 的妖狼弱點 `PerceptionThreshold` 為 Demo 候選 15。按攻擊型別對應感知，須能在棋盤實際看見目標。缺欄仍沿用命中學習。
 
 `economy/playable-demo-medicine-reprice.json` 啟用新 Demo 的藥膏過期掛售逐次降一枚，受當地材料重置成本下限限制。開局讀取並存入市場規則快照；舊存檔缺欄維持固定公定報價。
+
+`combat/playable-demo-channels.json` 的 `WaterGuidance` 只啟用新 Demo 在河段或湖岸使用術法＋水屬性；重用兩者原本真炁消耗，命中受傷且存活的敵人只在後方空格時退一格。活動指令及規則為可選欄，舊快照缺值視為停用。

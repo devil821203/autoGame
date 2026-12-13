@@ -1,0 +1,6 @@
+2026-12-14 Asia/Taipei | S08 T15 G28 H01 | first-realm water guidance
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s08-water-guidance/core (0 warnings and 0 errors); dotnet .tools/s08-water-guidance/core/Acceptance.dll --board-battle-only: 22/22; full: 761/761.
+dotnet build src/Presentation/CultivationGame.csproj -p:NuGetAudit=false -m:1 (0 warnings and 0 errors); Godot --path src/Presentation --resolution 1280x720 or 1920x1080 --position 0,0 -- --playable-demo --demo-earth-step-smoke: 6/6 across two different sizes, both exit 0.
+The first source visual integration failed on test target missing its required stamina shape after passing original earth and reinforcement cases. Corrected the fixture to match normal actor initialization and reran both sizes. No runtime validator weakened.
+SQLite pre-resolution round trip preserves digest and consumes actual qi. Mortal/dry/old-profile and combined-movement guards, rear board boundary and immutable river sequence checked. Real UI target selection, explicit manual order and localized log checked.
+Raw .tools/s08-water-guidance/{final-build.log,final-board.log,full.log,presentation-build.log,retry-1280x720-out.log,retry-1920x1080-out.log}. Exact package and human acceptance pending; existing package smoke now also requires the water marker.

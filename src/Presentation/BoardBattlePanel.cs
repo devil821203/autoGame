@@ -40,6 +40,7 @@ public partial class BoardBattlePanel : VBoxContainer
     private Button useTechnique = null!;
     private Button earthStep = null!;
     private Button reinforce = null!;
+    private Button guideWater = null!;
     private Button combatMedicine = null!;
     private OptionButton attackTargets = null!;
     private OptionButton attackChannel = null!;
@@ -178,6 +179,14 @@ public partial class BoardBattlePanel : VBoxContainer
         controls.AddChild(attackElement);
         attackElement.ItemSelected += _ => Refresh(ReadWorld());
         attack = new Button { Name = "BoardAttack", Text = "普攻" }; controls.AddChild(attack); attack.Pressed += Attack;
+        guideWater = new Button { Name = "BoardGuideWater", Text = "御水", Visible = false };
+        controls.AddChild(guideWater);
+        guideWater.Pressed += () =>
+        {
+            var world = ReadWorld();
+            if (WaterIntent(world) is { } order && ActionValidator.Validate(world, order) is null)
+                Requested?.Invoke(order);
+        };
         submit = new() { Text = "提交本輪指令" }; controls.AddChild(submit); submit.Pressed += SubmitTurn;
         var clear = new Button { Text = "清除選擇／原地等待" }; controls.AddChild(clear);
         clear.Pressed += () => { move = null; target = null; Refresh(ReadWorld()); };
@@ -313,6 +322,13 @@ public partial class BoardBattlePanel : VBoxContainer
     private static ActionIntent CombatMedicineIntent(WorldState w) =>
         new("ui-board-medicine:" + w.NextSequence, w.ControlledCharacterId, w.ControlledCharacterId,
             "bleeding-powder", 1, 0, DecisionSource.Player, ActionKind.UseCombatMedicine);
+    private ActionIntent? WaterIntent(WorldState world) =>
+        world.BoardBattle is { Phase: BoardBattlePhase.Active } battle && target is not null
+            ? new("ui-board-water:" + world.NextSequence, world.ControlledCharacterId, battle.Id, "board-turn", 1, 0,
+                DecisionSource.Player, ActionKind.BoardTurn,
+                BoardTurn: new(battle.Id, battle.Round + 1, AttackTargetId: target) {
+                    Channel = BoardAttackChannel.Spell, Element = DemoCombatElement.Water, GuideWater = true })
+            : null;
     private ActionIntent? TechniqueIntent(WorldState world)
     {
         if (world.BoardBattle is not { Phase: BoardBattlePhase.Active } battle ||
@@ -600,6 +616,13 @@ public partial class BoardBattlePanel : VBoxContainer
         attackElement.Visible = elementCost.HasValue && attackChannel.Visible && b.Phase == BoardBattlePhase.Active;
         attackElement.Disabled = attackTargets.Disabled;
         attackElement.TooltipText = elementCost is int extra ? $"附加單一五行屬性，另消耗 {extra} 點真炁。" : "";
+        int? waterCost = player is null || b.Phase != BoardBattlePhase.Active ? null : DemoWaterGuidance.Cost(w, controlled);
+        guideWater.Visible = waterCost.HasValue;
+        var waterIntent = guideWater.Visible ? WaterIntent(w) : null;
+        string? waterError = waterIntent is null ? null : ActionValidator.Validate(w, waterIntent);
+        guideWater.Disabled = waterIntent is null || waterError is not null;
+        guideWater.TooltipText = waterError ?? (waterCost is int waterQi
+            ? $"借用本地川湖水流，消耗 {waterQi} 點真炁。命中並使敵人受傷時推往後排空格。" : "");
         foreach (var pair in cells)
         {
             var f = b.Fighters.SingleOrDefault(f => f.Side == pair.Key.Item1 && f.Cell == new BattleCell(pair.Key.Item2, pair.Key.Item3) &&
@@ -670,6 +693,9 @@ public partial class BoardBattlePanel : VBoxContainer
             return $"{traveler} 土遁移位，消耗 {qi} 點真炁";
         if (e.Kind == "BoardReinforced" && e.Detail.Split('|') is [var protector, var cost] && names.TryGetValue(protector, out var protectedBy))
             return $"{protectedBy} 施展護體，消耗 {cost} 點真炁";
+        if (e.Kind == "BoardWaterPushed" && e.Detail.Split('|') is [var guide, var pushed] &&
+            names.TryGetValue(guide, out var waterCaster) && names.TryGetValue(pushed, out var pushedTarget))
+            return $"{waterCaster} 御水將 {pushedTarget} 推往後排";
         if (e.Kind == "BoardElementImbued" && e.Detail.Split('|') is [var imbuing, var element, var spent] &&
             names.TryGetValue(imbuing, out var imbuer) && Enum.TryParse<DemoCombatElement>(element, out var imbued))
             return $"{imbuer} 附加{ElementName(imbued)}屬性，消耗 {spent} 點真炁";

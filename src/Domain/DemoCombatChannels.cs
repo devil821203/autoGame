@@ -27,7 +27,9 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     DemoCombatElementRules? Elements = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    DemoCombatMedicineRules? Medicine = null)
+    DemoCombatMedicineRules? Medicine = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool WaterGuidance = false)
 {
     public const string ConfigurationPath = "combat/playable-demo-channels.json";
 
@@ -45,6 +47,8 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
         Reinforcement?.Validate();
         Elements?.Validate();
         Medicine?.Validate();
+        if (WaterGuidance && Elements is null)
+            throw new InvalidDataException($"{ConfigurationPath}: WaterGuidance requires Elements");
         if (PhysicalTechniques is { } techniques && (techniques.Length == 0 || techniques.Any(string.IsNullOrWhiteSpace) ||
             techniques.Distinct(StringComparer.Ordinal).Count() != techniques.Length))
             throw new InvalidDataException($"{ConfigurationPath}: invalid physical technique list");

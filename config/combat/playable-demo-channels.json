@@ -43,6 +43,7 @@
     "AutomaticHealthThreshold": 35
   },
   "AutomaticReserveCasts": 1,
+  "WaterGuidance": true,
   "Hit": {
     "BasePercent": 100,
     "MinimumPercent": 10,

@@ -31,6 +31,8 @@ internal static class BoardBattleIntegrity
                 o.Order.Channel != BoardAttackChannel.Physical && (o.Order.AttackTargetId is null || w.CombatRules?.DemoChannels is null) ||
                 o.Order.Element is { } element && (!Enum.IsDefined(element) || o.Order.AttackTargetId is null ||
                     w.CombatRules?.DemoChannels?.Elements is null) ||
+                o.Order.GuideWater && (w.CombatRules?.DemoChannels?.WaterGuidance != true ||
+                    !DemoWaterGuidance.IsWaterOrder(o.Order)) ||
                 o.Order.Retreat && (w.CombatRules?.DemoChannels?.Retreat is null || b.Fighters.Count != 2 ||
                     o.Order is not { MoveTo: null, AttackTargetId: null, TechniqueId: null, Reinforce: false, Channel: BoardAttackChannel.Physical }) ||
                 o.Order.Reinforce && (w.CombatRules?.DemoChannels?.Reinforcement is null ||
