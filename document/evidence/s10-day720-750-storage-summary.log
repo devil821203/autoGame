@@ -1,0 +1,10 @@
+2026-12-14 Asia/Taipei | 調整01 S10／T20 | 自然快照
+原執行基準 c0d71b6。第 750／720 日快照由 `.tools/s10-medicine-reprice-c0d71b6/{seed-73419/seed-73419,soak/seed-73420}` 已發布 checkpoint 唯讀複製。配對當日日報。
+dotnet .tools/s10-startup-roster/out/Headless.dll --demo-segmented-payload-audit <snapshot>；串流結構檢查 2/2。
+dotnet .tools/s10-startup-roster/out/Headless.dll --demo-checkpoint-audit <snapshot> <same-day-report>；完整世界讀回及日報一致 2/2。
+73419 日 750，64800000 秒，SQLite 3296681984 bytes，SHA256 D494F2A956409752E5480CB4ADF92598F97CB9A53D703DA86B08E0D230D012B4。分段資料 3293047534 bytes，SHA256 1A09173D624858E72FB6903DA92D0F1E2C94A924199E3BEBA17119ABB5ECA98E。
+73420 日 720，62208000 秒，SQLite 3153125376 bytes，SHA256 A035C223304679BAAD600FEA805B1F94834CBC1C63E0230E940D09A67149B1E9。分段資料 3149646985 bytes，SHA256 6422DFDD1E2DE280D7AD26F09B5BDFB56E7564087654728148389C3B0625FBE8。
+本機結構 23.716／9.879 秒，完整 151.152／151.533 秒。採 DOTNET_GCConserveMemory=7 和 5 GiB managed heap 上限；同時運行數組背景測試。
+相對各自第 600 日 SQLite 在此區間增 663359488／527323136 bytes，兩樣本尚不能判斷長遠容量界線。
+新自然候選 d87b9b5 從第 120 日經查核的檢查點另啟動 73419 10 年、73420 100 年，隔離每 30 日保存，程序詳 `.tools/s10-surplus-pharmacy-d87b9b5/continuation-processes.log`。原歷史工作繼續。
+原始證據 `.tools/s10-market-day720-750/`；追溯提交 git log -1 --format=%H -- document/evidence/s10-day720-750-storage-summary.log。
