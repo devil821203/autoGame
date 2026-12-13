@@ -547,3 +547,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `combat/playable-demo-channels.json` 的 `AutomaticReserveCasts` 只影響自主戰棋出手，範圍 0–10，Demo 預設保留最後 1 次。相容快照缺欄位時沿用 1，手動以實際可用值驗證。
 
 `world/playable-demo-wildlife.json` 的 `HuntEncounter.DefeatedWolfDangerReduction` 新局候選 8（0–100），僅在該格真實狼群已清除時生效。舊快照缺欄位等同 0，遵守原危險值。
+
+`settlements/playable-demo-maintenance.json` 候選間隔 30 日（1–120），當日實際營運設施耗損 5（1–100）、修繕 10（1–100）、最低營運耐久 60（1–100）。每次支付 2 木材、3 錢財並使用一個實有閒置居民班次。生產在日結完成前檢查，低耐久修復當日維持停工，次日才恢復。舊存檔缺設定沿原設施。

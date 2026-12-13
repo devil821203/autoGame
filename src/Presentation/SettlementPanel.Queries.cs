@@ -146,7 +146,16 @@ public partial class SettlementPanel
         "SettlementShopPayment"=>"商鋪成交款","SettlementShopGoods"=>"商鋪交貨","SettlementUpgrade"=>"聚落升級",
         "SettlementProduced"=>"設施產出","SettlementProductionTax"=>"實物生產稅","OrganizationSitePayment"=>"組織據點費用",
         "SettlementDailyConsumption"=>"居民每日消耗","SettlementConsumptionIncome"=>"居民消費收入",
+        "BuildingMaintenanceMaterial"=>"設施維護用材","BuildingMaintenanceWage"=>"設施維護工資",
         "SettlementBuildingUpgrade"=>"建築升級","Genesis"=>"初始配置",_=>id};
+    private static string ConditionText(WorldState world, SettlementBuilding building)
+    {
+        if (world.SettlementDailyEconomy?.Maintenance is not { } rules ||
+            world.SettlementRules?.Outputs.ContainsKey(building.Kind) != true) return "";
+        int condition = building.Condition ?? SettlementMaintenanceRules.FullCondition;
+        return $"｜耐久 {condition}/{SettlementMaintenanceRules.FullCondition}" +
+            (condition < rules.MinimumCondition ? "（停工待維護）" : "");
+    }
     private void RefreshQueries(WorldState w,SettlementState s)
     {
         var r=w.SettlementRules!;var site=w.HexMap!.Sites.Single(t=>t.Id==s.SiteId);var actor=w.Characters.Single(c=>c.Id==w.ControlledCharacterId);
@@ -159,7 +168,9 @@ public partial class SettlementPanel
                 string.Join("、",w.SettlementDailyEconomy.Consumption.Select(c=>$"{ItemName(w,c.ResourceId)} {s.Population*c.UnitsPerResident}～{s.Population*c.MaximumUnits}份，每份換{c.MoneyPerUnit}錢財"))+"，盡量使用保留量以外庫存至上限。\n")+
             (w.SettlementDailyEconomy?.PopulationGrowth is not { } growth?"":$"人口增長值：{s.GrowthProgress}/{growth.Threshold}｜每完整糧食＋木材組相對最低需求增減{growth.PointsPerGroup}點；滿值增加{growth.PopulationPerThreshold}人，住房滿額保留進度。\n")+
             "組織影響力："+(s.Influence.Count==0?"尚無":string.Join("、",s.Influence.Select(p=>$"{AccountName(w,p.Key)} {p.Value}")))+"\n"+
-            (w.SettlementDailyEconomy?.PopulationGrowth is null?"人口成長、幸福度效果、維護費及影響力用途尚未啟用。":"人口成長已啟用；幸福度效果、維護費及影響力用途尚未啟用。");
+            (w.SettlementDailyEconomy?.PopulationGrowth is null?"人口成長、幸福度效果、維護費及影響力用途尚未啟用。":
+                w.SettlementDailyEconomy.Maintenance is null?"人口成長已啟用；幸福度效果、維護費及影響力用途尚未啟用。":
+                "人口成長已啟用。設施維護需閒置勞力、木材及工資。");
         if (s.ResidentsByAge is { } cohorts && w.SettlementDailyEconomy?.Ages is { } ages)
         {
             int children=cohorts.Where(p=>p.Key<ages.WorkingAge).Sum(p=>p.Value);
@@ -174,7 +185,7 @@ public partial class SettlementPanel
             bool auto=SettlementOperations.Automatic(w,s,b);int effective=auto?b.EmployeeLimit:b.EmployeeCount;
             string state=b.Kind is SettlementBuildingKind.Smithy or SettlementBuildingKind.Pharmacy?"營運未開放":
                 !w.SettlementBuildingRules!.Single(d=>d.Kind==b.Kind).RequiresEmployees?"一般建築，不需僱員":auto?$"公有滿員自動營運｜下次 Tick {next}":b.EmployeeCount==0?"未僱用居民":$"下次結算 Tick {next}";
-            return $"{n+1}. {BuildingName(b.Kind)} Lv.{b.Level??r.InitialLevel}｜{AccountName(w,SettlementOperations.Owner(w,s,b))}｜位置 {b.Position}\n實際員工 {b.EmployeeCount}/{b.EmployeeLimit}｜{state}\n"+
+            return $"{n+1}. {BuildingName(b.Kind)} Lv.{b.Level??r.InitialLevel}｜{AccountName(w,SettlementOperations.Owner(w,s,b))}｜位置 {b.Position}{ConditionText(w,b)}\n實際員工 {b.EmployeeCount}/{b.EmployeeLimit}｜{state}\n"+
                 $"每期工資 {(auto?0:b.EmployeeCount*r.DailyWage)} 錢財"+(r.Outputs.TryGetValue(b.Kind,out var item)?$"｜稅前產出 {ItemName(w,item)} {effective*r.DailyOutput(b.Kind)}｜小數稅額累積 {b.TaxRemainder}":"");}));
         if (w.SettlementDailyEconomy?.Ages?.HoursPerShift is int shiftHours)
         {

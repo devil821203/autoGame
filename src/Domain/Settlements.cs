@@ -14,6 +14,8 @@ public sealed record SettlementBuilding(string Id, SettlementBuildingKind Kind, 
     public int LaborCount { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public long? OreRemaining { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? Condition { get; init; }
 }
 // Assets belong to the existing OrganizationId ledger account, never a duplicate inventory.
 public sealed class SettlementState
@@ -27,6 +29,8 @@ public sealed class SettlementState
     public List<PopulationIncomeReceipt>? PopulationIncome { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public SortedDictionary<int,int>? ResidentsByAge { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<SettlementMaintenanceReceipt>? Maintenance { get; set; }
     public Dictionary<string, long> Influence { get; set; } = [];
     public int Level { get; set; }
     public decimal Happiness { get; set; }

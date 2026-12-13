@@ -1,0 +1,8 @@
+{
+  "IntervalDays": 30,
+  "Wear": 5,
+  "Repair": 10,
+  "MinimumCondition": 60,
+  "Wood": 2,
+  "Wage": 3
+}

@@ -44,7 +44,9 @@ public static class SettlementOperations
             if(s.LastPayrollTick>=w.Clock.Tick)continue;
             foreach(var b in s.Buildings.OrderBy(b=>b.Id,StringComparer.Ordinal))
             {
-                if(!w.SettlementBuildingRules!.Single(d=>d.Kind==b.Kind).RequiresEmployees||b.Kind is SettlementBuildingKind.Smithy or SettlementBuildingKind.Pharmacy)continue;
+                if(!w.SettlementBuildingRules!.Single(d=>d.Kind==b.Kind).RequiresEmployees||
+                    b.Kind is SettlementBuildingKind.Smithy or SettlementBuildingKind.Pharmacy ||
+                    !SettlementMaintenance.IsUsable(w,b))continue;
                 bool automatic=Automatic(w,s,b);string owner=Owner(w,s,b);
                 int laborers=!automatic&&OrganizationLaborActions.PaidToday(w,owner)?b.LaborCount:0;
                 int employees=automatic?b.EmployeeLimit:checked(b.EmployeeCount+laborers);

@@ -44,10 +44,12 @@ public static class SettlementDailyEconomy
             ActionExecutor.Emit(w, id, "SettlementConsumptionCompleted", $"{s.Id}:{rule.ResourceId}={amount}:income={income}:reserved={reserve}");
         }
         SettlementPopulationGrowth.Advance(w,s);
+        SettlementMaintenance.Advance(w, s);
     }
 
     internal static void Validate(WorldState w)
     {
+        SettlementMaintenance.Validate(w);
         if (w.SettlementDailyEconomy is not { } rules)
         {
             if (w.SettlementConsumption.Count > 0) throw new InvalidDataException("Settlement consumption receipts without rules");

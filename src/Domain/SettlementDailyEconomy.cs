@@ -60,6 +60,8 @@ public sealed record SettlementDailyEconomyRules(List<SettlementResidentConsumpt
     public SettlementFarmWaterRules? FarmWater { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public SettlementMineRules? Mines { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SettlementMaintenanceRules? Maintenance { get; init; }
 }
 public sealed record SettlementMineRules(long OrePerDeposit, int InitialWorkers)
 {

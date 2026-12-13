@@ -1,0 +1,10 @@
+2026-12-13 | S05 聚落設施耐久停工與真實維修
+基準 9c6cf3d 及 S06 首筆外區藥草差異後的同一工作樹。核心未包含較晚 S04 森林採集與體力修復。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s05-building-maintenance/retry-core
+dotnet .tools/s05-building-maintenance/retry-core/Acceptance.dll --hex-geometry-only：65/65。
+dotnet .tools/s05-building-maintenance/retry-core/Acceptance.dll：734/734。
+dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false：通過。
+Godot --path src/Presentation --resolution <1280x720|1920x1080> -- --settlement-maintenance-smoke：2/2。正常聚落面板呈現耐久及停工，查詢不寫回世界。
+缺料先停、耗用真實木料與工資、限定居民閒置班次、下日恢復產出及序列化續跑通過。初測 fixture 的後期偽 Genesis 按正常帳本標準拒絕，改為期初供應帳戶後通過。
+原始 .tools/s05-building-maintenance/{hex,retry-hex,retry-full,gui-isolated-build,ui-isolated-1280x720,ui-isolated-1920x1080}.log。
+預設平衡第一組首年到第62日，原始 annual-73419.err 記 S04 體力錯誤。後續從保留的快照續跑，首年完整、目標機與其他組織維護仍未驗。

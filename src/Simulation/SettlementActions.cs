@@ -136,7 +136,8 @@ internal static class SettlementActions
             if (s.LastPayrollTick >= w.Clock.Tick) continue;
             foreach (var b in s.Buildings.OrderBy(b => b.Id, StringComparer.Ordinal))
             {
-                if (b.EmployeeCount == 0 || b.Kind is SettlementBuildingKind.Smithy or SettlementBuildingKind.Pharmacy || b.OreRemaining == 0) continue;
+                if (b.EmployeeCount == 0 || b.Kind is SettlementBuildingKind.Smithy or SettlementBuildingKind.Pharmacy ||
+                    b.OreRemaining == 0 || !SettlementMaintenance.IsUsable(w, b)) continue;
                 if (w.Clock.Tick - b.PaidThroughTick < w.Time.Rules.TicksPerDay) continue;
                 int index = s.Buildings.FindIndex(item => item.Id == b.Id);
                 s.Buildings[index] = b with { PaidThroughTick = w.Clock.Tick };

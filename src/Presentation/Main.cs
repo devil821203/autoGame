@@ -274,6 +274,7 @@ public partial class Main : Control
         if (OS.GetCmdlineUserArgs().Contains("--external-market-smoke")) ExternalMarketSmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--organization-labor-smoke")) OrganizationLaborSmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--settlement-management-smoke")) SettlementManagementSmokeTest();
+        if (OS.GetCmdlineUserArgs().Contains("--settlement-maintenance-smoke")) VerifySettlementMaintenance();
         if (OS.GetCmdlineUserArgs().Contains("--time-ap-smoke")) TimeApSmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--character-follow-smoke")) CharacterFollowSmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--character-attributes-smoke")) CharacterAttributesSmokeTest();

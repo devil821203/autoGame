@@ -840,6 +840,54 @@ internal static class HexWorldTests
             catch (InvalidDataException) { return; }
             throw new Exception("A rooted river cycle survived validation");
         }),
+        ("S05 worn settlement production stops until actual supplies and resident labor repair it", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Building maintenance", 73419, role);
+            var settlement = world.Settlements.First(item => item.Buildings.Any(building => building.Kind == SettlementBuildingKind.Farm));
+            var farm = settlement.Buildings.Single(item => item.Kind == SettlementBuildingKind.Farm);
+            for (int index = 0; index < settlement.Buildings.Count; index++)
+            {
+                var building = settlement.Buildings[index];
+                settlement.Buildings[index] = building with { EmployeeCount = building.Id == farm.Id ? 1 : 0 };
+            }
+            var rules = world.SettlementDailyEconomy!.Maintenance! with { IntervalDays = 1, Wear = 65, Repair = 80 };
+            world.SettlementDailyEconomy = world.SettlementDailyEconomy with { Maintenance = rules };
+            long wood = Inventory.Balance(world, settlement.OrganizationId, "wood");
+            if (wood > 0)
+                world.Ledger.Add(new(world.NextSequence++, 0, "s05-no-repair-supplies", settlement.OrganizationId, "consumed", "wood", wood, "FixtureTransfer"));
+            const string carrier = "s05-fixture-carrier";
+            world.Organizations.Add(new(carrier, "Maintenance supplier"));
+            world.Ledger.Add(new(world.NextSequence++, 0, "s05-carrier-materials", "$genesis", carrier, "wood", 1000, "Genesis"));
+            world.Ledger.Add(new(world.NextSequence++, 0, "s05-carrier-capital", "$genesis", carrier, "spirit-stone", 100, "Genesis"));
+            long day = world.Time!.Rules.TicksPerDay * DiscreteTime.SecondsPerStep(world);
+            var engine = new SimulationEngine(world);
+            engine.AdvanceTo(day);
+            var worn = engine.Snapshot();
+            var tail = worn.Settlements.Single(item => item.Id == settlement.Id);
+            Check(tail.Buildings.Single(item => item.Id == farm.Id).Condition == 35 &&
+                tail.Maintenance?.Single() is { Worn: true, Repaired: false }, "Repair incurred no resource constraint");
+            worn.Ledger.Add(new(worn.NextSequence++, worn.Clock.Tick, "s05-repair-delivery", carrier, tail.OrganizationId, "wood", 1000, "FixtureTransfer"));
+            worn.Ledger.Add(new(worn.NextSequence++, worn.Clock.Tick, "s05-funded-wages", carrier, tail.OrganizationId, "spirit-stone", 100, "FixtureTransfer"));
+            engine = new SimulationEngine(worn);
+            engine.AdvanceTo(2 * day);
+            var repaired = engine.Snapshot();
+            var restored = repaired.Settlements.Single(item => item.Id == settlement.Id);
+            Check(restored.Buildings.Single(item => item.Id == farm.Id).Condition == 100 &&
+                restored.Maintenance?.Last() is { Worn: false, Repaired: true, WorkerShift: 1 } &&
+                !repaired.SettlementDays.Any(item => item.SettlementId == settlement.Id && item.BuildingId == farm.Id &&
+                    item.Tick == 2L * world.Time.Rules.TicksPerDay), "A stopped farm ran before the next funded repair");
+            var payment = repaired.Ledger.Where(item => item.Tick == 2L * world.Time.Rules.TicksPerDay &&
+                item.From == settlement.OrganizationId && item.Reason.StartsWith("BuildingMaintenance", StringComparison.Ordinal)).ToArray();
+            Check(payment.Length == 2 && payment.Any(item => item.ResourceId == "wood" && item.Quantity == rules.Wood && item.To == "consumed") &&
+                payment.Any(item => item.ResourceId == "spirit-stone" && item.Quantity == rules.Wage && item.To == settlement.ResidentsAccountId),
+                "The repair did not debit actual wood and pay the resident labor");
+            engine = new SimulationEngine(WorldCodec.Clone(repaired));
+            engine.AdvanceTo(3 * day);
+            Check(engine.Snapshot().SettlementDays.Any(item => item.SettlementId == settlement.Id && item.BuildingId == farm.Id &&
+                item.Tick == 3L * world.Time.Rules.TicksPerDay), "A repaired farm did not resume normal production after reload");
+        }),
         ("S04 paid farm production uses its freshwater level and persists the actual harvest", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

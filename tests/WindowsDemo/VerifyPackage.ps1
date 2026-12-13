@@ -54,6 +54,7 @@ $cases = [ordered]@{
     'hex-world-smoke' = @('HEX_WORLD_UI_SMOKE_PASS', 'SITE_CAMERA_PASS')
     'phase2-smoke' = 'PHASE2_UI_SMOKE_PASS'
     'settlement-management-smoke' = @('SETTLEMENT_HISTORY_ORDER_PASS', 'SETTLEMENT_DEMOGRAPHICS_UI_PASS')
+    'settlement-maintenance-smoke' = 'SETTLEMENT_MAINTENANCE_UI_PASS'
     'organization-labor-smoke' = 'ORGANIZATION_LABOR_UI_SMOKE_PASS'
     'w8-construction-smoke' = @(
         'D09_SCAFFOLD_PASS', 'D09_BUILDING_LAYERS_PASS', 'CONSTRUCTION_COUNTDOWN_PASS',
