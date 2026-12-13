@@ -19,6 +19,10 @@ public static class PlayableDemoScenario
     {
         var rules = config.Read<RegionalGenerationRules>("world/playable-demo-regions.json");
         var world = RegionalWorldScenario.Create(name, seed, config, rules, enableTestProcurement:false);
+        world.SocialRules = world.SocialRules! with
+        {
+            MemberWelfareItems = config.Read<string[]>("organizations/playable-demo-member-welfare.json")
+        };
         world.DemoAttributes = config.Read<DemoAttributeRules>(DemoAttributeRules.ConfigurationPath);
         world.MindsetRules = world.MindsetRules! with
         {

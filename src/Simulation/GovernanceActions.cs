@@ -9,7 +9,11 @@ internal static class GovernanceActions
     internal static bool CanManageMissions(WorldState w, CharacterState a, OrganizationState o) => o.LeaderId == a.Id || a.OrganizationId == o.Id && a.Position == OrganizationPosition.Elder && w.OrganizationPolicies.Any(p => p.OrganizationId == o.Id);
     internal static string? Validate(WorldState w, ActionIntent i)
     {
-        if (w.SocialRules is null || i.DurationTicks != 0 || i.MissionId is not null || i.Quantity <= 0 || i.Kind != ActionKind.RewardMember && i.Quantity != 1 || i.ResourceId != (i.Kind == ActionKind.RewardMember ? "spirit-stone" : "organization")) return "Invalid governance action";
+        bool reward = i.Kind == ActionKind.RewardMember;
+        bool welfare = reward && w.SocialRules?.MemberWelfareItems?.Contains(i.ResourceId, StringComparer.Ordinal) == true;
+        if (w.SocialRules is null || i.DurationTicks != 0 || i.MissionId is not null || i.Quantity <= 0 ||
+            (!reward && (i.Quantity != 1 || i.ResourceId != "organization")) ||
+            (reward && !welfare && i.ResourceId != "spirit-stone")) return "Invalid governance action";
         var a = w.Characters.Single(c => c.Id == i.ActorId);
         string? orgId = i.Kind is ActionKind.SetOrganizationPolicy or ActionKind.ApplyToOrganization or ActionKind.LeaveOrganization ? i.TargetId : i.OrganizationId;
         var o = w.Organizations.SingleOrDefault(o => o.Id == orgId);
@@ -25,7 +29,10 @@ internal static class GovernanceActions
         var target = w.Characters.SingleOrDefault(c => c.Id == i.TargetId);
         if (target is null || target.Id == a.Id || target.OrganizationId != o.Id || target.Position == OrganizationPosition.Leader || target.RegionId != o.RegionId) return "Invalid local member";
         if (i.Kind == ActionKind.PromoteMember && target.Position != OrganizationPosition.Member || i.Kind == ActionKind.DemoteMember && target.Position != OrganizationPosition.Elder) return "Invalid appointment";
-        if (i.Kind == ActionKind.RewardMember && (Inventory.Balance(w, o.Id, "spirit-stone") < i.Quantity || !InventoryCapacity.CanReceive(w, target.Id, "spirit-stone", i.Quantity))) return "Insufficient available reward funds";
+        if (welfare && (target.Health <= 0 || !PaidLifeServices.Present(a, target))) return "發放實物福利需要與存活成員同地。";
+        if (reward && (Inventory.Balance(w, o.Id, i.ResourceId) < i.Quantity ||
+            !InventoryCapacity.CanReceive(w, target.Id, i.ResourceId, i.Quantity)))
+            return welfare ? "組織可用福利庫存不足。" : "Insufficient available reward funds";
         return null;
     }
 
@@ -44,8 +51,9 @@ internal static class GovernanceActions
         }
         else if (i.Kind == ActionKind.RewardMember)
         {
-            ActionExecutor.Transfer(w, i, i.OrganizationId!, i.TargetId, "OrganizationReward");
-            SocialActions.Adjust(w, i.TargetId, i.ActorId, 2, 2, 0);
+            bool money = i.ResourceId == "spirit-stone";
+            ActionExecutor.Transfer(w, i, i.OrganizationId!, i.TargetId, money ? "OrganizationReward" : "OrganizationWelfare");
+            if (money) SocialActions.Adjust(w, i.TargetId, i.ActorId, 2, 2, 0);
         }
         else
         {

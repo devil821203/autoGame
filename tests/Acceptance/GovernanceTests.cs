@@ -15,6 +15,54 @@ internal static class GovernanceTests
     }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("S05 local member welfare transfers actual configured goods once and preserves older cash rewards", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "sect-leader");
+            var world = PlayableDemoScenario.Create("宗門實物福利", 73419, role);
+            var leader = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
+            var organization = world.Organizations.Single(org => org.Id == leader.OrganizationId && org.LeaderId == leader.Id);
+            int memberIndex = world.Characters.FindIndex(actor => actor.Id != leader.Id && actor.OrganizationId == organization.Id);
+            var member = world.Characters[memberIndex] with
+            {
+                RegionId = leader.RegionId, DemoLocationId = leader.DemoLocationId, HexPosition = leader.HexPosition
+            };
+            world.Characters[memberIndex] = member;
+            world.Ledger.Add(new(world.NextSequence++, 0, "welfare-supplies", "$genesis", organization.Id, "food", 2, "Genesis"));
+            long orgFood = Inventory.Balance(world, organization.Id, "food");
+            long memberFood = Inventory.Balance(world, member.Id, "food");
+            var grant = new ActionIntent("s05-member-welfare-food", leader.Id, member.Id, "food", 1, 0,
+                DecisionSource.Player, ActionKind.RewardMember, OrganizationId: organization.Id);
+            Check(ActionValidator.Validate(world, grant) is null &&
+                ActionValidator.Validate(world, grant with { Quantity = orgFood + 1 }) is not null &&
+                ActionValidator.Validate(world, grant with { ResourceId = "wood" }) is not null,
+                "Welfare did not respect the supply, allowed item or reachability rules");
+            var away = WorldCodec.Clone(world);
+            var here = HexNavigation.Position(away.HexMap!, leader);
+            var neighbor = here.Neighbors().First(cell => HexNavigation.Path(away.HexMap!, here, cell)?.Count == 1 &&
+                RegionGeometry.At(away.HexMap!, cell)?.Id == leader.RegionId);
+            away.Characters[memberIndex] = member with { HexPosition = neighbor, DemoLocationId = RegionGeometry.LocalPlace(away.HexMap!, neighbor) };
+            Check(ActionValidator.Validate(away, grant) is not null, "In-kind welfare reached an absent member");
+            var legacy = WorldCodec.Clone(world);
+            legacy.SocialRules = legacy.SocialRules! with { MemberWelfareItems = null };
+            Check(ActionValidator.Validate(legacy, grant) is not null, "An older profile offered newly configured physical welfare");
+
+            var engine = new SimulationEngine(world);
+            engine.Submit(grant);
+            var accepted = engine.Step().Single(result => result.IntentId == grant.Id);
+            Check(accepted.Accepted, accepted.Reason);
+            var paid = engine.Snapshot();
+            var copy = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(paid)));
+            copy.Submit(grant);
+            copy.AdvanceTo(copy.WorldTimeSeconds!.Value);
+            var restored = copy.Snapshot();
+            Check(Inventory.Balance(restored, organization.Id, "food") == orgFood - 1 &&
+                Inventory.Balance(restored, member.Id, "food") == memberFood + 1 &&
+                restored.Ledger.Count(entry => entry.ActionId == grant.Id && entry.Reason == "OrganizationWelfare" &&
+                    entry.From == organization.Id && entry.To == member.Id && entry.Quantity == 1) == 1 &&
+                paid.Relationships.SequenceEqual(world.Relationships),
+                "Welfare was duplicated, fabricated, or changed an unrelated relationship");
+        }),
         ("Player demo creates named controlled character without changing scenario rules", () =>
         {
             var w = PlayerDemoScenario.Create("  青玄  ");

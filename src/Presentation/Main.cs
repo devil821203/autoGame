@@ -380,9 +380,47 @@ public partial class Main : Control
             if (!engine.Step().Single().Accepted || !engine.Snapshot().SocialOffers.Any(o => o.Kind == SocialOfferKind.Succession && o.Status == SocialOfferStatus.Pending)) throw new InvalidOperationException("Succession UI failed");
             Render(); string digest = WorldCodec.Digest(engine.Snapshot()); Save(); Load(); Render();
             if (WorldCodec.Digest(engine.Snapshot()) != digest) throw new InvalidOperationException("Governance persistence failed");
+            VerifyDemoMemberWelfare();
             GD.Print("GOVERNANCE_UI_SMOKE_PASS: policy, appointment, reward, succession nomination, save/load"); GetTree().Quit();
         }
         catch (Exception error) { GD.PrintErr("GOVERNANCE_UI_SMOKE_FAIL: " + error); GetTree().Quit(1); }
+    }
+
+    private void VerifyDemoMemberWelfare()
+    {
+        var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+            .Single(item => item.Id == "sect-leader");
+        var world = PlayableDemoScenario.Create("福利視窗驗收", 73419, role);
+        var leader = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
+        var organization = world.Organizations.Single(org => org.Id == leader.OrganizationId && org.LeaderId == leader.Id);
+        int index = world.Characters.FindIndex(actor => actor.Id != leader.Id && actor.OrganizationId == organization.Id);
+        var member = world.Characters[index] with
+        {
+            HexPosition = leader.HexPosition, RegionId = leader.RegionId, DemoLocationId = leader.DemoLocationId
+        };
+        world.Characters[index] = member;
+        world.Ledger.Add(new(world.NextSequence++, 0, "demo-welfare-fixture", "$genesis", organization.Id, "food", 2, "Genesis"));
+        long before = Inventory.Balance(world, organization.Id, "food");
+        var simulation = new SimulationEngine(world);
+        var panel = new GovernancePanel { PlayerKnowledgeOnly = true, ReadWorld = () => simulation.Snapshot() };
+        AddChild(panel);
+        panel.Requested += simulation.Submit;
+        panel.Refresh(world);
+        panel.SelectOrganization(organization.Id);
+        var goods = (OptionButton)panel.FindChild("MemberWelfareGoods", true, false);
+        if (!goods.IsVisibleInTree() || goods.ItemCount != 3 || !panel.DisplayText.Contains("福利庫存", StringComparison.Ordinal))
+            throw new InvalidOperationException("Authorized leader could not see the real welfare inventory");
+        goods.Select(1);
+        goods.EmitSignal(OptionButton.SignalName.ItemSelected, 1L);
+        panel.Command(ActionKind.RewardMember);
+        simulation.Step();
+        var paid = simulation.Snapshot();
+        if (Inventory.Balance(paid, organization.Id, "food") != before - 1 ||
+            paid.Ledger.Count(entry => entry.To == member.Id && entry.From == organization.Id && entry.Quantity == 1 &&
+                entry.ResourceId == "food" && entry.Reason == "OrganizationWelfare") != 1)
+            throw new InvalidOperationException("Player welfare selection did not spend an actual item once");
+        panel.QueueFree();
+        GD.Print("DEMO_MEMBER_WELFARE_PASS player_scope=true actual_stock=true one_delivery=true");
     }
 
     private void MapSmokeTest()

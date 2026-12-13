@@ -2,7 +2,9 @@
 
 public sealed record SocialRules(long OfferLifetimeTicks = 30, long CooldownTicks = 5, long LessonPrice = 10,
     long LessonExperience = 2, int AffinityGain = 5, int TrustGain = 5, int MaximumMembers = 30, int SuccessionHealthThreshold = 50,
-    int MissionReputationPerItem = 1, int LessonDiscountTrustThreshold = 50, int LessonTrustDiscountPercent = 20);
+    int MissionReputationPerItem = 1, int LessonDiscountTrustThreshold = 50, int LessonTrustDiscountPercent = 20,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string[]? MemberWelfareItems = null);
 
 public static class SocialPricing
 {

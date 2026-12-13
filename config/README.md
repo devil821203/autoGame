@@ -635,3 +635,5 @@ Demo characters/playable-demo-attributes.json 的 SpiritRestMultiplier（0.01–
 `economy/playable-demo-ordinary-herb-haul.json` 在新 Demo 啟用非專職求財 NPC 運交自有藥草。需有兌現時限內的本人跨區買單與全段已知路，抵達後沿有限訂單撮合；舊快照缺值停用。
 
 `world/playable-demo-wildlife.json` 的 `SpiritWolf.RetreatHealthPercent` 啟用二階以上妖狼於單對單時嘗試既有撤退，候選 25% 最大氣血，範圍 0–50，0 停用。成功率仍依既有速度、站位與地形計算。
+
+Demo `organizations/playable-demo-member-welfare.json` 控制組織治理可實際移轉的福利品項。有效值為已定義的食物、藥膏穩定 ID，清單非空且不重複，預設 `food`、`ointment`。新局載入至規則快照，舊快照缺欄時只提供既有錢財獎勵。

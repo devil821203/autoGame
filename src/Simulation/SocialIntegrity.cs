@@ -10,6 +10,10 @@ internal static class SocialIntegrity
         if (w.SocialRules is { } pricing && (pricing.LessonDiscountTrustThreshold is < 1 or > 100 || pricing.LessonTrustDiscountPercent is < 0 or > 100)) throw new InvalidDataException("Invalid lesson discount rules.");
         if (w.SocialRules is { MissionReputationPerItem: < 0 or > 100 }) throw new InvalidDataException("Invalid mission reputation reward.");
         if (w.SocialRules is { SuccessionHealthThreshold: < 1 or > 100 }) throw new InvalidDataException("Invalid succession health threshold.");
+        if (w.SocialRules?.MemberWelfareItems is { } items &&
+            (items.Length == 0 || items.Distinct(StringComparer.Ordinal).Count() != items.Length ||
+             items.Any(item => item is not ("food" or "ointment") || !w.Items.Any(definition => definition.Id == item))))
+            throw new InvalidDataException("organizations/playable-demo-member-welfare.json: invalid welfare goods");
         if (w.OrganizationPolicies.Select(p => p.OrganizationId).Distinct().Count() != w.OrganizationPolicies.Count ||
             w.OrganizationPolicies.Any(p => w.SocialRules is null || !GovernanceActions.ValidPolicy(p) || !w.Organizations.Any(o => o.Id == p.OrganizationId && o.LeaderId is not null))) throw new InvalidDataException("Invalid organization policies.");
         if (w.SocialRules is not { } r)
