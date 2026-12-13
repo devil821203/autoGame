@@ -11,17 +11,22 @@ public sealed record MemberRecruitmentOptions(string MemberTemplateId,string Mem
     int MoneyMinimum,int MoneyMaximum,Dictionary<string,RecruitStockRange> Supplies);
 public sealed record MemberRecruitmentRules(MemberRecruitmentOptions Options,CharacterState Template);
 public sealed record DemoVillageRecruitmentRules(int DaysPerWindow, int IdleWorkersPerSlot, int MaximumSlots,
-    int BaseConsentPercent, int ActionPoints, long MemberCost)
+    int BaseConsentPercent, int ActionPoints, long MemberCost,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    DemoVillageRecruitmentPlanning? NpcPlanning = null)
 {
     public const string ConfigurationPath = "organizations/playable-demo-village-recruitment.json";
 
     public void Validate()
     {
         if (DaysPerWindow is < 1 or > 120 || IdleWorkersPerSlot is < 1 or > 1000 || MaximumSlots is < 1 or > 100 ||
-            BaseConsentPercent is < 1 or > 99 || ActionPoints is < 1 or > 30 || MemberCost <= 0)
+            BaseConsentPercent is < 1 or > 99 || ActionPoints is < 1 or > 30 || MemberCost <= 0 ||
+            NpcPlanning is { } plan && (plan.TargetMembers is < 1 or > 100 || plan.TreasuryReserve < 0))
             throw new InvalidDataException($"{ConfigurationPath}: invalid recruitment window, capacity, willingness or action points");
     }
 }
+
+public sealed record DemoVillageRecruitmentPlanning(int TargetMembers, long TreasuryReserve);
 
 public sealed record DemoVillageRecruitmentAttempt(string Id, string SettlementId, string OrganizationId, string RecruiterId,
     long Tick, long Sequence, long Window, int Slot, int SlotsAtOpening, int IdleWorkersAtOpening, int Age,

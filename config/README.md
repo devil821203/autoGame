@@ -593,3 +593,5 @@ Demo DenGrowth.Ambient 的 MinimumDanger 為地形與有效靈氣危險總門檻
 Demo organizations/playable-demo-village-recruitment.json 控制共用招募：DaysPerWindow候選30、IdleWorkersPerSlot候選8、MaximumSlots候選5、BaseConsentPercent候選65、ActionPoints候選2、MemberCost候選30靈石。費用只在同意後以組織資產支付；舊場景使用既有設定。
 
 Demo combat/playable-demo-channels.json 的 Retreat 調整單人撤退。基礎40%、雙方速度差每點2%、額外格每格5%、林地10%，下限5%上限95%。舊存檔缺節點維持原戰棋規則。
+
+Demo 村莊招募 NpcPlanning.TargetMembers 候選4，TreasuryReserve 候選60靈石。僅已到場且開啟招募的NPC組織依此選擇邀請。缺配置時沿原規則。

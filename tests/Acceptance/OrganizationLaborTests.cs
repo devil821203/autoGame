@@ -122,6 +122,35 @@ internal static class OrganizationLaborTests
                 }
                 finally { if (File.Exists(file)) File.Delete(file); }
             }
+
+            var autonomous = WorldCodec.Clone(world);
+            autonomous.DemoVillageRecruitment = new()
+            {
+                Rules = autonomous.DemoVillageRecruitment!.Rules with { BaseConsentPercent = 99, MaximumSlots = 1 }
+            };
+            Check(OrganizationLaborDecisions.Choose(autonomous, visitingLeader) is null,
+                "An NPC invited residents with applications closed");
+            autonomous.OrganizationPolicies.Add(new(rival, OpenApplications: true, MaximumMembers: 4));
+            Check(OrganizationLaborDecisions.Choose(autonomous, visitingLeader) is null,
+                "An NPC tried to spend funds reserved by its recruitment policy");
+            autonomous.Ledger.Add(new(autonomous.NextSequence++, 0, "s05-autonomous-reserve", "$genesis",
+                rival, "spirit-stone", 60, "Genesis"));
+            var planned = OrganizationLaborDecisions.Choose(autonomous, visitingLeader);
+            Check(planned is { Kind: ActionKind.RecruitOrganizationMember, Source: DecisionSource.Npc } &&
+                planned.TargetId == settlement.Id && planned.OrganizationId == rival,
+                "An eligible local leader did not choose the shared village recruitment");
+            var remoteLeader = visitingLeader with { HexPosition = map.Regional!.Regions[0].Resource, DemoLocationId = "grove" };
+            Check(OrganizationLaborDecisions.Choose(autonomous, remoteLeader) is null,
+                "An NPC recruited at a village it had not reached");
+            autonomous.Time!.EventDecisions!.Ready.Clear();
+            EventDecisions.Request(autonomous, visitingLeader.Id, DecisionTrigger.Startup);
+            var simulated = new SimulationEngine(autonomous);
+            simulated.AdvanceTo(DiscreteTime.SecondsPerStep(autonomous) * 3, autonomous: true);
+            var resolved = simulated.Snapshot();
+            Check(resolved.DemoVillageRecruitment!.Attempts.Any(attempt => attempt.OrganizationId == rival && attempt.Accepted) &&
+                resolved.MemberRecruitments.Any(receipt => receipt.OrganizationId == rival) &&
+                Inventory.Balance(resolved, rival, "spirit-stone") >= 60,
+                "Normal NPC scheduling did not settle the authorized recruitment and preserve its reserve");
         }),
         ("R3 recruited member receives one startup request and deterministic first evaluation after snapshot",()=>{
             var w=EventFixture();var e=new SimulationEngine(w);Site(e);Build(e,SettlementBuildingKind.SeniorDormitory);

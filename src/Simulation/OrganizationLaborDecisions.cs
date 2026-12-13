@@ -6,6 +6,8 @@ internal static class OrganizationLaborDecisions
 {
     internal static ActionIntent? Choose(WorldState w,CharacterState actor)
     {
+        if (w.DemoVillageRecruitment is not null && ChooseVillageRecruitment(w, actor) is { } villageOrder)
+            return villageOrder;
         if(w.LaborAutonomy is not { } auto||w.OrganizationDevelopment is not { } policy||w.SettlementOrganizationDemo is not { } profile||
             actor.Id==w.ControlledCharacterId||actor.OrganizationId!=profile.Organization.Id||
             !w.Organizations.Any(o=>o.Id==profile.Organization.Id&&o.LeaderId==actor.Id)||actor.Health<=0||actor.SeverelyInjured||CombatActions.Active(w,actor.Id) is not null)return null;
@@ -22,5 +24,29 @@ internal static class OrganizationLaborDecisions
         var s=w.Settlements.Single(s=>s.Id==profile.SettlementId);var anchor=w.HexMap!.Sites.Single(t=>t.Id==s.SiteId).Anchor;
         if(HexNavigation.Position(w.HexMap,actor)!=anchor)intent=new(intent.Id,actor.Id,anchor.ToString(),"travel",1,0,DecisionSource.Npc,ActionKind.Travel,DecisionDetail:"返回聚落招攬組織人力");
         return ActionValidator.Validate(w,intent) is null?intent:null;
+    }
+
+    private static ActionIntent? ChooseVillageRecruitment(WorldState world, CharacterState actor)
+    {
+        if (actor.Id == world.ControlledCharacterId || actor is not { OrganizationId: { } owner, Position: OrganizationPosition.Leader,
+                Health: > 0, SeverelyInjured: false } ||
+            world.DemoVillageRecruitment?.Rules is not { NpcPlanning: { } planning } rules ||
+            world.HexMap is not { } map || !world.Organizations.Any(org => org.Id == owner && org.LeaderId == actor.Id) ||
+            world.OrganizationPolicies.SingleOrDefault(policy => policy.OrganizationId == owner) is not { OpenApplications: true } policy)
+            return null;
+
+        int members = world.Characters.Count(person => person.OrganizationId == owner);
+        if (members >= Math.Min(planning.TargetMembers, policy.MaximumMembers) ||
+            Inventory.Balance(world, owner, "spirit-stone") - rules.MemberCost < planning.TreasuryReserve)
+            return null;
+
+        HexCoord position = HexNavigation.Position(map, actor);
+        var town = world.Settlements.FirstOrDefault(settlement =>
+            map.Sites.Any(site => site.Id == settlement.SiteId && site.Anchor == position));
+        if (town is null) return null;
+        var order = new ActionIntent($"village-npc-recruit:{actor.Id}:{world.Clock.Tick}", actor.Id, town.Id, "recruit", 1, 0,
+            DecisionSource.Npc, ActionKind.RecruitOrganizationMember,
+            "在到訪的聚落依招募政策邀請成員，保留組織周轉金", OrganizationId: owner);
+        return ActionValidator.Validate(world, order) is null ? order : null;
     }
 }

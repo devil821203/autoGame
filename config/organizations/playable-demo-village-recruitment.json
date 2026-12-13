@@ -4,5 +4,9 @@
   "MaximumSlots": 5,
   "BaseConsentPercent": 65,
   "ActionPoints": 2,
-  "MemberCost": 30
+  "MemberCost": 30,
+  "NpcPlanning": {
+    "TargetMembers": 4,
+    "TreasuryReserve": 60
+  }
 }
