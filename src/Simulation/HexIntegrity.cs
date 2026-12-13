@@ -26,6 +26,7 @@ internal static class HexIntegrity
                 node.Kind == HexWorldNodeKind.OrganizationSite && node.ClosedAt is null &&
                 !map.Sites.Any(site => site.Id == node.SourceId && site.Anchor == node.Anchor && site.OrganizationId == node.OwnerId)))
                 throw new InvalidDataException("Node history references missing world data.");
+            DemoDenGrowth.Validate(w, map, history);
         }
         if (map.LocalSites is { } localSites)
         {

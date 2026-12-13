@@ -175,6 +175,73 @@ internal static class HexWorldTests
                 recoveredDanger <= fullDanger && WorldCodec.Clone(legacy).HexMap!.DemoWildlifeDanger!.DangerPerSpiritLevel == 0,
                 "Danger did not follow recovered local storage or the old rule changed during restore");
         }),
+        ("S07 daily danger spreads a real den and clearing its wolf closes that source after reload", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("巢穴擴散驗收", 73419, role);
+            var map = world.HexMap!;
+            var original = map.NodeHistory!.Single(node => node.Kind == HexWorldNodeKind.MonsterDen);
+            var rules = map.DemoWildlifeDanger!;
+            Check(rules.DenGrowth is { MinimumDanger: 48, MaximumActiveDensPerRegion: 2 },
+                "The new Demo did not load den growth");
+            map.DemoWildlifeDanger = rules with { Plains = 25 };
+            var legacy = WorldCodec.Clone(world);
+            legacy.HexMap!.DemoWildlifeDanger = rules with { DenGrowth = null };
+            long day = world.Time!.Rules.TicksPerDay * DiscreteTime.SecondsPerStep(world);
+            var baseline = new SimulationEngine(legacy);
+            baseline.AdvanceTo(day);
+            Check(baseline.Snapshot().HexMap!.NodeHistory!.Count(node => node.Kind == HexWorldNodeKind.MonsterDen) == 1,
+                "Loading an old den snapshot enabled new dens");
+            var engine = new SimulationEngine(world);
+            engine.AdvanceTo(day);
+            var expanded = engine.Snapshot();
+            var found = expanded.HexMap!.NodeHistory!.Single(node => node.Id.StartsWith("wild-den:", StringComparison.Ordinal));
+            var tile = map.Tiles.Single(item => item.Coord == found.Anchor);
+            var wolf = expanded.Characters.Single(actor => expanded.HexMap.EcologyCombatants!.GetValueOrDefault(actor.Id) == found.SourceId);
+            Check(found.Anchor.IsAdjacentTo(original.Anchor) && tile.LocalOrganizationId is null &&
+                DemoWildlifeDanger.At(world, tile) >= rules.DenGrowth!.MinimumDanger && wolf.HexPosition == found.Anchor &&
+                expanded.Events.Count(item => item.Kind == "WildDenFounded" && item.Detail == found.Id) == 1,
+                "The new den did not form once from dangerous unprotected neighboring terrain");
+            var forged = WorldCodec.Clone(expanded);
+            int nodeIndex = forged.HexMap!.NodeHistory!.FindIndex(node => node.Id == found.Id);
+            forged.HexMap.NodeHistory[nodeIndex] = found with { SourceId = original.SourceId };
+            Reject(forged);
+
+            int index = expanded.Characters.FindIndex(actor => actor.Id == expanded.ControlledCharacterId);
+            var player = expanded.Characters[index] with
+            {
+                HexPosition = found.Anchor, DemoLocationId = wolf.DemoLocationId, RegionId = wolf.RegionId, BaseAttack = 60
+            };
+            expanded.Characters[index] = player;
+            string path = Path.Combine(Path.GetTempPath(), $"s07-grown-den-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(path);
+                store.Save(path, expanded);
+                var loaded = new SimulationEngine(store.Load(path));
+                var engage = new ActionIntent("s07-clear-grown-den", player.Id, wolf.Id, "combat", 1, 0,
+                    DecisionSource.Player, ActionKind.Engage);
+                loaded.Submit(engage);
+                loaded.AdvanceTo(day);
+                Check(loaded.Snapshot().BoardBattle is { Phase: BoardBattlePhase.Active },
+                    "The new den did not use the normal local battle");
+                for (int round = 0; round < world.Time.Rules.MaximumBattleRounds &&
+                    loaded.Snapshot().BoardBattle!.Phase == BoardBattlePhase.Active; round++)
+                    loaded.Step();
+                var cleared = loaded.Snapshot();
+                Check(cleared.HexMap!.NodeHistory!.Single(node => node.Id == found.Id).ClosedAt.HasValue &&
+                    cleared.HexMap.Ecology!.Populations.Single(population => population.Id == found.SourceId).Count == 0 &&
+                    DemoWildlifeDanger.At(cleared, tile) < DemoWildlifeDanger.At(expanded, tile) &&
+                    cleared.Events.Count(item => item.Kind == "MonsterDenClosed" && item.Detail == found.Id) == 1,
+                    "The real battle did not stop the same den source exactly once");
+                loaded.AdvanceTo(day * 2);
+                Check(loaded.Snapshot().HexMap!.NodeHistory!.Count(node =>
+                    node.Anchor == found.Anchor && node.Kind == HexWorldNodeKind.MonsterDen) == 1,
+                    "A cleared den was recreated at the same location");
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }),
         ("S07 a failed hunt at a dangerous hex opens and restores one real predator battle", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

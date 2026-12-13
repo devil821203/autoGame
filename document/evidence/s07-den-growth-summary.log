@@ -1,0 +1,7 @@
+2026-12-14 | 調整01-20261213 S07 F32／F40／T14。
+每世界日從仍有狼群的巢穴附近選擇達 48 危險度、可通行的無主平原，候選同分按固定座標。每世界日最多形成一處，每地區至多 2 處活躍巢穴。既有巢穴、已清空舊址、受控地與據點排除。
+新增巢穴使用既有狼群、角色、戰鬥預留及巢穴節點。觸發後 SQLite 存讀，主角由正常交戰擊敗守衛，就地降低來源並只有一筆關閉。偽造狼群來源拒絕，舊存檔缺設定維持既有規則。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false；Acceptance.dll --hex-geometry-only 72/72，完整 746/746。
+dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false 0 警告 0 錯誤。Godot --playable-demo --demo-den-smoke 1280x720、1920x1080 既有整合回歸 2/2；新巢穴在正常地圖選取資訊中顯示。
+第一輪建置發現狼資料必填字串被標為可選，已修正；第一輪來源視窗啟動缺 --playable-demo 因此逾時，補旗標後通過。原始紀錄 .tools/s07-den-growth/{initial-build,final-build,final-hex,final-full,playable-den-1280x720,playable-den-1920x1080}.log。
+候選仍需原設定雙種子長測及人類遊玩，獨立怪物階級、巡邏安全及完整 T14 留待後續。

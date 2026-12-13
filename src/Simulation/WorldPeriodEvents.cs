@@ -187,6 +187,7 @@ internal static class WorldPeriodEvents
 				ActionExecutor.Emit(w, item.CorrelationId, "DayStarted", CalendarCalculator.Date(w.Clock.Tick, w.Time!.Rules).ToString());
 				DemoNaturalDeath.Settle(w);
 				DemoSpiritGenerators.Advance(w);
+				DemoDenGrowth.Advance(w);
 				num2 = w.Time!.Rules.TicksPerDay * num;
 				break;
 			case SimulationEventKind.SettlementSettlement:

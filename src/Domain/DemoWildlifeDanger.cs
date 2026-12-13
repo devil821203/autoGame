@@ -5,7 +5,9 @@ public sealed record DemoWildlifeDangerRules(int Plains, int Desert, int ForestB
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     DemoPredatorEncounterRules? HuntEncounter = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    int DangerPerSpiritLevel = 0)
+    int DangerPerSpiritLevel = 0,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    DemoDenGrowthRules? DenGrowth = null)
 {
     public const string ConfigurationPath = "world/playable-demo-wildlife.json";
 
@@ -17,8 +19,13 @@ public sealed record DemoWildlifeDangerRules(int Plains, int Desert, int ForestB
             DangerPerSpiritLevel is < 0 or > 100)
             throw new InvalidDataException($"{ConfigurationPath}: invalid terrain or den danger values");
         HuntEncounter?.Validate();
+        if (DenGrowth is { } growth && (HuntEncounter is null ||
+            growth.MinimumDanger is < 1 or > 100 || growth.MaximumActiveDensPerRegion is < 1 or > 10))
+            throw new InvalidDataException($"{ConfigurationPath}: invalid den growth values");
     }
 }
+
+public sealed record DemoDenGrowthRules(int MinimumDanger, int MaximumActiveDensPerRegion);
 
 public sealed record DemoPredatorEncounterRules(int MinimumDanger, int MaximumChancePercent, int WolfHealth,
     int WolfAttack, int WolfDefense,

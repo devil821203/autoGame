@@ -581,3 +581,5 @@ Demo config/world/playable-demo-spirit-deposits.json 於新底圖產生時使用
 Demo combat/playable-demo-channels.json 的 EfficiencyReference 為有效消耗效率參考值（1–1000，候選 10）。有效凝神調整神元，斂炁調整真元。實際每次消耗至少 1，最多基礎值兩倍；合法舊存檔缺省或設 0 沿固定消耗。
 
 Demo world/playable-demo-wildlife.json 的 DangerPerSpiritLevel 為地格每有效靈氣品級增加的危險點數（0–100，候選 4），由共用靈氣存量與曆日恢復決定。舊快照缺省等同 0。
+
+Demo world/playable-demo-wildlife.json 的 DenGrowth.MinimumDanger（1–100，候選 48）與 MaximumActiveDensPerRegion（1–10，候選 2）控制每日鄰近活巢新建。只支援已有狼的選址與正常戰鬥。舊快照缺欄位沿原規則。

@@ -38,7 +38,6 @@ internal static class DemoPredatorEncounters
             return false;
         int chance = rules.Chance(DemoWildlifeDanger.At(world, tile) ?? 0, travel);
         if (chance == 0) return false;
-        string populationId = DemoPredatorEncounterRules.PopulationId(tile.Coord);
         string animalId = "hunt-wolf:" + tile.Coord;
         var defender = world.Characters.SingleOrDefault(character => character.Id == animalId);
         if (defender is { Health: 0 }) return false;
@@ -49,19 +48,7 @@ internal static class DemoPredatorEncounters
 
         if (defender is null)
         {
-            defender = new CharacterState(animalId, "野狼")
-            {
-                MonsterKind = MonsterKind.Wolf, Hostile = true, Health = rules.WolfHealth,
-                BaseAttack = rules.WolfAttack, BaseDefense = rules.WolfDefense, HexPosition = tile.Coord,
-                RegionId = actor.RegionId, DemoLocationId = actor.DemoLocationId, Mindset = world.MindsetRules?.Initial,
-                Stamina = world.StaminaRules is { } stamina ? new(stamina.Maximum) : null
-            };
-            var ecology = map.Ecology ?? new HexEcology([], []).Snapshot();
-            ecology = ecology with { Populations = [.. ecology.Populations, new MonsterPopulation(populationId, "wolf", tile.Coord, 1, 1)] };
-            map.Ecology = new HexEcology(ecology).Snapshot();
-            (map.EcologyCombatants ??= new(StringComparer.Ordinal)).Add(animalId, populationId);
-            world.Characters.Add(defender);
-            TimeActions.Refresh(world);
+            defender = AddWolf(world, map, tile.Coord, actor.RegionId, actor.DemoLocationId, rules);
         }
 
         var encounter = new ActionIntent(activity.Id + ":predator", actor.Id, defender.Id, "combat", 1, 0,
@@ -71,5 +58,26 @@ internal static class DemoPredatorEncounters
             $"{actor.Id}:{defender.Id}:{chance}:{roll}");
         CombatActions.Execute(world, encounter);
         return true;
+    }
+
+    internal static CharacterState AddWolf(WorldState world, HexMapState map, HexCoord cell,
+        string regionId, string placeId, DemoPredatorEncounterRules rules)
+    {
+        string id = "hunt-wolf:" + cell;
+        string populationId = DemoPredatorEncounterRules.PopulationId(cell);
+        var defender = new CharacterState(id, "野狼")
+        {
+            MonsterKind = MonsterKind.Wolf, Hostile = true, Health = rules.WolfHealth,
+            BaseAttack = rules.WolfAttack, BaseDefense = rules.WolfDefense, HexPosition = cell,
+            RegionId = regionId, DemoLocationId = placeId, Mindset = world.MindsetRules?.Initial,
+            Stamina = world.StaminaRules is { } stamina ? new(stamina.Maximum) : null
+        };
+        var ecology = map.Ecology ?? new HexEcology([], []).Snapshot();
+        ecology = ecology with { Populations = [.. ecology.Populations, new MonsterPopulation(populationId, "wolf", cell, 1, 1)] };
+        map.Ecology = new HexEcology(ecology).Snapshot();
+        (map.EcologyCombatants ??= new(StringComparer.Ordinal)).Add(id, populationId);
+        world.Characters.Add(defender);
+        TimeActions.Refresh(world);
+        return defender;
     }
 }

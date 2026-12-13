@@ -385,6 +385,9 @@ public partial class HexMapPanel : VBoxContainer
             (trip is null ? "" : $"｜旅行剩餘 {trip.Remaining.Count} 格") + "\n建築：" +
             string.Join("、", buildings.Select(b => map.BuildingDefinitions.Single(d => d.Id == b.DefinitionId).Name + " " + StatusName(b.Status)));
         if (DemoWildlifeDanger.At(w, tile) is int danger) details.Text += $"\n地區危險度：{danger}/100";
+        if (map.NodeHistory?.Any(node => node.Kind == HexWorldNodeKind.MonsterDen &&
+            node.Anchor == tile.Coord && node.ClosedAt is null) == true)
+            details.Text += "\n野狼巢穴";
         if (DemoTravelLoad.For(w, actor) is { } load)
         {
             string status = load.Overloaded ? "（超出旅行上限）" : load.Burden is not null ? "（重載）" : "";
