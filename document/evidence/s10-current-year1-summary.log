@@ -1,0 +1,5 @@
+調整01-20261213 S07／S10，2026-12-13，Windows x64、.NET SDK 8.0.428。較新兩組首年來自 484582a 實際 Windows 候選的對應來源，包含買單記憶運輸、先天悟性、北海岸及新危險度，早於 S08 與 S06 自發詢價。
+dotnet .tools/s10-adjustment-current/headless/Headless.dll 執行 --demo-soak-audit .tools/s10-adjustment-current/soak <Seed> 120、--demo-checkpoint-audit <year-1.sqlite> <day-000120.json>、--demo-market-audit <year-1.sqlite>。兩組首年 SQLite 對各日報逐欄通過 2/2。Seed 73419／73420 各 207372 筆決策，末次成交均第 11 日，末 109 日無成交。
+以 .tools/s06-market-survey/headless/Headless.dll 的 --demo-ecology-audit 重讀早期與目前四份首年快照。新版兩份各能輸出四地區陸格數、最低、最高與平均危險度，舊版無規則顯示空值。兩版各已結案一處狼巢。舊兩組長測保持運行，保留候選差異。現有首年資料未證明市場停滯改善。
+Seed 73419 year-1.sqlite bytes=462733312 sha256=CFA8A220306A3B4995DAE8C59AE89842A96E13843DD61D568504483A41FBDDDA
+Seed 73420 year-1.sqlite bytes=462401536 sha256=4AA0ECB6E043E9967C6CAD492022563D7B6636E81836812DFF3C769D1DC41E3E

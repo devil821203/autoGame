@@ -81,10 +81,22 @@ public static class DemoSoakAudit
         var settlements = world.Events.Where(entry => entry.Kind is "EcologyCombatSettled" or "MonsterDenClosed").ToArray();
         var battles = world.Combats.Where(battle => linkedActors.ContainsKey(battle.DefenderId) ||
             linkedActors.ContainsKey(battle.InitiatorId));
+        var danger = map.DemoWildlifeDanger is null || world.Time is null ? null : map.Tiles
+            .Where(tile => !HexNavigation.IsWater(tile))
+            .Select(tile => (Region: RegionGeometry.At(map, tile.Coord)?.Id, Danger: DemoWildlifeDanger.At(world, tile)!.Value))
+            .GroupBy(tile => tile.Region).OrderBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => new
+            {
+                RegionId = group.Key,
+                LandCells = group.Count(),
+                Minimum = group.Min(tile => tile.Danger),
+                Maximum = group.Max(tile => tile.Danger),
+                Mean = group.Average(tile => tile.Danger)
+            }).ToArray();
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             Seed = map.Regional?.Seed, WorldSeconds = world.Time?.DiscreteEvents?.WorldTime,
-            ecology.Populations, Dens = denNodes,
+            ecology.Populations, Dens = denNodes, Danger = danger,
             Combatants = world.Characters.Where(actor => linkedActors.ContainsKey(actor.Id))
                 .Select(actor => new { actor.Id, actor.Health, Population = linkedActors[actor.Id] }),
             Battles = battles, Settlements = settlements
