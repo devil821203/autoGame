@@ -29,6 +29,8 @@ internal static class BoardBattleIntegrity
             b.Orders.Any(o => !b.Fighters.Any(f => f.ActorId == o.ActorId) || o.Order.BattleId != b.Id ||
                 o.Order.Round != b.Round + 1 || o.Order.MoveTo is { InBounds: false } || !Enum.IsDefined(o.Order.Channel) ||
                 o.Order.Channel != BoardAttackChannel.Physical && (o.Order.AttackTargetId is null || w.CombatRules?.DemoChannels is null) ||
+                o.Order.Element is { } element && (!Enum.IsDefined(element) || o.Order.AttackTargetId is null ||
+                    w.CombatRules?.DemoChannels?.Elements is null) ||
                 o.Order.Retreat && (w.CombatRules?.DemoChannels?.Retreat is null || b.Fighters.Count != 2 ||
                     o.Order is not { MoveTo: null, AttackTargetId: null, TechniqueId: null, Reinforce: false, Channel: BoardAttackChannel.Physical }) ||
                 o.Order.Reinforce && (w.CombatRules?.DemoChannels?.Reinforcement is null ||

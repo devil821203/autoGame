@@ -42,6 +42,7 @@ public partial class BoardBattlePanel : VBoxContainer
     private Button reinforce = null!;
     private OptionButton attackTargets = null!;
     private OptionButton attackChannel = null!;
+    private OptionButton attackElement = null!;
     private OptionButton techniqueChoices = null!;
     private BoardTechniqueChoice[] techniques = [];
     private string[] enemyIds = [];
@@ -159,6 +160,11 @@ public partial class BoardBattlePanel : VBoxContainer
         foreach (var channel in Enum.GetValues<BoardAttackChannel>()) attackChannel.AddItem(ChannelName(channel), (int)channel);
         controls.AddChild(attackChannel);
         attackChannel.ItemSelected += _ => Refresh(ReadWorld());
+        attackElement = new OptionButton { Name = "AttackElement", Visible = false };
+        attackElement.AddItem("無五行附著", 0);
+        foreach (var element in Enum.GetValues<DemoCombatElement>()) attackElement.AddItem(ElementName(element), (int)element);
+        controls.AddChild(attackElement);
+        attackElement.ItemSelected += _ => Refresh(ReadWorld());
         attack = new Button { Name = "BoardAttack", Text = "普攻" }; controls.AddChild(attack); attack.Pressed += Attack;
         submit = new() { Text = "提交本輪指令" }; controls.AddChild(submit); submit.Pressed += SubmitTurn;
         var clear = new Button { Text = "清除選擇／原地等待" }; controls.AddChild(clear);
@@ -270,11 +276,22 @@ public partial class BoardBattlePanel : VBoxContainer
         BoardAttackChannel.Spell => "術法攻擊",
         _ => "普攻"
     };
+    private static string ElementName(DemoCombatElement element) => element switch
+    {
+        DemoCombatElement.Metal => "金",
+        DemoCombatElement.Water => "水",
+        DemoCombatElement.Wood => "木",
+        DemoCombatElement.Fire => "火",
+        DemoCombatElement.Earth => "土",
+        _ => ""
+    };
     private BoardAttackChannel SelectedChannel => attackChannel.Visible && target is not null
         ? (BoardAttackChannel)attackChannel.GetSelectedId() : BoardAttackChannel.Physical;
+    private DemoCombatElement? SelectedElement => attackElement.Visible && target is not null && attackElement.GetSelectedId() > 0
+        ? (DemoCombatElement)attackElement.GetSelectedId() : null;
     private ActionIntent Intent(WorldState w) => new("ui-board:" + w.NextSequence, w.ControlledCharacterId, w.BoardBattle!.Id,
         "board-turn", 1, 0, DecisionSource.Player, ActionKind.BoardTurn,
-        BoardTurn: new(w.BoardBattle.Id, w.BoardBattle.Round + 1, move, target) { Channel = SelectedChannel });
+        BoardTurn: new(w.BoardBattle.Id, w.BoardBattle.Round + 1, move, target) { Channel = SelectedChannel, Element = SelectedElement });
     private static ActionIntent RetreatIntent(WorldState w, BoardBattle battle) =>
         new("ui-board-retreat:" + w.NextSequence, w.ControlledCharacterId, battle.Id, "board-turn", 1, 0,
             DecisionSource.Player, ActionKind.BoardTurn, BoardTurn: new(battle.Id, battle.Round + 1) { Retreat = true });
@@ -484,6 +501,7 @@ public partial class BoardBattlePanel : VBoxContainer
             }
             autoCombat.Disabled = submit.Disabled = attack.Disabled = attackTargets.Disabled = true;
             attackChannel.Hide();
+            attackElement.Hide();
             autoCombat.SetPressedNoSignal(false);
             return;
         }
@@ -501,6 +519,7 @@ public partial class BoardBattlePanel : VBoxContainer
         if (newBattle)
         {
             attackChannel.Select(0);
+            attackElement.Select(0);
             battlefield.ScrollHorizontal = 0;
             battlefield.ScrollVertical = 0;
             followCamera.SetPressedNoSignal(nextFollowedCell is not null);
@@ -546,6 +565,10 @@ public partial class BoardBattlePanel : VBoxContainer
             w.Characters.Single(character => character.Id == w.ControlledCharacterId).MortalCultivation?.Stage is
                 CultivationStage.Cultivator or CultivationStage.Divinity or CultivationStage.Immortal;
         attackChannel.Disabled = attackTargets.Disabled;
+        int? elementCost = player is null ? null : DemoBoardElements.ImbuementCost(w, controlled);
+        attackElement.Visible = elementCost.HasValue && attackChannel.Visible && b.Phase == BoardBattlePhase.Active;
+        attackElement.Disabled = attackTargets.Disabled;
+        attackElement.TooltipText = elementCost is int extra ? $"附加單一五行屬性，另消耗 {extra} 點真炁。" : "";
         foreach (var pair in cells)
         {
             var f = b.Fighters.SingleOrDefault(f => f.Side == pair.Key.Item1 && f.Cell == new BattleCell(pair.Key.Item2, pair.Key.Item3) &&
@@ -561,7 +584,8 @@ public partial class BoardBattlePanel : VBoxContainer
         }
         string? error = ActionValidator.Validate(w, Intent(w)); submit.Disabled = error is not null;
         attack.Disabled = target is null || error is not null;
-        attack.Text = (move is null ? "" : "移動後") + ChannelName(SelectedChannel);
+        attack.Text = (move is null ? "" : "移動後") + ChannelName(SelectedChannel) +
+            (SelectedElement is { } imbued ? $"（{ElementName(imbued)}）" : "");
         string attackHint = "提交玩家本輪的攻擊，出手時重驗射程與消耗。";
         if (target is not null && player is not null && SelectedChannel != BoardAttackChannel.Physical)
         {
@@ -614,6 +638,12 @@ public partial class BoardBattlePanel : VBoxContainer
             return $"{traveler} 土遁移位，消耗 {qi} 點真炁";
         if (e.Kind == "BoardReinforced" && e.Detail.Split('|') is [var protector, var cost] && names.TryGetValue(protector, out var protectedBy))
             return $"{protectedBy} 施展護體，消耗 {cost} 點真炁";
+        if (e.Kind == "BoardElementImbued" && e.Detail.Split('|') is [var imbuing, var element, var spent] &&
+            names.TryGetValue(imbuing, out var imbuer) && Enum.TryParse<DemoCombatElement>(element, out var imbued))
+            return $"{imbuer} 附加{ElementName(imbued)}屬性，消耗 {spent} 點真炁";
+        if (e.Kind == "BoardElementCounter" && e.Detail.Split('|') is [_, _, var sourceElement, var targetElement, var bonus] &&
+            Enum.TryParse<DemoCombatElement>(sourceElement, out var attackingElement) && Enum.TryParse<DemoCombatElement>(targetElement, out var resisted))
+            return $"{ElementName(attackingElement)}剋{ElementName(resisted)}，增加 {bonus} 點傷害";
         if (e.Kind == "BoardTargetConcealed") return "目標遁入地下，攻擊落空";
         if (e.Kind == "BoardChannelAttack" && e.Detail.Split('|') is [_, var channel, var source, var recipient, _, var absorbed] &&
             Enum.TryParse<BoardAttackChannel>(channel, out var type) && names.TryGetValue(source, out string? caster) &&

@@ -23,7 +23,9 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     DemoEarthStepRules? EarthStep = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    DemoReinforcementRules? Reinforcement = null)
+    DemoReinforcementRules? Reinforcement = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    DemoCombatElementRules? Elements = null)
 {
     public const string ConfigurationPath = "combat/playable-demo-channels.json";
 
@@ -39,6 +41,7 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
         Retreat?.Validate();
         EarthStep?.Validate();
         Reinforcement?.Validate();
+        Elements?.Validate();
         if (PhysicalTechniques is { } techniques && (techniques.Length == 0 || techniques.Any(string.IsNullOrWhiteSpace) ||
             techniques.Distinct(StringComparer.Ordinal).Count() != techniques.Length))
             throw new InvalidDataException($"{ConfigurationPath}: invalid physical technique list");

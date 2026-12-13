@@ -17,6 +17,11 @@
     "PhysicalDefenseBonus": 12,
     "DurationRounds": 2
   },
+  "Elements": {
+    "ImbuementQiCost": 4,
+    "CounterDamagePercent": 20,
+    "RankedWolfElement": "Wood"
+  },
   "Retreat": {
     "BasePercent": 40,
     "PercentPerSpeedPoint": 2,

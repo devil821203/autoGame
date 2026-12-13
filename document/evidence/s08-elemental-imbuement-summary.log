@@ -1,0 +1,5 @@
+2026-12-14 Asia/Taipei, baseline 93e6b37 plus market clone 3665565; .NET 8.0.428, Godot 4.7.2 stable mono.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s08-elemental-imbuement/core; dotnet tests/Acceptance/Acceptance.dll equivalent from that output --board-battle-only 20/20; no flags 757/757. Raw .tools/s08-elemental-imbuement/{build,board,full}.log.
+dotnet build src/Presentation/CultivationGame.csproj -p:NuGetAudit=false. Godot two resolutions, 1280x720 and 1920x1080: --playable-demo --demo-board-channels-smoke and --demo-earth-step-smoke; --developer-mode --board-battle-smoke. Six launches passed; raw channels/earth/camera resolution logs.
+Verified real physical, spirit and spell damage against ranked Wood wolf, Metal counter versus Water generation relation, mortal rejection, combined true qi, miss debit, neutral wolf and in-flight SQLite replay.
+Generation effects, weakness discovery and multi-element aggregation remain unfinished. No new release eligibility.

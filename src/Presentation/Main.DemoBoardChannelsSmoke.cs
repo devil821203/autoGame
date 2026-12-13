@@ -27,8 +27,10 @@ public partial class Main
             var battle = simulation.Snapshot();
             board.Refresh(battle);
             var channel = (OptionButton)board.FindChild("AttackChannel", true, false);
+            var element = (OptionButton)board.FindChild("AttackElement", true, false);
             var attack = (Button)board.FindChild("BoardAttack", true, false);
-            if (channel.IsVisibleInTree()) throw new InvalidOperationException("Mortal board presented active spirit or spell attacks");
+            if (channel.IsVisibleInTree() || element.IsVisibleInTree())
+                throw new InvalidOperationException("Mortal board presented active spirit, spell or elemental skills");
             if (!attack.IsVisibleInTree()) throw new InvalidOperationException("Ordinary attacks are hidden in the playable Demo");
 
             var cultivation = battle.Characters[actorIndex].MortalCultivation!;
@@ -83,14 +85,22 @@ public partial class Main
             board.ChooseAttackTarget(wolf.Id);
             channel.Select((int)BoardAttackChannel.Spell);
             channel.EmitSignal(OptionButton.SignalName.ItemSelected, (long)BoardAttackChannel.Spell);
+            int metal = element.GetItemIndex((int)DemoCombatElement.Metal);
+            if (!element.IsVisibleInTree() || element.ItemCount != 6 || metal < 0)
+                throw new InvalidOperationException("The first-realm elemental choice was not visible");
+            element.Select(metal);
+            element.EmitSignal(OptionButton.SignalName.ItemSelected, (long)metal);
             board.PressAttackButton();
             simulation.Step();
             var missed = simulation.Snapshot();
             board.Refresh(missed);
             if (missed.Characters.Single(item => item.Id == wolf.Id).Health != wolf.Health ||
-                missed.Characters[actorIndex].MortalCultivation!.DemoLife!.TrueQi != 16 - rules.TrueQiCost ||
-                !board.CombatLogText.Contains("未命中", StringComparison.Ordinal))
+                missed.Characters[actorIndex].MortalCultivation!.DemoLife!.TrueQi != 16 - rules.TrueQiCost - rules.Elements!.ImbuementQiCost ||
+                !board.CombatLogText.Contains("未命中", StringComparison.Ordinal) ||
+                !board.CombatLogText.Contains("附加金屬性", StringComparison.Ordinal) ||
+                missed.Events.Any(item => item.ActionId == "ui-demo-channel" && item.Kind == "BoardElementCounter"))
                 throw new InvalidOperationException("Board did not display a spell miss with its casting cost");
+            GD.Print("DEMO_BOARD_ELEMENTS_PASS mortal_hidden=true selection_visible=true combined_cost_paid=true neutral_wolf=true");
             GD.Print("DEMO_BOARD_ACCURACY_PASS missed=true cost_paid=true target_unchanged=true");
             GD.Print("DEMO_BOARD_CRITICAL_PASS spirit_selected=true critical_visible=true");
             GD.Print("DEMO_BOARD_CONTROL_PASS status_visible=true");

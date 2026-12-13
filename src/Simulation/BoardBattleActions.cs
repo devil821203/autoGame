@@ -38,7 +38,7 @@ internal static class BoardBattleActions
                 ? "本輪已使用道具，無法土遁。" : DemoEarthStep.Validate(w, b, actor, order);
         if (order.Retreat)
             return w.CombatRules?.DemoChannels?.Retreat is not null && b.Fighters.Count == 2 &&
-                order is { MoveTo: null, AttackTargetId: null, TechniqueId: null, Channel: BoardAttackChannel.Physical } &&
+                order is { MoveTo: null, AttackTargetId: null, TechniqueId: null, Element: null, Channel: BoardAttackChannel.Physical } &&
                 !UsedCombatItem(w, b, i.ActorId, order.Round)
                 ? null : "目前只能在單人對戰中提交獨立撤退指令。";
         if (order.TechniqueId is { } technique &&
@@ -51,6 +51,9 @@ internal static class BoardBattleActions
             if (DemoBoardChannels.SkillError(w, w.Characters.Single(character => character.Id == i.ActorId), order.Channel) is { } skillError)
                 return skillError;
         }
+        if (order.Element is not null &&
+            DemoBoardElements.Validate(w, w.Characters.Single(character => character.Id == i.ActorId), order) is { } elementError)
+            return elementError;
         if (order.MoveTo is { } cell && !BoardBattleGeometry.CanMove(actor, cell, b.Fighters)) return "Illegal move or occupied cell";
         if (order.AttackTargetId is { } target && (BoardBattleGeometry.Concealed(b, target, order.Round) ||
             !b.Fighters.Any(f => f.ActorId == target && f.Side != actor.Side && w.Characters.Single(c => c.Id == target).Health > 0)))
@@ -215,7 +218,8 @@ internal static class BoardBattleActions
                     !BoardBattleGeometry.Concealed(b, f.ActorId, b.Round)).ToArray();
                 var target = enemies.SingleOrDefault(f => f.ActorId == targetId);
                 if (target is not null && BoardBattleGeometry.CanTarget(actor, target, enemies) &&
-                    DemoBoardChannels.SkillError(w, Actor(id), order.Channel) is null)
+                    DemoBoardChannels.SkillError(w, Actor(id), order.Channel) is null &&
+                    DemoBoardElements.Validate(w, Actor(id), order) is null)
                 {
                     var attacker = Actor(id);
                     var defender = Actor(targetId);
@@ -230,12 +234,17 @@ internal static class BoardBattleActions
                         }
                         BoardTechniques.Spend(w, b, attacker, technique);
                     }
+                    if (order.Element is { } element)
+                    {
+                        DemoBoardElements.Spend(w, b, Actor(id), element);
+                        attacker = Actor(id);
+                    }
                     DemoBoardChannels.Reveal(b, id);
                     bool hits = DemoBoardChannels.Hits(w, attacker, defender, order.Channel);
                     int damagePercent = hits ? DemoBoardChannels.CriticalDamagePercent(w) : 100;
                     int damage = 0;
                     if (order.Channel != BoardAttackChannel.Physical)
-                        damage = DemoBoardChannels.Apply(w, b, attacker, defender, order.Channel, hits, damagePercent);
+                        damage = DemoBoardChannels.Apply(w, b, attacker, defender, order.Channel, hits, damagePercent, order.Element);
                     else if (hits)
                     {
                         var attack = CharacterProgression.Stats(attacker, w.Advancement);
@@ -245,6 +254,7 @@ internal static class BoardBattleActions
                         int power = technique is null ? attack.Attack : BoardTechniques.Attack(w, attacker, technique, attack.Attack);
                         damage = CombatMath.Damage(power, resistance,
                             defenseScale: w.CombatRules?.PhysicalDefenseScale, damagePercent: damagePercent);
+                        damage = DemoBoardElements.ApplyCounter(w, b, attacker, defender, order.Element, damage);
                     }
                     if (hits)
                     {

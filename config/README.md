@@ -609,3 +609,5 @@ Demo characters/playable-demo-attributes.json 的 SpiritRestMultiplier（0.01–
 `combat/playable-demo-channels.json` 的 `Reinforcement` 為第一境護體 Demo 候選。真炁 6（套既有真炁效率），鄰近 1 格，物防 +12，含施術當輪共 2 回合。只保留同一上限與期限，不疊加。
 
 `economy/playable-demo-medicine-offer-interval.json` 設定 Demo 主動掛售起算的同人同市集最短間隔，候選為七曆日，允許 1–120。臨床有資金買單走原即時回應，缺欄的舊存檔沿用原主動掛售頻率。
+
+`combat/playable-demo-channels.json` 的 `Elements` 設定單一五行附著候選。另耗真炁 4（套真炁效率）、單一相剋傷害增幅 20%、有階妖狼候選木屬性。重用三系傷害與神障炁障，缺欄舊檔不啟用附著。

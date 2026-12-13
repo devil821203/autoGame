@@ -137,11 +137,11 @@ public static class DemoBoardChannels
     }
 
     internal static int Apply(WorldState world, BoardBattle battle, CharacterState actor, CharacterState target,
-        BoardAttackChannel channel, bool hits, int damagePercent)
+        BoardAttackChannel channel, bool hits, int damagePercent, DemoCombatElement? element = null)
     {
         var rules = world.CombatRules!.DemoChannels!;
         var barrier = Reserve(battle, target.Id);
-        var (reduced, blocked) = hits ? Preview(world, battle, actor, target, channel, rules, damagePercent) : (0, 0);
+        var (reduced, blocked) = hits ? Preview(world, battle, actor, target, channel, rules, damagePercent, element) : (0, 0);
         int cost = CastingCost(world, actor, channel);
         if (channel == BoardAttackChannel.Spirit)
         {
@@ -205,7 +205,7 @@ public static class DemoBoardChannels
 
     internal static string? ReinforcementError(WorldState world, CharacterState actor, BoardTurn order)
     {
-        if (order is not { Reinforce: true, MoveTo: null, AttackTargetId: null, TechniqueId: null, EarthStep: false,
+        if (order is not { Reinforce: true, MoveTo: null, AttackTargetId: null, TechniqueId: null, Element: null, EarthStep: false,
                 Retreat: false, Channel: BoardAttackChannel.Physical }) return "護體須獨立施展。";
         if (ReinforcementCost(world, actor) is not { } cost) return "須突破至第一境才能施展護體。";
         return actor.MortalCultivation!.DemoLife!.TrueQi < cost ? "真炁不足，無法護體。" : null;
@@ -236,7 +236,7 @@ public static class DemoBoardChannels
     }
 
     private static (int Reduced, int Blocked) Preview(WorldState world, BoardBattle battle, CharacterState actor,
-        CharacterState target, BoardAttackChannel channel, DemoCombatChannelRules rules, int damagePercent)
+        CharacterState target, BoardAttackChannel channel, DemoCombatChannelRules rules, int damagePercent, DemoCombatElement? element)
     {
         var shield = Reserve(battle, target.Id);
         bool spirit = channel == BoardAttackChannel.Spirit;
@@ -245,6 +245,7 @@ public static class DemoBoardChannels
         defense = DefenseAfterPenetration(world, channel, defense);
         int reduced = CombatMath.Damage(attack, defense,
             defenseScale: spirit ? rules.SpiritDefenseScale : rules.SpellDefenseScale, damagePercent: damagePercent);
+        reduced = DemoBoardElements.ApplyCounter(world, battle, actor, target, element, reduced);
         int barrier = Stat(world, target, spirit ? DemoAttribute.SpiritShield : DemoAttribute.QiShield);
         int spent = spirit ? shield.SpiritAbsorbed : shield.QiAbsorbed;
         return (reduced, Math.Min(reduced, Math.Max(0, barrier - spent)));

@@ -524,6 +524,96 @@ internal static class BoardBattleTests
             }
             finally { if (File.Exists(file)) File.Delete(file); }
         }),
+        ("S08 single elemental imbuement is separate from all three damage channels and spends actual true qi", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("五行附屬性驗收", 73419, role);
+            var map = world.HexMap!;
+            var cell = map.DemoSpiritDeposits!.Deposits[0].Cell;
+            var region = RegionGeometry.At(map, cell)!;
+            string place = RegionGeometry.LocalPlace(map, cell);
+            int index = world.Characters.FindIndex(person => person.Id == world.ControlledCharacterId);
+            var player = world.Characters[index] with { HexPosition = cell, RegionId = region.Id, DemoLocationId = place };
+            world.Characters[index] = player;
+            var wolf = DemoPredatorEncounters.AddWolf(world, map, cell, region.Id, place,
+                map.DemoWildlifeDanger!.HuntEncounter!, useLocalSpirit: true);
+            Check(wolf.DemoWolfRank > 0, "Fixture did not spawn a spirit-ranked wolf");
+            var rules = world.CombatRules!.DemoChannels!;
+            world.CombatRules = world.CombatRules with { DemoChannels = rules with { Hit = null, Critical = null } };
+            var begin = new SimulationEngine(world);
+            begin.Submit(new("s08-elemental-battle", player.Id, wolf.Id, "combat", 1, 0, DecisionSource.Player, ActionKind.Engage));
+            begin.AdvanceTo(begin.WorldTimeSeconds!.Value);
+            var start = begin.Snapshot();
+            var order = Turn(start, "s08-metal-strike", target: wolf.Id, actor: player.Id);
+            order = order with { BoardTurn = order.BoardTurn! with { Element = DemoCombatElement.Metal } };
+            Check(ActionValidator.Validate(start, order) is not null, "A mortal imbued a physical attack");
+            var cultivation = start.Characters[index].MortalCultivation!;
+            start.Characters[index] = start.Characters[index] with
+            {
+                MortalCultivation = cultivation with
+                {
+                    Stage = CultivationStage.Cultivator, Awakening = QiAwakeningStage.Awakened,
+                    QiInitiationExperience = start.MortalActionRules!.InitiationExperienceRequired,
+                    DemoLife = cultivation.DemoLife! with { VitalityLimit = start.Time!.DemoLifeRules!.FirstRealmYears, TrueQi = 16 }
+                }
+            };
+            var front = start.BoardBattle!.Fighters.Single(fighter => fighter.ActorId == player.Id).Cell;
+            int enemy = start.BoardBattle.Fighters.FindIndex(fighter => fighter.ActorId == wolf.Id);
+            start.BoardBattle.Fighters[enemy] = start.BoardBattle.Fighters[enemy] with { Cell = front };
+            var reserve = start.Characters[index].MortalCultivation!.DemoLife!;
+            var lowQi = WorldCodec.Clone(start);
+            lowQi.Characters[index] = lowQi.Characters[index] with
+            {
+                MortalCultivation = lowQi.Characters[index].MortalCultivation! with { DemoLife = reserve with { TrueQi = 8 } }
+            };
+            var spell = order with { BoardTurn = order.BoardTurn! with { Channel = BoardAttackChannel.Spell } };
+            Check(ActionValidator.Validate(lowQi, spell) is not null, "A spell plus elemental imbuement ignored their combined cost");
+            Check(DemoCombatElementRules.Generates(DemoCombatElement.Metal, DemoCombatElement.Water) &&
+                DemoCombatElementRules.Counters(DemoCombatElement.Metal, DemoCombatElement.Wood) &&
+                !DemoCombatElementRules.Counters(DemoCombatElement.Wood, DemoCombatElement.Metal),
+                "Five-element relations changed direction");
+
+            foreach (var channel in Enum.GetValues<BoardAttackChannel>())
+            {
+                var metal = order with { BoardTurn = order.BoardTurn! with { Channel = channel } };
+                var water = metal with { BoardTurn = metal.BoardTurn! with { Element = DemoCombatElement.Water } };
+                var baseAttack = metal with { BoardTurn = metal.BoardTurn! with { Element = null } };
+                WorldState Resolve(ActionIntent attack)
+                {
+                    var engine = new SimulationEngine(start);
+                    engine.Submit(attack);
+                    Check(engine.Step().All(result => result.Accepted), "A legal elemental turn was rejected");
+                    return engine.Snapshot();
+                }
+                var neutral = Resolve(baseAttack);
+                var generated = Resolve(water);
+                var countered = Resolve(metal);
+                int Health(WorldState snapshot) => snapshot.Characters.Single(person => person.Id == wolf.Id).Health;
+                decimal? Qi(WorldState snapshot) => snapshot.Characters[index].MortalCultivation!.DemoLife!.TrueQi;
+                Check(Health(countered) < Health(neutral) && Health(generated) == Health(neutral) &&
+                    Qi(countered) == Qi(neutral) - DemoBoardElements.ImbuementCost(start, start.Characters[index]) &&
+                    Qi(countered) == Qi(generated) &&
+                    countered.Events.Count(item => item.ActionId == start.BoardBattle.Id && item.Kind == "BoardElementCounter") == 1,
+                    $"The {channel} attack mixed elemental counter, generation, resource costs or damage channels");
+            }
+
+            var waiting = new SimulationEngine(start);
+            waiting.Submit(spell);
+            string path = Path.Combine(Path.GetTempPath(), $"s08-element-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(path);
+                store.Save(path, waiting.Snapshot());
+                var replay = new SimulationEngine(store.Load(path));
+                replay.Step();
+                waiting.Step();
+                Check(WorldCodec.Digest(waiting.Snapshot()) == WorldCodec.Digest(replay.Snapshot()) &&
+                    replay.Snapshot().Characters[index].MortalCultivation!.DemoLife!.TrueQi == 4,
+                    "A queued elemental spell changed after loading or failed to debit both costs");
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }),
         ("S08 first realm reinforcement protects nearby allies from physical hits for two saved rounds", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
