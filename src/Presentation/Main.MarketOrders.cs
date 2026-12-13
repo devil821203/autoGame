@@ -128,10 +128,22 @@ public partial class Main
             if (personal.Length > 0) marketBook.Text += "\n" + personal;
             return;
         }
-        var fills = state.Fills.Where(fill => fill.VenueId == venue.Id && fill.ResourceId == resource).TakeLast(10);
+        var fills = state.Fills.Where(fill => fill.VenueId == venue.Id && fill.ResourceId == resource).TakeLast(10).ToArray();
         marketBook.Text += "\n\n" +
             "所選帳戶訂單\n" + string.Join("\n", orders.Select(FormatOrder).DefaultIfEmpty("無")) + "\n\n最近成交\n" +
+            FormatLocalMarketTrend(fills) +
             string.Join("\n", fills.Select(fill => $"{fill.AtSeconds} 秒｜單價 {fill.UnitPrice}｜數量 {fill.Quantity}").DefaultIfEmpty("無"));
+    }
+
+    private static string FormatLocalMarketTrend(MarketFill[] fills)
+    {
+        if (fills.Length == 0) return "";
+        string summary = $"本地近 {fills.Length} 筆｜共 {fills.Sum(fill => (decimal)fill.Quantity):0} 件";
+        if (fills.Length == 1) return summary + "\n";
+        long previous = fills[^2].UnitPrice;
+        long current = fills[^1].UnitPrice;
+        string direction = current == previous ? "持平" : current > previous ? "上升" : "下降";
+        return $"{summary}｜最低 {fills.Min(fill => fill.UnitPrice)}｜最高 {fills.Max(fill => fill.UnitPrice)}｜末筆較前筆{direction}\n";
     }
 
     private static string FormatOrder(MarketOrder order) =>
@@ -197,7 +209,7 @@ public partial class Main
         string crystal = world.Currencies!.Single(c => c.Kind == CurrencyKind.SpiritStone && c.Enabled).ResourceId!;
         string seller = world.ControlledCharacterId;
         string buyer = world.Characters.First(a => a.Id != seller && !a.Hostile && a.MonsterKind == MonsterKind.None &&
-            Inventory.Balance(world,a.Id,"spirit-stone") >= 8).Id;
+            Inventory.Balance(world,a.Id,"spirit-stone") >= 17).Id;
         world.Characters = world.Characters.Select(a => a.Id == seller || a.Id == buyer
             ? a with { RegionId = region.Id, HexPosition = region.Town, DemoLocationId = "town" } : a).ToList();
         var exchange = new SimulationEngine(world);
@@ -205,15 +217,35 @@ public partial class Main
         marketItem.Select(Array.IndexOf(marketItems,crystal));
         RefreshMarketOrderWindow(world);
         if (!marketBook.Text.Contains("匯率未形成")) throw new InvalidOperationException("Untraded currency had an exchange rate");
-        foreach (var (actor,side,price) in new[]{(seller,ActionKind.PlaceMarketSell,6L),(buyer,ActionKind.PlaceMarketBuy,8L)})
-        {
-            exchange.Submit(new("rate-test:"+actor,actor,region.MarketOwner,crystal,1,0,
-                actor == seller ? DecisionSource.Player : DecisionSource.Npc,side,LimitPrice:price));
-            exchange.AdvanceTo(exchange.WorldTimeSeconds!.Value + world.Time!.MarketOrders!.Settings.Rules.OperationMinutes * 60L);
-        }
+        TradeCrystal(6, 8);
         RefreshMarketOrderWindow(exchange.Snapshot());
-        if (!marketBook.Text.Contains("1 靈石 = 6 錢財")) throw new InvalidOperationException("Executed local currency rate missing");
+        if (!marketBook.Text.Contains("1 靈石 = 6 錢財") || !marketBook.Text.Contains("本地近 1 筆｜共 1 件") ||
+            marketBook.Text.Contains("末筆較前筆")) throw new InvalidOperationException("First executed currency trade was displayed incorrectly");
         GD.Print("MARKET_EXCHANGE_RATE_UI_PASS");
+        TradeCrystal(7, 9);
+        var afterTrade = exchange.Snapshot();
+        RefreshMarketOrderWindow(afterTrade);
+        if (!marketBook.Text.Contains("本地近 2 筆｜共 2 件｜最低 6｜最高 7｜末筆較前筆上升"))
+            throw new InvalidOperationException("The local trend did not use the two executed fills");
+        int observer = afterTrade.Characters.FindIndex(actor => actor.Id == seller);
+        afterTrade.Characters[observer] = afterTrade.Characters[observer] with
+        {
+            DemoLocationId = "grove", HexPosition = HexNavigation.Resolve(afterTrade.HexMap!, "grove")
+        };
+        RefreshMarketOrderWindow(afterTrade);
+        if (!marketBook.Text.Contains("親自成交") || marketBook.Text.Contains("本地近") || !marketBuy.Disabled)
+            throw new InvalidOperationException("Away UI hid a personal fill or exposed the current public trend");
+        GD.Print("MARKET_LOCAL_PRICE_TREND_UI_PASS");
+
+        void TradeCrystal(long ask, long bid)
+        {
+            foreach (var (actor, side, price) in new[] { (seller, ActionKind.PlaceMarketSell, ask), (buyer, ActionKind.PlaceMarketBuy, bid) })
+            {
+                exchange.Submit(new($"rate-test:{ask}:{actor}", actor, region.MarketOwner, crystal, 1, 0,
+                    actor == seller ? DecisionSource.Player : DecisionSource.Npc, side, LimitPrice: price));
+                exchange.AdvanceTo(exchange.WorldTimeSeconds!.Value + world.Time!.MarketOrders!.Settings.Rules.OperationMinutes * 60L);
+            }
+        }
     }
 
     private void MarketOrderSmokeTest()

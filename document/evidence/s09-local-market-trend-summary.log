@@ -1,0 +1,9 @@
+2026-12-14 Asia/Taipei | 調整01 S09/D10 | dev d87b9b5
+前置 R5 區域訂單簿、正常公開成交／觀察知識及本人交易。
+dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false -m:1；0 警告、0 錯誤。
+Godot 4.7.2 Mono --path src/Presentation --resolution 1280x720 / 1920x1080 --position 0,0 -- --developer-mode --market-orders-smoke，兩次均退出 0。
+兩種解析度都含 MARKET_EXCHANGE_RATE_UI_PASS、MARKET_LOCAL_PRICE_TREND_UI_PASS、MARKET_ORDERS_UI_SMOKE_PASS，共 6/6；真成交第一筆 6、第二筆 7；稍後離場禁止操作與公共摘要，保留個人成交。
+工作區受限 Godot 無法寫入預設 user://logs 且根憑證診斷出現在 stderr，已在實際輸出記錄，未影響結束碼與標記。
+原始輸出 .tools/s09-local-market-trend/{build,native-1280x720,native-1920x1080}.log。
+同一核心回歸 769/769，這次改動僅呈現與封裝驗收。新版 Windows 尚待驗；人工與全階段維持測試中。
+便於查本地提交：git log -1 --format=%H -- document/evidence/s09-local-market-trend-summary.log。
