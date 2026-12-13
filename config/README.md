@@ -639,3 +639,5 @@ Demo characters/playable-demo-attributes.json 的 SpiritRestMultiplier（0.01–
 Demo `organizations/playable-demo-member-welfare.json` 控制組織治理可實際移轉的福利品項。有效值為已定義的食物、藥膏穩定 ID，清單非空且不重複，預設 `food`、`ointment`。新局載入至規則快照，舊快照缺欄時只提供既有錢財獎勵。
 
 `settlements/playable-demo-barter.json` 啟用新 Demo 聚落商鋪易物。布林值，預設 true，寫入聚落規則快照，舊快照缺欄預設 false。沿用品項的商鋪收購／販售價格及現有行動點，兩方均必須可交付實際非貨幣庫存。
+
+`economy/playable-demo-pharmacist-surplus-listings.json` 為 H09 新 Demo 的餘藥掛售開關。預設 Demo 開啟；舊規則快照缺欄時停用。啟用需有既有保留劑量與掛單間隔。只有到場的專職藥師，資金已達自行設定目標、實貨高於保留且當地報價涵蓋材料補貨成本時，才以原市場流程掛售一份。沿用原來資金不足的流程與原配方，未加入指定買方或發貨來源。

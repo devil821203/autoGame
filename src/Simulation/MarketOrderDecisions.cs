@@ -131,7 +131,9 @@ internal static class MarketOrderDecisions
         bool needsCash = cash < actor.DesiredStones;
         decimal? surplusBidRatio = market.Settings.Rules.DemoSurplusBidRatio;
         int? pharmacyReserve = skill == LifeSkillKind.Pharmacy ? market.Settings.Rules.DemoMedicineOfferReserve : null;
-        if (!needsCash && (materials.Count == 0 || surplusBidRatio is null)) return null;
+        bool mayListSpareMedicine = market.Settings.Rules.DemoPharmacistSurplusListings &&
+            source == DecisionSource.Npc && actor.TestProfession == TestProfession.Pharmacist && pharmacyReserve is not null;
+        if (!needsCash && !mayListSpareMedicine && (materials.Count == 0 || surplusBidRatio is null)) return null;
         foreach (var bid in market.Orders.Values.Where(o=>o.VenueId==venue.Id && o.Side==MarketOrderSide.Buy &&
                      o.Phase==MarketOrderPhase.Open && o.ExpiresAt>MarketOrders.Now(w) && o.OwnerId!=actor.Id)
                      .OrderByDescending(o=>o.LimitPrice).ThenBy(o=>o.Sequence))
@@ -143,8 +145,8 @@ internal static class MarketOrderDecisions
             long reserve = residentMedicine ? 1 : materials.GetValueOrDefault(bid.ResourceId);
             long surplus = Inventory.Balance(w, actor.Id, bid.ResourceId) - reserve;
             if (surplus<=0) continue;
-            if (!needsCash && (!materials.ContainsKey(bid.ResourceId) || bid.LimitPrice <
-                MarketOrders.Reference(w, venue.Id, bid.ResourceId) * surplusBidRatio!.Value)) continue;
+            if (!needsCash && (surplusBidRatio is not decimal ratio || !materials.ContainsKey(bid.ResourceId) ||
+                bid.LimitPrice < MarketOrders.Reference(w, venue.Id, bid.ResourceId) * ratio)) continue;
             var order=Offer(ActionKind.PlaceMarketSell,bid.ResourceId,Math.Min(surplus,bid.Remaining),bid.LimitPrice,"出售自用以外材料以滿足當地買單");
             if (order is not null)
             {
@@ -153,7 +155,7 @@ internal static class MarketOrderDecisions
                 return order;
             }
         }
-        if (needsCash && pharmacyReserve is int medicineReserve &&
+        if ((needsCash || mayListSpareMedicine) && pharmacyReserve is int medicineReserve &&
             market.Settings.BasePrices.ContainsKey("ointment") &&
             life.Recipes.FirstOrDefault(recipe => recipe.Skill == skill && recipe.Output == "ointment") is { } medicineRecipe)
         {
@@ -168,8 +170,14 @@ internal static class MarketOrderDecisions
                     if (MarketOrders.Now(w) - prior.CreatedAt < intervalSeconds) return null;
                 }
                 long price = checked((long)decimal.Ceiling(MarketOrders.Reference(w, venue.Id, "ointment")));
-                if (market.Settings.Rules.DemoMedicineReprice && prior is { Phase: MarketOrderPhase.Expired })
-                    price = RepriceMedicine(w, venue.Id, medicineRecipe, price, prior.LimitPrice);
+                bool reprice = market.Settings.Rules.DemoMedicineReprice && prior is { Phase: MarketOrderPhase.Expired };
+                if (!needsCash || reprice)
+                {
+                    long? floor = MedicineReplacementFloor(w, venue.Id, medicineRecipe, price);
+                    if (!needsCash && floor is null) return null;
+                    if (reprice) price = Math.Clamp(prior!.LimitPrice - 1, floor ?? price, price);
+                }
+                if (!needsCash) stock = 1;
                 return Offer(ActionKind.PlaceMarketSell, "ointment", stock, price, "掛售可交付的餘藥，籌措本業資金並保留自用。",
                     interval.HasValue ? MedicineListingPrefix : "material-order:");
             }
@@ -191,17 +199,16 @@ internal static class MarketOrderDecisions
         }
     }
 
-    private static long RepriceMedicine(WorldState world, string venueId, LifeRecipe recipe, long reference, long previousPrice)
+    private static long? MedicineReplacementFloor(WorldState world, string venueId, LifeRecipe recipe, long reference)
     {
         decimal replacementCost = 0;
         foreach (var (ingredient, units) in recipe.Inputs)
         {
             decimal quote = MarketOrders.Reference(world, venueId, ingredient);
-            if (quote <= 0 || units > (reference - replacementCost) / quote) return reference;
+            if (quote <= 0 || units > (reference - replacementCost) / quote) return null;
             replacementCost += units * quote;
         }
-        long floor = Math.Max(1, (long)decimal.Ceiling(replacementCost));
-        return Math.Clamp(previousPrice - 1, floor, reference);
+        return Math.Max(1, (long)decimal.Ceiling(replacementCost));
     }
     private static ActionIntent? BuySettlementOre(WorldState world, CharacterState actor, DecisionSource source)
     {

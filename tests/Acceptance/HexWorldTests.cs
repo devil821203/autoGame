@@ -1919,7 +1919,8 @@ internal static class HexWorldTests
             {
                 Rules = savedRules with
                 {
-                    DemoMedicineOfferReserve = null, DemoMedicineOfferIntervalDays = null, DemoMedicineReprice = false
+                    DemoMedicineOfferReserve = null, DemoMedicineOfferIntervalDays = null, DemoMedicineReprice = false,
+                    DemoPharmacistSurplusListings = false
                 }
             };
             Check(MarketOrderDecisions.LocalMaterialOrder(world, seller, DecisionSource.Npc) is null, "A legacy book listed medicine without a bid");
@@ -1995,6 +1996,67 @@ internal static class HexWorldTests
                 Inventory.Balance(settled, buyer.Id, "spirit-stone") == buyerCash - fill.UnitPrice &&
                 Inventory.Balance(settled, seller.Id, "ointment") == 1,
                 "The existing money and medicine were not conserved by market settlement");
+        }),
+        ("S06 a solvent pharmacist offers one spare dose only when local replacement is affordable", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();
+            var world = PlayableDemoScenario.Create("Solvent pharmacy offer", 73420, role);
+            var region = world.HexMap!.Regional!.Regions[1];
+            var seller = world.Characters.Single(actor => actor.RegionId == region.Id && actor.TestProfession == TestProfession.Pharmacist);
+            var buyer = world.Characters.Single(actor => actor.RegionId == region.Id && actor.TestProfession == TestProfession.Physician);
+            var book = world.Time!.MarketOrders!;
+            var settings = book.Settings;
+            long reserve = settings.Rules.DemoMedicineOfferReserve!.Value;
+            GrantUpTo("ointment", reserve + 2);
+            GrantUpTo("herb", 20);
+            GrantUpTo("spirit-stone", seller.DesiredStones);
+            long stock = Inventory.Balance(world, seller.Id, "ointment");
+            long cash = Inventory.Balance(world, seller.Id, "spirit-stone");
+            long buyerCash = Inventory.Balance(world, buyer.Id, "spirit-stone");
+
+            book.Settings = settings with { Rules = settings.Rules with { DemoPharmacistSurplusListings = false } };
+            Check(MarketOrderDecisions.LocalMaterialOrder(world, seller, DecisionSource.Npc) is null,
+                "A legacy book changed a solvent pharmacist's listing policy");
+            book.Settings = settings with { Rules = settings.Rules with { DemoMedicineOfferIntervalDays = null, DemoMedicineReprice = false } };
+            Reject(world);
+            book.Settings = settings;
+            long herbPrice = settings.BasePrices["herb"];
+            settings.BasePrices["herb"] = settings.BasePrices["ointment"];
+            Check(MarketOrderDecisions.LocalMaterialOrder(world, seller, DecisionSource.Npc) is null,
+                "A solvent pharmacist posted below local ingredient replacement cost");
+            settings.BasePrices["herb"] = herbPrice;
+
+            var ask = MarketOrderDecisions.LocalMaterialOrder(world, seller, DecisionSource.Npc);
+            Check(ask is { Kind: ActionKind.PlaceMarketSell, Quantity: 1, ResourceId: "ointment" },
+                "A solvent pharmacist did not list one spare dose");
+            var engine = new SimulationEngine(world);
+            engine.Submit(ask!);
+            engine.AdvanceTo(MarketOrders.Duration(world));
+            var listed = engine.Snapshot();
+            Check(listed.Time!.MarketOrders!.Orders[ask!.Id].Phase == MarketOrderPhase.Open &&
+                listed.Time.MarketOrders.Fills.Count == 0 && Inventory.Balance(listed, seller.Id, "spirit-stone") == cash &&
+                Inventory.Balance(listed, MarketOrders.Account(ask.Id), "ointment") == 1 &&
+                Inventory.Balance(listed, seller.Id, "ointment") == stock - 1 && stock - 1 >= reserve,
+                "A listing created proceeds or consumed the reserve");
+            var bid = MarketOrderDecisions.LocalMaterialOrder(listed, buyer, DecisionSource.Npc);
+            Check(bid is { Kind: ActionKind.PlaceMarketBuy, ResourceId: "ointment" }, "The physician did not post the normal funded bid");
+            engine.Submit(bid!);
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value + MarketOrders.Duration(listed));
+            var settled = engine.Snapshot();
+            var fill = settled.Time!.MarketOrders!.Fills.Single();
+            Check(fill.BuyOrderId == bid!.Id && fill.SellOrderId == ask.Id && fill.Quantity == 1 &&
+                Inventory.Balance(settled, seller.Id, "spirit-stone") == cash + fill.UnitPrice &&
+                Inventory.Balance(settled, buyer.Id, "spirit-stone") == buyerCash - fill.UnitPrice,
+                "The regular market did not conserve funds and the dose");
+            Check(MarketOrderDecisions.LocalMaterialOrder(settled, seller, DecisionSource.Npc) is null,
+                "A solvent pharmacist immediately reposted after a sale");
+
+            void GrantUpTo(string resource, long target)
+            {
+                long shortage = target - Inventory.Balance(world, seller.Id, resource);
+                if (shortage > 0)
+                    world.Ledger.Add(new(world.NextSequence++, 0, $"solvent:{resource}", "$genesis", seller.Id, resource, shortage, "Genesis"));
+            }
         }),
         ("S06 a mildly injured resident autonomously buys an affordable real dose before resting", () =>
         {
