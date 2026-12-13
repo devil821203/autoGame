@@ -1,0 +1,6 @@
+2026-12-14 Asia/Taipei | S10 | seed 73419 original checkpoint-cadence baseline recovered through exact ten-year milestone
+Actual run: dotnet .tools/s10-checkpoint-cadence/headless/Headless.dll --demo-soak .tools/s10-memory-retry/soak 73419 10 --checkpoint-days 14 (exact retry from 41731200 seconds, day 483; .tools/s10-memory-retry/exact-73419.log).
+Day index audit: dotnet .tools/s10-medicine-reprice-c0d71b6/headless/Headless.dll --demo-soak-audit .tools/s10-memory-retry/soak 73419 1200 (1 pass); 103680000 seconds, 2073612 decisions, 10 trade days, final fill day 11, closing and longest idle intervals 1189.
+Independent SQLite report comparison: D11_CHECKPOINT_AUDIT_PASS seed=73419 day=1200 world_seconds=103680000 (1 pass); raw checkpoint-audit.log and day1200-audit-final.json under .tools/s10-ten-year-73419/.
+Published snapshot .tools/s10-memory-retry/soak/seed-73419/year-10.sqlite, 5515767808 bytes, SHA256 73E9BCCFCE8EB196CD67C94B575D483D28F2D87DCC6B80A83F0C57751BCD3312, matches protected staged copy exactly.
+First lightweight audit attempt supplied seed subdirectory in place of job root; it failed before parsing reports and corrected root passed. Newer candidate jobs and independent physical target tests remain pending.
