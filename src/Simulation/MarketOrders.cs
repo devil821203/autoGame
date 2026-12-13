@@ -138,9 +138,22 @@ public static class MarketOrders
         EventDecisions.MarketChanged(w, venue.RegionId, venue.LocationId);
     public static decimal Reference(WorldState w,string venue,string resource)
     {
-        var m=w.Time!.MarketOrders!;var fills=m.Fills.Where(f=>f.VenueId==venue&&f.ResourceId==resource).TakeLast(m.Settings.Rules.ReferenceTradeWindow).ToArray();
-        if (fills.Length == 0 && !m.Settings.BasePrices.ContainsKey(resource) && Tradable(w,resource)) return 0;
-        return fills.Length==0?m.Settings.BasePrices[resource]:fills.Sum(f=>(decimal)f.Quantity*f.UnitPrice)/fills.Sum(f=>(decimal)f.Quantity);
+        var market = w.Time!.MarketOrders!;
+        int window = market.Settings.Rules.ReferenceTradeWindow;
+        int remaining = window;
+        decimal total = 0, quantity = 0;
+        for (int index = market.Fills.Count - 1; index >= 0 && remaining > 0; index--)
+        {
+            var fill = market.Fills[index];
+            if (fill.VenueId != venue || fill.ResourceId != resource) continue;
+            total += (decimal)fill.Quantity * fill.UnitPrice;
+            quantity += fill.Quantity;
+            remaining--;
+        }
+        if (remaining != window) return total / quantity;
+        if (market.Settings.BasePrices.TryGetValue(resource, out long fallback)) return fallback;
+        if (Tradable(w, resource)) return 0;
+        return market.Settings.BasePrices[resource];
     }
     public static KnownOrderBook? Observe(WorldState w,string actorId,string venueId,string resource)
     {

@@ -1900,6 +1900,25 @@ internal static class HexWorldTests
                 Inventory.Balance(settled, seller.Id, "spirit-stone") == purchase.LimitPrice,
                 "Local medicine trade did not settle with the reserved dose and payment intact");
         }),
+        ("S10 a market reference weights only the latest fills for the selected venue and resource", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();
+            var world = PlayableDemoScenario.Create("Reference price window", 73419, role);
+            var book = world.Time!.MarketOrders!;
+            var venue = book.Settings.Rules.Venues[0].Id;
+            var other = book.Settings.Rules.Venues[1].Id;
+            book.Settings = book.Settings with { Rules = book.Settings.Rules with { ReferenceTradeWindow = 2 } };
+            book.Fills.AddRange([
+                new("old", "buy", "sell", venue, "herb", 8, 1, 1),
+                new("elsewhere", "buy", "sell", other, "herb", 1, 50, 2),
+                new("recent-one", "buy", "sell", venue, "herb", 2, 6, 3),
+                new("other-item", "buy", "sell", venue, "ointment", 1, 100, 4),
+                new("recent-two", "buy", "sell", venue, "herb", 3, 9, 5)
+            ]);
+            Check(MarketOrders.Reference(world, venue, "herb") == 39m / 5 &&
+                MarketOrders.Reference(world, other, "herb") == 50 &&
+                MarketOrders.Reference(world, venue, "ointment") == 100, "Market reference used a fill outside its venue, resource or window");
+        }),
         ("S06 a cash-short pharmacist lists only spare medicine and receives the existing buyer's funds", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();
