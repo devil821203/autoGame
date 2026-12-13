@@ -2,8 +2,34 @@ using Cultivation.Domain;
 
 namespace Cultivation.Simulation;
 
+public readonly record struct HexTravelEstimate(long DurationTicks, long? ActionPoints, long? Stamina);
+
 public static class HexTravelKnowledge
 {
+    public static HexTravelEstimate? Estimate(WorldState world, CharacterState actor, string destination, bool nearbyOnly)
+    {
+        if (world.HexMap is not { } map || RegionGeometry.Resolve(map, actor, destination) is not { } target)
+            return null;
+
+        var from = HexNavigation.Position(map, actor);
+        var route = HexNavigation.Path(map, from, target, out long duration);
+        if (route is not { Count: > 0 } || nearbyOnly && route.Any(cell => from.DistanceTo(cell) > 1)) return null;
+
+        long? stamina = null;
+        if (world.StaminaRules is { } rules && actor.Stamina is not null)
+        {
+            long amount = StaminaCalculator.Cost(ActionKind.Travel, rules);
+            var previous = from;
+            foreach (var cell in route)
+            {
+                amount += HexNavigation.CrossingStamina(map, previous, cell);
+                previous = cell;
+            }
+            stamina = amount;
+        }
+        return new(duration, world.Time is null ? null : duration, stamina);
+    }
+
     // Movement commands use the normal shortest path. Pick the furthest waypoint on
     // a known detour whose actual dispatched route also stays inside observed cells.
     public static HexCoord? Waypoint(HexMapState map, HexCoord from, HexCoord destination, IReadOnlySet<HexCoord> known)

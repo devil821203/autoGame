@@ -139,6 +139,16 @@ internal static class HexWorldTests
                 var request = Travel("river-crossing-travel", to.ToString(), player.Id);
                 var error = ActionValidator.Validate(fixture, request);
                 Check(error is null, $"Travel fixture rejected: {error}");
+                long ticks = HexNavigation.StepCost(fixture.HexMap!, from, land[to]);
+                long expectedStamina = StaminaCalculator.Cost(ActionKind.Travel, expectedRules) +
+                    (bridge ? 0 : map.Regional!.Frontier!.Rules.Rivers!.CrossingStamina!.Value);
+                Check(HexTravelKnowledge.Estimate(fixture, fixture.Characters[roleIndex], to.ToString(), nearbyOnly: true) ==
+                    new HexTravelEstimate(ticks, TimeActions.Cost(fixture, request), expectedStamina),
+                    "Forecast diverged from the travel cost or bridge discount");
+                var distant = land.Keys.First(cell => cell.DistanceTo(from) > 1 &&
+                    RegionGeometry.At(map, cell) == RegionGeometry.At(map, from));
+                Check(HexTravelKnowledge.Estimate(fixture, fixture.Characters[roleIndex], distant.ToString(), nearbyOnly: true) is null,
+                    "Forecast disclosed an unobserved route");
                 var engine = new SimulationEngine(fixture);
                 engine.Submit(request);
                 long seconds = HexNavigation.StepCost(fixture.HexMap!, from, land[to]) * DiscreteTime.SecondsPerStep(fixture);

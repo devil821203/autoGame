@@ -1,0 +1,5 @@
+調整01-20261213 S04／S11，2026-12-13，基準 f684fbf，Windows x64、.NET SDK 8.0.428、Godot 4.7.2 Mono。
+正常地圖旅行按共同最短路徑估計目前可見的一段時間、AP、體力。渡河加成與橋梁免扣由實際行進規則提供。已知但不在當前可見範圍的路段不顯示即時耗用。驗證雙向橋梁與河流使用、資訊遮蔽及估算不改變存檔。
+在 .tools/s04-travel-estimate/checkout 執行 dotnet build tests/Acceptance/Acceptance.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o ../core -v:q，Acceptance.dll --hex-geometry-only 51/51，完整 712/712。Godot --path src/Presentation --resolution 1280x720 或 1920x1080 -- --developer-mode --map-daylight-smoke 兩組真實畫面通過。
+匯出前一次檔案不齊，診斷為煙測的區域變數同名，已保存 presentation.log。重新建置 Presentation/CultivationGame.csproj 及 ExportPackage.ps1、VerifyPackage.ps1 -VerifyDisplayPreferences 通過 43/43，驗收暫存為 0。最新獨立 ZIP 同時包含 S02 先天悟性、S04 海岸及路線資訊與 S06 交易。SHA256 57AC759CE52B6E32AA1C7DDBF9DEEB5373E48743E9DC5B9F6613FBA829C7962B。S08 候選與使用者人工驗收不在此證據範圍。
+獨立 ZIP 放在專案既有忽略目錄，當前工作區可直接下載，Git 記錄的交付物為來源及證據。

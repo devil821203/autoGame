@@ -314,7 +314,15 @@ public partial class HexMapPanel : VBoxContainer
         build.Disabled = buildError is not null;
         var current = buildings.FirstOrDefault(b => b.Status is BuildingStatus.Constructing or BuildingStatus.Suspended);
         cancel.Disabled = current is null || ActionValidator.Validate(w, Intent(w, ActionKind.CancelBuilding, current.Id)) is not null;
-        reason.Text = $"旅行：{travelError ?? "可前往"}｜建造：{buildError ?? "可興建，從組織庫存保留錢財"}";
+        string travelDetails = travelError ?? "可前往";
+        if (travelError is null && travelTarget is not null &&
+            HexTravelKnowledge.Estimate(w, actor, travelTarget, nearbyOnly: canvas.KnownCells is not null) is { } estimate)
+        {
+            travelDetails = $"預計 {GameTimeDisplay.Duration(w, estimate.DurationTicks)}";
+            if (estimate.ActionPoints is long ap) travelDetails += $"｜{ap} AP";
+            if (estimate.Stamina is long stamina) travelDetails += $"｜體力 {stamina}";
+        }
+        reason.Text = $"旅行：{travelDetails}｜建造：{buildError ?? "可興建，從組織庫存保留錢財"}";
         canvas.Refresh(w, Selection);
     }
 }

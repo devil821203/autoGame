@@ -19,7 +19,8 @@ public partial class Main
             var map=sample.HexMap!;
             var player=sample.Characters.Single(c=>c.Id==sample.ControlledCharacterId);
             var at=HexNavigation.Position(map,player);
-            var waterInspector = new HexMapPanel { ReadWorld = () => sample, ReadKnownCells = _ => new HashSet<HexCoord> { at } };
+            var visible = new HashSet<HexCoord> { at };
+            var waterInspector = new HexMapPanel { ReadWorld = () => sample, ReadKnownCells = _ => visible };
             AddChild(waterInspector);
             bool ShowsTerrainInfo(string value) => waterInspector.FindChildren("*", "Label", recursive: true, owned: false)
                 .OfType<Label>().Any(label => label.Text.Contains(value));
@@ -27,12 +28,19 @@ public partial class Main
             waterInspector.Select(at);
             if (!ShowsTerrainInfo("淡水：") || !ShowsTerrainInfo("地區危險度："))
                 throw new InvalidOperationException("Visible tile omitted freshwater or danger");
+            var previewCell = at.Neighbors().First(cell => HexNavigation.Path(map, at, cell)?.Count == 1);
+            visible.Add(previewCell);
+            waterInspector.Select(previewCell);
+            if (!ShowsTerrainInfo("旅行：預計") || !ShowsTerrainInfo(" AP") || !ShowsTerrainInfo("體力 "))
+                throw new InvalidOperationException("Visible route omitted its execution costs");
             waterInspector.Select(map.Tiles.First(tile => tile.Coord.DistanceTo(at) > 2).Coord);
-            if (ShowsTerrainInfo("淡水：") || ShowsTerrainInfo("地區危險度：") || WorldCodec.Digest(sample) != waterDigest)
+            if (ShowsTerrainInfo("淡水：") || ShowsTerrainInfo("地區危險度：") || ShowsTerrainInfo("旅行：預計") ||
+                WorldCodec.Digest(sample) != waterDigest)
                 throw new InvalidOperationException("Terrain details disclosed hidden information or changed the world");
             waterInspector.QueueFree();
             GD.Print("MAP_FRESHWATER_PASS observed=true unknown_hidden=true readonly=true");
             GD.Print("MAP_DANGER_PASS observed=true unknown_hidden=true readonly=true");
+            GD.Print("MAP_TRAVEL_ESTIMATE_PASS observed=true ap=true stamina=true unknown_hidden=true");
             canvas.KnownCells=new HashSet<HexCoord>{at};
             await VerifyMapAvatarPause(canvas, sample, at);
             VerifyMapAvatarCatchup(canvas, sample, at);
