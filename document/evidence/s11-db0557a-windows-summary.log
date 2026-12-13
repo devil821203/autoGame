@@ -1,0 +1,10 @@
+2026-12-14 Asia/Taipei | 調整01 S11 / D09 D10 D12 | Windows x64 候選
+來源 git archive db0557a。Godot 4.7.2 stable Mono，.NET SDK 8.0.428。
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/ExportPackage.ps1 -Archive <zip> -EvidenceDirectory <export> -ProjectDirectory <isolated-checkout>/src/Presentation -GodotExecutable <Godot console> -ExportAppData <isolated export profile>
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/VerifyPackage.ps1 -Archive <zip> -EvidenceDirectory <verified> -VerifyDisplayPreferences
+匯出／驗證退出 0；50/50 通過、0 失敗、0 跳過。原始 50 項結果在 .tools/s11-pure-db0557a/verify-command.log。個別輸出在 verified/。
+候選 document/evidence/CultivationDemo-Adjustment01-Git-db0557a-Windows-x64.zip，92110857 bytes。
+SHA256 389C167D720E204FFF3E6B2C34AB0231FA045E88CCF6509817FD96B6E2F96110。
+涵蓋靈氣圖層的視野限制、離場公告限制、男女行者姿勢、聚落易物與福利、JSON／SQLite 等正常入口。後續市場觀察不在此版。
+工作包 S09／S11 維持測試中。前置為 S09 db0557a、1f2059c、S07 6689e87；三份進度與檢查點、D01_D10 人工紀錄以此版為最新。人工遊玩、美術與素材審核及指定硬體仍未驗。
+Git 已本地提交來源 db0557a，未推送；查本報告的提交，git log -1 --format=%H -- document/evidence/s11-db0557a-windows-summary.log。
