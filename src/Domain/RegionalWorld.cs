@@ -9,7 +9,9 @@ public sealed record FrontierRules(int ChunkSize, int ForestPercent, int DesertP
     int? RoadTicks = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     RiverRules? Rivers = null);
-public sealed record RiverRules(int Spacing, int CrossingTicks);
+public sealed record RiverRules(int Spacing, int CrossingTicks,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? CrossingStamina = null);
 public sealed class RegionalFrontier
 {
     public required FrontierRules Rules { get; init; }

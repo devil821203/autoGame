@@ -24,6 +24,51 @@ internal static class HexWorldTests
             ActionKind.ConstructBuilding, MissionId: w.HexMap.BuildingDefinitions[0].Id, OrganizationId: "sect");
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("S04 actual unbridged travel spends crossing stamina and stops safely when exhausted", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("渡河體力", 73419, role);
+            var map = world.HexMap!;
+            var land = map.Tiles.Where(tile => HexNavigation.Passable(tile) && HexNavigation.Cost(map, tile) == 1)
+                .ToDictionary(tile => tile.Coord);
+            var (from, to) = land.Keys.SelectMany(a => a.Neighbors().Where(b => land.ContainsKey(b) &&
+                RegionGeometry.At(map, a) == RegionGeometry.At(map, b) && RegionGeometry.HasRiverEdge(map, a, b) &&
+                land[a].PlaceId is null && land[b].PlaceId is null).Select(b => (a, b))).First();
+            var roleIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var player = world.Characters[roleIndex];
+            var expectedRules = world.StaminaRules!;
+            WorldState Run(bool bridge, int stamina)
+            {
+                var fixture = WorldCodec.Clone(world);
+                fixture.HexMap!.Bridges = bridge ? [new(from, to)] : null;
+                fixture.Characters[roleIndex] = player with
+                {
+                    HexPosition = from, RegionId = RegionGeometry.At(map, from)!.Id,
+                    DemoLocationId = RegionGeometry.LocalPlace(map, from),
+                    Stamina = player.Stamina! with { Current = stamina }
+                };
+                var request = Travel("river-crossing-travel", to.ToString(), player.Id);
+                var error = ActionValidator.Validate(fixture, request);
+                Check(error is null, $"Travel fixture rejected: {error}");
+                var engine = new SimulationEngine(fixture);
+                engine.Submit(request);
+                long seconds = HexNavigation.StepCost(fixture.HexMap!, from, land[to]) * DiscreteTime.SecondsPerStep(fixture);
+                engine.AdvanceTo(seconds);
+                return engine.Snapshot();
+            }
+            int cost = map.Regional!.Frontier!.Rules.Rivers!.CrossingStamina!.Value;
+            var crossed = Run(false, 100);
+            var bridged = Run(true, 100);
+            var stopped = Run(false, StaminaCalculator.Cost(ActionKind.Travel, expectedRules));
+            Check(crossed.Characters[roleIndex].HexPosition == to && bridged.Characters[roleIndex].HexPosition == to &&
+                crossed.Characters[roleIndex].Stamina!.Current == bridged.Characters[roleIndex].Stamina!.Current - cost &&
+                crossed.Events.Count(e => e.Kind == "RiverCrossingStaminaSpent") == 1 &&
+                bridged.Events.All(e => e.Kind != "RiverCrossingStaminaSpent"), "Crossing or bridge stamina diverged");
+            Check(stopped.Characters[roleIndex].HexPosition == from && stopped.HexMap!.Journeys.Count == 0 &&
+                stopped.Events.Any(e => e.Kind == "TravelInterrupted" && e.Detail == "渡河體力不足") &&
+                stopped.Events.All(e => e.Kind != "RiverCrossingStaminaSpent"), "Insufficient stamina did not stop before the river");
+        }),
         ("S04 static freshwater takes the strongest nearby source and water tiles block travel", () =>
         {
             var lake = new HexTile(new(0, 0), HexTerrain.Lake);

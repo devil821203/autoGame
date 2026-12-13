@@ -35,14 +35,21 @@ internal static class HexTravel
         int index = w.Characters.FindIndex(c => c.Id == i.ActorId);
         var actor = w.Characters[index]; var next = trip.Remaining[0];
         var tile = map.Tiles.SingleOrDefault(t => t.Coord == next);
-        if (tile is null || !HexNavigation.Passable(tile) || !HexNavigation.Position(map, actor).IsAdjacentTo(next)||!RegionGeometry.Allows(map,HexNavigation.Position(map,actor),next))
+        var here = HexNavigation.Position(map, actor);
+        if (tile is null || !HexNavigation.Passable(tile) || !here.IsAdjacentTo(next) ||
+            !RegionGeometry.Allows(map, here, next))
+            return Interrupt(w, i, trip, index, actor, here, "下一格無法通行");
+        if (actor.Stamina is { } stamina && w.StaminaRules is { } rules &&
+            map.Regional?.Frontier?.Rules.Rivers?.CrossingStamina is > 0 and var crossing &&
+            HexNavigation.IsUnbridgedRiverCrossing(map, here, next))
         {
-            map.Journeys.Remove(trip);
-            var here = HexNavigation.Position(map, actor);
-            w.Characters[index] = actor with { DemoLocationId = RegionGeometry.LocalPlace(map,here) };
-            ActionExecutor.Emit(w, i.Id, "TravelInterrupted", "Next hex is no longer passable");
-            ActionLifecycle.Finish(w,i.Id,ActionPhase.Interrupted,"下一格無法通行");
-            return StepOutcome.Interrupted;
+            // Preserve the ordinary activity cost charged when the whole trip completes.
+            if (stamina.Current < crossing + StaminaCalculator.Cost(ActionKind.Travel, rules))
+                return Interrupt(w, i, trip, index, actor, here, "渡河體力不足");
+            actor = actor with { Stamina = stamina with { Current = stamina.Current - crossing } };
+            if (w.Time?.ActionRuntime?.Actions.GetValueOrDefault(i.Id) is { } action)
+                action.StaminaConsumed = checked(action.StaminaConsumed + crossing);
+            ActionExecutor.Emit(w, i.Id, "RiverCrossingStaminaSpent", $"{actor.Id}:{here}->{next}:{crossing}");
         }
         w.Characters[index] = actor with { HexPosition = next,RegionId=RegionGeometry.At(map,next)?.Id??actor.RegionId };
         map.Journeys.Remove(trip);
@@ -59,5 +66,16 @@ internal static class HexTravel
         ActionLifecycle.Checkpoint(w,i.Id);
         ActionLifecycle.Finish(w,i.Id,ActionPhase.Completed,"六角旅行抵達");
         return StepOutcome.Arrived;
+    }
+
+    private static StepOutcome Interrupt(WorldState world, ActionIntent intent, HexJourney trip, int index,
+        CharacterState actor, HexCoord here, string reason)
+    {
+        var map = world.HexMap!;
+        map.Journeys.Remove(trip);
+        world.Characters[index] = actor with { DemoLocationId = RegionGeometry.LocalPlace(map, here) };
+        ActionExecutor.Emit(world, intent.Id, "TravelInterrupted", reason == "下一格無法通行" ? "Next hex is no longer passable" : reason);
+        ActionLifecycle.Finish(world, intent.Id, ActionPhase.Interrupted, reason);
+        return StepOutcome.Interrupted;
     }
 }

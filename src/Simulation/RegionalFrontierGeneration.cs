@@ -12,8 +12,9 @@ internal static class RegionalFrontierGeneration
         if (frontier.Rules?.RoadTicks is < 1 or > 1000)
             throw new InvalidDataException($"{RulesPath}: invalid RoadTicks");
         if (frontier.Rules?.Rivers is { } rivers &&
-            (rivers.Spacing is < 4 or > 1024 || rivers.CrossingTicks is < 1 or > 1000))
-            throw new InvalidDataException($"{RulesPath}: invalid Rivers.Spacing or Rivers.CrossingTicks");
+            (rivers.Spacing is < 4 or > 1024 || rivers.CrossingTicks is < 1 or > 1000 ||
+             rivers.CrossingStamina is < 0 or > 100))
+            throw new InvalidDataException($"{RulesPath}: invalid Rivers.Spacing, Rivers.CrossingTicks or Rivers.CrossingStamina");
         if (frontier.Rules is not { ChunkSize: >= 2 and <= 128 } rules ||
             topology.Rules.Width % rules.ChunkSize != 0 || topology.Rules.Height % rules.ChunkSize != 0 ||
             rules.ForestPercent is < 0 or > 100 || rules.DesertPercent is < 0 or > 100 ||

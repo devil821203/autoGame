@@ -127,8 +127,10 @@ public static class HexNavigation
     }
     public static int StepCost(HexMapState map,HexCoord from,HexTile to) =>
         Cost(map,to) + RiverCrossingCost(map, from, to.Coord);
+    public static bool IsUnbridgedRiverCrossing(HexMapState map, HexCoord from, HexCoord to) =>
+        RegionGeometry.HasRiverEdge(map, from, to) && map.Bridges?.Any(bridge => bridge.Crosses(from, to)) != true;
     private static int RiverCrossingCost(HexMapState map, HexCoord from, HexCoord to) =>
-        RegionGeometry.HasRiverEdge(map, from, to) && map.Bridges?.Any(bridge => bridge.Crosses(from, to)) != true
+        IsUnbridgedRiverCrossing(map, from, to)
             ? map.Regional!.Frontier!.Rules.Rivers!.CrossingTicks : 0;
     public static HexCoord Position(HexMapState map, CharacterState actor) => actor.HexPosition ?? Resolve(map, actor.DemoLocationId)
         ?? throw new InvalidDataException("Missing hex position");

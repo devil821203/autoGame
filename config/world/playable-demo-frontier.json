@@ -3,5 +3,5 @@
   "ForestPercent": 20,
   "DesertPercent": 10,
   "RoadTicks": 1,
-  "Rivers": { "Spacing": 24, "CrossingTicks": 1 }
+  "Rivers": { "Spacing": 24, "CrossingTicks": 1, "CrossingStamina": 1 }
 }
