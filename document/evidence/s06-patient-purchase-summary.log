@@ -1,0 +1,5 @@
+2026-12-14 Asia/Taipei; baseline 3de693b and working tree with S08 perception; .NET SDK 8.0.428.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s06-patient-purchase/core; dotnet .tools/s06-patient-purchase/core/Acceptance.dll --hex-geometry-only 77/77. Raw .tools/s06-patient-purchase/{rebuild,hex-retry}.log.
+Initial hex.log 76/77. The test incorrectly inferred seller receipt from a final wallet that can autonomously spend its payment; corrected to use the exact authoritative payment leg and retained actual buyer and medicine use assertions.
+Actual flow: published one real stocked price 4 dose, patient holds 4, funded order matched, exact transfer, personal usage, improved health. No quote, healthy, severe and legacy cases cover guards.
+Long-run influence and full regression still unverified for this work packet.

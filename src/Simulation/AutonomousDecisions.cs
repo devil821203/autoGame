@@ -64,6 +64,12 @@ internal static class AutonomousDecisions
                     continue;
                 }
             }
+            if (!canRequestHealing && MarketOrderDecisions.LocalPatientPurchase(w, actor, source) is { } homeRemedy &&
+                QueuePriority(homeRemedy, homeRemedy.DecisionDetail!))
+            {
+                evaluated++;
+                continue;
+            }
             if (w.StaminaRules is { } stamina && !actor.SeverelyInjured &&
                 (actor.Stamina!.Current < StaminaCalculator.Cost(w, actor, ActionKind.Travel, stamina) ||
                     stamina.HealthRecoveryPerTick > 0 && actor.Health is > 0 and < 100 && !canRequestHealing ||

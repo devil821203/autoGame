@@ -1725,6 +1725,59 @@ internal static class HexWorldTests
                 Inventory.Balance(settled, seller.Id, "ointment") == 1,
                 "The existing money and medicine were not conserved by market settlement");
         }),
+        ("S06 a mildly injured resident autonomously buys an affordable real dose before resting", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();
+            var world = PlayableDemoScenario.Create("居民購藥驗收", 73420, role);
+            var region = world.HexMap!.Regional!.Regions[1];
+            var pharmacist = world.Characters.Single(actor => actor.RegionId == region.Id && actor.TestProfession == TestProfession.Pharmacist);
+            int index = world.Characters.FindIndex(actor => actor.RegionId == region.Id && actor.TestProfession == TestProfession.None &&
+                actor.LifeSkills is not null && Inventory.Balance(world, actor.Id, "herb") == 6);
+            var resident = world.Characters[index] with { Health = 60 };
+            world.Characters[index] = resident;
+            long funds = Inventory.Balance(world, resident.Id, "spirit-stone");
+            if (funds != 4)
+                world.Ledger.Add(new(world.NextSequence++, 0, "patient:funds",
+                    funds < 4 ? region.MarketOwner : resident.Id, funds < 4 ? resident.Id : region.MarketOwner,
+                    "spirit-stone", Math.Abs(funds - 4), "FixtureTransfer"));
+            long medicine = Inventory.Balance(world, resident.Id, "ointment");
+            if (medicine > 0)
+                world.Ledger.Add(new(world.NextSequence++, 0, "patient:used-stock", resident.Id, pharmacist.Id, "ointment", medicine, "FixtureTransfer"));
+            if (Inventory.Balance(world, pharmacist.Id, "ointment") == 0)
+                world.Ledger.Add(new(world.NextSequence++, 0, "patient:pharmacy-stock", "$genesis", pharmacist.Id, "ointment", 1, "Genesis"));
+            Check(MarketOrderDecisions.LocalPatientPurchase(world, resident, DecisionSource.Npc) is null,
+                "No visible supply was required for a purchase");
+            var engine = new SimulationEngine(world);
+            var offer = new ActionIntent("patient:actual-offer", pharmacist.Id, region.MarketOwner, "ointment", 1, 0,
+                DecisionSource.Npc, ActionKind.PlaceMarketSell, LimitPrice: 4);
+            engine.Submit(offer);
+            engine.AdvanceTo(600);
+            var open = engine.Snapshot();
+            Check(MarketOrderDecisions.LocalPatientPurchase(open, resident, DecisionSource.Npc) is { LimitPrice: 4, Quantity: 1 } &&
+                MarketOrderDecisions.LocalPatientPurchase(open, resident with { Health = 100 }, DecisionSource.Npc) is null &&
+                MarketOrderDecisions.LocalPatientPurchase(open, resident with { SeverelyInjured = true }, DecisionSource.Npc) is null,
+                "Ordinary self-care ignored the actual quote or tried to replace severe medical treatment");
+            var memory = WorldCodec.Clone(open);
+            var settings = memory.Time!.MarketOrders!.Settings;
+            memory.Time.MarketOrders.Settings = settings with { Rules = settings.Rules with { DemoPatientPurchaseHealth = null } };
+            Check(MarketOrderDecisions.LocalPatientPurchase(memory, resident, DecisionSource.Npc) is null,
+                "A legacy market unexpectedly gained a patient purchase");
+            open.Time!.EventDecisions!.Ready.Clear();
+            EventDecisions.Request(open, resident.Id, DecisionTrigger.Startup);
+            var scheduler = new SimulationEngine(open);
+            scheduler.AdvanceTo(2400, autonomous: true);
+            var treated = scheduler.Snapshot();
+            var fill = treated.Time!.MarketOrders!.Fills.SingleOrDefault(item => item.SellOrderId == offer.Id);
+            string actions = string.Join(", ", treated.Events.Where(item => item.Detail.Contains(resident.Id, StringComparison.Ordinal) ||
+                item.ActionId.Contains(resident.Id, StringComparison.Ordinal)).TakeLast(12).Select(item => $"{item.Kind}={item.Detail}"));
+            Check(fill is { UnitPrice: 4, Quantity: 1 } && treated.Time.MarketOrders.Orders[fill.BuyOrderId].OwnerId == resident.Id &&
+                treated.Ledger.Count(item => item.ActionId == fill.Id && item.To == pharmacist.Id && item.ResourceId == "spirit-stone" && item.Quantity == 4) == 1 &&
+                Inventory.Balance(treated, resident.Id, "spirit-stone") == 0,
+                $"The actual NPC did not buy and pay from its four coins. Actions [{actions}]");
+            Check(treated.Events.Any(item => item.Kind == "MedicineUsed" && item.Detail == resident.Id + ":ointment") &&
+                treated.Characters[index].Health > resident.Health,
+                $"The real dose did not treat the patient. Health {treated.Characters[index].Health}; actions [{actions}]");
+        }),
         ("D07 a local pharmacist can afford an open ask below the reference price", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();

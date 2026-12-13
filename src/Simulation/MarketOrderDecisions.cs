@@ -61,6 +61,31 @@ internal static class MarketOrderDecisions
     private static bool FairHerbQuote(KnownOrderBook quote, decimal ratio) =>
         quote.ReferencePrice > 0 && quote.Bids.Any(bid => bid.Price >= quote.ReferencePrice * ratio);
 
+    internal static ActionIntent? LocalPatientPurchase(WorldState world, CharacterState actor, DecisionSource source)
+    {
+        if (world.HexMap?.Regional?.Frontier is null || world.LifeSystem is null || world.Time?.MarketOrders is not { } market ||
+            market.Settings.Rules.DemoPatientPurchaseHealth is not int purchaseHealth ||
+            actor is not { TestProfession: TestProfession.None, SeverelyInjured: false, Hostile: false, Health: > 0, LifeSkills: not null } ||
+            actor.Health > purchaseHealth || Inventory.Balance(world, actor.Id, "ointment") > 0 ||
+            market.Settings.Rules.Venues.FirstOrDefault(venue => MarketOrders.IsAtVenue(world, actor, venue)) is not { } local)
+            return null;
+        long cash = Inventory.Balance(world, actor.Id, "spirit-stone");
+        if (cash <= 0 || market.Orders.Values.Any(order => order.OwnerId == actor.Id && order.ResourceId == "ointment" &&
+            order.Side == MarketOrderSide.Buy && order.Phase is MarketOrderPhase.Open or MarketOrderPhase.Submitting))
+            return null;
+
+        long now = MarketOrders.Now(world);
+        decimal affordable = Math.Min(cash, MarketOrders.Reference(world, local.Id, "ointment"));
+        var ask = market.Orders.Values.Where(order => order.VenueId == local.Id && order.ResourceId == "ointment" &&
+            order.Side == MarketOrderSide.Sell && order.Phase == MarketOrderPhase.Open &&
+            order.ExpiresAt > now && order.OwnerId != actor.Id && order.LimitPrice <= affordable)
+            .OrderBy(order => order.LimitPrice).ThenBy(order => order.Sequence).FirstOrDefault();
+        if (ask is null) return null;
+        var intent = new ActionIntent($"patient-ointment:{actor.Id}:{world.NextSequence}", actor.Id, local.Id, "ointment", 1, 0,
+            source, ActionKind.PlaceMarketBuy, "依現有掛單購買一份自用藥膏", LimitPrice: ask.LimitPrice);
+        return ActionValidator.Validate(world, intent) is null ? intent : null;
+    }
+
     internal static ActionIntent? LocalMaterialOrder(WorldState w, CharacterState actor, DecisionSource source)
     {
         if (w.HexMap?.Regional?.Frontier is null || w.Time?.MarketOrders is not { } market ||
