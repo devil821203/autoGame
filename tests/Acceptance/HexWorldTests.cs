@@ -87,6 +87,70 @@ internal static class HexWorldTests
             }
             finally { if (File.Exists(path)) File.Delete(path); }
         }),
+        ("S06 a regional buyer can fund the first local herb delivery without prior trades", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(candidate => candidate.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("First public herb order", 73420, role);
+            var region = world.HexMap!.Regional!.Regions[1];
+            int official = world.Characters.FindIndex(character => character.Id == world.ControlledCharacterId);
+            var buyer = world.Characters[official] with { RegionId = region.Id, HexPosition = region.Town, DemoLocationId = "town" };
+            world.Characters[official] = buyer;
+            int supplier = world.Characters.FindIndex(character => character.Id != buyer.Id && character.RegionId == region.Id && !character.Hostile &&
+                character.TestProfession == TestProfession.None && character.OrganizationId is null);
+            var seller = world.Characters[supplier] with { HexPosition = region.Town, DemoLocationId = "town", Aspiration = Aspiration.Wealth,
+                DesiredStones = Inventory.Balance(world, world.Characters[supplier].Id, "spirit-stone") + 100 };
+            world.Characters[supplier] = seller;
+            long stock = Inventory.Balance(world, seller.Id, "herb");
+            if (stock > 0) world.Ledger.Add(new(world.NextSequence++, 0, "s06-plant-stock", seller.Id, region.ResourceOwner, "herb", stock, "FixtureTransfer"));
+            decimal reference = MarketOrders.Reference(world, region.MarketOwner, "herb");
+            long price = (long)decimal.Ceiling(reference);
+            world.Ledger.Add(new(world.NextSequence++, 0, "s06-buying-funds", "$genesis", buyer.Id, "spirit-stone", price, "Genesis"));
+            Check(MarketOrderDecisions.RestockHerbs(world, seller, DecisionSource.Npc) is null, "The supplier invented an order");
+            var engine = new SimulationEngine(world);
+            engine.Submit(new("s06-first-herb-bid", buyer.Id, region.MarketOwner, "herb", 1, 0,
+                DecisionSource.Player, ActionKind.PlaceMarketBuy, LimitPrice: price));
+            engine.AdvanceTo(MarketOrders.Duration(world));
+            var local = engine.Snapshot();
+            Check(local.Time!.MarketOrders!.Fills.Count == 0, "Fixture must begin without an herb trade");
+            var trip = MarketOrderDecisions.RestockHerbs(local, seller, DecisionSource.Npc);
+            Check(trip is { Kind: ActionKind.Travel } && trip.TargetId == region.Resource.ToString() &&
+                local.Time.MarketOrders.Knowledge[seller.Id].ContainsKey(region.MarketOwner + ":herb"),
+                "A visible funded regional request did not start the first herb trip");
+            var offsite = WorldCodec.Clone(local);
+            var atField = seller with { HexPosition = region.Resource, DemoLocationId = "grove" };
+            offsite.Characters[supplier] = atField;
+            offsite.Time!.MarketOrders!.Knowledge.Remove(seller.Id);
+            Check(MarketOrderDecisions.RestockHerbs(offsite, atField, DecisionSource.Npc) is null,
+                "A supplier at the field used live remote book facts");
+            engine = new SimulationEngine(local);
+            void Complete(ActionIntent intent, long ticks)
+            {
+                engine.Submit(intent);
+                engine.AdvanceTo(engine.WorldTimeSeconds!.Value + ticks * DiscreteTime.SecondsPerStep(world));
+            }
+            Complete(trip!, HexNavigation.Duration(local, seller, region.Resource.ToString()));
+            var arriving = engine.Snapshot();
+            var collector = arriving.Characters[supplier];
+            var gather = MarketOrderDecisions.RestockHerbs(arriving, collector, DecisionSource.Npc);
+            Check(gather is { Kind: ActionKind.Gather }, "Supplier did not gather the physical herb");
+            Complete(gather!, world.Rules.GatherTicks);
+            var collected = engine.Snapshot();
+            var returnTrip = MarketOrderDecisions.RestockHerbs(collected, collected.Characters[supplier], DecisionSource.Npc);
+            Check(returnTrip is { Kind: ActionKind.Travel } && returnTrip.TargetId == region.Town.ToString() &&
+                collected.Ledger.Any(entry => entry.To == seller.Id && entry.ActionId == gather!.Id && entry.Reason == "Gathered"),
+                "Collected herbs did not come from the local field or return to the town");
+            Complete(returnTrip!, HexNavigation.Duration(collected, collected.Characters[supplier], region.Town.ToString()));
+            var returned = engine.Snapshot();
+            var sale = MarketOrderDecisions.LocalMaterialOrder(returned, returned.Characters[supplier], DecisionSource.Npc);
+            Check(sale is { Kind: ActionKind.PlaceMarketSell, ResourceId: "herb" }, "The delivered herb was not offered locally");
+            engine.Submit(sale!);
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value + MarketOrders.Duration(world));
+            var traded = engine.Snapshot();
+            Check(traded.Time!.MarketOrders!.Fills.Single() is { BuyOrderId: "s06-first-herb-bid", ResourceId: "herb", Quantity: 1 } &&
+                Inventory.Balance(traded, buyer.Id, "herb") == Inventory.Balance(world, buyer.Id, "herb") + 1,
+                "The buyer did not receive the cultivated herb at the first real trade");
+        }),
         ("S07 a local buyer funds an observed wildlife hunt and the resulting hide trades once", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

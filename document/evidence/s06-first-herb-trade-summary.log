@@ -1,0 +1,8 @@
+2026-12-13 | S06 無既有成交的外區藥草供應
+基準 0fb6450，保留原角色與市場來源覆疊。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s06-first-herb-trade/retry-core
+dotnet .tools/s06-first-herb-trade/retry-core/Acceptance.dll --hex-geometry-only：64/64。
+dotnet .tools/s06-first-herb-trade/retry-core/Acceptance.dll：733/733。
+同場從零成交開始，以實際下買單、親見報價、旅行、實採、返程、出售結算，確認真藥一份交給買方。不在市集且未記錄報價不能猜測。既有宗門藥地權限仍保留。
+首次 fixture 把受控買方列為 NPC 供應者，修正後零失敗。
+原始 .tools/s06-first-herb-trade/{hex,retry-build,retry-hex,retry-full}.log。跨區與首年平衡待驗。

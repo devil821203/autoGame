@@ -8,15 +8,17 @@ internal static class MarketOrderDecisions
     internal static ActionIntent? RestockHerbs(WorldState w,CharacterState actor,DecisionSource source)
     {
         if (actor.TestProfession!=TestProfession.None || actor.Hostile || actor.Health<=0 ||
-            w.HexMap?.Regional is not {Frontier:not null} topology || w.Time?.MarketOrders is not {} market ||
-            market.Fills.Count==0) return null;
+            w.HexMap?.Regional is not {Frontier:not null} topology || w.Time?.MarketOrders is not {} market) return null;
         var region=topology.Regions.SingleOrDefault(r=>r.Id==actor.RegionId);
         if (region is null || (region.Id == topology.Regions[0].Id && w.SectFacilities is not null)) return null;
         var position=HexNavigation.Position(w.HexMap,actor);
         if(position!=region.Town && position!=region.Resource) return null;
         var previous=market.Fills.LastOrDefault(fill=>fill.ResourceId=="herb" && fill.VenueId==region.MarketOwner &&
             market.Orders[fill.SellOrderId].OwnerId==actor.Id);
-        if(previous is null) return null;
+        var observed = market.Knowledge.GetValueOrDefault(actor.Id)?.GetValueOrDefault(region.MarketOwner + ":herb");
+        if (previous is null && (market.Settings.Rules.DemoSurplusBidRatio is null || actor.OrganizationId is not null ||
+            actor.Aspiration != Aspiration.Wealth || source != DecisionSource.Npc || actor.Health < 50))
+            return null;
         long herbs=Inventory.Balance(w,actor.Id,"herb");
         ActionIntent Travel(HexCoord destination,string reason)=>new($"herb-trip:{actor.Id}:{w.NextSequence}",
             actor.Id,destination.ToString(),"travel",1,0,source,ActionKind.Travel,reason);
@@ -24,20 +26,38 @@ internal static class MarketOrderDecisions
             source, ActionKind.Gather, "採集本區實有藥材，補足上次交貨量");
         if(position==region.Resource)
         {
-            if (herbs < previous.Quantity && ActionValidator.Validate(w, gather) is null) return gather;
+            if (previous is null && observed is null) return null;
+            bool quoteStillUseful = previous is not null || observed!.ExpiresAt > MarketOrders.Now(w) &&
+                FairHerbQuote(observed, market.Settings.Rules.DemoSurplusBidRatio!.Value);
+            if (quoteStillUseful && herbs < (previous?.Quantity ?? 1) && ActionValidator.Validate(w, gather) is null) return gather;
             if (herbs > 0) return Travel(region.Town, "攜帶已採的藥材返回市集");
-            return Inventory.Balance(w, region.ResourceOwner, "herb") == 0
-                ? Travel(region.Town, "本區藥材已耗盡，返回市集")
+            return !quoteStillUseful || Inventory.Balance(w, region.ResourceOwner, "herb") == 0
+                ? Travel(region.Town, !quoteStillUseful ? "所見買單已失效，返回市集" : "本區藥材已耗盡，返回市集")
                 : null;
         }
         if(actor.DemoLocationId!="town" || herbs!=0 || Inventory.Balance(w,actor.Id,"spirit-stone")>=actor.DesiredStones ||
             !market.Orders.Values.Any(o=>o.VenueId==region.MarketOwner && o.Side==MarketOrderSide.Buy &&
                 o.ResourceId=="herb" && o.Phase==MarketOrderPhase.Open && o.ExpiresAt>MarketOrders.Now(w) && o.OwnerId!=actor.Id))
             return null;
+        if (previous is null && !CanStartHerbSupply(w, market, actor, region)) return null;
         return ActionValidator.ValidateForTravel(w, gather) is null
             ? Travel(region.Resource, "已在本地市集看見藥草需求，前往本區藥地補貨")
             : null;
     }
+
+    private static bool CanStartHerbSupply(WorldState world, MarketOrderState market, CharacterState actor, WorldRegion region)
+    {
+        var venue = market.Settings.Rules.Venues.SingleOrDefault(item => item.Id == region.MarketOwner);
+        string target = region.Resource.ToString();
+        bool OnSupplyTrip(ActionIntent intent) => intent.TargetId == target && intent.Id.StartsWith("herb-trip:", StringComparison.Ordinal);
+        if (venue is null || !MarketOrders.IsAtVenue(world, actor, venue) ||
+            world.Pending.Any(item => OnSupplyTrip(item.Intent)) || world.Scheduled.Any(item => OnSupplyTrip(item.Intent)))
+            return false;
+        var quote = MarketOrders.Observe(world, actor.Id, venue.Id, "herb");
+        return quote is not null && FairHerbQuote(quote, market.Settings.Rules.DemoSurplusBidRatio!.Value);
+    }
+    private static bool FairHerbQuote(KnownOrderBook quote, decimal ratio) =>
+        quote.ReferencePrice > 0 && quote.Bids.Any(bid => bid.Price >= quote.ReferencePrice * ratio);
 
     internal static ActionIntent? LocalMaterialOrder(WorldState w, CharacterState actor, DecisionSource source)
     {
