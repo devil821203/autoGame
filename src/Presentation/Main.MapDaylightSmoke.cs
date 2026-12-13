@@ -42,6 +42,7 @@ public partial class Main
             GD.Print("MAP_DANGER_PASS observed=true unknown_hidden=true readonly=true");
             GD.Print("MAP_TRAVEL_ESTIMATE_PASS observed=true ap=true stamina=true unknown_hidden=true");
             VerifyHuntMapEntry(sample);
+            VerifyTravelWeightEntry(sample);
             canvas.KnownCells=new HashSet<HexCoord>{at};
             await VerifyMapAvatarPause(canvas, sample, at);
             VerifyMapAvatarCatchup(canvas, sample, at);
@@ -325,6 +326,28 @@ public partial class Main
             throw new InvalidOperationException("Map hunting action did not settle at the selected tile");
         panel.QueueFree();
         GD.Print("MAP_WILD_HUNT_ENTRY_PASS local=true unknown_hidden=true action_settled=true");
+    }
+
+    private void VerifyTravelWeightEntry(WorldState sample)
+    {
+        var world = WorldCodec.Clone(sample);
+        var map = world.HexMap!;
+        var actor = world.Characters.Single(character => character.Id == world.ControlledCharacterId);
+        var from = HexNavigation.Position(map, actor);
+        var to = from.Neighbors().First(cell => HexNavigation.Path(map, from, cell)?.Count == 1);
+        var rules = map.TravelLoadRules!;
+        world.Ledger.Add(new(world.NextSequence++, 0, "travel-weight-smoke", "$genesis", actor.Id, "wood",
+            (rules.MaximumWeight / rules.ItemWeight["wood"]) + 1, "Genesis"));
+        var panel = new HexMapPanel { ReadWorld = () => world, ReadKnownCells = _ => new HashSet<HexCoord> { from, to } };
+        AddChild(panel);
+        panel.Select(to);
+        var travel = panel.FindChildren("*", "Button", recursive: true, owned: false).OfType<Button>()
+            .Single(button => button.Text.StartsWith("旅行至選取地塊", StringComparison.Ordinal));
+        if (!travel.Disabled || !panel.FindChildren("*", "Label", recursive: true, owned: false).OfType<Label>()
+                .Any(label => label.Text.Contains("超出旅行上限", StringComparison.Ordinal)))
+            throw new InvalidOperationException("Map accepted an overloaded departure or omitted the current carry limit");
+        panel.QueueFree();
+        GD.Print("MAP_TRAVEL_WEIGHT_PASS overload_blocked=true status_visible=true");
     }
 
     private async Task VerifyMapRest(SubViewport viewport, HexMapCanvas canvas, WorldState original)

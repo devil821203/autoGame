@@ -57,6 +57,7 @@ internal static class HexIntegrity
                 t.LocalOrganizationId is not null && !w.Organizations.Any(o => o.Id == t.LocalOrganizationId))
                 throw new InvalidDataException("Invalid hex territory");
         HexRiverGeneration.Validate(map, tilesByCell);
+        map.TravelLoadRules?.Validate(w.Items);
         if (map.Bridges is { } bridges)
         {
             var directions = new HashSet<(HexCoord, HexCoord)>();
@@ -87,6 +88,9 @@ internal static class HexIntegrity
             if (actor is null || task is null || task.Intent.ActorId != trip.ActorId || task.Intent.TargetId != trip.TargetId ||
                 task.Intent.ResourceId != "travel" || task.Intent.Quantity != 1 || task.Intent.DurationTicks != 0 ||
                 trip.Remaining.Count == 0 || HexNavigation.Resolve(map, trip.TargetId) != trip.Remaining[^1]) throw new InvalidDataException("Invalid hex itinerary");
+            if (trip.Burden is { } load && (map.TravelLoadRules is not { } loadRules ||
+                load.StepTicks != loadRules.BurdenTicksPerStep || load.StepStamina != loadRules.BurdenStaminaPerStep))
+                throw new InvalidDataException("Invalid hex itinerary burden");
             var at = HexNavigation.Position(map, actor);
             foreach (var next in trip.Remaining)
             {

@@ -389,6 +389,53 @@ internal static class HexWorldTests
             }
             finally { if (File.Exists(file)) File.Delete(file); }
         }),
+        ("S04 heavy inventory changes actual travel AP time and stamina while overload blocks departure", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Travel burden", 73419, role);
+            var map = world.HexMap!;
+            var rules = map.TravelLoadRules!;
+            var player = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
+            var from = HexNavigation.Position(map, player);
+            var to = from.Neighbors().First(cell => map.Tiles.Any(tile => tile.Coord == cell && HexNavigation.Passable(tile)) &&
+                RegionGeometry.Allows(map, from, cell) && !HexNavigation.IsUnbridgedRiverCrossing(map, from, cell));
+            var request = Travel("s04-load-trip", to.ToString(), player.Id);
+            var light = HexTravelKnowledge.Estimate(world, player, request.TargetId, nearbyOnly: true)!.Value;
+            var heavyWorld = WorldCodec.Clone(world);
+            PutWood(heavyWorld, rules.BurdenWeight);
+            var heavy = HexTravelKnowledge.Estimate(heavyWorld, player, request.TargetId, nearbyOnly: true)!.Value;
+            Check(DemoTravelLoad.For(heavyWorld, player) is { Overloaded: false, Burden: not null } &&
+                heavy.DurationTicks == light.DurationTicks + rules.BurdenTicksPerStep &&
+                heavy.ActionPoints == heavy.DurationTicks && heavy.Stamina == light.Stamina + rules.BurdenStaminaPerStep,
+                "Travel estimate did not include the configured burden");
+            var engine = new SimulationEngine(heavyWorld);
+            engine.Submit(request);
+            engine.AdvanceTo(0);
+            var ongoing = engine.Snapshot();
+            Check(ongoing.HexMap!.Journeys.Single().Burden == new HexTravelBurden(rules.BurdenTicksPerStep, rules.BurdenStaminaPerStep) &&
+                ongoing.Time!.Charges.Any(charge => charge.ActionId == request.Id && charge.Cost == heavy.ActionPoints),
+                "The accepted journey did not charge the displayed AP or keep its burden");
+            var resumed = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(ongoing)));
+            long due = heavy.DurationTicks * DiscreteTime.SecondsPerStep(world);
+            resumed.AdvanceTo(due);
+            engine.AdvanceTo(due);
+            var arrived = engine.Snapshot();
+            Check(WorldCodec.Digest(arrived) == WorldCodec.Digest(resumed.Snapshot()) &&
+                arrived.Characters.Single(actor => actor.Id == player.Id).HexPosition == to &&
+                arrived.Events.Count(item => item.ActionId == request.Id && item.Kind == "TravelBurdenStaminaSpent") == 1,
+                "Heavy travel did not complete with exactly one burden cost after reload");
+
+            var blocked = WorldCodec.Clone(world);
+            PutWood(blocked, rules.MaximumWeight + 2);
+            Check(DemoTravelLoad.For(blocked, player) is { Overloaded: true } && ActionValidator.Validate(blocked, request) is not null,
+                "The hard limit did not prevent travel");
+            blocked.HexMap!.TravelLoadRules = null;
+            Check(ActionValidator.Validate(blocked, request) is null, "The new limit altered legacy movement");
+
+            void PutWood(WorldState fixture, int weight) => fixture.Ledger.Add(new(fixture.NextSequence++, 0,
+                "travel-load-fixture", "$genesis", player.Id, "wood", weight / rules.ItemWeight["wood"], "Genesis"));
+        }),
         ("S04 mountain headwaters merge across a region boundary and keep their lake outlet on reload", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

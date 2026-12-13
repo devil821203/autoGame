@@ -533,3 +533,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `world/playable-demo-frontier.json` 的 `Rivers.MountainHeadwaters` 設定最大山源數，候選 12，單位為山源地格數，可選 1–64。新局以固定湖海及下降的代理地勢產生固定河道，保存入快照，舊檔缺值繼續採用 Spacing 河帶規則。CrossingTicks、CrossingStamina、橋及淡水效果仍用共用入口。
 
 `settlements/playable-demo-mines.json` 保存正常 Demo 礦藏原料與開局用工候選。`OrePerDeposit` 為每礦上限 120 單位，可為 1–1000000。`InitialWorkers` 為主鎮初始礦工和該礦班額 1，須在聚落僱用上限內並保留既有農林及商店人力。市場礦料開局參考價沿用 settlements/runtime.json 店家賣價，成交後由市場機制更新。新局讀取快照；舊檔缺設定保留原礦及交易可用品項。
+
+`world/playable-demo-travel-load.json` 是 Demo 旅行負重候選。`MaximumWeight` 上限 240，`BurdenWeight` 重載線 120，重載每格增加 1 Tick／AP 與 1 體力。列出的食物、木材、礦物、鐵材、藥材、獸皮分別是 1、2、4、3、1、2 重量單位，未列品項不計。新局保存規則及出發時負擔，舊檔缺值沿原旅程。

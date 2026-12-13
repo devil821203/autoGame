@@ -190,11 +190,12 @@ public partial class HexMapPanel : VBoxContainer
         {
             var map = world.HexMap!;
             var actor = world.Characters.Single(c => c.Id == world.ControlledCharacterId);
-            if (HexTravelKnowledge.Waypoint(map, HexNavigation.Position(map, actor), destination, known) is not { } waypoint)
+            int penalty = DemoTravelLoad.For(world, actor)?.Burden?.StepTicks ?? 0;
+            if (HexTravelKnowledge.Waypoint(map, HexNavigation.Position(map, actor), destination, known, penalty) is not { } waypoint)
                 return null;
             destination = waypoint;
         }
-        return Target(world, destination);
+        return TravelTarget(world, destination);
     }
 
     public void Travel()
@@ -213,6 +214,25 @@ public partial class HexMapPanel : VBoxContainer
     private static ActionIntent HuntIntent(WorldState world, HexCoord cell) =>
         Intent(world, ActionKind.HuntSmallGame, cell.ToString()) with { ResourceId = "food", OrganizationId = null };
 
+    private string TravelTarget(WorldState world, HexCoord destination)
+    {
+        var actor = world.Characters.Single(c => c.Id == world.ControlledCharacterId);
+        if (actor.DemoRole is null || world.Time is not { } time || world.HexMap is not { Regional: not null } map)
+            return Target(world, destination);
+        int penalty = DemoTravelLoad.For(world, actor)?.Burden?.StepTicks ?? 0;
+        var route = HexNavigation.Path(map, HexNavigation.Position(map, actor), destination, out _, null, penalty);
+        if (route is null) return Target(world, destination);
+        int remaining = time.Budgets.FirstOrDefault(b => b.ActorId == actor.Id)?.Remaining ?? time.Rules.DailyActionPoints;
+        var tiles = map.Tiles.ToDictionary(tile => tile.Coord);
+        HexCoord? last = null;
+        foreach (var cell in route)
+        {
+            remaining -= HexNavigation.StepCost(map, last ?? HexNavigation.Position(map,actor), tiles[cell]) + penalty;
+            if (remaining < 0) break;
+            last = cell;
+        }
+        return (last ?? destination).ToString();
+    }
     public void Build()
     {
         var w = ReadWorld(); if (Selection is not { } cell || w.HexMap is null || definitions.Selected < 0 || !IsKnown(w, cell)) return;
@@ -304,6 +324,11 @@ public partial class HexMapPanel : VBoxContainer
             (trip is null ? "" : $"｜旅行剩餘 {trip.Remaining.Count} 格") + "\n建築：" +
             string.Join("、", buildings.Select(b => map.BuildingDefinitions.Single(d => d.Id == b.DefinitionId).Name + " " + StatusName(b.Status)));
         if (DemoWildlifeDanger.At(w, tile) is int danger) details.Text += $"\n地區危險度：{danger}/100";
+        if (DemoTravelLoad.For(w, actor) is { } load)
+        {
+            string status = load.Overloaded ? "（超出旅行上限）" : load.Burden is not null ? "（重載）" : "";
+            details.Text += $"\n負重 {load.Weight}/{load.Limit}{status}";
+        }
         if (DemoWildHuntingActions.Abundance(w, w.ControlledCharacterId, tile.Coord) is int abundance)
         {
             details.Text += $"\n小型獵物豐富度：{abundance}/100";

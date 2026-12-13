@@ -95,11 +95,17 @@ public sealed class HexMapState
     public List<HexBridge>? Bridges { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public HexRiverNetwork? RiverNetwork { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DemoTravelLoadRules? TravelLoadRules { get; set; }
     public List<HexJourney> Journeys { get; set; } = [];
     public List<BuildingDefinition> BuildingDefinitions { get; set; } = [];
     public List<HexBuilding> Buildings { get; set; } = [];
 }
-public sealed record HexJourney(string ActorId, string IntentId, string TargetId, List<HexCoord> Remaining);
+public sealed record HexJourney(string ActorId, string IntentId, string TargetId, List<HexCoord> Remaining)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public HexTravelBurden? Burden { get; init; }
+}
 public sealed record BuildingDefinition(string Id, string Name, OrganizationKind Kind, long Cost, long Ticks, string? Service = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     Dictionary<string, long>? Materials = null);
@@ -150,10 +156,10 @@ public static class HexNavigation
         Path(map,from,to,out duration,null);
 
     public static List<HexCoord>? Path(HexMapState map, HexCoord from, HexCoord to, out long duration,
-        IReadOnlySet<HexCoord>? avoid)
+        IReadOnlySet<HexCoord>? avoid, int extraStepTicks = 0)
     {
         var previous = new Dictionary<HexCoord, HexCoord>();
-        duration = Search(map, from, to, avoid, previous);
+        duration = Search(map, from, to, avoid, previous, extraStepTicks: extraStepTicks);
         if (duration == long.MaxValue) return null;
         var path = new List<HexCoord>();
         for (var at = to; at != from; at = previous[at]) path.Add(at);
@@ -162,8 +168,9 @@ public static class HexNavigation
     }
 
     private static long Search(HexMapState map, HexCoord from, HexCoord to, IReadOnlySet<HexCoord>? avoid,
-        Dictionary<HexCoord, HexCoord>? previous, IReadOnlyDictionary<HexCoord, HexTile>? tiles = null)
+        Dictionary<HexCoord, HexCoord>? previous, IReadOnlyDictionary<HexCoord, HexTile>? tiles = null, int extraStepTicks = 0)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(extraStepTicks);
         if (from == to)
         {
             var start = tiles is null ? map.Tiles.FirstOrDefault(tile => tile.Coord == to) : tiles.GetValueOrDefault(to);
@@ -177,7 +184,7 @@ public static class HexNavigation
         // Use a lower bound for estimation only. Recorded paths retain Dijkstra's tie order.
         long minimumStep = previous is null && topology?.Frontier?.Rules.Rivers?.CrossingTicks is not < 0
             ? Math.Max(0, Math.Min(Math.Min(map.Movement.PlainsTicks, map.Movement.ForestTicks),
-                Math.Min(map.Movement.DesertTicks, topology?.Frontier?.Rules.RoadTicks ?? int.MaxValue)))
+                Math.Min(map.Movement.DesertTicks, topology?.Frontier?.Rules.RoadTicks ?? int.MaxValue))) + extraStepTicks
             : 0;
         long Estimate(HexCoord cell, long cost) => minimumStep == 0
             ? cost : checked(cost + minimumStep * cell.DistanceTo(to));
@@ -196,7 +203,7 @@ public static class HexNavigation
                 if (visited && old <= costAt) continue;
                 var region = topology is null ? null : RegionGeometry.At(map, next);
                 if (topology is not null && !RegionGeometry.Allows(topology, at, next, origin, region)) continue;
-                int stepCost = Cost(map, tile, region) + RiverCrossingCost(map, at, next);
+                int stepCost = checked(Cost(map, tile, region) + RiverCrossingCost(map, at, next) + extraStepTicks);
                 long cost = checked(costAt + stepCost);
                 if (visited && old <= cost) continue;
                 costs[next] = cost;
@@ -217,9 +224,9 @@ public static class HexNavigation
         public long Estimate(HexCoord from, HexCoord to, IReadOnlySet<HexCoord>? avoid = null) =>
             Search(map, from, to, avoid, null, tiles);
 
-        public long Estimate(CharacterState actor, string target) =>
+        public long Estimate(CharacterState actor, string target, int extraStepTicks = 0) =>
             RegionGeometry.Resolve(map, actor, target) is { } to
-                ? Estimate(Position(map, actor), to)
+                ? Search(map, Position(map, actor), to, null, null, tiles, extraStepTicks)
                 : long.MaxValue;
     }
 
@@ -227,6 +234,7 @@ public static class HexNavigation
     {
         if (world.HexMap is not { } map) return DemoMap.TravelTicks(actor.DemoLocationId, target, world.MapRules);
         if (RegionGeometry.Resolve(map,actor,target) is not { } to) return long.MaxValue;
-        return Duration(map, Position(map,actor), to);
+        int penalty = DemoTravelLoad.For(world, actor)?.Burden?.StepTicks ?? 0;
+        return Search(map, Position(map, actor), to, null, null, extraStepTicks: penalty);
     }
 }

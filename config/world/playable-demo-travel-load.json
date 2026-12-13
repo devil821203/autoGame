@@ -1,0 +1,14 @@
+{
+  "MaximumWeight": 240,
+  "BurdenWeight": 120,
+  "BurdenTicksPerStep": 1,
+  "BurdenStaminaPerStep": 1,
+  "ItemWeight": {
+    "food": 1,
+    "wood": 2,
+    "mineral": 4,
+    "iron-material": 3,
+    "herb": 1,
+    "beast-hide": 2
+  }
+}

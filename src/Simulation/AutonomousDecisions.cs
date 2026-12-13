@@ -33,7 +33,7 @@ internal static class AutonomousDecisions
         var recentSuccessions = w.SocialOffers.Where(o => o.Kind == SocialOfferKind.Succession &&
             (o.Status == SocialOfferStatus.Pending || o.ExpiresTick > w.Clock.Tick)).ToLookup(o => o.FromId, StringComparer.Ordinal);
         // Planning only queues intents. Map edits and movement occur after this batch.
-        Dictionary<(string Region, string Place, HexCoord? Cell, string Destination),long>? travelTimes = null;
+        Dictionary<(string Region, string Place, HexCoord? Cell, string Destination, int WeightPenalty),long>? travelTimes = null;
         HexNavigation.DurationEstimator? travelEstimator = null;
         foreach (var actor in ordered)
         {
@@ -255,11 +255,12 @@ internal static class AutonomousDecisions
             if (destination is null || destination == actor.DemoLocationId || HexBuildingActions.HasService(w, actor, destination) ||
                 ActionValidator.ValidateForTravel(w, intent) is not null) return candidate;
             travelTimes ??= new();
-            var trip = (actor.RegionId, actor.DemoLocationId, actor.HexPosition, destination);
+            int penalty = DemoTravelLoad.For(w, actor)?.Burden?.StepTicks ?? 0;
+            var trip = (actor.RegionId, actor.DemoLocationId, actor.HexPosition, destination, penalty);
             if (!travelTimes.TryGetValue(trip, out long ticks))
             {
                 ticks = w.HexMap is { } map
-                    ? (travelEstimator ??= new(map)).Estimate(actor, destination)
+                    ? (travelEstimator ??= new(map)).Estimate(actor, destination, penalty)
                     : HexNavigation.Duration(w, actor, destination);
                 travelTimes.Add(trip, ticks);
             }

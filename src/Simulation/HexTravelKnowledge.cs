@@ -12,7 +12,8 @@ public static class HexTravelKnowledge
             return null;
 
         var from = HexNavigation.Position(map, actor);
-        var route = HexNavigation.Path(map, from, target, out long duration);
+        var burden = DemoTravelLoad.For(world, actor)?.Burden;
+        var route = HexNavigation.Path(map, from, target, out long duration, null, burden?.StepTicks ?? 0);
         if (route is not { Count: > 0 } || nearbyOnly && route.Any(cell => from.DistanceTo(cell) > 1)) return null;
 
         long? stamina = null;
@@ -22,7 +23,7 @@ public static class HexTravelKnowledge
             var previous = from;
             foreach (var cell in route)
             {
-                amount += HexNavigation.CrossingStamina(map, previous, cell);
+                amount += HexNavigation.CrossingStamina(map, previous, cell) + (burden?.StepStamina ?? 0);
                 previous = cell;
             }
             stamina = amount;
@@ -32,20 +33,20 @@ public static class HexTravelKnowledge
 
     // Movement commands use the normal shortest path. Pick the furthest waypoint on
     // a known detour whose actual dispatched route also stays inside observed cells.
-    public static HexCoord? Waypoint(HexMapState map, HexCoord from, HexCoord destination, IReadOnlySet<HexCoord> known)
+    public static HexCoord? Waypoint(HexMapState map, HexCoord from, HexCoord destination, IReadOnlySet<HexCoord> known, int extraStepTicks = 0)
     {
         if (!known.Contains(destination)) return null;
-        var direct = HexNavigation.Path(map, from, destination);
+        var direct = HexNavigation.Path(map, from, destination, out _, null, extraStepTicks);
         if (direct is null) return null;
         if (direct.All(known.Contains)) return destination;
 
         var unknown = map.Tiles.Where(tile => !known.Contains(tile.Coord)).Select(tile => tile.Coord).ToHashSet();
-        var detour = HexNavigation.Path(map, from, destination, out _, unknown);
+        var detour = HexNavigation.Path(map, from, destination, out _, unknown, extraStepTicks);
         if (detour is null) return null;
         for (int index = detour.Count - 2; index >= 0; index--)
         {
             var waypoint = detour[index];
-            if (HexNavigation.Path(map, from, waypoint) is { } segment && segment.All(known.Contains))
+            if (HexNavigation.Path(map, from, waypoint, out _, null, extraStepTicks) is { } segment && segment.All(known.Contains))
                 return waypoint;
         }
         return null;
