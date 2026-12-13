@@ -20,11 +20,14 @@ public sealed record LootReceipt(string CombatId, long Tick, string WinnerId, st
 
 public static class CombatMath
 {
-    public static int Damage(int attack, int defense, int multiplier = 1, int variance = 0, int? defenseScale = null)
+    public static int Damage(int attack, int defense, int multiplier = 1, int variance = 0, int? defenseScale = null,
+        int damagePercent = 100)
     {
-        long raw = (long)attack * multiplier + variance;
+        long baseDamage = (long)attack * multiplier + variance;
+        if (defenseScale is null && damagePercent == 100) return (int)Math.Clamp(baseDamage - defense, 1, 100);
+        decimal raw = damagePercent == 100 ? baseDamage : decimal.Floor(baseDamage * (decimal)damagePercent / 100);
         if (defenseScale is not int scale) return (int)Math.Clamp(raw - defense, 1, 100);
-        decimal reduced = decimal.Floor((decimal)raw * scale / ((long)scale + Math.Max(0, defense)));
+        decimal reduced = decimal.Floor(raw * scale / ((long)scale + Math.Max(0, defense)));
         return (int)Math.Clamp(reduced, 1, 100);
     }
 }

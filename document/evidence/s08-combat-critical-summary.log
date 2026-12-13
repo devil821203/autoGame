@@ -1,0 +1,6 @@
+2026-12-13 S08 G07 三系會心。新局可選 Demo 設定 10% 會心、傷害 150%，先判命中，再增幅並經原防禦及對應護盾。舊快照缺欄位沿原流程，未命中不會心。
+第一次測試 13/14，戰鬥結束後從已清理之戰棋護盾讀取造成測試空值。第二次 13/14，凡人對照測試本來沒有炁障。改用成功結算事件核對實際吸收，並明確配置有炁障的對照者。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s08-critical/final-core：0 警告及 0 錯誤。
+dotnet .tools/s08-critical/final-core/Acceptance.dll --board-battle-only：14/14。完整回歸 736/736。
+dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false，Godot --path src/Presentation --resolution <1280x720|1920x1080> -- --demo-board-channels-smoke：兩視窗 2/2。獨立版本腳本也要求命中及會心標記。
+證據 .tools/s08-critical/{board,retest-board,final-build,final-board,final-full,presentation-debug,gui-1280x720,gui-1920x1080}.log。G08、G09、G10 及 T17 待實作。

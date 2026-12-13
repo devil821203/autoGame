@@ -54,6 +54,43 @@ internal static class BoardBattleTests
             int defender = battle.BoardBattle.Fighters.FindIndex(fighter => fighter.ActorId == wolf.Id);
             battle.BoardBattle.Fighters[defender] = battle.BoardBattle.Fighters[defender] with { Cell = front };
             var rules = battle.CombatRules!.DemoChannels!;
+            int DamageReported(BoardAttackChannel channel, DemoCriticalRules? critical, out WorldState settled)
+            {
+                var snapshot = WorldCodec.Clone(battle);
+                int opponent = snapshot.Characters.FindIndex(character => character.Id == wolf.Id);
+                snapshot.Characters[opponent] = snapshot.Characters[opponent] with
+                {
+                    MortalCultivation = snapshot.Characters[index].MortalCultivation
+                };
+                snapshot.CombatRules = snapshot.CombatRules! with
+                {
+                    DemoChannels = rules with { Hit = null, Critical = critical }
+                };
+                var simulated = new SimulationEngine(snapshot);
+                simulated.Submit(Strike(snapshot, "s08-critical", channel));
+                simulated.Step();
+                settled = simulated.Snapshot();
+                string detail = settled.Events.Single(item => item.Kind == "BoardAttacked" &&
+                    item.Detail.StartsWith(actor.Id + "->", StringComparison.Ordinal)).Detail;
+                return int.Parse(detail[(detail.LastIndexOf(':') + 1)..]);
+            }
+            foreach (var channel in Enum.GetValues<BoardAttackChannel>())
+            {
+                int baseDamage = DamageReported(channel, null, out var ordinary);
+                int criticalDamage = DamageReported(channel, new(100, 200), out var critical);
+                Check(criticalDamage > baseDamage &&
+                    !ordinary.Events.Any(item => item.Kind == "BoardCriticalHit") &&
+                    critical.Events.Any(item => item.Kind == "BoardCriticalHit" &&
+                        item.Detail == $"{actor.Id}->{wolf.Id}:{channel}"),
+                    $"{channel} critical did not amplify its own damage or preserve legacy default");
+                if (channel != BoardAttackChannel.Physical)
+                {
+                    var settlement = critical.Events.Single(item => item.Kind == "BoardChannelAttack" &&
+                        item.Detail.Split('|').ElementAtOrDefault(2) == actor.Id).Detail.Split('|');
+                    Check(int.Parse(settlement[5]) == (channel == BoardAttackChannel.Spirit ? 3 : 4),
+                        $"{channel} critical bypassed or crossed its own barrier");
+                }
+            }
             var missed = WorldCodec.Clone(battle);
             missed.CombatRules = missed.CombatRules! with { DemoChannels = rules with { Hit = new(100, 0, 2) } };
             missed.DemoAttributes = missed.DemoAttributes! with
@@ -71,7 +108,8 @@ internal static class BoardBattleTests
             var missedTurn = unlucky.Snapshot();
             Check(missedTurn.Characters.Single(character => character.Id == wolf.Id).Health == wolf.Health &&
                 missedTurn.Characters[index].MortalCultivation!.DemoLife!.TrueQi == 16 - rules.TrueQiCost &&
-                missedTurn.Events.Any(item => item.Kind == "BoardAttackMissed" && item.Detail.StartsWith(actor.Id + "->", StringComparison.Ordinal)),
+                missedTurn.Events.Any(item => item.Kind == "BoardAttackMissed" && item.Detail.StartsWith(actor.Id + "->", StringComparison.Ordinal)) &&
+                !missedTurn.Events.Any(item => item.Kind == "BoardCriticalHit" && item.Detail.StartsWith(actor.Id + "->", StringComparison.Ordinal)),
                 "A legal spell miss skipped its casting cost or damaged the target");
             var auto = WorldCodec.Clone(battle);
             auto.BoardBattle!.PlayerAutoCombat = true;

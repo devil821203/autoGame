@@ -452,7 +452,7 @@ public partial class BoardBattlePanel : VBoxContainer
                 $"{caster} 對 {guarded} 施展{ChannelName(type)}";
         }
         if (e.Kind == "BoardMoveRejected" && names.TryGetValue(e.Detail, out string? mover)) return $"{mover} 無法移動";
-        if (e.Kind is not ("BoardMoved" or "BoardAttacked" or "BoardAttackRejected" or "BoardAttackMissed")) return null;
+        if (e.Kind is not ("BoardMoved" or "BoardAttacked" or "BoardAttackRejected" or "BoardAttackMissed" or "BoardCriticalHit")) return null;
         int suffix = e.Detail.LastIndexOf(':');
         if (suffix < 0) return null;
         string actors = e.Detail[..suffix];
@@ -462,6 +462,7 @@ public partial class BoardBattlePanel : VBoxContainer
             !names.TryGetValue(actors[(arrow + 2)..], out string? targetName)) return null;
         if (e.Kind == "BoardAttackRejected") return $"{attacker} 未能攻擊 {targetName}";
         if (e.Kind == "BoardAttackMissed") return $"{attacker} 攻擊 {targetName}，未命中";
+        if (e.Kind == "BoardCriticalHit") return $"{attacker} 攻擊 {targetName}，會心一擊";
         return int.TryParse(e.Detail.AsSpan(suffix + 1), out int damage) ? $"{attacker} 攻擊 {targetName}，造成 {damage} 點傷害" : null;
     }
 }

@@ -53,7 +53,17 @@ public static class DemoBoardChannels
             BoardAttackChannel.Spell => (DemoAttribute.QiPrecision, DemoAttribute.QiSense),
             _ => (DemoAttribute.Dexterity, DemoAttribute.Senses)
         };
-        int chance = rules.Chance(Stat(world, actor, precision), Stat(world, target, perception));
+        return Roll(world, rules.Chance(Stat(world, actor, precision), Stat(world, target, perception)));
+    }
+
+    internal static int CriticalDamagePercent(WorldState world)
+    {
+        var rules = world.CombatRules?.DemoChannels?.Critical;
+        return rules is not null && Roll(world, rules.ChancePercent) ? rules.DamagePercent : 100;
+    }
+
+    private static bool Roll(WorldState world, int chance)
+    {
         if (chance >= 100) return true;
         if (chance <= 0) return false;
         var random = new SeededRandom(world.RandomState);
@@ -62,11 +72,12 @@ public static class DemoBoardChannels
         return roll < chance;
     }
 
-    internal static int Apply(WorldState world, BoardBattle battle, CharacterState actor, CharacterState target, BoardAttackChannel channel, bool hits)
+    internal static int Apply(WorldState world, BoardBattle battle, CharacterState actor, CharacterState target,
+        BoardAttackChannel channel, bool hits, int damagePercent)
     {
         var rules = world.CombatRules!.DemoChannels!;
         var barrier = Reserve(battle, target.Id);
-        var (reduced, blocked) = hits ? Preview(world, battle, actor, target, channel, rules) : (0, 0);
+        var (reduced, blocked) = hits ? Preview(world, battle, actor, target, channel, rules, damagePercent) : (0, 0);
         if (channel == BoardAttackChannel.Spirit)
         {
             var charge = Reserve(battle, actor.Id);
@@ -94,13 +105,14 @@ public static class DemoBoardChannels
     }
 
     private static (int Reduced, int Blocked) Preview(WorldState world, BoardBattle battle, CharacterState actor,
-        CharacterState target, BoardAttackChannel channel, DemoCombatChannelRules rules)
+        CharacterState target, BoardAttackChannel channel, DemoCombatChannelRules rules, int damagePercent)
     {
         var shield = Reserve(battle, target.Id);
         bool spirit = channel == BoardAttackChannel.Spirit;
         int attack = Stat(world, actor, spirit ? DemoAttribute.SpiritAttack : DemoAttribute.SpellAttack);
         int defense = Stat(world, target, spirit ? DemoAttribute.SpiritDefense : DemoAttribute.SpellDefense);
-        int reduced = CombatMath.Damage(attack, defense, defenseScale: spirit ? rules.SpiritDefenseScale : rules.SpellDefenseScale);
+        int reduced = CombatMath.Damage(attack, defense,
+            defenseScale: spirit ? rules.SpiritDefenseScale : rules.SpellDefenseScale, damagePercent: damagePercent);
         int barrier = Stat(world, target, spirit ? DemoAttribute.SpiritShield : DemoAttribute.QiShield);
         int spent = spirit ? shield.SpiritAbsorbed : shield.QiAbsorbed;
         return (reduced, Math.Min(reduced, Math.Max(0, barrier - spent)));

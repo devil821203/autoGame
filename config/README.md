@@ -553,3 +553,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `world/playable-demo-forage.json` 提供森林每格每日 2 份（1–10），淡水充沛加 1 份（0–10），採集耗 1 AP（1–10）及同類活動體力。每日依共用日曆重置可採量，保留已採收據；舊檔無配置沿原旅行與狩獵。
 
 `combat/playable-demo-channels.json` 的 `Hit` 為 Demo 候選。基礎命中 100%（1–100），最低 10%（0–基礎），各系精度減感知每點 2 個百分點（1–20）。真實施展落空仍支付代價。舊快照無欄位時沿既有必中。
+
+`combat/playable-demo-channels.json` 的 `Critical` 為 Demo 候選，會心機率 10%（0–100），傷害 150%（101–300），命中後才擲骰，增幅再經對應防禦與護盾。舊快照缺欄位時沿原傷害。

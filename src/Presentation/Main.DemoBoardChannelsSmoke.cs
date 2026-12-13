@@ -39,6 +39,8 @@ public partial class Main
                     DemoLife = cultivation.DemoLife! with { VitalityLimit = battle.Time!.DemoLifeRules!.FirstRealmYears, TrueQi = 16 }
                 }
             };
+            var rules = battle.CombatRules!.DemoChannels!;
+            battle.CombatRules = battle.CombatRules with { DemoChannels = rules with { Critical = new(100, 150) } };
             simulation = new SimulationEngine(battle);
             board.Refresh(battle);
             if (!channel.Visible || channel.ItemCount != 3) throw new InvalidOperationException("Cultivator attack selector is missing channels");
@@ -51,10 +53,10 @@ public partial class Main
             board.Refresh(settled);
             if (settled.Events.Count(item => item.ActionId == "ui-demo-channel" && item.Kind == "BoardChannelAttack" &&
                 item.Detail.Contains("|Spirit|", StringComparison.Ordinal)) != 1 ||
-                !board.CombatLogText.Contains("靈魂攻擊", StringComparison.Ordinal))
+                !board.CombatLogText.Contains("靈魂攻擊", StringComparison.Ordinal) ||
+                !board.CombatLogText.Contains("會心一擊", StringComparison.Ordinal))
                 throw new InvalidOperationException("Board channel did not dispatch and display the resolved skill");
 
-            var rules = battle.CombatRules!.DemoChannels!;
             battle.CombatRules = battle.CombatRules with { DemoChannels = rules with { Hit = new(100, 0, 2) } };
             battle.DemoAttributes = battle.DemoAttributes! with
             {
@@ -79,6 +81,7 @@ public partial class Main
                 !board.CombatLogText.Contains("未命中", StringComparison.Ordinal))
                 throw new InvalidOperationException("Board did not display a spell miss with its casting cost");
             GD.Print("DEMO_BOARD_ACCURACY_PASS missed=true cost_paid=true target_unchanged=true");
+            GD.Print("DEMO_BOARD_CRITICAL_PASS spirit_selected=true critical_visible=true");
             GD.Print("DEMO_BOARD_CHANNELS_PASS mortal_hidden=true cultivator_selection=true skill_settled=true");
             GetTree().Quit();
         }

@@ -120,14 +120,16 @@ internal static class BoardBattleActions
                     var attacker = Actor(id);
                     var defender = Actor(targetId);
                     bool hits = DemoBoardChannels.Hits(w, attacker, defender, order.Channel);
+                    int damagePercent = hits ? DemoBoardChannels.CriticalDamagePercent(w) : 100;
                     int damage = 0;
                     if (order.Channel != BoardAttackChannel.Physical)
-                        damage = DemoBoardChannels.Apply(w, b, attacker, defender, order.Channel, hits);
+                        damage = DemoBoardChannels.Apply(w, b, attacker, defender, order.Channel, hits, damagePercent);
                     else if (hits)
                     {
                         var attack = CharacterProgression.Stats(attacker, w.Advancement);
                         var defense = CharacterProgression.Stats(defender, w.Advancement);
-                        damage = CombatMath.Damage(attack.Attack, defense.Defense, defenseScale: w.CombatRules?.PhysicalDefenseScale);
+                        damage = CombatMath.Damage(attack.Attack, defense.Defense,
+                            defenseScale: w.CombatRules?.PhysicalDefenseScale, damagePercent: damagePercent);
                     }
                     if (hits)
                     {
@@ -135,6 +137,8 @@ internal static class BoardBattleActions
                         w.Characters[index] = defender with { Health = Math.Max(0, defender.Health - damage) };
                         EventDecisions.Request(w,targetId,DecisionTrigger.StateChanged);
                         if (order.Channel == BoardAttackChannel.Physical) EquipmentDurabilityActions.CombatHit(w,b.Id,id,targetId,damage);
+                        if (damagePercent > 100)
+                            ActionExecutor.Emit(w, b.Id, "BoardCriticalHit", $"{id}->{targetId}:{order.Channel}");
                         ActionExecutor.Emit(w, b.Id, "BoardAttacked", $"{id}->{targetId}:{damage}");
                     }
                     else ActionExecutor.Emit(w, b.Id, "BoardAttackMissed", $"{id}->{targetId}:{order.Channel}");

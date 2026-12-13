@@ -8,5 +8,9 @@
     "BasePercent": 100,
     "MinimumPercent": 10,
     "PercentPerPoint": 2
+  },
+  "Critical": {
+    "ChancePercent": 10,
+    "DamagePercent": 150
   }
 }
