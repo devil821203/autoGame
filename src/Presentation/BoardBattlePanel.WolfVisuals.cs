@@ -37,14 +37,8 @@ public partial class BoardBattlePanel
         foreach (var view in wolfViews.Values) SetWolfFrame(view, now);
     }
 
-    private void RefreshWolf(Button cell, CharacterState? actor, bool animateRound)
+    private void RefreshWolf(Button cell, CharacterState actor, bool animateRound)
     {
-        if (actor is not { MonsterKind: MonsterKind.Wolf })
-        {
-            cell.Icon = null;
-            return;
-        }
-
         var previous = wolfViews.GetValueOrDefault(actor.Id);
         var reaction = previous?.Reaction ?? WolfPose.Idle;
         ulong until = previous?.ReactionUntil ?? 0;

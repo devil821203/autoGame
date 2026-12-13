@@ -63,6 +63,7 @@ public partial class BoardBattlePanel : VBoxContainer
     {
         wolfIcon = GD.Load<Texture2D>("res://assets/monsters/mountain_wolf_v01.png");
         LoadWolfFrames();
+        LoadWandererFrames();
         guidance = new Label(); AddChild(guidance);
         var strategy = new HFlowContainer(); AddChild(strategy);
         autoCombat = new CheckButton { Text = "玩家自動戰鬥", TooltipText = "啟用後每輪自動移動與普攻，手動提交的當輪指令優先；仍需推進Tick。" };
@@ -217,6 +218,7 @@ public partial class BoardBattlePanel : VBoxContainer
     public override void _Process(double delta)
     {
         AnimateWolves();
+        AnimateWanderer();
         if (centerFrames == 0 || --centerFrames != 0 || !battlefield.IsVisibleInTree() ||
             !followCamera.ButtonPressed || followedCell is null) return;
 
@@ -545,6 +547,7 @@ public partial class BoardBattlePanel : VBoxContainer
                 ClearRoundEffects();
                 displayedHealth.Clear();
                 wolfViews.Clear();
+                wandererView = null;
                 foreach (var (key,button) in cells) { button.Text=$"{key.Item2},{key.Item3}"; button.Modulate=Colors.White; button.Icon=null; }
                 enemyIds=[]; attackTargets.Clear(); move=null; target=null; displayedRound=-1; displayedBattleId=null;
             }
@@ -583,6 +586,7 @@ public partial class BoardBattlePanel : VBoxContainer
         {
             displayedHealth.Clear();
             wolfViews.Clear();
+            wandererView = null;
         }
         if (newBattle || displayedRound != b.Round)
         {
@@ -593,6 +597,8 @@ public partial class BoardBattlePanel : VBoxContainer
         displayedBattleId = b.Id;
         displayedRound = b.Round;
         if (showHits) ShowAttackEffects(w, b);
+        var wandererAction = showHits && controlled.DemoRole is not null
+            ? ResolvedWandererAction(w, b, controlled.Id) : null;
         displayedEventBoundary = w.NextSequence;
         var enemies = b.Fighters.Where(f => player is not null && f.Side != player.Side &&
             !BoardBattleGeometry.Concealed(b, f.ActorId, b.Round + 1) &&
@@ -632,13 +638,15 @@ public partial class BoardBattlePanel : VBoxContainer
         guideWater.TooltipText = waterError ?? (waterCost is int waterQi
             ? $"借用本地川湖水流，消耗 {waterQi} 點真炁。命中並使敵人受傷時推往後排空格。" : "");
         wolfRefresh++;
+        if (player is null || controlled.DemoRole is null) wandererView = null;
         foreach (var pair in cells)
         {
             var f = b.Fighters.SingleOrDefault(f => f.Side == pair.Key.Item1 && f.Cell == new BattleCell(pair.Key.Item2, pair.Key.Item3) &&
                 (f.Side == player?.Side || b.Phase != BoardBattlePhase.Active || !BoardBattleGeometry.Concealed(b, f.ActorId, b.Round)));
             var actor = f is null ? null : w.Characters.Single(c => c.Id == f.ActorId);
             pair.Value.Text = actor is null ? $"{pair.Key.Item2},{pair.Key.Item3}" : $"{actor.Name}\nHP {actor.Health}";
-            RefreshWolf(pair.Value, actor, showHits);
+            if (actor?.MonsterKind == MonsterKind.Wolf) RefreshWolf(pair.Value, actor, showHits);
+            else RefreshWanderer(pair.Value, actor, controlled.Id, wandererAction, showHits);
             pair.Value.Modulate = actor?.Health == 0 ? Colors.Gray : f?.ActorId == w.ControlledCharacterId ? Colors.LightSkyBlue : f?.ActorId == target ? Colors.LightCoral : Colors.White;
             if (actor is null) continue;
             if (showHits && displayedHealth.TryGetValue(actor.Id, out int before) && actor.Health < before)

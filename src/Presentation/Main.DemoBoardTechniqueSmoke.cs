@@ -49,13 +49,40 @@ public partial class Main
             var choices = (OptionButton)panel.FindChild("BoardTechniqueChoices", true, false);
             if (!action.Visible || action.Disabled || !choices.GetItemText(0).Contains("柳溪劍法"))
                 throw new InvalidOperationException("The learned technique did not become a legal local attack");
-            action.EmitSignal(Button.SignalName.Pressed);
+            panel.ShowResolvedRound(() =>
+            {
+                action.EmitSignal(Button.SignalName.Pressed);
+                panel.Refresh(simulator.Snapshot());
+            });
             var result = simulator.Snapshot();
             panel.Refresh(result);
             if (result.BoardBattle!.TechniqueUses?.SingleOrDefault() is not { TechniqueId: skill, StaminaCost: > 0 } ||
                 result.Characters[index].Stamina!.Current >= battle.Characters[index].Stamina!.Current ||
                 !panel.CombatLogText.Contains("柳溪劍法"))
                 throw new InvalidOperationException("The selected technique did not spend and report its actual stamina");
+            var fighter = result.BoardBattle.Fighters.Single(actor => actor.ActorId == player);
+            var cell = (Button)panel.FindChild($"BattleCell_{fighter.Side}_{fighter.Cell.Row}_{fighter.Cell.Depth}", true, false);
+            if (cell.Icon is not AtlasTexture || cell.Icon != panel.WandererFrame("wanderer_male", WandererBattlePose.Strike))
+                throw new InvalidOperationException("The real learned strike did not select the starting male battle pose");
+            var reactions = WorldCodec.Clone(result);
+            var previous = reactions.Characters[index];
+            if (previous.Health < 2) throw new InvalidOperationException("Insufficient health for the render test");
+            reactions.Characters[index] = previous with { Health = previous.Health - 1 };
+            reactions.BoardBattle!.Round++;
+            string digest = WorldCodec.Digest(reactions);
+            panel.ShowResolvedRound(() => panel.Refresh(reactions));
+            if (cell.Icon != panel.WandererFrame("wanderer_male", WandererBattlePose.Hurt) ||
+                WorldCodec.Digest(reactions) != digest)
+                throw new InvalidOperationException("A reduced health snapshot did not show the hurt pose");
+            reactions.Characters[index] = previous with { Health = 0 };
+            reactions.BoardBattle.Round++;
+            panel.ShowResolvedRound(() => panel.Refresh(reactions));
+            if (cell.Icon != panel.WandererFrame("wanderer_male", WandererBattlePose.Down))
+                throw new InvalidOperationException("The downed hero was not rendered with its own appearance");
+            panel.Refresh(result);
+            if (cell.Icon == panel.WandererFrame("wanderer_male", WandererBattlePose.Strike))
+                throw new InvalidOperationException("Refreshing an earlier round replayed the attack portrait");
+            GD.Print("DEMO_WANDERER_STRIKE_POSES_PASS actual_technique=true hurt=true down=true earlier_round_replay=false");
 
             GD.Print("DEMO_BOARD_TECHNIQUE_PASS learned_only=true real_stamina=true activity_log=true");
             GetTree().Quit();

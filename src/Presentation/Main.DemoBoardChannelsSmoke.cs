@@ -12,7 +12,7 @@ public partial class Main
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
                 .Single(item => item.Id == "wanderer");
-            var world = PlayableDemoScenario.Create("戰鬥屬性驗收", 73419, role);
+            var world = PlayableDemoScenario.Create("戰鬥屬性驗收", 73419, role, appearanceId: "wanderer_female");
             var wolf = world.Characters.Single(actor => actor.MonsterKind == MonsterKind.Wolf);
             var den = world.HexMap!.NodeHistory!.Single(node => node.Kind == HexWorldNodeKind.MonsterDen);
             int actorIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
@@ -64,7 +64,11 @@ public partial class Main
             if (!attack.IsVisibleInTree() || attack.Disabled)
                 throw new InvalidOperationException("A legal selected spirit attack could not be submitted");
             board.PressAttackButton();
-            simulation.Step();
+            board.ShowResolvedRound(() =>
+            {
+                simulation.Step();
+                board.Refresh(simulation.Snapshot());
+            });
             var settled = simulation.Snapshot();
             board.Refresh(settled);
             if (settled.Events.Count(item => item.ActionId == "ui-demo-channel" && item.Kind == "BoardChannelAttack" &&
@@ -73,6 +77,11 @@ public partial class Main
                 !board.CombatLogText.Contains("會心一擊", StringComparison.Ordinal) ||
                 !board.CombatLogText.Contains("受魂擾", StringComparison.Ordinal))
                 throw new InvalidOperationException("Board channel did not dispatch and display the resolved skill");
+            var caster = settled.BoardBattle!.Fighters.Single(fighter => fighter.ActorId == actor.Id);
+            var casterCell = (Button)board.FindChild($"BattleCell_{caster.Side}_{caster.Cell.Row}_{caster.Cell.Depth}", true, false);
+            if (casterCell.Icon is not AtlasTexture || casterCell.Icon != board.WandererFrame("wanderer_female", WandererBattlePose.Cast))
+                throw new InvalidOperationException("A real spirit attack did not use the selected female casting pose");
+            GD.Print("DEMO_WANDERER_CAST_POSE_PASS actual_channel=true selected_appearance=female");
 
             battle.CombatRules = battle.CombatRules with { DemoChannels = rules with { Hit = new(100, 0, 2) } };
             battle.DemoAttributes = battle.DemoAttributes! with
@@ -95,7 +104,11 @@ public partial class Main
             element.Select(metal);
             element.EmitSignal(OptionButton.SignalName.ItemSelected, (long)metal);
             board.PressAttackButton();
-            simulation.Step();
+            board.ShowResolvedRound(() =>
+            {
+                simulation.Step();
+                board.Refresh(simulation.Snapshot());
+            });
             var missed = simulation.Snapshot();
             board.Refresh(missed);
             if (missed.Characters.Single(item => item.Id == wolf.Id).Health != wolf.Health ||
@@ -104,6 +117,8 @@ public partial class Main
                 !board.CombatLogText.Contains("附加金屬性", StringComparison.Ordinal) ||
                 missed.Events.Any(item => item.ActionId == "ui-demo-channel" && item.Kind == "BoardElementCounter"))
                 throw new InvalidOperationException("Board did not display a spell miss with its casting cost");
+            if (casterCell.Icon != board.WandererFrame("wanderer_female", WandererBattlePose.Cast))
+                throw new InvalidOperationException("An actual paid spell that missed lost its casting pose");
             GD.Print("DEMO_BOARD_ELEMENTS_PASS mortal_hidden=true selection_visible=true combined_cost_paid=true neutral_wolf=true");
             GD.Print("DEMO_BOARD_ACCURACY_PASS missed=true cost_paid=true target_unchanged=true");
             GD.Print("DEMO_BOARD_CRITICAL_PASS spirit_selected=true critical_visible=true");

@@ -1,0 +1,7 @@
+調整01-20261213 S09 | 2026-12-14 Asia/Taipei | dev 6689e87
+資源 CHAR_ANIM_WANDERER_BATTLE_POSES_PLACEHOLDER_V01，OpenAI 內建 ImageGen 以專案原創男／女立繪參考，工具未提供模型版號。完整提示及來源見 source_art/qingyun_demo/wanderer_battle_poses_prompt_v01.txt。
+源檔 1774×887，worktree SHA-256 1D490A261C956FF503E13789EE671836E9124AA17FF6747B9055FB75BD139826；build_wanderer_battle_atlas.ps1 產出透明512×256，SHA-256 638B5FB1422246B33A86B19AF038948E7AF59DDC3C01139BEA74B71CB9C29955。重建相同，8/8 足點皆 y=117，邊緣全透明。
+修改 src/Presentation/{BoardBattlePanel,BoardBattlePanel.WolfVisuals,BoardBattlePanel.WandererVisuals,Main.DemoBoardChannelsSmoke,Main.DemoBoardTechniqueSmoke}.cs，Asset 匯入與 tests/WindowsDemo/VerifyPackage.ps1。非玩家現有文字顯示及狼姿勢保留。遊戲狀態與存檔無改。
+Godot 4.7.2 --headless --editor --path src/Presentation --import --quit 通過；dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false -m:1 → 0 警告 0 錯誤。Godot --path src/Presentation --resolution <1280x720|1920x1080> --position 0,0 -- --playable-demo 分別演練 --demo-board-channels-smoke、--demo-board-technique-smoke、--board-battle-smoke，6/6。
+實際靈魂攻擊及付費未命中的法術使用女行者施術格；實際柳溪劍法使用男行者攻擊格，受傷與倒地用獨立驗證快照，精確核對再看早期回合不重播。原始 .tools/s09-wanderer-battle-art-final/{import,build,1280x720-*-out,1920x1080-*-out}.log，像素 .tools/s09-wanderer-battle-art/pixels.log。
+狀態測試中。核心僅沿用最近完整 768/768，沒有模擬程式改動；人工正式多幀、邊緣修整、資產授權、新版封裝仍待。
