@@ -1,0 +1,36 @@
+2026-12-13 S10 Windows x64 實測候選 cd889c8，SHA256 7F57F61740E2CB09EB530EFE7A8B1A5BF04CEB95E91CA886523BF8F690651EB3。
+基礎指令 CultivationDemo.exe --resolution 1920x1080 -- --playable-demo --demo-performance。1000 人加 --stress-1000 --demo-performance-4x。獨立再測停用 VSync，加入 --disable-vsync 與 --demo-performance-real-time。
+Seed 73419，NVIDIA RTX 3070 Ti，顯示器 59.95 Hz，同時有隔離長測與核心回歸。固定 240 幀與真實時間 4 秒原設定，均執行八次推進。
+500-vsync
+D11_DISPLAY refresh_hz=59.95 vsync=Enabled max_fps=0
+D11_MAP cells=4096 frontier_chunks=0 simulation_multiplier=1
+D11_PACING mode=frames updates=8 elapsed_ms=4325.24
+D11_FRAME_COST renders=20 render_sum_ms=133.14 render_snapshot_sum_ms=98.31 simulation_clone_sum_ms=25.66 validation_sum_ms=80.75
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=55.49 p99_frame_ms=38.30 max_frame_ms=219.22 simulation_mean_ms=46.16 simulation_max_ms=179.36 world_seconds=4800 peak_working_bytes=498884608
+D11_FRAME_DISTRIBUTION p95_frame_ms=23.47 low_1pct_fps=9.36 process_cpu_ms=2609.38
+1000-vsync
+D11_DISPLAY refresh_hz=59.95 vsync=Enabled max_fps=0
+D11_MAP cells=4352 frontier_chunks=1 simulation_multiplier=4
+D11_PACING mode=frames updates=8 elapsed_ms=4867.49
+D11_FRAME_COST renders=22 render_sum_ms=121.38 render_snapshot_sum_ms=100.92 simulation_clone_sum_ms=25.17 validation_sum_ms=114.11
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=49.31 p99_frame_ms=84.37 max_frame_ms=435.15 simulation_mean_ms=114.62 simulation_max_ms=429.85 world_seconds=19200 peak_working_bytes=513126400
+D11_FRAME_DISTRIBUTION p95_frame_ms=21.59 low_1pct_fps=4.95 process_cpu_ms=3140.62
+500-realtime
+D11_DISPLAY refresh_hz=59.95 vsync=Disabled max_fps=0
+D11_MAP cells=4096 frontier_chunks=0 simulation_multiplier=1
+D11_PACING mode=real-time updates=8 elapsed_ms=4000.07
+D11_PACING_DIGEST 734D934B8736DE56DC63759D588EEDB232E7E32A88C17DDBCAC00A5D6A5A2A5B
+D11_FRAME_COST renders=19 render_sum_ms=145.30 render_snapshot_sum_ms=98.84 simulation_clone_sum_ms=40.93 validation_sum_ms=104.07
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=996 avg_fps=249.00 p99_frame_ms=22.80 max_frame_ms=179.78 simulation_mean_ms=51.36 simulation_max_ms=173.87 world_seconds=4800 peak_working_bytes=503586816
+D11_FRAME_DISTRIBUTION p95_frame_ms=4.35 low_1pct_fps=19.67 process_cpu_ms=4968.75
+1000-realtime
+D11_DISPLAY refresh_hz=59.95 vsync=Disabled max_fps=0
+D11_MAP cells=4352 frontier_chunks=1 simulation_multiplier=4
+D11_PACING mode=real-time updates=8 elapsed_ms=4008.53
+D11_PACING_DIGEST 5729ECDBD114F871F39C745C4CEDB5BF0C659C3DE4EDFF4A8735E2F27962E066
+D11_FRAME_COST renders=18 render_sum_ms=127.93 render_snapshot_sum_ms=104.84 simulation_clone_sum_ms=45.03 validation_sum_ms=133.74
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=659 avg_fps=164.40 p99_frame_ms=72.45 max_frame_ms=330.61 simulation_mean_ms=120.96 simulation_max_ms=325.23 world_seconds=19200 peak_working_bytes=518344704
+D11_FRAME_DISTRIBUTION p95_frame_ms=5.86 low_1pct_fps=7.40 process_cpu_ms=5093.75
+VSync 500 人 55.49 FPS，1000 人 49.31 FPS，依既有 60 FPS 原門檻記未通過，工作集均低於 4 GB。1000 人四倍速確有新增一個邊界分區。
+未關聯至單一程式修改，未執行最低規格目標機測試。主要慢幀落在同步模擬推進，1000 人首個窗口 435.15 ms，其中決策 285.20 ms。
+完整原件 .tools/s10-cd889c8-performance/{500-vsync,1000-vsync,500-realtime,1000-realtime}.log。
