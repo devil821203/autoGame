@@ -535,3 +535,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `settlements/playable-demo-mines.json` 保存正常 Demo 礦藏原料與開局用工候選。`OrePerDeposit` 為每礦上限 120 單位，可為 1–1000000。`InitialWorkers` 為主鎮初始礦工和該礦班額 1，須在聚落僱用上限內並保留既有農林及商店人力。市場礦料開局參考價沿用 settlements/runtime.json 店家賣價，成交後由市場機制更新。新局讀取快照；舊檔缺設定保留原礦及交易可用品項。
 
 `world/playable-demo-travel-load.json` 是 Demo 旅行負重候選。`MaximumWeight` 上限 240，`BurdenWeight` 重載線 120，重載每格增加 1 Tick／AP 與 1 體力。列出的食物、木材、礦物、鐵材、藥材、獸皮分別是 1、2、4、3、1、2 重量單位，未列品項不計。新局保存規則及出發時負擔，舊檔缺值沿原旅程。
+
+`world/playable-demo-wild-hunting.json` 新增可選 `HideYield`，Demo 候選 1 份，可設 1–3。平原與森林地表成功狩獵才發放獸皮，荒漠仍只供食物。NPC 依親見有效買單、可見鄰格及原有行動資源決策。舊檔無欄位沿用原食物收據。

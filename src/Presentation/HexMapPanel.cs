@@ -332,6 +332,8 @@ public partial class HexMapPanel : VBoxContainer
         if (DemoWildHuntingActions.Abundance(w, w.ControlledCharacterId, tile.Coord) is int abundance)
         {
             details.Text += $"\n小型獵物豐富度：{abundance}/100";
+            if (map.DemoWildHunting?.Rules.HideYield is > 0 && tile.Terrain == HexTerrain.Plains)
+                details.Text += "｜成功可取得獸皮";
             hunt.Visible = true;
             hunt.Disabled = ActionValidator.Validate(w, HuntIntent(w, tile.Coord)) is not null;
         }

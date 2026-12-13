@@ -6,6 +6,7 @@ public static class DemoWildHuntingActions
 {
     internal const string Source = "$demo-wild-hunt";
     internal const string Resource = "food";
+    internal const string Hide = "beast-hide";
     internal const string Reward = "WildGameHarvested";
 
     public static int? Abundance(WorldState world, string actorId, HexCoord cell)
@@ -25,7 +26,11 @@ public static class DemoWildHuntingActions
             intent.Quantity != 1 || intent.DurationTicks != 0 || intent.MissionId is not null || intent.OrganizationId is not null ||
             Abundance(world, actor.Id, cell) is not > 0)
             return "需在當前有小型獵物的野地狩獵。";
-        return InventoryCapacity.CanReceive(world, intent.ActorId, Resource, 1) ? null : "行囊無法容納獵獲。";
+        var rules = world.HexMap!.DemoWildHunting!.Rules;
+        var tile = world.HexMap.Tiles.Single(item => item.Coord == cell);
+        int hide = HideYield(rules, tile);
+        return InventoryCapacity.CanReceive(world, intent.ActorId, Resource, 1) &&
+            (hide == 0 || InventoryCapacity.CanReceive(world, intent.ActorId, Hide, hide)) ? null : "行囊無法容納獵獲。";
     }
 
     internal static void Resolve(WorldState world, ActionIntent intent)
@@ -41,10 +46,12 @@ public static class DemoWildHuntingActions
         int roll = (int)((ulong)random.NextUInt32() * 100 >> 32);
         world.RandomState = random.State;
         bool caught = roll < abundance;
+        int hide = caught ? HideYield(state.Rules, tile) : 0;
         int depletion = caught ? state.Rules.HarvestDepletion : state.Rules.SearchDepletion;
         state.Hunts.Add(new(intent.Id, actor.Id, cell, world.Clock.Tick, capacity, abundance, roll,
-            Math.Max(0, abundance - depletion)));
+            Math.Max(0, abundance - depletion)) { HideQuantity = hide });
         if (caught) ActionExecutor.Transfer(world, intent, Source, actor.Id, Reward);
+        if (hide > 0) ActionExecutor.Transfer(world, intent with { ResourceId = Hide, Quantity = hide }, Source, actor.Id, Reward);
         ActionExecutor.Emit(world, intent.Id, caught ? "WildHuntCaught" : "WildHuntMissed", actor.Id);
     }
 
@@ -72,13 +79,25 @@ public static class DemoWildHuntingActions
                 hunt.After != Math.Max(0, hunt.Before - (hunt.Caught ? state.Rules.HarvestDepletion : state.Rules.SearchDepletion)) ||
                 events[hunt.ActionId].Count() != 1 || !events[hunt.ActionId].Any(item => item.Tick == hunt.Tick &&
                     item.Kind == (hunt.Caught ? "WildHuntCaught" : "WildHuntMissed") && item.Detail == hunt.ActorId) ||
-                rewards[hunt.ActionId].Count() != (hunt.Caught ? 1 : 0) || hunt.Caught && !rewards[hunt.ActionId].Any(item =>
-                    item.Tick == hunt.Tick && item.To == hunt.ActorId && item.ResourceId == Resource && item.Quantity == 1 && item.Reason == Reward))
+                hunt.HideQuantity != (hunt.Caught ? HideYield(state.Rules, tile) : 0) || !ValidRewards(hunt, rewards[hunt.ActionId]))
                 throw new InvalidDataException("Invalid wild hunting history or reward");
             bySite[hunt.Site] = hunt;
         }
         if (rewards.Any(group => !ids.Contains(group.Key))) throw new InvalidDataException("Unbacked hunting reward");
     }
+
+    private static bool ValidRewards(DemoWildHuntReceipt hunt, IEnumerable<LedgerEntry> rewards)
+    {
+        var rows = rewards.ToArray();
+        if (!hunt.Caught) return rows.Length == 0;
+        return rows.Length == (hunt.HideQuantity > 0 ? 2 : 1) &&
+            rows.All(item => item.Tick == hunt.Tick && item.To == hunt.ActorId && item.Reason == Reward) &&
+            rows.Any(item => item.ResourceId == Resource && item.Quantity == 1) &&
+            (hunt.HideQuantity == 0 || rows.Any(item => item.ResourceId == Hide && item.Quantity == hunt.HideQuantity));
+    }
+
+    internal static int HideYield(DemoWildHuntingRules rules, HexTile tile) =>
+        tile.Terrain == HexTerrain.Plains ? rules.HideYield ?? 0 : 0;
 
     private static HexTile? HuntingSite(WorldState world, string actorId, HexCoord cell) =>
         world.Time is not null && world.HexMap is { DemoWildHunting: not null } map &&

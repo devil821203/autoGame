@@ -24,6 +24,69 @@ internal static class HexWorldTests
             ActionKind.ConstructBuilding, MissionId: w.HexMap.BuildingDefinitions[0].Id, OrganizationId: "sect");
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("S07 a local buyer funds an observed wildlife hunt and the resulting hide trades once", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "merchant");
+            var world = PlayableDemoScenario.Create("Local hunt", 73419, role);
+            var market = world.Time!.MarketOrders!;
+            var town = world.HexMap!.Regional!.Regions[0];
+            int position = world.Characters.FindIndex(actor => actor.Id != world.ControlledCharacterId && !actor.Hostile &&
+                actor.OrganizationId is null && actor.TestProfession == TestProfession.None && actor.RegionId == town.Id);
+            var hunter = world.Characters[position] with { Aspiration = Aspiration.Wealth, HexPosition = town.Town, DemoLocationId = "town",
+                DesiredStones = Inventory.Balance(world, world.Characters[position].Id, "spirit-stone") + 100 };
+            world.Characters[position] = hunter;
+            long hides = Inventory.Balance(world, hunter.Id, "beast-hide");
+            if (hides > 0)
+                world.Ledger.Add(new(world.NextSequence++, 0, "hunt-fixture-initial-stock", hunter.Id, "consumed", "beast-hide", hides, "FixtureTransfer"));
+            Check(DemoSmallGameDecisions.Choose(world, hunter, DecisionSource.Npc) is null, "The NPC used an unseen or nonexistent demand");
+            var bid = new ActionIntent("hunt-hide-bid", world.ControlledCharacterId, town.MarketOwner, "beast-hide", 1, 0,
+                DecisionSource.Player, ActionKind.PlaceMarketBuy, LimitPrice: market.Settings.BasePrices["beast-hide"]);
+            long update = DiscreteTime.SecondsPerStep(world);
+            long command = MarketOrders.Duration(world);
+            var engine = new SimulationEngine(world);
+            engine.Submit(bid);
+            engine.AdvanceTo(command);
+
+            var present = engine.Snapshot();
+            var trip = DemoSmallGameDecisions.Choose(present, hunter, DecisionSource.Npc);
+            Check(trip is { Kind: ActionKind.Travel } && present.Time!.MarketOrders!.Knowledge[hunter.Id].ContainsKey(town.MarketOwner + ":beast-hide"),
+                "The NPC did not record demand and pick an adjacent known hunting plot");
+            var wildlife = RegionGeometry.Resolve(present.HexMap!, hunter, trip!.TargetId)!.Value;
+            Check(wildlife.DistanceTo(town.Town) == 1, "The hunter planned with remote habitat truth");
+            present.RandomState = Enumerable.Range(1, 1000).Select(seed => (ulong)seed).First(seed =>
+                (int)((ulong)new SeededRandom(seed).NextUInt32() * 100 >> 32) < 10);
+            engine = new SimulationEngine(present);
+            engine.Submit(trip);
+            long arrival = command + HexNavigation.Duration(present, hunter, trip.TargetId) * update;
+            engine.AdvanceTo(arrival);
+            var arrived = engine.Snapshot();
+            hunter = arrived.Characters.Single(actor => actor.Id == hunter.Id);
+            var hunt = DemoSmallGameDecisions.Choose(arrived, hunter, DecisionSource.Npc);
+            Check(hunt?.Kind == ActionKind.HuntSmallGame, "Arrived NPC did not use the actual hunting action");
+            engine.Submit(hunt!);
+            long finished = arrival + update;
+            engine.AdvanceTo(finished);
+            var harvested = engine.Snapshot();
+            Check(harvested.HexMap!.DemoWildHunting!.Hunts.Single(row => row.ActionId == hunt!.Id).HideQuantity == 1 &&
+                Inventory.Balance(harvested, hunter.Id, "beast-hide") == 1, "The NPC had no genuine hide harvest");
+
+            var back = DemoSmallGameDecisions.Choose(harvested, hunter, DecisionSource.Npc);
+            Check(back?.Kind == ActionKind.Travel, "The NPC did not return to the observed market");
+            engine.Submit(back!);
+            long townArrival = finished + HexNavigation.Duration(harvested, hunter, back!.TargetId) * update;
+            engine.AdvanceTo(townArrival);
+            var ready = engine.Snapshot();
+            hunter = ready.Characters.Single(actor => actor.Id == hunter.Id);
+            var sell = MarketOrderDecisions.LocalMaterialOrder(ready, hunter, DecisionSource.Npc);
+            Check(sell is { Kind: ActionKind.PlaceMarketSell, ResourceId: "beast-hide" }, "The actual hunter did not offer the harvested asset");
+            engine.Submit(sell!);
+            engine.AdvanceTo(townArrival + command);
+            var settled = engine.Snapshot();
+            Check(settled.Time!.MarketOrders!.Fills.Count(fill => fill.BuyOrderId == bid.Id && fill.SellOrderId == sell!.Id) == 1 &&
+                Inventory.Balance(settled, hunter.Id, "beast-hide") == 0 && settled.HexMap!.DemoWildHunting!.Hunts.Count == 1,
+                "The genuine harvest was duplicated or did not fill the actual bid");
+        }),
         ("S06 a paid finite settlement mine supplies the local smith and stops after the reserve is exhausted", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

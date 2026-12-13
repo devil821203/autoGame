@@ -1,0 +1,19 @@
+2026-12-13 | S07/S06 野地獵物與在地獸皮市場
+Base 93cff29 | .NET SDK 8.0.428 | Demo seed 73419
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s07-hide-market/final-core
+dotnet .tools/s07-hide-market/final-core/Acceptance.dll --hex-geometry-only
+dotnet .tools/s07-hide-market/final-core/Acceptance.dll
+dotnet Headless.dll --demo-soak .tools/s07-hide-market/annual <seed> 1 --checkpoint-days 7
+.tools/s07-hide-market/final-hex.log
+PASS S07 a local buyer funds an observed wildlife hunt and the resulting hide trades once
+PASS S07 small-game hunting at the current hex depletes abundance, recovers and settles once after reload
+PASS D06 carrier buys real wood, travels to the sect and receives the construction escrow payment
+59/59 passed
+.tools/s07-hide-market/final-full.log
+PASS S07 a local buyer funds an observed wildlife hunt and the resulting hide trades once
+PASS S07 small-game hunting at the current hex depletes abundance, recovers and settles once after reload
+PASS D06 carrier buys real wood, travels to the sect and receives the construction escrow payment
+726/726 passed
+Fixture verifies observed demand, nearby legal route, real hunt, food and hide issuance, return to venue, finite matched trade. The legacy hunting snapshot may omit hide yield.
+Two annual runs PID 9256/26188 continue. By day 63/62, each had 11 actual hides from $demo-wild-hunt, 30 total hides consumed, 1 circulating. Full annual market audit is still pending.
+Predator fights, the broader danger encounter cycle and long-run market proof remain pending.

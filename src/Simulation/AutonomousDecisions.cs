@@ -93,7 +93,8 @@ internal static class AutonomousDecisions
             if ((MarketOrderDecisions.LocalMaterialOrder(w,actor,source) ??
                  MarketOrderDecisions.RestockHerbs(w,actor,source) ??
                  DemoMarketTransport.Choose(w,actor,source) ??
-                 DemoMarketTransport.Survey(w,actor,source)) is { } materialOrder &&
+                 DemoMarketTransport.Survey(w,actor,source) ??
+                 DemoSmallGameDecisions.Choose(w, actor, source)) is { } materialOrder &&
                 QueuePriority(materialOrder,materialOrder.DecisionDetail!))
             {
                 continue;

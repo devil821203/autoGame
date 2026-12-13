@@ -1,7 +1,9 @@
 namespace Cultivation.Domain;
 
 public sealed record DemoWildHuntingRules(int Plains, int Desert, int ForestBonus, int FreshWaterBonus,
-    int RecoveryPerDay, int HarvestDepletion, int SearchDepletion)
+    int RecoveryPerDay, int HarvestDepletion, int SearchDepletion,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? HideYield = null)
 {
     public const string ConfigurationPath = "world/playable-demo-wild-hunting.json";
 
@@ -9,7 +11,8 @@ public sealed record DemoWildHuntingRules(int Plains, int Desert, int ForestBonu
     {
         if (Plains is < 1 or > 100 || Desert is < 1 or > 100 || ForestBonus is < 0 or > 100 ||
             FreshWaterBonus is < 0 or > 100 || RecoveryPerDay is < 1 or > 100 ||
-            HarvestDepletion is < 1 or > 100 || SearchDepletion is < 1 or > 100 || SearchDepletion > HarvestDepletion)
+            HarvestDepletion is < 1 or > 100 || SearchDepletion is < 1 or > 100 || SearchDepletion > HarvestDepletion ||
+            HideYield is < 1 or > 3)
             throw new InvalidDataException($"{ConfigurationPath}: invalid abundance, recovery or depletion values");
     }
 }
@@ -24,4 +27,6 @@ public sealed record DemoWildHuntReceipt(string ActionId, string ActorId, HexCoo
     int Capacity, int Before, int Roll, int After)
 {
     public bool Caught => Roll < Before;
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int HideQuantity { get; init; }
 }
