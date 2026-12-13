@@ -1573,6 +1573,53 @@ internal static class HexWorldTests
                 Inventory.Balance(settled, seller.Id, "spirit-stone") == purchase.LimitPrice,
                 "Local medicine trade did not settle with the reserved dose and payment intact");
         }),
+        ("S06 a cash-short pharmacist lists only spare medicine and receives the existing buyer's funds", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();
+            var world = PlayableDemoScenario.Create("Local pharmacy offer", 73420, role);
+            var region = world.HexMap!.Regional!.Regions[1];
+            var seller = world.Characters.Single(actor => actor.RegionId == region.Id && actor.TestProfession == TestProfession.Pharmacist);
+            var buyer = world.Characters.Single(actor => actor.RegionId == region.Id && actor.TestProfession == TestProfession.Physician);
+            long cash = Inventory.Balance(world, seller.Id, "spirit-stone");
+            world.Ledger.Add(new(world.NextSequence++, 0, "offer:cash", seller.Id, region.MarketOwner, "spirit-stone", cash, "FixtureTransfer"));
+            long medicine = Inventory.Balance(world, seller.Id, "ointment");
+            Check(medicine <= 2 && world.Time!.MarketOrders!.Orders.Count == 0, "Fixture needs an empty order book and at most two doses");
+            if (medicine < 2)
+                world.Ledger.Add(new(world.NextSequence++, 0, "offer:medicine", "$genesis", seller.Id, "ointment", 2 - medicine, "Genesis"));
+            var settings = world.Time!.MarketOrders!.Settings;
+            var savedRules = settings.Rules;
+            world.Time.MarketOrders.Settings = settings with { Rules = savedRules with { DemoMedicineOfferReserve = null } };
+            Check(MarketOrderDecisions.LocalMaterialOrder(world, seller, DecisionSource.Npc) is null, "A legacy book listed medicine without a bid");
+            world.Time.MarketOrders.Settings = settings with { Rules = savedRules with { DemoMedicineOfferReserve = 0 } };
+            Reject(world);
+            world.Time.MarketOrders.Settings = settings;
+
+            var ask = MarketOrderDecisions.LocalMaterialOrder(world, seller, DecisionSource.Npc);
+            Check(ask is { Kind: ActionKind.PlaceMarketSell, Quantity: 1, ResourceId: "ointment", LimitPrice: > 0 },
+                "The pharmacist did not offer precisely one spare dose");
+            var engine = new SimulationEngine(world);
+            engine.Submit(ask!);
+            engine.AdvanceTo(600);
+            var listed = engine.Snapshot();
+            Check(listed.Time!.MarketOrders!.Orders[ask!.Id].Phase == MarketOrderPhase.Open &&
+                listed.Time.MarketOrders.Fills.Count == 0 &&
+                Inventory.Balance(listed, MarketOrders.Account(ask.Id), "ointment") == 1 &&
+                Inventory.Balance(listed, seller.Id, "ointment") == 1 &&
+                MarketOrderDecisions.LocalMaterialOrder(listed, seller, DecisionSource.Npc) is null,
+                "Listing transferred anything beyond the spare dose or created a sale");
+            long buyerCash = Inventory.Balance(listed, buyer.Id, "spirit-stone");
+            var bid = MarketOrderDecisions.LocalMaterialOrder(listed, buyer, DecisionSource.Npc);
+            Check(bid is { Kind: ActionKind.PlaceMarketBuy, ResourceId: "ointment" }, "The local buyer did not seek recorded medicine");
+            engine.Submit(bid!);
+            engine.AdvanceTo(1200);
+            var settled = engine.Snapshot();
+            var fill = settled.Time!.MarketOrders!.Fills.Single();
+            Check(fill.BuyOrderId == bid!.Id && fill.SellOrderId == ask.Id && fill.Quantity == 1 &&
+                Inventory.Balance(settled, seller.Id, "spirit-stone") == fill.UnitPrice &&
+                Inventory.Balance(settled, buyer.Id, "spirit-stone") == buyerCash - fill.UnitPrice &&
+                Inventory.Balance(settled, seller.Id, "ointment") == 1,
+                "The existing money and medicine were not conserved by market settlement");
+        }),
         ("D07 a local pharmacist can afford an open ask below the reference price", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();

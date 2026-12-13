@@ -102,6 +102,7 @@ internal static class MarketOrderDecisions
         }
         bool needsCash = cash < actor.DesiredStones;
         decimal? surplusBidRatio = market.Settings.Rules.DemoSurplusBidRatio;
+        int? pharmacyReserve = skill == LifeSkillKind.Pharmacy ? market.Settings.Rules.DemoMedicineOfferReserve : null;
         if (!needsCash && (materials.Count == 0 || surplusBidRatio is null)) return null;
         foreach (var bid in market.Orders.Values.Where(o=>o.VenueId==venue.Id && o.Side==MarketOrderSide.Buy &&
                      o.Phase==MarketOrderPhase.Open && o.ExpiresAt>MarketOrders.Now(w) && o.OwnerId!=actor.Id)
@@ -122,6 +123,17 @@ internal static class MarketOrderDecisions
                 if (surplusBidRatio is not null && materials.ContainsKey(bid.ResourceId))
                     MarketOrders.Observe(w, actor.Id, venue.Id, bid.ResourceId);
                 return order;
+            }
+        }
+        if (needsCash && pharmacyReserve is int medicineReserve &&
+            market.Settings.BasePrices.ContainsKey("ointment") &&
+            life.Recipes.Any(recipe => recipe.Skill == skill && recipe.Output == "ointment"))
+        {
+            long stock = Inventory.Balance(w, actor.Id, "ointment") - medicineReserve;
+            if (stock > 0)
+            {
+                long price = checked((long)decimal.Ceiling(MarketOrders.Reference(w, venue.Id, "ointment")));
+                return Offer(ActionKind.PlaceMarketSell, "ointment", stock, price, "掛售可交付的餘藥，籌措本業資金並保留自用。");
             }
         }
         return null;

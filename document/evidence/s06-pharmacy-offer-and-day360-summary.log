@@ -1,0 +1,7 @@
+2026-12-14 Asia/Taipei, e3eecfd/d5230e9 base and working tree, .NET 8.0.428.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s06-pharmacy-offer/current: 0 warnings and 0 errors.
+dotnet .tools/s06-pharmacy-offer/current/Acceptance.dll: 754/754; raw .tools/s06-pharmacy-offer/current-full.log. Includes S07 forecast alongside this S06 change.
+Initial dotnet .tools/s06-pharmacy-offer/core/Acceptance.dll: 753/754. Raw full.log. D07 real autonomous physician purchase failed when the listing reserve also blocked the existing response to a funded bid. Scope of reserve corrected.
+--demo-soak-audit to day 360 for clean 6246a0e seeds 73419/73420 and 0f05ffb seed 73420: 3/3. Each 622092 decisions, 48 fill days, last fill 263/258/258, closing gap 97/102/102 days. Named ecology days without positive populations 360/360/29. Raw .tools/s10-real-day360/*.json.
+--demo-market-audit .tools/s10-real-day360/observed-73420.sqlite: day 420, 36288000 seconds, 95 fills / 135 units; only live buy is 3 central herbs at 4. Several remote providers have spare ointment but low cash. Raw observed-73420-market.json.
+New behavior proves normal paid settlement after a real listed spare unit and preservation of D07 medical procurement. Autonomous long-run impact remains pending.
