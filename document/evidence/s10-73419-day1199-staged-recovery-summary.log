@@ -1,0 +1,6 @@
+2026-12-14 Asia/Taipei; S10 ongoing original checkpoint-cadence source, seed 73419, exact retry PID 30684.
+dotnet .tools/s10-checkpoint-cadence/headless/Headless.dll --demo-soak-audit .tools/s10-memory-retry/soak 73419 1199: passed; 103593600 seconds, 2071884 decisions, 10 days with fills, last fill day 11 and closing gap 1188. Raw .tools/s10-ten-year-73419/audit-day1199.json.
+Read-only snapshot of the unpromoted day-1200 staging SQLite copied with read/write/delete sharing and no source overwrite. Bytes 5515767808; SHA256 73E9BCCFCE8EB196CD67C94B575D483D28F2D87DCC6B80A83F0C57751BCD3312. Path .tools/s10-ten-year-73419/day1200-staged-safecopy.sqlite. Month milestone and actual load/audit pending.
+Initial S08 full.log 757/759; two S01 segmented SQLite tests failed at NativeSqlite with out of memory. Host available memory observed around 490 MB. Raw .tools/s08-perceived-weakness/full.log.
+Only verified, agent-started 6246a0e seed73419 PID23916 and seed73420 PID17060 were paused after successful checkpoints D742/D756. Lengths 3263270912 and 3311685632. Original databases and daily reports retained. Raw .tools/s11-pure-6246a0e/paused-for-memory-20261214.log.
+Resume exact 6246 binary in its own checkout with --demo-soak <original soak root> <seed> 10 --checkpoint-days 14. Newer dbac521/615a4b2 market and 0f05ffb century jobs still running.
