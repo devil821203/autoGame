@@ -4,6 +4,66 @@ namespace Cultivation.Simulation;
 
 internal static class DemoTravelMeals
 {
+    private const string Food = "food";
+
+    internal static ActionIntent? LocalProvision(WorldState world, CharacterState actor, ActionIntent travel)
+    {
+        if (travel.Kind != ActionKind.Travel || world.Time?.TravelRations is not { } meals ||
+            world.HexMap is not { } map || world.SettlementRules is null)
+            return null;
+
+        var here = HexNavigation.Position(map, actor);
+        var site = map.Sites.FirstOrDefault(item => item.Anchor == here && world.Settlements.Any(town => town.SiteId == item.Id));
+        if (site is null || RegionGeometry.Resolve(map, actor, travel.TargetId) is not { } destination)
+            return null;
+
+        var load = DemoTravelLoad.For(world, actor);
+        if (load is { Overloaded: true }) return null;
+        var path = HexNavigation.Path(map, here, destination, out _, null, load?.Burden?.StepTicks ?? 0);
+        if (path is not { Count: > 0 } || !path.All(HexTravelKnowledge.Observe(world, actor.Id).Contains))
+            return null;
+
+        long purchase = meals.Needed(actor.Id, path.Count) - Inventory.Balance(world, actor.Id, Food);
+        if (purchase <= 0 || !InventoryCapacity.CanReceive(world, actor.Id, Food, purchase)) return null;
+        if (load is { } carrying && map.TravelLoadRules is { } rules)
+        {
+            decimal nextWeight = carrying.Weight + (decimal)purchase * rules.ItemWeight.GetValueOrDefault(Food);
+            if (nextWeight > carrying.Limit || (nextWeight >= rules.BurdenWeight && carrying.Burden is null)) return null;
+        }
+
+        var settlement = world.Settlements.Single(town => town.SiteId == site.Id);
+        var retained = world.Plans.SingleOrDefault(plan => plan.ActorId == actor.Id && plan.ExpiresTick > world.Clock.Tick);
+        var plan = new NpcPlan(actor.Id, retained?.Goal ?? "補給後旅行",
+            [ActionKind.SettlementBuy, ActionKind.Travel, .. retained?.Steps ?? []],
+            retained?.ExpiresTick ?? checked(world.Clock.Tick + world.Rules.PlanLifetimeTicks),
+            retained?.MissionId, retained?.ObservedHerbPrice, retained?.ObservedPillPrice)
+        {
+            ResumeTravelTarget = destination.ToString()
+        };
+        var buy = new ActionIntent(travel.Id + ":rations", actor.Id, settlement.Id, Food, purchase, 0, travel.Source,
+            ActionKind.SettlementBuy, $"為前往 {destination} 的已知道路購買口糧。", plan);
+        return SettlementActions.Validate(world, buy) is null ? buy : null;
+    }
+
+    internal static ActionIntent? Resume(WorldState world, CharacterState actor, DecisionSource source, NpcPlan plan)
+    {
+        if (plan.ExpiresTick <= world.Clock.Tick || plan.Steps[0] != ActionKind.Travel ||
+            world.HexMap is not { } map || plan.ResumeTravelTarget is not { } target ||
+            RegionGeometry.Resolve(map, actor, target) is not { } destination)
+            return null;
+
+        var load = DemoTravelLoad.For(world, actor);
+        var path = HexNavigation.Path(map, HexNavigation.Position(map, actor), destination, out _, null, load?.Burden?.StepTicks ?? 0);
+        if (path is not { Count: > 0 } || !path.All(HexTravelKnowledge.Observe(world, actor.Id).Contains)) return null;
+        return new($"provisioned-trip:{actor.Id}:{world.Clock.Tick}", actor.Id, destination.ToString(), "travel", 1, 0,
+            source, ActionKind.Travel, "口糧購買完成，續走原定路線。", plan);
+    }
+
+    internal static bool ValidContinuation(WorldState world, NpcPlan plan) =>
+        plan.ResumeTravelTarget is not { } target || world.Time?.TravelRations is not null &&
+        world.HexMap is { } map && HexNavigation.Resolve(map, target)?.ToString() == target &&
+        (plan.Steps is [ActionKind.Travel, ..] or [ActionKind.SettlementBuy, ActionKind.Travel, ..]);
+
     internal static CharacterState CompleteStep(WorldState world, CharacterState actor, ActionIntent journey)
     {
         if (world.Time?.TravelRations is not { } meals) return actor;
@@ -15,11 +75,11 @@ internal static class DemoTravelMeals
             return actor;
         }
 
-        const string food = "food";
-        if (Inventory.Balance(world, actor.Id, food) >= 1)
+        if (Inventory.Balance(world, actor.Id, Food) >= 1)
         {
-            meals.Progress.Remove(actor.Id);
-            ActionExecutor.Transfer(world, journey with { ResourceId = food }, actor.Id, "consumed", "TravelRationConsumed");
+            if (prior.MissedMeals == 0) meals.Progress.Remove(actor.Id);
+            else meals.Progress[actor.Id] = prior with { Steps = 0 };
+            ActionExecutor.Transfer(world, journey with { ResourceId = Food }, actor.Id, "consumed", "TravelRationConsumed");
             ActionExecutor.Emit(world, journey.Id, "TravelRationConsumed", actor.Id);
             return actor;
         }

@@ -508,6 +508,57 @@ internal static class HexWorldTests
             }
             finally { if (File.Exists(file)) File.Delete(file); }
         }),
+        ("S04 buys affordable food for a known local departure before spending it on the route", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Travel provisions", 73419, role);
+            var map = world.HexMap!;
+            var town = map.Regional!.Regions[0].Town;
+            var settlement = world.Settlements.Single(item => map.Sites.Any(site => site.Id == item.SiteId && site.Anchor == town));
+            int index = world.Characters.FindIndex(actor => actor.Id != world.ControlledCharacterId && !actor.Hostile &&
+                actor.RegionId == map.Regional.Regions[0].Id && Inventory.Balance(world, actor.Id, "food") == 0);
+            var traveler = world.Characters[index] with { HexPosition = town, DemoLocationId = RegionGeometry.LocalPlace(map, town) };
+            world.Characters[index] = traveler;
+            var meals = world.Time!.TravelRations!;
+            world.Time.TravelRations = new() { Rules = meals.Rules with { StepsPerRation = 1 } };
+            world.Time.TravelRations.Progress[traveler.Id] = new(0, 1);
+            world.Ledger.Add(new(world.NextSequence++, 0, "s04-capital", "$genesis", traveler.Id, "spirit-stone", 20, "Genesis"));
+            world.Ledger.Add(new(world.NextSequence++, 0, "s04-local-food", "$genesis", settlement.OrganizationId, "food", 200, "Genesis"));
+            var visible = town.Neighbors().First(cell => HexNavigation.Path(map, town, cell)?.Count == 1);
+            var hidden = map.Tiles.First(tile => HexNavigation.Passable(tile) && tile.Coord.DistanceTo(town) == 2 &&
+                HexNavigation.Path(map, town, tile.Coord)?.Count == 2).Coord;
+            var travel = Travel("s04-provisioned-trip", visible.ToString(), traveler.Id, DecisionSource.Npc);
+            Check(DemoTravelMeals.LocalProvision(world, traveler, travel with { TargetId = hidden.ToString() }) is null,
+                "Provision planning used terrain the traveler had never seen");
+            var purchase = DemoTravelMeals.LocalProvision(world, traveler, travel);
+            Check(purchase is { Kind: ActionKind.SettlementBuy, Quantity: 1, ResourceId: "food" } && purchase.TargetId == settlement.Id,
+                "The traveler did not request an affordable meal from the current settlement");
+            var engine = new SimulationEngine(world);
+            long tick = DiscreteTime.SecondsPerStep(world);
+            engine.Submit(purchase!);
+            engine.AdvanceTo(4 * tick);
+            var funded = engine.Snapshot();
+            Check(funded.Ledger.Any(entry => entry.ActionId == purchase!.Id && entry.To == traveler.Id && entry.Reason == "SettlementShopGoods") &&
+                funded.Ledger.Any(entry => entry.ActionId == purchase!.Id && entry.From == traveler.Id && entry.Reason == "SettlementShopPayment") &&
+                DemoTravelMeals.LocalProvision(funded, traveler, travel) is null, "The local purchase was not settled or was planned twice");
+            var restored = WorldCodec.Clone(funded);
+            Check(restored.Plans.Single(plan => plan.ActorId == traveler.Id) is
+                { Steps: [ActionKind.Travel], ResumeTravelTarget: not null }, "The accepted purchase lost the original route on reload");
+            AutonomousDecisions.Queue(restored, new UtilityPlanner(), requestedActors: [traveler.Id]);
+            var resumed = restored.Pending.Single(item => item.Intent.ActorId == traveler.Id).Intent;
+            Check(resumed is { Kind: ActionKind.Travel } && resumed.TargetId == travel.TargetId,
+                "The NPC did not resume the original route after the purchase");
+            engine = new SimulationEngine(restored);
+            engine.AdvanceTo(12 * tick);
+            var arrived = engine.Snapshot();
+            Check(arrived.Characters.Single(actor => actor.Id == traveler.Id).HexPosition == visible &&
+                Inventory.Balance(arrived, traveler.Id, "food") == 0 &&
+                arrived.Ledger.Count(entry => entry.ActionId == resumed.Id && entry.Reason == "TravelRationConsumed") == 1 &&
+                arrived.Time!.TravelRations!.Progress[traveler.Id].MissedMeals == 1 &&
+                arrived.Plans.All(plan => plan.ActorId != traveler.Id),
+                "The paid ration was not consumed on arrival or earlier hunger history was lost");
+        }),
         ("S04 travel across short commands eats actual food and restores hunger progress exactly", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

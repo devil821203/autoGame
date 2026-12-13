@@ -72,6 +72,13 @@ internal static class AutonomousDecisions
             }
             evaluated++;
             AiLodScheduling.Mark(w, actor, controlled);
+            if (w.Plans.SingleOrDefault(plan => plan.ActorId == actor.Id && plan.ResumeTravelTarget is not null) is { } provision)
+            {
+                var resume = DemoTravelMeals.Resume(w, actor, source, provision);
+                if (resume is not null && QueuePriority(resume, resume.DecisionDetail!)) continue;
+                w.Plans.Remove(provision);
+                ActionExecutor.Emit(w, actor.Id, "PlanInvalidated", "口糧購買後的路線需重新規劃。");
+            }
             if(EquipmentRepairActions.Decide(w,actor,source) is {} repair){
                 QueuePriority(repair, "Repair damaged equipment");
                 continue;
@@ -243,6 +250,7 @@ internal static class AutonomousDecisions
                     new(w.Clock.Tick, checked(w.Clock.Tick + driven.IdleRetryTicks), actor.Health, actor.DemoLocationId);
                 continue;
             }
+            if (QueueLocalProvision(choice.Intent)) continue;
             var plan = oldPlan ?? BuildPlan(observation, choice.Intent);
             string details = w.Performance is { LogCandidateDetails: false } ? choice.Reason : string.Join("; ", checkedCandidates.Select(c => $"{c.Candidate.Intent.Kind}={c.Candidate.Score.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)}:{c.Candidate.Reason}:{c.Rejection ?? "feasible"}"));
             w.Pending.Add(new(w.NextSequence++, choice.Intent with { Plan = plan, DecisionDetail = source == DecisionSource.Player ? "玩家自動排程；" + details : details }));
@@ -283,7 +291,20 @@ internal static class AutonomousDecisions
             string? rejection = ValidateCandidate(intent);
             EventDecisions.RecordPriorityCandidate(w, intent, reason, rejection, score);
             if (rejection is not null) return false;
+            if (QueueLocalProvision(intent)) return true;
             w.Pending.Add(new(w.NextSequence++, intent));
+            return true;
+        }
+
+        bool QueueLocalProvision(ActionIntent intent)
+        {
+            if (intent.Kind != ActionKind.Travel || intent.Plan?.ResumeTravelTarget is not null ||
+                DemoTravelMeals.LocalProvision(w, byId[intent.ActorId], intent) is not { } purchase)
+                return false;
+            string? rejection = ValidateCandidate(purchase);
+            EventDecisions.RecordPriorityCandidate(w, purchase, purchase.DecisionDetail!, rejection);
+            if (rejection is not null) return false;
+            w.Pending.Add(new(w.NextSequence++, purchase));
             return true;
         }
     }

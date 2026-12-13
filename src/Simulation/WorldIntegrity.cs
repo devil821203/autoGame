@@ -89,7 +89,8 @@ public static class WorldIntegrity
             world.Characters.Any(c => c.Reputation < 0 || c.DesiredReputation < 0) ||
             world.Characters.Any(c => c.Health is < 0 or > 100 || !double.IsFinite(c.SocialWeight) || c.SocialWeight < 0 || !double.IsFinite(c.MarketAffinity) || c.MarketAffinity is < 0 or > 1))
             throw new InvalidDataException("Invalid needs or scheduling rules.");
-        if (world.Plans.Select(p => p.ActorId).Distinct().Count() != world.Plans.Count || world.Plans.Any(p => !characters.Contains(p.ActorId) || p.Steps.Count == 0 || p.Steps.Any(s => !Enum.IsDefined(s))) ||
+        if (world.Plans.Select(p => p.ActorId).Distinct().Count() != world.Plans.Count || world.Plans.Any(p => !characters.Contains(p.ActorId) ||
+            p.Steps.Count == 0 || p.Steps.Any(s => !Enum.IsDefined(s)) || !DemoTravelMeals.ValidContinuation(world, p)) ||
             world.Memories.Any(m => !characters.Contains(m.ActorId) || m.Tick < 0 || m.Tick > world.Clock.Tick || !Enum.IsDefined(m.Kind)))
             throw new InvalidDataException("Invalid plan or memory.");
         if (rules.ExperiencePerAction <= 0 || !double.IsFinite(rules.SkillChancePerExperience) || rules.SkillChancePerExperience < 0 ||

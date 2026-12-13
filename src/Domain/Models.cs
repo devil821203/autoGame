@@ -54,7 +54,11 @@ public sealed record CharacterState(string Id, string Name)
 public enum Aspiration { Balanced, Wealth, Alchemy, Cultivation, Combat }
 public enum ActionKind { Transfer, Gather, Brew, Buy, Sell, Cultivate, Heal, PublishMission, AcceptMission, DeliverMission, CancelMission, LearnMethod, Breakthrough, EquipWeapon, UnequipWeapon, Engage, Retreat, CombatHeal, PowerStrike, InviteCooperation, InviteApprentice, InviteRecruit, AcceptSocialOffer, DeclineSocialOffer, AssistPartner, StudyWithMentor, SetOrganizationPolicy, ApplyToOrganization, LeaveOrganization, PromoteMember, DemoteMember, ExpelMember, RewardMember, InviteSuccessor, Travel, ExploreDungeon, AcceptSectWork, SectGather, SectBrew, BuyContribution, RedeemContribution, SetSectStockReservation, InviteParty, AcceptParty, DeclineParty, LeaveParty, AcceptHunt, WaitParty, ConstructBuilding, CancelBuilding, Rest, BoardTurn, SetBoardAutoCombat, MedicalTreatment, TreatSevereInjury, CraftLifeItem, UseMedicine, UseCombatMedicine, EquipCraftedItem, UnequipCraftedItem, TrainMortalAttribute, MeditateQi, RequestLifeService, SetSettlementEmployees, SettlementBuy, SettlementSell, SupportSettlement, UpgradeSettlement, BuildSettlement, CreateOrganizationSite, UpgradeOrganizationSite, UpgradeSettlementBuilding, ExternalMarketBuy, ExternalMarketSell, InvestSettlementPopulation, RecruitOrganizationLabor, RecruitOrganizationMember, SetOrganizationLabor, Wait, PlaceMarketBuy, PlaceMarketSell, CancelMarketOrder, RepairEquipment, FirstRealmBreakthrough, HuntSmallGame }
 public sealed record NpcPlan(string ActorId, string Goal, List<ActionKind> Steps, long ExpiresTick,
-    string? MissionId = null, long? ObservedHerbPrice = null, long? ObservedPillPrice = null);
+    string? MissionId = null, long? ObservedHerbPrice = null, long? ObservedPillPrice = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? ResumeTravelTarget { get; init; }
+}
 public sealed record ActionMemory(string ActorId, long Tick, ActionKind Kind, bool Success,
     string ResourceId, long StoneDelta, long ItemDelta, string Source);
 public sealed record EconomyRules(long HerbPrice = 4, long PillPrice = 15,

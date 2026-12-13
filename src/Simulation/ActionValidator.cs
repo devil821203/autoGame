@@ -44,7 +44,9 @@ public static class ActionValidator
         if(checkControl&&intent.Source==DecisionSource.Player&&(PlayerControl.NeedsSelection(world)||!PlayerControl.IsControlled(world,intent.ActorId)))return world.Time?.PlayerControl is null?"Actor is not player controlled":"Actor lacks current player control; select a qualified character";
         if(checkControl&&intent.Source==DecisionSource.Npc&&PlayerControl.IsControlled(world,intent.ActorId))return "Actor is not AI controlled";
         if (actor.Health == 0 && !(world.LifeSystem is not null && actor.SeverelyInjured && (intent.Kind == ActionKind.TreatSevereInjury || intent.Kind == ActionKind.RequestLifeService && intent.ResourceId == "severe-injury"))) return "Actor incapacitated";
-        if (intent.Plan is not null && (intent.Plan.ActorId != intent.ActorId || intent.Plan.Steps.Count == 0 || intent.Plan.Steps[0] != intent.Kind || intent.Plan.Steps.Any(s => !Enum.IsDefined(s)))) return "Invalid plan";
+        if (intent.Plan is not null && (intent.Plan.ActorId != intent.ActorId || intent.Plan.Steps.Count == 0 ||
+            intent.Plan.Steps[0] != intent.Kind || intent.Plan.Steps.Any(s => !Enum.IsDefined(s)) ||
+            !DemoTravelMeals.ValidContinuation(world, intent.Plan))) return "Invalid plan";
         if (intent.Kind == ActionKind.UseCombatMedicine) return LifeActions.Validate(world, intent);
         if (intent.Kind == ActionKind.SetBoardAutoCombat) return BoardBattleActions.ValidateAutoCombat(world, intent);
         if (intent.Kind == ActionKind.BoardTurn) return BoardBattleActions.Validate(world, intent);

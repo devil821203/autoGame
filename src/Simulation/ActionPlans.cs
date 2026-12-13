@@ -9,7 +9,11 @@ internal static class ActionPlans
         if (CurrentFor(world, intent) is not { } plan) return;
 
         world.Plans.Remove(plan);
-        if (plan.Steps.Count > 1) world.Plans.Add(plan with { Steps = plan.Steps.Skip(1).ToList() });
+        if (plan.Steps.Count > 1) world.Plans.Add(plan with
+        {
+            Steps = plan.Steps.Skip(1).ToList(),
+            ResumeTravelTarget = intent.Kind == ActionKind.Travel ? null : plan.ResumeTravelTarget
+        });
     }
 
     internal static void Invalidate(WorldState world, ActionIntent intent, string reason)
@@ -27,7 +31,8 @@ internal static class ActionPlans
         // Saved intents and active plans can have separate copies of their step list.
         return world.Plans.SingleOrDefault(plan => plan.ActorId == intent.ActorId &&
             plan.Goal == accepted.Goal && plan.MissionId == accepted.MissionId &&
-            plan.ExpiresTick == accepted.ExpiresTick && plan.ObservedHerbPrice == accepted.ObservedHerbPrice &&
+            plan.ExpiresTick == accepted.ExpiresTick && plan.ResumeTravelTarget == accepted.ResumeTravelTarget &&
+            plan.ObservedHerbPrice == accepted.ObservedHerbPrice &&
             plan.ObservedPillPrice == accepted.ObservedPillPrice && plan.Steps.SequenceEqual(accepted.Steps));
     }
 }
