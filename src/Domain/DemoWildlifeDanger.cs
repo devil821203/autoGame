@@ -3,7 +3,9 @@ namespace Cultivation.Domain;
 public sealed record DemoWildlifeDangerRules(int Plains, int Desert, int ForestBonus, int MountainBonus,
     int DenStrength, int DenFalloffPerHex, int ClosedDenDecayPerDay,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    DemoPredatorEncounterRules? HuntEncounter = null)
+    DemoPredatorEncounterRules? HuntEncounter = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    int DangerPerSpiritLevel = 0)
 {
     public const string ConfigurationPath = "world/playable-demo-wildlife.json";
 
@@ -11,7 +13,8 @@ public sealed record DemoWildlifeDangerRules(int Plains, int Desert, int ForestB
     {
         if (Plains is < 0 or > 100 || Desert is < 0 or > 100 || ForestBonus is < 0 or > 100 ||
             MountainBonus is < 0 or > 100 || DenStrength is <= 0 or > 100 ||
-            DenFalloffPerHex is <= 0 or > 100 || ClosedDenDecayPerDay is <= 0 or > 100)
+            DenFalloffPerHex is <= 0 or > 100 || ClosedDenDecayPerDay is <= 0 or > 100 ||
+            DangerPerSpiritLevel is < 0 or > 100)
             throw new InvalidDataException($"{ConfigurationPath}: invalid terrain or den danger values");
         HuntEncounter?.Validate();
     }
@@ -65,7 +68,11 @@ public static class DemoWildlifeDanger
             }
             strongestDen = Math.Max(strongestDen, (int)contribution);
         }
-        int danger = Math.Min(100, terrain + strongestDen);
+        int spiritDanger = rules.DangerPerSpiritLevel > 0 && world.HexMap.DemoSpiritField is { } field
+            ? SpiritualEnergy.ReadField(field, tile.Coord, world.Clock.Tick / time.Rules.TicksPerDay).EffectiveLevel *
+                rules.DangerPerSpiritLevel
+            : 0;
+        int danger = Math.Min(100, terrain + strongestDen + spiritDanger);
         if (rules.HuntEncounter is { DefeatedWolfDangerReduction: > 0 } encounters &&
             world.HexMap.Ecology is { } ecology && ecology.Populations.Any(group => group.Count == 0 && group.Cell == tile.Coord &&
                 group.Species == "wolf" && group.Capacity == 1 && group.Id == DemoPredatorEncounterRules.PopulationId(tile.Coord)))

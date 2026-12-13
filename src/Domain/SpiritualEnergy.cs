@@ -16,6 +16,7 @@ public sealed record DemoSpiritFieldRules(int VeinGrade, int AmbientCapacity, in
 }
 
 public sealed record SpiritCellStock(HexCoord Cell, long Remaining, long Day);
+public sealed record SpiritFieldView(int EffectiveLevel, long Available, long Capacity);
 public sealed class DemoSpiritFieldState
 {
     public required DemoSpiritFieldRules Rules { get; init; }
@@ -25,6 +26,21 @@ public sealed class DemoSpiritFieldState
 
 public static class SpiritualEnergy
 {
+    public static long FieldCapacity(DemoSpiritFieldRules rules, int level) =>
+        rules.AmbientCapacity + (long)rules.CapacityPerLevel * level;
+
+    public static SpiritFieldView ReadField(DemoSpiritFieldState field, HexCoord point, long day)
+    {
+        int level = BaseLevel(point, field.Veins);
+        long capacity = FieldCapacity(field.Rules, level);
+        var prior = field.Cells.GetValueOrDefault(point.ToString());
+        long remaining = prior?.Remaining ?? capacity;
+        long recovery = prior is null ? 0 : Math.Min(capacity, day - prior.Day) * field.Rules.RecoveryPerDay;
+        long available = remaining + Math.Min(recovery, capacity - remaining);
+        int effective = (int)((level * available + capacity - 1) / capacity);
+        return new(effective, available, capacity);
+    }
+
     public static int BaseLevel(HexCoord cell, IEnumerable<SpiritVein> veins)
     {
         int highest = 0;

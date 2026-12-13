@@ -1,0 +1,5 @@
+2026-12-14 | 調整01-20261213 S07 F40、T14 部分。
+地格危險度讀取共用靈氣實際存量與曆日回復。候選每有效品級增加 4，並保留原地形、巢穴、清剿降幅及 0–100 上限；水域維持 0。快照缺欄位時繼續原危險度。
+將共用唯讀容量、存量與品級算法移入 Domain，打坐、產生器與地格危險共用。當地飽和、耗盡及隔日回復測試通過。原發現候選差異在危險度讀取，無資料格式升版或遷移。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false；Acceptance.dll --hex-geometry-only 71/71、--board-battle-only 14/14、完整 744/744。
+原始證據 .tools/s07-spirit-danger/{build,hex,board,full}.log。仍待巢穴動態生成、擴散、怪物階級與巡邏安全共同驗收。

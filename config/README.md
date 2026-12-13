@@ -579,3 +579,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 Demo config/world/playable-demo-spirit-deposits.json 於新底圖產生時使用，最低品級（1–4）決定可成立礦藏，基礎儲量為最低品級單位數，品級倍率套用到更高一品。候選值 2、500、3，規則隨 Demo 地圖資料持久化，舊檔不補礦。
 
 Demo combat/playable-demo-channels.json 的 EfficiencyReference 為有效消耗效率參考值（1–1000，候選 10）。有效凝神調整神元，斂炁調整真元。實際每次消耗至少 1，最多基礎值兩倍；合法舊存檔缺省或設 0 沿固定消耗。
+
+Demo world/playable-demo-wildlife.json 的 DangerPerSpiritLevel 為地格每有效靈氣品級增加的危險點數（0–100，候選 4），由共用靈氣存量與曆日恢復決定。舊快照缺省等同 0。

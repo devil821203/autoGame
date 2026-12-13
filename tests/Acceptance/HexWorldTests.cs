@@ -145,6 +145,36 @@ internal static class HexWorldTests
             forged.Ledger[index] = forged.Ledger[index] with { Quantity = 4 };
             Reject(forged);
         }),
+        ("S07 local spirit storage and daily recovery adjust danger without altering legacy snapshots", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var fresh = PlayableDemoScenario.Create("靈氣危險驗收", 73419, role);
+            var map = fresh.HexMap!;
+            var field = map.DemoSpiritField!;
+            var tile = map.Tiles.Single(item => item.Coord == map.DemoSpiritDeposits!.Deposits[0].Cell);
+            var rules = map.DemoWildlifeDanger!;
+            var legacy = WorldCodec.Clone(fresh);
+            legacy.HexMap!.DemoWildlifeDanger = rules with { DangerPerSpiritLevel = 0 };
+            int baseDanger = DemoWildlifeDanger.At(legacy, tile)!.Value;
+            int fullGrade = SpiritualEnergy.BaseLevel(tile.Coord, field.Veins);
+            int fullDanger = DemoWildlifeDanger.At(fresh, tile)!.Value;
+            Check(rules.DangerPerSpiritLevel == 4 && fullDanger == Math.Min(100, baseDanger + 4 * fullGrade) &&
+                fullDanger > baseDanger, "Real concentrated spirit did not increase local danger");
+            field.Cells[tile.Coord.ToString()] = new(tile.Coord, 0, 0);
+            Check(DemoWildlifeDanger.At(fresh, tile) == baseDanger &&
+                DemoWildlifeDanger.At(fresh, map.Tiles.First(HexNavigation.IsWater)) == 0,
+                "An empty field changed baseline danger or allowed danger on water");
+            var engine = new SimulationEngine(WorldCodec.Clone(fresh));
+            long nextDay = fresh.Time!.Rules.TicksPerDay * DiscreteTime.SecondsPerStep(fresh);
+            engine.AdvanceTo(nextDay);
+            var tomorrow = engine.Snapshot();
+            int recoveredGrade = SpiritualEnergy.ReadField(tomorrow.HexMap!.DemoSpiritField!, tile.Coord, 1).EffectiveLevel;
+            int recoveredDanger = DemoWildlifeDanger.At(tomorrow, tile)!.Value;
+            Check(recoveredGrade > 0 && recoveredDanger == Math.Min(100, baseDanger + 4 * recoveredGrade) &&
+                recoveredDanger <= fullDanger && WorldCodec.Clone(legacy).HexMap!.DemoWildlifeDanger!.DangerPerSpiritLevel == 0,
+                "Danger did not follow recovered local storage or the old rule changed during restore");
+        }),
         ("S07 a failed hunt at a dangerous hex opens and restores one real predator battle", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

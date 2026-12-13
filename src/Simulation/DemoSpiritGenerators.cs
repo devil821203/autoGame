@@ -21,7 +21,7 @@ internal static class DemoSpiritGenerators
             if (!map.Tiles.Any(tile => tile.Coord == building.Coord && tile.LocalOrganizationId == building.OrganizationId) ||
                 generators.Receipts.Any(receipt => receipt.Tick == world.Clock.Tick && receipt.BuildingId == building.Id))
                 continue;
-            var before = DemoSpiritField.Read(field, building.Coord, day);
+            var before = SpiritualEnergy.ReadField(field, building.Coord, day);
             long reserve = Math.Min(before.Capacity, rules.MinimumReserve);
             long amount = Math.Min(rules.DailyEnergyLimit, Math.Max(0, before.Available - reserve)) / rules.EnergyPerStone;
             if (amount == 0 || !InventoryCapacity.CanReceive(world, building.OrganizationId, resource, amount)) continue;
@@ -56,7 +56,7 @@ internal static class DemoSpiritGenerators
                 receipt.SpiritStones <= 0 ||
                 receipt.SpiritStones > rules.DailyEnergyLimit / rules.EnergyPerStone)
                 throw new InvalidDataException("Invalid spirit generation receipt");
-            long capacity = DemoSpiritField.Read(field, receipt.Cell, world.Clock.Tick / time.Rules.TicksPerDay).Capacity;
+            long capacity = SpiritualEnergy.ReadField(field, receipt.Cell, world.Clock.Tick / time.Rules.TicksPerDay).Capacity;
             long reserve = Math.Min(capacity, rules.MinimumReserve);
             if (receipt.Before > capacity || receipt.Remaining < reserve ||
                 receipt.Before - receipt.Remaining != receipt.SpiritStones * rules.EnergyPerStone ||

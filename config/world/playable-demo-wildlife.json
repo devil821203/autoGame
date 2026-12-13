@@ -6,6 +6,7 @@
   "DenStrength": 45,
   "DenFalloffPerHex": 10,
   "ClosedDenDecayPerDay": 5,
+  "DangerPerSpiritLevel": 4,
   "HuntEncounter": {
     "MinimumDanger": 50,
     "MaximumChancePercent": 20,
