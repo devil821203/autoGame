@@ -5,6 +5,8 @@ namespace Cultivation.Simulation;
 
 internal static class MarketOrderDecisions
 {
+    private const string MedicineListingPrefix = "medicine-listing:";
+
     internal static ActionIntent? RestockHerbs(WorldState w,CharacterState actor,DecisionSource source)
     {
         if (actor.TestProfession!=TestProfession.None || actor.Hostile || actor.Health<=0 ||
@@ -130,20 +132,30 @@ internal static class MarketOrderDecisions
             life.Recipes.Any(recipe => recipe.Skill == skill && recipe.Output == "ointment"))
         {
             long stock = Inventory.Balance(w, actor.Id, "ointment") - medicineReserve;
-            if (stock > 0)
+            if (stock > 0 && MayListMedicine())
             {
                 long price = checked((long)decimal.Ceiling(MarketOrders.Reference(w, venue.Id, "ointment")));
-                return Offer(ActionKind.PlaceMarketSell, "ointment", stock, price, "掛售可交付的餘藥，籌措本業資金並保留自用。");
+                return Offer(ActionKind.PlaceMarketSell, "ointment", stock, price, "掛售可交付的餘藥，籌措本業資金並保留自用。",
+                    market.Settings.Rules.DemoMedicineOfferIntervalDays.HasValue ? MedicineListingPrefix : "material-order:");
             }
         }
         return null;
 
-        ActionIntent? Offer(ActionKind kind,string item,long quantity,long price,string reason)
+        bool MayListMedicine()
+        {
+            if (market.Settings.Rules.DemoMedicineOfferIntervalDays is not int days) return true;
+            long since = MarketOrders.Now(w) - (long)days * w.Time!.Rules.TicksPerDay * DiscreteTime.SecondsPerStep(w);
+            return !market.Orders.Values.Any(order => order.ActorId == actor.Id && order.VenueId == venue.Id &&
+                order.ResourceId == "ointment" && order.Side == MarketOrderSide.Sell && order.CreatedAt > since &&
+                order.Id.StartsWith(MedicineListingPrefix, StringComparison.Ordinal));
+        }
+
+        ActionIntent? Offer(ActionKind kind,string item,long quantity,long price,string reason,string prefix="material-order:")
         {
             var side=kind==ActionKind.PlaceMarketBuy ? MarketOrderSide.Buy : MarketOrderSide.Sell;
             if (market.Orders.Values.Any(o=>o.OwnerId==actor.Id && o.VenueId==venue.Id && o.ResourceId==item &&
                     o.Side==side && o.Phase is MarketOrderPhase.Open or MarketOrderPhase.Submitting)) return null;
-            var intent=new ActionIntent($"material-order:{actor.Id}:{w.NextSequence}",actor.Id,venue.Id,item,quantity,0,source,kind,reason,LimitPrice:price);
+            var intent=new ActionIntent($"{prefix}{actor.Id}:{w.NextSequence}",actor.Id,venue.Id,item,quantity,0,source,kind,reason,LimitPrice:price);
             return ActionValidator.Validate(w,intent) is null ? intent : null;
         }
     }

@@ -44,7 +44,8 @@ public static class PlayableDemoScenario
             DemoSurplusBidRatio = config.Read<decimal>("economy/playable-demo-surplus-bid-ratio.json"),
             DemoMarketSurveyBatches = config.Read<int>("economy/playable-demo-market-survey-batches.json"),
             DemoCrossRegionQuoteTicks = config.Read<int>("economy/playable-demo-cross-region-surplus.json"),
-            DemoMedicineOfferReserve = config.Read<int>("economy/playable-demo-medicine-offer-reserve.json")
+            DemoMedicineOfferReserve = config.Read<int>("economy/playable-demo-medicine-offer-reserve.json"),
+            DemoMedicineOfferIntervalDays = config.Read<int>("economy/playable-demo-medicine-offer-interval.json")
         }};
         topology.Frontier = new() { Rules = config.Read<FrontierRules>(RegionalFrontierGeneration.RulesPath) };
         RegionalFrontierGeneration.Validate(topology);

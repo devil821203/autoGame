@@ -1,0 +1,5 @@
+2026-12-14 Asia/Taipei, after 1d48de2 and S10 evidence a319f61, .NET SDK 8.0.428.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s06-medicine-interval/core; dotnet .tools/s06-medicine-interval/core/Acceptance.dll --hex-geometry-only: 75/75; raw .tools/s06-medicine-interval/{build,hex}.log.
+Existing resale path stays backed by goods and real escrow. Finite interval covers normal expiry refund, SQLite reload, exact calendar boundary, and matching an existing funded physician bid inside cooldown.
+Baseline dbac521 year-one audits observed 328/326 expired ointment sell orders on the two seeds, which motivated the isolated seven-day candidate. New long-run effect not yet measured.
+Entire project regression later in continued development. No push eligibility for S06 yet.

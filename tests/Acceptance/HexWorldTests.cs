@@ -1594,7 +1594,10 @@ internal static class HexWorldTests
                 world.Ledger.Add(new(world.NextSequence++, 0, "offer:medicine", "$genesis", seller.Id, "ointment", 2 - medicine, "Genesis"));
             var settings = world.Time!.MarketOrders!.Settings;
             var savedRules = settings.Rules;
-            world.Time.MarketOrders.Settings = settings with { Rules = savedRules with { DemoMedicineOfferReserve = null } };
+            world.Time.MarketOrders.Settings = settings with
+            {
+                Rules = savedRules with { DemoMedicineOfferReserve = null, DemoMedicineOfferIntervalDays = null }
+            };
             Check(MarketOrderDecisions.LocalMaterialOrder(world, seller, DecisionSource.Npc) is null, "A legacy book listed medicine without a bid");
             world.Time.MarketOrders.Settings = settings with { Rules = savedRules with { DemoMedicineOfferReserve = 0 } };
             Reject(world);
@@ -1613,6 +1616,37 @@ internal static class HexWorldTests
                 Inventory.Balance(listed, seller.Id, "ointment") == 1 &&
                 MarketOrderDecisions.LocalMaterialOrder(listed, seller, DecisionSource.Npc) is null,
                 "Listing transferred anything beyond the spare dose or created a sale");
+            var expiredEngine = new SimulationEngine(listed);
+            expiredEngine.AdvanceTo(listed.Time.MarketOrders.Orders[ask.Id].ExpiresAt);
+            var expired = expiredEngine.Snapshot();
+            Check(expired.Time!.MarketOrders!.Orders[ask.Id].Phase == MarketOrderPhase.Expired &&
+                Inventory.Balance(expired, seller.Id, "ointment") == 2 &&
+                MarketOrderDecisions.LocalMaterialOrder(expired, seller, DecisionSource.Npc) is null,
+                "Expired stock did not return or the pharmacist immediately reposted");
+            string path = Path.Combine(Path.GetTempPath(), $"s06-medicine-listing-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(path);
+                store.Save(path, expired);
+                var reloaded = store.Load(path);
+                Check(MarketOrderDecisions.LocalMaterialOrder(reloaded, seller, DecisionSource.Npc) is null,
+                    "Reload cleared the listing interval");
+                var waiting = new SimulationEngine(reloaded);
+                long intervalEnd = (long)savedRules.DemoMedicineOfferIntervalDays!.Value * world.Time.Rules.TicksPerDay *
+                    DiscreteTime.SecondsPerStep(world);
+                waiting.AdvanceTo(intervalEnd);
+                Check(MarketOrderDecisions.LocalMaterialOrder(waiting.Snapshot(), seller, DecisionSource.Npc) is
+                    { Kind: ActionKind.PlaceMarketSell, Quantity: 1 }, "A pharmacist could not list again on the exact interval boundary");
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+            var clinicalBid = MarketOrderDecisions.LocalMaterialOrder(expired, buyer, DecisionSource.Npc);
+            Check(clinicalBid is { Kind: ActionKind.PlaceMarketBuy, ResourceId: "ointment" }, "A doctor did not request already funded medicine");
+            expiredEngine.Submit(clinicalBid!);
+            expiredEngine.AdvanceTo(expiredEngine.WorldTimeSeconds!.Value + MarketOrders.Duration(expired));
+            var urgent = expiredEngine.Snapshot();
+            Check(MarketOrderDecisions.LocalMaterialOrder(urgent, seller, DecisionSource.Npc) is
+                { Kind: ActionKind.PlaceMarketSell, Quantity: 1 },
+                "A clinician's funded bid was ignored during the passive listing interval");
             long buyerCash = Inventory.Balance(listed, buyer.Id, "spirit-stone");
             var bid = MarketOrderDecisions.LocalMaterialOrder(listed, buyer, DecisionSource.Npc);
             Check(bid is { Kind: ActionKind.PlaceMarketBuy, ResourceId: "ointment" }, "The local buyer did not seek recorded medicine");
