@@ -19,6 +19,8 @@ public sealed record BoardQueuedTurn(string ActorId, BoardTurn Order);
 public sealed class BoardBattle
 {
     public bool PlayerAutoCombat { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PlayerAutoRetreat { get; set; }
     public string Id { get; set; } = "board-demo";
     public int Round { get; set; }
     public BoardBattlePhase Phase { get; set; }

@@ -42,13 +42,16 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
 }
 
 public sealed record DemoBoardRetreatRules(int BasePercent, int PercentPerSpeedPoint, int PercentPerExtraHex,
-    int ForestCoverBonus, int MinimumPercent, int MaximumPercent)
+    int ForestCoverBonus, int MinimumPercent, int MaximumPercent,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? AutomaticHealthThreshold = null)
 {
     internal void Validate()
     {
         if (BasePercent is < 0 or > 100 || PercentPerSpeedPoint is < 0 or > 20 ||
             PercentPerExtraHex is < 0 or > 20 || ForestCoverBonus is < 0 or > 50 ||
-            MinimumPercent < 0 || MaximumPercent > 100 || MinimumPercent > MaximumPercent)
+            MinimumPercent < 0 || MaximumPercent > 100 || MinimumPercent > MaximumPercent ||
+            AutomaticHealthThreshold is < 1 or > 99)
             throw new InvalidDataException($"{DemoCombatChannelRules.ConfigurationPath}: invalid board retreat chance");
     }
 

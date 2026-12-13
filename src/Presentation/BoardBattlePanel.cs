@@ -35,7 +35,7 @@ public partial class BoardBattlePanel : VBoxContainer
     private int zoomIndex = 1;
     private Label status = null!, selection = null!;
     private RichTextLabel log = null!;
-    private CheckButton autoCombat = null!;
+    private CheckButton autoCombat = null!, autoRetreat = null!;
     private Button submit = null!, attack = null!, retreat = null!;
     private OptionButton attackTargets = null!;
     private OptionButton attackChannel = null!;
@@ -54,8 +54,9 @@ public partial class BoardBattlePanel : VBoxContainer
     {
         wolfIcon = GD.Load<Texture2D>("res://assets/monsters/mountain_wolf_v01.png");
         guidance = new Label(); AddChild(guidance);
+        var strategy = new HFlowContainer(); AddChild(strategy);
         autoCombat = new CheckButton { Text = "玩家自動戰鬥", TooltipText = "啟用後每輪自動移動與普攻，手動提交的當輪指令優先；仍需推進Tick。" };
-        AddChild(autoCombat); autoCombat.Toggled += SetAutoCombat;
+        strategy.AddChild(autoCombat); autoCombat.Toggled += SetAutoCombat;
         status = new(); AddChild(status);
         cameraControls = new HBoxContainer();
         AddChild(cameraControls);
@@ -95,17 +96,25 @@ public partial class BoardBattlePanel : VBoxContainer
         SetCameraZoom(zoomIndex);
         selection = new(); AddChild(selection);
         var controls = manualOrders = new HFlowContainer(); AddChild(controls);
-        var roundActions = new HFlowContainer(); AddChild(roundActions);
-        nextRound = new Button { Text = "觀看下一回合" }; roundActions.AddChild(nextRound);
+        nextRound = new Button { Text = "觀看下一回合" }; AddChild(nextRound);
         nextRound.Pressed += () => ShowResolvedRound(() => AdvanceRound?.Invoke());
         retreat = new Button { Name = "BoardRetreat", Text = "嘗試撤退", Visible = false };
-        roundActions.AddChild(retreat);
+        strategy.AddChild(retreat);
         retreat.Pressed += () =>
         {
             var world = ReadWorld();
             if (world.BoardBattle is not { } battle) return;
             var order = RetreatIntent(world, battle);
             if (ActionValidator.Validate(world, order) is null) Requested?.Invoke(order);
+        };
+        autoRetreat = new CheckButton { Name = "AutoRetreatPermission", Text = "授權自動撤退", Visible = false };
+        strategy.AddChild(autoRetreat);
+        autoRetreat.Toggled += enabled =>
+        {
+            var world = ReadWorld();
+            if (world.BoardBattle is { } battle)
+                Requested?.Invoke(new("ui-auto-retreat:" + world.NextSequence, world.ControlledCharacterId, battle.Id,
+                    "auto-retreat", enabled ? 1 : 0, 0, DecisionSource.Player, ActionKind.SetBoardAutoRetreat));
         };
         controls.AddChild(new Label { Text = "攻擊目標：" });
         attackTargets = new OptionButton { CustomMinimumSize = new(180, 0) }; controls.AddChild(attackTargets);
@@ -332,6 +341,15 @@ public partial class BoardBattlePanel : VBoxContainer
         nextRound.Disabled = w.BoardBattle?.Phase != BoardBattlePhase.Active || player is null;
         retreat.Visible = player is not null && w.BoardBattle is { Phase: BoardBattlePhase.Active, Fighters.Count: 2 } &&
             w.CombatRules?.DemoChannels?.Retreat is not null;
+        int? threshold = w.CombatRules?.DemoChannels?.Retreat?.AutomaticHealthThreshold;
+        autoRetreat.Visible = retreat.Visible && threshold.HasValue;
+        if (autoRetreat.Visible)
+        {
+            var pending = w.Pending.LastOrDefault(item => item.Intent.Kind == ActionKind.SetBoardAutoRetreat &&
+                item.Intent.ActorId == w.ControlledCharacterId)?.Intent;
+            autoRetreat.SetPressedNoSignal(pending is null ? w.BoardBattle!.PlayerAutoRetreat : pending.Quantity == 1);
+            autoRetreat.TooltipText = $"生命降至 {threshold} 點時，自動嘗試撤退。手動回合指令優先。";
+        }
         if (retreat.Visible)
         {
             string? reason = ActionValidator.Validate(w, RetreatIntent(w, w.BoardBattle!));

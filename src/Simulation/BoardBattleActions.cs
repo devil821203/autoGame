@@ -31,7 +31,8 @@ internal static class BoardBattleActions
         if (actor is null || b.Orders.Any(o => o.ActorId == i.ActorId)) return "Not a combatant or turn already submitted";
         if (order.Retreat)
             return w.CombatRules?.DemoChannels?.Retreat is not null && b.Fighters.Count == 2 &&
-                order is { MoveTo: null, AttackTargetId: null, Channel: BoardAttackChannel.Physical }
+                order is { MoveTo: null, AttackTargetId: null, Channel: BoardAttackChannel.Physical } &&
+                !UsedCombatItem(w, b, i.ActorId, order.Round)
                 ? null : "目前只能在單人對戰中提交獨立撤退指令。";
         if (order.Channel != BoardAttackChannel.Physical)
         {
@@ -43,23 +44,33 @@ internal static class BoardBattleActions
         if (order.AttackTargetId is { } target && !b.Fighters.Any(f => f.ActorId == target && f.Side != actor.Side && w.Characters.Single(c => c.Id == target).Health > 0)) return "Invalid enemy target";
         return null;
     }
-    internal static string? ValidateAutoCombat(WorldState w, ActionIntent i) =>
-        w.BoardBattle is not { Phase: BoardBattlePhase.Active } b || i.Source != DecisionSource.Player ||
-        i.ActorId != w.ControlledCharacterId || !b.Fighters.Any(f => f.ActorId == i.ActorId) || i.TargetId != b.Id ||
-        i.ResourceId != "auto-combat" || i.Quantity is < 0 or > 1 || i.DurationTicks != 0 || i.Plan is not null ||
-        i.MissionId is not null || i.BoardTurn is not null ? "Invalid player auto combat setting" : null;
+    internal static string? ValidateAutoSetting(WorldState w, ActionIntent i)
+    {
+        bool retreat = i.Kind == ActionKind.SetBoardAutoRetreat;
+        if (w.BoardBattle is not { Phase: BoardBattlePhase.Active } b || i.Source != DecisionSource.Player ||
+            i.ActorId != w.ControlledCharacterId || !b.Fighters.Any(f => f.ActorId == i.ActorId) || i.TargetId != b.Id ||
+            i.ResourceId != (retreat ? "auto-retreat" : "auto-combat") || i.Quantity is < 0 or > 1 ||
+            i.DurationTicks != 0 || i.Plan is not null || i.MissionId is not null || i.BoardTurn is not null ||
+            retreat && (b.Fighters.Count != 2 || w.CombatRules?.DemoChannels?.Retreat?.AutomaticHealthThreshold is null))
+            return "Invalid battle automation setting";
+        return null;
+    }
     internal static void QueuePlayerAuto(WorldState w)
     {
-        if (w.BoardBattle is not { Phase: BoardBattlePhase.Active, PlayerAutoCombat: true } b ||
+        if (w.BoardBattle is not { Phase: BoardBattlePhase.Active } b || !b.PlayerAutoCombat && !b.PlayerAutoRetreat ||
             b.Orders.Any(o => o.ActorId == w.ControlledCharacterId) ||
             !b.Fighters.Any(f => f.ActorId == w.ControlledCharacterId) || w.Characters.Single(c => c.Id == w.ControlledCharacterId).Health == 0) return;
         string id = $"board-player-auto:{b.Id}:{w.ControlledCharacterId}:{b.Round + 1}";
-        var order = AutomaticOrder(w, b, w.ControlledCharacterId);
+        var player = w.Characters.Single(actor => actor.Id == w.ControlledCharacterId);
+        bool retreat = b.PlayerAutoRetreat && NeedsRetreat(w, b, player);
+        if (!retreat && !b.PlayerAutoCombat) return;
+        var order = retreat ? new BoardTurn(b.Id, b.Round + 1) { Retreat = true } : AutomaticOrder(w, b, player.Id);
         var intent = new ActionIntent(id, w.ControlledCharacterId, b.Id, "board-turn", 1, 0, DecisionSource.Player,
             ActionKind.BoardTurn, BoardTurn: order);
         if (w.ProcessedIntentIds.Contains(id) || ActionValidator.Validate(w, intent) is not null) return;
         w.ProcessedIntentIds.Add(id); ActionExecutor.Execute(w, intent);
-        ActionExecutor.Emit(w, id, "Decision", order.Channel == BoardAttackChannel.Physical
+        ActionExecutor.Emit(w, id, "Decision", retreat ? "玩家已授權在生命不足時自動撤退"
+            : order.Channel == BoardAttackChannel.Physical
             ? "玩家授權自動戰鬥：依可見站位選擇移動與普攻，手動當輪指令優先"
             : "玩家授權自動戰鬥：依傷害與可用資源選擇施放本輪技能，手動當輪指令優先");
     }    internal static void QueueNpc(WorldState w)
@@ -67,15 +78,26 @@ internal static class BoardBattleActions
         if (w.BoardBattle is not { Phase: BoardBattlePhase.Active } b) return;
         foreach (var f in b.Fighters.Where(f => f.ActorId != w.ControlledCharacterId).OrderBy(f => f.ActorId, StringComparer.Ordinal))
         {
-            if (w.Characters.Single(c => c.Id == f.ActorId).Health == 0 || b.Orders.Any(o => o.ActorId == f.ActorId) || w.Pending.Any(p => p.Intent.ActorId == f.ActorId)) continue;
-            var order = AutomaticOrder(w, b, f.ActorId);
+            var actor = w.Characters.Single(c => c.Id == f.ActorId);
+            if (actor.Health == 0 || b.Orders.Any(o => o.ActorId == f.ActorId) || w.Pending.Any(p => p.Intent.ActorId == f.ActorId)) continue;
+            var order = !actor.Hostile && NeedsRetreat(w, b, actor)
+                ? new BoardTurn(b.Id, b.Round + 1) { Retreat = true }
+                : AutomaticOrder(w, b, f.ActorId);
             var intent = new ActionIntent($"board-ai:{b.Id}:{f.ActorId}:{b.Round + 1}", f.ActorId, b.Id, "board-turn", 1, 0, DecisionSource.Npc,
-                ActionKind.BoardTurn, order.Channel == BoardAttackChannel.Physical
+                ActionKind.BoardTurn, order.Retreat ? "依自身生機與戰術保留退出本次戰鬥"
+                    : order.Channel == BoardAttackChannel.Physical
                     ? "依可見站位與生命評估合法射程，先移動後攻擊"
                     : "依可見站位與自身能力選擇技能，保留最後一次施放資源", BoardTurn: order);
             w.Pending.Add(new(w.NextSequence++, intent));
         }
     }
+
+    private static bool NeedsRetreat(WorldState world, BoardBattle battle, CharacterState actor) =>
+        battle.Fighters.Count == 2 && world.CombatRules?.DemoChannels?.Retreat?.AutomaticHealthThreshold is { } threshold &&
+        actor.Health > 0 && actor.Health <= threshold && !UsedCombatItem(world, battle, actor.Id, battle.Round + 1);
+
+    private static bool UsedCombatItem(WorldState world, BoardBattle battle, string actor, int round) =>
+        world.LifeSystem?.CombatUses.Any(use => use.BattleId == battle.Id && use.ActorId == actor && use.Round == round) == true;
     private static BoardTurn AutomaticOrder(WorldState world, BoardBattle battle, string actorId)
     {
         var order = BoardBattlePlanner.Choose(battle, actorId, world.Characters);
@@ -121,7 +143,7 @@ internal static class BoardBattleActions
                 int chance = retreat.Chance(DemoBoardChannels.MovementSpeed(w, actor, character),
                     DemoBoardChannels.MovementSpeed(w, pursuer, Actor(pursuer.ActorId)),
                     BoardBattleGeometry.Distance(actor.Cell, pursuer.Cell), forest);
-                if (DemoBoardChannels.Roll(w, chance))
+                if (!UsedCombatItem(w, b, id, b.Round) && DemoBoardChannels.Roll(w, chance))
                 {
                     b.RetreatedActorId = id;
                     b.Phase = BoardBattlePhase.Finished;
@@ -142,7 +164,7 @@ internal static class BoardBattleActions
                 }
                 else ActionExecutor.Emit(w, b.Id, "BoardMoveRejected", id);
             }
-            if (order?.AttackTargetId is { } targetId && w.LifeSystem?.CombatUses.Any(u => u.BattleId == b.Id && u.ActorId == id && u.Round == b.Round) != true)
+            if (order?.AttackTargetId is { } targetId && !UsedCombatItem(w, b, id, b.Round))
             {
                 var enemies = b.Fighters.Where(f => f.Side != actor.Side && Actor(f.ActorId).Health > 0).ToArray();
                 var target = enemies.SingleOrDefault(f => f.ActorId == targetId);

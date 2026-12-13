@@ -4,7 +4,8 @@ namespace Cultivation.Simulation;
 
 internal static class TimeActions
 {
-    internal static bool IsBattleCommand(ActionKind k) => k is ActionKind.BoardTurn or ActionKind.SetBoardAutoCombat or ActionKind.UseCombatMedicine;
+    internal static bool IsBattleCommand(ActionKind k) =>
+        k is ActionKind.BoardTurn or ActionKind.SetBoardAutoCombat or ActionKind.SetBoardAutoRetreat or ActionKind.UseCombatMedicine;
     internal static int Cost(WorldState w, ActionIntent i)
     {
         var time = w.Time!;

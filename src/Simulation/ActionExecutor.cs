@@ -25,6 +25,12 @@ internal static class ActionExecutor
     {
         if (intent.Kind == ActionKind.Wait) { Emit(world, intent.Id, "WaitCompleted", intent.ActorId); return; }
         if (intent.Kind == ActionKind.SetBoardAutoCombat) { world.BoardBattle!.PlayerAutoCombat = intent.Quantity == 1; Emit(world, intent.Id, "PlayerAutoCombatChanged", intent.Quantity == 1 ? "On" : "Off"); return; }
+        if (intent.Kind == ActionKind.SetBoardAutoRetreat)
+        {
+            world.BoardBattle!.PlayerAutoRetreat = intent.Quantity == 1;
+            Emit(world, intent.Id, "PlayerAutoRetreatChanged", intent.Quantity == 1 ? "On" : "Off");
+            return;
+        }
         if (intent.Kind == ActionKind.BoardTurn) { world.BoardBattle!.Orders.Add(new(intent.ActorId, intent.BoardTurn!)); return; }
         StaminaActions.Start(world, intent);
         if (intent.Kind == ActionKind.Rest) return;

@@ -595,3 +595,5 @@ Demo organizations/playable-demo-village-recruitment.json 控制共用招募：D
 Demo combat/playable-demo-channels.json 的 Retreat 調整單人撤退。基礎40%、雙方速度差每點2%、額外格每格5%、林地10%，下限5%上限95%。舊存檔缺節點維持原戰棋規則。
 
 Demo 村莊招募 NpcPlanning.TargetMembers 候選4，TreasuryReserve 候選60靈石。僅已到場且開啟招募的NPC組織依此選擇邀請。缺配置時沿原規則。
+
+Demo Retreat.AutomaticHealthThreshold（1–99，候選35）控制單人戰自動退出閾值。預設不替玩家開啟，並使用同一設定的撤退判定。缺欄無自動授權選項。

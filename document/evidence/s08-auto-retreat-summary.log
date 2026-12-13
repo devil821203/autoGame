@@ -1,0 +1,6 @@
+2026-12-14 | 調整01 S08 戰中自動撤退授權，T18 部分。
+玩家單人交戰可獨立切換自動撤退，預設關閉、手動先處理、可讀檔或撤銷。生命到35候選下開始嘗試，沿用手動撤退機率。無控制權無法設定，普通非敵對NPC同樣使用消耗與撤退判定。用藥占用當輪動作。
+真實戰棋涵蓋未授權、授權後存讀、撤銷、魂擾及手動撤退。Acceptance.dll --board-battle-only 15/15，完整750/750。Presentation Debug 建置通過。
+純 f089916 初次 Windows 跑到 board-battle-smoke 的相機平移保留檢查失敗，原始 .tools/s11-pure-f089916/verified/board-battle-smoke.log。將策略控制列整合並恢復觀看按鈕原布局。
+Godot --developer-mode --board-battle-smoke 與 --playable-demo --demo-board-retreat-smoke 1280x720、1920x1080 各通過，包含實際鏡頭平移與玩家授權。原始 .tools/s08-auto-retreat/{board,full,camera-1280x720,camera-1920x1080,retreat-1280x720,retreat-1920x1080}.log。
+此提交後需重新打包48項，f089916 包不發行。隊伍、追擊和正式人工仍待。

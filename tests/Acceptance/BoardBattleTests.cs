@@ -337,6 +337,34 @@ internal static class BoardBattleTests
             Check(interrupted.BoardBattle!.RetreatedActorId is null &&
                 interrupted.Events.Any(item => item.Kind == "BoardControlSkipped" && item.Detail == player.Id),
                 "A controlled fighter escaped instead of losing its turn");
+
+            var strategy = WorldCodec.Clone(battle);
+            strategy.BoardBattle!.PlayerAutoCombat = false;
+            strategy.Characters[index] = strategy.Characters[index] with { Health = 30 };
+            strategy.CombatRules = strategy.CombatRules! with
+            {
+                DemoChannels = rules with { Retreat = retreat with { MinimumPercent = 100, MaximumPercent = 100 } }
+            };
+            engine = new SimulationEngine(strategy);
+            engine.Step();
+            var unauthorized = engine.Snapshot();
+            Check(unauthorized.BoardBattle!.RetreatedActorId is null,
+                "The player retreated with no authorization");
+            var setting = new ActionIntent("s08-authorize-retreat", player.Id, unauthorized.BoardBattle.Id, "auto-retreat", 1, 0,
+                DecisionSource.Player, ActionKind.SetBoardAutoRetreat);
+            engine.Submit(setting);
+            var savedStrategy = new SimulationEngine(WorldCodec.Clone(engine.Snapshot()));
+            savedStrategy.Step();
+            var escaped = savedStrategy.Snapshot();
+            Check(escaped.BoardBattle is { PlayerAutoRetreat: true, RetreatedActorId: var escapedActor } && escapedActor == player.Id &&
+                escaped.Events.Any(item => item.Kind == "PlayerAutoRetreatChanged" && item.ActionId == setting.Id),
+                "An independent retreat authorization did not survive loading or act on the next round");
+            strategy.BoardBattle.PlayerAutoRetreat = true;
+            engine = new SimulationEngine(strategy);
+            engine.Submit(setting with { Id = "s08-withhold-retreat", Quantity = 0 });
+            engine.Step();
+            Check(engine.Snapshot().BoardBattle is { PlayerAutoRetreat: false, RetreatedActorId: null },
+                "Revoking the authorization still consumed the player's turn on automatic retreat");
         }),
         ("S08 physical defense adds diminishing damage reduction and keeps the legacy calculation", () =>
         {

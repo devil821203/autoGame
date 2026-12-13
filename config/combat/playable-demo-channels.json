@@ -11,7 +11,8 @@
     "PercentPerExtraHex": 5,
     "ForestCoverBonus": 10,
     "MinimumPercent": 5,
-    "MaximumPercent": 95
+    "MaximumPercent": 95,
+    "AutomaticHealthThreshold": 35
   },
   "AutomaticReserveCasts": 1,
   "Hit": {

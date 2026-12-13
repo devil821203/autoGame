@@ -14,6 +14,9 @@ internal static class BoardBattleIntegrity
             b.Fighters.Any(f => !Enum.IsDefined(f.Side) || !f.Cell.InBounds || f.Speed is < 0 or > 10000 || f.Range is < 1 or > 100 ||
                 !w.Characters.Any(c => c.Id == f.ActorId)))
             throw new InvalidDataException("Invalid board battle definition");
+        if (b.PlayerAutoRetreat &&
+            (b.Fighters.Count != 2 || w.CombatRules?.DemoChannels?.Retreat?.AutomaticHealthThreshold is null))
+            throw new InvalidDataException("Invalid automatic retreat authorization");
         if (b.RetreatedActorId is { } retreated &&
             (w.CombatRules?.DemoChannels?.Retreat is null || b.Phase != BoardBattlePhase.Finished || b.Winner is not null ||
                 b.Fighters.Count != 2 || b.Round == 0 || !b.Fighters.Any(fighter => fighter.ActorId == retreated)))

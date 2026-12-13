@@ -47,7 +47,19 @@ public partial class Main
                 result.Combats.Single(item => item.Id == battleId).Status != CombatStatus.Retreated ||
                 result.Loot.Any(item => item.CombatId == battleId))
                 throw new InvalidOperationException("The retreat control did not settle the duel through the shared rules");
-            GD.Print("DEMO_BOARD_RETREAT_PASS visible_action=true actual_settlement=true no_loot=true");
+            world.Characters[index] = actor with { Health = 30 };
+            simulation = new SimulationEngine(world);
+            simulation.Submit(new(battleId, actor.Id, wolf.Id, "combat", 1, 0, DecisionSource.Player, ActionKind.Engage));
+            simulation.AdvanceTo(simulation.WorldTimeSeconds!.Value);
+            panel.Refresh(simulation.Snapshot());
+            var permission = (CheckButton)panel.FindChild("AutoRetreatPermission", true, false);
+            if (!permission.Visible || permission.ButtonPressed)
+                throw new InvalidOperationException("The automatic retreat setting was unavailable or enabled without permission");
+            permission.ButtonPressed = true;
+            var authorized = simulation.Snapshot();
+            if (authorized.BoardBattle is not { PlayerAutoRetreat: true, RetreatedActorId: not null })
+                throw new InvalidOperationException("The actual authorization did not take effect");
+            GD.Print("DEMO_BOARD_RETREAT_PASS visible_action=true actual_settlement=true no_loot=true optional_authorization=true");
             GetTree().Quit();
         }
         catch (Exception error)

@@ -49,7 +49,8 @@ public static class ActionValidator
             intent.Plan.Steps[0] != intent.Kind || intent.Plan.Steps.Any(s => !Enum.IsDefined(s)) ||
             !DemoTravelMeals.ValidContinuation(world, intent.Plan))) return "Invalid plan";
         if (intent.Kind == ActionKind.UseCombatMedicine) return LifeActions.Validate(world, intent);
-        if (intent.Kind == ActionKind.SetBoardAutoCombat) return BoardBattleActions.ValidateAutoCombat(world, intent);
+        if (intent.Kind is ActionKind.SetBoardAutoCombat or ActionKind.SetBoardAutoRetreat)
+            return BoardBattleActions.ValidateAutoSetting(world, intent);
         if (intent.Kind == ActionKind.BoardTurn) return BoardBattleActions.Validate(world, intent);
         if (world.MedicineOnly && (intent.ResourceId == "pill" || intent.Kind is ActionKind.Cultivate or ActionKind.Breakthrough or ActionKind.Heal or ActionKind.CombatHeal or ActionKind.PowerStrike)) return "Pills removed; former pill-consuming actions paused";
         if (world.MortalTrainingWork.Any(t => t.Intent.ActorId == intent.ActorId)) return "Actor busy in mortal training";
