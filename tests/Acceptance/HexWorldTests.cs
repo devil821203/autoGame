@@ -24,6 +24,54 @@ internal static class HexWorldTests
             ActionKind.ConstructBuilding, MissionId: w.HexMap.BuildingDefinitions[0].Id, OrganizationId: "sect");
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("S06 a local spirit vein deposit has a finite independently audited reserve", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("靈石礦驗收", 73419, role);
+            var map = world.HexMap!;
+            var natural = map.DemoSpiritDeposits!;
+            Check(natural.Deposits.Count > 0 && natural.Deposits.All(deposit =>
+                map.Tiles.Single(tile => tile.Coord == deposit.Geology).Mountain && deposit.Cell.IsAdjacentTo(deposit.Geology) &&
+                deposit.Grade == SpiritualEnergy.BaseLevel(deposit.Geology, map.DemoSpiritField!.Veins) - natural.Rules.MinimumLevel + 1 &&
+                deposit.InitialStock == natural.Rules.Reserve(deposit.Grade)), "The seeded world did not form geological deposits");
+            map.DemoSpiritDeposits = new()
+            {
+                Rules = natural.Rules with { FirstGradeReserve = 1, GradeMultiplier = 1 },
+                Deposits = natural.Deposits.Select(deposit => deposit with { InitialStock = 1 }).ToList()
+            };
+            var mine = map.DemoSpiritDeposits.Deposits[0];
+            var depositIds = map.DemoSpiritDeposits.Deposits.Select(deposit => deposit.Id).ToHashSet(StringComparer.Ordinal);
+            for (int row = 0; row < world.Ledger.Count; row++)
+                if (depositIds.Contains(world.Ledger[row].To)) world.Ledger[row] = world.Ledger[row] with { Quantity = 1 };
+            int index = world.Characters.FindIndex(person => person.Id == world.ControlledCharacterId);
+            var actor = world.Characters[index];
+            string stone = MarketOrders.SpiritStoneResource(world)!;
+            var mineIntent = new ActionIntent("s06-mineral-last-unit", actor.Id, mine.Id, stone, 1, 0,
+                DecisionSource.Player, ActionKind.Gather);
+            Check(ActionValidator.Validate(world, mineIntent) is not null, "The player could mine a remotely observed deposit");
+            world.Characters[index] = actor with
+            {
+                HexPosition = mine.Cell, RegionId = RegionGeometry.At(map, mine.Cell)!.Id,
+                DemoLocationId = RegionGeometry.LocalPlace(map, mine.Cell)
+            };
+            var engine = new SimulationEngine(world);
+            engine.Submit(mineIntent);
+            engine.AdvanceTo(0);
+            var pending = engine.Snapshot();
+            var work = pending.Scheduled.Single(task => task.Intent.Id == mineIntent.Id);
+            long due = work.DueAtSeconds ?? work.DueTick * DiscreteTime.SecondsPerStep(pending);
+            Check(Inventory.Balance(pending, mine.Id, stone) == 0 &&
+                Inventory.Balance(pending, actor.Id, stone) == 0, "The real last unit was not reserved before settlement");
+            var saved = new SimulationEngine(WorldCodec.Clone(pending));
+            saved.AdvanceTo(due);
+            saved.AdvanceTo(due + world.Time!.Rules.TicksPerDay * DiscreteTime.SecondsPerStep(world));
+            var result = saved.Snapshot();
+            Check(Inventory.Balance(result, actor.Id, stone) == 1 && Inventory.Balance(result, mine.Id, stone) == 0 &&
+                ActionValidator.Validate(result, mineIntent with { Id = "s06-empty-mine" }) is not null &&
+                result.Ledger.Count(row => row.ActionId == mineIntent.Id && row.To == actor.Id && row.ResourceId == stone) == 1,
+                "Mining regenerated finite stock, missed delivery or duplicated the saved withdrawal");
+        }),
         ("S06 a built spirit generator respects the shared reserve and issues only paid conversion", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

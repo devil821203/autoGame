@@ -575,3 +575,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `world/playable-demo-spirit-field.json` 新 Demo 四品靈脈、常態容量 100、每級容量 100、每日恢復 20；打坐消耗 1，依有效級別每級增加 20% 練習。已保存世界沿自身規則，無選用欄位的舊檔沿原流程。
 
 `world/playable-demo-spirit-generator.json` 新 Demo 每日取用上限 15、每顆耗 5、保留最低 20。建造 `buildings/playable-demo-spirit-generator.json` 候選需 40 錢財、木材 4、礦物 2、8 ticks。舊快照缺欄位沿既有系統。
+
+Demo config/world/playable-demo-spirit-deposits.json 於新底圖產生時使用，最低品級（1–4）決定可成立礦藏，基礎儲量為最低品級單位數，品級倍率套用到更高一品。候選值 2、500、3，規則隨 Demo 地圖資料持久化，舊檔不補礦。

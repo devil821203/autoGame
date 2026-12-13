@@ -59,6 +59,7 @@ internal static class HexIntegrity
                 throw new InvalidDataException("Invalid hex territory");
         DemoSpiritField.Validate(w, tilesByCell);
         DemoSpiritGenerators.Validate(w);
+        DemoSpiritDeposits.Validate(w, tilesByCell);
         HexRiverGeneration.Validate(map, tilesByCell);
         map.TravelLoadRules?.Validate(w.Items);
         DemoTravelMeals.Validate(w);

@@ -48,10 +48,19 @@ public static class PlayableDemoScenario
         topology.Frontier = new() { Rules = config.Read<FrontierRules>(RegionalFrontierGeneration.RulesPath) };
         RegionalFrontierGeneration.Validate(topology);
         var spiritual = config.Read<DemoSpiritFieldRules>(DemoSpiritFieldRules.ConfigurationPath);
+        var ground = world.HexMap.Tiles.ToDictionary(tile => tile.Coord);
         world.HexMap.DemoSpiritField = new()
         {
             Rules = spiritual,
-            Veins = topology.Regions.Select(region => new SpiritVein(region.Resource, spiritual.VeinGrade)).ToArray()
+            Veins = topology.Regions.Select(region =>
+            {
+                var center = world.HexMap.Tiles.Where(tile => tile.Mountain && !HexNavigation.IsWater(tile) &&
+                        tile.PlaceId is null && RegionGeometry.At(world.HexMap, tile.Coord)?.Id == region.Id &&
+                        tile.Coord.Neighbors().Any(cell => ground.TryGetValue(cell, out var neighbor) &&
+                            HexNavigation.Passable(neighbor) && neighbor.PlaceId is null && RegionGeometry.At(world.HexMap, cell)?.Id == region.Id))
+                    .MinBy(tile => (tile.Coord.DistanceTo(region.Resource), tile.Coord.Q, tile.Coord.R));
+                return new SpiritVein(center?.Coord ?? region.Resource, spiritual.VeinGrade);
+            }).ToArray()
         };
         world.HexMap.DemoSpiritGenerator = new() { Rules = config.Read<DemoSpiritGeneratorRules>(DemoSpiritGeneratorRules.ConfigurationPath) };
         world.HexMap.BuildingDefinitions.Add(config.Read<BuildingDefinition>(DemoSpiritGeneratorRules.BuildingPath));
@@ -101,6 +110,7 @@ public static class PlayableDemoScenario
             throw new InvalidDataException("items/playable-demo-spirit-stone.json: invalid classification, name or resource ID");
         world.Currencies = world.Currencies!.Select(currency => currency.Kind == crystal.Kind ? crystal : currency).ToList();
         world.Items.Add(new(crystal.ResourceId,crystal.Name,"貨幣"));
+        DemoSpiritDeposits.EnableFresh(world, config.Read<DemoSpiritDepositRules>(DemoSpiritDepositRules.ConfigurationPath));
         if (role.Stock is not null)
         {
             foreach (var (item, amount) in role.Stock)

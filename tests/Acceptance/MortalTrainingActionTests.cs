@@ -120,7 +120,7 @@ internal static class MortalTrainingActionTests
             var world = PlayableDemoScenario.Create("共用靈氣", 73419, role);
             var map = world.HexMap!;
             var field = map.DemoSpiritField!;
-            var cell = field.Veins[0].Center;
+            var cell = map.Tiles.Where(HexNavigation.Passable).MinBy(tile => tile.Coord.DistanceTo(field.Veins[0].Center))!.Coord;
             Player(world, actor => actor with { HexPosition = cell, DemoLocationId = RegionGeometry.LocalPlace(map, cell) });
             var first = Player(world);
             int otherIndex = world.Characters.FindIndex(actor => actor.Id != first.Id && !actor.Hostile &&

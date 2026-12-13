@@ -5,7 +5,9 @@ namespace Cultivation.Simulation;
 // All state changes occur on the engine's transactional working copy.
 internal static class ProductionActions
 {
-    private static string ResourceOwner(WorldState w,CharacterState actor)=>w.HexMap?.Regional?.Regions.Single(r=>r.Id==actor.RegionId).ResourceOwner??"grove";
+    private static string ResourceOwner(WorldState world, CharacterState actor, ActionIntent intent) =>
+        DemoSpiritDeposits.ForGather(world, intent)?.Id ??
+        world.HexMap?.Regional?.Regions.Single(region => region.Id == actor.RegionId).ResourceOwner ?? "grove";
     internal static long Duration(WorldState w, ActionKind kind) => kind switch
     {
         ActionKind.Gather => w.Rules.GatherTicks,
@@ -24,8 +26,9 @@ internal static class ProductionActions
         if (Duration(w, i.Kind) > long.MaxValue - w.Clock.Tick) return "Duration overflow";
         long Balance(string owner, string item) => Inventory.Balance(w, owner, item);
         if (i.Kind == ActionKind.Gather)
-            return ((i.TargetId == "grove" && i.ResourceId == "herb") || HexBuildingActions.CanMine(w, i)) &&
-                actor.Health >= 30 && Balance(ResourceOwner(w, actor), i.ResourceId) > 0 &&
+            return ((i.TargetId == "grove" && i.ResourceId == "herb") || HexBuildingActions.CanMine(w, i) ||
+                DemoSpiritDeposits.CanGather(w, actor, i)) &&
+                actor.Health >= 30 && Balance(ResourceOwner(w, actor, i), i.ResourceId) > 0 &&
                 InventoryCapacity.CanReceive(w, actor.Id, i.ResourceId, 1) ? null : "No gatherable resources, capacity or safe health";
         if (i.Kind == ActionKind.Brew)
             return i.TargetId == i.ActorId && i.ResourceId == "herb" && actor.AlchemyChance > 0 && Balance(i.ActorId, "herb") >= w.Rules.HerbsPerPill && InventoryCapacity.CanReceive(w, actor.Id, "pill", 1) ? null : "Missing skill, capacity or ingredients";
@@ -69,7 +72,7 @@ internal static class ProductionActions
             return;
         }
         long quantity = i.Kind == ActionKind.Brew ? w.Rules.HerbsPerPill : 1;
-        string owner = i.Kind == ActionKind.Gather ? ResourceOwner(w,w.Characters.Single(a=>a.Id==i.ActorId)) : i.ActorId;
+        string owner = i.Kind == ActionKind.Gather ? ResourceOwner(w,w.Characters.Single(a=>a.Id==i.ActorId), i) : i.ActorId;
         if (i.Kind == ActionKind.Gather && w.Time?.ActionRuntime is not null && WorldPeriodEvents.Enabled(w))
             ReservationService.Reserve(w, i with { Quantity = quantity }, i.Id + ":gather-resource", owner, ActionExecutor.Escrow(i.Id), "Reserved");
         else ActionExecutor.Transfer(w, i with { Quantity = quantity }, owner, ActionExecutor.Escrow(i.Id), "Reserved");
@@ -89,10 +92,10 @@ internal static class ProductionActions
             if (i.Kind == ActionKind.Gather && w.Time?.ActionRuntime is not null && WorldPeriodEvents.Enabled(w))
             {
                 ActionLifecycle.RequireRunning(w, i.Id);
-                ReservationService.Settle(w, i.Id + ":gather-resource", i.Quantity, false, ProductionActions.ResourceOwner(w, worker), "GatherRefund");
+                ReservationService.Settle(w, i.Id + ":gather-resource", i.Quantity, false, ResourceOwner(w, worker, i), "GatherRefund");
                 ActionLifecycle.Finish(w, i.Id, ActionPhase.Interrupted, "採集因角色壽終而中斷。");
             }
-            else ActionExecutor.Transfer(w, i, escrow, i.Kind == ActionKind.Gather ? ResourceOwner(w, worker) : worker.Id, "ProductionRefund");
+            else ActionExecutor.Transfer(w, i, escrow, i.Kind == ActionKind.Gather ? ResourceOwner(w, worker, i) : worker.Id, "ProductionRefund");
             return false;
         }
         bool success = true;
@@ -107,8 +110,8 @@ internal static class ProductionActions
             int index = w.Characters.FindIndex(c => c.Id == i.ActorId);
             var actor = w.Characters[index];
             w.Characters[index] = actor with { GatheringExperience = CharacterDevelopment.GainExperience(actor.GatheringExperience, StaminaCalculator.Growth(w, actor, w.Rules.ExperiencePerAction)) };
-            string source = i.ResourceId == "mineral" ? "mine:" + i.TargetId :
-                w.HexMap?.Regional is null ? "grove:valley" : "resource:" + ResourceOwner(w, actor) + ":" + actor.RegionId;
+            string source = DemoSpiritDeposits.ForGather(w, i)?.Id ?? (i.ResourceId == "mineral" ? "mine:" + i.TargetId :
+                w.HexMap?.Regional is null ? "grove:valley" : "resource:" + ResourceOwner(w, actor, i) + ":" + actor.RegionId);
             w.Memories.Add(new(i.ActorId, w.Clock.Tick, i.Kind, true, i.ResourceId, 0, 1, source));
             if (w.Time?.ActionRuntime is not null && WorldPeriodEvents.Enabled(w)) { ActionLifecycle.Checkpoint(w,i.Id); ActionLifecycle.Finish(w,i.Id,ActionPhase.Completed,"採集完成"); }
         }
