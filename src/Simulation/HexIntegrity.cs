@@ -57,6 +57,7 @@ internal static class HexIntegrity
             if (!tilesByCell.TryAdd(t.Coord,t) || !Enum.IsDefined(t.Terrain) || (map.Regional?.Frontier is null && (t.Coord.Q is < -128 or > 128 || t.Coord.R is < -128 or > 128)) ||
                 t.LocalOrganizationId is not null && !w.Organizations.Any(o => o.Id == t.LocalOrganizationId))
                 throw new InvalidDataException("Invalid hex territory");
+        DemoSpiritField.Validate(w, tilesByCell);
         HexRiverGeneration.Validate(map, tilesByCell);
         map.TravelLoadRules?.Validate(w.Items);
         DemoTravelMeals.Validate(w);

@@ -1,0 +1,8 @@
+{
+  "VeinGrade": 4,
+  "AmbientCapacity": 100,
+  "CapacityPerLevel": 100,
+  "RecoveryPerDay": 20,
+  "MeditationCost": 1,
+  "ExperiencePercentPerLevel": 20
+}

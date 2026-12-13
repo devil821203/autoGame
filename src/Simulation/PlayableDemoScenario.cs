@@ -47,6 +47,12 @@ public static class PlayableDemoScenario
         }};
         topology.Frontier = new() { Rules = config.Read<FrontierRules>(RegionalFrontierGeneration.RulesPath) };
         RegionalFrontierGeneration.Validate(topology);
+        var spiritual = config.Read<DemoSpiritFieldRules>(DemoSpiritFieldRules.ConfigurationPath);
+        world.HexMap.DemoSpiritField = new()
+        {
+            Rules = spiritual,
+            Veins = topology.Regions.Select(region => new SpiritVein(region.Resource, spiritual.VeinGrade)).ToArray()
+        };
         HexRiverGeneration.EnableFresh(world.HexMap);
         PopulateWolfDen(world,config);
         PopulateRegions(world, config, performanceResidents, role);

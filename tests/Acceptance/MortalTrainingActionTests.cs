@@ -113,6 +113,54 @@ internal static class MortalTrainingActionTests
                 return engine.Snapshot();
             }
         }),
+        ("S06 meditation draws from one sparse cell pool and restores across the calendar", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("共用靈氣", 73419, role);
+            var map = world.HexMap!;
+            var field = map.DemoSpiritField!;
+            var cell = field.Veins[0].Center;
+            Player(world, actor => actor with { HexPosition = cell, DemoLocationId = RegionGeometry.LocalPlace(map, cell) });
+            var first = Player(world);
+            int otherIndex = world.Characters.FindIndex(actor => actor.Id != first.Id && !actor.Hostile &&
+                actor.RegionId == first.RegionId && actor.MortalCultivation is { Stage: CultivationStage.Mortal });
+            var second = world.Characters[otherIndex] with { HexPosition = cell, DemoLocationId = first.DemoLocationId };
+            world.Characters[otherIndex] = second;
+            var original = DemoSpiritField.AtCurrentPosition(world, first)!;
+            Check(original.Capacity >= field.Rules.AmbientCapacity && original.EffectiveLevel == SpiritualEnergy.BaseLevel(cell, field.Veins),
+                "Fresh spiritual stock did not use the real cell and vein attenuation");
+            field.Cells[cell.ToString()] = new(cell, field.Rules.MeditationCost, 0);
+            var firstMeditation = Train(world, "spirit-pool-first", meditate: true);
+            var secondMeditation = new ActionIntent("spirit-pool-second", second.Id, second.Id, "qi", 1, 0,
+                DecisionSource.Npc, ActionKind.MeditateQi);
+            var engine = new SimulationEngine(world);
+            engine.Submit(firstMeditation);
+            engine.Submit(secondMeditation);
+            long turn = DiscreteTime.SecondsPerStep(world);
+            engine.AdvanceTo(world.MortalActionRules!.DurationTicks * turn);
+            var drained = engine.Snapshot();
+            var draws = drained.Events.Where(item => item.Kind == "MeditationSpiritEnergySpent").ToArray();
+            decimal multiplier = world.MortalActionRules.ApplyGrowthModifiers
+                ? (decimal)CharacterGrowthCalculator.Modifiers(world, first).CombinedMultiplier : 1;
+            if (world.Time!.DemoVitalityRules is { } vitality && DemoBreakthroughActions.Life(world, first) is { } lifespan)
+                multiplier *= vitality.TrainingMultiplier(lifespan);
+            decimal gain = world.MortalTrainingRules!.ExperiencePerAction * multiplier *
+                (1 + field.Rules.ExperiencePercentPerLevel / 100m);
+            Check(draws.Length == 1 && draws[0].ActionId == firstMeditation.Id &&
+                drained.HexMap!.DemoSpiritField!.Cells[cell.ToString()].Remaining == 0 &&
+                Player(drained).MortalCultivation!.QiInitiationExperience ==
+                    Math.Min(world.MortalActionRules.InitiationExperienceRequired, first.MortalCultivation!.QiInitiationExperience + gain) &&
+                drained.Characters[otherIndex].MortalCultivation!.QiInitiationExperience == second.MortalCultivation!.QiInitiationExperience,
+                "Shared stock was spent twice or the effective spirit level did not affect meditation");
+            var restored = new SimulationEngine(WorldCodec.Clone(drained));
+            restored.AdvanceTo(world.Time!.Rules.TicksPerDay * turn);
+            var nextDay = restored.Snapshot();
+            Check(DemoSpiritField.AtCurrentPosition(nextDay, Player(nextDay))?.Available ==
+                Math.Min(original.Capacity, field.Rules.RecoveryPerDay) &&
+                nextDay.Events.Count(item => item.Kind == "MeditationSpiritEnergySpent") == 1,
+                "The day boundary or mid-pool reload duplicated use or recovery");
+        }),
         ("S02 Demo training drains mindset once per segment and rest restores it after SQLite reload", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

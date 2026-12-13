@@ -17,6 +17,7 @@ internal static class MortalTrainingActions
         if (i.TargetId != a.Id || i.Quantity < 1 || i.Quantity > (w.Time.ActionDriven?.TrainingBatchLimit ?? 1) || i.DurationTicks != 0 || i.MissionId is not null ||
             i.BoardTurn is not null || w.Scheduled.Any(t => t.Intent.ActorId == a.Id) || w.LifeSystem?.Work.Any(t => t.Intent.ActorId == a.Id) == true)
             return "Invalid mortal training payload or busy actor";
+        if (i.Kind == ActionKind.MeditateQi && !DemoSpiritField.CanMeditate(w, a)) return "目前所在格的靈氣不足。";
         if (MethodTraining.IsMethod(i)) return MethodTraining.Validate(w, i);
         if (i.Kind == ActionKind.MeditateQi) return i.ResourceId == "qi" ? null : "Invalid meditation target";
         return !Enum.TryParse<MortalAttribute>(i.ResourceId, out var target) || !Enum.IsDefined(target) ||
@@ -62,8 +63,17 @@ internal static class MortalTrainingActions
                 a.Health <= 0 || a.SeverelyInjured || BoardBattleActions.Participant(w, a.Id) || CombatActions.Active(w, a.Id) is not null ||
                 a.Stamina!.Current < staminaCost)
             { ReleaseBusyTime(w, a.Id); Finish(w, i, ActionPhase.Interrupted, "結算資格失效"); ActionExecutor.Emit(w, i.Id, "MortalTrainingInterrupted", a.Id); continue; }
+            decimal energyGrowth = 1;
+            if (i.Kind == ActionKind.MeditateQi && !DemoSpiritField.PayMeditation(w, a, i.Id, out energyGrowth))
+            {
+                ReleaseBusyTime(w, a.Id);
+                Finish(w, i, ActionPhase.Interrupted, "目前所在格的靈氣不足。");
+                ActionExecutor.Emit(w, i.Id, "MortalTrainingInterrupted", a.Id);
+                continue;
+            }
             var s = a.MortalCultivation!; var r = w.MortalTrainingRules!; var options = w.MortalActionRules!;
             decimal multiplier = options.ApplyGrowthModifiers ? (decimal)CharacterGrowthCalculator.Modifiers(w, a).CombinedMultiplier : 1;
+            multiplier *= energyGrowth;
             if (w.Time?.DemoVitalityRules is { } vitality && DemoBreakthroughActions.Life(w, a) is { } lifespan)
                 multiplier *= vitality.TrainingMultiplier(lifespan);
             decimal gain = checked((methodRules?.BaseCultivationExperience ?? r.ExperiencePerAction) * multiplier);

@@ -65,6 +65,8 @@ public partial class MortalCultivationPanel : VBoxContainer
         if (a.MortalCultivation is not { } s || w.MortalTrainingRules is not { } r) return "未啟用凡人修為";
         var lines = new List<string> { $"{a.Name}｜{(s.Stage == CultivationStage.Mortal ? "凡人" : "第一境")}｜體力 {a.Stamina?.Current}｜感炁：{s.Awakening switch { QiAwakeningStage.Unaware => "未感炁", QiAwakeningStage.Eligible => "等待得炁", _ => "已得炁" }}",
             $"入門 {s.QiInitiationExperience}/{w.MortalActionRules?.InitiationExperienceRequired}｜得炁嘗試 {s.AwakeningAttempts}｜正式炁功經驗 {s.QiExperience}" };
+        if (a.Id == w.ControlledCharacterId && DemoSpiritField.AtCurrentPosition(w, a) is { } energy)
+            lines.Add($"所在地靈氣 {energy.Available}/{energy.Capacity}｜有效等級 {energy.EffectiveLevel}");
         if (DemoBreakthroughActions.Life(w, a) is { } life && w.Time?.DemoLifeRules is { } lifeRules)
         {
             lines.Add($"年齡 {life.Age}｜壽元剩餘 {life.RemainingLife} 年｜生機剩餘 {life.RemainingVitality} 年");

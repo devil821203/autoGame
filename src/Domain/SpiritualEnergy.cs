@@ -1,6 +1,27 @@
 namespace Cultivation.Domain;
 
 public readonly record struct SpiritVein(HexCoord Center, int Grade);
+public sealed record DemoSpiritFieldRules(int VeinGrade, int AmbientCapacity, int CapacityPerLevel, int RecoveryPerDay,
+    int MeditationCost, int ExperiencePercentPerLevel)
+{
+    public const string ConfigurationPath = "world/playable-demo-spirit-field.json";
+
+    public void Validate()
+    {
+        if (VeinGrade is < 1 or > 30 || AmbientCapacity is < 1 or > 100_000 || CapacityPerLevel is < 1 or > 1000 ||
+            RecoveryPerDay is < 1 or > 100_000 || MeditationCost < 1 || MeditationCost > AmbientCapacity ||
+            ExperiencePercentPerLevel is < 0 or > 100)
+            throw new InvalidDataException($"{ConfigurationPath}: invalid vein grade, capacity, recovery or meditation cost");
+    }
+}
+
+public sealed record SpiritCellStock(HexCoord Cell, long Remaining, long Day);
+public sealed class DemoSpiritFieldState
+{
+    public required DemoSpiritFieldRules Rules { get; init; }
+    public required SpiritVein[] Veins { get; init; }
+    public Dictionary<string, SpiritCellStock> Cells { get; init; } = new(StringComparer.Ordinal);
+}
 
 public static class SpiritualEnergy
 {
