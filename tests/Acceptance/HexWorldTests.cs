@@ -508,6 +508,47 @@ internal static class HexWorldTests
             }
             finally { if (File.Exists(file)) File.Delete(file); }
         }),
+        ("S04 a traveler without a shop can hunt one real ration and continue the saved route", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Travel hunting", 73419, role);
+            var map = world.HexMap!;
+            int index = world.Characters.FindIndex(actor => actor.Id != world.ControlledCharacterId && !actor.Hostile &&
+                actor.RegionId == map.Regional!.Regions[0].Id && Inventory.Balance(world, actor.Id, "food") == 0);
+            var actor = world.Characters[index];
+            var origin = map.Tiles.First(tile => tile.Terrain == HexTerrain.Plains && HexNavigation.Passable(tile) &&
+                !tile.Mountain && tile.PlaceId is null && tile.Settlement is null &&
+                RegionGeometry.At(map, tile.Coord)?.Id == actor.RegionId &&
+                tile.Coord.Neighbors().Any(cell => HexNavigation.Path(map, tile.Coord, cell)?.Count == 1)).Coord;
+            actor = actor with { HexPosition = origin, DemoLocationId = origin.ToString() };
+            world.Characters[index] = actor;
+            var goal = origin.Neighbors().First(cell => HexNavigation.Path(map, origin, cell)?.Count == 1);
+            var rules = world.Time!.TravelRations!.Rules;
+            world.Time.TravelRations = new() { Rules = rules with { StepsPerRation = 1 } };
+            world.RandomState = 1;
+            var planned = Travel("s04-wild-provisions", goal.ToString(), actor.Id, DecisionSource.Npc);
+            var hunt = DemoTravelMeals.LocalProvision(world, actor, planned);
+            Check(hunt is { Kind: ActionKind.HuntSmallGame } && hunt.TargetId == origin.ToString(),
+                "Travel planning did not use the local hunt as the food source");
+            var engine = new SimulationEngine(world);
+            engine.Submit(hunt!);
+            long tick = DiscreteTime.SecondsPerStep(world);
+            engine.AdvanceTo(tick);
+            var supplied = engine.Snapshot();
+            Check(Inventory.Balance(supplied, actor.Id, "food") == 1 &&
+                supplied.HexMap!.DemoWildHunting!.Hunts.Single().Caught, "The traveler did not obtain actual local food");
+            AutonomousDecisions.Queue(supplied, new UtilityPlanner(), requestedActors: [actor.Id]);
+            var resumed = supplied.Pending.Single(item => item.Intent.ActorId == actor.Id).Intent;
+            Check(resumed.Kind == ActionKind.Travel && resumed.TargetId == planned.TargetId,
+                "The hunt erased the traveler's original destination");
+            engine = new SimulationEngine(supplied);
+            engine.AdvanceTo(12 * tick);
+            var arrived = engine.Snapshot();
+            Check(arrived.Characters.Single(item => item.Id == actor.Id).HexPosition == goal &&
+                arrived.Ledger.Count(entry => entry.ActionId == resumed.Id && entry.Reason == "TravelRationConsumed") == 1 &&
+                arrived.HexMap!.DemoWildHunting!.Hunts.Count == 1, "The traveler did not consume one real ration on the original route");
+        }),
         ("S04 buys affordable food for a known local departure before spending it on the route", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

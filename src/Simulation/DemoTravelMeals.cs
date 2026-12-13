@@ -9,12 +9,11 @@ internal static class DemoTravelMeals
     internal static ActionIntent? LocalProvision(WorldState world, CharacterState actor, ActionIntent travel)
     {
         if (travel.Kind != ActionKind.Travel || world.Time?.TravelRations is not { } meals ||
-            world.HexMap is not { } map || world.SettlementRules is null)
+            world.HexMap is not { } map)
             return null;
 
         var here = HexNavigation.Position(map, actor);
-        var site = map.Sites.FirstOrDefault(item => item.Anchor == here && world.Settlements.Any(town => town.SiteId == item.Id));
-        if (site is null || RegionGeometry.Resolve(map, actor, travel.TargetId) is not { } destination)
+        if (RegionGeometry.Resolve(map, actor, travel.TargetId) is not { } destination)
             return null;
 
         var load = DemoTravelLoad.For(world, actor);
@@ -24,25 +23,38 @@ internal static class DemoTravelMeals
             return null;
 
         long purchase = meals.Needed(actor.Id, path.Count) - Inventory.Balance(world, actor.Id, Food);
-        if (purchase <= 0 || !InventoryCapacity.CanReceive(world, actor.Id, Food, purchase)) return null;
-        if (load is { } carrying && map.TravelLoadRules is { } rules)
-        {
-            decimal nextWeight = carrying.Weight + (decimal)purchase * rules.ItemWeight.GetValueOrDefault(Food);
-            if (nextWeight > carrying.Limit || (nextWeight >= rules.BurdenWeight && carrying.Burden is null)) return null;
-        }
+        if (purchase <= 0) return null;
 
-        var settlement = world.Settlements.Single(town => town.SiteId == site.Id);
+        bool CanCarry(decimal addedWeight) => load is not { } carrying || map.TravelLoadRules is not { } rules ||
+            carrying.Weight + addedWeight <= carrying.Limit &&
+            (carrying.Burden is not null || carrying.Weight + addedWeight < rules.BurdenWeight);
+        int foodWeight = map.TravelLoadRules?.ItemWeight.GetValueOrDefault(Food) ?? 0;
+        var site = map.Sites.FirstOrDefault(item => item.Anchor == here && world.Settlements.Any(town => town.SiteId == item.Id));
+        var settlement = site is null ? null : world.Settlements.SingleOrDefault(town => town.SiteId == site.Id);
+        var provision = settlement is not null && CanCarry((decimal)purchase * foodWeight) &&
+            InventoryCapacity.CanReceive(world, actor.Id, Food, purchase)
+            ? new ActionIntent(travel.Id + ":rations", actor.Id, settlement.Id, Food, purchase, 0, travel.Source,
+                ActionKind.SettlementBuy, $"為前往 {destination} 的已知道路購買口糧。")
+            : null;
+        if (provision is null || SettlementActions.Validate(world, provision) is not null)
+        {
+            if (map.DemoWildHunting is not { } wildlife || map.Tiles.FirstOrDefault(tile => tile.Coord == here) is not { } ground)
+                return null;
+            int hideWeight = map.TravelLoadRules?.ItemWeight.GetValueOrDefault("beast-hide") ?? 0;
+            if (!CanCarry(foodWeight + DemoWildHuntingActions.HideYield(wildlife.Rules, ground) * hideWeight)) return null;
+            provision = new(travel.Id + ":ration-hunt", actor.Id, here.ToString(), Food, 1, 0, travel.Source,
+                ActionKind.HuntSmallGame, $"為前往 {destination} 的已知道路就地狩獵口糧。");
+            if (DemoWildHuntingActions.Validate(world, provision) is not null) return null;
+        }
         var retained = world.Plans.SingleOrDefault(plan => plan.ActorId == actor.Id && plan.ExpiresTick > world.Clock.Tick);
         var plan = new NpcPlan(actor.Id, retained?.Goal ?? "補給後旅行",
-            [ActionKind.SettlementBuy, ActionKind.Travel, .. retained?.Steps ?? []],
+            [provision.Kind, ActionKind.Travel, .. retained?.Steps ?? []],
             retained?.ExpiresTick ?? checked(world.Clock.Tick + world.Rules.PlanLifetimeTicks),
             retained?.MissionId, retained?.ObservedHerbPrice, retained?.ObservedPillPrice)
         {
             ResumeTravelTarget = destination.ToString()
         };
-        var buy = new ActionIntent(travel.Id + ":rations", actor.Id, settlement.Id, Food, purchase, 0, travel.Source,
-            ActionKind.SettlementBuy, $"為前往 {destination} 的已知道路購買口糧。", plan);
-        return SettlementActions.Validate(world, buy) is null ? buy : null;
+        return provision with { Plan = plan };
     }
 
     internal static ActionIntent? Resume(WorldState world, CharacterState actor, DecisionSource source, NpcPlan plan)
@@ -56,13 +68,13 @@ internal static class DemoTravelMeals
         var path = HexNavigation.Path(map, HexNavigation.Position(map, actor), destination, out _, null, load?.Burden?.StepTicks ?? 0);
         if (path is not { Count: > 0 } || !path.All(HexTravelKnowledge.Observe(world, actor.Id).Contains)) return null;
         return new($"provisioned-trip:{actor.Id}:{world.Clock.Tick}", actor.Id, destination.ToString(), "travel", 1, 0,
-            source, ActionKind.Travel, "口糧購買完成，續走原定路線。", plan);
+            source, ActionKind.Travel, "補給行動結束，續走原定路線。", plan);
     }
 
     internal static bool ValidContinuation(WorldState world, NpcPlan plan) =>
         plan.ResumeTravelTarget is not { } target || world.Time?.TravelRations is not null &&
         world.HexMap is { } map && HexNavigation.Resolve(map, target)?.ToString() == target &&
-        (plan.Steps is [ActionKind.Travel, ..] or [ActionKind.SettlementBuy, ActionKind.Travel, ..]);
+        (plan.Steps is [ActionKind.Travel, ..] or [ActionKind.SettlementBuy or ActionKind.HuntSmallGame, ActionKind.Travel, ..]);
 
     internal static CharacterState CompleteStep(WorldState world, CharacterState actor, ActionIntent journey)
     {

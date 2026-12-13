@@ -77,7 +77,7 @@ internal static class AutonomousDecisions
                 var resume = DemoTravelMeals.Resume(w, actor, source, provision);
                 if (resume is not null && QueuePriority(resume, resume.DecisionDetail!)) continue;
                 w.Plans.Remove(provision);
-                ActionExecutor.Emit(w, actor.Id, "PlanInvalidated", "口糧購買後的路線需重新規劃。");
+                ActionExecutor.Emit(w, actor.Id, "PlanInvalidated", "補給行動後的路線需重新規劃。");
             }
             if(EquipmentRepairActions.Decide(w,actor,source) is {} repair){
                 QueuePriority(repair, "Repair damaged equipment");
