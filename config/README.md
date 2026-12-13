@@ -517,3 +517,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `world/playable-demo-frontier.json` 的可選 `NorthCoast` 管理 Demo 初始地圖北側後續探索。`LandRows` 及 `VariationRows` 單位為六角列數，候選為 12 與 3。前者至少 1、後者至少 0，合計小於 `ChunkSize`。新局快照優先，舊檔缺值保持原地貌生成。已接 `RegionalFrontierGeneration`。
 
 `combat/playable-demo-physical-defense.json` 為新 Demo 的物理防禦半傷常數 K，正整數 1 至 1,000，候選值 100。原始物理量乘以 K／（K＋有效防禦），向下取整，沿用現行傷害的 1 至 100 範圍。設定只用於新局並保存在 `CombatRules`，讀檔以快照優先，缺值保持原規則。戰棋、一般及撤遠、隊伍和 AI 估算共用 `CombatMath`。
+
+`economy/playable-demo-market-survey-batches.json` 是 Demo 職人自主到場詢價最低餘料批數，單位為配方批，候選 2，允許 1 至 10。原先須附保留一批投入，體力與 AP 驗證沿用正常旅行。再訪冷卻沿用訂單簿到期日數；到場才可觀察實價。新局快照保存，缺欄位的舊局保留只用有效親見訂單資訊的規則。

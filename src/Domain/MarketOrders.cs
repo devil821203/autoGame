@@ -6,7 +6,9 @@ public sealed record MarketVenue(string Id,string RegionId,string LocationId);
 public sealed record OrderBookRules(string Priority,string ExecutionPrice,bool AllowSelfTrade,int ReferenceTradeWindow,
     decimal TransactionFeeRate,int OperationMinutes,int OperationActionPoints,int DefaultExpiryDays,MarketVenue[] Venues,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    decimal? DemoSurplusBidRatio = null);
+    decimal? DemoSurplusBidRatio = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? DemoMarketSurveyBatches = null);
 public sealed record OrderBookSettings(OrderBookRules Rules,Dictionary<string,long> BasePrices);
 public sealed record MarketCommand(ActionIntent Intent,long DueAt);
 public sealed class MarketOrder

@@ -39,8 +39,9 @@ internal static class HexWorldTests
             long reserve = world.LifeSystem!.Recipes.Where(recipe => recipe.Skill == LifeSkillKind.Smithing)
                 .Select(recipe => recipe.Inputs.GetValueOrDefault(item)).Max();
             long owned = Inventory.Balance(world, smithId, item);
-            if (owned < reserve + 2)
-                world.Ledger.Add(new(world.NextSequence++, 0, "surplus-test-stock", "$genesis", smithId, item, reserve + 2 - owned, "Genesis"));
+            long stockForSurvey = Math.Max(reserve + 2, reserve * (1 + world.Time!.MarketOrders!.Settings.Rules.DemoMarketSurveyBatches!.Value));
+            if (owned < stockForSurvey)
+                world.Ledger.Add(new(world.NextSequence++, 0, "surplus-test-stock", "$genesis", smithId, item, stockForSurvey - owned, "Genesis"));
             long funds = Inventory.Balance(world, smithId, "spirit-stone");
             if (funds < smith.DesiredStones)
                 world.Ledger.Add(new(world.NextSequence++, 0, "surplus-test-cash", "$genesis", smithId, "spirit-stone", smith.DesiredStones - funds, "Genesis"));
@@ -74,6 +75,25 @@ internal static class HexWorldTests
             blind.Characters[index] = distant;
             Check(DemoMarketTransport.Choose(blind, distant, DecisionSource.Npc) is null,
                 "The smith must not navigate toward a bid never observed");
+            var noBid = WorldCodec.Clone(world);
+            noBid.Characters[index] = distant;
+            var inquiry = DemoMarketTransport.Survey(noBid, distant, DecisionSource.Npc);
+            var awayFromBid = DemoMarketTransport.Survey(blind, distant, DecisionSource.Npc);
+            Check(inquiry is { Kind: ActionKind.Travel } && awayFromBid is { Kind: ActionKind.Travel } &&
+                awayFromBid.TargetId == inquiry.TargetId &&
+                awayFromBid.DecisionDetail == inquiry.DecisionDetail,
+                "The survey used remote bidding information");
+            var inquiryEngine = new SimulationEngine(noBid);
+            inquiryEngine.Submit(inquiry!);
+            inquiryEngine.AdvanceTo(HexNavigation.Duration(noBid, distant, inquiry!.TargetId) * DiscreteTime.SecondsPerStep(noBid));
+            var surveyed = inquiryEngine.Snapshot();
+            var visitor = surveyed.Characters[index];
+            Check(MarketOrderDecisions.LocalMaterialOrder(surveyed, visitor, DecisionSource.Npc)?.Kind != ActionKind.PlaceMarketSell &&
+                surveyed.Time!.MarketOrders!.Knowledge[smithId][$"{region.MarketOwner}:{item}"].Bids.Length == 0 &&
+                surveyed.Time.MarketOrders.Fills.Count == 0, "An empty market created a sale or did not record the visit");
+            surveyed.Characters[index] = distant;
+            Check(DemoMarketTransport.Survey(surveyed, distant, DecisionSource.Npc) is null,
+                "An empty survey immediately sent the merchant back to the same market");
             var order = MarketOrderDecisions.LocalMaterialOrder(observed, seller, DecisionSource.Npc);
             Check(order is { Kind: ActionKind.PlaceMarketSell, Quantity: 2 } && order.ResourceId == item,
                 "The new rules did not offer the owned surplus to the local bid");

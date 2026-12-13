@@ -27,22 +27,71 @@ internal static class DemoMarketTransport
 
             var venue = market.Settings.Rules.Venues.FirstOrDefault(location => location.Id == fact.VenueId);
             if (venue is null || MarketOrders.IsAtVenue(world, actor, venue)) continue;
-            if (world.Missions.Any(mission => mission.Status == MissionStatus.Active &&
-                    mission.DeadlineTick > world.Clock.Tick && mission.Participants.Contains(actor.Id)) ||
-                SectDuties.ConstructionDeliveries(world, actor, source)
-                    .Any(delivery => ActionValidator.ValidateForTravel(world, delivery.Intent) is null))
-                return null;
+            if (PendingDelivery(world, actor, source)) return null;
             long travelTicks = HexNavigation.Duration(world, actor, venue.LocationId);
             long remaining = fact.ExpiresAt - now - MarketOrders.Duration(world);
             if (remaining <= 0 || travelTicks <= 0 || travelTicks > remaining / DiscreteTime.SecondsPerStep(world))
                 continue;
 
-            var intent = new ActionIntent($"market-trip:{actor.Id}:{world.NextSequence}", actor.Id,
-                venue.LocationId, "travel", 1, 0, source, ActionKind.Travel,
-                $"攜帶自有餘料前往市集查看先前取得的買單（{fact.ResourceId}）");
-            if (ActionValidator.Validate(world, intent) is null) return intent;
+            var intent = Trip(world, actor, source, venue, $"攜帶自有餘料前往市集查看先前取得的買單（{fact.ResourceId}）");
+            if (intent is not null) return intent;
         }
         return null;
+    }
+
+    internal static ActionIntent? Survey(WorldState world, CharacterState actor, DecisionSource source)
+    {
+        if (world.Time?.MarketOrders is not { } market ||
+            market.Settings.Rules.DemoMarketSurveyBatches is not int minimum ||
+            world.HexMap?.Regional?.Frontier is null || world.LifeSystem is not { } life ||
+            actor.Health <= 0 || actor.Hostile || ProductionSkill(actor) is not { } skill)
+            return null;
+
+        var venue = market.Settings.Rules.Venues.FirstOrDefault(location => location.RegionId == actor.RegionId && location.LocationId == "town");
+        if (venue is null || MarketOrders.IsAtVenue(world, actor, venue)) return null;
+        var materials = ProductionMaterials(life, skill);
+        string? resource = SurveyableMaterials(world, actor, market, venue, materials, minimum).FirstOrDefault();
+        if (resource is null || PendingDelivery(world, actor, source)) return null;
+        return Trip(world, actor, source, venue, $"攜帶自有餘料到本地市集詢價（{resource}）");
+    }
+
+    internal static void RememberSurvey(WorldState world, CharacterState actor, MarketOrderState market, MarketVenue venue,
+        IReadOnlyDictionary<string, long> materials)
+    {
+        if (market.Settings.Rules.DemoMarketSurveyBatches is not int minimum) return;
+        foreach (string resource in SurveyableMaterials(world, actor, market, venue, materials, minimum))
+            MarketOrders.Observe(world, actor.Id, venue.Id, resource);
+    }
+
+    private static IEnumerable<string> SurveyableMaterials(WorldState world, CharacterState actor, MarketOrderState market,
+        MarketVenue venue, IReadOnlyDictionary<string, long> materials, int minimum)
+    {
+        if (Inventory.Balance(world, actor.Id, "spirit-stone") < actor.DesiredStones) yield break;
+        market.Knowledge.TryGetValue(actor.Id, out var facts);
+        long now = MarketOrders.Now(world);
+        long quotePeriod = checked((long)market.Settings.Rules.DefaultExpiryDays * world.Time!.Rules.TicksPerDay *
+            DiscreteTime.SecondsPerStep(world));
+        foreach (var (resource, batch) in materials.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            if (batch <= 0 || !market.Settings.BasePrices.ContainsKey(resource) ||
+                Inventory.Balance(world, actor.Id, resource) / batch <= minimum) continue;
+            if (facts?.TryGetValue(venue.Id + ":" + resource, out var prior) == true && now - prior.ObservedAt < quotePeriod)
+                continue;
+            yield return resource;
+        }
+    }
+
+    private static bool PendingDelivery(WorldState world, CharacterState actor, DecisionSource source) =>
+        world.Missions.Any(mission => mission.Status == MissionStatus.Active &&
+            mission.DeadlineTick > world.Clock.Tick && mission.Participants.Contains(actor.Id)) ||
+        SectDuties.ConstructionDeliveries(world, actor, source)
+            .Any(delivery => ActionValidator.ValidateForTravel(world, delivery.Intent) is null);
+
+    private static ActionIntent? Trip(WorldState world, CharacterState actor, DecisionSource source, MarketVenue venue, string reason)
+    {
+        var intent = new ActionIntent($"market-trip:{actor.Id}:{world.NextSequence}", actor.Id, venue.LocationId,
+            "travel", 1, 0, source, ActionKind.Travel, reason);
+        return ActionValidator.Validate(world, intent) is null ? intent : null;
     }
 
     internal static LifeSkillKind? ProductionSkill(CharacterState actor) => actor.TestProfession switch

@@ -1,0 +1,5 @@
+調整01-20261213 S06／S11，2026-12-13，基準 5dc3936。Windows x64、.NET SDK 8.0.428、Godot 4.7.2 Mono。
+存有兩批餘料且維持現金目標的職人可依自身資產到場詢價，保留一批配方。勞務和施工優先。無論場外實際有無買單，詢價路徑相同，到場才讀公開簿。空市集不成交，近一次實地詢價防短期重訪。舊快照缺候選欄位不啟用。
+使用 Seed 73419／73420 的正常散修，以 .tools/s06-market-survey/headless/Headless.dll --demo-soak .tools/s06-market-survey/soak <Seed> 1 開兩組獨立驗證。均在第 1 日 61200 秒由 npc:07 真實賣給 demo-resident:8 獸皮 2 件，各 4。以 --demo-soak-audit .tools/s06-market-survey/soak <Seed> 32 各驗 55308 筆決策，末次成交第 11 日，末段 21 日無成交。原供應缺口已重現修復，市場長期活躍仍待。
+在 .tools/s06-market-survey/checkout 執行 dotnet build tests/Acceptance/Acceptance.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o ../core -v:q，0 警告、0 錯誤。dotnet ../core/Acceptance.dll --hex-geometry-only 51/51，完整 713/713，D06 自主施工材料仍交貨 2 件、支付 8。以 Windows PowerShell ExportPackage.ps1 及 VerifyPackage.ps1 -VerifyDisplayPreferences 通過 43/43，驗證暫存為零。
+ZIP 放在專案既有交付位置，SHA256 7FBF3F81F00ED7E21E2B2A5A9DFCEF93726A35E0F972C1DBC1F6AB0DC3828193，版本已含 S08 物理防禦。待人工 3–5 小時與目標機效能。

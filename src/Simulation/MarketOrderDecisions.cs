@@ -55,6 +55,7 @@ internal static class MarketOrderDecisions
             materials["ointment"]=life.Options.SevereOintment;
         }
         long cash=Inventory.Balance(w,actor.Id,"spirit-stone");
+        if (skill is not null) DemoMarketTransport.RememberSurvey(w, actor, market, venue, materials);
         foreach (var (item,needed) in materials.OrderBy(pair=>pair.Key,StringComparer.Ordinal))
         {
             long shortage=needed-Inventory.Balance(w,actor.Id,item);

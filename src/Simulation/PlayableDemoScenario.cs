@@ -33,7 +33,8 @@ public static class PlayableDemoScenario
         var demoMarket = world.Time!.MarketOrders!;
         demoMarket.Settings = demoMarket.Settings with { Rules = demoMarket.Settings.Rules with
         {
-            DemoSurplusBidRatio = config.Read<decimal>("economy/playable-demo-surplus-bid-ratio.json")
+            DemoSurplusBidRatio = config.Read<decimal>("economy/playable-demo-surplus-bid-ratio.json"),
+            DemoMarketSurveyBatches = config.Read<int>("economy/playable-demo-market-survey-batches.json")
         }};
         topology.Frontier = new() { Rules = config.Read<FrontierRules>(RegionalFrontierGeneration.RulesPath) };
         RegionalFrontierGeneration.Validate(topology);
