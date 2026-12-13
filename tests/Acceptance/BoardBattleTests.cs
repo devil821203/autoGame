@@ -534,8 +534,10 @@ internal static class BoardBattleTests
             var region = RegionGeometry.At(map, cell)!;
             string place = RegionGeometry.LocalPlace(map, cell);
             int index = world.Characters.FindIndex(person => person.Id == world.ControlledCharacterId);
-            var player = world.Characters[index] with { HexPosition = cell, RegionId = region.Id, DemoLocationId = place };
+            var player = world.Characters[index] with { HexPosition = cell, RegionId = region.Id, DemoLocationId = place, BaseAttack = 18 };
             world.Characters[index] = player;
+            var danger = map.DemoWildlifeDanger!;
+            map.DemoWildlifeDanger = danger with { HuntEncounter = danger.HuntEncounter! with { WolfHealth = 70 } };
             var wolf = DemoPredatorEncounters.AddWolf(world, map, cell, region.Id, place,
                 map.DemoWildlifeDanger!.HuntEncounter!, useLocalSpirit: true);
             Check(wolf.DemoWolfRank > 0, "Fixture did not spawn a spirit-ranked wolf");
@@ -613,6 +615,55 @@ internal static class BoardBattleTests
                     "A queued elemental spell changed after loading or failed to debit both costs");
             }
             finally { if (File.Exists(path)) File.Delete(path); }
+
+            var trial = new SimulationEngine(start);
+            for (int round = 1; round <= 2; round++)
+            {
+                var next = trial.Snapshot();
+                trial.Submit(Turn(next, $"wolf-observation-{round}", target: wolf.Id, actor: player.Id));
+                trial.Step();
+                var studied = trial.Snapshot();
+                var target = studied.Characters.Single(person => person.Id == wolf.Id);
+                Check(DemoBoardWeaknesses.Known(studied, studied.BoardBattle!, player.Id, target) ==
+                    (round == 1 ? null : BoardAttackChannel.Physical) &&
+                    !studied.Events.Any(item => item.ActionId == studied.BoardBattle!.Id && item.Kind == "BoardWeaknessExploited"),
+                    "Weakness increased damage before it was recognized");
+            }
+            var observed = trial.Snapshot();
+            var observedBoard = observed.BoardBattle!;
+            Check(observed.Events.Count(item => item.ActionId == observedBoard.Id && item.Kind == "BoardWeaknessRecognized") == 1 &&
+                DemoBoardWeaknesses.Known(observed, observedBoard, "unobserving-actor", wolf) is null,
+                "A weakness was shared with someone who did not discover it");
+            Check(observedBoard.Phase == BoardBattlePhase.Active && observed.Characters.Single(person => person.Id == wolf.Id).Health > 0,
+                "The test wolf must survive the two observation hits");
+            string observationPath = Path.Combine(Path.GetTempPath(), $"s08-known-weakness-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(observationPath);
+                store.Save(observationPath, observed);
+                var matching = new SimulationEngine(store.Load(observationPath));
+                var different = new SimulationEngine(observed);
+                var knownStrike = Turn(observed, "use-known-weakness", target: wolf.Id, actor: player.Id);
+                knownStrike = knownStrike with { BoardTurn = knownStrike.BoardTurn! with { Element = DemoCombatElement.Metal } };
+                matching.Submit(knownStrike);
+                matching.Step();
+                different.Submit(knownStrike with { BoardTurn = knownStrike.BoardTurn! with { Channel = BoardAttackChannel.Spell } });
+                different.Step();
+                var stacked = matching.Snapshot();
+                string boardId = stacked.BoardBattle!.Id;
+                Check(stacked.Events.Count(item => item.ActionId == boardId && item.Kind == "BoardElementCounter") == 1 &&
+                    stacked.Events.Count(item => item.ActionId == boardId && item.Kind == "BoardWeaknessExploited") == 1 &&
+                    !different.Snapshot().Events.Any(item => item.ActionId == boardId && item.Kind == "BoardWeaknessExploited"),
+                    $"Counter and recognized weakness failed to coexist or worked with an unmatched channel. " +
+                    $"Matching events {string.Join(',', stacked.Events.Where(item => item.ActionId == boardId).Select(item => item.Kind))}");
+                var forged = WorldCodec.Clone(observed);
+                var entries = forged.BoardBattle!.WeaknessObservations!;
+                entries.Add(entries[0]);
+                try { WorldIntegrity.Validate(forged); }
+                catch (InvalidDataException error) when (error.Message == "Invalid board weakness observation") { return; }
+                throw new InvalidOperationException("A duplicate weakness observation was accepted");
+            }
+            finally { if (File.Exists(observationPath)) File.Delete(observationPath); }
         }),
         ("S08 first realm reinforcement protects nearby allies from physical hits for two saved rounds", () =>
         {

@@ -20,7 +20,12 @@
   "Elements": {
     "ImbuementQiCost": 4,
     "CounterDamagePercent": 20,
-    "RankedWolfElement": "Wood"
+    "RankedWolfElement": "Wood",
+    "RankedWolfWeakness": {
+      "Channel": "Physical",
+      "ObservationHits": 2,
+      "DamageBonusPercent": 15
+    }
   },
   "Retreat": {
     "BasePercent": 40,

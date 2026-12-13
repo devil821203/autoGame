@@ -35,7 +35,7 @@ public partial class BoardBattlePanel : VBoxContainer
     private int zoomIndex = 1;
     private Label status = null!, selection = null!;
     private RichTextLabel log = null!;
-    private CheckButton autoCombat = null!, autoRetreat = null!;
+    private CheckButton autoCombat = null!, autoRetreat = null!, manualBattle = null!;
     private Button submit = null!, attack = null!, retreat = null!;
     private Button useTechnique = null!;
     private Button earthStep = null!;
@@ -64,6 +64,9 @@ public partial class BoardBattlePanel : VBoxContainer
         var strategy = new HFlowContainer(); AddChild(strategy);
         autoCombat = new CheckButton { Text = "玩家自動戰鬥", TooltipText = "啟用後每輪自動移動與普攻，手動提交的當輪指令優先；仍需推進Tick。" };
         strategy.AddChild(autoCombat); autoCombat.Toggled += SetAutoCombat;
+        manualBattle = new CheckButton { Name = "BoardManualOrders", Text = "手動下令", Visible = false };
+        strategy.AddChild(manualBattle);
+        manualBattle.Toggled += _ => Refresh(ReadWorld());
         status = new(); AddChild(status);
         cameraControls = new HBoxContainer();
         AddChild(cameraControls);
@@ -154,7 +157,7 @@ public partial class BoardBattlePanel : VBoxContainer
             Refresh(ReadWorld());
         };
         controls.AddChild(new Label { Text = "攻擊目標：" });
-        attackTargets = new OptionButton { CustomMinimumSize = new(180, 0) }; controls.AddChild(attackTargets);
+        attackTargets = new OptionButton { Name = "BoardAttackTargets", CustomMinimumSize = new(180, 0) }; controls.AddChild(attackTargets);
         attackTargets.ItemSelected += index => { target = index > 0 && index <= enemyIds.Length ? enemyIds[index - 1] : null; Refresh(ReadWorld()); };
         attackChannel = new OptionButton { Name = "AttackChannel", Visible = false };
         foreach (var channel in Enum.GetValues<BoardAttackChannel>()) attackChannel.AddItem(ChannelName(channel), (int)channel);
@@ -424,8 +427,12 @@ public partial class BoardBattlePanel : VBoxContainer
         bool playable=w.Characters.Single(c=>c.Id==w.ControlledCharacterId).DemoRole is not null;
         var player = w.BoardBattle?.Fighters.SingleOrDefault(f => f.ActorId == w.ControlledCharacterId);
         bool activePlayer = w.BoardBattle?.Phase == BoardBattlePhase.Active && player is not null;
-        guidance.Text = playable ? "可先選移動與攻擊目標，或觀看下一回合。" : "選擇攻擊目標，可先選移動。提交後推進 Tick 結算。";
-        manualOrders.Visible = !playable || activePlayer;
+        manualBattle.Visible = playable && activePlayer;
+        if (!manualBattle.Visible || displayedBattleId != w.BoardBattle?.Id)
+            manualBattle.SetPressedNoSignal(false);
+        bool canSetManualOrder = activePlayer && manualBattle.ButtonPressed;
+        guidance.Text = playable ? "觀看下一回合，或切換手動下令。" : "選擇攻擊目標，可先選移動。提交後推進 Tick 結算。";
+        manualOrders.Visible = !playable || canSetManualOrder;
         nextRound.Visible = playable;
         nextRound.Disabled = w.BoardBattle?.Phase != BoardBattlePhase.Active || player is null;
         retreat.Visible = player is not null && w.BoardBattle is { Phase: BoardBattlePhase.Active, Fighters.Count: 2 } &&
@@ -482,7 +489,7 @@ public partial class BoardBattlePanel : VBoxContainer
             choosingEarthStep = false;
         earthStep.Text = choosingEarthStep ? "取消土遁" : $"土遁（真炁 {earthCost}）";
         foreach (var pair in cells)
-            pair.Value.Disabled = choosingEarthStep ? pair.Key.Item1 != player?.Side : playable && !activePlayer;
+            pair.Value.Disabled = choosingEarthStep ? pair.Key.Item1 != player?.Side : playable && !canSetManualOrder;
         if (w.BoardBattle is not { } b || playable && player is null)
         {
             cameraControls.Hide();
@@ -551,13 +558,15 @@ public partial class BoardBattlePanel : VBoxContainer
             foreach (var enemy in enemies)
             {
                 var character = w.Characters.Single(c => c.Id == enemy.ActorId);
-                attackTargets.AddItem($"{character.Name}（HP {character.Health}）");
+                attackTargets.AddItem(character.Name);
             }
         }
         for (int n = 0; n < enemyIds.Length; n++)
         {
             var character = w.Characters.Single(c => c.Id == enemyIds[n]);
-            attackTargets.SetItemText(n + 1, $"{character.Name}（HP {character.Health}）");
+            string weakness = DemoBoardWeaknesses.Known(w, b, controlled.Id, character) is { } known
+                ? $"｜已識別弱點：{ChannelName(known)}" : "";
+            attackTargets.SetItemText(n + 1, $"{character.Name}（HP {character.Health}）{weakness}");
         }
         attackTargets.Select(target is not null && Array.IndexOf(enemyIds, target) >= 0 ? Array.IndexOf(enemyIds, target) + 1 : 0);
         attackTargets.Disabled = b.Phase != BoardBattlePhase.Active || player is null || w.Characters.Single(c => c.Id == w.ControlledCharacterId).Health == 0;
@@ -623,11 +632,12 @@ public partial class BoardBattlePanel : VBoxContainer
         status.Text = $"第 {b.Round} 回合｜{phase}";
         if (b.Phase == BoardBattlePhase.Finished) status.Text += $"｜{result}";
         if (b.LastInitiative.Count > 0) status.Text += $"｜先攻順序 {string.Join(" → ", initiative)}";
-        log.Text = string.Join("\n", battleEvents.Reverse().Select(e => PlayerBattleLog(e, names, result, w.Methods?.Catalog))
+        log.Text = string.Join("\n", battleEvents.Reverse().Select(e => PlayerBattleLog(e, names, result, w.Methods?.Catalog, controlled.Id))
             .OfType<string>().Take(8).Reverse());
     }
 
-    private static string? PlayerBattleLog(WorldEvent e, Dictionary<string, string> names, string result, CultivationMethodCatalog? catalog)
+    private static string? PlayerBattleLog(WorldEvent e, Dictionary<string, string> names, string result,
+        CultivationMethodCatalog? catalog, string controlledId)
     {
         if (e.Kind == "BoardBattleEnded") return result;
         if (e.Kind == "BoardTechniqueUsed" && e.Detail.Split('|') is [var practitioner, var techniqueId, var stamina] &&
@@ -644,6 +654,13 @@ public partial class BoardBattlePanel : VBoxContainer
         if (e.Kind == "BoardElementCounter" && e.Detail.Split('|') is [_, _, var sourceElement, var targetElement, var bonus] &&
             Enum.TryParse<DemoCombatElement>(sourceElement, out var attackingElement) && Enum.TryParse<DemoCombatElement>(targetElement, out var resisted))
             return $"{ElementName(attackingElement)}剋{ElementName(resisted)}，增加 {bonus} 點傷害";
+        if (e.Kind == "BoardWeaknessRecognized" && e.Detail.Split('|') is [var observer, var observed, var weakChannel] &&
+            observer == controlledId && names.TryGetValue(observed, out var weaknessTarget) &&
+            Enum.TryParse<BoardAttackChannel>(weakChannel, out var recognized))
+            return $"已識別 {weaknessTarget} 的弱點：{ChannelName(recognized)}";
+        if (e.Kind == "BoardWeaknessExploited" && e.Detail.Split('|') is [var striking, var vulnerable, _, var added] &&
+            striking == controlledId && names.TryGetValue(vulnerable, out var hitTarget))
+            return $"命中 {hitTarget} 的已知弱點，增加 {added} 點傷害";
         if (e.Kind == "BoardTargetConcealed") return "目標遁入地下，攻擊落空";
         if (e.Kind == "BoardChannelAttack" && e.Detail.Split('|') is [_, var channel, var source, var recipient, _, var absorbed] &&
             Enum.TryParse<BoardAttackChannel>(channel, out var type) && names.TryGetValue(source, out string? caster) &&

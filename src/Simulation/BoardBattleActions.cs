@@ -254,7 +254,7 @@ internal static class BoardBattleActions
                         int power = technique is null ? attack.Attack : BoardTechniques.Attack(w, attacker, technique, attack.Attack);
                         damage = CombatMath.Damage(power, resistance,
                             defenseScale: w.CombatRules?.PhysicalDefenseScale, damagePercent: damagePercent);
-                        damage = DemoBoardElements.ApplyCounter(w, b, attacker, defender, order.Element, damage);
+                        damage = DemoBoardElements.ApplyBonuses(w, b, attacker, defender, order.Channel, order.Element, damage);
                     }
                     if (hits)
                     {
@@ -263,6 +263,7 @@ internal static class BoardBattleActions
                         EventDecisions.Request(w,targetId,DecisionTrigger.StateChanged);
                         if (order.Channel == BoardAttackChannel.Physical) EquipmentDurabilityActions.CombatHit(w,b.Id,id,targetId,damage);
                         if (technique is not null && damage > 0) BoardTechniques.Practice(w, b, id, technique);
+                        DemoBoardWeaknesses.Observe(w, b, attacker, defender, order.Channel, damage);
                         if (damagePercent > 100)
                             ActionExecutor.Emit(w, b.Id, "BoardCriticalHit", $"{id}->{targetId}:{order.Channel}");
                         ActionExecutor.Emit(w, b.Id, "BoardAttacked", $"{id}->{targetId}:{damage}");

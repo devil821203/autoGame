@@ -42,6 +42,21 @@ internal static class BoardBattleIntegrity
                     o.Order is not { MoveTo: not null, AttackTargetId: null, TechniqueId: null, Retreat: false, Channel: BoardAttackChannel.Physical })))
             throw new InvalidDataException("Invalid board battle turn state");
         BoardTechniques.ValidateUses(w, b);
+        if (b.WeaknessObservations is { } observations)
+        {
+            var pairs = new HashSet<(string, string)>();
+            foreach (var observation in observations)
+            {
+                if (observation is null || !pairs.Add((observation.ObserverId, observation.TargetId)) ||
+                    b.Fighters.SingleOrDefault(fighter => fighter.ActorId == observation.ObserverId) is not { } observer ||
+                    b.Fighters.SingleOrDefault(fighter => fighter.ActorId == observation.TargetId) is not { } target ||
+                    observer.Side == target.Side ||
+                    DemoBoardWeaknesses.ApplicableRules(w, w.Characters.Single(actor => actor.Id == target.ActorId)) is not { } weakness ||
+                    observation.SuccessfulHits < 1 || observation.SuccessfulHits > weakness.ObservationHits ||
+                    observation.LastObservedRound < observation.SuccessfulHits || observation.LastObservedRound > b.Round)
+                    throw new InvalidDataException("Invalid board weakness observation");
+            }
+        }
         if (b.DemoReserves is { } reserves && (w.CombatRules?.DemoChannels is not { SpiritCost: > 0 } channels ||
             reserves.Any(pair => !b.Fighters.Any(fighter => fighter.ActorId == pair.Key) || pair.Value is not { } used ||
                 !channels.ValidSpiritExpenditure(used.SpentSpirit, b.Round) ||

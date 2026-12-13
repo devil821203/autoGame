@@ -245,7 +245,7 @@ public static class DemoBoardChannels
         defense = DefenseAfterPenetration(world, channel, defense);
         int reduced = CombatMath.Damage(attack, defense,
             defenseScale: spirit ? rules.SpiritDefenseScale : rules.SpellDefenseScale, damagePercent: damagePercent);
-        reduced = DemoBoardElements.ApplyCounter(world, battle, actor, target, element, reduced);
+        reduced = DemoBoardElements.ApplyBonuses(world, battle, actor, target, channel, element, reduced);
         int barrier = Stat(world, target, spirit ? DemoAttribute.SpiritShield : DemoAttribute.QiShield);
         int spent = spirit ? shield.SpiritAbsorbed : shield.QiAbsorbed;
         return (reduced, Math.Min(reduced, Math.Max(0, barrier - spent)));

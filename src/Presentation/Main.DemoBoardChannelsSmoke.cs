@@ -26,6 +26,10 @@ public partial class Main
             board.Requested += intent => simulation.Submit(intent);
             var battle = simulation.Snapshot();
             board.Refresh(battle);
+            var manual = (CheckButton)board.FindChild("BoardManualOrders", true, false);
+            if (!manual.IsVisibleInTree() || manual.ButtonPressed)
+                throw new InvalidOperationException("The Demo did not start with autonomous battle controls");
+            manual.ButtonPressed = true;
             var channel = (OptionButton)board.FindChild("AttackChannel", true, false);
             var element = (OptionButton)board.FindChild("AttackElement", true, false);
             var attack = (Button)board.FindChild("BoardAttack", true, false);
@@ -105,6 +109,8 @@ public partial class Main
             GD.Print("DEMO_BOARD_CRITICAL_PASS spirit_selected=true critical_visible=true");
             GD.Print("DEMO_BOARD_CONTROL_PASS status_visible=true");
             GD.Print("DEMO_BOARD_CHANNELS_PASS mortal_hidden=true cultivator_selection=true skill_settled=true");
+            board.Hide();
+            VerifyDemoWeaknessRecognition(role);
             GetTree().Quit();
         }
         catch (Exception error)
@@ -112,5 +118,60 @@ public partial class Main
             GD.PushError(error.ToString());
             GetTree().Quit(1);
         }
+    }
+
+    private void VerifyDemoWeaknessRecognition(DemoStartingRole role)
+    {
+        var world = PlayableDemoScenario.Create("弱點辨識驗收", 73419, role);
+        var map = world.HexMap!;
+        var habitat = map.DemoSpiritDeposits!.Deposits[0].Cell;
+        var region = RegionGeometry.At(map, habitat)!;
+        var origin = map.Tiles.First(tile => tile.Coord.IsAdjacentTo(habitat) && HexNavigation.Passable(tile) &&
+            RegionGeometry.At(map, tile.Coord)?.Id == region.Id);
+        int index = world.Characters.FindIndex(person => person.Id == world.ControlledCharacterId);
+        var player = world.Characters[index] with
+        {
+            HexPosition = origin.Coord, RegionId = region.Id, DemoLocationId = RegionGeometry.LocalPlace(map, origin.Coord), BaseAttack = 18
+        };
+        world.Characters[index] = player;
+        var danger = map.DemoWildlifeDanger!;
+        map.DemoWildlifeDanger = danger with
+        {
+            Plains = 100,
+            HuntEncounter = danger.HuntEncounter! with { MinimumDanger = 1, TravelMaximumChancePercent = 100, WolfHealth = 70 }
+        };
+        var rules = world.CombatRules!.DemoChannels!;
+        world.CombatRules = world.CombatRules with { DemoChannels = rules with { Hit = null, Critical = null } };
+        var travel = new ActionIntent("weakness-ui-travel", player.Id, habitat.ToString(), "travel", 1, 0,
+            DecisionSource.Player, ActionKind.Travel);
+        var simulation = new SimulationEngine(world);
+        simulation.Submit(travel);
+        simulation.AdvanceTo(HexNavigation.Duration(world, player, travel.TargetId) * DiscreteTime.SecondsPerStep(world));
+        var battle = simulation.Snapshot();
+        var wolf = battle.Characters.Single(character => character.DemoWolfRank > 0);
+        var front = battle.BoardBattle!.Fighters.Single(fighter => fighter.ActorId == player.Id).Cell;
+        int enemy = battle.BoardBattle.Fighters.FindIndex(fighter => fighter.ActorId == wolf.Id);
+        battle.BoardBattle.Fighters[enemy] = battle.BoardBattle.Fighters[enemy] with { Cell = front };
+        simulation = new SimulationEngine(battle);
+        var board = new BoardBattlePanel { ReadWorld = () => simulation.Snapshot() };
+        AddChild(board);
+        board.Requested += order => simulation.Submit(order);
+        board.Refresh(battle);
+        var manual = (CheckButton)board.FindChild("BoardManualOrders", true, false);
+        manual.ButtonPressed = true;
+        var targets = (OptionButton)board.FindChild("BoardAttackTargets", true, false);
+        int hits = rules.Elements!.RankedWolfWeakness!.ObservationHits;
+        for (int indexHit = 1; indexHit <= hits; indexHit++)
+        {
+            if (!targets.IsVisibleInTree() || targets.ItemCount != 2 || targets.GetItemText(1).Contains("已識別弱點"))
+                throw new InvalidOperationException("A weakness was shown before it was observed");
+            board.ChooseAttackTarget(wolf.Id);
+            board.PressAttackButton();
+            simulation.Step();
+            board.Refresh(simulation.Snapshot());
+        }
+        if (targets.ItemCount != 2 || !targets.GetItemText(1).Contains("已識別弱點") || !board.CombatLogText.Contains("已識別"))
+            throw new InvalidOperationException("Actual attacks did not reveal the known weakness in the visible UI");
+        GD.Print("DEMO_BOARD_WEAKNESS_PASS unknown_hidden=true observed_visible=true actual_hits=true");
     }
 }

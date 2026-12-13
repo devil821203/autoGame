@@ -30,16 +30,24 @@ public static class DemoBoardElements
         ActionExecutor.Emit(world, battle.Id, "BoardElementImbued", $"{actor.Id}|{element}|{cost}");
     }
 
-    internal static int ApplyCounter(WorldState world, BoardBattle battle, CharacterState actor, CharacterState target,
+    internal static int ApplyBonuses(WorldState world, BoardBattle battle, CharacterState actor, CharacterState target,
+        BoardAttackChannel channel, DemoCombatElement? element, int damage)
+    {
+        int counter = CounterBonus(world, battle, actor, target, element, damage);
+        int weakness = DemoBoardWeaknesses.DamageBonus(world, battle, actor, target, channel, damage);
+        return (int)Math.Min(int.MaxValue, (long)damage + counter + weakness);
+    }
+
+    private static int CounterBonus(WorldState world, BoardBattle battle, CharacterState actor, CharacterState target,
         DemoCombatElement? element, int damage)
     {
         if (damage == 0 || element is not { } source || world.CombatRules?.DemoChannels?.Elements is not { } rules ||
             target is not { MonsterKind: MonsterKind.Wolf, DemoWolfRank: > 0 } ||
             !DemoCombatElementRules.Counters(source, rules.RankedWolfElement))
-            return damage;
-        int adjusted = (int)Math.Min(int.MaxValue, (long)damage * (100 + rules.CounterDamagePercent) / 100);
-        if (adjusted > damage)
-            ActionExecutor.Emit(world, battle.Id, "BoardElementCounter", $"{actor.Id}|{target.Id}|{source}|{rules.RankedWolfElement}|{adjusted - damage}");
-        return adjusted;
+            return 0;
+        int bonus = (int)((long)damage * rules.CounterDamagePercent / 100);
+        if (bonus > 0)
+            ActionExecutor.Emit(world, battle.Id, "BoardElementCounter", $"{actor.Id}|{target.Id}|{source}|{rules.RankedWolfElement}|{bonus}");
+        return bonus;
     }
 }
