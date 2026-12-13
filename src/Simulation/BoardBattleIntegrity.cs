@@ -52,8 +52,9 @@ internal static class BoardBattleIntegrity
                     b.Fighters.SingleOrDefault(fighter => fighter.ActorId == observation.TargetId) is not { } target ||
                     observer.Side == target.Side ||
                     DemoBoardWeaknesses.ApplicableRules(w, w.Characters.Single(actor => actor.Id == target.ActorId)) is not { } weakness ||
-                    observation.SuccessfulHits < 1 || observation.SuccessfulHits > weakness.ObservationHits ||
-                    observation.LastObservedRound < observation.SuccessfulHits || observation.LastObservedRound > b.Round)
+                    observation.Perceived && weakness.PerceptionThreshold is null ||
+                    observation.SuccessfulHits < (observation.Perceived ? 0 : 1) || observation.SuccessfulHits > weakness.ObservationHits ||
+                    observation.LastObservedRound < Math.Max(1, observation.SuccessfulHits) || observation.LastObservedRound > b.Round)
                     throw new InvalidDataException("Invalid board weakness observation");
             }
         }

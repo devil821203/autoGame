@@ -621,3 +621,5 @@ Demo characters/playable-demo-attributes.json 的 SpiritRestMultiplier（0.01–
 `combat/playable-demo-channels.json` 的 `Medicine` 為 Demo 戰鬥止血散增幅。得炁後凝神高於 10 時，每點增加總藥效 5%，最高 50%。使用一份真實道具，當輪由藥品取代攻擊。非戰鬥及缺設定的既有藥效沿用。
 
 `economy/playable-demo-patient-purchase-health.json` 控制新 Demo 輕傷一般居民可在本地為自用購藥的健康門檻，候選 70，範圍 1–99。只能在持錢且目擊可負擔實際賣單時購一份。舊檔缺欄沿用原行為。
+
+`combat/playable-demo-channels.json` 的妖狼弱點 `PerceptionThreshold` 為 Demo 候選 15。按攻擊型別對應感知，須能在棋盤實際看見目標。缺欄仍沿用命中學習。

@@ -1,0 +1,5 @@
+2026-12-14 Asia/Taipei, baseline 8e48555 and working tree after 3de693b; .NET SDK 8.0.428, Godot 4.7.2 stable mono.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s08-perceived-weakness/core; dotnet .tools/s08-perceived-weakness/core/Acceptance.dll --board-battle-only: 21/21. Raw build.log and board.log.
+Initial full.log 757/759. Two S01 segmented SQLite cases failed with native out of memory. Paused two older baseline test processes after verified checkpoints and set DOTNET_GCConserveMemory=9 for the acceptance process. Same binaries, no flags, full-retry.log 759/759.
+dotnet build src/Presentation/CultivationGame.csproj -p:NuGetAudit=false; Godot --path src/Presentation --resolution 1280x720|1920x1080 -- --playable-demo --demo-board-channels-smoke 2/2. Raw .tools/s08-perceived-weakness/{1280x720,1920x1080}.log.
+Verified normal experience route, high local senses recognizing without attacking, distant target remaining hidden, and existing three-channel, element, guard and medicine routes. Pure candidate packaging and remaining manual acceptance pending.

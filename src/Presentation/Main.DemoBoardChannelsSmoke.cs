@@ -173,7 +173,18 @@ public partial class Main
         }
         if (targets.ItemCount != 2 || !targets.GetItemText(1).Contains("已識別弱點") || !board.CombatLogText.Contains("已識別"))
             throw new InvalidOperationException("Actual attacks did not reveal the known weakness in the visible UI");
-        GD.Print("DEMO_BOARD_WEAKNESS_PASS unknown_hidden=true observed_visible=true actual_hits=true");
+        battle.Characters[index].MortalCultivation!.BaseAttributes[MortalAttribute.Sensitivity] = 100;
+        simulation = new SimulationEngine(battle);
+        board.Refresh(battle);
+        board.SubmitTurn();
+        simulation.Step();
+        var perceived = simulation.Snapshot();
+        board.Refresh(perceived);
+        if (targets.ItemCount != 2 || !targets.GetItemText(1).Contains("已識別弱點") ||
+            perceived.BoardBattle!.WeaknessObservations?.Any(observation => observation.ObserverId == player.Id &&
+                observation is { Perceived: true, SuccessfulHits: 0 }) != true)
+            throw new InvalidOperationException("Effective perception did not reveal the visible weakness before attacking");
+        GD.Print("DEMO_BOARD_WEAKNESS_PASS unknown_hidden=true observed_visible=true actual_hits=true perception_without_attack=true");
         board.Hide();
     }
 

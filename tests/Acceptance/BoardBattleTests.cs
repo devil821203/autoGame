@@ -685,6 +685,25 @@ internal static class BoardBattleTests
             }
             finally { if (File.Exists(path)) File.Delete(path); }
 
+            var keen = WorldCodec.Clone(start);
+            keen.Characters[index].MortalCultivation!.BaseAttributes[MortalAttribute.Sensitivity] = 100;
+            var unseen = WorldCodec.Clone(keen);
+            unseen.BoardBattle!.Fighters[enemy] = unseen.BoardBattle.Fighters[enemy] with { Cell = new BattleCell(front.Row, 4) };
+            WorldState Watch(WorldState fixture)
+            {
+                var engine = new SimulationEngine(fixture);
+                engine.Submit(Turn(fixture, "watch-wolf", actor: player.Id));
+                engine.Submit(Turn(fixture, "wolf-stays", actor: wolf.Id, source: DecisionSource.Npc));
+                engine.Step();
+                return engine.Snapshot();
+            }
+            var recognized = Watch(keen);
+            Check(recognized.BoardBattle!.WeaknessObservations?.Single(item => item.ObserverId == player.Id) is
+                    { Perceived: true, SuccessfulHits: 0 } &&
+                DemoBoardWeaknesses.Known(recognized, recognized.BoardBattle, player.Id, wolf) == BoardAttackChannel.Physical &&
+                Watch(unseen).BoardBattle!.WeaknessObservations?.Any(item => item.ObserverId == player.Id) != true,
+                "Passive perception did not recognize a visible weakness or disclosed one beyond current sight");
+
             var trial = new SimulationEngine(start);
             for (int round = 1; round <= 2; round++)
             {

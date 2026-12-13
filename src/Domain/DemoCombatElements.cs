@@ -12,7 +12,8 @@ public sealed record DemoCombatElementRules(int ImbuementQiCost, int CounterDama
             !Enum.IsDefined(RankedWolfElement))
             throw new InvalidDataException($"{DemoCombatChannelRules.ConfigurationPath}: invalid elemental combat rules");
         if (RankedWolfWeakness is { } weakness && (!Enum.IsDefined(weakness.Channel) ||
-            weakness.ObservationHits is < 1 or > 10 || weakness.DamageBonusPercent is < 1 or > 100))
+            weakness.ObservationHits is < 1 or > 10 || weakness.DamageBonusPercent is < 1 or > 100 ||
+            weakness.PerceptionThreshold is < 1 or > 1000))
             throw new InvalidDataException($"{DemoCombatChannelRules.ConfigurationPath}: invalid ranked wolf weakness");
     }
 
@@ -31,4 +32,6 @@ public sealed record DemoCombatElementRules(int ImbuementQiCost, int CounterDama
         (DemoCombatElement.Fire, DemoCombatElement.Metal);
 }
 
-public sealed record DemoCombatWeaknessRules(BoardAttackChannel Channel, int ObservationHits, int DamageBonusPercent);
+public sealed record DemoCombatWeaknessRules(BoardAttackChannel Channel, int ObservationHits, int DamageBonusPercent,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? PerceptionThreshold = null);

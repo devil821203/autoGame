@@ -156,6 +156,7 @@ internal static class BoardBattleActions
                 ActionExecutor.Emit(w, b.Id, "BoardExhausted", id);
                 continue;
             }
+            DemoBoardWeaknesses.Perceive(w, b, actor, Actor(id));
             if (DemoBoardChannels.IsControlled(b, id, b.Round))
             {
                 ActionExecutor.Emit(w, b.Id, "BoardControlSkipped", id);

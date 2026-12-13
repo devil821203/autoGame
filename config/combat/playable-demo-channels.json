@@ -24,7 +24,8 @@
     "RankedWolfWeakness": {
       "Channel": "Physical",
       "ObservationHits": 2,
-      "DamageBonusPercent": 15
+      "DamageBonusPercent": 15,
+      "PerceptionThreshold": 15
     }
   },
   "Medicine": {
