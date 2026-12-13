@@ -11,6 +11,7 @@
     "MaximumChancePercent": 20,
     "WolfHealth": 30,
     "WolfAttack": 4,
-    "WolfDefense": 1
+    "WolfDefense": 1,
+    "DefeatedWolfDangerReduction": 8
   }
 }

@@ -18,16 +18,21 @@ public sealed record DemoWildlifeDangerRules(int Plains, int Desert, int ForestB
 }
 
 public sealed record DemoPredatorEncounterRules(int MinimumDanger, int MaximumChancePercent, int WolfHealth,
-    int WolfAttack, int WolfDefense)
+    int WolfAttack, int WolfDefense,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    int DefeatedWolfDangerReduction = 0)
 {
     internal void Validate()
     {
         if (MinimumDanger is < 1 or >= 100 || MaximumChancePercent is < 1 or > 100 ||
-            WolfHealth is < 1 or > 100 || WolfAttack is < 0 or > 1000 || WolfDefense is < 0 or > 1000)
+            WolfHealth is < 1 or > 100 || WolfAttack is < 0 or > 1000 || WolfDefense is < 0 or > 1000 ||
+            DefeatedWolfDangerReduction is < 0 or > 100)
             throw new InvalidDataException($"{DemoWildlifeDangerRules.ConfigurationPath}: invalid HuntEncounter values");
     }
 
     public int Chance(int danger) => Math.Max(0, danger - MinimumDanger) * MaximumChancePercent / (100 - MinimumDanger);
+
+    public static string PopulationId(HexCoord cell) => "hunt-wolves:" + cell;
 }
 
 public static class DemoWildlifeDanger
@@ -57,6 +62,11 @@ public static class DemoWildlifeDanger
             }
             strongestDen = Math.Max(strongestDen, (int)contribution);
         }
-        return Math.Min(100, terrain + strongestDen);
+        int danger = Math.Min(100, terrain + strongestDen);
+        if (rules.HuntEncounter is { DefeatedWolfDangerReduction: > 0 } encounters &&
+            world.HexMap.Ecology is { } ecology && ecology.Populations.Any(group => group.Count == 0 && group.Cell == tile.Coord &&
+                group.Species == "wolf" && group.Capacity == 1 && group.Id == DemoPredatorEncounterRules.PopulationId(tile.Coord)))
+            danger = Math.Max(0, danger - encounters.DefeatedWolfDangerReduction);
+        return danger;
     }
 }

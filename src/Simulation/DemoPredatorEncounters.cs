@@ -9,7 +9,7 @@ internal static class DemoPredatorEncounters
         if (world.HexMap is not { DemoWildlifeDanger.HuntEncounter: not null, EcologyCombatants: { } bindings, Ecology: { } ecology } ||
             character.MonsterKind != MonsterKind.Wolf || character.HexPosition is not { } cell ||
             character.Id != "hunt-wolf:" + cell || !bindings.TryGetValue(character.Id, out var populationId) ||
-            populationId != "hunt-wolves:" + cell)
+            populationId != DemoPredatorEncounterRules.PopulationId(cell))
             return false;
         return ecology.Populations.Any(population => population.Id == populationId && population.Cell == cell &&
             population.Species == "wolf" && population.Capacity == 1);
@@ -25,7 +25,7 @@ internal static class DemoPredatorEncounters
             return;
         int chance = rules.Chance(DemoWildlifeDanger.At(world, tile) ?? 0);
         if (chance == 0) return;
-        string populationId = "hunt-wolves:" + tile.Coord;
+        string populationId = DemoPredatorEncounterRules.PopulationId(tile.Coord);
         string animalId = "hunt-wolf:" + tile.Coord;
         var defender = world.Characters.SingleOrDefault(character => character.Id == animalId);
         if (defender is { Health: 0 }) return;

@@ -545,3 +545,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `combat/playable-demo-channels.json` 提供靈魂與術法各自的防禦曲線尺度 100（1–1000），`SpiritCost` 和 `TrueQiCost` 均為 8（1–1000）。既有 39 屬性提供神元、真炁、神障與炁障，候選只在新 Demo 戰棋生效並保存於設定快照，舊檔缺值沿既有普攻。
 
 `combat/playable-demo-channels.json` 的 `AutomaticReserveCasts` 只影響自主戰棋出手，範圍 0–10，Demo 預設保留最後 1 次。相容快照缺欄位時沿用 1，手動以實際可用值驗證。
+
+`world/playable-demo-wildlife.json` 的 `HuntEncounter.DefeatedWolfDangerReduction` 新局候選 8（0–100），僅在該格真實狼群已清除時生效。舊快照缺欄位等同 0，遵守原危險值。

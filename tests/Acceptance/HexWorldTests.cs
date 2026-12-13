@@ -32,14 +32,14 @@ internal static class HexWorldTests
             var map = world.HexMap!;
             map.DemoWildlifeDanger = map.DemoWildlifeDanger! with
             {
-                Plains = 80, HuntEncounter = new(1, 100, 30, 4, 1)
+                Plains = 80, HuntEncounter = new(1, 100, 30, 4, 1, DefeatedWolfDangerReduction: 8)
             };
             int index = world.Characters.FindIndex(character => character.Id == world.ControlledCharacterId);
             var actor = world.Characters[index];
             var home = HexNavigation.Position(map, actor);
             var tile = map.Tiles.First(item => item.Coord.IsAdjacentTo(home) && item.Terrain == HexTerrain.Plains &&
                 HexNavigation.Passable(item) && item.Settlement is null && item.PlaceId is null && !map.Sites.Any(site => site.Anchor == item.Coord));
-            world.Characters[index] = actor with { HexPosition = tile.Coord, DemoLocationId = tile.Coord.ToString() };
+            world.Characters[index] = actor with { HexPosition = tile.Coord, DemoLocationId = tile.Coord.ToString(), BaseAttack = 40 };
             int abundance = DemoWildHuntingActions.Abundance(world, actor.Id, tile.Coord)!.Value;
             int danger = DemoWildlifeDanger.At(world, tile)!.Value;
             int chance = map.DemoWildlifeDanger.HuntEncounter!.Chance(danger);
@@ -61,6 +61,8 @@ internal static class HexWorldTests
                 waiting.Events.Count(item => item.ActionId == battle.Id && item.Kind == "HuntPredatorEncounter") == 1 &&
                 waiting.Ledger.All(item => item.ActionId != hunt.Id || item.Reason != "WildGameHarvested"),
                 "The failed hunt did not enter one real encounter or improperly issued a harvest");
+            Check(DemoWildlifeDanger.At(waiting, tile) == danger && DemoWildlifeDanger.At(waiting, map.Tiles.Single(item => item.Coord == home)) ==
+                DemoWildlifeDanger.At(world, map.Tiles.Single(item => item.Coord == home)), "Starting a battle reduced local or nearby danger early");
             string path = Path.Combine(Path.GetTempPath(), "s07-predator-" + Guid.NewGuid() + ".sqlite");
             try
             {
@@ -77,6 +79,11 @@ internal static class HexWorldTests
                 Check(result.BoardBattle?.Phase == BoardBattlePhase.Finished && result.HexMap!.Ecology!.ResolvedCombat.Contains(battle!.Id) &&
                     result.Events.Count(item => item.ActionId == battle.Id && item.Kind == "EcologyCombatSettled") == 1 &&
                     WorldCodec.Digest(engine.Snapshot()) == WorldCodec.Digest(result), "Predator combat did not settle exactly once after reload");
+                var nearby = map.Tiles.Single(item => item.Coord == home);
+                Check(result.BoardBattle?.Winner == BattleSide.Left &&
+                    DemoWildlifeDanger.At(result, tile) == danger - 8 &&
+                    DemoWildlifeDanger.At(result, nearby) == DemoWildlifeDanger.At(world, nearby),
+                    "Defeating the predator did not reduce only the actual encounter cell's danger");
             }
             finally { if (File.Exists(path)) File.Delete(path); }
         }),
