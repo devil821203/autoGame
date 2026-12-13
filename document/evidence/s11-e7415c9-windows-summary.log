@@ -1,0 +1,6 @@
+調整01-20261213 S11 | 2026-12-14 Asia/Taipei | 純 Git e7415c9 Windows x64
+git archive --format=zip e7415c9；隔離 checkout。Godot 4.7.2 stable Mono／.NET 8.0.428。
+tests/WindowsDemo/ExportPackage.ps1 -Archive <zip> -EvidenceDirectory <export> -ProjectDirectory <checkout/src/Presentation> -GodotExecutable <console> -ExportAppData <profile>；tests/WindowsDemo/VerifyPackage.ps1 -Archive <zip> -EvidenceDirectory <verified> -VerifyDisplayPreferences → 50/50，0 失敗，0 未執行命名案例。
+DEMO_SETTLEMENT_BARTER_PASS quoted=true stock=true player_scope=true both_legs=true；DEMO_MEMBER_WELFARE_PASS player_scope=true actual_stock=true invalid_feedback=true one_delivery=true。前版外觀、動畫、音效、存讀、首階技法等案例依舊通過。原始 .tools/s11-pure-e7415c9/{export-command,verify-command}.log 與 verified/。
+交付 document/evidence/CultivationDemo-Adjustment01-Git-e7415c9-Windows-x64.zip｜92014727 bytes｜SHA-256 DA5676349EA9D3D19801F9EAE7BFEA87091FBE5C387A21F59AF76CF1BFED56A9。
+當前授權已確認功能的新候選，個人實玩、最低規格與正式素材待驗收。對照頁更新為目前證據，原失敗歷史由更新紀錄及證據保留。
