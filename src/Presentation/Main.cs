@@ -412,7 +412,16 @@ public partial class Main : Control
             throw new InvalidOperationException("Authorized leader could not see the real welfare inventory");
         goods.Select(1);
         goods.EmitSignal(OptionButton.SignalName.ItemSelected, 1L);
+        var amount = (SpinBox)panel.FindChild("MemberWelfareAmount", true, false);
+        amount.Value = before + 1;
         panel.Command(ActionKind.RewardMember);
+        if (panel.RewardStatus != "組織可用福利庫存不足。" ||
+            simulation.Snapshot().Pending.Any(action => action.Intent.Kind == ActionKind.RewardMember))
+            throw new InvalidOperationException("The welfare panel did not explain and reject an unaffordable grant");
+        amount.Value = 1;
+        panel.Command(ActionKind.RewardMember);
+        if (panel.RewardStatus.Length != 0)
+            throw new InvalidOperationException("A corrected grant kept its previous failure message");
         simulation.Step();
         var paid = simulation.Snapshot();
         if (Inventory.Balance(paid, organization.Id, "food") != before - 1 ||
@@ -420,7 +429,7 @@ public partial class Main : Control
                 entry.ResourceId == "food" && entry.Reason == "OrganizationWelfare") != 1)
             throw new InvalidOperationException("Player welfare selection did not spend an actual item once");
         panel.QueueFree();
-        GD.Print("DEMO_MEMBER_WELFARE_PASS player_scope=true actual_stock=true one_delivery=true");
+        GD.Print("DEMO_MEMBER_WELFARE_PASS player_scope=true actual_stock=true invalid_feedback=true one_delivery=true");
     }
 
     private void MapSmokeTest()

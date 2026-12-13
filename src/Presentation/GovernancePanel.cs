@@ -8,12 +8,14 @@ public partial class GovernancePanel : VBoxContainer
 {
     public bool PlayerKnowledgeOnly { get; init; }
     internal string DisplayText => details.Text;
+    internal string RewardStatus => rewardStatus.Text;
     public Func<WorldState> ReadWorld { get; set; } = null!;
     public event Action<ActionIntent>? Requested;
     private OptionButton organizations = null!, members = null!, rewardGoods = null!;
     private CheckBox applications = null!, privateMissions = null!;
     private SpinBox capacity = null!, reputation = null!, reward = null!;
     private RichTextLabel details = null!;
+    private Label rewardStatus = null!;
     private string[] orgIds = [], memberIds = [];
     private string[] rewardIds = [];
     public override void _Ready()
@@ -33,11 +35,17 @@ public partial class GovernancePanel : VBoxContainer
         rewardGoods = new OptionButton { Name = "MemberWelfareGoods", Visible = false };
         AddChild(rewardGoods);
         reward = Number("發放數量", 1, 1000000, 10);
+        reward.Name = "MemberWelfareAmount";
         rewardGoods.ItemSelected += index => reward.Value = index == 0 ? 10 : 1;
         var actions = new HFlowContainer(); AddChild(actions);
         Button(actions, "任命長老", ActionKind.PromoteMember); Button(actions, "降為成員", ActionKind.DemoteMember);
         Button(actions, "逐出組織", ActionKind.ExpelMember); Button(actions, "發放獎勵／福利", ActionKind.RewardMember);
         Button(actions, "提名繼任者（須對方同意）", ActionKind.InviteSuccessor);
+        rewardStatus = new Label { Visible = false, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        AddChild(rewardStatus);
+        foreach (var picker in new[] { organizations, members, rewardGoods })
+            picker.ItemSelected += _ => ShowRewardStatus(null);
+        reward.ValueChanged += _ => ShowRewardStatus(null);
         details = new RichTextLabel { CustomMinimumSize = new Vector2(0, 220) }; AddChild(details);
     }
     private SpinBox Number(string title, double min, double max, double value)
@@ -56,17 +64,47 @@ public partial class GovernancePanel : VBoxContainer
     }
     public void Command(ActionKind kind)
     {
-        if (organizations.Selected < 0 || organizations.Selected >= orgIds.Length) return;
+        bool isReward = kind == ActionKind.RewardMember;
+        if (isReward) ShowRewardStatus(null);
+        if (organizations.Selected < 0 || organizations.Selected >= orgIds.Length)
+        {
+            if (isReward) ShowRewardStatus("請先選擇組織。");
+            return;
+        }
         var w = ReadWorld(); string org = orgIds[organizations.Selected];
         bool self = kind is ActionKind.SetOrganizationPolicy or ActionKind.ApplyToOrganization or ActionKind.LeaveOrganization;
-        if (!self && (members.Selected < 0 || members.Selected >= memberIds.Length)) return;
+        if (PlayerKnowledgeOnly && !self && !w.Organizations.Any(o => o.Id == org && o.LeaderId == w.ControlledCharacterId))
+        {
+            if (isReward) ShowRewardStatus("只有掌門可發放組織獎勵或福利。");
+            return;
+        }
+        if (!self && (members.Selected < 0 || members.Selected >= memberIds.Length))
+        {
+            if (isReward) ShowRewardStatus("請選擇要領取的成員。");
+            return;
+        }
         string rewardItem = rewardIds.ElementAtOrDefault(rewardGoods.Selected) ?? "spirit-stone";
         var intent = new ActionIntent("ui-governance:" + w.NextSequence, w.ControlledCharacterId, self ? org : memberIds[members.Selected],
             kind == ActionKind.InviteSuccessor ? "social" : kind == ActionKind.RewardMember ? rewardItem : "organization", kind == ActionKind.RewardMember ? (long)reward.Value : 1,
             0, DecisionSource.Player, kind, Policy: kind == ActionKind.SetOrganizationPolicy ? new(org, applications.ButtonPressed, (int)capacity.Value, (long)reputation.Value, privateMissions.ButtonPressed) : null, OrganizationId: org);
-        if (PlayerKnowledgeOnly && ((!self && !w.Organizations.Any(o => o.Id == org && o.LeaderId == w.ControlledCharacterId)) ||
-            ActionValidator.Validate(w, intent) is not null)) return;
+        if (PlayerKnowledgeOnly && ActionValidator.Validate(w, intent) is { } error)
+        {
+            if (isReward) ShowRewardStatus(error switch
+            {
+                "Insufficient available reward funds" => "組織可用錢財不足。",
+                "Invalid local member" => "該成員目前無法於本地領取。",
+                "No available local organization" => "目前無法執行本地組織命令。",
+                _ => error
+            });
+            return;
+        }
         Requested?.Invoke(intent);
+    }
+
+    private void ShowRewardStatus(string? message)
+    {
+        rewardStatus.Text = message ?? "";
+        rewardStatus.Visible = message is not null;
     }
     public void Refresh(WorldState w)
     {
