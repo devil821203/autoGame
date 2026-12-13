@@ -147,9 +147,25 @@ public partial class CharacterAttributesWindow : Window
                 lines.Add($"{label}：Lv.{LifeSkillCalculator.Level(life,kind,lifeRules)}｜熟練 {LifeSkillCalculator.Experience(life,kind)}｜每級 {lifeRules.ExperiencePerLevel}");
             }
             lines.Add("普通醫療基礎恢復："+lifeRules.TreatmentHealing+"");
-        }        lines.Add("\n【目前庫存】");
-        var resources=w.Items.Select(i=>i.Id).Concat(w.Ledger.Where(l=>l.To==a.Id||l.From==a.Id).Select(l=>l.ResourceId)).Distinct().OrderBy(id=>id,StringComparer.Ordinal);
+        }
+        lines.Add("\n【目前庫存】");
+        var ownLedger = w.Ledger.Where(entry => entry.To == a.Id || entry.From == a.Id).ToArray();
+        var resources=w.Items.Select(i=>i.Id).Concat(ownLedger.Select(l=>l.ResourceId)).Distinct().OrderBy(id=>id,StringComparer.Ordinal);
         foreach(var id in resources) lines.Add($"{w.Items.SingleOrDefault(i=>i.Id==id)?.Name??id}：{Inventory.Balance(w,a.Id,id)}");
+        var currencies = w.Currencies is null
+            ? w.Items.Where(item => item.Id == "spirit-stone").Select(item => (Id: item.Id, item.Name))
+            : w.Currencies.Where(currency => currency is { Enabled: true, ResourceId: not null })
+                .Select(currency => (Id: currency.ResourceId!, currency.Name));
+        foreach (var (id, name) in currencies)
+        {
+            const int recentEntries = 20;
+            var entries = ownLedger.Where(entry => entry.ResourceId == id && entry.From != entry.To)
+                .OrderByDescending(entry => entry.Sequence).Take(recentEntries).ToArray();
+            if (entries.Length == 0) continue;
+            decimal credits = entries.Where(entry => entry.To == a.Id).Sum(entry => (decimal)entry.Quantity);
+            decimal debits = entries.Where(entry => entry.From == a.Id).Sum(entry => (decimal)entry.Quantity);
+            lines.Add($"{name}帳務（近 {entries.Length} 筆，含預留與退款）｜入帳 {credits:0}｜出帳 {debits:0}｜變動 {credits - debits:+0;-0;0}");
+        }
         if (attributeSources.Visible && w.DemoAttributes is { } attributes)
         {
             lines.Add("\n【三系屬性（Demo 候選）】");

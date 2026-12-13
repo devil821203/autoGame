@@ -45,6 +45,7 @@ public partial class Main
             var crystal=world.Currencies!.Single(c=>c.Kind==CurrencyKind.SpiritStone);
             world.Ledger.Add(new(world.NextSequence++,0,"preview:own-funds","$genesis",world.ControlledCharacterId,crystal.ResourceId!,7,"Genesis"));
             world.Ledger.Add(new(world.NextSequence++,0,"preview:other-funds","$genesis",other,crystal.ResourceId!,17,"Genesis"));
+            world.Ledger.Add(new(world.NextSequence++,0,"preview:own-payment",world.ControlledCharacterId,other,crystal.ResourceId!,2,"FixtureTransfer"));
             traces[other]=new(other,0,[],true,"other-action",[],"他人未送達的原因");
             traces[world.ControlledCharacterId]=new(world.ControlledCharacterId,0,[],true,"own-action",[],"依本人已知藥價採買");
             engine=new SimulationEngine(world);
@@ -93,6 +94,16 @@ public partial class Main
             tabContainer.CurrentTab = tabContainer.GetTabIdxFromControl(mortalCultivation);
             Render();
             characterAttributes.Refresh(active, engine);
+            if (!characterAttributes.DisplayText.Contains($"{crystal.Name}帳務（近 2 筆，含預留與退款）｜入帳 7｜出帳 2｜變動 +5"))
+                throw new InvalidOperationException("Personal finance did not use the player's own currency postings");
+            var observer = active.Characters.Single(person => person.Id == player);
+            var nearby = active.Characters.First(person => person.Id != player && person.RegionId == observer.RegionId &&
+                HexNavigation.Position(active.HexMap!, person).DistanceTo(HexNavigation.Position(active.HexMap!, observer)) <= 1);
+            characterAttributes.SelectActor(nearby.Id);
+            if (characterAttributes.SelectedActorId != nearby.Id || characterAttributes.DisplayText.Contains("帳務"))
+                throw new InvalidOperationException("A nearby NPC's private finance was displayed in player mode");
+            characterAttributes.SelectActor(player);
+            GD.Print("PLAYER_PERSONAL_FINANCE_PASS");
             if (!mortalCultivation.DetailsText.Contains("修練中") || !characterAttributes.DisplayText.Contains("修練中") ||
                 mortalCultivation.DetailsText.Contains(studyId) || characterAttributes.DisplayText.Contains(studyId) ||
                 !MortalCultivationPanel.Describe(active, active.Characters.Single(actor => actor.Id == player)).Contains(studyId))
