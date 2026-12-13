@@ -18,9 +18,10 @@ internal static class SettlementMaintenance
             return;
 
         long tick = world.Clock.Tick;
-        var operating = world.SettlementDays.Where(day => day.SettlementId == settlement.Id && day.Tick == tick)
-            .Select(day => day.BuildingId).ToHashSet(StringComparer.Ordinal);
-        int spareWorkers = settlement.WorkingPopulation - settlement.Buildings.Sum(building => building.EmployeeCount);
+        var completed = world.SettlementDays.Where(day => day.SettlementId == settlement.Id && day.Tick == tick).ToArray();
+        var operating = completed.Select(day => day.BuildingId).ToHashSet(StringComparer.Ordinal);
+        int workersAlreadyPaid = completed.Where(day => !day.Automatic).Sum(day => day.Employees - day.Laborers);
+        int spareWorkers = Math.Max(0, settlement.WorkingPopulation - workersAlreadyPaid);
         int usedShifts = 0;
         for (int index = 0; index < settlement.Buildings.Count; index++)
         {

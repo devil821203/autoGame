@@ -921,6 +921,9 @@ internal static class HexWorldTests
             var world = PlayableDemoScenario.Create("Building maintenance", 73419, role);
             var settlement = world.Settlements.First(item => item.Buildings.Any(building => building.Kind == SettlementBuildingKind.Farm));
             var farm = settlement.Buildings.Single(item => item.Kind == SettlementBuildingKind.Farm);
+            int workingAge = world.SettlementDailyEconomy!.Ages!.WorkingAge;
+            settlement.ResidentsByAge = new() { [workingAge] = 1 };
+            settlement.Population = settlement.WorkingPopulation = 1;
             for (int index = 0; index < settlement.Buildings.Count; index++)
             {
                 var building = settlement.Buildings[index];

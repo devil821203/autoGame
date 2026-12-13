@@ -13,7 +13,7 @@ internal static class SettlementMigrationActions
         return Inventory.Balance(w,s.OrganizationId,"spirit-stone") < payroll ? null :
             s.Buildings.FirstOrDefault(b => (b.Kind is SettlementBuildingKind.Farm or SettlementBuildingKind.Forestry or SettlementBuildingKind.Shop ||
                 b.Kind == SettlementBuildingKind.Mine && b.OreRemaining is > 0) &&
-                b.EmployeeCount+b.LaborCount < b.EmployeeLimit);
+                b.EmployeeCount+b.LaborCount < b.EmployeeLimit && SettlementMaintenance.IsUsable(w, b));
     }
 
     internal static void Advance(WorldState w)
