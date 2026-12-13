@@ -21,6 +21,18 @@ internal static class SqlitePersistenceTests
     private static ActionIntent Train()=>new("r4-batch","player","player","method:QingyunFist",6,0,DecisionSource.Player,ActionKind.TrainMortalAttribute);
     private static void Reject(Action action,string message){try{action();throw new Exception(message);}catch(InvalidDataException){}}
 
+    private static WorldState SegmentedWorld()
+    {
+        var engine = new SimulationEngine(Fresh());
+        engine.Submit(Train());
+        engine.AdvanceTo(600, true);
+        var world = engine.Snapshot();
+        string detail = new('界', 450_000);
+        for (int i = 0; i < 4; i++)
+            world.Events.Add(new(world.NextSequence++, world.Clock.Tick, "segment-fixture", "Probe", detail + i));
+        return world;
+    }
+
     private static void VerifySoakPublicationRecovery()
     {
         using var files = new Files();
@@ -135,6 +147,87 @@ internal static class SqlitePersistenceTests
     }
 
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("S01 segmented SQLite preserves the JSON payload and resumes live work", () =>
+        {
+            using var files = new Files();
+            var world = SegmentedWorld();
+            string path = files.PathFor("segmented.sqlite");
+            var store = new SqliteWorldStore();
+            store.Save(path, world);
+            using (var db = new NativeSqlite(path, true))
+            {
+                Check(db.Scalar("PRAGMA user_version;") == "2", "The container did not split the payload");
+                Check(db.Scalar("SELECT count(*) FROM snapshot_segments;") == "3", "Expected three ordered segments");
+                Check(db.Scalar("SELECT max(length(data)) FROM snapshot_segments;") ==
+                    SqliteSnapshotSegments.SegmentSize.ToString(), "Unexpected segment size");
+                string json = files.PathFor("payload.json");
+                new JsonWorldStore().Save(json, world);
+                using var bytes = File.OpenRead(json);
+                Check(db.Scalar("SELECT payload_hash FROM snapshot;") ==
+                    Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)), "Container hash differs from JSON bytes");
+            }
+            var loaded = store.Load(path);
+            Check(WorldCodec.Digest(world) == WorldCodec.Digest(loaded), "Segmented snapshot did not round-trip");
+            var original = new SimulationEngine(world);
+            var resumed = new SimulationEngine(loaded);
+            original.AdvanceTo(3600, true);
+            resumed.AdvanceTo(3600, true);
+            Check(WorldCodec.Digest(original.Snapshot()) == WorldCodec.Digest(resumed.Snapshot()) &&
+                resumed.Snapshot().Time!.ActionRuntime!.Actions["r4-batch"].Phase == ActionPhase.Completed,
+                "Segmented snapshot did not resume the work identically");
+        }),
+        ("S01 segmented SQLite rejects missing extra or corrupted chunks without changing the file", () =>
+        {
+            using var files = new Files();
+            var store = new SqliteWorldStore();
+            string original = files.PathFor("original.sqlite");
+            store.Save(original, SegmentedWorld());
+            foreach (string mutation in new[]
+            {
+                "DELETE FROM snapshot_segments WHERE sequence=1;",
+                "INSERT INTO snapshot_segments VALUES(3,X'7B');",
+                "UPDATE snapshot_segments SET data=X'00' WHERE sequence=0;",
+                "UPDATE snapshot_segments SET data=CAST(substr(data,1,1)||X'20'||substr(data,3) AS BLOB) WHERE sequence=0;",
+                "UPDATE snapshot SET payload_hash='bad';",
+                "UPDATE snapshot SET payload_size=payload_size+1;"
+            })
+            {
+                string path = files.PathFor(Guid.NewGuid() + ".sqlite");
+                File.Copy(original, path);
+                using (var db = new NativeSqlite(path, false)) db.Exec(mutation);
+                byte[] before = File.ReadAllBytes(path);
+                Reject(() => store.Load(path), "Damaged segmented snapshot was accepted");
+                Check(File.ReadAllBytes(path).SequenceEqual(before), "Loading changed a damaged segmented snapshot");
+            }
+        }),
+        ("S01 segmented SQLite interruption leaves no partial save and retry preserves the old file", () =>
+        {
+            using var files = new Files();
+            var world = SegmentedWorld();
+            var store = new SqliteWorldStore();
+            string old = files.PathFor("existing.sqlite");
+            string target = files.PathFor("retry.sqlite");
+            store.Save(old, Fresh());
+            byte[] original = File.ReadAllBytes(old);
+            foreach (string checkpoint in new[] { "AfterFirstSegment", "BeforeCommit", "AfterCommit" })
+            {
+                var interrupted = new SqliteWorldStore(stage =>
+                {
+                    if (stage == checkpoint) throw new IOException(checkpoint);
+                });
+                try
+                {
+                    interrupted.Save(target, world);
+                    throw new InvalidOperationException("Interruption was not injected");
+                }
+                catch (IOException error) when (error.Message == checkpoint) { }
+                Check(Directory.GetFiles(files.DirectoryPath).SequenceEqual(new[] { old }),
+                    "Failed publication left writable staging files");
+            }
+            store.Save(target, world);
+            Check(WorldCodec.Digest(store.Load(target)) == WorldCodec.Digest(world), "Retry did not publish the complete snapshot");
+            Check(File.ReadAllBytes(old).SequenceEqual(original), "Retry changed the legacy snapshot");
+        }),
         ("D11 soak cleans blocked publications and recovers the committed daily report", VerifySoakPublicationRecovery),
         ("D11 SQLite validates ledger debits by sequence regardless of stored row order", () =>
         {

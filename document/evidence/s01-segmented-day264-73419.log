@@ -1,0 +1,8 @@
+SOURCE bytes=1000879333 SHA256=759C2A66748CAEA4EA9798A70EA3BF35AABC541C76CE2421681BE3E5051DB1FC
+dotnet .tools/s01-adjustment-sqlite/cli/Headless.dll --ticks 0 --load .tools/d11-read-json-utf8/day-boundary-data/day264.json --save .tools/s01-adjustment-sqlite/segmented-day264-73419.sqlite
+Tick=38016 Scheduled=0 Ledger=20123
+SHA256=49A771F4A6E1D2CE6595AD78D63AD5A97F97E970EBB5704DA45B56F2E1576D55
+dotnet .tools/s01-adjustment-sqlite/cli/Headless.dll --ticks 0 --load .tools/s01-adjustment-sqlite/segmented-day264-73419.sqlite
+Tick=38016 Scheduled=0 Ledger=20123
+SHA256=49A771F4A6E1D2CE6595AD78D63AD5A97F97E970EBB5704DA45B56F2E1576D55
+PASS seed=73419 database_bytes=1001992192 source_unchanged=true

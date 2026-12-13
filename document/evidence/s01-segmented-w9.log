@@ -1,0 +1,6 @@
+PASS W9 current-version JSON and SQLite resume active work across two successive saves
+PASS S01 segmented SQLite resumes travel construction and gathering across successive saves
+PASS W9 live board battle reserves local population and settles once after restore
+PASS S01 segmented SQLite resumes live board battles with single settlement
+PASS W9 restored construction offers are dispatched autonomously and consumed once
+5/5 passed

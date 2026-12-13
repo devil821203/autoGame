@@ -16,7 +16,6 @@ public sealed class SqliteWorldStore:IWorldStore
     {
         WorldIntegrity.Validate(snapshot);
         var content=snapshot.Time?.Content??throw new InvalidOperationException("SQLite新存檔需要R4內容版本；請建立R4新情境，舊檔不轉換");
-        byte[] payload = SaveMigration.WriteUtf8(snapshot);
         string full = Path.GetFullPath(path);
         string directory = Path.GetDirectoryName(full)!;
         // SQLite also appends "-journal" to this name. Keep it independent of the destination filename.
@@ -31,15 +30,11 @@ public sealed class SqliteWorldStore:IWorldStore
             using(var db=new NativeSqlite(temporary,false))
             {
                 db.Exec("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; BEGIN IMMEDIATE;");
-                db.Exec("PRAGMA application_id="+ApplicationId+"; PRAGMA user_version=1; CREATE TABLE snapshot (id INTEGER PRIMARY KEY CHECK(id=1), content_version TEXT NOT NULL, content_hash TEXT NOT NULL, payload TEXT NOT NULL, payload_hash TEXT NOT NULL, provider_version TEXT NOT NULL);");
-                using(var insert=db.Prepare("INSERT INTO snapshot VALUES(1,?1,?2,?3,?4,?5);"))
+                db.Exec("PRAGMA application_id="+ApplicationId+";");
+                using (var payload = new SqliteSnapshotSegments.Writer(db, checkpoint))
                 {
-                    insert.Bind(1, content.ContentVersion);
-                    insert.Bind(2, ContentProfile.Fingerprint(content));
-                    insert.BindUtf8Text(3, payload);
-                    insert.Bind(4, Convert.ToHexString(SHA256.HashData(payload)));
-                    insert.Bind(5, ProviderVersion);
-                    if(insert.Row())throw new InvalidDataException("Unexpected SQLite insert result");
+                    SaveMigration.Write(payload, snapshot);
+                    payload.Complete(content.ContentVersion, ContentProfile.Fingerprint(content), ProviderVersion);
                 }
                 checkpoint?.Invoke("BeforeCommit");db.Exec("COMMIT;");checkpoint?.Invoke("AfterCommit");
             }
@@ -60,24 +55,50 @@ public sealed class SqliteWorldStore:IWorldStore
     {
         using var db=new NativeSqlite(Path.GetFullPath(path),true);
         db.Exec("PRAGMA query_only=ON; BEGIN;");
-        if(db.Scalar("PRAGMA application_id;")!=ApplicationId||db.Scalar("PRAGMA user_version;")!="1")throw new InvalidDataException("Unsupported SQLite save schema/application");
+        string format = db.Scalar("PRAGMA user_version;");
+        if(db.Scalar("PRAGMA application_id;")!=ApplicationId || format is not ("1" or "2"))throw new InvalidDataException("Unsupported SQLite save schema/application");
         if(db.Scalar("PRAGMA quick_check;")!="ok")throw new InvalidDataException("SQLite save failed integrity check");
-        using var row=db.Prepare("SELECT content_version,content_hash,payload,payload_hash,provider_version FROM snapshot WHERE id=1;");
-        if(!row.Row())throw new InvalidDataException("SQLite snapshot missing");
+        using var row = db.Prepare(format == "1"
+            ? "SELECT content_version,content_hash,payload,payload_hash,provider_version FROM snapshot WHERE id=1;"
+            : "SELECT content_version,content_hash,payload_size,payload_hash,provider_version FROM snapshot WHERE id=1;");
+        if (!row.Row()) throw new InvalidDataException("SQLite snapshot missing");
         string version = row.Text(0), contentHash = row.Text(1);
-        byte[] payload = row.Utf8Text(2);
-        // Preserve the historical decoder for text with embedded NULs or invalid UTF-8.
-        string? legacyText = payload.AsSpan().Contains((byte)0) || !Utf8.IsValid(payload) ? row.Text(2) : null;
         string payloadHash = row.Text(3);
         _ = row.Text(4);
-        string actualHash = legacyText is null
-            ? Convert.ToHexString(SHA256.HashData(payload))
-            : ContentProfile.Hash(legacyText);
-        if (row.Row() || db.Scalar("SELECT count(*) FROM snapshot;") != "1" || actualHash != payloadHash)
-            throw new InvalidDataException("SQLite snapshot duplicate or hash mismatch");
-        var world = legacyText is null ? SaveMigration.ReadUtf8(payload) : SaveMigration.Read(legacyText);
+        WorldState world;
+        if (format == "1") world = LoadLegacy(db, row, payloadHash);
+        else
+        {
+            long size = row.Integer(2);
+            ValidateSingleSnapshot(db, row);
+            if (size <= SqliteSnapshotSegments.SegmentSize)
+                throw new InvalidDataException("Invalid segmented SQLite snapshot size");
+            using var segments = db.Prepare("SELECT sequence, data FROM snapshot_segments ORDER BY sequence;");
+            using var payload = new SqliteSnapshotSegments.Reader(segments, size, payloadHash);
+            world = SaveMigration.ReadSegmented(payload);
+            if (payload.ReadByte() != -1) throw new InvalidDataException("Unexpected SQLite snapshot data");
+        }
         WorldIntegrity.Validate(world);
         if(world.Time?.Content is not {} content||content.ContentVersion!=version||ContentProfile.Fingerprint(content)!=contentHash)throw new InvalidDataException("SQLite content metadata mismatch");
         db.Exec("COMMIT;");return world;
+    }
+
+    private static WorldState LoadLegacy(NativeSqlite db, NativeSqlite.Statement row, string payloadHash)
+    {
+        byte[] payload = row.Utf8Text(2);
+        // Preserve the historical decoder for text with embedded NULs or invalid UTF-8.
+        string? legacyText = payload.AsSpan().Contains((byte)0) || !Utf8.IsValid(payload) ? row.Text(2) : null;
+        string actualHash = legacyText is null
+            ? Convert.ToHexString(SHA256.HashData(payload))
+            : ContentProfile.Hash(legacyText);
+        ValidateSingleSnapshot(db, row);
+        if (actualHash != payloadHash) throw new InvalidDataException("SQLite snapshot hash mismatch");
+        return legacyText is null ? SaveMigration.ReadUtf8(payload) : SaveMigration.Read(legacyText);
+    }
+
+    private static void ValidateSingleSnapshot(NativeSqlite db, NativeSqlite.Statement row)
+    {
+        if (row.Row() || db.Scalar("SELECT count(*) FROM snapshot;") != "1")
+            throw new InvalidDataException("SQLite snapshot duplicate");
     }
 }
