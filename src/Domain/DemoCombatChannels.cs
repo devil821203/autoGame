@@ -21,7 +21,9 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     string[]? PhysicalTechniques = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    DemoEarthStepRules? EarthStep = null)
+    DemoEarthStepRules? EarthStep = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    DemoReinforcementRules? Reinforcement = null)
 {
     public const string ConfigurationPath = "combat/playable-demo-channels.json";
 
@@ -36,6 +38,7 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
         Control?.Validate();
         Retreat?.Validate();
         EarthStep?.Validate();
+        Reinforcement?.Validate();
         if (PhysicalTechniques is { } techniques && (techniques.Length == 0 || techniques.Any(string.IsNullOrWhiteSpace) ||
             techniques.Distinct(StringComparer.Ordinal).Count() != techniques.Length))
             throw new InvalidDataException($"{ConfigurationPath}: invalid physical technique list");
@@ -55,6 +58,16 @@ public sealed record DemoEarthStepRules(int TrueQiCost, int Distance, int Concea
     {
         if (TrueQiCost is < 1 or > 1000 || Distance is < 1 or > 4 || ConcealedRounds is < 1 or > 3)
             throw new InvalidDataException($"{DemoCombatChannelRules.ConfigurationPath}: invalid earth step rules");
+    }
+}
+
+public sealed record DemoReinforcementRules(int TrueQiCost, int NeighborDistance, int PhysicalDefenseBonus, int DurationRounds)
+{
+    internal void Validate()
+    {
+        if (TrueQiCost is < 1 or > 1000 || NeighborDistance is < 1 or > 4 ||
+            PhysicalDefenseBonus is < 1 or > 100 || DurationRounds is < 1 or > 3)
+            throw new InvalidDataException($"{DemoCombatChannelRules.ConfigurationPath}: invalid physical reinforcement rules");
     }
 }
 
@@ -130,4 +143,6 @@ public sealed record DemoBattleReserve(int SpentSpirit, int SpiritAbsorbed, int 
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     int SkipTurnRound = 0,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    int ConcealedThroughRound = 0);
+    int ConcealedThroughRound = 0,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    int ReinforcedThroughRound = 0);

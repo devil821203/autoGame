@@ -11,6 +11,12 @@
     "Distance": 2,
     "ConcealedRounds": 1
   },
+  "Reinforcement": {
+    "TrueQiCost": 6,
+    "NeighborDistance": 1,
+    "PhysicalDefenseBonus": 12,
+    "DurationRounds": 2
+  },
   "Retreat": {
     "BasePercent": 40,
     "PercentPerSpeedPoint": 2,

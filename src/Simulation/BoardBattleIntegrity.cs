@@ -30,7 +30,10 @@ internal static class BoardBattleIntegrity
                 o.Order.Round != b.Round + 1 || o.Order.MoveTo is { InBounds: false } || !Enum.IsDefined(o.Order.Channel) ||
                 o.Order.Channel != BoardAttackChannel.Physical && (o.Order.AttackTargetId is null || w.CombatRules?.DemoChannels is null) ||
                 o.Order.Retreat && (w.CombatRules?.DemoChannels?.Retreat is null || b.Fighters.Count != 2 ||
-                    o.Order is not { MoveTo: null, AttackTargetId: null, TechniqueId: null, Channel: BoardAttackChannel.Physical }) ||
+                    o.Order is not { MoveTo: null, AttackTargetId: null, TechniqueId: null, Reinforce: false, Channel: BoardAttackChannel.Physical }) ||
+                o.Order.Reinforce && (w.CombatRules?.DemoChannels?.Reinforcement is null ||
+                    o.Order is not { MoveTo: null, AttackTargetId: null, TechniqueId: null, EarthStep: false,
+                        Retreat: false, Channel: BoardAttackChannel.Physical }) ||
                 o.Order.TechniqueId is { } id && (o.Order is not { Channel: BoardAttackChannel.Physical, AttackTargetId: not null } ||
                     w.CombatRules?.DemoChannels?.PhysicalTechniques?.Contains(id, StringComparer.Ordinal) != true) ||
                 o.Order.EarthStep && (w.CombatRules?.DemoChannels?.EarthStep is null ||
@@ -41,6 +44,9 @@ internal static class BoardBattleIntegrity
             reserves.Any(pair => !b.Fighters.Any(fighter => fighter.ActorId == pair.Key) || pair.Value is not { } used ||
                 !channels.ValidSpiritExpenditure(used.SpentSpirit, b.Round) ||
                 used.SpiritAbsorbed < 0 || used.QiAbsorbed < 0 || used.SkipTurnRound < 0 || used.ConcealedThroughRound < 0 ||
+                used.ReinforcedThroughRound < 0 || used.ReinforcedThroughRound > 0 &&
+                    (channels.Reinforcement is not { } protection || b.Round == 0 ||
+                        used.ReinforcedThroughRound > b.Round + protection.DurationRounds - 1) ||
                 used.ConcealedThroughRound > 0 && (channels.EarthStep is not { } earth || b.Round == 0 ||
                     used.ConcealedThroughRound > b.Round + earth.ConcealedRounds - 1) ||
                 used.SkipTurnRound > 0 && (channels.Control is null || used.SkipTurnRound < 2 ||

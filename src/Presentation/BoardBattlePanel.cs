@@ -39,6 +39,7 @@ public partial class BoardBattlePanel : VBoxContainer
     private Button submit = null!, attack = null!, retreat = null!;
     private Button useTechnique = null!;
     private Button earthStep = null!;
+    private Button reinforce = null!;
     private OptionButton attackTargets = null!;
     private OptionButton attackChannel = null!;
     private OptionButton techniqueChoices = null!;
@@ -137,6 +138,18 @@ public partial class BoardBattlePanel : VBoxContainer
         earthStep.Pressed += () =>
         {
             choosingEarthStep = !choosingEarthStep;
+            Refresh(ReadWorld());
+        };
+        reinforce = new Button { Name = "BoardReinforce", Text = "護體", Visible = false };
+        strategy.AddChild(reinforce);
+        reinforce.Pressed += () =>
+        {
+            var world = ReadWorld();
+            if (world.BoardBattle is not { } battle) return;
+            var order = ReinforcementIntent(world, battle);
+            if (ActionValidator.Validate(world, order) is not null) return;
+            choosingEarthStep = false;
+            Requested?.Invoke(order);
             Refresh(ReadWorld());
         };
         controls.AddChild(new Label { Text = "攻擊目標：" });
@@ -265,6 +278,9 @@ public partial class BoardBattlePanel : VBoxContainer
     private static ActionIntent RetreatIntent(WorldState w, BoardBattle battle) =>
         new("ui-board-retreat:" + w.NextSequence, w.ControlledCharacterId, battle.Id, "board-turn", 1, 0,
             DecisionSource.Player, ActionKind.BoardTurn, BoardTurn: new(battle.Id, battle.Round + 1) { Retreat = true });
+    private static ActionIntent ReinforcementIntent(WorldState w, BoardBattle battle) =>
+        new("ui-board-reinforce:" + w.NextSequence, w.ControlledCharacterId, battle.Id, "board-turn", 1, 0,
+            DecisionSource.Player, ActionKind.BoardTurn, BoardTurn: new(battle.Id, battle.Round + 1) { Reinforce = true });
     private ActionIntent? TechniqueIntent(WorldState world)
     {
         if (world.BoardBattle is not { Phase: BoardBattlePhase.Active } battle ||
@@ -430,6 +446,17 @@ public partial class BoardBattlePanel : VBoxContainer
             retreat.TooltipText = reason ?? "本回合嘗試脫離戰場，成功率受雙方迅捷、距離及林地掩護影響。";
         }
         var controlled = w.Characters.Single(actor => actor.Id == w.ControlledCharacterId);
+        int? reinforcementCost = player is null || w.BoardBattle?.Phase != BoardBattlePhase.Active
+            ? null : DemoBoardChannels.ReinforcementCost(w, controlled);
+        reinforce.Visible = reinforcementCost.HasValue;
+        if (reinforce.Visible)
+        {
+            var rules = w.CombatRules!.DemoChannels!.Reinforcement!;
+            string? reinforcementError = ActionValidator.Validate(w, ReinforcementIntent(w, w.BoardBattle!));
+            reinforce.Text = $"護體（真炁 {reinforcementCost}）";
+            reinforce.Disabled = reinforcementError is not null;
+            reinforce.TooltipText = reinforcementError ?? $"提升自身及 {rules.NeighborDistance} 格內友方的物理防禦 {rules.PhysicalDefenseBonus} 點，持續 {rules.DurationRounds} 回合。";
+        }
         int? earthCost = player is null || w.BoardBattle?.Phase != BoardBattlePhase.Active ? null : DemoEarthStep.Cost(w, controlled);
         earthStep.Visible = earthCost.HasValue;
         earthStep.Disabled = !earthCost.HasValue || controlled.MortalCultivation?.DemoLife?.TrueQi < earthCost;
@@ -584,6 +611,8 @@ public partial class BoardBattlePanel : VBoxContainer
             return $"{user} 施展{technique.Name}，消耗 {stamina} 點體力";
         if (e.Kind == "BoardEarthStepUsed" && e.Detail.Split('|') is [var walker, var qi] && names.TryGetValue(walker, out var traveler))
             return $"{traveler} 土遁移位，消耗 {qi} 點真炁";
+        if (e.Kind == "BoardReinforced" && e.Detail.Split('|') is [var protector, var cost] && names.TryGetValue(protector, out var protectedBy))
+            return $"{protectedBy} 施展護體，消耗 {cost} 點真炁";
         if (e.Kind == "BoardTargetConcealed") return "目標遁入地下，攻擊落空";
         if (e.Kind == "BoardChannelAttack" && e.Detail.Split('|') is [_, var channel, var source, var recipient, _, var absorbed] &&
             Enum.TryParse<BoardAttackChannel>(channel, out var type) && names.TryGetValue(source, out string? caster) &&
@@ -602,6 +631,7 @@ public partial class BoardBattlePanel : VBoxContainer
             if (e.Kind == "BoardRetreatFailed") return $"{affected} 撤退失敗";
             if (e.Kind == "BoardExhausted") return $"{affected} 體力耗盡，無法行動";
             if (e.Kind == "BoardEarthStepRejected") return $"{affected} 未能土遁";
+            if (e.Kind == "BoardReinforcementRejected") return $"{affected} 未能施展護體";
         }
         if (e.Kind is not ("BoardMoved" or "BoardAttacked" or "BoardAttackRejected" or "BoardAttackMissed" or "BoardCriticalHit")) return null;
         int suffix = e.Detail.LastIndexOf(':');

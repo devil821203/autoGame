@@ -29,6 +29,10 @@ internal static class BoardBattleActions
             i.Quantity != 1 || i.DurationTicks != 0 || i.Plan is not null || i.MissionId is not null) return "Invalid board order or round";
         var actor = b.Fighters.SingleOrDefault(f => f.ActorId == i.ActorId);
         if (actor is null || b.Orders.Any(o => o.ActorId == i.ActorId)) return "Not a combatant or turn already submitted";
+        if (order.Reinforce)
+            return UsedCombatItem(w, b, i.ActorId, order.Round)
+                ? "本輪已使用道具，無法護體。" : DemoBoardChannels.ReinforcementError(w,
+                    w.Characters.Single(character => character.Id == i.ActorId), order);
         if (order.EarthStep)
             return UsedCombatItem(w, b, i.ActorId, order.Round)
                 ? "本輪已使用道具，無法土遁。" : DemoEarthStep.Validate(w, b, actor, order);
@@ -154,6 +158,14 @@ internal static class BoardBattleActions
                 ActionExecutor.Emit(w, b.Id, "BoardControlSkipped", id);
                 continue;
             }
+            if (order?.Reinforce == true)
+            {
+                var caster = Actor(id);
+                if (!UsedCombatItem(w, b, id, b.Round) && DemoBoardChannels.ReinforcementError(w, caster, order) is null)
+                    DemoBoardChannels.Reinforce(w, b, actor, caster);
+                else ActionExecutor.Emit(w, b.Id, "BoardReinforcementRejected", id);
+                continue;
+            }
             if (order is { EarthStep: true, MoveTo: { } destination })
             {
                 if (!UsedCombatItem(w, b, id, b.Round) && DemoEarthStep.Validate(w, b, actor, order) is null)
@@ -228,7 +240,8 @@ internal static class BoardBattleActions
                     {
                         var attack = CharacterProgression.Stats(attacker, w.Advancement);
                         var defense = CharacterProgression.Stats(defender, w.Advancement);
-                        int resistance = DemoBoardChannels.DefenseAfterPenetration(w, order.Channel, defense.Defense);
+                        int physicalDefense = DemoBoardChannels.PhysicalDefense(w, b, targetId, defense.Defense);
+                        int resistance = DemoBoardChannels.DefenseAfterPenetration(w, order.Channel, physicalDefense);
                         int power = technique is null ? attack.Attack : BoardTechniques.Attack(w, attacker, technique, attack.Attack);
                         damage = CombatMath.Damage(power, resistance,
                             defenseScale: w.CombatRules?.PhysicalDefenseScale, damagePercent: damagePercent);

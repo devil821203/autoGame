@@ -33,7 +33,8 @@ public partial class Main
             var battle = simulation.Snapshot();
             panel.Refresh(battle);
             var skill = (Button)panel.FindChild("BoardEarthStep", true, false);
-            if (skill.Visible) throw new InvalidOperationException("A mortal could see an actionable earth-step technique");
+            var reinforcement = (Button)panel.FindChild("BoardReinforce", true, false);
+            if (skill.Visible || reinforcement.Visible) throw new InvalidOperationException("A mortal could see an actionable first-realm technique");
             var cultivation = actor.MortalCultivation!;
             battle.Characters[index] = actor with
             {
@@ -44,6 +45,16 @@ public partial class Main
                     DemoLife = cultivation.DemoLife! with { VitalityLimit = world.Time!.DemoLifeRules!.FirstRealmYears, TrueQi = 16 }
                 }
             };
+            simulation = new SimulationEngine(battle);
+            panel.Refresh(battle);
+            if (!reinforcement.Visible || reinforcement.Disabled) throw new InvalidOperationException("First-realm reinforcement was unavailable");
+            reinforcement.EmitSignal(Button.SignalName.Pressed);
+            var guarded = simulation.Snapshot();
+            if (guarded.Characters[index].MortalCultivation!.DemoLife!.TrueQi != 10 ||
+                guarded.BoardBattle!.DemoReserves?[actor.Id].ReinforcedThroughRound != 2 ||
+                !panel.CombatLogText.Contains("施展護體"))
+                throw new InvalidOperationException("Reinforcement did not apply, report and charge the real action");
+            GD.Print("DEMO_REINFORCEMENT_PASS realm_guard=true real_qi=true saved_duration=true");
             simulation = new SimulationEngine(battle);
             panel.Refresh(battle);
             if (!skill.Visible || skill.Disabled) throw new InvalidOperationException("First-realm earth step was unavailable");

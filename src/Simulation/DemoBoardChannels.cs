@@ -17,7 +17,7 @@ public static class DemoBoardChannels
             return fighter.Speed;
 
         var order = battle.Orders.SingleOrDefault(item => item.ActorId == fighter.ActorId)?.Order;
-        if (order?.EarthStep == true) return Stat(world, actor, DemoAttribute.QiSpeed);
+        if (order is { EarthStep: true } or { Reinforce: true }) return Stat(world, actor, DemoAttribute.QiSpeed);
         var channel = order is { AttackTargetId: not null } && SkillError(world, actor, order.Channel) is null
             ? order.Channel : BoardAttackChannel.Physical;
         return Stat(world, actor, channel switch
@@ -193,6 +193,46 @@ public static class DemoBoardChannels
     {
         if (Reserve(battle, actor) is { ConcealedThroughRound: > 0 } reserve)
             Set(battle, actor, reserve with { ConcealedThroughRound = 0 });
+    }
+
+    public static int? ReinforcementCost(WorldState world, CharacterState actor)
+    {
+        if (world.CombatRules?.DemoChannels?.Reinforcement is not { } rules ||
+            actor.MortalCultivation is not { Stage: CultivationStage.Cultivator or CultivationStage.Divinity or CultivationStage.Immortal,
+                DemoLife.TrueQi: not null }) return null;
+        return AdjustedCastingCost(world, actor, rules.TrueQiCost, DemoAttribute.QiEfficiency);
+    }
+
+    internal static string? ReinforcementError(WorldState world, CharacterState actor, BoardTurn order)
+    {
+        if (order is not { Reinforce: true, MoveTo: null, AttackTargetId: null, TechniqueId: null, EarthStep: false,
+                Retreat: false, Channel: BoardAttackChannel.Physical }) return "護體須獨立施展。";
+        if (ReinforcementCost(world, actor) is not { } cost) return "須突破至第一境才能施展護體。";
+        return actor.MortalCultivation!.DemoLife!.TrueQi < cost ? "真炁不足，無法護體。" : null;
+    }
+
+    internal static void Reinforce(WorldState world, BoardBattle battle, BoardFighter caster, CharacterState actor)
+    {
+        var rules = world.CombatRules!.DemoChannels!.Reinforcement!;
+        int cost = ReinforcementCost(world, actor)!.Value;
+        SpendTrueQi(world, actor, cost);
+        foreach (var ally in battle.Fighters.Where(fighter => fighter.Side == caster.Side &&
+            Math.Abs(fighter.Cell.Row - caster.Cell.Row) + Math.Abs(fighter.Cell.Depth - caster.Cell.Depth) <= rules.NeighborDistance))
+        {
+            if (!world.Characters.Any(character => character.Id == ally.ActorId && character.Health > 0)) continue;
+            Set(battle, ally.ActorId, Reserve(battle, ally.ActorId) with
+            {
+                ReinforcedThroughRound = battle.Round + rules.DurationRounds - 1
+            });
+        }
+        ActionExecutor.Emit(world, battle.Id, "BoardReinforced", $"{actor.Id}|{cost}");
+    }
+
+    internal static int PhysicalDefense(WorldState world, BoardBattle battle, string targetId, int defense)
+    {
+        int bonus = world.CombatRules?.DemoChannels?.Reinforcement is { } rules &&
+            Reserve(battle, targetId).ReinforcedThroughRound >= Math.Max(1, battle.Round) ? rules.PhysicalDefenseBonus : 0;
+        return (int)Math.Min(int.MaxValue, (long)defense + bonus);
     }
 
     private static (int Reduced, int Blocked) Preview(WorldState world, BoardBattle battle, CharacterState actor,

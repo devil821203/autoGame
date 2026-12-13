@@ -605,3 +605,5 @@ Demo characters/playable-demo-attributes.json 的 SpiritRestMultiplier（0.01–
 `combat/playable-demo-channels.json` 的首階土遁以真氣耗用、格距和隱蔽回合表示，套用既有真氣效率，僅在新 Demo 的已啟用戰棋通道可用。
 
 `economy/playable-demo-medicine-offer-reserve.json` 設定藥師主動掛售時保留的自用膏藥份數，Demo 候選為 1，允許 1–100。既有存檔缺少欄位不啟用新掛售行為。買賣仍使用現有託管及付款。
+
+`combat/playable-demo-channels.json` 的 `Reinforcement` 為第一境護體 Demo 候選。真炁 6（套既有真炁效率），鄰近 1 格，物防 +12，含施術當輪共 2 回合。只保留同一上限與期限，不疊加。

@@ -524,6 +524,100 @@ internal static class BoardBattleTests
             }
             finally { if (File.Exists(file)) File.Delete(file); }
         }),
+        ("S08 first realm reinforcement protects nearby allies from physical hits for two saved rounds", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("護體驗收", 73419, role);
+            var wolf = world.Characters.Single(actor => actor.MonsterKind == MonsterKind.Wolf);
+            int index = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var player = world.Characters[index];
+            var cultivation = player.MortalCultivation!;
+            world.Characters[index] = player with
+            {
+                HexPosition = wolf.HexPosition, DemoLocationId = wolf.DemoLocationId, RegionId = wolf.RegionId
+            };
+            world.DemoAttributes = world.DemoAttributes! with
+            {
+                Attributes = world.DemoAttributes.Attributes.Select(rule => rule.Id == DemoAttribute.QiSpeed
+                    ? rule with { BaseValue = 100 } : rule).ToArray()
+            };
+            const string battleId = "s08-reinforcement-battle";
+            var startup = new SimulationEngine(world);
+            startup.Submit(new(battleId, player.Id, wolf.Id, "combat", 1, 0, DecisionSource.Player, ActionKind.Engage));
+            startup.AdvanceTo(startup.WorldTimeSeconds!.Value);
+            var battle = startup.Snapshot();
+            var reinforcement = Turn(battle, "s08-reinforce", actor: player.Id);
+            reinforcement = reinforcement with { BoardTurn = reinforcement.BoardTurn! with { Reinforce = true } };
+            Check(ActionValidator.Validate(battle, reinforcement) is not null, "A mortal could cast reinforcement");
+            battle.Characters[index] = battle.Characters[index] with
+            {
+                MortalCultivation = cultivation with
+                {
+                    Stage = CultivationStage.Cultivator, Awakening = QiAwakeningStage.Awakened,
+                    QiInitiationExperience = battle.MortalActionRules!.InitiationExperienceRequired,
+                    DemoLife = cultivation.DemoLife! with { VitalityLimit = battle.Time!.DemoLifeRules!.FirstRealmYears, TrueQi = 16 }
+                }
+            };
+            var channels = battle.CombatRules!.DemoChannels!;
+            battle.CombatRules = battle.CombatRules with { DemoChannels = channels with { Hit = null, Critical = null } };
+            int wolfIndex = battle.Characters.FindIndex(actor => actor.Id == wolf.Id);
+            battle.Characters[wolfIndex] = battle.Characters[wolfIndex] with { BaseAttack = 26 };
+            var witnesses = battle.Characters.Where(actor => actor.Id != player.Id && actor.MonsterKind == MonsterKind.None &&
+                !actor.Hostile && actor.Health > 0).Take(2).ToArray();
+            var front = battle.BoardBattle!.Fighters.Single(fighter => fighter.ActorId == player.Id).Cell;
+            int enemy = battle.BoardBattle.Fighters.FindIndex(fighter => fighter.ActorId == wolf.Id);
+            battle.BoardBattle.Fighters[enemy] = battle.BoardBattle.Fighters[enemy] with { Cell = front, Ranged = true, Range = 10 };
+            battle.BoardBattle.Fighters.Add(new(witnesses[0].Id, BattleSide.Left, new(front.Row, front.Depth + 1), 1, 1));
+            battle.BoardBattle.Fighters.Add(new(witnesses[1].Id, BattleSide.Left, new(front.Row, front.Depth + 3), 1, 1));
+            Check(ActionValidator.Validate(battle, reinforcement) is null &&
+                ActionValidator.Validate(battle, reinforcement with { BoardTurn = reinforcement.BoardTurn! with { AttackTargetId = wolf.Id } }) is not null &&
+                ActionValidator.Validate(battle, reinforcement with { BoardTurn = reinforcement.BoardTurn! with { EarthStep = true } }) is not null,
+                "Reinforcement needs one legal action and cannot be combined with other skills");
+            var legacy = WorldCodec.Clone(battle);
+            legacy.CombatRules = legacy.CombatRules! with { DemoChannels = legacy.CombatRules.DemoChannels! with { Reinforcement = null } };
+            Check(ActionValidator.Validate(legacy, reinforcement) is not null, "An old battle gained an active skill");
+
+            void Round(SimulationEngine engine, ActionIntent? cast = null)
+            {
+                var open = engine.Snapshot();
+                engine.Submit(cast ?? Turn(open, $"s08-reinforcement-wait-{open.BoardBattle!.Round}", actor: player.Id));
+                engine.Submit(Turn(open, $"s08-reinforcement-hit-{open.BoardBattle!.Round}", target: player.Id, actor: wolf.Id, source: DecisionSource.Npc));
+                Check(engine.Step().All(result => result.Accepted), "A reinforcement round rejected a legal combat order");
+            }
+            var guarded = new SimulationEngine(battle);
+            var bare = new SimulationEngine(battle);
+            Round(guarded, reinforcement);
+            Round(bare);
+            var first = guarded.Snapshot();
+            var reserves = first.BoardBattle!.DemoReserves!;
+            Check(first.Characters[index].Health > bare.Snapshot().Characters[index].Health &&
+                first.Characters[index].MortalCultivation!.DemoLife!.TrueQi == 10 &&
+                reserves[player.Id].ReinforcedThroughRound == 2 && reserves[witnesses[0].Id].ReinforcedThroughRound == 2 &&
+                !reserves.ContainsKey(witnesses[1].Id) && !reserves.ContainsKey(wolf.Id),
+                $"Expected lower damage and correct recipients. Guarded health {first.Characters[index].Health}, " +
+                $"unguarded health {bare.Snapshot().Characters[index].Health}, Qi {first.Characters[index].MortalCultivation!.DemoLife!.TrueQi}, " +
+                $"guards {string.Join(',', reserves.Select(item => $"{item.Key}={item.Value.ReinforcedThroughRound}"))}");
+            string file = Path.Combine(Path.GetTempPath(), $"s08-reinforcement-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(file);
+                store.Save(file, first);
+                var loaded = new SimulationEngine(store.Load(file));
+                int bareDamage = player.Health - bare.Snapshot().Characters[index].Health;
+                int reducedDamage = player.Health - first.Characters[index].Health;
+                int before = first.Characters[index].Health;
+                Round(guarded);
+                Round(loaded);
+                int second = loaded.Snapshot().Characters[index].Health;
+                Check(WorldCodec.Digest(guarded.Snapshot()) == WorldCodec.Digest(loaded.Snapshot()) &&
+                    before - second == reducedDamage, "Reinforcement duration or replay changed after reloading");
+                Round(loaded);
+                Check(second - loaded.Snapshot().Characters[index].Health == bareDamage,
+                    "Reinforcement persisted beyond its configured duration");
+            }
+            finally { if (File.Exists(file)) File.Delete(file); }
+        }),
         ("S08 first realm earth step spends true qi on solid ground and conceals the active movement", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

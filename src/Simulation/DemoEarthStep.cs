@@ -19,7 +19,7 @@ public static class DemoEarthStep
     internal static string? Validate(WorldState world, BoardBattle battle, BoardFighter fighter, BoardTurn order)
     {
         if (order is not { EarthStep: true, MoveTo: { } cell, AttackTargetId: null, TechniqueId: null,
-                Retreat: false, Channel: BoardAttackChannel.Physical } ||
+                Retreat: false, Reinforce: false, Channel: BoardAttackChannel.Physical } ||
             world.CombatRules?.DemoChannels?.EarthStep is not { } rules)
             return "土遁需獨立指定移動位置。";
         var actor = world.Characters.Single(character => character.Id == fighter.ActorId);
