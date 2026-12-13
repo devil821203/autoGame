@@ -35,7 +35,29 @@ public partial class DemoSoundscape
             world.Events.Add(new(world.NextSequence++,0,world.BoardBattle.Id,"BoardAttacked","fixture"));
             Observe(world,world);
             if(effects.Stream!=battle) throw new InvalidOperationException("No local battle cue");
+            var combatCues = new (string Kind, AudioStreamWav Stream)[]
+            {
+                ("BoardTechniqueUsed", technique), ("BoardElementImbued", technique),
+                ("BoardChannelAttack", technique), ("BoardEarthStepUsed", earthStep), ("BoardReinforced", protection)
+            };
+            foreach (var (kind, stream) in combatCues)
+            {
+                world.Events.Add(new(world.NextSequence++, 0, world.BoardBattle.Id, kind, "fixture"));
+                world.Events.Add(new(world.NextSequence++, 0, world.BoardBattle.Id, "BoardAttacked", "fixture"));
+                Observe(world, world);
+                if (effects.Stream != stream || !effects.Playing)
+                    throw new InvalidOperationException($"Battle action was masked by its hit: {kind}");
+            }
+            world.Events.Add(new(world.NextSequence++, 0, "fixture:medicine", "MedicineUsed", $"{actor.Id}:bleeding-powder"));
+            Observe(world, world);
+            if (effects.Stream != medicine || !effects.Playing)
+                throw new InvalidOperationException("No local medicine cue");
             effects.Stop();
+            world.Events.Add(new(world.NextSequence++, 0, "fixture:another:battle", "BoardEarthStepUsed", "fixture"));
+            world.Events.Add(new(world.NextSequence++, 0, world.BoardBattle.Id, "BoardEarthStepRejected", "fixture"));
+            world.Events.Add(new(world.NextSequence++, 0, "fixture:another:medicine", "MedicineUsed", "another:resident:bleeding-powder"));
+            Observe(world, world);
+            if (effects.Playing) throw new InvalidOperationException("Rejected or unrelated action played a battle cue");
             long id=world.NextSequence++;
             world.Events.Add(new(id,0,"fixture:private","Offer","fixture"));
             world.Notifications.Add(new(id,"another-resident"));
@@ -56,7 +78,7 @@ public partial class DemoSoundscape
             if(!Muted || music.Playing || environment.Playing) throw new InvalidOperationException("Mute did not stop playback");
             popup.EmitSignal(PopupMenu.SignalName.IdPressed,1L);
             if(Muted || !music.Playing || !environment.Playing) throw new InvalidOperationException("Sound did not resume");
-            GD.Print(FormattableString.Invariant($"DEMO_SOUND_PASS music_frames={frames} peak={peak:F5} operation ambience work battle delivered-event mute load"));
+            GD.Print(FormattableString.Invariant($"DEMO_SOUND_PASS music_frames={frames} peak={peak:F5} operation ambience work battle technique element channel earth-step protection medicine local-only delivered-event mute load"));
             GetTree().Quit();
         }
         catch(Exception error){GD.PushError(error.ToString());GetTree().Quit(1);}

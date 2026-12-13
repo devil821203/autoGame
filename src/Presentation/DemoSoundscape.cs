@@ -11,6 +11,7 @@ public partial class DemoSoundscape : Node
     private readonly AudioStreamPlayer environment = new();
     private readonly AudioStreamPlayer effects = new();
     private AudioStreamWav click = null!, work = null!, battle = null!, notice = null!;
+    private AudioStreamWav technique = null!, earthStep = null!, protection = null!, medicine = null!;
     private object? session;
     private string? listener;
     private long lastEvent;
@@ -37,6 +38,10 @@ public partial class DemoSoundscape : Node
         click=Wave(.10,false,t=>Pluck(740,t)*Math.Exp(-35*t));
         work=Wave(.33,false,t=>Pluck(240,t)+ (t>.13 ? .6*Pluck(360,t-.13) : 0));
         battle=Wave(.22,false,t=>Math.Sin(2*Math.PI*(180*t-220*t*t))*Math.Exp(-17*t));
+        technique = Wave(.38, false, t => Pluck(440, t) + (t > .07 ? .7 * Pluck(660, t - .07) : 0));
+        earthStep = Wave(.28, false, t => Math.Sin(2 * Math.PI * (290 * t - 340 * t * t)) * Math.Exp(-9 * t));
+        protection = Wave(.40, false, t => Pluck(330, t) + .65 * Pluck(495, t));
+        medicine = Wave(.33, false, t => Pluck(520, t) + (t > .11 ? .55 * Pluck(390, t - .11) : 0));
         notice=Wave(.54,false,t=>Pluck(587,t)+(t>.20 ? Pluck(880,t-.20) : 0));
         music.VolumeDb=-19; environment.VolumeDb=-28; effects.VolumeDb=-15;
         music.Play();
@@ -91,24 +96,35 @@ public partial class DemoSoundscape : Node
         int produced=world.LifeSystem?.Receipts.Count ?? 0;
         if(ReferenceEquals(session,engine) && listener==actor.Id && latest>=lastEvent && playable)
         {
-            bool fighting=world.BoardBattle is {} board && board.Fighters.Any(f=>f.ActorId==actor.Id) &&
-                HasRecentBattleAttack(world.Events, board.Id);
+            var combatCue = world.BoardBattle is {} board && board.Fighters.Any(f => f.ActorId == actor.Id)
+                ? RecentBattleCue(world.Events, board.Id, actor.Id) : null;
             bool working=world.LifeSystem?.Receipts.Skip(productionCount).Any(r=>r.ActorId==actor.Id)==true ||
                 world.Ledger.Skip(ledgerCount).Any(e=>e.To==actor.Id && e.Reason is "Gathered" or "SectHerbsGathered");
-            if(fighting) Play(battle);
+            if(combatCue is not null) Play(combatCue);
             else if(working) Play(work);
             else if(latest>lastEvent && world.Notifications.FindLastIndex(n=>n.EventSequence>lastEvent && n.RecipientId==actor.Id)>=0) Play(notice);
         }
         session=engine; listener=actor.Id; lastEvent=latest; productionCount=produced; ledgerCount=world.Ledger.Count;
     }
 
-    private bool HasRecentBattleAttack(List<WorldEvent> events, string battleId)
+    private AudioStreamWav? RecentBattleCue(List<WorldEvent> events, string battleId, string actorId)
     {
+        AudioStreamWav? attack = null;
         for (int index = events.Count - 1; index >= 0 && events[index].Sequence > lastEvent; index--)
         {
             var entry = events[index];
-            if (entry.ActionId == battleId && entry.Kind == "BoardAttacked") return true;
+            if (entry.Kind == "MedicineUsed" && entry.Detail == $"{actorId}:bleeding-powder") return medicine;
+            if (entry.ActionId != battleId) continue;
+            switch (entry.Kind)
+            {
+                case "BoardEarthStepUsed": return earthStep;
+                case "BoardReinforced": return protection;
+                case "BoardTechniqueUsed":
+                case "BoardElementImbued":
+                case "BoardChannelAttack": return technique;
+                case "BoardAttacked": attack = battle; break;
+            }
         }
-        return false;
+        return attack;
     }
 }
