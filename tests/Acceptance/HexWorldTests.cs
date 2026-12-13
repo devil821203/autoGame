@@ -1179,6 +1179,25 @@ internal static class HexWorldTests
             var purchase = DemoTravelMeals.LocalProvision(world, traveler, travel);
             Check(purchase is { Kind: ActionKind.SettlementBuy, Quantity: 1, ResourceId: "food" } && purchase.TargetId == settlement.Id,
                 "The traveler did not request an affordable meal from the current settlement");
+            var poor = WorldCodec.Clone(world);
+            long unitPrice = poor.SettlementRules!.Prices.Single(price => price.Item == "food").Sell;
+            long cash = Inventory.Balance(poor, traveler.Id, "spirit-stone");
+            poor.Ledger.Add(new(poor.NextSequence++, 0, "s04-ration-budget", traveler.Id, "consumed", "spirit-stone",
+                cash - unitPrice, "FixtureTransfer"));
+            poor.Events.Add(new(poor.NextSequence++, poor.Clock.Tick, "s04-known-longer-route", "HexArrived", $"{traveler.Id}:{hidden}"));
+            var longer = travel with { Id = "s04-partial-rations", TargetId = hidden.ToString() };
+            var partial = DemoTravelMeals.LocalProvision(poor, traveler, longer);
+            Check(poor.Time!.TravelRations!.Needed(traveler.Id, 2) == 2 &&
+                partial is { Kind: ActionKind.SettlementBuy, Quantity: 1 } && partial.Plan?.ResumeTravelTarget == longer.TargetId,
+                "A traveler who could not pay for the entire trip skipped the one affordable ration");
+            var poorEngine = new SimulationEngine(poor);
+            poorEngine.Submit(partial!);
+            poorEngine.AdvanceTo(4 * DiscreteTime.SecondsPerStep(poor));
+            var supplied = poorEngine.Snapshot();
+            Check(supplied.Ledger.Count(entry => entry.ActionId == partial!.Id && entry.Quantity == unitPrice &&
+                    entry.From == traveler.Id && entry.Reason == "SettlementShopPayment") == 1 &&
+                Inventory.Balance(supplied, traveler.Id, "food") == 1,
+                "Partially filling the ration budget did not use the normal paid settlement receipt");
             var engine = new SimulationEngine(world);
             long tick = DiscreteTime.SecondsPerStep(world);
             engine.Submit(purchase!);

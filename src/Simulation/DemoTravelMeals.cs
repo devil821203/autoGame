@@ -30,12 +30,12 @@ internal static class DemoTravelMeals
         int foodWeight = map.TravelLoadRules?.ItemWeight.GetValueOrDefault(Food) ?? 0;
         var site = map.Sites.FirstOrDefault(item => item.Anchor == here && world.Settlements.Any(town => town.SiteId == item.Id));
         var settlement = site is null ? null : world.Settlements.SingleOrDefault(town => town.SiteId == site.Id);
-        var provision = settlement is not null && CanCarry((decimal)purchase * foodWeight) &&
-            InventoryCapacity.CanReceive(world, actor.Id, Food, purchase)
+        var trade = settlement is not null
             ? new ActionIntent(travel.Id + ":rations", actor.Id, settlement.Id, Food, purchase, 0, travel.Source,
                 ActionKind.SettlementBuy, $"為前往 {destination} 的已知道路購買口糧。")
             : null;
-        if (provision is null || SettlementActions.Validate(world, provision) is not null)
+        var provision = BuyRations(trade);
+        if (provision is null)
         {
             var forage = new ActionIntent(travel.Id + ":ration-forage", actor.Id, here.ToString(), Food, 1, 0, travel.Source,
                 ActionKind.GatherWildFood, $"為前往 {destination} 的已知道路採集野生口糧。");
@@ -60,6 +60,29 @@ internal static class DemoTravelMeals
             ResumeTravelTarget = destination.ToString()
         };
         return provision with { Plan = plan };
+
+        ActionIntent? BuyRations(ActionIntent? request)
+        {
+            if (request is null) return null;
+            if (CanBuy(request)) return request;
+
+            var single = request with { Quantity = 1 };
+            if (request.Quantity == 1 || !CanBuy(single)) return null;
+
+            long affordable = 1;
+            long unavailable = request.Quantity;
+            while (unavailable - affordable > 1)
+            {
+                long quantity = affordable + (unavailable - affordable) / 2;
+                if (CanBuy(request with { Quantity = quantity })) affordable = quantity;
+                else unavailable = quantity;
+            }
+            return request with { Quantity = affordable };
+        }
+
+        bool CanBuy(ActionIntent request) => CanCarry((decimal)request.Quantity * foodWeight) &&
+            InventoryCapacity.CanReceive(world, actor.Id, Food, request.Quantity) &&
+            SettlementActions.Validate(world, request) is null;
     }
 
     internal static ActionIntent? Resume(WorldState world, CharacterState actor, DecisionSource source, NpcPlan plan)

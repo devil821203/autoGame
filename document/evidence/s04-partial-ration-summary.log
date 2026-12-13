@@ -1,0 +1,5 @@
+2026-12-14 Asia/Taipei | S04 | partially affordable travel rations
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s04-partial-ration/core: 0 warnings / 0 errors.
+dotnet .tools/s04-partial-ration/core/Acceptance.dll --hex-geometry-only: 77/77. Fixture knows a two-step trip, can pay one ration only, pays actual shop once and preserves destination. Existing complete purchase, unknown route, foraging and hunting checks retained.
+DOTNET_GCConserveMemory=9; dotnet .tools/s04-partial-ration/core/Acceptance.dll: 760/760. Raw .tools/s04-partial-ration/{build,hex,full}.log.
+No save fields or new production. Long range detour and Windows integration pending.
