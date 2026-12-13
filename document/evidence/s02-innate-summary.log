@@ -1,0 +1,4 @@
+調整01-20261213 S02，2026-12-13，基準 c4231ef，Windows x64、.NET 8.0.428、Godot 4.7.2 Mono。
+種子 73419 的正式散修新局保存先天悟性規則。使用既有角色起始屬性為權威數值，實際打坐的炁功升級排除悟性。舊快照缺少新欄時保留原權重，無資料改寫。起始屬性配點規則沿用目前規格。
+首輪測試的極小固定 RNG 起點未取樣到目標門檻，保留失敗輸出 s02-innate-mortal.log。改由同一場景種子的 RNG 狀態試選可重現對照，確認舊版分配會提升悟性、新規則仍提高炁功，悟性不變且設定快照可往返。
+在 .tools/s02-innate-comprehension/checkout 以 dotnet build tests/Acceptance/Acceptance.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o ../final -v:q，0 警告 0 錯誤。dotnet ../final/Acceptance.dll --mortal-only 232/232，完整核心 711/711。Godot --path src/Presentation --resolution 1280x720 或 1920x1080 -- --developer-mode --character-attributes-smoke 2/2，正常角色屬性內顯示先天悟性，原首次突破及唯讀驗證均通過。

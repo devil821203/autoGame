@@ -18,7 +18,9 @@ public sealed record DemoAttributeAdjustment(string Source, decimal Flat, decima
 public sealed record DemoAttributeValue(decimal StartingValue, decimal FoundationBonus, decimal BaseValue,
     decimal EffectiveValue, IReadOnlyList<DemoAttributeAdjustment> Sources);
 
-public sealed record DemoAttributeRules(DemoAttributeRule[] Attributes)
+public sealed record DemoAttributeRules(DemoAttributeRule[] Attributes,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool InnateComprehension = false)
 {
     public const string ConfigurationPath = "characters/playable-demo-attributes.json";
 

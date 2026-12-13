@@ -78,7 +78,9 @@ public partial class MortalCultivationPanel : VBoxContainer
             lines.Add($"{aspect switch { CultivationAspect.Spirit => "性功", CultivationAspect.Body => "命功", _ => "炁功" }}：{level}級｜{MortalCultivationCalculator.CompletedLayers(level, r)}重｜下一級 {MortalCultivationCalculator.Threshold(level, r)}經驗");
         }
         foreach (var attribute in Enum.GetValues<MortalAttribute>())
-            lines.Add($"{AttributeName(attribute)}：{CurrentAttributeCalculator.Value(a, attribute)}（基礎{s.BaseAttributes.GetValueOrDefault(attribute)}、修練+{s.AttributeGrowth.GetValueOrDefault(attribute)}）｜經驗 {s.Experience.GetValueOrDefault(attribute)}");
+            lines.Add(attribute == MortalAttribute.Comprehension && w.DemoAttributes?.InnateComprehension == true
+                ? $"先天悟性：{CurrentAttributeCalculator.Value(w, a, attribute)}"
+                : $"{AttributeName(attribute)}：{CurrentAttributeCalculator.Value(w, a, attribute)}（基礎{s.BaseAttributes.GetValueOrDefault(attribute)}、修練+{s.AttributeGrowth.GetValueOrDefault(attribute)}）｜經驗 {s.Experience.GetValueOrDefault(attribute)}");
         var task = w.MortalTrainingWork.SingleOrDefault(t => t.Intent.ActorId == a.Id);
         long unitDuration = task is not null && MethodTraining.IsMethod(task.Intent) ? w.Methods!.Catalog.TrainingRules.DurationTicks : w.MortalActionRules!.DurationTicks;
         lines.Add(task is null ? "目前未修練" : $"修練中：{task.Intent.ResourceId}，剩{task.RemainingIterations}次／{GameTimeDisplay.Duration(w, task.DueTick - w.Clock.Tick + (task.RemainingIterations - 1) * unitDuration)}");

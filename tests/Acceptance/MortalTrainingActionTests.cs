@@ -19,6 +19,61 @@ internal static class MortalTrainingActionTests
     { var e = new SimulationEngine(w); e.Submit(Train(w, id, meditate)); Check(e.Step().Single().Accepted, "Training rejected"); return e.Snapshot(); }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("S02 Demo Qi levels leave innate comprehension fixed and older snapshots retain their allocation", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("先天悟性", 73419, role);
+            long threshold = MortalCultivationCalculator.Threshold(0, world.MortalTrainingRules!);
+            Player(world, actor => actor with
+            {
+                MortalCultivation = actor.MortalCultivation! with
+                {
+                    QiInitiationExperience = world.MortalActionRules!.InitiationExperienceRequired,
+                    Awakening = QiAwakeningStage.Awakened,
+                    QiLevel = 0,
+                    QiExperience = threshold - 1
+                }
+            });
+            const MortalAttribute attribute = MortalAttribute.Comprehension;
+            int baseValue = Player(world).MortalCultivation!.BaseAttributes[attribute];
+            Check(world.DemoAttributes?.InnateComprehension == true, "The normal Demo must load the innate rule");
+            var orderedWeights = world.MortalActionRules!.QiAttributeWeights.OrderBy(weight => weight.Key).ToArray();
+            var previousWeight = orderedWeights.TakeWhile(weight => weight.Key != attribute).Sum(weight => weight.Value);
+            var ownWeight = world.MortalActionRules.QiAttributeWeights[attribute];
+            var totalWeight = orderedWeights.Sum(weight => weight.Value);
+            var fixtureRandom = new SeededRandom(world.RandomState);
+            world.RandomState = Enumerable.Range(1, 4096).Select(_ =>
+            {
+                fixtureRandom.NextUInt32();
+                return fixtureRandom.State;
+            }).First(seed =>
+            {
+                var roll = new SeededRandom(seed).NextUInt32() / ((decimal)uint.MaxValue + 1) * totalWeight;
+                return roll >= previousWeight && roll < previousWeight + ownWeight;
+            });
+            var legacy = WorldCodec.Clone(world);
+            legacy.DemoAttributes = legacy.DemoAttributes! with { InnateComprehension = false };
+            var current = Complete(world, "demo-innate");
+            var previous = Complete(legacy, "legacy-innate");
+            Check(Player(current).MortalCultivation!.QiLevel > 0 &&
+                CurrentAttributeCalculator.Value(current, Player(current), attribute) == baseValue &&
+                Player(current).MortalCultivation!.AttributeGrowth.GetValueOrDefault(attribute) == 0,
+                "The new rule changed innate comprehension after raising a Qi level");
+            Check(Player(previous).MortalCultivation!.QiLevel > 0 &&
+                CurrentAttributeCalculator.Value(previous, Player(previous), attribute) > baseValue,
+                "A prior snapshot lost its original allocation");
+            Check(WorldCodec.Clone(current).DemoAttributes?.InnateComprehension == true,
+                "The innate rule was not persisted");
+
+            WorldState Complete(WorldState fixture, string id)
+            {
+                var engine = new SimulationEngine(fixture);
+                engine.Submit(Train(fixture, id, meditate: true));
+                engine.AdvanceTo(fixture.MortalActionRules!.DurationTicks * DiscreteTime.SecondsPerStep(fixture));
+                return engine.Snapshot();
+            }
+        }),
         ("S02 Demo training drains mindset once per segment and rest restores it after SQLite reload", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

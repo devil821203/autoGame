@@ -38,7 +38,7 @@ public partial class Main
             engine = new(PlayableDemoScenario.Create("屬性驗收", 73419, role));
             characterAttributes.PopupCentered();
             Render();
-            foreach (string label in new[] { "【性】", "【命】", "【炁】", "神障：", "氣血：", "真元：0", "經脈：" })
+            foreach (string label in new[] { "【性】", "【命】", "【炁】", "神障：", "氣血：", "真元：0", "經脈：", "先天悟性：" })
                 if (!characterAttributes.DisplayText.Contains(label)) throw new InvalidOperationException("Missing Demo attribute: " + label);
             var sourceToggle = characterAttributes.FindChildren("*", "CheckButton", recursive: true, owned: false)
                 .OfType<CheckButton>().Single(button => button.Text == "顯示屬性數值來源");

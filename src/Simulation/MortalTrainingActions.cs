@@ -88,12 +88,16 @@ internal static class MortalTrainingActions
                 decimal remaining = checked(s.QiExperience + gain); long level = s.QiLevel;
                 var growth = new Dictionary<MortalAttribute, long>(s.AttributeGrowth);
                 var rng = new SeededRandom(w.RandomState);
+                var weights = options.QiAttributeWeights
+                    .Where(weight => weight.Key != MortalAttribute.Comprehension || w.DemoAttributes?.InnateComprehension != true)
+                    .OrderBy(weight => weight.Key).ToArray();
+                decimal totalWeight = weights.Sum(weight => weight.Value);
                 while (remaining >= MortalCultivationCalculator.Threshold(level, r))
                 {
                     remaining -= MortalCultivationCalculator.Threshold(level, r); level = checked(level + 1);
-                    decimal roll = rng.NextUInt32() / ((decimal)uint.MaxValue + 1) * options.QiAttributeWeights.Values.Sum();
-                    var target = options.QiAttributeWeights.OrderBy(p => p.Key).Last().Key;
-                    foreach (var weight in options.QiAttributeWeights.OrderBy(p => p.Key))
+                    decimal roll = rng.NextUInt32() / ((decimal)uint.MaxValue + 1) * totalWeight;
+                    var target = weights[^1].Key;
+                    foreach (var weight in weights)
                     { if (roll < weight.Value) { target = weight.Key; break; } roll -= weight.Value; }
                     growth[target] = checked(growth.GetValueOrDefault(target) + r.AttributePointsPerLevel);
                 }
