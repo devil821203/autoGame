@@ -1,0 +1,5 @@
+2026-12-14 Asia/Taipei | S11 | clean git archive dc2cbf6, Windows x64, Godot 4.7.2 Mono / .NET SDK 8.0.428
+tests/WindowsDemo/ExportPackage.ps1 then VerifyPackage.ps1 -VerifyDisplayPreferences: 50 passed, 0 failed.
+Raw .tools/s11-pure-dc2cbf6/{export-command.log,verify-command.log,verified/demo-earth-step-smoke.log}. Verified DEMO_WATER_GUIDANCE_PASS (riverside source, actual qi, forced step, mortal guard), DEMO_EARTH_STEP_PASS and DEMO_REINFORCEMENT_PASS.
+ZIP document/evidence/CultivationDemo-Adjustment01-Git-dc2cbf6-Windows-x64.zip, 91767771 bytes, SHA256 4CC07BC06C76D686829FE18F4414BBB854C61E37F48411875F05043C58A3C02B.
+Corresponding scoped source full 761/761. Human listening/real play and minimum machine still open.
