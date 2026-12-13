@@ -1,0 +1,36 @@
+2026-12-13 | S10 Windows shipping candidate 1080p measurement
+Package SHA-256 48202DF96E2B13F6CC5A2CBDBADC2A4965A565A1612528C407E45A891D42F56F | source 29bf6f6 | stable RTX 3070 Ti
+CultivationDemo.exe --resolution 1920x1080 -- --playable-demo --demo-performance
+1000 NPC adds --stress-1000 --demo-performance-4x; realtime adds --disable-vsync before -- and --demo-performance-real-time after --
+Repeated eight world updates at seed 73419. Fixed-frame samples have 240 renders; realtime samples cover four seconds.
+500-vsync
+D11_DISPLAY refresh_hz=59.95 vsync=Enabled max_fps=0
+D11_MAP cells=4096 frontier_chunks=0 simulation_multiplier=1
+D11_PACING mode=frames updates=8 elapsed_ms=4403.31
+D11_FRAME_COST renders=20 render_sum_ms=132.41 render_snapshot_sum_ms=100.02 simulation_clone_sum_ms=30.89 validation_sum_ms=96.68
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=54.50 p99_frame_ms=75.40 max_frame_ms=258.22 simulation_mean_ms=55.23 simulation_max_ms=208.85 world_seconds=4800 peak_working_bytes=504303616
+D11_FRAME_DISTRIBUTION p95_frame_ms=21.11 low_1pct_fps=6.86 process_cpu_ms=2953.12
+1000-vsync
+D11_DISPLAY refresh_hz=59.95 vsync=Enabled max_fps=0
+D11_MAP cells=4352 frontier_chunks=1 simulation_multiplier=4
+D11_PACING mode=frames updates=8 elapsed_ms=4770.44
+D11_FRAME_COST renders=22 render_sum_ms=160.60 render_snapshot_sum_ms=133.33 simulation_clone_sum_ms=40.07 validation_sum_ms=118.02
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=50.31 p99_frame_ms=123.28 max_frame_ms=380.02 simulation_mean_ms=112.41 simulation_max_ms=374.67 world_seconds=19200 peak_working_bytes=516796416
+D11_FRAME_DISTRIBUTION p95_frame_ms=23.81 low_1pct_fps=4.74 process_cpu_ms=3640.62
+500-realtime
+D11_DISPLAY refresh_hz=59.95 vsync=Disabled max_fps=0
+D11_MAP cells=4096 frontier_chunks=0 simulation_multiplier=1
+D11_PACING mode=real-time updates=8 elapsed_ms=4002.11
+D11_PACING_DIGEST 076F730EB82B143A018551EB691458F367020CA42E2606B3776D262C31081C89
+D11_FRAME_COST renders=19 render_sum_ms=150.09 render_snapshot_sum_ms=108.96 simulation_clone_sum_ms=30.56 validation_sum_ms=102.14
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=937 avg_fps=234.13 p99_frame_ms=20.76 max_frame_ms=192.65 simulation_mean_ms=49.09 simulation_max_ms=187.24 world_seconds=4800 peak_working_bytes=503525376
+D11_FRAME_DISTRIBUTION p95_frame_ms=5.40 low_1pct_fps=19.81 process_cpu_ms=4937.50
+1000-realtime
+D11_DISPLAY refresh_hz=59.95 vsync=Disabled max_fps=0
+D11_MAP cells=4352 frontier_chunks=1 simulation_multiplier=4
+D11_PACING mode=real-time updates=8 elapsed_ms=4000.65
+D11_PACING_DIGEST 9B52A3AF18D57702060B3CF150A641EF611207AE7257A65DCA1B581B9CC58EF2
+D11_FRAME_COST renders=18 render_sum_ms=158.47 render_snapshot_sum_ms=123.45 simulation_clone_sum_ms=37.26 validation_sum_ms=127.21
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=648 avg_fps=161.97 p99_frame_ms=62.47 max_frame_ms=326.49 simulation_mean_ms=107.19 simulation_max_ms=319.75 world_seconds=19200 peak_working_bytes=510824448
+D11_FRAME_DISTRIBUTION p95_frame_ms=6.64 low_1pct_fps=8.34 process_cpu_ms=5109.38
+The VSync display ran at 59.95 Hz and does not meet the 60 FPS target. Both resident scopes are below the 4 GB memory target. Earlier physics, market and map stages differ; these measurements do not isolate one code change.
