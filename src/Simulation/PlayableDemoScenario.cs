@@ -315,6 +315,7 @@ public static class PlayableDemoScenario
             if (household is null || string.IsNullOrWhiteSpace(household.RoleId) || !roles.ContainsKey(household.RoleId) || household.Stock is null ||
                 household.Stock.Any(entry => entry.Value <= 0 || !world.Items.Any(item => item.Id == entry.Key)))
                 throw new InvalidDataException($"{path}: invalid TownHouseholds role or Stock");
+        var decisionMode = world.Time?.EventDecisions;
         for (int i = 0; i < target - existing; i++)
         {
             var region = regions[i % regions.Count];
@@ -344,7 +345,8 @@ public static class PlayableDemoScenario
                 foreach (var (item,amount) in household.Stock)
                     world.Ledger.Add(new(world.NextSequence++,0,$"founding:{actor.Id}:{item}",
                         "$genesis",actor.Id,item,amount,"Genesis"));
-            EventDecisions.Request(world, actor.Id, DecisionTrigger.Startup);
+            if (decisionMode is not null)
+                EventDecisions.Request(world, decisionMode, actor, DecisionTrigger.Startup);
         }
         TimeActions.Refresh(world);
     }

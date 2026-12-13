@@ -1,0 +1,10 @@
+2026-12-14 Asia/Taipei | 調整01 S10/T21 | dev 5dcd0c3，純基準 c56464f
+新局的 EventDecisions.EnableFresh 和 PlayableDemoScenario.PopulateRegions 已有角色資料，以同一 Request 和 FIFO 順序註冊，不再重掃名冊；既有從 ID 呼叫的驗證原樣運作。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-startup-roster/out；0 警告、0 錯誤。
+dotnet .tools/s10-startup-roster/out/Acceptance.dll --event-decisions-only（35/35）；完整 769/769。
+以 `.tools/s10-startup-roster-comparison` 基準／候選各隔離編譯。Probe.dll 對每種規模各 20 次、丟棄 2 次暖機、四輪基準→新→新→基準。500／1000 為既有固定世界，5000 只加等型角色量測佇列註冊。被測動作前克隆各自相同的初始世界，全數比對摘要。
+500 人中位數 9.0047／3.44905→0.366／0.1661 ms，配置 274174→210136 bytes。
+1000 人 51.25415／54.9768→1.07845／0.32525 ms，配置 554372／554432→426280 bytes。
+5000 人 309.2683／305.25285→5.12465／5.1804 ms，配置約 3.20→2.56 MB。三規模摘要每個固定，共 12 筆報表各正確。
+保留測量修正。初次重用世界會疊加取消版本；改從同一未變動世界克隆。之前有鎖定的輸出，使用新目錄與日誌復測。所有四輪證據 `verified-1-baseline.jsonl`、`final-*.jsonl`。
+新局佇列縮短不等同於物理顯示畫格；實際 1080p 與下個 Windows 候選另測。查提交 git log -1 --format=%H -- document/evidence/s10-startup-roster-summary.log。

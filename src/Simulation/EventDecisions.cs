@@ -37,8 +37,11 @@ public static class EventDecisions
     {
         if(w.Time?.ActionRuntime is null||w.Time.DiscreteEvents is not {WorldTime:0}||w.Time.EventDecisions is not null||w.Time.Charges.Count!=0||w.Pending.Count!=0)
             throw new InvalidOperationException("R3 requires a new idle R2 world; no old-save conversion");
-        w.Time.EventDecisions=new();
-        foreach(var actor in w.Characters.Where(a=>a.MonsterKind==MonsterKind.None&&(a.Id!=w.ControlledCharacterId||w.PlayerAutoSchedule)).OrderBy(a=>a.Id,StringComparer.Ordinal))Request(w,actor.Id,DecisionTrigger.Startup);
+        var mode = new EventDecisionState();
+        w.Time.EventDecisions = mode;
+        foreach (var actor in w.Characters.Where(a => a.MonsterKind == MonsterKind.None &&
+                     (a.Id != w.ControlledCharacterId || w.PlayerAutoSchedule)).OrderBy(a => a.Id, StringComparer.Ordinal))
+            Request(w, mode, actor, DecisionTrigger.Startup);
     }
     public static void Request(WorldState w,string actorId,DecisionTrigger reason)
     {
@@ -48,7 +51,8 @@ public static class EventDecisions
         Request(w,mode,actor,reason);
     }
 
-    private static void Request(WorldState w,EventDecisionState mode,CharacterState actor,DecisionTrigger reason)
+    // Internal callers may pass a character already resolved from this world's roster.
+    internal static void Request(WorldState w,EventDecisionState mode,CharacterState actor,DecisionTrigger reason)
     {
         string actorId=actor.Id;
         // Capture wakes even while the compatibility adapter temporarily suppresses player AI.
