@@ -170,6 +170,13 @@ internal static class SqlitePersistenceTests
             }
             var loaded = store.Load(path);
             Check(WorldCodec.Digest(world) == WorldCodec.Digest(loaded), "Segmented snapshot did not round-trip");
+            int entryIndex = loaded.Ledger.FindIndex(entry => entry.From == "$genesis" && entry.To == loaded.ControlledCharacterId);
+            var entry = loaded.Ledger[entryIndex];
+            long balance = Inventory.Balance(loaded, entry.To, entry.ResourceId);
+            loaded.Ledger[entryIndex] = entry with { Quantity = entry.Quantity + 1 };
+            Check(Inventory.Balance(loaded, entry.To, entry.ResourceId) == balance + 1,
+                "Loaded snapshot kept a validation-only inventory index");
+            loaded.Ledger[entryIndex] = entry;
             var original = new SimulationEngine(world);
             var resumed = new SimulationEngine(loaded);
             original.AdvanceTo(3600, true);

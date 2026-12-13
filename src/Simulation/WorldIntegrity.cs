@@ -5,6 +5,16 @@ namespace Cultivation.Simulation;
 
 public static class WorldIntegrity
 {
+    public static void ValidateLoadedSnapshot(WorldState world)
+    {
+        if (world.Ledger is null || world.Ledger.Any(entry =>
+            entry is null || entry.From is null || entry.To is null || entry.ResourceId is null))
+            throw new InvalidDataException("Invalid ledger entry.");
+        Inventory.BeginFrame(world);
+        try { Validate(world); }
+        finally { Inventory.EndFrame(world); }
+    }
+
     public static void Validate(WorldState world)
     {
         var characters = world.Characters.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);

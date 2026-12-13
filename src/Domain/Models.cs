@@ -222,6 +222,7 @@ public sealed class WorldState
 public static class Inventory
 {
     public static void BeginFrame(WorldState world) => world.BalanceIndex = new LedgerBalanceIndex(world.Ledger);
+    public static void EndFrame(WorldState world) => world.BalanceIndex = null;
     // The ledger is the only source of balances in phase 0.
     public static long Balance(WorldState world, string owner, string resource)
     {

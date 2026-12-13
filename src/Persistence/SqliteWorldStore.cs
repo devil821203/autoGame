@@ -73,7 +73,7 @@ public sealed class SqliteWorldStore:IWorldStore
             world = SaveMigration.ReadSegmented(payload);
             if (payload.ReadByte() != -1) throw new InvalidDataException("Unexpected SQLite snapshot data");
         }
-        WorldIntegrity.Validate(world);
+        WorldIntegrity.ValidateLoadedSnapshot(world);
         if(world.Time?.Content is not {} content||content.ContentVersion!=version||ContentProfile.Fingerprint(content)!=contentHash)throw new InvalidDataException("SQLite content metadata mismatch");
         db.Exec("COMMIT;");return world;
     }

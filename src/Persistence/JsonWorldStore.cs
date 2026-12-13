@@ -36,7 +36,7 @@ public sealed class JsonWorldStore : IWorldStore
     {
         using var stream = File.OpenRead(path);
         var world = ReadSnapshot(stream);
-        WorldIntegrity.Validate(world);
+        WorldIntegrity.ValidateLoadedSnapshot(world);
         return world;
     }
 
