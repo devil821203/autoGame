@@ -27,7 +27,9 @@ public partial class Main
             var battle = simulation.Snapshot();
             board.Refresh(battle);
             var channel = (OptionButton)board.FindChild("AttackChannel", true, false);
-            if (channel.Visible) throw new InvalidOperationException("Mortal board presented active spirit or spell attacks");
+            var attack = (Button)board.FindChild("BoardAttack", true, false);
+            if (channel.IsVisibleInTree()) throw new InvalidOperationException("Mortal board presented active spirit or spell attacks");
+            if (!attack.IsVisibleInTree()) throw new InvalidOperationException("Ordinary attacks are hidden in the playable Demo");
 
             var cultivation = battle.Characters[actorIndex].MortalCultivation!;
             battle.Characters[actorIndex] = battle.Characters[actorIndex] with
@@ -48,10 +50,13 @@ public partial class Main
             };
             simulation = new SimulationEngine(battle);
             board.Refresh(battle);
-            if (!channel.Visible || channel.ItemCount != 3) throw new InvalidOperationException("Cultivator attack selector is missing channels");
+            if (!channel.IsVisibleInTree() || channel.Disabled || channel.ItemCount != 3)
+                throw new InvalidOperationException("The attack selector is hidden or unavailable in the playable Demo");
             board.ChooseAttackTarget(wolf.Id);
             channel.Select((int)BoardAttackChannel.Spirit);
             channel.EmitSignal(OptionButton.SignalName.ItemSelected, (long)BoardAttackChannel.Spirit);
+            if (!attack.IsVisibleInTree() || attack.Disabled)
+                throw new InvalidOperationException("A legal selected spirit attack could not be submitted");
             board.PressAttackButton();
             simulation.Step();
             var settled = simulation.Snapshot();

@@ -159,7 +159,7 @@ public partial class BoardBattlePanel : VBoxContainer
         foreach (var channel in Enum.GetValues<BoardAttackChannel>()) attackChannel.AddItem(ChannelName(channel), (int)channel);
         controls.AddChild(attackChannel);
         attackChannel.ItemSelected += _ => Refresh(ReadWorld());
-        attack = new Button { Text = "普攻" }; controls.AddChild(attack); attack.Pressed += Attack;
+        attack = new Button { Name = "BoardAttack", Text = "普攻" }; controls.AddChild(attack); attack.Pressed += Attack;
         submit = new() { Text = "提交本輪指令" }; controls.AddChild(submit); submit.Pressed += SubmitTurn;
         var clear = new Button { Text = "清除選擇／原地等待" }; controls.AddChild(clear);
         clear.Pressed += () => { move = null; target = null; Refresh(ReadWorld()); };
@@ -405,10 +405,11 @@ public partial class BoardBattlePanel : VBoxContainer
     {
         if (status is null) return;
         bool playable=w.Characters.Single(c=>c.Id==w.ControlledCharacterId).DemoRole is not null;
-        guidance.Text=playable ? "觀看雙方依站位、射程與生命狀態行動。" : "選擇普攻目標或點棋盤敵人，可先選移動。提交後推進 Tick 結算。";
-        manualOrders.Visible=!playable;
-        nextRound.Visible=playable;
         var player = w.BoardBattle?.Fighters.SingleOrDefault(f => f.ActorId == w.ControlledCharacterId);
+        bool activePlayer = w.BoardBattle?.Phase == BoardBattlePhase.Active && player is not null;
+        guidance.Text = playable ? "可先選移動與攻擊目標，或觀看下一回合。" : "選擇攻擊目標，可先選移動。提交後推進 Tick 結算。";
+        manualOrders.Visible = !playable || activePlayer;
+        nextRound.Visible = playable;
         nextRound.Disabled = w.BoardBattle?.Phase != BoardBattlePhase.Active || player is null;
         retreat.Visible = player is not null && w.BoardBattle is { Phase: BoardBattlePhase.Active, Fighters.Count: 2 } &&
             w.CombatRules?.DemoChannels?.Retreat is not null;
@@ -464,7 +465,7 @@ public partial class BoardBattlePanel : VBoxContainer
             choosingEarthStep = false;
         earthStep.Text = choosingEarthStep ? "取消土遁" : $"土遁（真炁 {earthCost}）";
         foreach (var pair in cells)
-            pair.Value.Disabled = choosingEarthStep ? pair.Key.Item1 != player?.Side : playable;
+            pair.Value.Disabled = choosingEarthStep ? pair.Key.Item1 != player?.Side : playable && !activePlayer;
         if (w.BoardBattle is not { } b || playable && player is null)
         {
             cameraControls.Hide();
@@ -573,7 +574,7 @@ public partial class BoardBattlePanel : VBoxContainer
         selection.Text = choosingEarthStep
             ? $"選擇己方 {w.CombatRules!.DemoChannels!.EarthStep!.Distance} 格內的空位。"
             : $"移動 {move?.ToString() ?? "原地"}｜目標 {target ?? "等待"}｜{error ?? "可提交，出手時重驗射程"}";
-        if (playable && player is not null)
+        if (playable && player is not null && !choosingEarthStep && move is null && target is null)
         {
             var allies=b.Fighters.Where(f=>f.Side==player.Side && w.Characters.Single(c=>c.Id==f.ActorId).Health>0).ToArray();
             var threatening=enemies.Where(f=>BoardBattleGeometry.CanTarget(f,player,allies))

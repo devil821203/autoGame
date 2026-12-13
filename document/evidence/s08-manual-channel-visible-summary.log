@@ -1,0 +1,5 @@
+2026-12-14 Asia/Taipei, baseline 615a4b2, .NET 8.0.428, Godot 4.7.2 stable mono.
+dotnet build src/Presentation/CultivationGame.csproj -p:NuGetAudit=false: no warnings or errors; raw .tools/s08-manual-channel/build.log.
+Godot --path src/Presentation --resolution 1280x720|1920x1080 -- --playable-demo --demo-board-channels-smoke and --demo-earth-step-smoke; -- --developer-mode --board-battle-smoke. Six launches, 6/6. Raw .tools/s08-manual-channel/ channels, earth and camera logs.
+Tests now verify IsVisibleInTree, ordinary attack for mortals and real selection with resources for cultivators. Preserve misses and costs, spirit control, critical effect, earth step, reinforcement and camera.
+Presentation only. Latest completed core testing for base S08 reinforcement 755/755. Broader current checkout regression is running separately.
