@@ -1661,7 +1661,10 @@ internal static class HexWorldTests
             var savedRules = settings.Rules;
             world.Time.MarketOrders.Settings = settings with
             {
-                Rules = savedRules with { DemoMedicineOfferReserve = null, DemoMedicineOfferIntervalDays = null }
+                Rules = savedRules with
+                {
+                    DemoMedicineOfferReserve = null, DemoMedicineOfferIntervalDays = null, DemoMedicineReprice = false
+                }
             };
             Check(MarketOrderDecisions.LocalMaterialOrder(world, seller, DecisionSource.Npc) is null, "A legacy book listed medicine without a bid");
             world.Time.MarketOrders.Settings = settings with { Rules = savedRules with { DemoMedicineOfferReserve = 0 } };
@@ -1700,8 +1703,20 @@ internal static class HexWorldTests
                 long intervalEnd = (long)savedRules.DemoMedicineOfferIntervalDays!.Value * world.Time.Rules.TicksPerDay *
                     DiscreteTime.SecondsPerStep(world);
                 waiting.AdvanceTo(intervalEnd);
-                Check(MarketOrderDecisions.LocalMaterialOrder(waiting.Snapshot(), seller, DecisionSource.Npc) is
-                    { Kind: ActionKind.PlaceMarketSell, Quantity: 1 }, "A pharmacist could not list again on the exact interval boundary");
+                var bargaining = waiting.Snapshot();
+                Check(MarketOrderDecisions.LocalMaterialOrder(bargaining, seller, DecisionSource.Npc) is
+                    { Kind: ActionKind.PlaceMarketSell, Quantity: 1 } markedDown && markedDown.LimitPrice == ask.LimitPrice - 1,
+                    "A pharmacist did not lower an expired listing by one unit at the first legal boundary");
+                var costFloor = WorldCodec.Clone(bargaining);
+                var costBook = costFloor.Time!.MarketOrders!;
+                costBook.Settings.BasePrices["herb"] = ask.LimitPrice!.Value / 2;
+                Check(MarketOrderDecisions.LocalMaterialOrder(costFloor, seller, DecisionSource.Npc)?.LimitPrice == ask.LimitPrice,
+                    "A pharmacist offered medicine below the replacement cost of its herbs");
+                var fixedPrice = WorldCodec.Clone(bargaining);
+                var fixedBook = fixedPrice.Time!.MarketOrders!;
+                fixedBook.Settings = fixedBook.Settings with { Rules = fixedBook.Settings.Rules with { DemoMedicineReprice = false } };
+                Check(MarketOrderDecisions.LocalMaterialOrder(fixedPrice, seller, DecisionSource.Npc)?.LimitPrice == ask.LimitPrice,
+                    "An existing save without adaptive pricing changed its next quote");
             }
             finally { if (File.Exists(path)) File.Delete(path); }
             var clinicalBid = MarketOrderDecisions.LocalMaterialOrder(expired, buyer, DecisionSource.Npc);

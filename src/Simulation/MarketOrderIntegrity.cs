@@ -26,6 +26,8 @@ public static class MarketOrderIntegrity
             throw new InvalidDataException("economy/playable-demo-medicine-offer-interval.json: expected 1 through 120 days and a medicine reserve");
         if (r?.DemoPatientPurchaseHealth is < 1 or > 99)
             throw new InvalidDataException("economy/playable-demo-patient-purchase-health.json: expected health from 1 through 99");
+        if (r?.DemoMedicineReprice == true && r.DemoMedicineOfferIntervalDays is null)
+            throw new InvalidDataException("economy/playable-demo-medicine-reprice.json: requires a medicine listing interval");
         if (r?.DemoCrossRegionQuoteTicks is < 1 or > 1440)
             throw new InvalidDataException("economy/playable-demo-cross-region-surplus.json: expected 1 through 1440 ticks");
         if(w.Time.Content is null||events is null||m.FormatVersion!=1||r is null||r.Priority!="PriceTime"||r.ExecutionPrice!="RestingOrder"||r.AllowSelfTrade||r.TransactionFeeRate!=0||

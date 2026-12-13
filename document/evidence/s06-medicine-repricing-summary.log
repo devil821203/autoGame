@@ -1,0 +1,5 @@
+2026-12-14 Asia/Taipei | Adjustment01 S06 | adaptive price of repeat medicine listings
+Build: dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s06-medicine-repricing/core (0 warnings, 0 errors)
+Targeted: dotnet .tools/s06-medicine-repricing/core/Acceptance.dll --hex-geometry-only (77 passed, 0 failed)
+Regression: DOTNET_GCConserveMemory=9; dotnet .tools/s06-medicine-repricing/core/Acceptance.dll (760 passed, 0 failed)
+Raw: .tools/s06-medicine-repricing/{hex,full}.log. No Windows or new long-run claim.

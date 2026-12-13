@@ -154,26 +154,31 @@ internal static class MarketOrderDecisions
         }
         if (needsCash && pharmacyReserve is int medicineReserve &&
             market.Settings.BasePrices.ContainsKey("ointment") &&
-            life.Recipes.Any(recipe => recipe.Skill == skill && recipe.Output == "ointment"))
+            life.Recipes.FirstOrDefault(recipe => recipe.Skill == skill && recipe.Output == "ointment") is { } medicineRecipe)
         {
             long stock = Inventory.Balance(w, actor.Id, "ointment") - medicineReserve;
-            if (stock > 0 && MayListMedicine())
+            if (stock > 0)
             {
+                int? interval = market.Settings.Rules.DemoMedicineOfferIntervalDays;
+                var prior = interval.HasValue ? PreviousMedicineListing() : null;
+                if (prior is not null)
+                {
+                    long intervalSeconds = (long)interval!.Value * w.Time!.Rules.TicksPerDay * DiscreteTime.SecondsPerStep(w);
+                    if (MarketOrders.Now(w) - prior.CreatedAt < intervalSeconds) return null;
+                }
                 long price = checked((long)decimal.Ceiling(MarketOrders.Reference(w, venue.Id, "ointment")));
+                if (market.Settings.Rules.DemoMedicineReprice && prior is { Phase: MarketOrderPhase.Expired })
+                    price = RepriceMedicine(w, venue.Id, medicineRecipe, price, prior.LimitPrice);
                 return Offer(ActionKind.PlaceMarketSell, "ointment", stock, price, "掛售可交付的餘藥，籌措本業資金並保留自用。",
-                    market.Settings.Rules.DemoMedicineOfferIntervalDays.HasValue ? MedicineListingPrefix : "material-order:");
+                    interval.HasValue ? MedicineListingPrefix : "material-order:");
             }
         }
         return null;
 
-        bool MayListMedicine()
-        {
-            if (market.Settings.Rules.DemoMedicineOfferIntervalDays is not int days) return true;
-            long since = MarketOrders.Now(w) - (long)days * w.Time!.Rules.TicksPerDay * DiscreteTime.SecondsPerStep(w);
-            return !market.Orders.Values.Any(order => order.ActorId == actor.Id && order.VenueId == venue.Id &&
-                order.ResourceId == "ointment" && order.Side == MarketOrderSide.Sell && order.CreatedAt > since &&
-                order.Id.StartsWith(MedicineListingPrefix, StringComparison.Ordinal));
-        }
+        MarketOrder? PreviousMedicineListing() => market.Orders.Values
+            .Where(order => order.ActorId == actor.Id && order.VenueId == venue.Id && order.ResourceId == "ointment" &&
+                order.Side == MarketOrderSide.Sell && order.Id.StartsWith(MedicineListingPrefix, StringComparison.Ordinal))
+            .MaxBy(order => order.Sequence);
 
         ActionIntent? Offer(ActionKind kind,string item,long quantity,long price,string reason,string prefix="material-order:")
         {
@@ -183,6 +188,19 @@ internal static class MarketOrderDecisions
             var intent=new ActionIntent($"{prefix}{actor.Id}:{w.NextSequence}",actor.Id,venue.Id,item,quantity,0,source,kind,reason,LimitPrice:price);
             return ActionValidator.Validate(w,intent) is null ? intent : null;
         }
+    }
+
+    private static long RepriceMedicine(WorldState world, string venueId, LifeRecipe recipe, long reference, long previousPrice)
+    {
+        decimal replacementCost = 0;
+        foreach (var (ingredient, units) in recipe.Inputs)
+        {
+            decimal quote = MarketOrders.Reference(world, venueId, ingredient);
+            if (quote <= 0 || units > (reference - replacementCost) / quote) return reference;
+            replacementCost += units * quote;
+        }
+        long floor = Math.Max(1, (long)decimal.Ceiling(replacementCost));
+        return Math.Clamp(previousPrice - 1, floor, reference);
     }
     private static ActionIntent? BuySettlementOre(WorldState world, CharacterState actor, DecisionSource source)
     {

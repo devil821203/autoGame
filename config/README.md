@@ -623,3 +623,5 @@ Demo characters/playable-demo-attributes.json 的 SpiritRestMultiplier（0.01–
 `economy/playable-demo-patient-purchase-health.json` 控制新 Demo 輕傷一般居民可在本地為自用購藥的健康門檻，候選 70，範圍 1–99。只能在持錢且目擊可負擔實際賣單時購一份。舊檔缺欄沿用原行為。
 
 `combat/playable-demo-channels.json` 的妖狼弱點 `PerceptionThreshold` 為 Demo 候選 15。按攻擊型別對應感知，須能在棋盤實際看見目標。缺欄仍沿用命中學習。
+
+`economy/playable-demo-medicine-reprice.json` 啟用新 Demo 的藥膏過期掛售逐次降一枚，受當地材料重置成本下限限制。開局讀取並存入市場規則快照；舊存檔缺欄維持固定公定報價。
