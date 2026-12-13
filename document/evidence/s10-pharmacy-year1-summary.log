@@ -1,0 +1,10 @@
+2026-12-14 Asia/Taipei | 調整01 S06、S10 | 同規格 120 日雙種子
+自然候選 d87b9b5，舊基準 69476e5。以乾淨 git archive 建置 Headless.exe／.NET 8.0.428。
+dotnet <純候選 Headless.dll> --demo-soak .tools/s10-surplus-pharmacy-d87b9b5/soak <73419|73420> 1 --checkpoint-days 3。
+兩種子均 120 日、10368000 秒、207372 次決策、無缺決策日。--demo-soak-audit、--demo-checkpoint-audit、--demo-market-audit、--demo-ecology-audit 各兩次，8/8 退出 0。
+73419 全市場 73/112→78/116（筆／份），有成交日 27→30，最長空窗 18→18 日，年終 3→1 日。主城藥草 43→44 份，候選 18 筆、實付 176，末次 242400 秒。
+73420 全市場 70/109→74/113（筆／份），有成交日 24→26，最長空窗 12→22 日，年終 1→0 日。主城藥草 43→46 份，候選 18 筆、實付 184，末次 243000 秒。
+主城藥膏兩種子基準與候選均 1 筆／1 份；候選各新見 16 份過期退回。候選 D120 全部在場非敵居民無傷患，無使用現有門檻的掛買需求；覆蓋僅此時點。
+73419 SQLite SHA C04A68521568866FC82443A419F0805AE576B886D5C00A6BA191F2469B17F844；73420 SHA 7A97379E1EEF4215E18369692D7CB6566A27B9D0C66CB9F1EE3FCB4DF24D8328。
+市場與檢查點原始資料 `.tools/s10-surplus-pharmacy-d87b9b5/{73419,73420}-*-audit.log`；傷患盤點 `.tools/s10-patient-market-demand/`。同一二進位只關餘藥設定 `.tools/s10-surplus-pharmacy-control` 正自然執行。
+比較跨兩個已記錄快照及數個提交，不能獨立歸因每一成交變更。完整市場平衡與多年未驗。查提交 git log -1 --format=%H -- document/evidence/s10-pharmacy-year1-summary.log。
