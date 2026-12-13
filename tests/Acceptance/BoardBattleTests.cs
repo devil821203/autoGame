@@ -17,6 +17,10 @@ internal static class BoardBattleTests
             var traveler = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
             var wolf = world.Characters.Single(actor => actor.MonsterKind == MonsterKind.Wolf);
             var den = world.HexMap!.NodeHistory!.Single(node => node.Kind == HexWorldNodeKind.MonsterDen);
+            var denTile = world.HexMap.Tiles.Single(tile => tile.Coord == den.Anchor);
+            var neighbor = world.HexMap.Tiles.First(tile => tile.Coord.IsAdjacentTo(den.Anchor) && HexNavigation.Passable(tile));
+            int denDanger = DemoWildlifeDanger.At(world, denTile)!.Value;
+            int nearbyDanger = DemoWildlifeDanger.At(world, neighbor)!.Value;
             var travel = new ActionIntent("parity-travel", traveler.Id, den.Anchor.ToString(), "travel", 1, 0,
                 DecisionSource.Player, ActionKind.Travel);
             var watched = new SimulationEngine(world);
@@ -51,6 +55,13 @@ internal static class BoardBattleTests
                 result.HexMap.NodeHistory!.Single(node => node.Id == den.Id).ClosedAt.HasValue &&
                 result.Events.Count(entry => entry.ActionId == engage.Id && entry.Kind == "EcologyCombatSettled" && entry.Detail == "1") == 1),
                 "A resolved battle did not release the wolf, settle one casualty and close the den");
+            Check(outcomes.All(result => DemoWildlifeDanger.At(result, denTile) < denDanger &&
+                DemoWildlifeDanger.At(result, neighbor) == nearbyDanger), "Clearing the den did not lower its local danger correctly");
+            var quiet = WorldCodec.Clone(seen);
+            quiet.Clock = quiet.Clock with { Tick = quiet.Clock.Tick + quiet.Time!.Rules.TicksPerDay * 10 };
+            Check(DemoWildlifeDanger.At(quiet, neighbor) < nearbyDanger &&
+                DemoWildlifeDanger.At(quiet, denTile) == DemoWildlifeDanger.At(seen, denTile),
+                "Neighboring danger did not decay after the den closed");
             var rounds = seen.Events.Where(entry => entry.ActionId == engage.Id && entry.Kind == "BoardAttacked")
                 .Select(entry => entry.Detail).ToArray();
             Check(rounds.Length > 0 && rounds.SequenceEqual(unseen.Events

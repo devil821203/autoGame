@@ -25,6 +25,7 @@ public static class PlayableDemoScenario
             DemoDynamics = config.Read<DemoMindsetDynamics>(DemoMindsetDynamics.ConfigurationPath)
         };
         var topology = world.HexMap!.Regional!;
+        world.HexMap.DemoWildlifeDanger = config.Read<DemoWildlifeDangerRules>(DemoWildlifeDangerRules.ConfigurationPath);
         topology.Frontier = new() { Rules = config.Read<FrontierRules>(RegionalFrontierGeneration.RulesPath) };
         RegionalFrontierGeneration.Validate(topology);
         PopulateWolfDen(world,config);

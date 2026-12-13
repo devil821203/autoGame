@@ -39,9 +39,8 @@ internal static class HexTravel
         if (tile is null || !HexNavigation.Passable(tile) || !here.IsAdjacentTo(next) ||
             !RegionGeometry.Allows(map, here, next))
             return Interrupt(w, i, trip, index, actor, here, "下一格無法通行");
-        if (actor.Stamina is { } stamina && w.StaminaRules is { } rules &&
-            map.Regional?.Frontier?.Rules.Rivers?.CrossingStamina is > 0 and var crossing &&
-            HexNavigation.IsUnbridgedRiverCrossing(map, here, next))
+        int crossing = HexNavigation.CrossingStamina(map, here, next);
+        if (crossing > 0 && actor.Stamina is { } stamina && w.StaminaRules is { } rules)
         {
             // Preserve the ordinary activity cost charged when the whole trip completes.
             if (stamina.Current < crossing + StaminaCalculator.Cost(ActionKind.Travel, rules))

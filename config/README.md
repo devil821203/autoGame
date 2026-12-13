@@ -507,3 +507,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 調整01-20261213 S03 的 cultivation/playable-demo-life.json 只載入可玩新局，年齡與壽元單位為遊戲年。初始年齡 18–30、嘗試 2 AP、最低氣血 50、候選失敗扣氣血 10。候選基本成功率 25%，每根基等級增加 0.5 個百分點，最高 95%。固定 50–100／200 年依批次，當前真元使用候選的炁系容量。規則與隨機化結果保存於既有世界快照，舊檔缺欄時沿用原玩法。
 
 調整01-20261213 S04：world/playable-demo-frontier.json 的 Rivers.CrossingStamina 為每次實際渡河額外體力，候選 1，允許 0–100。橋梁免額外體力，舊快照缺欄延用原規則。
+
+調整01-20261213 S07 的 world/playable-demo-wildlife.json 為可玩新局危險度候選，保存於六角世界。基值、巢穴強度為 0–100 量級，每格減低 10、封閉後鄰格每世界日降低 5。舊檔未配置時不顯示候選。無新怪物或資源生成規則。

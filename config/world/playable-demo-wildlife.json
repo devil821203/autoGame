@@ -1,0 +1,9 @@
+{
+  "Plains": 5,
+  "Desert": 8,
+  "ForestBonus": 10,
+  "MountainBonus": 10,
+  "DenStrength": 45,
+  "DenFalloffPerHex": 10,
+  "ClosedDenDecayPerDay": 5
+}

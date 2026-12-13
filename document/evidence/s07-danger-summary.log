@@ -1,0 +1,6 @@
+調整01-20261213 S07／D05、S11，2026-12-13，基準 95b9ca2。Windows x64、.NET SDK 8.0.428、Godot 4.7.2 Mono。
+正常可玩新局快照保存地形危險度、巢穴強度、距離衰減及關閉後按日衰減的 Demo 候選值。查詢只供目前可觀察地格，已知但視野外仍隱藏當地狀態。沿用現有巢穴資料，清剿後巢穴所在地立即降低，鄰格逐日下降。舊存檔無規則時維持既有狀態，保留族群及戰鬥歷史。
+dotnet build .tools/s07-adjustment-danger/checkout/tests/Acceptance/Acceptance.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o .tools/s07-adjustment-danger/final-core -v:q；工作目錄為隔離 checkout，Acceptance.dll 完整 709/709。沿用正常散修到巢穴、戰棋實際扣一隻狼的回歸，驗前景與離屏一致、巢穴剛結案及十日後的危險度。Godot 1080p 地圖實測通過，未知地格不顯示危險度。
+S11 渡河體力上版煙測只依 AP 檢查旅途休息，現在沿途同時檢查目前體力與實際渡河額外需求，透過正常休息再繼續原完整路線。已保留舊煙測失敗，新的 720p 八身分窗口通過。對既有未追蹤 Main.PlayableDemo.cs 只修改這個煙測片段，驗證套件沿用該檔的來源疊加，純 Git 採納仍待。
+動物豐富度、狩獵、危險度遭遇、靈氣品階、巢穴形成及擴散尚待接線。
+Windows PowerShell tests/WindowsDemo/ExportPackage.ps1 及 VerifyPackage.ps1 -VerifyDisplayPreferences 解壓及實際視窗 43/43，驗收暫存 0。八身分與地圖危險度驗證由此版通過。CultivationDemo-Adjustment01-Verified-Windows-x64.zip SHA256 96DCD3893C0CE241D196A476D3F2FCA1804F99CE493DD3A3A3BC96A8D0FC63F1。

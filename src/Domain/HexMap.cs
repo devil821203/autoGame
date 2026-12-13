@@ -76,6 +76,8 @@ public sealed class HexMapState
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public HexEcologySnapshot? Ecology { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DemoWildlifeDangerRules? DemoWildlifeDanger { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<string, string>? EcologyCombatants { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public List<HexWorldNode>? NodeHistory { get; set; }
@@ -129,6 +131,8 @@ public static class HexNavigation
         Cost(map,to) + RiverCrossingCost(map, from, to.Coord);
     public static bool IsUnbridgedRiverCrossing(HexMapState map, HexCoord from, HexCoord to) =>
         RegionGeometry.HasRiverEdge(map, from, to) && map.Bridges?.Any(bridge => bridge.Crosses(from, to)) != true;
+    public static int CrossingStamina(HexMapState map, HexCoord from, HexCoord to) =>
+        IsUnbridgedRiverCrossing(map, from, to) ? map.Regional!.Frontier!.Rules.Rivers!.CrossingStamina ?? 0 : 0;
     private static int RiverCrossingCost(HexMapState map, HexCoord from, HexCoord to) =>
         IsUnbridgedRiverCrossing(map, from, to)
             ? map.Regional!.Frontier!.Rules.Rivers!.CrossingTicks : 0;

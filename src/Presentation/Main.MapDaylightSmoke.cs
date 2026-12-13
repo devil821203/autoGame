@@ -21,16 +21,18 @@ public partial class Main
             var at=HexNavigation.Position(map,player);
             var waterInspector = new HexMapPanel { ReadWorld = () => sample, ReadKnownCells = _ => new HashSet<HexCoord> { at } };
             AddChild(waterInspector);
-            bool ShowsWater() => waterInspector.FindChildren("*", "Label", recursive: true, owned: false)
-                .OfType<Label>().Any(label => label.Text.Contains("淡水："));
+            bool ShowsTerrainInfo(string value) => waterInspector.FindChildren("*", "Label", recursive: true, owned: false)
+                .OfType<Label>().Any(label => label.Text.Contains(value));
             string waterDigest = WorldCodec.Digest(sample);
             waterInspector.Select(at);
-            if (!ShowsWater()) throw new InvalidOperationException("Visible tile omitted freshwater");
+            if (!ShowsTerrainInfo("淡水：") || !ShowsTerrainInfo("地區危險度："))
+                throw new InvalidOperationException("Visible tile omitted freshwater or danger");
             waterInspector.Select(map.Tiles.First(tile => tile.Coord.DistanceTo(at) > 2).Coord);
-            if (ShowsWater() || WorldCodec.Digest(sample) != waterDigest)
-                throw new InvalidOperationException("Freshwater details disclosed hidden terrain or changed the world");
+            if (ShowsTerrainInfo("淡水：") || ShowsTerrainInfo("地區危險度：") || WorldCodec.Digest(sample) != waterDigest)
+                throw new InvalidOperationException("Terrain details disclosed hidden information or changed the world");
             waterInspector.QueueFree();
             GD.Print("MAP_FRESHWATER_PASS observed=true unknown_hidden=true readonly=true");
+            GD.Print("MAP_DANGER_PASS observed=true unknown_hidden=true readonly=true");
             canvas.KnownCells=new HashSet<HexCoord>{at};
             await VerifyMapAvatarPause(canvas, sample, at);
             VerifyMapAvatarCatchup(canvas, sample, at);

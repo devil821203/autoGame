@@ -290,6 +290,7 @@ public partial class HexMapPanel : VBoxContainer
             $"組織領地：{Org(tile.LocalOrganizationId)}｜玩家位置 {HexNavigation.Position(map, actor)}" +
             (trip is null ? "" : $"｜旅行剩餘 {trip.Remaining.Count} 格") + "\n建築：" +
             string.Join("、", buildings.Select(b => map.BuildingDefinitions.Single(d => d.Id == b.DefinitionId).Name + " " + StatusName(b.Status)));
+        if (DemoWildlifeDanger.At(w, tile) is int danger) details.Text += $"\n地區危險度：{danger}/100";
         if (canvas.SettlementInfluence.TryGetValue(tile.Coord, out var influence))
             details.Text += $"\n聚落影響力（紫點）：{influence}";
         if (map.Regional is { } topology)
