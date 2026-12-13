@@ -1,0 +1,6 @@
+調整01-20261213 S03／D04，2026-12-13，dev 基準 9917e41。Windows x64、.NET SDK 8.0.428、Godot 4.7.2 Mono。
+可玩 Demo 新局保存固定 Seed 的初始人物年齡、50–100 年凡人壽元及生機。生機比例依剩餘生機／剩餘壽元，舊驗收分母改為新版需求並保留原級距、相鄰值與原有單元測試。
+凡人已得炁後由「凡人修為」提交候選首次突破，AP 經既有延時入口支付；固定 Seed 單次抽選，總根基增加成功率。成功保留凡人根基、延長至 200 年基礎壽元另保留寶物加成、生機同增並補滿真元，失敗按候選氣血消耗且可重試。舊「丹藥突破」依既有情境處理。
+dotnet build .tools/s03-adjustment-first-realm/checkout/tests/Acceptance/Acceptance.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o .tools/s03-adjustment-first-realm/gate -v:q。隔離 checkout 工作目錄使用自己的 AGENTS.md 與 config，dotnet <gate/Acceptance.dll> --mortal-only 231/231。Seed 73419 驗證未得炁拒絕、零根基仍可嘗試、付款後 SQLite 續跑同結果、固定失敗時 AP 與氣血扣除一次並可再嘗試。
+Godot 720p／1080p 實際視窗 2/2。由正常可玩出身建立 Seed 73419，以得炁測試前置進入面板，按實際「嘗試首次突破」並查第一境、壽元及真元。長玩得炁過程、自然死亡、財產繼承、切換及第一境技能仍待開發驗收。
+完整核心 708/708。Windows 前兩次解壓驗證從周圍工作樹讀到未封裝的渡河候選設定，導致功法／開局標記失敗。S11 修正程式優先讀隨附設定並驗開發版仍找得到專案設定。以同一個可重現的專案內暫存目錄重跑 VerifyPackage.ps1 -VerifyDisplayPreferences，43/43，暫存目錄 0。CultivationDemo-FirstRealm-Verified-Windows-x64.zip SHA256 21B72321BCB167A153378096A41AE75FB89CC95D91C8A4CDB87C3D799E577ABF。純 Git 來源不完整及使用者人工驗收仍待處理。

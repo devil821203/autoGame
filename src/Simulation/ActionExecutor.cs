@@ -28,6 +28,7 @@ internal static class ActionExecutor
         if (intent.Kind == ActionKind.BoardTurn) { world.BoardBattle!.Orders.Add(new(intent.ActorId, intent.BoardTurn!)); return; }
         StaminaActions.Start(world, intent);
         if (intent.Kind == ActionKind.Rest) return;
+        if (intent.Kind == ActionKind.FirstRealmBreakthrough) { DemoBreakthroughActions.Resolve(world, intent); return; }
         if(intent.Kind==ActionKind.InvestSettlementPopulation){PopulationInvestmentActions.Execute(world,intent);return;}
         if(OrganizationLaborActions.Handles(intent.Kind)){OrganizationLaborActions.Execute(world,intent);return;}
         if (ExternalMarketActions.Handles(intent.Kind)) { ExternalMarketActions.Execute(world,intent); return; }

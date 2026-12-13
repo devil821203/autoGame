@@ -36,6 +36,8 @@ public sealed record MortalCultivationState
     public decimal QiExperience { get; init; }
     public QiAwakeningStage Awakening { get; init; }
     public long AwakeningAttempts { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DemoCultivationLife? DemoLife { get; init; }
 }
 
 public static class MortalCultivationCalculator

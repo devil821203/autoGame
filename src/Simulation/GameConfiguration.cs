@@ -16,13 +16,18 @@ public sealed class GameConfiguration
     public string DirectoryPath { get; }
     public GameConfiguration(string directoryPath) => DirectoryPath = Path.GetFullPath(directoryPath);
     public ContentManifest CaptureContent() => ContentProfile.Capture(this);
-    public static GameConfiguration Find()
+    public static GameConfiguration Find() => Find(Directory.GetCurrentDirectory(), AppContext.BaseDirectory);
+
+    internal static GameConfiguration Find(string currentDirectory, string baseDirectory)
     {
-        foreach (string start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
+        string bundled = Path.Combine(baseDirectory, "config");
+        // A portable build owns its content even when unpacked under a development checkout.
+        if (Directory.Exists(bundled)) return new(bundled);
+        foreach (string start in new[] { currentDirectory, baseDirectory })
             for (var d = new DirectoryInfo(start); d is not null; d = d.Parent)
                 if (File.Exists(Path.Combine(d.FullName, "AGENTS.md")) && Directory.Exists(Path.Combine(d.FullName, "config")))
                     return new(Path.Combine(d.FullName, "config"));
-        return new(Path.Combine(AppContext.BaseDirectory, "config"));
+        return new(bundled);
     }
     public T Read<T>(string relativePath)
     {

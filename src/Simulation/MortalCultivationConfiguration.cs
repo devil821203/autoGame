@@ -78,7 +78,9 @@ internal static class MortalCultivationIntegrity
         foreach (var actor in world.Characters.Where(c => c.MortalCultivation is not null))
         {
             var s = actor.MortalCultivation!;
-            if (s.Stage != CultivationStage.Mortal || !Enum.IsDefined(s.Awakening) ||
+            if ((s.Stage != CultivationStage.Mortal &&
+                 (s.Stage != CultivationStage.Cultivator || s.DemoLife is null || s.Awakening != QiAwakeningStage.Awakened)) ||
+                !Enum.IsDefined(s.Awakening) ||
                 s.SpiritLevel < 0 || s.BodyLevel < 0 || s.QiLevel < 0 ||
                 s.QiExperience < 0 || s.QiInitiationExperience < 0 || s.AwakeningAttempts < 0 ||
                 s.Experience is null || s.AttributeGrowth is null ||
@@ -87,6 +89,15 @@ internal static class MortalCultivationIntegrity
                 s.BaseAttributes is null || s.BaseAttributes.Any(p => !Enum.IsDefined(p.Key) || p.Value < 0) ||
                 s.Awakening != QiAwakeningStage.Awakened && (s.QiExperience != 0 || s.QiLevel != 0))
                 throw new InvalidDataException($"Invalid mortal cultivation state: {actor.Id}");
+            if (s.DemoLife is { } life)
+            {
+                var lifeRules = world.Time?.DemoLifeRules ??
+                    throw new InvalidDataException($"Demo lifespan requires rules: {actor.Id}");
+                DemoBreakthroughActions.Life(world, actor)!.Value.Validate();
+                if (life.MortalBaseYears < lifeRules.MortalMinimumYears || life.MortalBaseYears > lifeRules.MortalMaximumYears ||
+                    life.AdditionalYears < 0 || (s.Stage == CultivationStage.Mortal ? life.TrueQi.HasValue : life.TrueQi is null or < 0))
+                    throw new InvalidDataException($"Invalid Demo lifespan or first-realm resource: {actor.Id}");
+            }
             if (world.MortalActionRules is { } ar &&
                 (s.BaseAttributes.Count != Enum.GetValues<MortalAttribute>().Length ||
                  s.QiInitiationExperience > ar.InitiationExperienceRequired ||

@@ -37,6 +37,13 @@ public static class WorldIntegrity
         SettlementPopulationGrowth.Validate(world);
         MortalCultivationIntegrity.Validate(world);
         world.DemoAttributes?.Validate();
+        if (world.Time?.DemoLifeRules is { } lifeRules)
+        {
+            lifeRules.Validate();
+            if (world.DemoAttributes is null || world.Time.DemoVitalityRules is null ||
+                world.Time.Costs.GetValueOrDefault(ActionKind.FirstRealmBreakthrough) != lifeRules.AttemptActionPoints)
+                throw new InvalidDataException("Demo lifespan requires matching attribute, vitality and action-point rules");
+        }
         MethodTraining.ValidateWorld(world);
         SpecialistProfile.Validate(world);
         PaidLifeServiceIntegrity.Validate(world);

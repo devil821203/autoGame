@@ -1,0 +1,13 @@
+{
+  "MinimumAge": 18,
+  "MaximumAge": 30,
+  "MortalMinimumYears": 50,
+  "MortalMaximumYears": 100,
+  "FirstRealmYears": 200,
+  "AttemptActionPoints": 2,
+  "MinimumHealth": 50,
+  "FailureHealthCost": 10,
+  "BaseChance": 0.25,
+  "ChancePerFoundationLevel": 0.005,
+  "MaximumChance": 0.95
+}

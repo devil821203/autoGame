@@ -12,7 +12,7 @@ public sealed record DemoVitalityRules(decimal ExhaustedMultiplier,decimal Posit
             StepPercent is <=0 or >100 || HighestStep<1 || HighestStep>100/StepPercent)
             throw new InvalidDataException($"{ConfigurationPath}: invalid vitality multiplier steps");
         if(life.RemainingVitality==0) return ExhaustedMultiplier;
-        int step=(int)Math.Min(HighestStep,decimal.Floor(100m*life.RemainingVitality/life.Vitality/StepPercent));
+        int step=(int)Math.Min(HighestStep,decimal.Floor(100m*life.RemainingVitality/life.RemainingLife/StepPercent));
         return PositiveMinimumMultiplier + step*StepMultiplier;
     }
 }

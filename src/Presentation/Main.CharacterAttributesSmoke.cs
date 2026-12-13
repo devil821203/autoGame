@@ -47,6 +47,30 @@ public partial class Main
             if (!characterAttributes.DisplayText.Contains("起始") || !characterAttributes.DisplayText.Contains("根基 +") ||
                 WorldCodec.Digest(engine.Snapshot()) != roleDigest) throw new InvalidOperationException("Demo attribute sources did not render read-only");
             GD.Print("DEMO_ATTRIBUTE_SOURCES_PASS aspects=3 locked_qi=true readonly=true");
+            var awakened = engine.Snapshot();
+            int actorIndex = awakened.Characters.FindIndex(actor => actor.Id == awakened.ControlledCharacterId);
+            var candidate = awakened.Characters[actorIndex];
+            awakened.Characters[actorIndex] = candidate with { MortalCultivation = candidate.MortalCultivation! with
+            {
+                Awakening = QiAwakeningStage.Awakened,
+                QiInitiationExperience = awakened.MortalActionRules!.InitiationExperienceRequired
+            }};
+            var lifeRules = awakened.Time!.DemoLifeRules!;
+            awakened.Time.DemoLifeRules = lifeRules with { BaseChance = 1, MaximumChance = 1 };
+            engine = new(awakened);
+            mortalCultivation.Refresh(awakened);
+            var button = mortalCultivation.FindChildren("*", "Button", recursive: true, owned: false)
+                .OfType<Button>().Single(control => control.Text == "嘗試首次突破");
+            if (button.Disabled || !mortalCultivation.DetailsText.Contains("首次突破成功率"))
+                throw new InvalidOperationException("Awakened player could not use the normal breakthrough action");
+            button.EmitSignal(Button.SignalName.Pressed);
+            engine.AdvanceTo(lifeRules.AttemptActionPoints * DiscreteTime.SecondsPerStep(awakened));
+            var ascended = engine.Snapshot();
+            mortalCultivation.Refresh(ascended);
+            if (ascended.Characters[actorIndex].MortalCultivation?.Stage != CultivationStage.Cultivator ||
+                !mortalCultivation.DetailsText.Contains("第一境") || !mortalCultivation.DetailsText.Contains("真元") || button.Visible)
+                throw new InvalidOperationException("The first realm and its resources were not shown after the action");
+            GD.Print("FIRST_REALM_UI_PASS awakened=true command=true lifespan=true true_qi=true");
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             GD.Print("CHARACTER_ATTRIBUTES_UI_SMOKE_PASS: complete current fields, derived stats, live HP/AP, read-only NPC selector, hidden/reopen, save/load, legacy unset values"); GetTree().Quit();

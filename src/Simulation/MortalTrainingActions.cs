@@ -10,6 +10,8 @@ internal static class MortalTrainingActions
     {
         if (w.MortalActionRules is null || w.MortalTrainingRules is null || w.Time is null) return "Mortal cultivation not enabled";
         var a = w.Characters.Single(c => c.Id == i.ActorId);
+        if (a.MortalCultivation is { Stage: not CultivationStage.Mortal })
+            return "突破後保留凡人根基，停止凡人修練";
         if (a.MortalCultivation is null || a.Health <= 0 || CombatActions.Active(w, a.Id) is not null || w.MortalActionRules.BlockSevereInjury && a.SeverelyInjured ||
             a.Stamina is null || a.Stamina.Current < (MethodTraining.IsMethod(i) && w.Methods is { } methods ? methods.Catalog.TrainingRules.StaminaCost : w.MortalTrainingRules.StaminaCostPerAction)) return "Mortal cultivation unavailable or insufficient stamina";
         if (i.TargetId != a.Id || i.Quantity < 1 || i.Quantity > (w.Time.ActionDriven?.TrainingBatchLimit ?? 1) || i.DurationTicks != 0 || i.MissionId is not null ||
@@ -62,6 +64,8 @@ internal static class MortalTrainingActions
             { ReleaseBusyTime(w, a.Id); Finish(w, i, ActionPhase.Interrupted, "結算資格失效"); ActionExecutor.Emit(w, i.Id, "MortalTrainingInterrupted", a.Id); continue; }
             var s = a.MortalCultivation!; var r = w.MortalTrainingRules!; var options = w.MortalActionRules!;
             decimal multiplier = options.ApplyGrowthModifiers ? (decimal)CharacterGrowthCalculator.Modifiers(w, a).CombinedMultiplier : 1;
+            if (w.Time?.DemoVitalityRules is { } vitality && DemoBreakthroughActions.Life(w, a) is { } lifespan)
+                multiplier *= vitality.TrainingMultiplier(lifespan);
             decimal gain = checked((methodRules?.BaseCultivationExperience ?? r.ExperiencePerAction) * multiplier);
             if (i.Kind == ActionKind.TrainMortalAttribute)
                 s = MortalCultivationCalculator.GainAttributeExperience(s, Enum.Parse<MortalAttribute>(MethodTraining.Target(w, i)), gain, r);

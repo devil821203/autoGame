@@ -23,6 +23,10 @@ public sealed class WorldTimeState
     public MarketOrderState? MarketOrders { get; set; }
     public PlayerControlState? PlayerControl { get; set; }
     public EquipmentRepairState? EquipmentRepair { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DemoCultivationLifeRules? DemoLifeRules { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DemoVitalityRules? DemoVitalityRules { get; set; }
     public bool IndependentLifeEvents { get; set; }
     public bool IndependentScheduledEvents { get; set; }
     public bool IndependentRecoveryEvents { get; set; }

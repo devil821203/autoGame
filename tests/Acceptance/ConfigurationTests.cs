@@ -34,6 +34,32 @@ internal static class ConfigurationTests
     }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("S11 portable configuration takes precedence over the surrounding checkout", () =>
+        {
+            string root = Path.Combine(Path.GetTempPath(), "cultivation-portable-" + Guid.NewGuid().ToString("N"));
+            string bundled = Path.Combine(root, "demo", "data");
+            string working = Path.Combine(root, "demo");
+            string checkoutConfig = Path.Combine(root, "config");
+            string portableConfig = Path.Combine(bundled, "config");
+            try
+            {
+                Directory.CreateDirectory(checkoutConfig);
+                Directory.CreateDirectory(portableConfig);
+                File.WriteAllText(Path.Combine(root, "AGENTS.md"), "# Fixture");
+                File.WriteAllText(Path.Combine(checkoutConfig, "value.json"), "1");
+                File.WriteAllText(Path.Combine(portableConfig, "value.json"), "2");
+                Check(GameConfiguration.Find(working, bundled).Read<int>("value.json") == 2,
+                    "The standalone executable read the parent checkout's rules");
+                string developmentOutput = Path.Combine(root, "build");
+                Directory.CreateDirectory(developmentOutput);
+                Check(GameConfiguration.Find(working, developmentOutput).Read<int>("value.json") == 1,
+                    "A development build did not find the checkout configuration");
+            }
+            finally
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }),
         ("NPC aspiration quotas persist through every scenario and new game reset", () =>
         {
             var worlds = new[] { AutonomousWorld.Create(count: 30), AutonomousWorld.Create(), AutonomousWorld.Create(count: 50),

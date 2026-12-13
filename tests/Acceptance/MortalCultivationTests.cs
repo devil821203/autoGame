@@ -1,4 +1,5 @@
 using Cultivation.Domain;
+using Cultivation.Persistence;
 using Cultivation.Simulation;
 
 internal static class MortalCultivationTests
@@ -22,6 +23,92 @@ internal static class MortalCultivationTests
 
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("S03 first breakthrough uses awakening, keeps foundations and extends lifespan with bonuses", () =>
+        {
+            var world = FirstRealmFixture();
+            var rules = world.Time!.DemoLifeRules!;
+            int playerIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var player = world.Characters[playerIndex];
+            var initial = player.MortalCultivation!;
+            var request = DemoBreakthroughActions.Intent(world, "first-realm-attempt");
+            Check(ActionValidator.Validate(world, request) is not null, "An unawakened mortal passed the prerequisite");
+            Check(rules.SuccessChance(initial with { BodyLevel = 10 }) > rules.SuccessChance(initial),
+                "Higher foundations did not raise the chance");
+            const int bonusYears = 35;
+            var readyState = initial with
+            {
+                Awakening = QiAwakeningStage.Awakened, QiInitiationExperience = world.MortalActionRules!.InitiationExperienceRequired,
+                DemoLife = initial.DemoLife! with { AdditionalYears = bonusYears, VitalityLimit = initial.DemoLife.VitalityLimit + bonusYears }
+            };
+            world.Characters[playerIndex] = player with { MortalCultivation = readyState };
+            world.Time.DemoLifeRules = rules with { BaseChance = 1, MaximumChance = 1 };
+            var beforeLife = DemoBreakthroughActions.Life(world, world.Characters[playerIndex])!.Value;
+            Check(beforeLife.Limit is >= 85 and <= 135 && beforeLife.Age is >= 18 and <= 30, "Invalid initial lifespan or age");
+            var engine = new SimulationEngine(world);
+            Check(ActionValidator.Validate(world, request) is null, "Awakened actor with zero roots was rejected");
+            engine.Submit(request);
+            engine.AdvanceTo(0);
+            var pending = engine.Snapshot();
+            var work = pending.Time!.Deferred.Single(item => item.Intent.Id == request.Id);
+            long due = work.DueAtSeconds ?? work.DueTick * DiscreteTime.SecondsPerStep(world);
+            string directory = Path.Combine(Path.GetTempPath(), "s03-first-realm-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            string path = Path.Combine(directory, "attempt.sqlite");
+            try
+            {
+                var store = new SqliteWorldStore();
+                store.Save(path, pending);
+                var resumed = new SimulationEngine(store.Load(path));
+                engine.AdvanceTo(due);
+                resumed.AdvanceTo(due);
+                var result = resumed.Snapshot();
+                var ascended = result.Characters[playerIndex];
+                var stage = ascended.MortalCultivation!;
+                var afterLife = DemoBreakthroughActions.Life(result, ascended)!.Value;
+                Check(WorldCodec.Digest(engine.Snapshot()) == WorldCodec.Digest(result) &&
+                    result.Events.Count(item => item.ActionId == request.Id && item.Kind == "FirstRealmBreakthroughSucceeded") == 1,
+                    "Breakthrough changed after restoring the paid attempt");
+                Check(stage.Stage == CultivationStage.Cultivator && stage.DemoLife!.TrueQi > 0 &&
+                    stage.SpiritLevel == readyState.SpiritLevel && stage.BodyLevel == readyState.BodyLevel &&
+                    stage.QiLevel == readyState.QiLevel && stage.BaseAttributes.SequenceEqual(readyState.BaseAttributes) &&
+                    stage.DemoLife.AdditionalYears == bonusYears && afterLife.Limit == rules.FirstRealmYears + bonusYears &&
+                    afterLife.Limit - beforeLife.Limit == afterLife.Vitality - beforeLife.Vitality,
+                    "Breakthrough altered foundations, bonus life or the 1:1 vitality extension");
+                var obsoleteTraining = new ActionIntent("first-realm-old-training", player.Id, player.Id,
+                    "Intelligence", 1, 0, DecisionSource.Player, ActionKind.TrainMortalAttribute);
+                Check(ActionValidator.Validate(result, obsoleteTraining) is not null, "First realm still trained as mortal");
+            }
+            finally
+            {
+                if (File.Exists(path)) File.Delete(path);
+                Directory.Delete(directory);
+            }
+        }),
+        ("S03 failed first breakthrough consumes the attempt once and permits a new attempt", () =>
+        {
+            var world = FirstRealmFixture();
+            var rules = world.Time!.DemoLifeRules!;
+            int playerIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var player = world.Characters[playerIndex];
+            world.Characters[playerIndex] = player with { MortalCultivation = player.MortalCultivation! with
+            {
+                Awakening = QiAwakeningStage.Awakened,
+                QiInitiationExperience = world.MortalActionRules!.InitiationExperienceRequired
+            }};
+            world.Time.DemoLifeRules = rules with { BaseChance = 0, MaximumChance = 0 };
+            var request = DemoBreakthroughActions.Intent(world, "first-realm-failure");
+            var engine = new SimulationEngine(world);
+            engine.Submit(request);
+            long duration = rules.AttemptActionPoints * DiscreteTime.SecondsPerStep(world);
+            engine.AdvanceTo(duration);
+            var after = engine.Snapshot();
+            Check(after.Characters[playerIndex] is { MortalCultivation.Stage: CultivationStage.Mortal } stillMortal &&
+                stillMortal.Health == player.Health - rules.FailureHealthCost &&
+                after.Time!.Charges.Single(charge => charge.ActionId == request.Id).Cost == rules.AttemptActionPoints &&
+                after.Events.Count(item => item.ActionId == request.Id && item.Kind == "FirstRealmBreakthroughFailed") == 1 &&
+                ActionValidator.Validate(after, request with { Id = "new-first-realm-attempt" }) is null,
+                "Unsuccessful attempt did not preserve retry, consume its cost, or apply its health consequence");
+        }),
         ("S02 Demo derives 39 attributes from the saved roots and describes adjustments", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
@@ -50,7 +137,7 @@ internal static class MortalCultivationTests
             var trueQi = rules.Attributes.Single(rule => rule.Id == DemoAttribute.TrueQi);
             Check(DemoAttributeCalculator.Value(actor, trueQi).EffectiveValue == 0, "Mortal true Qi was enabled");
             var cultivator = actor with { MortalCultivation = state with { Stage = CultivationStage.Cultivator } };
-            Check(DemoAttributeCalculator.Value(cultivator, trueQi).EffectiveValue == 7,
+            Check(DemoAttributeCalculator.Value(cultivator, trueQi).EffectiveValue == trueQi.BaseValue + 7,
                 "Cultivator true Qi did not use the Qi foundation");
             var restored = WorldCodec.Clone(world);
             Check(restored.DemoAttributes!.Attributes.SequenceEqual(rules.Attributes) && DemoWorld.Create().DemoAttributes is null,
@@ -64,12 +151,12 @@ internal static class MortalCultivationTests
                 example.RemainingVitality==60 && example.Extend(10)==new DemoLifeSpan(20,110,90),"Vitality example failed");
             for(int percent=10;percent<=90;percent+=10)
             {
-                var boundary=new DemoLifeSpan(1000-percent*10,1100,1000);
+                var boundary=new DemoLifeSpan(1000,1100,1000+percent);
                 decimal expected=0.6m+percent/100m;
                 Check(rules.TrainingMultiplier(boundary)==expected &&
                     rules.TrainingMultiplier(boundary with {Age=boundary.Age+1})==expected-0.1m,"Wrong vitality threshold");
             }
-            Check(rules.TrainingMultiplier(new(0,100,100))==1.5m && rules.TrainingMultiplier(new(99,100,100))==0.6m &&
+            Check(rules.TrainingMultiplier(new(0,100,100))==1.5m && rules.TrainingMultiplier(new(99,200,100))==0.6m &&
                 rules.TrainingMultiplier(new(10,100,0))==0.5m && !new DemoLifeSpan(80,100,80).NaturalDeath &&
                 new DemoLifeSpan(100,100,80).NaturalDeath,"Incorrect exhaustion or death");
             Reject(()=>rules.TrainingMultiplier(new(20,60,80)),"vitality");
@@ -159,4 +246,11 @@ internal static class MortalCultivationTests
             Reject(() => WorldIntegrity.Validate(w));
         })
     };
+
+    private static WorldState FirstRealmFixture()
+    {
+        var config = GameConfiguration.Find();
+        var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+        return PlayableDemoScenario.Create("首次突破驗收", 73419, role, config);
+    }
 }

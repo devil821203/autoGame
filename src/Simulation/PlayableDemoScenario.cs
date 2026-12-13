@@ -92,6 +92,7 @@ public static class PlayableDemoScenario
             };
             EventDecisions.Request(world, setup.ActorId, DecisionTrigger.StateChanged);
         }
+        DemoBreakthroughActions.EnableFresh(world, config);
         WorldIntegrity.Validate(world);
         return world;
     }

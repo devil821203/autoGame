@@ -18,6 +18,7 @@ public partial class MortalCultivationPanel : VBoxContainer
     private readonly RichTextLabel details = new() { SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new(0, 280) };
     private readonly Button train = new() { Text = "修練選定屬性（主角）" };
     private readonly Button meditate = new() { Text = "打坐（主角）" };
+    private readonly Button breakthrough = new() { Text = "嘗試首次突破", Visible = false };
     private readonly MortalAttribute[] choices = Enum.GetValues<MortalAttribute>().Where(a => MortalCultivationCalculator.Aspect(a) != CultivationAspect.Qi).ToArray();
     public string DetailsText => details.Text;
     public int Repetitions { get => (int)repetitions.Value; set => repetitions.Value = value; }
@@ -44,6 +45,13 @@ public partial class MortalCultivationPanel : VBoxContainer
                 DecisionSource.Player, skill.CultivationTarget is null ? ActionKind.TrainMortalAttribute : ActionKind.MeditateQi));
         };
         train.Pressed += () => Request(false); meditate.Pressed += () => Request(true);
+        AddChild(breakthrough);
+        breakthrough.Pressed += () =>
+        {
+            if (ReadWorld?.Invoke() is not { } world) return;
+            var intent = DemoBreakthroughActions.Intent(world, $"first-realm:{world.NextSequence}");
+            if (ActionValidator.Validate(world, intent) is null) Requested?.Invoke(intent);
+        };
     }
     public void Request(bool meditation)
     {
@@ -55,8 +63,15 @@ public partial class MortalCultivationPanel : VBoxContainer
     public static string Describe(WorldState w, CharacterState a, bool showActionDiagnostics = true)
     {
         if (a.MortalCultivation is not { } s || w.MortalTrainingRules is not { } r) return "未啟用凡人修為";
-        var lines = new List<string> { $"{a.Name}｜凡人｜體力 {a.Stamina?.Current}｜感炁：{s.Awakening switch { QiAwakeningStage.Unaware => "未感炁", QiAwakeningStage.Eligible => "等待得炁", _ => "已得炁" }}",
+        var lines = new List<string> { $"{a.Name}｜{(s.Stage == CultivationStage.Mortal ? "凡人" : "第一境")}｜體力 {a.Stamina?.Current}｜感炁：{s.Awakening switch { QiAwakeningStage.Unaware => "未感炁", QiAwakeningStage.Eligible => "等待得炁", _ => "已得炁" }}",
             $"入門 {s.QiInitiationExperience}/{w.MortalActionRules?.InitiationExperienceRequired}｜得炁嘗試 {s.AwakeningAttempts}｜正式炁功經驗 {s.QiExperience}" };
+        if (DemoBreakthroughActions.Life(w, a) is { } life && w.Time?.DemoLifeRules is { } lifeRules)
+        {
+            lines.Add($"年齡 {life.Age}｜壽元剩餘 {life.RemainingLife} 年｜生機剩餘 {life.RemainingVitality} 年");
+            if (s.Awakening == QiAwakeningStage.Awakened && s.Stage == CultivationStage.Mortal)
+                lines.Add($"首次突破成功率 {lifeRules.SuccessChance(s):P1}｜耗用 {lifeRules.AttemptActionPoints} AP");
+            if (s.DemoLife?.TrueQi is decimal qi) lines.Add($"真元 {qi:0.##}");
+        }
         foreach (var aspect in Enum.GetValues<CultivationAspect>())
         {
             long level = MortalCultivationCalculator.Level(s, aspect);
@@ -82,8 +97,12 @@ public partial class MortalCultivationPanel : VBoxContainer
     {
         repetitions.MaxValue = w.Time?.ActionDriven?.TrainingBatchLimit ?? 1;
         UpdateBatchInfo(w);
-        train.Disabled = meditate.Disabled = w.MortalActionRules is null;
-        details.Text = Describe(w, w.Characters.Single(a => a.Id == w.ControlledCharacterId), ShowActionDiagnostics);
+        var actor = w.Characters.Single(a => a.Id == w.ControlledCharacterId);
+        train.Disabled = meditate.Disabled = w.MortalActionRules is null || actor.MortalCultivation?.Stage != CultivationStage.Mortal;
+        breakthrough.Visible = w.Time?.DemoLifeRules is not null && actor.MortalCultivation?.Stage == CultivationStage.Mortal;
+        breakthrough.Disabled = !breakthrough.Visible ||
+            ActionValidator.Validate(w, DemoBreakthroughActions.Intent(w, $"first-realm:{w.NextSequence}")) is not null;
+        details.Text = Describe(w, actor, ShowActionDiagnostics);
         var known=w.Methods?.Learners.GetValueOrDefault(w.ControlledCharacterId);
         string[] next=w.Methods?.Catalog.Methods.SelectMany(m=>m.Skills)
             .Where(s=>known?.ContainsKey(s.Id)==true || MethodTraining.HasManual(w,w.ControlledCharacterId,s.Id))
@@ -106,7 +125,8 @@ public partial class MortalCultivationPanel : VBoxContainer
         }
         UpdateMethodButton();
     }
-    private void UpdateMethodButton() => methodTrain.Disabled = methodSkills.Selected < 0 || methodSkills.Selected >= skillIds.Length;
+    private void UpdateMethodButton() => methodTrain.Disabled = train.Disabled ||
+        methodSkills.Selected < 0 || methodSkills.Selected >= skillIds.Length;
 
     private void UpdateBatchInfo(WorldState w)
     {
