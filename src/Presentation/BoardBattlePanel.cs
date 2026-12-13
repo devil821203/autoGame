@@ -452,6 +452,12 @@ public partial class BoardBattlePanel : VBoxContainer
                 $"{caster} 對 {guarded} 施展{ChannelName(type)}";
         }
         if (e.Kind == "BoardMoveRejected" && names.TryGetValue(e.Detail, out string? mover)) return $"{mover} 無法移動";
+        if (names.TryGetValue(e.Detail, out string? affected))
+        {
+            if (e.Kind == "BoardControlApplied") return $"{affected} 受魂擾，下一回合無法移動或攻擊";
+            if (e.Kind == "BoardControlResisted") return $"{affected} 抵抗魂擾";
+            if (e.Kind == "BoardControlSkipped") return $"{affected} 因魂擾失去本回合行動";
+        }
         if (e.Kind is not ("BoardMoved" or "BoardAttacked" or "BoardAttackRejected" or "BoardAttackMissed" or "BoardCriticalHit")) return null;
         int suffix = e.Detail.LastIndexOf(':');
         if (suffix < 0) return null;

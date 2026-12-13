@@ -1,0 +1,7 @@
+2026-12-13 S08 G09／G10。相依三系命中與實際戰棋回合，第一境的靈魂攻擊命中且目標存活後判定魂擾。使用角色既有魂控強度減目標靈魂抗性，選用 Demo 候選差值 5。
+成立時只跳過下一輪移動與攻擊，原回合照常。受控輪及其後一輪抵抗重複效果。戰棋保留可選的跳過輪次，設有合法範圍和規則存在驗證，舊存檔未開啟時沿原流程。
+正常戰棋壓制後以實際 SQLite 保留跳過輪，讀檔續打確認僅跳過一次、重施被抵抗、下一輪恢復。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s08-control/final-core：0 警告及 0 錯誤。
+dotnet .tools/s08-control/final-core/Acceptance.dll --board-battle-only：14/14；完整回歸 736/736。
+dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false，加 Godot --path src/Presentation --resolution <1280x720|1920x1080> -- --demo-board-channels-smoke：兩種解析度均實際顯示魂擾。
+證據 .tools/s08-control/{final-build,final-board,final-full,presentation-debug,gui-1280x720,gui-1920x1080}.log。其他已確認控制技能、五行、學習與道具仍按 S08 範圍。

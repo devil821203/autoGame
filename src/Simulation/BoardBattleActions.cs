@@ -101,6 +101,11 @@ internal static class BoardBattleActions
             var actor = b.Fighters.Single(f => f.ActorId == id);
             var order = b.Orders.SingleOrDefault(o => o.ActorId == id)?.Order;
             ActionExecutor.Emit(w, b.Id, "BoardTurnStarted", $"{b.Round}:{id}");
+            if (DemoBoardChannels.IsControlled(b, id, b.Round))
+            {
+                ActionExecutor.Emit(w, b.Id, "BoardControlSkipped", id);
+                continue;
+            }
             if (order?.MoveTo is { } cell)
             {
                 if (BoardBattleGeometry.CanMove(actor, cell, b.Fighters))
@@ -141,6 +146,8 @@ internal static class BoardBattleActions
                         if (damagePercent > 100)
                             ActionExecutor.Emit(w, b.Id, "BoardCriticalHit", $"{id}->{targetId}:{order.Channel}");
                         ActionExecutor.Emit(w, b.Id, "BoardAttacked", $"{id}->{targetId}:{damage}");
+                        if (order.Channel == BoardAttackChannel.Spirit && damage < defender.Health)
+                            DemoBoardChannels.ApplySpiritControl(w, b, attacker, w.Characters[index]);
                     }
                     else ActionExecutor.Emit(w, b.Id, "BoardAttackMissed", $"{id}->{targetId}:{order.Channel}");
                 }

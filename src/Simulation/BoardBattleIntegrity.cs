@@ -26,7 +26,9 @@ internal static class BoardBattleIntegrity
         if (b.DemoReserves is { } reserves && (w.CombatRules?.DemoChannels is not { SpiritCost: > 0 } channels ||
             reserves.Any(pair => !b.Fighters.Any(fighter => fighter.ActorId == pair.Key) || pair.Value is not { } used ||
                 used.SpentSpirit < 0 || used.SpentSpirit % channels.SpiritCost != 0 || (long)used.SpentSpirit > (long)b.Round * channels.SpiritCost ||
-                used.SpiritAbsorbed < 0 || used.QiAbsorbed < 0)))
+                used.SpiritAbsorbed < 0 || used.QiAbsorbed < 0 || used.SkipTurnRound < 0 ||
+                used.SkipTurnRound > 0 && (channels.Control is null || used.SkipTurnRound < 2 ||
+                    used.SkipTurnRound > Math.Min(rules.MaximumRounds, b.Round + 1)))))
             throw new InvalidDataException("Invalid demo battle reserves");
         if (w.Combats.Any(c => c.Status == CombatStatus.Active && b.Fighters.Any(f => f.ActorId == c.InitiatorId || f.ActorId == c.DefenderId || c.Allies?.Contains(f.ActorId) == true)) ||
             b.Phase == BoardBattlePhase.Active && w.Scheduled.Any(s => b.Fighters.Any(f => f.ActorId == s.Intent.ActorId)))

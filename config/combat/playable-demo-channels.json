@@ -17,5 +17,9 @@
     "PhysicalPercent": 10,
     "SpiritPercent": 10,
     "SpellPercent": 10
+  },
+  "Control": {
+    "MinimumAdvantage": 5,
+    "RecoveryRounds": 1
   }
 }

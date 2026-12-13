@@ -68,6 +68,25 @@ public static class DemoBoardChannels
         return defense > 0 ? defense - (int)((long)defense * percent / 100) : defense;
     }
 
+    internal static bool IsControlled(BoardBattle battle, string actor, int round) =>
+        Reserve(battle, actor).SkipTurnRound == round;
+
+    internal static void ApplySpiritControl(WorldState world, BoardBattle battle, CharacterState actor, CharacterState target)
+    {
+        if (world.CombatRules?.DemoChannels?.Control is not { } rules || battle.Round >= world.BoardRules!.MaximumRounds)
+            return;
+        var reserve = Reserve(battle, target.Id);
+        bool recovering = reserve.SkipTurnRound > 0 && battle.Round <= reserve.SkipTurnRound + rules.RecoveryRounds;
+        int advantage = Stat(world, actor, DemoAttribute.SpiritControl) - Stat(world, target, DemoAttribute.SpiritResistance);
+        if (recovering || advantage < rules.MinimumAdvantage)
+        {
+            ActionExecutor.Emit(world, battle.Id, "BoardControlResisted", target.Id);
+            return;
+        }
+        Set(battle, target.Id, reserve with { SkipTurnRound = battle.Round + 1 });
+        ActionExecutor.Emit(world, battle.Id, "BoardControlApplied", target.Id);
+    }
+
     private static bool Roll(WorldState world, int chance)
     {
         if (chance >= 100) return true;

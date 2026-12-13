@@ -54,6 +54,52 @@ internal static class BoardBattleTests
             int defender = battle.BoardBattle.Fighters.FindIndex(fighter => fighter.ActorId == wolf.Id);
             battle.BoardBattle.Fighters[defender] = battle.BoardBattle.Fighters[defender] with { Cell = front };
             var rules = battle.CombatRules!.DemoChannels!;
+            var control = WorldCodec.Clone(battle);
+            control.CombatRules = control.CombatRules! with
+            {
+                DemoChannels = rules with { Hit = null, Critical = null, Control = new(5, 1) }
+            };
+            control.DemoAttributes = control.DemoAttributes! with
+            {
+                Attributes = control.DemoAttributes.Attributes.Select(rule => rule.Id switch
+                {
+                    DemoAttribute.SpiritControl => rule with { BaseValue = 100 },
+                    DemoAttribute.SpiritEnergy => rule with { BaseValue = 100 },
+                    _ => rule
+                }).ToArray()
+            };
+            var controller = new SimulationEngine(control);
+            controller.Submit(Strike(control, "s08-control-first", BoardAttackChannel.Spirit));
+            controller.Step();
+            var controlled = controller.Snapshot();
+            Check(controlled.BoardBattle!.DemoReserves![wolf.Id].SkipTurnRound == controlled.BoardBattle.Round + 1 &&
+                controlled.Events.Any(item => item.Kind == "BoardControlApplied" && item.Detail == wolf.Id),
+                "Spirit control did not schedule the next actual turn");
+            string controlFile = Path.Combine(Path.GetTempPath(), $"s08-control-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(controlFile);
+                store.Save(controlFile, controlled);
+                controller = new SimulationEngine(store.Load(controlFile));
+            }
+            finally
+            {
+                if (File.Exists(controlFile)) File.Delete(controlFile);
+            }
+            controller.Submit(Strike(controlled, "s08-control-second", BoardAttackChannel.Spirit));
+            controller.Step();
+            var recovery = controller.Snapshot();
+            Check(recovery.Events.Count(item => item.Kind == "BoardControlSkipped" && item.Detail == wolf.Id) == 1 &&
+                recovery.Events.Any(item => item.Kind == "BoardControlResisted" && item.Detail == wolf.Id),
+                "Repeated spirit control extended the skipped turn or restore discarded control");
+            controller.Submit(Strike(recovery, "s08-control-third", BoardAttackChannel.Spirit));
+            controller.Step();
+            var released = controller.Snapshot();
+            Check(released.Events.Count(item => item.Kind == "BoardControlSkipped" && item.Detail == wolf.Id) == 1 &&
+                released.Events.Any(item => item.Kind == "BoardTurnStarted" && item.Detail == $"{released.BoardBattle!.Round}:{wolf.Id}") &&
+                released.BoardBattle!.DemoReserves![wolf.Id].SkipTurnRound < released.BoardBattle.Round,
+                "The controlled fighter did not get its turn back");
+
             int DamageReported(BoardAttackChannel channel, DemoCriticalRules? critical, out WorldState settled,
                 DemoPenetrationRules? penetration = null)
             {

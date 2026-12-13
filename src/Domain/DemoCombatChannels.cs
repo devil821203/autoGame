@@ -9,7 +9,9 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     DemoCriticalRules? Critical = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    DemoPenetrationRules? Penetration = null)
+    DemoPenetrationRules? Penetration = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    DemoControlRules? Control = null)
 {
     public const string ConfigurationPath = "combat/playable-demo-channels.json";
 
@@ -21,6 +23,7 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
         Hit?.Validate();
         Critical?.Validate();
         Penetration?.Validate();
+        Control?.Validate();
     }
 }
 
@@ -63,4 +66,15 @@ public sealed record DemoPenetrationRules(int PhysicalPercent, int SpiritPercent
     };
 }
 
-public sealed record DemoBattleReserve(int SpentSpirit, int SpiritAbsorbed, int QiAbsorbed);
+public sealed record DemoControlRules(int MinimumAdvantage, int RecoveryRounds)
+{
+    internal void Validate()
+    {
+        if (MinimumAdvantage is < 1 or > 100 || RecoveryRounds is < 1 or > 10)
+            throw new InvalidDataException($"{DemoCombatChannelRules.ConfigurationPath}: invalid control or recovery values");
+    }
+}
+
+public sealed record DemoBattleReserve(int SpentSpirit, int SpiritAbsorbed, int QiAbsorbed,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    int SkipTurnRound = 0);
