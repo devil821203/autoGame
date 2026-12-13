@@ -6,6 +6,11 @@
   "EfficiencyReference": 10,
   "ChannelInitiative": true,
   "PhysicalTechniques": ["LiuxiSword"],
+  "EarthStep": {
+    "TrueQiCost": 6,
+    "Distance": 2,
+    "ConcealedRounds": 1
+  },
   "Retreat": {
     "BasePercent": 40,
     "PercentPerSpeedPoint": 2,

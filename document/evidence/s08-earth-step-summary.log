@@ -1,0 +1,7 @@
+2026-12-14 Asia/Taipei; baseline 4bff0c6 and working tree; .NET SDK 8.0.428; Godot 4.7.2.stable.mono.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s08-earth-step/core
+dotnet .tools/s08-earth-step/core/Acceptance.dll --board-battle-only: 18/18; .tools/s08-earth-step/final-board.log
+dotnet .tools/s08-earth-step/core/Acceptance.dll: 753/753; .tools/s08-earth-step/final-full.log
+Godot --path src/Presentation --resolution 1280x720|1920x1080 -- --playable-demo --demo-earth-step-smoke: 2/2 DEMO_EARTH_STEP_PASS
+Godot --path src/Presentation --resolution 1280x720|1920x1080 -- --developer-mode --board-battle-smoke: 2/2 BOARD_CAMERA_PASS; raw logs .tools/s08-earth-step/
+Covers actual Qi spend, occupied/invalid terrain and mortal guards, one-round concealment, SQLite queue replay and UI selection. Higher realm progression and manual play pending.

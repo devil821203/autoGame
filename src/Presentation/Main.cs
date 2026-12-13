@@ -306,6 +306,7 @@ public partial class Main : Control
         if (OS.GetCmdlineUserArgs().Contains("--demo-village-recruitment-smoke")) VerifyDemoVillageRecruitment();
         if (OS.GetCmdlineUserArgs().Contains("--demo-board-retreat-smoke")) VerifyDemoBoardRetreat();
         if (OS.GetCmdlineUserArgs().Contains("--demo-board-technique-smoke")) VerifyDemoBoardTechnique();
+        if (OS.GetCmdlineUserArgs().Contains("--demo-earth-step-smoke")) VerifyDemoEarthStep();
         if (OS.GetCmdlineUserArgs().Contains("--stamina-smoke")) StaminaSmokeTest();
         if (launchOptions.Contains("--sect-scene-smoke"))
         {

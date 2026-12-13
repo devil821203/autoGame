@@ -29,6 +29,9 @@ internal static class BoardBattleActions
             i.Quantity != 1 || i.DurationTicks != 0 || i.Plan is not null || i.MissionId is not null) return "Invalid board order or round";
         var actor = b.Fighters.SingleOrDefault(f => f.ActorId == i.ActorId);
         if (actor is null || b.Orders.Any(o => o.ActorId == i.ActorId)) return "Not a combatant or turn already submitted";
+        if (order.EarthStep)
+            return UsedCombatItem(w, b, i.ActorId, order.Round)
+                ? "本輪已使用道具，無法土遁。" : DemoEarthStep.Validate(w, b, actor, order);
         if (order.Retreat)
             return w.CombatRules?.DemoChannels?.Retreat is not null && b.Fighters.Count == 2 &&
                 order is { MoveTo: null, AttackTargetId: null, TechniqueId: null, Channel: BoardAttackChannel.Physical } &&
@@ -45,7 +48,9 @@ internal static class BoardBattleActions
                 return skillError;
         }
         if (order.MoveTo is { } cell && !BoardBattleGeometry.CanMove(actor, cell, b.Fighters)) return "Illegal move or occupied cell";
-        if (order.AttackTargetId is { } target && !b.Fighters.Any(f => f.ActorId == target && f.Side != actor.Side && w.Characters.Single(c => c.Id == target).Health > 0)) return "Invalid enemy target";
+        if (order.AttackTargetId is { } target && (BoardBattleGeometry.Concealed(b, target, order.Round) ||
+            !b.Fighters.Any(f => f.ActorId == target && f.Side != actor.Side && w.Characters.Single(c => c.Id == target).Health > 0)))
+            return "Invalid enemy target";
         return null;
     }
     internal static string? ValidateAutoSetting(WorldState w, ActionIntent i)
@@ -149,6 +154,13 @@ internal static class BoardBattleActions
                 ActionExecutor.Emit(w, b.Id, "BoardControlSkipped", id);
                 continue;
             }
+            if (order is { EarthStep: true, MoveTo: { } destination })
+            {
+                if (!UsedCombatItem(w, b, id, b.Round) && DemoEarthStep.Validate(w, b, actor, order) is null)
+                    DemoEarthStep.Apply(w, b, actor, destination);
+                else ActionExecutor.Emit(w, b.Id, "BoardEarthStepRejected", id);
+                continue;
+            }
             if (order?.Retreat == true)
             {
                 var pursuer = b.Fighters.Single(fighter => fighter.Side != actor.Side);
@@ -182,7 +194,13 @@ internal static class BoardBattleActions
             }
             if (order?.AttackTargetId is { } targetId && !UsedCombatItem(w, b, id, b.Round))
             {
-                var enemies = b.Fighters.Where(f => f.Side != actor.Side && Actor(f.ActorId).Health > 0).ToArray();
+                if (BoardBattleGeometry.Concealed(b, targetId, b.Round))
+                {
+                    ActionExecutor.Emit(w, b.Id, "BoardTargetConcealed", $"{id}->{targetId}");
+                    continue;
+                }
+                var enemies = b.Fighters.Where(f => f.Side != actor.Side && Actor(f.ActorId).Health > 0 &&
+                    !BoardBattleGeometry.Concealed(b, f.ActorId, b.Round)).ToArray();
                 var target = enemies.SingleOrDefault(f => f.ActorId == targetId);
                 if (target is not null && BoardBattleGeometry.CanTarget(actor, target, enemies) &&
                     DemoBoardChannels.SkillError(w, Actor(id), order.Channel) is null)
@@ -200,6 +218,7 @@ internal static class BoardBattleActions
                         }
                         BoardTechniques.Spend(w, b, attacker, technique);
                     }
+                    DemoBoardChannels.Reveal(b, id);
                     bool hits = DemoBoardChannels.Hits(w, attacker, defender, order.Channel);
                     int damagePercent = hits ? DemoBoardChannels.CriticalDamagePercent(w) : 100;
                     int damage = 0;

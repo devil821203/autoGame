@@ -32,13 +32,17 @@ internal static class BoardBattleIntegrity
                 o.Order.Retreat && (w.CombatRules?.DemoChannels?.Retreat is null || b.Fighters.Count != 2 ||
                     o.Order is not { MoveTo: null, AttackTargetId: null, TechniqueId: null, Channel: BoardAttackChannel.Physical }) ||
                 o.Order.TechniqueId is { } id && (o.Order is not { Channel: BoardAttackChannel.Physical, AttackTargetId: not null } ||
-                    w.CombatRules?.DemoChannels?.PhysicalTechniques?.Contains(id, StringComparer.Ordinal) != true)))
+                    w.CombatRules?.DemoChannels?.PhysicalTechniques?.Contains(id, StringComparer.Ordinal) != true) ||
+                o.Order.EarthStep && (w.CombatRules?.DemoChannels?.EarthStep is null ||
+                    o.Order is not { MoveTo: not null, AttackTargetId: null, TechniqueId: null, Retreat: false, Channel: BoardAttackChannel.Physical })))
             throw new InvalidDataException("Invalid board battle turn state");
         BoardTechniques.ValidateUses(w, b);
         if (b.DemoReserves is { } reserves && (w.CombatRules?.DemoChannels is not { SpiritCost: > 0 } channels ||
             reserves.Any(pair => !b.Fighters.Any(fighter => fighter.ActorId == pair.Key) || pair.Value is not { } used ||
                 !channels.ValidSpiritExpenditure(used.SpentSpirit, b.Round) ||
-                used.SpiritAbsorbed < 0 || used.QiAbsorbed < 0 || used.SkipTurnRound < 0 ||
+                used.SpiritAbsorbed < 0 || used.QiAbsorbed < 0 || used.SkipTurnRound < 0 || used.ConcealedThroughRound < 0 ||
+                used.ConcealedThroughRound > 0 && (channels.EarthStep is not { } earth || b.Round == 0 ||
+                    used.ConcealedThroughRound > b.Round + earth.ConcealedRounds - 1) ||
                 used.SkipTurnRound > 0 && (channels.Control is null || used.SkipTurnRound < 2 ||
                     used.SkipTurnRound > Math.Min(rules.MaximumRounds, b.Round + 1)))))
             throw new InvalidDataException("Invalid demo battle reserves");

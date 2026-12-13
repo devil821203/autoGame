@@ -16,6 +16,8 @@ public sealed record BoardTurn(string BattleId, int Round, BattleCell? MoveTo = 
     public bool Retreat { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? TechniqueId { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool EarthStep { get; init; }
 }
 public sealed record BoardQueuedTurn(string ActorId, BoardTurn Order);
 public sealed record BoardTechniqueUse(string ActorId, string TechniqueId, int Round, int StaminaCost);
@@ -44,6 +46,10 @@ public sealed record BoardScenarioSettings(List<BoardFighter> Fighters);
 
 public static class BoardBattleGeometry
 {
+    public static bool Concealed(BoardBattle battle, string actorId, int round) =>
+        battle.DemoReserves?.GetValueOrDefault(actorId) is { ConcealedThroughRound: > 0 } reserve &&
+        reserve.ConcealedThroughRound >= round;
+
     public static int Distance(BattleCell own, BattleCell enemy) => own.Depth + 1 + enemy.Depth + Math.Abs(own.Row - enemy.Row);
     public static bool CanTarget(BoardFighter actor, BoardFighter target, IEnumerable<BoardFighter> livingEnemies) =>
         actor.Side != target.Side && Distance(actor.Cell, target.Cell) <= actor.Range &&

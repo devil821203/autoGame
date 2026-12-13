@@ -19,7 +19,9 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     DemoBoardRetreatRules? Retreat = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    string[]? PhysicalTechniques = null)
+    string[]? PhysicalTechniques = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    DemoEarthStepRules? EarthStep = null)
 {
     public const string ConfigurationPath = "combat/playable-demo-channels.json";
 
@@ -33,6 +35,7 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
         Penetration?.Validate();
         Control?.Validate();
         Retreat?.Validate();
+        EarthStep?.Validate();
         if (PhysicalTechniques is { } techniques && (techniques.Length == 0 || techniques.Any(string.IsNullOrWhiteSpace) ||
             techniques.Distinct(StringComparer.Ordinal).Count() != techniques.Length))
             throw new InvalidDataException($"{ConfigurationPath}: invalid physical technique list");
@@ -44,6 +47,15 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
         (EfficiencyReference == 0
             ? spent % SpiritCost == 0 && (long)spent <= (long)rounds * SpiritCost
             : (long)spent <= (long)rounds * SpiritCost * 2);
+}
+
+public sealed record DemoEarthStepRules(int TrueQiCost, int Distance, int ConcealedRounds)
+{
+    internal void Validate()
+    {
+        if (TrueQiCost is < 1 or > 1000 || Distance is < 1 or > 4 || ConcealedRounds is < 1 or > 3)
+            throw new InvalidDataException($"{DemoCombatChannelRules.ConfigurationPath}: invalid earth step rules");
+    }
 }
 
 public sealed record DemoBoardRetreatRules(int BasePercent, int PercentPerSpeedPoint, int PercentPerExtraHex,
@@ -116,4 +128,6 @@ public sealed record DemoControlRules(int MinimumAdvantage, int RecoveryRounds)
 
 public sealed record DemoBattleReserve(int SpentSpirit, int SpiritAbsorbed, int QiAbsorbed,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    int SkipTurnRound = 0);
+    int SkipTurnRound = 0,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    int ConcealedThroughRound = 0);

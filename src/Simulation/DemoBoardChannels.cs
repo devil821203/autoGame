@@ -17,6 +17,7 @@ public static class DemoBoardChannels
             return fighter.Speed;
 
         var order = battle.Orders.SingleOrDefault(item => item.ActorId == fighter.ActorId)?.Order;
+        if (order?.EarthStep == true) return Stat(world, actor, DemoAttribute.QiSpeed);
         var channel = order is { AttackTargetId: not null } && SkillError(world, actor, order.Channel) is null
             ? order.Channel : BoardAttackChannel.Physical;
         return Stat(world, actor, channel switch
@@ -34,10 +35,14 @@ public static class DemoBoardChannels
 
         bool spirit = channel == BoardAttackChannel.Spirit;
         int baseCost = spirit ? rules.SpiritCost : rules.TrueQiCost;
-        if (rules.EfficiencyReference == 0 || world.DemoAttributes is null) return baseCost;
+        return AdjustedCastingCost(world, actor, baseCost, spirit ? DemoAttribute.SpiritEfficiency : DemoAttribute.QiEfficiency);
+    }
 
-        int efficiency = Stat(world, actor, spirit ? DemoAttribute.SpiritEfficiency : DemoAttribute.QiEfficiency);
-        return Math.Clamp(baseCost * rules.EfficiencyReference / Math.Max(1, efficiency), 1, baseCost * 2);
+    internal static int AdjustedCastingCost(WorldState world, CharacterState actor, int baseCost, DemoAttribute stat)
+    {
+        int reference = world.CombatRules?.DemoChannels?.EfficiencyReference ?? 0;
+        if (reference == 0 || world.DemoAttributes is null) return baseCost;
+        return Math.Clamp(baseCost * reference / Math.Max(1, Stat(world, actor, stat)), 1, baseCost * 2);
     }
 
     public static string? SkillError(WorldState world, CharacterState actor, BoardAttackChannel channel)
@@ -155,15 +160,7 @@ public static class DemoBoardChannels
         }
         else
         {
-            var cultivation = actor.MortalCultivation!;
-            int index = world.Characters.FindIndex(character => character.Id == actor.Id);
-            world.Characters[index] = actor with
-            {
-                MortalCultivation = cultivation with { DemoLife = cultivation.DemoLife! with
-                {
-                    TrueQi = cultivation.DemoLife.TrueQi - cost
-                }}
-            };
+            SpendTrueQi(world, actor, cost);
             if (blocked > 0) Set(battle, target.Id, barrier with { QiAbsorbed = checked(barrier.QiAbsorbed + blocked) });
         }
 
@@ -171,6 +168,31 @@ public static class DemoBoardChannels
             ActionExecutor.Emit(world, battle.Id, "BoardChannelAttack",
                 $"{battle.Round}|{channel}|{actor.Id}|{target.Id}|{reduced}|{blocked}");
         return reduced - blocked;
+    }
+
+    internal static void SpendTrueQi(WorldState world, CharacterState actor, int cost)
+    {
+        var cultivation = actor.MortalCultivation!;
+        int index = world.Characters.FindIndex(character => character.Id == actor.Id);
+        world.Characters[index] = actor with
+        {
+            MortalCultivation = cultivation with
+            {
+                DemoLife = cultivation.DemoLife! with { TrueQi = cultivation.DemoLife.TrueQi - cost }
+            }
+        };
+    }
+
+    internal static void Conceal(BoardBattle battle, string actor, int rounds)
+    {
+        var reserve = Reserve(battle, actor);
+        Set(battle, actor, reserve with { ConcealedThroughRound = battle.Round + rounds - 1 });
+    }
+
+    internal static void Reveal(BoardBattle battle, string actor)
+    {
+        if (Reserve(battle, actor) is { ConcealedThroughRound: > 0 } reserve)
+            Set(battle, actor, reserve with { ConcealedThroughRound = 0 });
     }
 
     private static (int Reduced, int Blocked) Preview(WorldState world, BoardBattle battle, CharacterState actor,

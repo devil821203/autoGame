@@ -601,3 +601,5 @@ Demo Retreat.AutomaticHealthThreshold（1–99，候選35）控制單人戰自�
 Demo combat/playable-demo-channels.json 的 PhysicalTechniques 選用既有目錄物理招式，先啟用 LiuxiSword。倍率、迅捷係數、體力及冷卻沿用目錄資料，未配置的舊快照維持原攻擊。
 
 Demo characters/playable-demo-attributes.json 的 SpiritRestMultiplier（0.01–1，候選0.1）使正常靈魂施法結算可保存神元，實際休息以養神乘倍率恢復。舊快照缺配置沿原戰鬥內消耗。
+
+`combat/playable-demo-channels.json` 的首階土遁以真氣耗用、格距和隱蔽回合表示，套用既有真氣效率，僅在新 Demo 的已啟用戰棋通道可用。

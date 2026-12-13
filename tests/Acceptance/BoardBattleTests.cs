@@ -524,6 +524,72 @@ internal static class BoardBattleTests
             }
             finally { if (File.Exists(file)) File.Delete(file); }
         }),
+        ("S08 first realm earth step spends true qi on solid ground and conceals the active movement", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("土遁驗收", 73419, role);
+            var wolf = world.Characters.Single(actor => actor.MonsterKind == MonsterKind.Wolf);
+            int index = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var player = world.Characters[index];
+            var cultivation = player.MortalCultivation!;
+            world.Characters[index] = player with
+            {
+                HexPosition = wolf.HexPosition, DemoLocationId = wolf.DemoLocationId, RegionId = wolf.RegionId,
+                MortalCultivation = cultivation with
+                {
+                    Stage = CultivationStage.Cultivator, Awakening = QiAwakeningStage.Awakened,
+                    QiInitiationExperience = world.MortalActionRules!.InitiationExperienceRequired,
+                    DemoLife = cultivation.DemoLife! with { VitalityLimit = world.Time!.DemoLifeRules!.FirstRealmYears, TrueQi = 16 }
+                }
+            };
+            world.DemoAttributes = world.DemoAttributes! with
+            {
+                Attributes = world.DemoAttributes.Attributes.Select(rule => rule.Id == DemoAttribute.QiSpeed
+                    ? rule with { BaseValue = 100 } : rule).ToArray()
+            };
+            var engine = new SimulationEngine(world);
+            const string battleId = "s08-earth-step-battle";
+            engine.Submit(new(battleId, player.Id, wolf.Id, "combat", 1, 0, DecisionSource.Player, ActionKind.Engage));
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value);
+            var battle = engine.Snapshot();
+            int opponent = battle.BoardBattle!.Fighters.FindIndex(fighter => fighter.ActorId == wolf.Id);
+            battle.BoardBattle.Fighters[opponent] = battle.BoardBattle.Fighters[opponent] with { Range = 5, Ranged = true };
+            var order = Turn(battle, "s08-earth-step", move: new(0, 2), actor: player.Id);
+            order = order with { BoardTurn = order.BoardTurn! with { EarthStep = true } };
+            Check(ActionValidator.Validate(battle, order) is null, "A first-realm fighter was denied a legal two-cell earth step");
+            var mortal = WorldCodec.Clone(battle);
+            mortal.Characters[index] = mortal.Characters[index] with { MortalCultivation = cultivation };
+            Check(ActionValidator.Validate(mortal, order) is not null &&
+                ActionValidator.Validate(battle, order with { BoardTurn = order.BoardTurn! with { MoveTo = new(0, 3) } }) is not null,
+                "A mortal or out-of-range earth step was permitted");
+            var wet = WorldCodec.Clone(battle);
+            int ground = wet.HexMap!.Tiles.FindIndex(tile => tile.Coord == wolf.HexPosition);
+            wet.HexMap.Tiles[ground] = wet.HexMap.Tiles[ground] with { Terrain = HexTerrain.Lake };
+            Check(ActionValidator.Validate(wet, order) is not null, "A land technique could be used from water");
+
+            engine = new SimulationEngine(battle);
+            engine.Submit(order);
+            string file = Path.Combine(Path.GetTempPath(), $"s08-earth-step-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(file);
+                store.Save(file, engine.Snapshot());
+                var loaded = new SimulationEngine(store.Load(file));
+                engine.Step(true);
+                loaded.Step(true);
+                var result = loaded.Snapshot();
+                var resolved = result.BoardBattle!;
+                Check(WorldCodec.Digest(result) == WorldCodec.Digest(engine.Snapshot()) &&
+                    resolved.Fighters.Single(fighter => fighter.ActorId == player.Id).Cell == new BattleCell(0, 2) &&
+                    result.Characters[index].MortalCultivation!.DemoLife!.TrueQi == 10 &&
+                    result.Characters[index].Health == player.Health &&
+                    result.Events.Any(item => item.ActionId == battleId && item.Kind == "BoardTargetConcealed") &&
+                    !BoardBattleGeometry.Concealed(resolved, player.Id, resolved.Round + 1),
+                    "The real earth step did not conceal the actual move, consume qi or expire on schedule");
+            }
+            finally { if (File.Exists(file)) File.Delete(file); }
+        }),
         ("S08 physical defense adds diminishing damage reduction and keeps the legacy calculation", () =>
         {
             int Damage(int defense) => CombatMath.Damage(100, defense, defenseScale: 100);

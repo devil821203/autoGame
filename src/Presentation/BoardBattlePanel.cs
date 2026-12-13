@@ -38,6 +38,7 @@ public partial class BoardBattlePanel : VBoxContainer
     private CheckButton autoCombat = null!, autoRetreat = null!;
     private Button submit = null!, attack = null!, retreat = null!;
     private Button useTechnique = null!;
+    private Button earthStep = null!;
     private OptionButton attackTargets = null!;
     private OptionButton attackChannel = null!;
     private OptionButton techniqueChoices = null!;
@@ -46,6 +47,7 @@ public partial class BoardBattlePanel : VBoxContainer
     public bool AttackEnabled => attack is not null && !attack.Disabled;
     private BattleCell? move;
     private string? target;
+    private bool choosingEarthStep;
     private Texture2D wolfIcon = null!;
     private int displayedRound = -1;
     private string? displayedBattleId;
@@ -91,7 +93,7 @@ public partial class BoardBattlePanel : VBoxContainer
             for (int row = 0; row < 5; row++) for (int column = 0; column < 5; column++)
             {
                 int r = row, d = side == BattleSide.Left ? 4 - column : column;
-                var button = new Button { CustomMinimumSize = new(82, 58), Text = $"{r},{d}" };
+                var button = new Button { Name = $"BattleCell_{side}_{r}_{d}", CustomMinimumSize = new(82, 58), Text = $"{r},{d}" };
                 button.AddThemeConstantOverride("icon_max_width", 26);
                 button.Pressed += () => Click(side, new(r, d)); grid.AddChild(button); cells[(side, r, d)] = button;
             }
@@ -129,6 +131,13 @@ public partial class BoardBattlePanel : VBoxContainer
             var world = ReadWorld();
             if (TechniqueIntent(world) is { } order && ActionValidator.Validate(world, order) is null)
                 Requested?.Invoke(order);
+        };
+        earthStep = new Button { Name = "BoardEarthStep", Text = "土遁", Visible = false };
+        strategy.AddChild(earthStep);
+        earthStep.Pressed += () =>
+        {
+            choosingEarthStep = !choosingEarthStep;
+            Refresh(ReadWorld());
         };
         controls.AddChild(new Label { Text = "攻擊目標：" });
         attackTargets = new OptionButton { CustomMinimumSize = new(180, 0) }; controls.AddChild(attackTargets);
@@ -213,6 +222,21 @@ public partial class BoardBattlePanel : VBoxContainer
     {
         var w = ReadWorld(); if (w.BoardBattle is not { } b) return;
         var player = b.Fighters.SingleOrDefault(f => f.ActorId == w.ControlledCharacterId); if (player is null) return;
+        if (choosingEarthStep)
+        {
+            if (side != player.Side) return;
+            var step = new ActionIntent("ui-board-earth-step:" + w.NextSequence, player.ActorId, b.Id, "board-turn", 1, 0,
+                DecisionSource.Player, ActionKind.BoardTurn, BoardTurn: new(b.Id, b.Round + 1, cell) { EarthStep = true });
+            if (ActionValidator.Validate(w, step) is { } reason)
+            {
+                selection.Text = reason;
+                return;
+            }
+            choosingEarthStep = false;
+            Requested?.Invoke(step);
+            Refresh(ReadWorld());
+            return;
+        }
         if (side == player.Side) move = cell;
         else target = b.Fighters.SingleOrDefault(f => f.Side == side && f.Cell == cell)?.ActorId;
         Refresh(w);
@@ -248,6 +272,7 @@ public partial class BoardBattlePanel : VBoxContainer
             techniques.ElementAtOrDefault(techniqueChoices.Selected) is not { } skill)
             return null;
         var enemies = battle.Fighters.Where(fighter => fighter.Side != actor.Side &&
+            !BoardBattleGeometry.Concealed(battle, fighter.ActorId, battle.Round + 1) &&
             world.Characters.Any(character => character.Id == fighter.ActorId && character.Health > 0)).ToArray();
         var enemy = enemies.Where(fighter => BoardBattleGeometry.CanTarget(actor, fighter, enemies))
             .OrderByDescending(fighter => fighter.ActorId == target)
@@ -404,7 +429,15 @@ public partial class BoardBattlePanel : VBoxContainer
             retreat.Disabled = reason is not null;
             retreat.TooltipText = reason ?? "本回合嘗試脫離戰場，成功率受雙方迅捷、距離及林地掩護影響。";
         }
-        foreach(var cell in cells.Values) cell.Disabled=playable;
+        var controlled = w.Characters.Single(actor => actor.Id == w.ControlledCharacterId);
+        int? earthCost = player is null || w.BoardBattle?.Phase != BoardBattlePhase.Active ? null : DemoEarthStep.Cost(w, controlled);
+        earthStep.Visible = earthCost.HasValue;
+        earthStep.Disabled = !earthCost.HasValue || controlled.MortalCultivation?.DemoLife?.TrueQi < earthCost;
+        if (earthStep.Disabled || displayedBattleId != w.BoardBattle?.Id || displayedRound != w.BoardBattle?.Round)
+            choosingEarthStep = false;
+        earthStep.Text = choosingEarthStep ? "取消土遁" : $"土遁（真炁 {earthCost}）";
+        foreach (var pair in cells)
+            pair.Value.Disabled = choosingEarthStep ? pair.Key.Item1 != player?.Side : playable;
         if (w.BoardBattle is not { } b || playable && player is null)
         {
             cameraControls.Hide();
@@ -461,7 +494,9 @@ public partial class BoardBattlePanel : VBoxContainer
         displayedRound = b.Round;
         if (showHits) ShowAttackEffects(w, b);
         displayedEventBoundary = w.NextSequence;
-        var enemies = b.Fighters.Where(f => player is not null && f.Side != player.Side && w.Characters.Single(c => c.Id == f.ActorId).Health > 0).ToArray();
+        var enemies = b.Fighters.Where(f => player is not null && f.Side != player.Side &&
+            !BoardBattleGeometry.Concealed(b, f.ActorId, b.Round + 1) &&
+            w.Characters.Single(c => c.Id == f.ActorId).Health > 0).ToArray();
         var ids = enemies.Select(f => f.ActorId).ToArray();
         if (!ids.SequenceEqual(enemyIds) || attackTargets.ItemCount == 0)
         {
@@ -485,7 +520,8 @@ public partial class BoardBattlePanel : VBoxContainer
         attackChannel.Disabled = attackTargets.Disabled;
         foreach (var pair in cells)
         {
-            var f = b.Fighters.SingleOrDefault(f => f.Side == pair.Key.Item1 && f.Cell == new BattleCell(pair.Key.Item2, pair.Key.Item3));
+            var f = b.Fighters.SingleOrDefault(f => f.Side == pair.Key.Item1 && f.Cell == new BattleCell(pair.Key.Item2, pair.Key.Item3) &&
+                (f.Side == player?.Side || b.Phase != BoardBattlePhase.Active || !BoardBattleGeometry.Concealed(b, f.ActorId, b.Round)));
             var actor = f is null ? null : w.Characters.Single(c => c.Id == f.ActorId);
             pair.Value.Text = actor is null ? $"{pair.Key.Item2},{pair.Key.Item3}" : $"{actor.Name}\nHP {actor.Health}";
             pair.Value.Icon = actor?.MonsterKind == MonsterKind.Wolf ? wolfIcon : null;
@@ -507,7 +543,9 @@ public partial class BoardBattlePanel : VBoxContainer
             attackHint = $"消耗 {cost} 點{resource}。{attackHint}";
         }
         attack.TooltipText = target is null ? "先從選單選擇敵人，或點棋盤上的敵人。" : error ?? attackHint;
-        selection.Text = $"移動 {move?.ToString() ?? "原地"}｜目標 {target ?? "等待"}｜{error ?? "可提交，出手時重驗射程"}";
+        selection.Text = choosingEarthStep
+            ? $"選擇己方 {w.CombatRules!.DemoChannels!.EarthStep!.Distance} 格內的空位。"
+            : $"移動 {move?.ToString() ?? "原地"}｜目標 {target ?? "等待"}｜{error ?? "可提交，出手時重驗射程"}";
         if (playable && player is not null)
         {
             var allies=b.Fighters.Where(f=>f.Side==player.Side && w.Characters.Single(c=>c.Id==f.ActorId).Health>0).ToArray();
@@ -544,6 +582,9 @@ public partial class BoardBattlePanel : VBoxContainer
             names.TryGetValue(practitioner, out var user) &&
             catalog?.Methods.SelectMany(method => method.Skills).SingleOrDefault(skill => skill.Id == techniqueId) is { } technique)
             return $"{user} 施展{technique.Name}，消耗 {stamina} 點體力";
+        if (e.Kind == "BoardEarthStepUsed" && e.Detail.Split('|') is [var walker, var qi] && names.TryGetValue(walker, out var traveler))
+            return $"{traveler} 土遁移位，消耗 {qi} 點真炁";
+        if (e.Kind == "BoardTargetConcealed") return "目標遁入地下，攻擊落空";
         if (e.Kind == "BoardChannelAttack" && e.Detail.Split('|') is [_, var channel, var source, var recipient, _, var absorbed] &&
             Enum.TryParse<BoardAttackChannel>(channel, out var type) && names.TryGetValue(source, out string? caster) &&
             names.TryGetValue(recipient, out string? guarded) && int.TryParse(absorbed, out int blocked))
@@ -560,6 +601,7 @@ public partial class BoardBattlePanel : VBoxContainer
             if (e.Kind == "BoardControlSkipped") return $"{affected} 因魂擾失去本回合行動";
             if (e.Kind == "BoardRetreatFailed") return $"{affected} 撤退失敗";
             if (e.Kind == "BoardExhausted") return $"{affected} 體力耗盡，無法行動";
+            if (e.Kind == "BoardEarthStepRejected") return $"{affected} 未能土遁";
         }
         if (e.Kind is not ("BoardMoved" or "BoardAttacked" or "BoardAttackRejected" or "BoardAttackMissed" or "BoardCriticalHit")) return null;
         int suffix = e.Detail.LastIndexOf(':');

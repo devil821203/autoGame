@@ -7,7 +7,9 @@ public static class BoardBattlePlanner
     public static BoardTurn Choose(BoardBattle battle, string actorId, IReadOnlyList<CharacterState> visible)
     {
         var actor = battle.Fighters.Single(f => f.ActorId == actorId);
-        var enemies = battle.Fighters.Where(f => f.Side != actor.Side && visible.Any(c => c.Id == f.ActorId && c.Health > 0)).ToArray();
+        var enemies = battle.Fighters.Where(f => f.Side != actor.Side &&
+            !BoardBattleGeometry.Concealed(battle, f.ActorId, battle.Round + 1) &&
+            visible.Any(c => c.Id == f.ActorId && c.Health > 0)).ToArray();
         var cells = new[] { actor.Cell, new(actor.Cell.Row - 1, actor.Cell.Depth), new(actor.Cell.Row + 1, actor.Cell.Depth),
             new(actor.Cell.Row, actor.Cell.Depth - 1), new(actor.Cell.Row, actor.Cell.Depth + 1) }
             .Where(c => BoardBattleGeometry.CanMove(actor, c, battle.Fighters)).ToArray();
