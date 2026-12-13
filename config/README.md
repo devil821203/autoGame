@@ -637,3 +637,5 @@ Demo characters/playable-demo-attributes.json 的 SpiritRestMultiplier（0.01–
 `world/playable-demo-wildlife.json` 的 `SpiritWolf.RetreatHealthPercent` 啟用二階以上妖狼於單對單時嘗試既有撤退，候選 25% 最大氣血，範圍 0–50，0 停用。成功率仍依既有速度、站位與地形計算。
 
 Demo `organizations/playable-demo-member-welfare.json` 控制組織治理可實際移轉的福利品項。有效值為已定義的食物、藥膏穩定 ID，清單非空且不重複，預設 `food`、`ointment`。新局載入至規則快照，舊快照缺欄時只提供既有錢財獎勵。
+
+`settlements/playable-demo-barter.json` 啟用新 Demo 聚落商鋪易物。布林值，預設 true，寫入聚落規則快照，舊快照缺欄預設 false。沿用品項的商鋪收購／販售價格及現有行動點，兩方均必須可交付實際非貨幣庫存。

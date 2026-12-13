@@ -4,8 +4,10 @@ namespace Cultivation.Simulation;
 
 internal static class SettlementActions
 {
+    internal const string BarterPaymentReason = "SettlementBarterPayment";
+    internal const string BarterGoodsReason = "SettlementBarterGoods";
     internal static bool Handles(ActionKind k) => k is ActionKind.SetSettlementEmployees or
-        ActionKind.SettlementBuy or ActionKind.SettlementSell or ActionKind.SupportSettlement or ActionKind.UpgradeSettlement or ActionKind.BuildSettlement or ActionKind.CreateOrganizationSite or ActionKind.UpgradeOrganizationSite or ActionKind.UpgradeSettlementBuilding;
+        ActionKind.SettlementBuy or ActionKind.SettlementSell or ActionKind.SettlementBarter or ActionKind.SupportSettlement or ActionKind.UpgradeSettlement or ActionKind.BuildSettlement or ActionKind.CreateOrganizationSite or ActionKind.UpgradeOrganizationSite or ActionKind.UpgradeSettlementBuilding;
 
     internal static string? Validate(WorldState w, ActionIntent i)
     {
@@ -64,6 +66,7 @@ internal static class SettlementActions
         string shopOwner=SettlementOperations.Owner(w,s,shop);
         long wages = SettlementOperations.Automatic(w,s,shop)?0:checked(shop.EmployeeCount*r.DailyWage);
         if (Inventory.Balance(w, shopOwner, "spirit-stone") < wages) return "Shop unable to pay wages";
+        if (i.Kind == ActionKind.SettlementBarter) return ValidateBarter(w, s, i, price, shopOwner);
         long unit = i.Kind == ActionKind.SettlementBuy ? price.Sell : price.Buy;
         if (i.Quantity > long.MaxValue / unit) return "Trade quantity overflow";
         bool buy = i.Kind == ActionKind.SettlementBuy;
@@ -71,6 +74,41 @@ internal static class SettlementActions
         var buyer = buy ? actor.Id : shopOwner;
         return SettlementDailyEconomy.Available(w,s,seller,i.ResourceId) < i.Quantity ? "Insufficient shop or seller stock" :
             SettlementDailyEconomy.Available(w,s,buyer,"spirit-stone") < i.Quantity * unit ? "Insufficient buyer funds" : null;
+    }
+
+    private static string? ValidateBarter(WorldState w, SettlementState s, ActionIntent intent, SettlementShopPrice requested, string shop)
+    {
+        if (w.SettlementRules is not { BarterEnabled: true } rules || intent.BarterPayment is not { Quantity: > 0 } payment ||
+            intent.MissionId is not null || intent.LimitPrice is not null || intent.ResourceId == payment.Item ||
+            w.Currencies?.Any(currency => currency.ResourceId == intent.ResourceId || currency.ResourceId == payment.Item) == true ||
+            rules.Prices.SingleOrDefault(price => price.Item == payment.Item) is not { } offered)
+            return "此存檔或商鋪不支援這組易物品項。";
+        if ((Int128)payment.Quantity * offered.Buy < (Int128)intent.Quantity * requested.Sell)
+            return "交付品的商鋪收購價未達換入品的售價。";
+        if (SettlementDailyEconomy.Available(w, s, intent.ActorId, payment.Item) < payment.Quantity ||
+            SettlementDailyEconomy.Available(w, s, shop, intent.ResourceId) < intent.Quantity)
+            return "角色或商鋪的易物庫存不足。";
+        return InventoryCapacity.CanReceive(w, shop, payment.Item, payment.Quantity) &&
+            InventoryCapacity.CanReceive(w, intent.ActorId, intent.ResourceId, intent.Quantity)
+            ? null : "易物超過可用容量。";
+    }
+
+    internal static void ValidateBarterReceipt(WorldState world, IEnumerable<LedgerEntry> rows)
+    {
+        var entries = rows.ToArray();
+        if (entries.Length != 2 || world.SettlementRules is not { BarterEnabled: true } rules)
+            throw new InvalidDataException("Incomplete settlement barter receipt.");
+        var payment = entries.FirstOrDefault(row => row.Reason == BarterPaymentReason);
+        var goods = entries.FirstOrDefault(row => row.Reason == BarterGoodsReason);
+        if (payment is null || goods is null || payment.Tick != goods.Tick || payment.From != goods.To ||
+            payment.To != goods.From || payment.ResourceId == goods.ResourceId ||
+            !world.Characters.Any(actor => actor.Id == payment.From) ||
+            !world.Organizations.Any(organization => organization.Id == payment.To) ||
+            world.Currencies?.Any(currency => currency.ResourceId == payment.ResourceId || currency.ResourceId == goods.ResourceId) == true ||
+            rules.Prices.SingleOrDefault(price => price.Item == payment.ResourceId) is not { } selling ||
+            rules.Prices.SingleOrDefault(price => price.Item == goods.ResourceId) is not { } buying ||
+            (Int128)payment.Quantity * selling.Buy < (Int128)goods.Quantity * buying.Sell)
+            throw new InvalidDataException("Invalid settlement barter receipt.");
     }
 
     private static void Move(WorldState w, string id, string from, string to, string item, long quantity, string reason)
@@ -111,6 +149,14 @@ internal static class SettlementActions
                 s.Influence[i.OrganizationId!] = checked(s.Influence.GetValueOrDefault(i.OrganizationId!) + points);
                 w.SettlementInfluence.Add(new(i.Id, s.Id, i.OrganizationId!, i.ResourceId, i.Quantity, points));
             }
+        }
+        else if (i.Kind == ActionKind.SettlementBarter)
+        {
+            string shop = SettlementOperations.Owner(w, s, SettlementOperations.Shop(w, s, i)!);
+            var payment = i.BarterPayment!;
+            Move(w, i.Id, i.ActorId, shop, payment.Item, payment.Quantity, BarterPaymentReason);
+            Move(w, i.Id, shop, i.ActorId, i.ResourceId, i.Quantity, BarterGoodsReason);
+            EventDecisions.Request(w, i.ActorId, DecisionTrigger.StateChanged);
         }
         else
         {

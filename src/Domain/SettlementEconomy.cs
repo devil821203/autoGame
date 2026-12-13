@@ -2,6 +2,7 @@ namespace Cultivation.Domain;
 
 public sealed record SettlementLevelRule(int Level, int RequiredPopulation, long Stones, long Wood);
 public sealed record SettlementShopPrice(string Item, long Buy, long Sell);
+public sealed record SettlementBarterPayment(string Item, long Quantity);
 public sealed record SettlementRuntimeRules(int InitialLevel, int InitialPopulation, decimal InitialHappiness,
     decimal MinimumHappiness, decimal MaximumHappiness, long InitialStones, int HallCapacity,
     int HousingCapacity, int HallCapacityPerLevel, int EmployeeLimit, long DailyWage,
@@ -10,6 +11,8 @@ public sealed record SettlementRuntimeRules(int InitialLevel, int InitialPopulat
     List<SettlementShopPrice> Prices)
 {
     public Dictionary<SettlementBuildingKind,long>? DailyOutputOverrides { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool BarterEnabled { get; init; }
     public long DailyOutput(SettlementBuildingKind kind) => DailyOutputOverrides?.GetValueOrDefault(kind,DailyOutputPerEmployee) ?? DailyOutputPerEmployee;
 }
 public sealed record SettlementDemoLayout(string SiteId, HexCoord Forest, HexCoord Mountain);

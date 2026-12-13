@@ -52,6 +52,18 @@ public partial class SettlementPanel
         var trade=QueryTab("庫存與交易");trade.AddChild(stocks);var buySell=new HBoxContainer();trade.AddChild(buySell);
         buySell.AddChild(shops);
         AddAction(buySell,"向商鋪購買",ActionKind.SettlementBuy);AddAction(buySell,"賣給商鋪",ActionKind.SettlementSell);
+        trade.AddChild(barterControls);
+        var exchange = new HBoxContainer();
+        barterControls.AddChild(exchange);
+        exchange.AddChild(new Label { Text = "易物交付品" });
+        barterItems.Name = "BarterPaymentItem";
+        exchange.AddChild(barterItems);
+        barterQuantity.Name = "BarterPaymentQuantity";
+        exchange.AddChild(barterQuantity);
+        AddAction(exchange, "以物易物", ActionKind.SettlementBarter);
+        barterControls.AddChild(barterQuote);
+        barterItems.ItemSelected += _ => UpdateFromControls();
+        barterQuantity.ValueChanged += _ => UpdateFromControls();
         var construct=QueryTab("建造與援助");OrganizationSiteUi(construct);var buildRow=new HBoxContainer();construct.AddChild(buildRow);
         buildRow.AddChild(buildTypes);buildRow.AddChild(buildTiles);AddAction(buildRow,"組織出資建造",ActionKind.BuildSettlement);
         construct.AddChild(buildCost);var support=new HBoxContainer();construct.AddChild(support);
@@ -85,7 +97,9 @@ public partial class SettlementPanel
     {
         if(identity is null||ReferenceEquals(identity,session))return;
         session=identity;selectedSettlement=null;settlementIds.Clear();buildingIds.Clear();buildPositions.Clear();
-        itemIds.Clear();donorIds.Clear();buildKinds.Clear();siteKindIds.Clear();shopIds.Clear();pendingOrders.Clear();feedbackOrderId=null;feedback.Text="尚無操作紀錄。";
+        itemIds.Clear();barterItemIds.Clear();donorIds.Clear();buildKinds.Clear();siteKindIds.Clear();shopIds.Clear();pendingOrders.Clear();feedbackOrderId=null;feedback.Text="尚無操作紀錄。";
+        barterItems.Clear();
+        barterQuantity.Value = 1;
         foreach (var picker in new[]{settlementChoices,buildings,buildTiles,items,donors,buildTypes,siteKinds,shops})
             picker.Clear();
         employees.Value=0;quantity.Value=1;querySearch.Text="";
@@ -108,7 +122,7 @@ public partial class SettlementPanel
         try{RefreshCore(w,identity);}finally{rendering=false;}
     }
     private static string ActionName(ActionKind kind)=>kind switch{
-        ActionKind.SetSettlementEmployees=>"調整僱員",ActionKind.SettlementBuy=>"購買商品",ActionKind.SettlementSell=>"出售商品",
+        ActionKind.SetSettlementEmployees=>"調整僱員",ActionKind.SettlementBuy=>"購買商品",ActionKind.SettlementSell=>"出售商品",ActionKind.SettlementBarter=>"以物易物",
         ActionKind.SupportSettlement=>"組織援助",ActionKind.Transfer=>"交付出資組織",ActionKind.UpgradeSettlement=>"升級聚落",
         ActionKind.CreateOrganizationSite=>"建立組織據點",ActionKind.UpgradeOrganizationSite=>"升級組織據點",ActionKind.UpgradeSettlementBuilding=>"升級生產建築",_=>"建造建築"};
     private static string Explain(string error)=>error switch{
@@ -144,6 +158,7 @@ public partial class SettlementPanel
     private static string Reason(string id)=>id switch{
         "PopulationIncome"=>"人口月結產幣","HouseholdMigration"=>"遷徙居民資金","SettlementWages"=>"居民工資","SettlementConstruction"=>"組織建造","SettlementSupport"=>"組織援助",
         "SettlementShopPayment"=>"商鋪成交款","SettlementShopGoods"=>"商鋪交貨","SettlementUpgrade"=>"聚落升級",
+        "SettlementBarterPayment"=>"易物交付品","SettlementBarterGoods"=>"易物換入品",
         "SettlementProduced"=>"設施產出","SettlementProductionTax"=>"實物生產稅","OrganizationSitePayment"=>"組織據點費用",
         "SettlementDailyConsumption"=>"居民每日消耗","SettlementConsumptionIncome"=>"居民消費收入",
         "BuildingMaintenanceMaterial"=>"設施維護用材","BuildingMaintenanceWage"=>"設施維護工資",

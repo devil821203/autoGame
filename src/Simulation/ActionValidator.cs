@@ -34,7 +34,10 @@ public static class ActionValidator
             !(world.Time!.IndependentLifeEvents&&(LifeActions.IsWork(intent.Kind)||intent.Kind==ActionKind.RequestLifeService))&&
             !(world.Time.IndependentScheduledEvents&&intent.Kind is not (ActionKind.Engage or ActionKind.ExploreDungeon)&&(intent.Kind!=ActionKind.Rest||world.Time.IndependentRecoveryEvents)))
             return $"R1相容限制：非整{DiscreteTime.SecondsPerStep(world)}秒邊界暫只接受修練；其他行動須先明確推進至相容邊界，避免縮短工期";
-        if(intent.Kind is not (ActionKind.SettlementBuy or ActionKind.SettlementSell)&&intent.SettlementShopId is not null)return "Unexpected settlement shop selection";
+        if (intent.Kind is not (ActionKind.SettlementBuy or ActionKind.SettlementSell or ActionKind.SettlementBarter) &&
+            intent.SettlementShopId is not null) return "Unexpected settlement shop selection";
+        if (intent.Kind != ActionKind.SettlementBarter && intent.BarterPayment is not null)
+            return "Unexpected barter payment";
         if (intent.Kind != ActionKind.BuildSettlement && intent.SettlementBuildPosition is not null) return "Unexpected settlement build position";
         if (intent.ActorId is null) return "Unknown actor";
         var actor = actors is null ? world.Characters.SingleOrDefault(c => c.Id == intent.ActorId) : actors.GetValueOrDefault(intent.ActorId);

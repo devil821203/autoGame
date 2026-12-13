@@ -69,10 +69,61 @@ public partial class Main
             if(!p.QueryText.Contains("已抵達")||!p.QueryText.Contains("居民年齡分組")||!p.QueryText.Contains("最近人口月結　第 1 期")||!p.QueryText.Contains("最近日結實付"))
                 throw new Exception("Regional arrival, age groups or monthly payout missing");
             GD.Print("SETTLEMENT_DEMOGRAPHICS_UI_PASS");
+            VerifyDemoSettlementBarter(demo, outside, site.Anchor);
             settlementWindow.Hide();
             GD.Print("SETTLEMENT_MANAGEMENT_UI_SMOKE_PASS: window, public/private ownership query, trade, feedback, ledger filter, multiple settlements, read-only/remote restrictions, save/load reset");
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);GetTree().Quit();
         }
         catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}
+    }
+
+    private void VerifyDemoSettlementBarter(WorldState initial, SettlementState settlement, HexCoord anchor)
+    {
+        var world = WorldCodec.Clone(initial);
+        var map = world.HexMap!;
+        var actor = world.Characters.Single(character => character.Id == world.ControlledCharacterId);
+        int index = world.Characters.FindIndex(character => character.Id == actor.Id);
+        world.Characters[index] = actor with
+        {
+            HexPosition = anchor, RegionId = RegionGeometry.At(map, anchor)!.Id, DemoLocationId = RegionGeometry.LocalPlace(map, anchor)
+        };
+        var shop = settlement.Buildings.First(item => item.Kind == SettlementBuildingKind.Shop);
+        var owner = SettlementOperations.Owner(world, settlement, shop);
+        world.Ledger.Add(new(world.NextSequence++, world.Clock.Tick, "barter-ui-wood", "$genesis", actor.Id, "wood", 2, "Genesis"));
+        world.Ledger.Add(new(world.NextSequence++, world.Clock.Tick, "barter-ui-food", "$genesis", owner, "food", 2, "Genesis"));
+        var simulation = new SimulationEngine(world);
+        var panel = new SettlementPanel { PlayerKnowledgeOnly = true, ReadWorld = () => simulation.Snapshot() };
+        AddChild(panel);
+        panel.Requested += simulation.Submit;
+        panel.Refresh(world, simulation);
+        panel.SelectSettlement(settlement.Id);
+        panel.SelectQueryTab("庫存與交易");
+        panel.ChooseItem("food");
+        panel.SetQuantity(2);
+        var item = (OptionButton)panel.FindChild("BarterPaymentItem", true, false);
+        var quantity = (SpinBox)panel.FindChild("BarterPaymentQuantity", true, false);
+        string wood = world.Items.Single(definition => definition.Id == "wood").Name;
+        int option = Enumerable.Range(0, item.ItemCount).Single(i => item.GetItemText(i) == wood);
+        item.Select(option);
+        item.EmitSignal(OptionButton.SignalName.ItemSelected, (long)option);
+        panel.Command(ActionKind.SettlementBarter);
+        if (panel.CanExecute(ActionKind.SettlementBarter) || !panel.FeedbackText.Contains("未達換入品", StringComparison.Ordinal) ||
+            simulation.Snapshot().Pending.Count != 0)
+            throw new InvalidOperationException("Player barter allowed an underpriced payment or hid its reason");
+        quantity.Value = 2;
+        if (!panel.CanExecute(ActionKind.SettlementBarter))
+            throw new InvalidOperationException("The player UI blocked a locally funded barter");
+        panel.Command(ActionKind.SettlementBarter);
+        simulation.Step();
+        var after = simulation.Snapshot();
+        panel.Refresh(after);
+        if (!panel.FeedbackText.Contains("已完成", StringComparison.Ordinal) ||
+            after.Ledger.Count(row => row.Reason == "SettlementBarterGoods" && row.To == actor.Id &&
+                row.From == owner && row.Quantity == 2 && row.ResourceId == "food") != 1 ||
+            after.Ledger.Count(row => row.Reason == "SettlementBarterPayment" && row.From == actor.Id &&
+                row.To == owner && row.Quantity == 2 && row.ResourceId == "wood") != 1)
+            throw new InvalidOperationException("Player barter did not transfer two actual lots and record success");
+        panel.QueueFree();
+        GD.Print("DEMO_SETTLEMENT_BARTER_PASS quoted=true stock=true player_scope=true both_legs=true");
     }
 }

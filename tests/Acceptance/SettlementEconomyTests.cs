@@ -18,6 +18,67 @@ internal static class SettlementEconomyTests
     private static void Grant(WorldState w, string owner, string item, long quantity) =>
         w.Ledger.Add(new(w.NextSequence++, 0, "fixture:" + w.NextSequence, "$genesis", owner, item, quantity, "Genesis"));
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[] {
+        ("S06 Demo settlement barter exchanges two real stocks atomically at published prices", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(entry => entry.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("易物驗收", 73419, role);
+            var map = world.HexMap!;
+            var settlement = world.Settlements.First(place => place.Buildings.Any(building => building.Kind == SettlementBuildingKind.Shop));
+            var anchor = map.Sites.Single(site => site.Id == settlement.SiteId).Anchor;
+            var shop = settlement.Buildings.First(building => building.Kind == SettlementBuildingKind.Shop);
+            string owner = SettlementOperations.Owner(world, settlement, shop);
+            string player = world.ControlledCharacterId;
+            int index = world.Characters.FindIndex(actor => actor.Id == player);
+            var previous = world.Characters[index];
+            world.Characters[index] = previous with
+            {
+                HexPosition = anchor, RegionId = RegionGeometry.At(map, anchor)!.Id,
+                DemoLocationId = RegionGeometry.LocalPlace(map, anchor)
+            };
+            Grant(world, player, "wood", 2);
+            Grant(world, owner, "food", 3);
+            var barter = new ActionIntent("s06-barter", player, settlement.Id, "food", 2, 0,
+                DecisionSource.Player, ActionKind.SettlementBarter, SettlementShopId: shop.Id)
+            { BarterPayment = new("wood", 2) };
+            Check(ActionValidator.Validate(world, barter) is null &&
+                ActionValidator.Validate(world, barter with { BarterPayment = new("wood", 1) }) is not null &&
+                ActionValidator.Validate(world, barter with { BarterPayment = new("spirit-stone", 2) }) is not null &&
+                ActionValidator.Validate(world, barter with { BarterPayment = new("food", 2) }) is not null &&
+                ActionValidator.Validate(world, barter with { BarterPayment = new("wood", long.MaxValue), Quantity = long.MaxValue }) is not null,
+                "Barter admitted an invalid or unbacked quote");
+            var legacy = WorldCodec.Clone(world);
+            legacy.SettlementRules = legacy.SettlementRules! with { BarterEnabled = false };
+            Check(ActionValidator.Validate(legacy, barter) is not null, "Barter unexpectedly enabled in a legacy snapshot");
+            var remote = WorldCodec.Clone(world);
+            var next = anchor.Neighbors().First(cell => map.Tiles.Any(tile => tile.Coord == cell));
+            remote.Characters[index] = world.Characters[index] with { HexPosition = next };
+            Check(ActionValidator.Validate(remote, barter) is not null, "Barter could exchange inventory remotely");
+
+            var engine = new SimulationEngine(world);
+            engine.Submit(barter);
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value);
+            var pending = engine.Snapshot();
+            var task = pending.Time!.Deferred.Single(work => work.Intent.Id == barter.Id);
+            var replay = new SimulationEngine(WorldCodec.Clone(pending));
+            replay.AdvanceTo(task.DueAtSeconds ?? task.DueTick * DiscreteTime.SecondsPerStep(pending));
+            var settled = replay.Snapshot();
+            replay.Submit(barter);
+            replay.AdvanceTo(replay.WorldTimeSeconds!.Value);
+            var final = replay.Snapshot();
+            var entries = final.Ledger.Where(row => row.ActionId == barter.Id).ToArray();
+            Check(entries.Length == 2 && entries.Any(row => row.Reason == "SettlementBarterPayment" &&
+                row.From == player && row.To == owner && row.ResourceId == "wood" && row.Quantity == 2) &&
+                entries.Any(row => row.Reason == "SettlementBarterGoods" && row.From == owner && row.To == player &&
+                    row.ResourceId == "food" && row.Quantity == 2) &&
+                Inventory.Balance(final, player, "spirit-stone") == Inventory.Balance(world, player, "spirit-stone") &&
+                Inventory.Balance(final, owner, "spirit-stone") == Inventory.Balance(world, owner, "spirit-stone") &&
+                final.Ledger.Count == settled.Ledger.Count, "Barter altered currency, lost a leg or settled twice");
+            final.Ledger.RemoveAll(row => row.ActionId == barter.Id && row.Reason == "SettlementBarterGoods");
+            try { _ = new SimulationEngine(final); }
+            catch (InvalidDataException) { return; }
+            throw new InvalidOperationException("A saved barter receipt with one missing transfer was accepted");
+        }),
         ("Settlement demo loads confirmed initial values and preserves fresh game mode", () => {
             var w = LegacyCreate(); var s = w.Settlements.Single(); var r = w.SettlementRules!;
             Check(s.Population == r.InitialPopulation && s.Happiness == r.InitialHappiness && s.PopulationCapacity == r.HallCapacity, "Initial demographics");

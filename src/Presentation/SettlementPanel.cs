@@ -12,6 +12,10 @@ public partial class SettlementPanel : VBoxContainer
     private readonly OptionButton buildings = new();
     private readonly SpinBox employees = new() { MinValue = 0, Step = 1 };
     private readonly OptionButton items = new();
+    private readonly OptionButton barterItems = new();
+    private readonly SpinBox barterQuantity = new() { MinValue = 1, MaxValue = int.MaxValue, Step = 1, Value = 1 };
+    private readonly VBoxContainer barterControls = new() { Visible = false };
+    private readonly Label barterQuote = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private readonly OptionButton donors = new();
     private readonly OptionButton buildTypes = new();
     private readonly OptionButton buildTiles = new();
@@ -21,6 +25,7 @@ public partial class SettlementPanel : VBoxContainer
     private readonly SpinBox quantity = new() { MinValue = 1, MaxValue = int.MaxValue, Step = 1, Value = 1 };
     private readonly List<string> buildingIds = [];
     private readonly List<string> itemIds = [];
+    private readonly List<string> barterItemIds = [];
     private readonly List<string> donorIds = [];
     public string DetailsText => summary.Text;
     public override void _Ready()
@@ -89,7 +94,12 @@ public partial class SettlementPanel : VBoxContainer
             kind==ActionKind.Transfer ? donorIds.ElementAtOrDefault(donors.Selected)??"" : s.Id, resource, count, 0,
             DecisionSource.Player, kind, OrganizationId: kind is ActionKind.SupportSettlement or ActionKind.BuildSettlement or ActionKind.CreateOrganizationSite or ActionKind.UpgradeOrganizationSite ? donorIds.ElementAtOrDefault(donors.Selected) : null,
             SettlementBuildPosition:kind==ActionKind.BuildSettlement&&buildTiles.Selected>=0 ? buildPositions[buildTiles.Selected] : null,
-            SettlementShopId:kind is ActionKind.SettlementBuy or ActionKind.SettlementSell?shopIds.ElementAtOrDefault(shops.Selected):null);
+            SettlementShopId:kind is ActionKind.SettlementBuy or ActionKind.SettlementSell or ActionKind.SettlementBarter
+                ? shopIds.ElementAtOrDefault(shops.Selected) : null)
+        {
+            BarterPayment = kind == ActionKind.SettlementBarter && barterItemIds.ElementAtOrDefault(barterItems.Selected) is { } payment
+                ? new(payment, (long)barterQuantity.Value) : null
+        };
     }
     private void RefreshCore(WorldState w,object? identity=null)
     {
@@ -108,6 +118,7 @@ public partial class SettlementPanel : VBoxContainer
         var resources = r.Prices.Select(p => p.Item).Append("spirit-stone").ToList();
         if (!itemIds.SequenceEqual(resources))
         { items.Clear(); itemIds.Clear(); foreach (var id in resources) { items.AddItem(w.Items.Single(i => i.Id == id).Name); itemIds.Add(id); } }
+        RefreshBarter(w, r);
         var organizations = w.Organizations.Where(o => o.LeaderId == w.ControlledCharacterId && o.Id != s.OrganizationId).ToList();
         if (!donorIds.SequenceEqual(organizations.Select(o => o.Id)))
         { donors.Clear(); donorIds.Clear(); foreach (var o in organizations) { donors.AddItem(o.Name); donorIds.Add(o.Id); } }
@@ -132,5 +143,28 @@ public partial class SettlementPanel : VBoxContainer
         lines.Add("組織影響力：" + string.Join("、",s.Influence.Select(p=>$"{w.Organizations.Single(o=>o.Id==p.Key).Name} {p.Value}")));
         summary.Text = string.Join("\n",lines.Take(3));
         RefreshOrganizationSites(w,s);RefreshQueries(w,s);
+    }
+
+    private void RefreshBarter(WorldState world, SettlementRuntimeRules rules)
+    {
+        barterControls.Visible = rules.BarterEnabled;
+        if (!rules.BarterEnabled) return;
+        var goods = rules.Prices.Where(price => world.Currencies?.Any(currency => currency.ResourceId == price.Item) != true)
+            .Select(price => price.Item).ToArray();
+        if (!barterItemIds.SequenceEqual(goods))
+        {
+            barterItems.Clear();
+            barterItemIds.Clear();
+            barterItemIds.AddRange(goods);
+            foreach (string item in goods) barterItems.AddItem(ItemName(world, item));
+            barterItems.Select(-1);
+        }
+        string? wanted = itemIds.ElementAtOrDefault(items.Selected);
+        string? paid = barterItemIds.ElementAtOrDefault(barterItems.Selected);
+        var buying = rules.Prices.SingleOrDefault(price => price.Item == wanted);
+        var selling = rules.Prices.SingleOrDefault(price => price.Item == paid);
+        barterQuote.Text = buying is not null && selling is not null && wanted != paid
+            ? $"換入 {ItemName(world, buying.Item)} {(long)quantity.Value} 份至少需要 {ItemName(world, selling.Item)} {Math.Ceiling((decimal)quantity.Value * buying.Sell / selling.Buy)} 份。"
+            : "從上方選擇換入的商品，再選一項不同的交付品。";
     }
 }
