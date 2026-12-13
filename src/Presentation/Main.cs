@@ -1404,9 +1404,44 @@ public partial class Main : Control
                     throw new InvalidOperationException("Expedition panel disclosed remote member or event");
                 GD.Print("EXPEDITION_PLAYER_VISIBILITY_PASS");
             }
+            VerifyDemoHuntBoard();
             GD.Print("EXPEDITION_UI_SMOKE_PASS: invitation, consent, hunt, team combat, shared rewards and loot, mid-combat save/load"); GetTree().Quit();
         }
         catch (Exception error) { GD.PrintErr("EXPEDITION_UI_SMOKE_FAIL: " + error); GetTree().Quit(1); }
+    }
+
+    private void VerifyDemoHuntBoard()
+    {
+        var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+            .Single(item => item.Id == "disciple");
+        var world = PlayableDemoScenario.Create("清剿公告視窗驗收", 73419, role);
+        var simulation = new SimulationEngine(world);
+        simulation.AdvanceTo(DiscreteTime.SecondsPerStep(world));
+        var board = simulation.Snapshot();
+        var panel = new ExpeditionPanel { ReadWorld = () => simulation.Snapshot(), PlayerKnowledgeOnly = true };
+        AddChild(panel);
+        ActionResult? submitted = null;
+        panel.Requested += order => submitted = simulation.ExecutePlayerActivity(order);
+        var den = board.HexMap!.NodeHistory!.Single(node => node.Kind == HexWorldNodeKind.MonsterDen);
+        var remote = WorldCodec.Clone(board);
+        int player = remote.Characters.FindIndex(actor => actor.Id == remote.ControlledCharacterId);
+        remote.Characters[player] = remote.Characters[player] with { HexPosition = den.Anchor, DemoLocationId = "dungeon" };
+        simulation = new SimulationEngine(remote);
+        panel.Refresh(remote);
+        var accept = (Button)panel.FindChild("AcceptHuntCommission", true, false);
+        if (!accept.IsVisibleInTree() || !accept.Disabled)
+            throw new InvalidOperationException("A remote player could use the local hunt board");
+        accept.EmitSignal(Button.SignalName.Pressed);
+        if (submitted is not null) throw new InvalidOperationException("A remote click dispatched an unavailable contract");
+        simulation = new SimulationEngine(board);
+        panel.Refresh(board);
+        if (accept.Disabled) throw new InvalidOperationException("The actual hunt board was unavailable on site");
+        accept.EmitSignal(Button.SignalName.Pressed);
+        if (submitted is not { Accepted: true } ||
+            !simulation.Snapshot().Hunts.Any(hunt => hunt.Participants.Contains(board.ControlledCharacterId)))
+            throw new InvalidOperationException("A legal on-site click did not accept the hunt");
+        panel.QueueFree();
+        GD.Print("DEMO_HUNT_BOARD_PASS remote_disabled=true local_commission=true actual_action=true");
     }
 
     private void Load()

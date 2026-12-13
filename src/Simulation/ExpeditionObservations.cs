@@ -13,7 +13,9 @@ internal static class ExpeditionObservations
             PartyActions.For(w, b.Id) is null && PartyActions.Available(w, b.Id) && !w.PartyInvitations.Any(v => v.FromId == a.Id && v.ToId == b.Id && v.ExpiresTick > w.Clock.Tick)).OrderByDescending(b => b.Aspiration == Aspiration.Combat).ThenBy(b => b.Id, StringComparer.Ordinal).Take(3).Select(b => b.Id).ToArray();
         var invitation = w.PartyInvitations.FirstOrDefault(v => v.ToId == a.Id && v.Status == PartyInviteStatus.Pending && v.ExpiresTick > w.Clock.Tick &&
             w.Characters.Any(b => b.Id == v.FromId && PartyActions.Nearby(w,a,b) && PartyActions.Available(w, b.Id)));
-        var notices = w.Hunts.Where(h => h.OrganizationId == a.OrganizationId && h.DeadlineTick > w.Clock.Tick + 5 && h.Kills < h.Required)
+        bool atBoard = HuntActions.AtBoard(w, a);
+        var notices = w.Hunts.Where(h => h.OrganizationId == a.OrganizationId && h.DeadlineTick > w.Clock.Tick + 5 && h.Kills < h.Required &&
+            (atBoard || h.Participants.Contains(a.Id)))
             .Select(h => new HuntNotice(h.Id, h.Target, h.RewardPerKill, h.Participants.Contains(a.Id))).ToArray();
         return new(a.OrganizationId, "expedition:" + a.OrganizationId, w.Clock.Tick, p?.Id, p?.LeaderId, p?.Members.Count ?? 0, rules.MaximumMembers,
             p is not null && PartyActions.ReadyToExplore(w,p), contacts, invitation?.Id, notices);

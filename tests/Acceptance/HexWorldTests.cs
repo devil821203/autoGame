@@ -286,6 +286,71 @@ internal static class HexWorldTests
                     "A real habitat did not found its own persistent, ranked wolf den");
             }
         }),
+        ("S07 locally accepted wolf commission rewards actual den clearance once and lowers travel danger", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "disciple");
+            var world = PlayableDemoScenario.Create("清剿委託驗收", 73419, role);
+            var player = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
+            var wolf = world.Characters.Single(actor => actor.MonsterKind == MonsterKind.Wolf);
+            var den = world.HexMap!.NodeHistory!.Single(node => node.Kind == HexWorldNodeKind.MonsterDen);
+            var denTile = world.HexMap.Tiles.Single(tile => tile.Coord == den.Anchor);
+            int danger = DemoWildlifeDanger.At(world, denTile)!.Value;
+            var engine = new SimulationEngine(world);
+            engine.AdvanceTo(DiscreteTime.SecondsPerStep(world));
+            var board = engine.Snapshot();
+            var hunt = board.Hunts.Single(mission => mission.Target == MonsterKind.Wolf && mission.OrganizationId == player.OrganizationId);
+            var accept = new ActionIntent("local-wolf-commission", player.Id, hunt.Id,
+                "combat", 1, 0, DecisionSource.Player, ActionKind.AcceptHunt);
+            Check(ActionValidator.Validate(board, accept) is null, "The sect board did not offer its current wolf commission");
+            var remote = WorldCodec.Clone(board);
+            int index = remote.Characters.FindIndex(actor => actor.Id == player.Id);
+            remote.Characters[index] = remote.Characters[index] with { HexPosition = den.Anchor, DemoLocationId = "dungeon" };
+            Check(ActionValidator.Validate(remote, accept) is not null &&
+                ExpeditionObservations.Observe(remote, remote.Characters[index])?.Hunts.All(notice => notice.Id != hunt.Id) == true,
+                "A remote actor could newly accept or plan an unaccepted commission");
+
+            var submitted = engine.ExecutePlayerActivity(accept);
+            var accepted = engine.Snapshot();
+            Check(submitted.Accepted && accepted.Hunts.Single(mission => mission.Id == hunt.Id).Participants.Count(id => id == player.Id) == 1,
+                $"The on-site commission did not become an accepted contract: {submitted.Reason}");
+            var travel = Travel("travel-to-commission-den", den.Anchor.ToString(), player.Id);
+            engine.Submit(travel);
+            long duration = HexNavigation.Duration(accepted, accepted.Characters[index], travel.TargetId) * DiscreteTime.SecondsPerStep(accepted);
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value + duration);
+            var arrived = engine.Snapshot();
+            Check(arrived.Characters[index].HexPosition == den.Anchor &&
+                ExpeditionObservations.Observe(arrived, arrived.Characters[index])?.Hunts.Any(notice => notice.Id == hunt.Id && notice.Accepted) == true,
+                "Travel lost the accepted commission or did not reach the den");
+
+            long contribution = Inventory.Balance(arrived, player.Id, "contribution");
+            var fight = new ActionIntent("commission-den-battle", player.Id, wolf.Id, "combat", 1, 0,
+                DecisionSource.Player, ActionKind.Engage);
+            engine.Submit(fight);
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value);
+            var reserved = engine.Snapshot();
+            Check(reserved.BoardBattle is { Phase: BoardBattlePhase.Active }, "The actual den encounter did not start");
+            string path = Path.Combine(Path.GetTempPath(), $"s07-commission-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(path);
+                store.Save(path, reserved);
+                var loaded = new SimulationEngine(store.Load(path));
+                for (int round = 0; round < reserved.Time!.Rules.MaximumBattleRounds &&
+                    loaded.Snapshot().BoardBattle!.Phase == BoardBattlePhase.Active; round++)
+                    loaded.Step(true);
+                var cleared = loaded.Snapshot();
+                Check(cleared.Hunts.Single(mission => mission.Id == hunt.Id).Kills == 1 &&
+                    cleared.HuntReceipts.Count(receipt => receipt.CombatId == fight.Id && receipt.MissionId == hunt.Id) == 1 &&
+                    Inventory.Balance(cleared, player.Id, "contribution") == contribution + hunt.RewardPerKill &&
+                    cleared.HexMap!.NodeHistory!.Single(node => node.Id == den.Id).ClosedAt.HasValue &&
+                    DemoWildlifeDanger.At(cleared, denTile) < danger, "The hunt reward, den closure and travel danger did not settle together");
+                loaded.Step();
+                Check(loaded.Snapshot().HuntReceipts.Count(receipt => receipt.CombatId == fight.Id) == 1,
+                    "A settled den awarded the commission again");
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }),
         ("S07 a failed hunt at a dangerous hex opens and restores one real predator battle", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

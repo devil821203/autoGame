@@ -7,8 +7,19 @@ internal static class HuntActions
     internal static string? Validate(WorldState w, ActionIntent i)
     {
         var a = w.Characters.Single(c => c.Id == i.ActorId);
-        return w.HuntRules is { } r && a.OrganizationId == r.OrganizationId && i.ResourceId == "combat" && i.Quantity == 1 && i.DurationTicks == 0 && i.MissionId is null &&
-            PartyActions.Available(w, a.Id) && w.Hunts.Any(h => h.Id == i.TargetId && h.OrganizationId == a.OrganizationId && h.DeadlineTick > w.Clock.Tick && h.Kills < h.Required && !h.Participants.Contains(a.Id)) ? null : "Hunt mission unavailable";
+        if (w.HuntRules is not { } rules || a.OrganizationId != rules.OrganizationId || i.ResourceId != "combat" ||
+            i.Quantity != 1 || i.DurationTicks != 0 || i.MissionId is not null || !PartyActions.Available(w, a.Id) ||
+            !w.Hunts.Any(h => h.Id == i.TargetId && h.OrganizationId == a.OrganizationId &&
+                h.DeadlineTick > w.Clock.Tick && h.Kills < h.Required && !h.Participants.Contains(a.Id)))
+            return "Hunt mission unavailable";
+        return AtBoard(w, a) ? null : "須在發布清剿委託的宗門據點接取有效委託。";
+    }
+
+    internal static bool AtBoard(WorldState world, CharacterState actor)
+    {
+        if (world.HexMap is not { DemoWildlifeDanger: not null } map) return true;
+        return actor.OrganizationId is { } owner && map.Sites.Any(site =>
+            site.OrganizationId == owner && SceneSites.IsAt(map, actor, site.Anchor));
     }
     internal static void Accept(WorldState w, ActionIntent i)
     {

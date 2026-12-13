@@ -11,6 +11,7 @@ public partial class ExpeditionPanel : VBoxContainer
     public string DisplayText => details.Text;
     public event Action<ActionIntent>? Requested;
     private OptionButton contacts = null!, invitations = null!, hunts = null!;
+    private Button acceptHunt = null!;
     private RichTextLabel details = null!;
     private string[] contactIds = [], invitationIds = [], huntIds = [];
     public override void _Ready()
@@ -20,10 +21,18 @@ public partial class ExpeditionPanel : VBoxContainer
         Button(row, "邀請組隊", ActionKind.InviteParty); Button(row, "退出小隊", ActionKind.LeaveParty);
         var replies = new HFlowContainer(); AddChild(replies); invitations = new(); replies.AddChild(invitations);
         Button(replies, "接受邀請", ActionKind.AcceptParty); Button(replies, "拒絕邀請", ActionKind.DeclineParty);
-        var missions = new HFlowContainer(); AddChild(missions); hunts = new(); missions.AddChild(hunts); Button(missions, "接取清剿任務", ActionKind.AcceptHunt);
+        var missions = new HFlowContainer(); AddChild(missions); hunts = new(); missions.AddChild(hunts);
+        acceptHunt = Button(missions, "接取清剿任務", ActionKind.AcceptHunt);
+        acceptHunt.Name = "AcceptHuntCommission";
         details = new RichTextLabel { CustomMinimumSize = new(0, 330), SizeFlagsVertical = SizeFlags.ExpandFill }; AddChild(details);
     }
-    private void Button(Container row, string text, ActionKind kind) { var b = new Button { Text = text }; row.AddChild(b); b.Pressed += () => Command(kind); }
+    private Button Button(Container row, string text, ActionKind kind)
+    {
+        var button = new Button { Text = text };
+        row.AddChild(button);
+        button.Pressed += () => Command(kind);
+        return button;
+    }
     public void Command(ActionKind kind)
     {
         var w = ReadWorld(); string actor = w.ControlledCharacterId;
@@ -34,8 +43,10 @@ public partial class ExpeditionPanel : VBoxContainer
             ActionKind.AcceptHunt => hunts.Selected >= 0 && hunts.Selected < huntIds.Length ? huntIds[hunts.Selected] : null,
             _ => w.Parties.SingleOrDefault(p => p.Members.Contains(actor))?.Id
         };
-        if (target is not null) Requested?.Invoke(new("ui-expedition:" + w.NextSequence, actor, target, kind == ActionKind.AcceptHunt ? "combat" : "party", 1, 0, DecisionSource.Player, kind));
+        if (target is not null) Requested?.Invoke(Intent(w, actor, kind, target));
     }
+    private static ActionIntent Intent(WorldState world, string actor, ActionKind kind, string target) =>
+        new("ui-expedition:" + world.NextSequence, actor, target, kind == ActionKind.AcceptHunt ? "combat" : "party", 1, 0, DecisionSource.Player, kind);
     public void SelectContact(string id) { int index = Array.IndexOf(contactIds, id); if (index >= 0) contacts.Select(index); }
     private static void Fill(OptionButton box, string[] ids, Func<string, string> name)
     {
@@ -49,7 +60,10 @@ public partial class ExpeditionPanel : VBoxContainer
         var a = w.Characters.Single(c => c.Id == w.ControlledCharacterId);
         contactIds = w.Characters.Where(c => PartyActions.Nearby(w,a,c)).Select(c => c.Id).ToArray();
         invitationIds = w.PartyInvitations.Where(v => v.ToId == a.Id && v.Status == PartyInviteStatus.Pending && v.ExpiresTick > w.Clock.Tick).Select(v => v.Id).ToArray();
-        huntIds = w.Hunts.Where(h => h.OrganizationId == a.OrganizationId && h.Kills < h.Required && h.DeadlineTick > w.Clock.Tick && !h.Participants.Contains(a.Id)).Select(h => h.Id).ToArray();
+        huntIds = w.Hunts.Where(h => h.OrganizationId == a.OrganizationId && h.Kills < h.Required &&
+            h.DeadlineTick > w.Clock.Tick && !h.Participants.Contains(a.Id) &&
+            ActionValidator.Validate(w, Intent(w, a.Id, ActionKind.AcceptHunt, h.Id)) is null).Select(h => h.Id).ToArray();
+        acceptHunt.Disabled = huntIds.Length == 0;
         string Name(string id) => w.Characters.Single(c => c.Id == id).Name;
         Fill(contacts, contactIds, Name); Fill(invitations, invitationIds, id => Name(w.PartyInvitations.Single(v => v.Id == id).FromId));
         Fill(hunts, huntIds, id => w.Hunts.Single(h => h.Id == id).Target == MonsterKind.Wolf ? "清剿狼" : "清剿山匪");

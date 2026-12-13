@@ -42,7 +42,7 @@ $cases = [ordered]@{
     'character-attributes-smoke' = @('CHARACTER_ATTRIBUTES_UI_SMOKE_PASS', 'skipped=True')
     'life-skills-smoke' = 'LIFE_SKILLS_UI_SMOKE_PASS'
     'settlement-smoke' = 'SETTLEMENT_MAP_INFLUENCE_VISIBILITY_PASS'
-    'expedition-smoke' = 'EXPEDITION_PLAYER_VISIBILITY_PASS'
+    'expedition-smoke' = @('EXPEDITION_PLAYER_VISIBILITY_PASS', 'DEMO_HUNT_BOARD_PASS')
     'demo-board-channels-smoke' = @('DEMO_BOARD_CHANNELS_PASS', 'DEMO_BOARD_ACCURACY_PASS', 'DEMO_BOARD_CRITICAL_PASS', 'DEMO_BOARD_CONTROL_PASS', 'DEMO_BOARD_ELEMENTS_PASS')
     'demo-spirit-deposit-smoke' = 'DEMO_SPIRIT_DEPOSIT_PASS'
     'demo-village-recruitment-smoke' = 'DEMO_VILLAGE_RECRUITMENT_PASS'

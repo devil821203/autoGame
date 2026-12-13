@@ -1,0 +1,5 @@
+2026-12-14 Asia/Taipei, baseline 76353c0, .NET SDK 8.0.428, Godot 4.7.2 stable mono.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s07-wolf-commission/core; dotnet .tools/s07-wolf-commission/core/Acceptance.dll --hex-geometry-only 76/76, no flags 758/758. Raw .tools/s07-wolf-commission/{rebuild,hex-retry,full}.log. First attempt drove a deferred player command without normal interactive advance; retained initial failed hex.log.
+dotnet build src/Presentation/CultivationGame.csproj -p:NuGetAudit=false; Godot --path src/Presentation --resolution 1280x720|1920x1080 -- --playable-demo --expedition-smoke: 2/2.
+Raw .tools/s08-known-weakness/retry-expedition-{1280x720,1920x1080}.log. DEMO_HUNT_BOARD_PASS and EXPEDITION_PLAYER_VISIBILITY_PASS. Normal action adapter used.
+Core verifies local acceptance, remote denial, actual travel, running SQLite battle, single contribution receipt and a lower danger once the den closes. Existing non-Demo expedition flow is preserved.
