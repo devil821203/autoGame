@@ -34,7 +34,7 @@ public static class DemoSoak
             string savedReport = Path.Combine(root, $"day-{savedDay:D6}.json");
             if (File.Exists(savedReport))
             {
-                ValidateDailyReport(savedReport, seed, savedDay, time);
+                VerifyDailyReport(savedReport, SerializeDailyReport(seed, savedDay, time, world));
             }
             else
             {
@@ -87,28 +87,30 @@ public static class DemoSoak
         }
     }
 
-    private static void ValidateDailyReport(string path, ulong seed, long day, long seconds)
+    internal static void VerifyDailyReport(string path, string expectedJson)
     {
+        var expected = JsonNode.Parse(expectedJson)!.AsObject();
         using var stream = File.OpenRead(path);
         try
         {
             using var document = JsonDocument.Parse(stream);
-            var report = document.RootElement;
-            if (report.ValueKind == JsonValueKind.Object &&
-                report.TryGetProperty("Seed", out var reportSeed) &&
-                reportSeed.ValueKind == JsonValueKind.Number && reportSeed.TryGetUInt64(out var actualSeed) &&
-                report.TryGetProperty("Day", out var reportDay) &&
-                reportDay.ValueKind == JsonValueKind.Number && reportDay.TryGetInt64(out var actualDay) &&
-                report.TryGetProperty("WorldSeconds", out var reportTime) &&
-                reportTime.ValueKind == JsonValueKind.Number && reportTime.TryGetInt64(out var actualTime) &&
-                actualSeed == seed && actualDay == day && actualTime == seconds)
-                return;
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException($"Invalid checkpoint report: {path}");
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                if (!seen.Add(property.Name) || !expected.TryGetPropertyValue(property.Name, out var value) ||
+                    !JsonNode.DeepEquals(value, JsonNode.Parse(property.Value.GetRawText())))
+                    throw new InvalidDataException($"Checkpoint report mismatch for {property.Name}: {path}");
+            }
+            foreach (string property in expected.Select(entry => entry.Key))
+                if (!seen.Contains(property))
+                    throw new InvalidDataException($"Checkpoint report missing {property}: {path}");
         }
         catch (JsonException error)
         {
             throw new InvalidDataException($"Invalid daily report JSON: {path}", error);
         }
-        throw new InvalidDataException($"Daily report does not match the checkpoint: {path}");
     }
 
     internal static string SerializeDailyReport(ulong seed, long day, long time, WorldState sample)

@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Cultivation.Domain;
 using Cultivation.Persistence;
 using Cultivation.Simulation;
@@ -26,21 +25,7 @@ public static class DemoSoakAudit
     public static void CheckpointReport(string checkpointPath, string reportPath)
     {
         var (seed, day, seconds, json) = ReadCheckpointReport(checkpointPath);
-        var expected = JsonNode.Parse(json)!.AsObject();
-        using var stream = File.OpenRead(reportPath);
-        using var report = JsonDocument.Parse(stream);
-        if (report.RootElement.ValueKind != JsonValueKind.Object)
-            throw new InvalidDataException($"Invalid checkpoint report: {reportPath}");
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var property in report.RootElement.EnumerateObject())
-        {
-            if (!seen.Add(property.Name) || !expected.TryGetPropertyValue(property.Name, out var value) ||
-                !JsonNode.DeepEquals(value, JsonNode.Parse(property.Value.GetRawText())))
-                throw new InvalidDataException($"Checkpoint report mismatch for {property.Name}: {reportPath}");
-        }
-        foreach (string property in expected.Select(entry => entry.Key))
-            if (!seen.Contains(property))
-                throw new InvalidDataException($"Checkpoint report missing {property}: {reportPath}");
+        DemoSoak.VerifyDailyReport(reportPath, json);
         Console.WriteLine($"D11_CHECKPOINT_AUDIT_PASS seed={seed} day={day} world_seconds={seconds}");
     }
 

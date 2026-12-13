@@ -83,7 +83,7 @@ internal static class SqlitePersistenceTests
             resource["Sources"]![source.Key] = source.Value!.GetValue<long>() + 1;
             resource["Available"] = resource["Available"]!.GetValue<long>() + 1;
             resource["Circulating"] = resource["Circulating"]!.GetValue<long>() + 1;
-            string editedReport = Path.Combine(root, "altered-report.json");
+            string editedReport = files.PathFor("altered-report.json");
             File.WriteAllText(editedReport, edited.ToJsonString());
             Reject(() => DemoSoakAudit.CheckpointReport(firstCheckpoint, editedReport),
                 "Checkpoint audit accepted a balanced report with altered resources");
@@ -93,16 +93,21 @@ internal static class SqlitePersistenceTests
                 "The second checkpoint was lost when report publication failed");
 
             string thirdReport = Path.Combine(root, "day-000003.json");
+            var correctDay = JsonNode.Parse(DemoSoakAudit.CreateCheckpointReport(checkpoint))!.AsObject();
             Directory.CreateDirectory(thirdReport);
             try
             {
                 byte[] checkpointBefore = File.ReadAllBytes(checkpoint);
+                var wrongContent = (JsonObject)correctDay.DeepClone();
+                wrongContent["LivingResidents"] = correctDay["LivingResidents"]!.GetValue<int>() + 1;
                 foreach (string wrongReport in new[]
                 {
                     "{",
                     """{"Seed":73420,"Day":2,"WorldSeconds":172800}""",
                     """{"Seed":73419,"Day":1,"WorldSeconds":172800}""",
-                    """{"Seed":73419,"Day":2,"WorldSeconds":86400}"""
+                    """{"Seed":73419,"Day":2,"WorldSeconds":86400}""",
+                    wrongContent.ToJsonString(),
+                    correctDay.ToJsonString().Insert(1, "\"Seed\":73419,")
                 })
                 {
                     File.WriteAllText(secondReport, wrongReport);
@@ -115,6 +120,11 @@ internal static class SqlitePersistenceTests
             {
                 Directory.Delete(thirdReport);
             }
+            string validReport = correctDay.ToJsonString();
+            File.WriteAllText(secondReport, validReport);
+            BlockPublication(thirdReport);
+            Check(store.Load(checkpoint).Time!.DiscreteEvents!.WorldTime == 3 * secondsPerDay &&
+                File.ReadAllText(secondReport) == validReport, "A valid report did not permit resume without rewriting it");
         }
         finally
         {
@@ -136,7 +146,7 @@ internal static class SqlitePersistenceTests
 
                 Check(Directory.Exists(destination), "Soak modified the publication obstacle");
                 Check(Directory.EnumerateFiles(root).All(file =>
-                    Path.GetFileName(file) is "d11.lock" or "d11-current.sqlite" or "day-000001.json" or "first-checkpoint.sqlite"),
+                    Path.GetFileName(file) is "d11.lock" or "d11-current.sqlite" or "day-000001.json" or "day-000002.json" or "first-checkpoint.sqlite"),
                     "Soak left a staged checkpoint or report");
             }
             finally
