@@ -1,0 +1,8 @@
+2026-12-13 S11 Windows x64 獨立候選，內容基準 cd889c8。
+從隔離 eaa8e3c 候選套用滿員停工修復、個人路徑查詢、命中及會心，保留同一來源相依。檔案與 SHA 在 .tools/s11-accuracy-critical-windows/source-{paths.txt,hashes.csv}。
+先在隔離 checkout 匯入，再執行 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/ExportPackage.ps1，補齊原有 Windows 操作說明後第二次成功。
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/VerifyPackage.ps1 -VerifyDisplayPreferences：45/45，失敗 0。戰棋獨立執行節點確認 DEMO_BOARD_ACCURACY_PASS 和 DEMO_BOARD_CRITICAL_PASS。
+原始輸出 .tools/s11-accuracy-critical-windows/{import.log,export-retry.log,windows.log,verified/demo-board-channels-smoke.log}。
+交付候選 document/evidence/CultivationDemo-Adjustment01-Combat-Accuracy-Windows-x64.zip
+SHA256 7F57F61740E2CB09EB530EFE7A8B1A5BF04CEB95E91CA886523BF8F690651EB3
+D12-R01 來源閉包、最低規格機、完整遊玩及整體效能仍待驗收。
