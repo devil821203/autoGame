@@ -163,8 +163,10 @@ internal static class SqlitePersistenceTests
                 string json = files.PathFor("payload.json");
                 new JsonWorldStore().Save(json, world);
                 using var bytes = File.OpenRead(json);
-                Check(db.Scalar("SELECT payload_hash FROM snapshot;") ==
-                    Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)), "Container hash differs from JSON bytes");
+                string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+                Check(db.Scalar("SELECT payload_hash FROM snapshot;") == hash, "Container hash differs from JSON bytes");
+                Check(SqliteWorldStore.VerifySegmentedPayload(path) == (bytes.Length, hash),
+                    "The read-only payload audit did not verify the original JSON length and hash");
             }
             var loaded = store.Load(path);
             Check(WorldCodec.Digest(world) == WorldCodec.Digest(loaded), "Segmented snapshot did not round-trip");
@@ -197,6 +199,7 @@ internal static class SqlitePersistenceTests
                 using (var db = new NativeSqlite(path, false)) db.Exec(mutation);
                 byte[] before = File.ReadAllBytes(path);
                 Reject(() => store.Load(path), "Damaged segmented snapshot was accepted");
+                Reject(() => SqliteWorldStore.VerifySegmentedPayload(path), "Payload audit accepted damaged segments");
                 Check(File.ReadAllBytes(path).SequenceEqual(before), "Loading changed a damaged segmented snapshot");
             }
         }),

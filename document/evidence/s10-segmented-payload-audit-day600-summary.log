@@ -1,0 +1,7 @@
+調整01-20261213 S10 / S01 | 2026-12-14 Asia/Taipei | 開發基準 4845906 後續
+修改 src/Persistence/SqliteWorldStore.cs、src/Headless/Program.cs 的指定命令區塊與 tests/Acceptance/SqlitePersistenceTests.cs。重用唯讀開啟、SQLite quick_check、分段 reader 與整份 SHA-256。現行載入仍完整執行世界校驗。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-segmented-payload-audit/core → 0 警告 0 錯誤。dotnet <out>/Acceptance.dll --sqlite-only → 19/19；完整 → 768/768。測試同 JSON 大小／雜湊，並拒缺段、額外段、段大小／內容及總大小／雜湊損壞。
+純 c0d71b6 自然 Seed 73419 的第 600 日日報與快照複本 .tools/s10-medicine-reprice-c0d71b6/day600/seed-73419-day600.{json,sqlite}。實際 SQLite 2633322496 bytes，檔案 SHA-256 ADE3F8BF4CB23287F1749A71751350EF69890B473F495229B434D932F3194631。
+dotnet <out>/Headless.dll --demo-segmented-payload-audit <D600.sqlite> → exit 0、8175 ms、有效 payload 2630416300 bytes、SHA-256 884C99A55D9FF906078176B54D5EE9C47FFF1B5DBF25AEA38E4DF915B5156EB3。另一次最大採樣工作集 40620032 bytes。原始 .tools/s10-segmented-payload-audit/{day600-direct,day600-direct-timing,performance}.log。
+dotnet <out>/Headless.dll --demo-soak-audit .tools/s10-medicine-reprice-c0d71b6/seed-73419 73419 600 → 日報稽核通過，世界秒 51840000、決策1036812、每日有決策。居民300、聚落人口120穩定；無正數生態群落29日、最近訂單成交第294日、成交活躍52日、末段306日。原始 .tools/s10-segmented-payload-audit/day600-daily-audit.log。
+未將資料流稽核等同完整世界校驗或快照與日報的逐欄比對。該次完整報告比對與另一種子的第600日尚待。

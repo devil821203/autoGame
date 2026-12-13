@@ -8,6 +8,8 @@ namespace Cultivation.Persistence;
 public sealed class SqliteWorldStore:IWorldStore
 {
     private const string ApplicationId="1129663572"; // CULT. Engineering format ID.
+    private const string SegmentedHeader =
+        "SELECT content_version,content_hash,payload_size,payload_hash,provider_version FROM snapshot WHERE id=1;";
     private readonly Action<string>? checkpoint;
     public SqliteWorldStore(){}
     internal SqliteWorldStore(Action<string> checkpoint)=>this.checkpoint=checkpoint;
@@ -53,14 +55,10 @@ public sealed class SqliteWorldStore:IWorldStore
     }
     public WorldState Load(string path)
     {
-        using var db=new NativeSqlite(Path.GetFullPath(path),true);
-        db.Exec("PRAGMA query_only=ON; BEGIN;");
-        string format = db.Scalar("PRAGMA user_version;");
-        if(db.Scalar("PRAGMA application_id;")!=ApplicationId || format is not ("1" or "2"))throw new InvalidDataException("Unsupported SQLite save schema/application");
-        if(db.Scalar("PRAGMA quick_check;")!="ok")throw new InvalidDataException("SQLite save failed integrity check");
+        using var db = OpenReadTransaction(path, out string format);
         using var row = db.Prepare(format == "1"
             ? "SELECT content_version,content_hash,payload,payload_hash,provider_version FROM snapshot WHERE id=1;"
-            : "SELECT content_version,content_hash,payload_size,payload_hash,provider_version FROM snapshot WHERE id=1;");
+            : SegmentedHeader);
         if (!row.Row()) throw new InvalidDataException("SQLite snapshot missing");
         string version = row.Text(0), contentHash = row.Text(1);
         string payloadHash = row.Text(3);
@@ -69,10 +67,7 @@ public sealed class SqliteWorldStore:IWorldStore
         if (format == "1") world = LoadLegacy(db, row, payloadHash);
         else
         {
-            long size = row.Integer(2);
-            ValidateSingleSnapshot(db, row);
-            if (size <= SqliteSnapshotSegments.SegmentSize)
-                throw new InvalidDataException("Invalid segmented SQLite snapshot size");
+            long size = ReadSegmentedSize(db, row);
             using var segments = db.Prepare("SELECT sequence, data FROM snapshot_segments ORDER BY sequence;");
             using var payload = new SqliteSnapshotSegments.Reader(segments, size, payloadHash);
             world = SaveMigration.ReadSegmented(payload);
@@ -81,6 +76,50 @@ public sealed class SqliteWorldStore:IWorldStore
         WorldIntegrity.Validate(world);
         if(world.Time?.Content is not {} content||content.ContentVersion!=version||ContentProfile.Fingerprint(content)!=contentHash)throw new InvalidDataException("SQLite content metadata mismatch");
         db.Exec("COMMIT;");return world;
+    }
+
+    public static (long PayloadBytes, string Sha256) VerifySegmentedPayload(string path)
+    {
+        using var db = OpenReadTransaction(path, out string format);
+        if (format != "2") throw new InvalidDataException("Expected a segmented SQLite snapshot.");
+        using var row = db.Prepare(SegmentedHeader);
+        if (!row.Row()) throw new InvalidDataException("SQLite snapshot missing");
+        string hash = row.Text(3);
+        long size = ReadSegmentedSize(db, row);
+        using (var segments = db.Prepare("SELECT sequence, data FROM snapshot_segments ORDER BY sequence;"))
+        using (var payload = new SqliteSnapshotSegments.Reader(segments, size, hash))
+            payload.CopyTo(Stream.Null);
+        db.Exec("COMMIT;");
+        return (size, hash);
+    }
+
+    private static NativeSqlite OpenReadTransaction(string path, out string format)
+    {
+        var db = new NativeSqlite(Path.GetFullPath(path), true);
+        try
+        {
+            db.Exec("PRAGMA query_only=ON; BEGIN;");
+            format = db.Scalar("PRAGMA user_version;");
+            if (db.Scalar("PRAGMA application_id;") != ApplicationId || format is not ("1" or "2"))
+                throw new InvalidDataException("Unsupported SQLite save schema/application");
+            if (db.Scalar("PRAGMA quick_check;") != "ok")
+                throw new InvalidDataException("SQLite save failed integrity check");
+            return db;
+        }
+        catch
+        {
+            db.Dispose();
+            throw;
+        }
+    }
+
+    private static long ReadSegmentedSize(NativeSqlite db, NativeSqlite.Statement row)
+    {
+        long size = row.Integer(2);
+        ValidateSingleSnapshot(db, row);
+        if (size <= SqliteSnapshotSegments.SegmentSize)
+            throw new InvalidDataException("Invalid segmented SQLite snapshot size");
+        return size;
     }
 
     private static WorldState LoadLegacy(NativeSqlite db, NativeSqlite.Statement row, string payloadHash)
