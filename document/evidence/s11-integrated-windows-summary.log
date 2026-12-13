@@ -1,0 +1,54 @@
+2026-12-13 | S11  狩獵前的醫藥、煉鐵與淡水整合 Windows 候選
+Source scope: 41b03a8 changes plus existing user working overlay; do not infer pure Git rebuild
+SDK 8.0.428 | Godot 4.7.2.stable.mono.official.ed1daf0bf
+dotnet build CultivationGame.csproj -c ExportRelease -p:NuGetAudit=false
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/WindowsDemo/ExportPackage.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/WindowsDemo/VerifyPackage.ps1 -VerifyDisplayPreferences
+First export: cached dependency audit hit offline NU1900; retry only disabled NuGet audit in the child process.
+Original export and checks: .tools/s04-farm-water/export-final, priority-windows.log, verified-final
+Archive: CultivationDemo-Adjustment01-Integrated-Windows-x64.zip
+SHA256 A94BC3785C1AB5FB1BBB9A33FE4BD5B84D9B480D3C53ACC47D6051DE01693C25
+43 passed, 0 failed, 0 skipped
+PASS journal-visibility-smoke
+PASS journey-journal-smoke
+PASS settlement-visibility-smoke
+PASS equipment-repair-smoke
+PASS specialists-smoke
+PASS display-settings-smoke
+PASS patrol-crowd-smoke
+PASS playable-demo-smoke
+PASS demo-den-smoke
+PASS demo-sound-smoke
+PASS player-panels-smoke
+PASS save-preview-smoke
+PASS market-orders-smoke
+PASS external-market-smoke
+PASS social-smoke
+PASS governance-smoke
+PASS sect-facility-smoke
+PASS combat-smoke
+PASS character-follow-smoke
+PASS character-attributes-smoke
+PASS life-skills-smoke
+PASS settlement-smoke
+PASS expedition-smoke
+PASS map-daylight-smoke
+PASS mission-visibility-smoke
+PASS regional-world-smoke
+PASS player-control-smoke
+PASS method-smoke
+PASS board-battle-smoke
+PASS sect-scene-smoke
+PASS hex-world-smoke
+PASS phase2-smoke
+PASS settlement-management-smoke
+PASS organization-labor-smoke
+PASS w8-construction-smoke
+PASS world-toolbar-1280x720
+PASS world-toolbar-1600x900
+PASS world-toolbar-1920x1080
+PASS save-restart-write
+PASS save-restart-read
+PASS display-preferences-write
+PASS display-preferences-read
+PASS display-preferences-invalid
