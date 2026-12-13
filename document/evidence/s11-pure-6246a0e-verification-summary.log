@@ -1,0 +1,7 @@
+2026-12-14 | 調整01 S11 | 純 Git 提交 6246a0e。
+git archive --format=zip -o .tools/s11-pure-6246a0e/source.zip 6246a0e，使用 .NET ZipFile 解至隔離位置。
+checkout/tests/WindowsDemo/ExportPackage.ps1 -Archive <zip> -EvidenceDirectory <export> -ProjectDirectory <checkout/src/Presentation> -GodotExecutable <Godot4.7.2 .NET> -ExportAppData <templates-profile>。
+checkout/tests/WindowsDemo/VerifyPackage.ps1 -Archive <zip> -EvidenceDirectory <verified> -VerifyDisplayPreferences。46/46 通過，0 失敗；新增可開採地點真實依地質的天然有限靈石礦，包含靈氣產生器與實際存量打坐。
+DEMO_SPIRIT_DEPOSIT_PASS remote_hidden=true owned_stock=true finite_withdrawal=true。原始檔 .tools/s11-pure-6246a0e/verify-command.log 與 verified/demo-spirit-deposit-smoke.log。
+交付 document/evidence/CultivationDemo-Adjustment01-Git-6246a0e-Windows-x64.zip，91636798 B，SHA256 BEDDAB86C002DDEB62B8F2599F4F418D9C5F3880AE1ACF5982742FA255607C43。
+仍待最低規格實機、正式人工遊玩、最新法術效率及下一階段規則另於新版封裝。此檔案可獨立執行，階段仍測試中。
