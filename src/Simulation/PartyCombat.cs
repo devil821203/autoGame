@@ -41,11 +41,14 @@ internal static class PartyCombat
         var random = new SeededRandom(w.RandomState); int damage = 0;
         foreach (var a in fighters)
             damage += CombatMath.Damage(CharacterProgression.Stats(a, w.Advancement).Attack, enemyStats.Defense,
-                b.PreparedAllies?.Contains(a.Id) == true ? r.PowerMultiplier : 1, (int)(random.NextUInt32() % (uint)(r.DamageVariance + 1)));
+                b.PreparedAllies?.Contains(a.Id) == true ? r.PowerMultiplier : 1, (int)(random.NextUInt32() % (uint)(r.DamageVariance + 1)),
+                r.PhysicalDefenseScale);
         string? hitTarget=null;int effectiveIncoming=0;
         if (fighters.Length > 0)
         {
-            var target = fighters[b.Rounds % fighters.Length]; int incoming = CombatMath.Damage(enemyStats.Attack, CharacterProgression.Stats(target, w.Advancement).Defense, 1, (int)(random.NextUInt32() % (uint)(r.DamageVariance + 1)));
+            var target = fighters[b.Rounds % fighters.Length];
+            int incoming = CombatMath.Damage(enemyStats.Attack, CharacterProgression.Stats(target, w.Advancement).Defense,
+                1, (int)(random.NextUInt32() % (uint)(r.DamageVariance + 1)), r.PhysicalDefenseScale);
             w.Characters[w.Characters.IndexOf(target)] = target with { Health = Math.Max(1, target.Health - incoming) };
             hitTarget=target.Id;effectiveIncoming=Math.Min(incoming,Math.Max(0,target.Health-1));
         }

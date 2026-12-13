@@ -25,6 +25,10 @@ public static class PlayableDemoScenario
             DemoDynamics = config.Read<DemoMindsetDynamics>(DemoMindsetDynamics.ConfigurationPath)
         };
         var topology = world.HexMap!.Regional!;
+        world.CombatRules = world.CombatRules! with
+        {
+            PhysicalDefenseScale = config.Read<int>("combat/playable-demo-physical-defense.json")
+        };
         world.HexMap.DemoWildlifeDanger = config.Read<DemoWildlifeDangerRules>(DemoWildlifeDangerRules.ConfigurationPath);
         var demoMarket = world.Time!.MarketOrders!;
         demoMarket.Settings = demoMarket.Settings with { Rules = demoMarket.Settings.Rules with

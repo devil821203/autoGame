@@ -515,3 +515,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `characters/playable-demo-attributes.json` 的 `InnateComprehension` 為布林規則，Demo 新局為 true，讀檔使用規則快照；缺值相容舊版為 false。啟用時悟性讀取角色起始欄位，炁功升級從既有加權表略過此項，保留舊快照的權重與已持有資料。
 
 `world/playable-demo-frontier.json` 的可選 `NorthCoast` 管理 Demo 初始地圖北側後續探索。`LandRows` 及 `VariationRows` 單位為六角列數，候選為 12 與 3。前者至少 1、後者至少 0，合計小於 `ChunkSize`。新局快照優先，舊檔缺值保持原地貌生成。已接 `RegionalFrontierGeneration`。
+
+`combat/playable-demo-physical-defense.json` 為新 Demo 的物理防禦半傷常數 K，正整數 1 至 1,000，候選值 100。原始物理量乘以 K／（K＋有效防禦），向下取整，沿用現行傷害的 1 至 100 範圍。設定只用於新局並保存在 `CombatRules`，讀檔以快照優先，缺值保持原規則。戰棋、一般及撤遠、隊伍和 AI 估算共用 `CombatMath`。

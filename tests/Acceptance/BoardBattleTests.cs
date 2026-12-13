@@ -9,6 +9,15 @@ internal static class BoardBattleTests
             ActionKind.BoardTurn, BoardTurn: new(w.BoardBattle.Id, w.BoardBattle.Round + 1, move, target));
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("S08 physical defense adds diminishing damage reduction and keeps the legacy calculation", () =>
+        {
+            int Damage(int defense) => CombatMath.Damage(100, defense, defenseScale: 100);
+            Check(Damage(0) == 100 && Damage(100) == 50 && Damage(200) == 33 && Damage(300) == 25,
+                "Additional defense did not have diminishing benefits");
+            Check(CombatMath.Damage(16, 10, 2, 1) == 23 &&
+                CombatMath.Damage(16, 10, 2, 1, defenseScale: 100) == 30,
+                "Legacy resistance or the existing power and variance inputs changed");
+        }),
         ("D08 playable wolf den settles the same rounds and population when watched or offscreen", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
@@ -67,6 +76,14 @@ internal static class BoardBattleTests
             Check(rounds.Length > 0 && rounds.SequenceEqual(unseen.Events
                 .Where(entry => entry.ActionId == engage.Id && entry.Kind == "BoardAttacked").Select(entry => entry.Detail)),
                 "Watched and offscreen battles applied different attacks");
+            int scale = WorldCodec.Clone(reserved).CombatRules!.PhysicalDefenseScale!.Value;
+            var initialAttacker = reserved.Characters.Single(actor => actor.Id == traveler.Id);
+            var initialDefender = reserved.Characters.Single(actor => actor.Id == wolf.Id);
+            int attack = CharacterProgression.Stats(initialAttacker, reserved.Advancement).Attack;
+            int defense = CharacterProgression.Stats(initialDefender, reserved.Advancement).Defense;
+            int expected = (int)Math.Clamp((long)attack * scale / (scale + defense), 1, 100);
+            var firstStrike = rounds.First(detail => detail.StartsWith($"{traveler.Id}->{wolf.Id}:", StringComparison.Ordinal));
+            Check(firstStrike == $"{traveler.Id}->{wolf.Id}:{expected}", "The board did not apply the saved physical defense rule");
             Check(seen.Combats.Single(encounter => encounter.Id == engage.Id) ==
                 unseen.Combats.Single(encounter => encounter.Id == engage.Id) &&
                 seen.Characters.Single(actor => actor.Id == traveler.Id).Health ==

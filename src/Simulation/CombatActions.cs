@@ -102,8 +102,10 @@ internal static class CombatActions
             var a = w.Characters[aIndex]; var b = w.Characters[bIndex];
             var aStats = CharacterProgression.Stats(a, w.Advancement); var bStats = CharacterProgression.Stats(b, w.Advancement);
             var random = new SeededRandom(w.RandomState);
-            int aDamage = CombatMath.Damage(aStats.Attack, bStats.Defense, battle.InitiatorBoost ? rules.PowerMultiplier : 1, (int)(random.NextUInt32() % (uint)(rules.DamageVariance + 1)));
-            int bDamage = CombatMath.Damage(bStats.Attack, aStats.Defense, battle.DefenderBoost ? rules.PowerMultiplier : 1, (int)(random.NextUInt32() % (uint)(rules.DamageVariance + 1)));
+            int aDamage = CombatMath.Damage(aStats.Attack, bStats.Defense, battle.InitiatorBoost ? rules.PowerMultiplier : 1,
+                (int)(random.NextUInt32() % (uint)(rules.DamageVariance + 1)), rules.PhysicalDefenseScale);
+            int bDamage = CombatMath.Damage(bStats.Attack, aStats.Defense, battle.DefenderBoost ? rules.PowerMultiplier : 1,
+                (int)(random.NextUInt32() % (uint)(rules.DamageVariance + 1)), rules.PhysicalDefenseScale);
             w.RandomState = random.State;
             bool aLost = a.Health <= bDamage, bLost = b.Health <= aDamage;
             w.Characters[aIndex] = a with { Health = Math.Max(1, a.Health - bDamage) };

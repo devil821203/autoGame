@@ -100,7 +100,8 @@ internal static class BoardBattleActions
                 if (target is not null && BoardBattleGeometry.CanTarget(actor, target, enemies))
                 {
                     var attack = CharacterProgression.Stats(Actor(id), w.Advancement); var defense = CharacterProgression.Stats(Actor(targetId), w.Advancement);
-                    int damage = (int)Math.Clamp((long)attack.Attack - defense.Defense, 1, 100);
+                    int damage = CombatMath.Damage(attack.Attack, defense.Defense,
+                        defenseScale: w.CombatRules?.PhysicalDefenseScale);
                     int index = w.Characters.FindIndex(c => c.Id == targetId);
                     w.Characters[index] = Actor(targetId) with { Health = Math.Max(0, Actor(targetId).Health - damage) };
                     EventDecisions.Request(w,targetId,DecisionTrigger.StateChanged);
