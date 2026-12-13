@@ -93,7 +93,8 @@ function Invoke-WindowCase {
 }
 
 try {
-    Expand-Archive -LiteralPath $zip -DestinationPath $sandbox
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $sandbox)
     foreach ($file in $requiredFiles) {
         $path = Join-Path $sandbox $file
         if (!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -eq 0) {
