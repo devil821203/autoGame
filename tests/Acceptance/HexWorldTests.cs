@@ -294,6 +294,77 @@ internal static class HexWorldTests
             }
             finally { if (File.Exists(file)) File.Delete(file); }
         }),
+        ("S04 mountain headwaters merge across a region boundary and keep their lake outlet on reload", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("River courses", 73419, role);
+            var repeated = PlayableDemoScenario.Create("River courses", 73419, role);
+            var map = world.HexMap!;
+            var rivers = map.RiverNetwork!;
+            Check(rivers.Reaches.Count > 0 && rivers.Reaches.SequenceEqual(repeated.HexMap!.RiverNetwork!.Reaches) &&
+                rivers.Reaches.SequenceEqual(WorldCodec.Deserialize(WorldCodec.Serialize(world)).HexMap!.RiverNetwork!.Reaches),
+                "Fresh river courses changed with the same seed or on reload");
+            var legacy = WorldCodec.Clone(world);
+            var legacyMap = legacy.HexMap!;
+            var oldFrontier = legacyMap.Regional!.Frontier!;
+            legacyMap.RiverNetwork = null;
+            legacyMap.Regional.Frontier = new()
+            {
+                Rules = oldFrontier.Rules with { Rivers = oldFrontier.Rules.Rivers! with { MountainHeadwaters = null } },
+                Published = oldFrontier.Published
+            };
+            var restoredLegacy = WorldCodec.Deserialize(WorldCodec.Serialize(legacy)).HexMap!;
+            Check(restoredLegacy.RiverNetwork is null && Enumerable.Range(-64, 129)
+                .Any(row => RegionGeometry.HasRiverEdge(restoredLegacy, new(-1, row), new(0, row - 1))),
+                "Legacy river bands were replaced on reload");
+
+            var firstPeak = new HexCoord(12, 20);
+            var secondPeak = new HexCoord(11, 21);
+            var lake = new HexCoord(18, 20);
+            map.Tiles = map.Tiles.Select(tile => tile with
+            {
+                Terrain = tile.Coord == lake ? HexTerrain.Lake : HexTerrain.Plains,
+                Mountain = tile.Coord == firstPeak || tile.Coord == secondPeak
+            }).ToList();
+            var frontier = map.Regional!.Frontier!;
+            map.Regional.Frontier = new() { Rules = frontier.Rules with { NorthCoast = null } };
+            HexRiverGeneration.EnableFresh(map);
+            var reaches = map.RiverNetwork!.Reaches.ToDictionary(reach => reach.From, reach => reach.To);
+            var tiles = map.Tiles.ToDictionary(tile => tile.Coord);
+            HexRiverGeneration.Validate(map, tiles);
+            Check(reaches.ContainsKey(firstPeak) && reaches.ContainsKey(secondPeak) &&
+                reaches.Any(pair => RegionGeometry.At(map, pair.Key) != RegionGeometry.At(map, pair.Value)) &&
+                reaches.Values.GroupBy(cell => cell).Any(group => group.Key != lake && group.Count() > 1),
+                "The two sources failed to merge or cross the regional seam");
+            Check(reaches.Where(pair => !reaches.ContainsKey(pair.Value)).All(pair => pair.Value == lake),
+                "A source failed to reach the lake");
+            Check(reaches.All(pair => RegionGeometry.HasRiverEdge(map, pair.Key, pair.Value) &&
+                RegionGeometry.HasRiverEdge(map, pair.Value, pair.Key)), "A saved reach is not visible to shared navigation");
+
+            var coastMap = repeated.HexMap!;
+            var northPeak = new HexCoord(6, 1);
+            coastMap.Tiles = coastMap.Tiles.Select(tile => tile with { Terrain = HexTerrain.Plains, Mountain = tile.Coord == northPeak }).ToList();
+            HexRiverGeneration.EnableFresh(coastMap);
+            var course = coastMap.RiverNetwork!.Reaches.ToArray();
+            Check(course.Any(reach => reach.From.R == 0 && reach.To.R == -1), "The river did not descend across the northern frontier");
+            var old = coastMap.Tiles.ToArray();
+            int worldWidth = coastMap.Regional!.Rules.Width * coastMap.Regional.Regions.Count;
+            for (int q = 0; q < worldWidth; q += coastMap.Regional.Frontier!.Rules.ChunkSize)
+                RegionalFrontierGeneration.Observe(coastMap, new(q, 0));
+            HexRiverGeneration.Validate(coastMap, coastMap.Tiles.ToDictionary(tile => tile.Coord));
+            Check(coastMap.Tiles.Take(old.Length).SequenceEqual(old) && coastMap.RiverNetwork.Reaches.SequenceEqual(course) &&
+                course.Any(reach => coastMap.Tiles.Any(tile => tile.Coord == reach.To && tile.Terrain == HexTerrain.Ocean)),
+                "Publishing the coastal chunk changed old land or failed to reveal the sea outlet");
+
+            var next = reaches[firstPeak];
+            var previous = next.Neighbors().First(cell => cell != firstPeak && map.Tiles.Any(tile => tile.Coord == cell));
+            tiles[previous] = tiles[previous] with { Mountain = true };
+            map.RiverNetwork = new([new(firstPeak, next), new(next, firstPeak), new(previous, next)]);
+            try { HexRiverGeneration.Validate(map, tiles); }
+            catch (InvalidDataException) { return; }
+            throw new Exception("A rooted river cycle survived validation");
+        }),
         ("S04 paid farm production uses its freshwater level and persists the actual harvest", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

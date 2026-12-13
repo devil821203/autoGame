@@ -13,8 +13,8 @@ internal static class RegionalFrontierGeneration
             throw new InvalidDataException($"{RulesPath}: invalid RoadTicks");
         if (frontier.Rules?.Rivers is { } rivers &&
             (rivers.Spacing is < 4 or > 1024 || rivers.CrossingTicks is < 1 or > 1000 ||
-             rivers.CrossingStamina is < 0 or > 100))
-            throw new InvalidDataException($"{RulesPath}: invalid Rivers.Spacing, Rivers.CrossingTicks or Rivers.CrossingStamina");
+             rivers.CrossingStamina is < 0 or > 100 || rivers.MountainHeadwaters is < 1 or > 64))
+            throw new InvalidDataException($"{RulesPath}: invalid river spacing, route cost or headwater count");
         if (frontier.Rules is not { ChunkSize: >= 2 and <= 128 } rules ||
             topology.Rules.Width % rules.ChunkSize != 0 || topology.Rules.Height % rules.ChunkSize != 0 ||
             rules.ForestPercent is < 0 or > 100 || rules.DesertPercent is < 0 or > 100 ||
@@ -81,7 +81,7 @@ internal static class RegionalFrontierGeneration
         }
     }
 
-    private static bool IsOcean(HexCoord cell, ulong seed, int size, FrontierCoastRules coast)
+    internal static bool IsOcean(HexCoord cell, ulong seed, int size, FrontierCoastRules coast)
     {
         // Use absolute coordinates, so neighboring chunks always publish the same coast.
         long phase = ((long)cell.Q + (long)(seed % (uint)size)) % size;

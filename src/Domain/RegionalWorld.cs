@@ -14,7 +14,9 @@ public sealed record FrontierRules(int ChunkSize, int ForestPercent, int DesertP
 public sealed record FrontierCoastRules(int LandRows, int VariationRows);
 public sealed record RiverRules(int Spacing, int CrossingTicks,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    int? CrossingStamina = null);
+    int? CrossingStamina = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? MountainHeadwaters = null);
 public sealed class RegionalFrontier
 {
     public required FrontierRules Rules { get; init; }
@@ -37,6 +39,7 @@ public static class RegionGeometry
     public static bool HasRiverEdge(HexMapState map, HexCoord from, HexCoord to)
     {
         if (map.Regional is not { Frontier.Rules.Rivers: { } rules } topology || !from.IsAdjacentTo(to)) return false;
+        if (map.RiverNetwork is { } rivers) return rivers.ContainsEdge(from, to);
         // Boundaries between bands form continuous polylines on shared hex edges.
         // The triangle wave shifts those bands without depending on chunk discovery.
         int spacing = rules.Spacing;

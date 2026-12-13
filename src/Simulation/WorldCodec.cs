@@ -35,8 +35,9 @@ public static class WorldCodec
             }
             if (info.Type == typeof(HexMapState))
             {
-                info.Properties.Single(property => property.Name == nameof(HexMapState.Tiles))
-                    .ShouldSerialize = static (_,_) => false;
+                foreach (var property in info.Properties)
+                    if (property.Name is nameof(HexMapState.Tiles) or nameof(HexMapState.RiverNetwork))
+                        property.ShouldSerialize = static (_, _) => false;
                 return;
             }
             if (info.Type == typeof(ActionRuntimeState) || info.Type == typeof(WorldTimeState))
@@ -102,7 +103,10 @@ public static class WorldCodec
                     StringComparer.Ordinal)!;
         }
         if (world.HexMap is { } map)
+        {
             clone.HexMap!.Tiles = map.Tiles is null ? null! : new(map.Tiles);
+            clone.HexMap.RiverNetwork = map.RiverNetwork;
+        }
         return clone;
     }
 

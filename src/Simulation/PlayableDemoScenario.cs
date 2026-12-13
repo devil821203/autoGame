@@ -45,6 +45,7 @@ public static class PlayableDemoScenario
         }};
         topology.Frontier = new() { Rules = config.Read<FrontierRules>(RegionalFrontierGeneration.RulesPath) };
         RegionalFrontierGeneration.Validate(topology);
+        HexRiverGeneration.EnableFresh(world.HexMap);
         PopulateWolfDen(world,config);
         PopulateRegions(world, config, performanceResidents, role);
         PopulateSettlements(world,config);

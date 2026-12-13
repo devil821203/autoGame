@@ -529,3 +529,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `world/playable-demo-wild-hunting.json` 是 Demo 新局野地小型獵物候選。平地 40、荒地 12、森林 +25、淡水 +8，最後限制 0–100。成功探獵降低 20、落空降低 5、每世界日回復 8。前兩個基值、回復及扣減各 1–100，兩種加成 0–100，落空扣減不高於成功。固定 AP 與體力沿用共用執行規則。快照優先，舊檔無欄位時不開啟該候選。
 
 `settlements/playable-demo-population-water.json` 為正常 Demo 聚落日結正成長的淡水倍率。候選缺水 0.75、普通 1.00、充足 1.25，正值遞增且最多 2。既有生活消耗流程先結算，正盈餘依地點淡水向下取整；缺額維持原扣分。新局規則隨快照保存，舊檔缺值沿用原規則。
+
+`world/playable-demo-frontier.json` 的 `Rivers.MountainHeadwaters` 設定最大山源數，候選 12，單位為山源地格數，可選 1–64。新局以固定湖海及下降的代理地勢產生固定河道，保存入快照，舊檔缺值繼續採用 Spacing 河帶規則。CrossingTicks、CrossingStamina、橋及淡水效果仍用共用入口。

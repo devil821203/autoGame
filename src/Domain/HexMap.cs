@@ -93,6 +93,8 @@ public sealed class HexMapState
     public List<HexTile> Tiles { get; set; } = [];
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public List<HexBridge>? Bridges { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public HexRiverNetwork? RiverNetwork { get; set; }
     public List<HexJourney> Journeys { get; set; } = [];
     public List<BuildingDefinition> BuildingDefinitions { get; set; } = [];
     public List<HexBuilding> Buildings { get; set; } = [];

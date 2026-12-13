@@ -1,0 +1,34 @@
+2026-12-13 | S04 山源河流及跨區、北岸、舊河帶相容
+Code baseline dev 6ec446e | .NET SDK 8.0.428 | Godot 4.7.2 Stable Mono | seed 73419
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s04-river-network/final-core
+dotnet .tools/s04-river-network/final-core/Acceptance.dll --hex-geometry-only
+dotnet .tools/s04-river-network/final-core/Acceptance.dll
+Godot --path src/Presentation --resolution <1280x720|1920x1080> -- --map-daylight-smoke
+Godot --path src/Presentation --resolution 1280x720 -- --playable-demo-smoke
+.tools/s04-river-network/final-core-hex.log
+PASS S04 mountain headwaters merge across a region boundary and keep their lake outlet on reload
+PASS D02 river seams agree in either exploration direction and crossing costs survive restore
+55/55 passed
+.tools/s04-river-network/final-core-full.log
+PASS S04 mountain headwaters merge across a region boundary and keep their lake outlet on reload
+PASS D02 river seams agree in either exploration direction and crossing costs survive restore
+722/722 passed
+.tools/s04-river-network/gui-1280x720.log
+MAP_FRESHWATER_PASS observed=true unknown_hidden=true readonly=true
+MAP_DAYLIGHT_PASS midnight=466249ff noon=809a59ff fog=27302eff restored=true
+.tools/s04-river-network/gui-1920x1080.log
+MAP_FRESHWATER_PASS observed=true unknown_hidden=true readonly=true
+MAP_DAYLIGHT_PASS midnight=466249ff noon=809a59ff fog=27302eff restored=true
+.tools/s04-river-network/playable.log
+PLAYABLE_DEMO_ROLE_ACTIVITY_PASS mortal
+PLAYABLE_DEMO_ROLE_ACTIVITY_PASS wanderer
+PLAYABLE_DEMO_ROLE_ACTIVITY_PASS disciple
+PLAYABLE_DEMO_ROLE_ACTIVITY_PASS sect-leader
+PLAYABLE_DEMO_ROLE_ACTIVITY_PASS merchant
+PLAYABLE_DEMO_ROLE_ACTIVITY_PASS physician
+PLAYABLE_DEMO_ROLE_ACTIVITY_PASS pharmacist
+PLAYABLE_DEMO_ROLE_ACTIVITY_PASS smith
+PLAYABLE_DEMO_ENTRY_SMOKE_PASS
+初次 54/55：原 D02 階段的西側帶狀河流驗收對新導流模型套了舊演算法期望；原條件整套保留在缺新規則的舊檔情境。新測試檢查同種子、登入存檔、跨區合流、實際出海、拒絕含環及舊檔。
+原工作樹 RegionalWorldTests.cs 有既有未提交測試，本地整合以原完整測試的舊河帶情境驗證，未將該檔既有測試和變更提交。HexWorldTests.cs 單檔含新河流及舊檔驗收。
+曾與既有測試並行而鎖住共用 bin。隔離 -o 確認建置成功、區域 55/55、完整 722/722。Windows 最新交付早於山源河流候選。

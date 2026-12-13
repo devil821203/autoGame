@@ -56,6 +56,7 @@ internal static class HexIntegrity
             if (!tilesByCell.TryAdd(t.Coord,t) || !Enum.IsDefined(t.Terrain) || (map.Regional?.Frontier is null && (t.Coord.Q is < -128 or > 128 || t.Coord.R is < -128 or > 128)) ||
                 t.LocalOrganizationId is not null && !w.Organizations.Any(o => o.Id == t.LocalOrganizationId))
                 throw new InvalidDataException("Invalid hex territory");
+        HexRiverGeneration.Validate(map, tilesByCell);
         if (map.Bridges is { } bridges)
         {
             var directions = new HashSet<(HexCoord, HexCoord)>();
