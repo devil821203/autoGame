@@ -1,0 +1,10 @@
+2026-12-14 Asia/Taipei | 調整01 S11/D12 | Windows f60efcd
+純來源 f60efcd，Godot Mono 4.7.2、.NET SDK 8.0.428。新增 NPC 發生時的開發者日誌。
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/ExportPackage.ps1 -Archive <zip> -EvidenceDirectory <export> -ProjectDirectory <isolated-checkout>/src/Presentation -GodotExecutable <Godot console> -ExportAppData <isolated export profile>
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/VerifyPackage.ps1 -Archive <zip> -EvidenceDirectory <verified> -VerifyDisplayPreferences。初次 51/51；新增便攜完整性必要檢查後針對相同 ZIP 再執行 51/51；0 失敗。
+同版隔離 dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o <core>；dotnet <core>/Acceptance.dll。754/754，0 警告、0 錯誤。
+ZIP document/evidence/CultivationDemo-Adjustment01-Git-f60efcd-Windows-x64.zip 92120876 bytes；SHA256 E6A244416206F72F9DA6A36CAB8786ED544765BB49768E63298851A717DB83FC。
+同一大版的 d331f4b ZIP，以獨立空 DOTNET_ROOT、DOTNET_ROOT_X64 及 DOTNET_MULTILEVEL_LOOKUP=0 開實際程式，程式退出 0。觀察載入的 CoreCLR、HostFXR、HostPolicy 全部位於 ZIP 解壓之資料夾。內含 Microsoft.NETCore.App 8.0.34。
+同一 d331f4b 的隔離 ZIP 副本只移除 coreclr.dll，新驗證於啟動前以退出 1 拒絕；原 ZIP 沒有異動。初次腳本缺載 IO.Compression 型別，補載後完整重試。原始 missing.err、loaded-runtime.json、fully-verified.log 在 .tools/s11-bundled-runtime-probe。
+前一重建試驗 `.tools/s11-pure-f60efcd/{export-command,verify-command,core-build,core-regression}.log`，手冊來源後續加入 .NET 及事件操作與最近容量，並在下一 ZIP 逐位元驗。
+人工遊玩、指定硬體和素材仍待。查提交 git log -1 --format=%H -- document/evidence/s11-f60efcd-portability-summary.log。

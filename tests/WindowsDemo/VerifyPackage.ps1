@@ -16,6 +16,11 @@ $requiredFiles = @(
     'CultivationDemo.pck',
     'Windows_Demo_操作說明.md',
     'data_CultivationGame_windows_x86_64/CultivationGame.dll',
+    'data_CultivationGame_windows_x86_64/CultivationGame.runtimeconfig.json',
+    'data_CultivationGame_windows_x86_64/coreclr.dll',
+    'data_CultivationGame_windows_x86_64/hostfxr.dll',
+    'data_CultivationGame_windows_x86_64/hostpolicy.dll',
+    'data_CultivationGame_windows_x86_64/System.Private.CoreLib.dll',
     'data_CultivationGame_windows_x86_64/config/characters/playable-demo-roles.json'
 )
 $previousProfile = $env:APPDATA
@@ -101,6 +106,11 @@ try {
         if (!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -eq 0) {
             throw "Windows Demo 封裝缺少必要檔案或檔案為空：$file"
         }
+    }
+    $runtimeConfigPath = Join-Path $sandbox 'data_CultivationGame_windows_x86_64/CultivationGame.runtimeconfig.json'
+    $runtimeConfig = Get-Content -LiteralPath $runtimeConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($runtimeConfig.runtimeOptions.includedFrameworks.name -notcontains 'Microsoft.NETCore.App') {
+        throw "Windows Demo 封裝的執行設定未宣告內含 .NET 執行階段"
     }
     $exe = (Get-Item -LiteralPath (Join-Path $sandbox 'CultivationDemo.exe')).FullName
     $retainSandbox = $true
