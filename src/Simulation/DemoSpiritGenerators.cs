@@ -44,6 +44,8 @@ internal static class DemoSpiritGenerators
             throw new InvalidDataException("Incomplete Demo spirit generator configuration");
         var rules = generators.Rules;
         rules.Validate();
+        // The main ledger pass rejects any source rows when no receipt exists.
+        if (generators.Receipts.Count == 0) return;
         var buildings = map.Buildings.Where(item => item.DefinitionId == DemoSpiritGeneratorRules.BuildingId)
             .ToDictionary(item => item.Id, StringComparer.Ordinal);
         var issues = world.Ledger.Where(entry => entry.From == Source).ToLookup(entry => entry.ActionId, StringComparer.Ordinal);

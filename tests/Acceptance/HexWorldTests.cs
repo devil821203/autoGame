@@ -80,6 +80,10 @@ internal static class HexWorldTests
             var leader = world.Characters.Single(person => person.Id == world.ControlledCharacterId);
             string owner = leader.OrganizationId!;
             var map = world.HexMap!;
+            var emptyForgery = WorldCodec.Clone(world);
+            emptyForgery.Ledger.Add(new(emptyForgery.NextSequence++, 0, "s06-unbacked-generator",
+                DemoSpiritGenerators.Source, owner, "spirit-stone", 1, DemoSpiritGenerators.Reason));
+            Reject(emptyForgery);
             var definition = map.BuildingDefinitions.Single(item => item.Id == DemoSpiritGeneratorRules.BuildingId);
             var site = map.Tiles.First(tile => tile.LocalOrganizationId == owner && HexNavigation.Passable(tile) &&
                 map.Buildings.All(building => building.Coord != tile.Coord));

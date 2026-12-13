@@ -144,6 +144,9 @@ public static class WorldIntegrity
         var orderAndMissionAccounts = world.Missions.Select(mission => MissionActions.Account(mission.Id)).ToHashSet(StringComparer.Ordinal);
         if (world.Time?.MarketOrders is { } market)
             foreach (var order in market.Orders.Values) orderAndMissionAccounts.Add(MarketOrders.Account(order.Id));
+        bool villageRecruitment = world.DemoVillageRecruitment is not null;
+        var villageRecruitmentIds = villageRecruitment && world.MemberRecruitments.Count > 0
+            ? world.MemberRecruitments.Select(receipt => receipt.Id).ToHashSet(StringComparer.Ordinal) : null;
         bool KnownAccount(string owner) => ownerSet.Contains(owner) || owner.StartsWith("$escrow:", StringComparison.Ordinal) ||
             orderAndMissionAccounts.Contains(owner);
         foreach (var entry in LedgerInSequenceOrder(world.Ledger))
@@ -158,8 +161,9 @@ public static class WorldIntegrity
                 throw new InvalidDataException("Invalid wild food source");
             if (entry.Reason == DemoSpiritGenerators.Reason && entry.From != DemoSpiritGenerators.Source)
                 throw new InvalidDataException("Invalid spirit generation source");
-            if (entry.Reason == "RecruitHouseholdStock" && world.DemoVillageRecruitment is null)
-                throw new InvalidDataException("Village household assets without recruitment rules");
+            if ((entry.Reason == "RecruitHouseholdStock" || villageRecruitment && entry.Reason == "MemberRecruitmentFee") &&
+                villageRecruitmentIds?.Contains(entry.ActionId) != true)
+                throw new InvalidDataException("Unbacked village recruitment money or household assets");
             if (entry.Reason == "TravelRationConsumed" && (world.Time?.TravelRations is null || !characters.Contains(entry.From) ||
                 entry.To != "consumed" || entry.ResourceId != "food" || entry.Quantity != 1))
                 throw new InvalidDataException("Invalid travel ration consumption");
@@ -180,7 +184,8 @@ public static class WorldIntegrity
             }
             else if (entry.From == "$recruitment")
             {
-                if(world.MemberRecruitmentRules is null)throw new InvalidDataException("Recruitment source without rules");
+                if(world.MemberRecruitmentRules is null || villageRecruitment)
+                    throw new InvalidDataException("Recruitment issuance without eligible rules");
             }
             else if (entry.From == "$external-market")
             {
@@ -196,8 +201,8 @@ public static class WorldIntegrity
             }
             else if (entry.From == DemoSpiritGenerators.Source)
             {
-                if (world.HexMap?.DemoSpiritGenerator is null)
-                    throw new InvalidDataException("Spirit generation without configuration");
+                if (world.HexMap?.DemoSpiritGenerator?.Receipts.Count is null or 0)
+                    throw new InvalidDataException("Spirit generation without a receipt");
             }
             else if (entry.From == "$settlement-residents")
             {

@@ -1,0 +1,6 @@
+2026-12-14 | 調整01 S10 驗證帳本掃描。
+無靈氣產生收據時省略第二次帳本分組，原帳本檢查逐筆拒絕無收據產出。村民招募費與家戶資產的唯一來源在同一次帳本檢查核對。
+相同純 0f05ffb Seed73419 首年 SQLite，dotnet Headless.dll --demo-validation-benchmark .tools/s11-pure-0f05ffb/soak/seed-73419/year-1.sqlite。
+10次中位數 865.818→811.500 ms，平均配置 110572478→110452473 B。兩版摘要相同 2E78707738F22AC7CF5D6DECE9E31C9C80C400E164BC4D64EC63F929354EF549。背景有其他長測，數值為一次配對觀察。
+Acceptance.dll --hex-geometry-only 74/74，完整 750/750，含無產生器收據偽造、真實產生及招募資產的核對。
+原始 .tools/s10-sparse-issuance-validation/{before,after,core-build,hex,full}.log。未改任何 JSON／SQLite 格式或帳本歷史。目標實機及多年度快照成本仍待。

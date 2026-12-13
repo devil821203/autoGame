@@ -18,10 +18,6 @@ internal static class OrganizationLaborIntegrity
                 var memberIds = w.MemberRecruitments.Select(receipt => receipt.Id).ToHashSet(StringComparer.Ordinal);
                 if (memberIds.Count > 0)
                     ValidateMembers(w, options, w.Ledger.Where(entry => memberIds.Contains(entry.ActionId)).ToLookup(entry => entry.ActionId));
-                if (w.Ledger.Any(entry => (entry.From == OrganizationLaborActions.RecruitSource ||
-                    entry.Reason is "MemberRecruitmentFee" or "RecruitHouseholdStock") &&
-                    !memberIds.Contains(entry.ActionId)))
-                    throw new InvalidDataException("Unbacked member recruitment ledger");
             }
             return;
         }
