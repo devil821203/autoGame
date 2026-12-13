@@ -1,0 +1,9 @@
+{
+  "Id": "refine-iron",
+  "Skill": "Smithing",
+  "Inputs": { "mineral": 1 },
+  "Output": "iron-material",
+  "Ticks": 3,
+  "DesiredStock": 2,
+  "RequiredLocation": "town"
+}

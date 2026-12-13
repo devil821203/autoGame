@@ -24,6 +24,66 @@ internal static class HexWorldTests
             ActionKind.ConstructBuilding, MissionId: w.HexMap.BuildingDefinitions[0].Id, OrganizationId: "sect");
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("S06 a physician can deliver surplus herbs while retaining enough medicine for patients", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "merchant");
+            var world = PlayableDemoScenario.Create("醫師餘藥", 73419, role);
+            var region = world.HexMap!.Regional!.Regions[0];
+            var physician = world.Characters.Single(actor => actor.Id == "npc:01");
+            Check(physician.TestProfession == TestProfession.Physician, "The scenario did not provide its physician");
+            var reserves = DemoMarketTransport.MaterialRequirements(world, physician, world.LifeSystem!);
+            Stock("herb", reserves["herb"] * 4);
+            Stock("ointment", reserves["ointment"]);
+            Stock("spirit-stone", physician.DesiredStones);
+            long price = world.Time!.MarketOrders!.Settings.BasePrices["herb"];
+            var bid = new ActionIntent("physician-surplus-bid", world.ControlledCharacterId, region.MarketOwner,
+                "herb", 2, 0, DecisionSource.Player, ActionKind.PlaceMarketBuy, LimitPrice: price);
+            var engine = new SimulationEngine(world);
+            Check(DemoMarketTransport.Survey(world, physician, DecisionSource.Npc) is null,
+                "A physician left for an optional sale during the configured work shift");
+            long shiftEnd = world.SettlementDailyEconomy!.Ages!.HoursPerShift!.Value * 3600L;
+            engine.AdvanceTo(shiftEnd);
+            engine.Submit(bid);
+            engine.AdvanceTo(shiftEnd + MarketOrders.Duration(world));
+            var observed = engine.Snapshot();
+            var medicalDuty = WorldCodec.Clone(observed);
+            int patientIndex = medicalDuty.Characters.FindIndex(candidate => candidate.Id != physician.Id &&
+                candidate.Id != world.ControlledCharacterId && !candidate.Hostile);
+            medicalDuty.Characters[patientIndex] = medicalDuty.Characters[patientIndex] with
+            {
+                RegionId = physician.RegionId, DemoLocationId = physician.DemoLocationId,
+                HexPosition = physician.HexPosition, Health = 50
+            };
+            Check(DemoMarketTransport.Survey(medicalDuty, physician, DecisionSource.Npc) is null,
+                "A physician left a visible patient before the local treatment");
+            var trip = DemoMarketTransport.Survey(observed, physician, DecisionSource.Npc);
+            Check(trip is { Kind: ActionKind.Travel }, "Eligible physician did not choose the actual local market");
+            engine.Submit(trip!);
+            long arrival = MarketOrders.Now(observed) + HexNavigation.Duration(observed, physician, trip!.TargetId) *
+                DiscreteTime.SecondsPerStep(observed);
+            engine.AdvanceTo(arrival);
+            var arrived = engine.Snapshot();
+            var seller = arrived.Characters.Single(actor => actor.Id == physician.Id);
+            var offer = MarketOrderDecisions.LocalMaterialOrder(arrived, seller, DecisionSource.Npc);
+            Check(offer is { Kind: ActionKind.PlaceMarketSell, ResourceId: "herb", Quantity: 2 },
+                "An actual local offer did not use only the surplus");
+            engine.Submit(offer!);
+            engine.AdvanceTo(arrival + MarketOrders.Duration(arrived));
+            var after = engine.Snapshot();
+            Check(after.Time!.MarketOrders!.Fills.Any(fill => fill.BuyOrderId == bid.Id && fill.SellOrderId == offer!.Id) &&
+                Inventory.Balance(after, physician.Id, "herb") >= reserves["herb"] &&
+                Inventory.Balance(after, physician.Id, "ointment") >= reserves["ointment"],
+                "Medical holdings or the settled trade diverged");
+
+            void Stock(string item, long minimum)
+            {
+                long deficit = minimum - Inventory.Balance(world, physician.Id, item);
+                if (deficit > 0)
+                    world.Ledger.Add(new(world.NextSequence++, 0, $"physician-surplus:{item}", "$genesis",
+                        physician.Id, item, deficit, "Genesis"));
+            }
+        }),
         ("S06 a funded smith can sell surplus materials at a fair local bid without abandoning production stock", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

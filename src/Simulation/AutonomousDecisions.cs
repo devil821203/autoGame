@@ -84,6 +84,12 @@ internal static class AutonomousDecisions
                 QueuePriority(development, development.DecisionDetail ?? "Manage the actor's organization");
                 continue;
             }
+            if (w.Time?.MarketOrders?.Settings.Rules.DemoMarketSurveyBatches is not null &&
+                SectDuties.ConstructionDeliveries(w, actor, source)
+                    .Where(candidate => candidate.Intent.Kind is ActionKind.AcceptMission or ActionKind.DeliverMission)
+                    .Select(candidate => RouteCandidate(actor, candidate))
+                    .Any(candidate => QueuePriority(candidate.Intent, candidate.Reason, candidate.Score)))
+                continue;
             if ((MarketOrderDecisions.LocalMaterialOrder(w,actor,source) ??
                  MarketOrderDecisions.RestockHerbs(w,actor,source) ??
                  DemoMarketTransport.Choose(w,actor,source) ??
@@ -206,28 +212,8 @@ internal static class AutonomousDecisions
                 Source = source, Id = source == DecisionSource.Player ? $"player-auto:{actor.Id}:{w.Clock.Tick}" : c.Intent.Id } }).ToArray();
             if(w.Time?.MarketOrders is not null)candidates=candidates.Select(c=>MarketOrderDecisions.Map(w,actor,c)).OfType<ScoredAction>().ToArray();
             if (w.DemoMapEnabled)
-                candidates = candidates.Select(c =>
-                {
-                    var destination = TravelActions.RequiredLocation(c.Intent.Kind);
-                    if (destination is null || destination == actor.DemoLocationId || HexBuildingActions.HasService(w, actor, destination) || ActionValidator.ValidateForTravel(w, c.Intent) is not null) return c;
-                    travelTimes ??= new();
-                    var trip = (actor.RegionId, actor.DemoLocationId, actor.HexPosition, destination);
-                    if (!travelTimes.TryGetValue(trip, out long ticks))
-                    {
-                        ticks = w.HexMap is { } map
-                            ? (travelEstimator ??= new(map)).Estimate(actor, destination)
-                            : HexNavigation.Duration(w, actor, destination);
-                        travelTimes.Add(trip, ticks);
-                    }
-                    if (ticks == long.MaxValue) return c;
-                    if (c.Intent.MissionId is { } missionId)
-                    {
-                        long remaining = w.Missions.Single(m => m.Id == missionId).DeadlineTick - w.Clock.Tick;
-                        if (remaining <= 2 || ticks >= remaining - 2) return c;
-                    }
-                    return new ScoredAction(new(c.Intent.Id, actor.Id, destination, "travel", 1, 0, source, ActionKind.Travel),
-                        c.Score / (1 + ticks / (double)w.Rules.PlanLifetimeTicks), $"為{c.Intent.Kind}前往{destination}，旅行{ticks} Tick；依計畫期限折算旅行成本，抵達後重評。{c.Reason}");
-                }).OrderByDescending(c => c.Score).ThenBy(c => c.Intent.Kind).ToArray();
+                candidates = candidates.Select(candidate => RouteCandidate(actor, candidate))
+                    .OrderByDescending(candidate => candidate.Score).ThenBy(candidate => candidate.Intent.Kind).ToArray();
             var checkedCandidates = candidates.Select(c => (Candidate: c, Rejection: ValidateCandidate(c.Intent))).ToArray();
             var feasible = checkedCandidates.Where(c => c.Rejection is null).Select(c => c.Candidate);
             var oldPlan = w.Plans.SingleOrDefault(p => p.ActorId == actor.Id);
@@ -261,6 +247,32 @@ internal static class AutonomousDecisions
             w.Pending.Add(new(w.NextSequence++, choice.Intent with { Plan = plan, DecisionDetail = source == DecisionSource.Player ? "玩家自動排程；" + details : details }));
         }
         ActionExecutor.Emit(w, "autonomy", "DecisionBudget", evaluated.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+        ScoredAction RouteCandidate(CharacterState actor, ScoredAction candidate)
+        {
+            var intent = candidate.Intent;
+            var destination = TravelActions.RequiredLocation(intent.Kind);
+            if (destination is null || destination == actor.DemoLocationId || HexBuildingActions.HasService(w, actor, destination) ||
+                ActionValidator.ValidateForTravel(w, intent) is not null) return candidate;
+            travelTimes ??= new();
+            var trip = (actor.RegionId, actor.DemoLocationId, actor.HexPosition, destination);
+            if (!travelTimes.TryGetValue(trip, out long ticks))
+            {
+                ticks = w.HexMap is { } map
+                    ? (travelEstimator ??= new(map)).Estimate(actor, destination)
+                    : HexNavigation.Duration(w, actor, destination);
+                travelTimes.Add(trip, ticks);
+            }
+            if (ticks == long.MaxValue) return candidate;
+            if (intent.MissionId is { } missionId)
+            {
+                long remaining = w.Missions.Single(mission => mission.Id == missionId).DeadlineTick - w.Clock.Tick;
+                if (remaining <= 2 || ticks >= remaining - 2) return candidate;
+            }
+            return new(new(intent.Id, actor.Id, destination, "travel", 1, 0, intent.Source, ActionKind.Travel),
+                candidate.Score / (1 + ticks / (double)w.Rules.PlanLifetimeTicks),
+                $"為{intent.Kind}前往{destination}，旅行{ticks} Tick；依計畫期限折算旅行成本，抵達後重評。{candidate.Reason}");
+        }
 
         string? ValidateCandidate(ActionIntent intent) => ActionValidator.ValidateDecision(w, intent, byId, budgets);
 

@@ -39,6 +39,9 @@ internal static class LifeActions
             {
                 if(i.TargetId!=a.Id||!life.Recipes.Any(r=>r.Id==i.ResourceId))return "Unknown life recipe";
                 var r=life.Recipes.Single(r=>r.Id==i.ResourceId);
+                if (r.RequiredLocation is { } location && (w.HexMap is not { } map ||
+                    a.DemoLocationId != location || RegionGeometry.Resolve(map, a, location) != HexNavigation.Position(map, a)))
+                    return "製作需抵達配方指定的工作地點";
                 if(r.Slot is null&&!InventoryCapacity.CanReceive(w,a.Id,r.Output,1))return "Output capacity exceeded";
             }
             else

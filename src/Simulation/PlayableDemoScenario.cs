@@ -47,6 +47,7 @@ public static class PlayableDemoScenario
         PopulateWolfDen(world,config);
         PopulateRegions(world, config, performanceResidents, role);
         PopulateSettlements(world,config);
+        world.LifeSystem!.Recipes.Add(config.Read<LifeRecipe>("life/playable-demo-refine-iron.json"));
         PopulateCourtyards(world,config);
         world.HexMap.BuildingDefinitions.Add(config.Read<BuildingDefinition>("buildings/playable-demo-quarry.json"));
         int playerIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);

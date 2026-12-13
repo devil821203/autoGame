@@ -521,3 +521,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `economy/playable-demo-market-survey-batches.json` 是 Demo 職人自主到場詢價最低餘料批數，單位為配方批，候選 2，允許 1 至 10。原先須附保留一批投入，體力與 AP 驗證沿用正常旅行。再訪冷卻沿用訂單簿到期日數；到場才可觀察實價。新局快照保存，缺欄位的舊局保留只用有效親見訂單資訊的規則。
 
 `cultivation/playable-demo-experience-curve.json` 是正常 Demo 新局的候選曲線名稱，取自 `cultivation/playable-demo-experience-candidates.json` 的唯一名稱。現選 A（基數 100、每級 1.3 倍、跨重額外 2 倍），B 留作平衡比較。分數序列向上取整，選中參數保存於 `MortalTrainingRules`，缺值的原快照保留每重規則。長期平衡仍需較新世界重驗。
+
+`life/playable-demo-refine-iron.json` 為 Demo 鎮內鐵材配方。每批投入 1 礦料、產出 1 鐵材、耗時 3 Tick，原有製作技能、位置及材料門檻生效，NPC 保留 2 鐵材目標庫存。配方隨新局保存，缺少配方的舊檔沿用原規則。

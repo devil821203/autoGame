@@ -25,10 +25,13 @@ public static class LifeUtility
         foreach(var r in o.Recipes)
         {
             bool need=r.Slot=="weapon"?a.EquippedWeaponId is null&&a.CraftedWeaponId is null&&!o.OwnedEquipment.Any(g=>g.Slot=="weapon"):
-                r.Slot=="armor"?a.EquippedArmorId is null&&!o.OwnedEquipment.Any(g=>g.Slot=="armor"):o.Stock.GetValueOrDefault(r.Output)<(r.Output=="ointment"?2:1);
+                r.Slot=="armor"?a.EquippedArmorId is null&&!o.OwnedEquipment.Any(g=>g.Slot=="armor"):
+                o.Stock.GetValueOrDefault(r.Output)<(r.DesiredStock ?? (r.Output=="ointment"?2:1));
             if(!need||r.Inputs.Any(p=>o.Stock.GetValueOrDefault(p.Key)<p.Value))continue;
             double benefit=r.Slot is not null?(4*a.CombatDrive+a.GrowthWeight):(2*a.Caution+a.GrowthWeight);
-            yield return Offer(ActionKind.CraftLifeItem,a.Id,r.Id,benefit/r.Ticks,"依自身備藥／裝備缺口、材料、風險及工期評估生活製作");
+            string reason = r.DesiredStock is null ? "依自身備藥／裝備缺口、材料、風險及工期評估生活製作" :
+                "依既有原料、備料需求與工期評估加工";
+            yield return Offer(ActionKind.CraftLifeItem,a.Id,r.Id,benefit/r.Ticks,reason);
         }
     }
 }

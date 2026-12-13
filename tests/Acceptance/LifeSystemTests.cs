@@ -1,4 +1,5 @@
 using Cultivation.Domain;
+using Cultivation.Persistence;
 using Cultivation.Simulation;
 
 internal static class LifeSystemTests
@@ -10,6 +11,58 @@ internal static class LifeSystemTests
     static void Begin(SimulationEngine e,ActionIntent i){e.Submit(i);var r=e.Step(false);Check(r.Single(x=>x.IntentId==i.Id).Accepted,"Rejected "+i.Kind+": "+r.Single(x=>x.IntentId==i.Id).Reason);}
     static void Stock(WorldState w,string owner,string item,long qty)=>w.Ledger.Add(new(w.NextSequence++,0,"test-stock:"+w.NextSequence,"$genesis",owner,item,qty,"Genesis"));
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("S06 Demo iron refinement uses real ore and settles only once after restoring", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("鐵材加工", 73419, role);
+            var recipe = world.LifeSystem!.Recipes.Single(item => item.Id == "refine-iron");
+            string actor = world.ControlledCharacterId;
+            var intent = I("refine-iron-once", ActionKind.CraftLifeItem, recipe.Id, actor, actor);
+            Check(ActionValidator.Validate(world, intent) is not null, "Refinement was allowed without real input");
+            Stock(world, actor, "mineral", recipe.Inputs["mineral"]);
+            var smith = world.Characters.Single(person => person.Id == "npc:07" && person.TestProfession == TestProfession.Smith);
+            Stock(world, smith.Id, "mineral", recipe.Inputs["mineral"]);
+            Check(ActionValidator.Validate(world, I("refine-away", ActionKind.CraftLifeItem, recipe.Id, smith.Id, smith.Id)) is not null,
+                "The Smith was allowed to use the town workshop from another site");
+            int smithIndex = world.Characters.IndexOf(smith);
+            var town = world.HexMap!.Regional!.Regions.Single(region => region.Id == smith.RegionId).Town;
+            smith = smith with { HexPosition = town, DemoLocationId = "town" };
+            world.Characters[smithIndex] = smith;
+            long stock = Inventory.Balance(world, smith.Id, recipe.Output);
+            if (stock > 0)
+                world.Ledger.Add(new(world.NextSequence++, 0, "refine-npc-stock", smith.Id, "consumed",
+                    recipe.Output, stock, "FixtureTransfer"));
+            Check(SpecialistDecisions.Evaluate(world, smith, DecisionSource.Npc).Any(choice =>
+                    choice.Intent.Kind == ActionKind.CraftLifeItem && choice.Intent.ResourceId == recipe.Id &&
+                    ActionValidator.Validate(world, choice.Intent) is null),
+                "The normal Smith planner ignored available material and the configured reserve");
+            long before = Inventory.Balance(world, actor, recipe.Output);
+            var engine = new SimulationEngine(world);
+            engine.Submit(intent);
+            engine.AdvanceTo(0);
+            var waiting = engine.Snapshot();
+            Check(waiting.LifeSystem!.Work.Any(work => work.Intent.Id == intent.Id) &&
+                Inventory.Balance(waiting, actor, "mineral") == 0 &&
+                Inventory.Balance(waiting, actor, recipe.Output) == before, "Refinement bypassed its normal work escrow");
+            var job = waiting.LifeSystem.Work.Single(work => work.Intent.Id == intent.Id);
+            long due = job.DueAtSeconds ?? job.DueTick * DiscreteTime.SecondsPerStep(waiting);
+            string path = Path.Combine(Path.GetTempPath(), "refine-iron-" + Guid.NewGuid() + ".sqlite");
+            try
+            {
+                var store = new SqliteWorldStore();
+                store.Save(path, waiting);
+                var replay = new SimulationEngine(store.Load(path));
+                replay.AdvanceTo(due);
+                var settled = replay.Snapshot();
+                replay.AdvanceTo(due);
+                Check(Inventory.Balance(settled, actor, recipe.Output) == before + 1 &&
+                    settled.LifeSystem!.Receipts.Count(receipt => receipt.ActionId == intent.Id) == 1 &&
+                    WorldCodec.Digest(settled) == WorldCodec.Digest(replay.Snapshot()),
+                    "The refined material or its production was duplicated on restart");
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }),
         ("Life pharmacy reserves herbs and completes exactly on third tick once",()=>{
             var w=World();long herbs=Inventory.Balance(w,"player","herb");var e=new SimulationEngine(w);
             Begin(e,I("ointment",ActionKind.CraftLifeItem,"ointment"));

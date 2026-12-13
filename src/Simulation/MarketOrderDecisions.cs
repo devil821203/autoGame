@@ -48,14 +48,9 @@ internal static class MarketOrderDecisions
         var venue=market.Settings.Rules.Venues.FirstOrDefault(v=>MarketOrders.IsAtVenue(w,actor,v));
         if (venue is null) return null;
         var skill = DemoMarketTransport.ProductionSkill(actor);
-        var materials = DemoMarketTransport.ProductionMaterials(life, skill);
-        if (actor.TestProfession==TestProfession.Physician)
-        {
-            materials["herb"]=Math.Max(w.LifeSkillRules!.TreatmentHerbs,life.Options.SevereHerbs);
-            materials["ointment"]=life.Options.SevereOintment;
-        }
+        var materials = DemoMarketTransport.MaterialRequirements(w, actor, life);
         long cash=Inventory.Balance(w,actor.Id,"spirit-stone");
-        if (skill is not null) DemoMarketTransport.RememberSurvey(w, actor, market, venue, materials);
+        if (materials.Count > 0) DemoMarketTransport.RememberSurvey(w, actor, market, venue, materials);
         foreach (var (item,needed) in materials.OrderBy(pair=>pair.Key,StringComparer.Ordinal))
         {
             long shortage=needed-Inventory.Balance(w,actor.Id,item);
@@ -78,13 +73,14 @@ internal static class MarketOrderDecisions
         }
         bool needsCash = cash < actor.DesiredStones;
         decimal? surplusBidRatio = market.Settings.Rules.DemoSurplusBidRatio;
-        if (!needsCash && (skill is null || surplusBidRatio is null)) return null;
+        if (!needsCash && (materials.Count == 0 || surplusBidRatio is null)) return null;
         foreach (var bid in market.Orders.Values.Where(o=>o.VenueId==venue.Id && o.Side==MarketOrderSide.Buy &&
                      o.Phase==MarketOrderPhase.Open && o.ExpiresAt>MarketOrders.Now(w) && o.OwnerId!=actor.Id)
                      .OrderByDescending(o=>o.LimitPrice).ThenBy(o=>o.Sequence))
         {
             bool residentMedicine = actor.TestProfession == TestProfession.None && bid.ResourceId == "ointment";
-            if (!residentMedicine && !life.Recipes.Any(recipe=>recipe.Inputs.ContainsKey(bid.ResourceId) ||
+            if (!residentMedicine && !(surplusBidRatio is not null && materials.ContainsKey(bid.ResourceId)) &&
+                !life.Recipes.Any(recipe=>recipe.Inputs.ContainsKey(bid.ResourceId) ||
                 recipe.Skill==skill && recipe.Output==bid.ResourceId)) continue;
             long reserve = residentMedicine ? 1 : materials.GetValueOrDefault(bid.ResourceId);
             long surplus = Inventory.Balance(w, actor.Id, bid.ResourceId) - reserve;
@@ -94,7 +90,7 @@ internal static class MarketOrderDecisions
             var order=Offer(ActionKind.PlaceMarketSell,bid.ResourceId,Math.Min(surplus,bid.Remaining),bid.LimitPrice,"出售自用以外材料以滿足當地買單");
             if (order is not null)
             {
-                if (surplusBidRatio is not null && skill is not null && materials.ContainsKey(bid.ResourceId))
+                if (surplusBidRatio is not null && materials.ContainsKey(bid.ResourceId))
                     MarketOrders.Observe(w, actor.Id, venue.Id, bid.ResourceId);
                 return order;
             }

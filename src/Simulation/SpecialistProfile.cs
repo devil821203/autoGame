@@ -59,7 +59,16 @@ internal static class SpecialistDecisions
             }
         }
         // Survival remains shared; professions do not permit ignoring injury or rest.
-        foreach (var candidate in LifeDecisions.Evaluate(w, a, source).Where(c => c.Intent.TargetId == a.Id && c.Intent.Kind is ActionKind.MedicalTreatment or ActionKind.TreatSevereInjury or ActionKind.UseMedicine or ActionKind.EquipCraftedItem))
-            yield return candidate;
+        foreach (var candidate in LifeDecisions.Evaluate(w, a, source))
+        {
+            var intent = candidate.Intent;
+            if (intent.TargetId != a.Id) continue;
+            if (intent.Kind is ActionKind.MedicalTreatment or ActionKind.TreatSevereInjury or ActionKind.UseMedicine or ActionKind.EquipCraftedItem)
+                yield return candidate;
+            if (a.TestProfession == TestProfession.Smith && intent.Kind == ActionKind.CraftLifeItem &&
+                w.LifeSystem?.Recipes.Any(recipe => recipe.Id == intent.ResourceId &&
+                    recipe.Skill == LifeSkillKind.Smithing && recipe.DesiredStock is not null) == true)
+                yield return candidate;
+        }
     }
 }

@@ -9,12 +9,12 @@ internal static class DemoMarketTransport
         if (world.Time?.MarketOrders is not { } market ||
             market.Settings.Rules.DemoSurplusBidRatio is not { } ratio ||
             world.HexMap?.Regional?.Frontier is null || world.LifeSystem is not { } life ||
-            actor.Health <= 0 || actor.Hostile || ProductionSkill(actor) is not { } skill ||
+            actor.Health <= 0 || actor.Hostile || !HasMaterialReserve(actor) ||
             !market.Knowledge.TryGetValue(actor.Id, out var facts))
             return null;
 
         long now = MarketOrders.Now(world);
-        var materials = ProductionMaterials(life, skill);
+        var materials = MaterialRequirements(world, actor, life);
         foreach (var fact in facts.Values.OrderByDescending(fact => fact.ObservedAt)
                      .ThenBy(fact => fact.VenueId, StringComparer.Ordinal)
                      .ThenBy(fact => fact.ResourceId, StringComparer.Ordinal))
@@ -27,7 +27,7 @@ internal static class DemoMarketTransport
 
             var venue = market.Settings.Rules.Venues.FirstOrDefault(location => location.Id == fact.VenueId);
             if (venue is null || MarketOrders.IsAtVenue(world, actor, venue)) continue;
-            if (PendingDelivery(world, actor, source)) return null;
+            if (LocalDuty(world, actor, source)) return null;
             long travelTicks = HexNavigation.Duration(world, actor, venue.LocationId);
             long remaining = fact.ExpiresAt - now - MarketOrders.Duration(world);
             if (remaining <= 0 || travelTicks <= 0 || travelTicks > remaining / DiscreteTime.SecondsPerStep(world))
@@ -44,14 +44,14 @@ internal static class DemoMarketTransport
         if (world.Time?.MarketOrders is not { } market ||
             market.Settings.Rules.DemoMarketSurveyBatches is not int minimum ||
             world.HexMap?.Regional?.Frontier is null || world.LifeSystem is not { } life ||
-            actor.Health <= 0 || actor.Hostile || ProductionSkill(actor) is not { } skill)
+            actor.Health <= 0 || actor.Hostile || !HasMaterialReserve(actor))
             return null;
 
         var venue = market.Settings.Rules.Venues.FirstOrDefault(location => location.RegionId == actor.RegionId && location.LocationId == "town");
         if (venue is null || MarketOrders.IsAtVenue(world, actor, venue)) return null;
-        var materials = ProductionMaterials(life, skill);
+        var materials = MaterialRequirements(world, actor, life);
         string? resource = SurveyableMaterials(world, actor, market, venue, materials, minimum).FirstOrDefault();
-        if (resource is null || PendingDelivery(world, actor, source)) return null;
+        if (resource is null || LocalDuty(world, actor, source)) return null;
         return Trip(world, actor, source, venue, $"攜帶自有餘料到本地市集詢價（{resource}）");
     }
 
@@ -81,11 +81,21 @@ internal static class DemoMarketTransport
         }
     }
 
-    private static bool PendingDelivery(WorldState world, CharacterState actor, DecisionSource source) =>
+    private static bool LocalDuty(WorldState world, CharacterState actor, DecisionSource source) =>
+        (actor.TestProfession == TestProfession.Physician &&
+            (DuringWorkShift(world) || world.Characters.Any(patient => patient.Id != actor.Id && !patient.Hostile &&
+                (patient.SeverelyInjured || patient.Health is > 0 and < 80) && PaidLifeServices.Present(actor, patient)))) ||
         world.Missions.Any(mission => mission.Status == MissionStatus.Active &&
             mission.DeadlineTick > world.Clock.Tick && mission.Participants.Contains(actor.Id)) ||
         SectDuties.ConstructionDeliveries(world, actor, source)
             .Any(delivery => ActionValidator.ValidateForTravel(world, delivery.Intent) is null);
+
+    private static bool DuringWorkShift(WorldState world)
+    {
+        if (world.SettlementDailyEconomy?.Ages?.HoursPerShift is not int hours) return false;
+        long daySeconds = DiscreteTime.SecondsPerStep(world) * world.Time!.Rules.TicksPerDay;
+        return MarketOrders.Now(world) % daySeconds < hours * 3600L;
+    }
 
     private static ActionIntent? Trip(WorldState world, CharacterState actor, DecisionSource source, MarketVenue venue, string reason)
     {
@@ -101,8 +111,21 @@ internal static class DemoMarketTransport
         _ => null
     };
 
-    internal static Dictionary<string, long> ProductionMaterials(LifeSystemState life, LifeSkillKind? skill) =>
-        life.Recipes.Where(recipe => recipe.Skill == skill).SelectMany(recipe => recipe.Inputs)
+    private static bool HasMaterialReserve(CharacterState actor) =>
+        actor.TestProfession is TestProfession.Pharmacist or TestProfession.Physician or TestProfession.Smith;
+
+    internal static Dictionary<string, long> MaterialRequirements(WorldState world, CharacterState actor, LifeSystemState life)
+    {
+        if (actor.TestProfession == TestProfession.Physician)
+            return new(StringComparer.Ordinal)
+            {
+                ["herb"] = Math.Max(world.LifeSkillRules!.TreatmentHerbs, life.Options.SevereHerbs),
+                ["ointment"] = life.Options.SevereOintment
+            };
+
+        var skill = ProductionSkill(actor);
+        return life.Recipes.Where(recipe => recipe.Skill == skill).SelectMany(recipe => recipe.Inputs)
             .GroupBy(pair => pair.Key, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Max(pair => pair.Value), StringComparer.Ordinal);
+    }
 }
