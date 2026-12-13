@@ -47,14 +47,8 @@ internal static class MarketOrderDecisions
             market.Orders.Count==0) return null;
         var venue=market.Settings.Rules.Venues.FirstOrDefault(v=>MarketOrders.IsAtVenue(w,actor,v));
         if (venue is null) return null;
-        LifeSkillKind? skill=actor.TestProfession switch
-        {
-            TestProfession.Pharmacist=>LifeSkillKind.Pharmacy,
-            TestProfession.Smith=>LifeSkillKind.Smithing,
-            _=>null
-        };
-        var materials=life.Recipes.Where(recipe=>recipe.Skill==skill).SelectMany(recipe=>recipe.Inputs)
-            .GroupBy(pair=>pair.Key,StringComparer.Ordinal).ToDictionary(group=>group.Key,group=>group.Max(pair=>pair.Value));
+        var skill = DemoMarketTransport.ProductionSkill(actor);
+        var materials = DemoMarketTransport.ProductionMaterials(life, skill);
         if (actor.TestProfession==TestProfession.Physician)
         {
             materials["herb"]=Math.Max(w.LifeSkillRules!.TreatmentHerbs,life.Options.SevereHerbs);
@@ -97,7 +91,12 @@ internal static class MarketOrderDecisions
             if (!needsCash && (!materials.ContainsKey(bid.ResourceId) || bid.LimitPrice <
                 MarketOrders.Reference(w, venue.Id, bid.ResourceId) * surplusBidRatio!.Value)) continue;
             var order=Offer(ActionKind.PlaceMarketSell,bid.ResourceId,Math.Min(surplus,bid.Remaining),bid.LimitPrice,"出售自用以外材料以滿足當地買單");
-            if (order is not null) return order;
+            if (order is not null)
+            {
+                if (surplusBidRatio is not null && skill is not null && materials.ContainsKey(bid.ResourceId))
+                    MarketOrders.Observe(w, actor.Id, venue.Id, bid.ResourceId);
+                return order;
+            }
         }
         return null;
 

@@ -70,9 +70,41 @@ internal static class HexWorldTests
             var distant = seller with { HexPosition = smith.HexPosition, DemoLocationId = smith.DemoLocationId };
             Check(MarketOrderDecisions.LocalMaterialOrder(observed, distant, DecisionSource.Npc) is null,
                 "The absent smith used the live local order book");
+            var blind = WorldCodec.Clone(observed);
+            blind.Characters[index] = distant;
+            Check(DemoMarketTransport.Choose(blind, distant, DecisionSource.Npc) is null,
+                "The smith must not navigate toward a bid never observed");
             var order = MarketOrderDecisions.LocalMaterialOrder(observed, seller, DecisionSource.Npc);
             Check(order is { Kind: ActionKind.PlaceMarketSell, Quantity: 2 } && order.ResourceId == item,
                 "The new rules did not offer the owned surplus to the local bid");
+            var delivery = WorldCodec.Clone(observed);
+            delivery.Characters[index] = distant;
+            var deliveryMarket = delivery.Time!.MarketOrders!;
+            string memoryKey = $"{region.MarketOwner}:{item}";
+            var memory = deliveryMarket.Knowledge[smithId][memoryKey];
+            deliveryMarket.Knowledge[smithId][memoryKey] = memory with { ExpiresAt = MarketOrders.Now(delivery) };
+            Check(DemoMarketTransport.Choose(delivery, distant, DecisionSource.Npc) is null,
+                "The smith departed after the known quote expired");
+            deliveryMarket.Knowledge[smithId][memoryKey] = memory;
+            var trip = DemoMarketTransport.Choose(delivery, distant, DecisionSource.Npc);
+            Check(trip is { Kind: ActionKind.Travel }, "The learned and reachable bid did not schedule a physical trip");
+            var shipment = new SimulationEngine(delivery);
+            shipment.Submit(trip!);
+            long arrivedAt = checked(MarketOrders.Now(delivery) +
+                HexNavigation.Duration(delivery, distant, trip!.TargetId) * DiscreteTime.SecondsPerStep(delivery));
+            shipment.AdvanceTo(arrivedAt);
+            var arrived = shipment.Snapshot();
+            var carrier = arrived.Characters.Single(actor => actor.Id == smithId);
+            Check(HexNavigation.Position(arrived.HexMap!, carrier) == region.Town &&
+                Inventory.Balance(arrived, smithId, item) == Inventory.Balance(delivery, smithId, item) &&
+                arrived.Time!.MarketOrders!.Fills.Count == 0,
+                "Delivery must carry actual stock and may not settle while traveling");
+            var localSale = MarketOrderDecisions.LocalMaterialOrder(arrived, carrier, DecisionSource.Npc);
+            Check(localSale is { Kind: ActionKind.PlaceMarketSell, Quantity: 2 }, "The delivered stock did not match the live bid");
+            shipment.Submit(localSale!);
+            shipment.AdvanceTo(arrivedAt + MarketOrders.Duration(arrived));
+            Check(shipment.Snapshot().Time!.MarketOrders!.Fills.Single().BuyOrderId == bid.Id,
+                "The delivery must use normal matching at the destination");
             opened.Submit(order!);
             opened.AdvanceTo(1200);
             var settled = opened.Snapshot();

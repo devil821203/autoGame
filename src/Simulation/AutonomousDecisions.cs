@@ -82,7 +82,9 @@ internal static class AutonomousDecisions
                 QueuePriority(development, development.DecisionDetail ?? "Manage the actor's organization");
                 continue;
             }
-            if ((MarketOrderDecisions.LocalMaterialOrder(w,actor,source) ?? MarketOrderDecisions.RestockHerbs(w,actor,source)) is { } materialOrder &&
+            if ((MarketOrderDecisions.LocalMaterialOrder(w,actor,source) ??
+                 MarketOrderDecisions.RestockHerbs(w,actor,source) ??
+                 DemoMarketTransport.Choose(w,actor,source)) is { } materialOrder &&
                 QueuePriority(materialOrder,materialOrder.DecisionDetail!))
             {
                 continue;

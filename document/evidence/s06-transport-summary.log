@@ -1,0 +1,4 @@
+調整01-20261213 S06／D03，2026-12-13，基準 11a68ed，Windows x64、.NET SDK 8.0.428。
+正常商人場景 Seed 73419，以合法在場觀察儲存買單，鍛造師離場後憑記憶攜帶自有兩件餘料。一旦記憶過期或不曾見過，保持原決策。運輸占用原旅行時間與 AP，貨品在途由原所有人持有、無成交，抵達核對本地買單後走原有有限庫存與媒合流程。未對舊存檔啟用候選比率。
+首次六角 49/50，上線候選干擾 D06 施工交貨，留下原輸出 s06-transport-hex.log。新增對已承接任務及可執行的施工交付條件檢查，重測原自動交貨鍛造師npc:07兩件、付8、Tick 255。
+以 .tools/s06-adjustment-transport/checkout 為工作目錄，dotnet build tests/Acceptance/Acceptance.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o ../final -v:q，0 警告 0 錯誤。dotnet ../final/Acceptance.dll --hex-geometry-only 50/50，無參數完整 710/710。跨地域商隊、情報交換及年度吞吐重驗待續。
