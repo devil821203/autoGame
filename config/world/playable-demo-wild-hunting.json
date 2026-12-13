@@ -6,5 +6,6 @@
   "RecoveryPerDay": 8,
   "HarvestDepletion": 20,
   "SearchDepletion": 5,
-  "HideYield": 1
+  "HideYield": 1,
+  "MarketMinimumAbundance": 30
 }

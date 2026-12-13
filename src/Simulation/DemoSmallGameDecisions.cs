@@ -25,8 +25,9 @@ internal static class DemoSmallGameDecisions
         {
             var personal = market.Knowledge.GetValueOrDefault(actor.Id)?.GetValueOrDefault(key);
             if (personal is null) return null;
+            int abundance = DemoWildHuntingActions.Abundance(world, actor.Id, cell) ?? 0;
             bool worthHunting = personal.ExpiresAt > now && personal.Bids.Any(bid => bid.Price >= personal.ReferencePrice * ratio) &&
-                Inventory.Balance(world, actor.Id, hide) == 0 && DemoWildHuntingActions.Abundance(world, actor.Id, cell) is > 0;
+                Inventory.Balance(world, actor.Id, hide) == 0 && abundance >= (hunting.MarketMinimumAbundance ?? 1);
             if (worthHunting)
             {
                 var intent = new ActionIntent($"hide-hunt:{actor.Id}:{world.NextSequence}", actor.Id, cell.ToString(),

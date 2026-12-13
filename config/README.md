@@ -555,3 +555,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `combat/playable-demo-channels.json` 的 `Hit` 為 Demo 候選。基礎命中 100%（1–100），最低 10%（0–基礎），各系精度減感知每點 2 個百分點（1–20）。真實施展落空仍支付代價。舊快照無欄位時沿既有必中。
 
 `combat/playable-demo-channels.json` 的 `Critical` 為 Demo 候選，會心機率 10%（0–100），傷害 150%（101–300），命中後才擲骰，增幅再經對應防禦與護盾。舊快照缺欄位時沿原傷害。
+
+`world/playable-demo-wild-hunting.json` 的 `MarketMinimumAbundance` 新 Demo 候選 30（1–100），只影響持有親見獸皮買單的商業狩獵者，於獵場看到低豐富度後折返。舊快照無欄位時最低為原 1。

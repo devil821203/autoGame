@@ -189,6 +189,17 @@ internal static class HexWorldTests
             engine.AdvanceTo(arrival);
             var arrived = engine.Snapshot();
             hunter = arrived.Characters.Single(actor => actor.Id == hunter.Id);
+            var lowYieldForecast = WorldCodec.Clone(arrived);
+            var state = lowYieldForecast.HexMap!.DemoWildHunting!;
+            lowYieldForecast.HexMap.DemoWildHunting = new()
+            {
+                Rules = state.Rules with { MarketMinimumAbundance = 100 },
+                Hunts = state.Hunts
+            };
+            Check(DemoSmallGameDecisions.Choose(lowYieldForecast, hunter, DecisionSource.Npc) is
+                { Kind: ActionKind.Travel } resting && resting.TargetId == town.Town.ToString() &&
+                DemoWildHuntingActions.Abundance(lowYieldForecast, hunter.Id, wildlife) is > 0,
+                "Commercial hunter depleted a personally observed low-yield site rather than leaving it to recover");
             var hunt = DemoSmallGameDecisions.Choose(arrived, hunter, DecisionSource.Npc);
             Check(hunt?.Kind == ActionKind.HuntSmallGame, "Arrived NPC did not use the actual hunting action");
             engine.Submit(hunt!);
