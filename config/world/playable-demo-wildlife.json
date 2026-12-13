@@ -5,5 +5,12 @@
   "MountainBonus": 10,
   "DenStrength": 45,
   "DenFalloffPerHex": 10,
-  "ClosedDenDecayPerDay": 5
+  "ClosedDenDecayPerDay": 5,
+  "HuntEncounter": {
+    "MinimumDanger": 50,
+    "MaximumChancePercent": 20,
+    "WolfHealth": 30,
+    "WolfAttack": 4,
+    "WolfDefense": 1
+  }
 }

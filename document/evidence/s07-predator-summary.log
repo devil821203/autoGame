@@ -1,0 +1,9 @@
+2026-12-13 | S07 高危狩獵野狼戰鬥
+基準 6224c0a 並含已提交相同口糧程式 b70e815，角色來源與既有工作樹保留。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s07-predator/bound-core
+dotnet .tools/s07-predator/bound-core/Acceptance.dll --hex-geometry-only：61/61。
+dotnet .tools/s07-predator/bound-core/Acceptance.dll：728/728。
+既有 SQLite 戰棋驗收：真實狩獵失敗進入一場戰棋，生態預約、存讀雜湊及一次生態結算通過。狩獵失敗無獵物發放。
+初次 fixture 使用量級過低的連續種子，未找到目標值。重跑顯示舊怪物驗證不接受野外狼，加入同格、物種與容量驗證後通過。
+原始證據 .tools/s07-predator/{hex,retry-hex,bound-build,bound-hex,bound-full}.log。
+正常設定依險度計算。獨立視窗、長期活動率、其他物種及往來遭遇待驗。

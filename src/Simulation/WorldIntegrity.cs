@@ -59,7 +59,9 @@ public static class WorldIntegrity
         TravelActions.ValidateWorld(world);
         TestEconomyIntegrity.Validate(world);
         SectFacilityIntegrity.Validate(world);
-        if (world.Characters.Any(c => !Enum.IsDefined(c.MonsterKind) || c.MonsterKind != MonsterKind.None && (!c.Hostile || c.DemoLocationId != "dungeon" || world.Dungeon is null))) throw new InvalidDataException("Invalid dungeon monster");
+        if (world.Characters.Any(c => !Enum.IsDefined(c.MonsterKind) || c.MonsterKind != MonsterKind.None &&
+            (!c.Hostile || (c.DemoLocationId != "dungeon" || world.Dungeon is null) && !DemoPredatorEncounters.IsBoundWolf(world, c))))
+            throw new InvalidDataException("Invalid dungeon or local wildlife monster");
         if (world.Dungeon is { } dungeon && (!world.DemoMapEnabled || world.CombatRules is null || new[] { dungeon.EncounterChance, dungeon.WolfChance, dungeon.BanditStoneChance, dungeon.BanditPillChance, dungeon.HerbSuccessChance }.Any(p => !double.IsFinite(p) || p < 0 || p > 1))) throw new InvalidDataException("Invalid dungeon rules");
         if (world.SectPayroll is { } payroll && (payroll.IntervalTicks <= 0 || payroll.StonesPerMember <= 0 || !world.Organizations.Any(o => o.Id == payroll.OrganizationId))) throw new InvalidDataException("Invalid sect payroll rules");
         if (world.HerbRegeneration is { } regeneration && (regeneration.IntervalTicks <= 0 || regeneration.Amount <= 0 || regeneration.Capacity <= 0 || !world.Organizations.Any(o => o.Id == "grove"))) throw new InvalidDataException("Invalid regeneration rules");

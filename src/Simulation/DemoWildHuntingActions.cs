@@ -53,6 +53,7 @@ public static class DemoWildHuntingActions
         if (caught) ActionExecutor.Transfer(world, intent, Source, actor.Id, Reward);
         if (hide > 0) ActionExecutor.Transfer(world, intent with { ResourceId = Hide, Quantity = hide }, Source, actor.Id, Reward);
         ActionExecutor.Emit(world, intent.Id, caught ? "WildHuntCaught" : "WildHuntMissed", actor.Id);
+        if (!caught) DemoPredatorEncounters.AfterFailedHunt(world, intent, actor, tile);
     }
 
     internal static void ValidateHistory(WorldState world)

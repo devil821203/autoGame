@@ -24,6 +24,62 @@ internal static class HexWorldTests
             ActionKind.ConstructBuilding, MissionId: w.HexMap.BuildingDefinitions[0].Id, OrganizationId: "sect");
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("S07 a failed hunt at a dangerous hex opens and restores one real predator battle", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Predator hunt", 73419, role);
+            var map = world.HexMap!;
+            map.DemoWildlifeDanger = map.DemoWildlifeDanger! with
+            {
+                Plains = 80, HuntEncounter = new(1, 100, 30, 4, 1)
+            };
+            int index = world.Characters.FindIndex(character => character.Id == world.ControlledCharacterId);
+            var actor = world.Characters[index];
+            var home = HexNavigation.Position(map, actor);
+            var tile = map.Tiles.First(item => item.Coord.IsAdjacentTo(home) && item.Terrain == HexTerrain.Plains &&
+                HexNavigation.Passable(item) && item.Settlement is null && item.PlaceId is null && !map.Sites.Any(site => site.Anchor == item.Coord));
+            world.Characters[index] = actor with { HexPosition = tile.Coord, DemoLocationId = tile.Coord.ToString() };
+            int abundance = DemoWildHuntingActions.Abundance(world, actor.Id, tile.Coord)!.Value;
+            int danger = DemoWildlifeDanger.At(world, tile)!.Value;
+            int chance = map.DemoWildlifeDanger.HuntEncounter!.Chance(danger);
+            world.RandomState = Enumerable.Range(1, 10_000).Select(seed => (ulong)seed * 0x9E3779B97F4A7C15UL).First(seed =>
+            {
+                var random = new SeededRandom(seed);
+                int Roll() => (int)((ulong)random.NextUInt32() * 100 >> 32);
+                return Roll() >= abundance && Roll() < chance;
+            });
+            var hunt = new ActionIntent("s07-predator", actor.Id, tile.Coord.ToString(), "food", 1, 0,
+                DecisionSource.Player, ActionKind.HuntSmallGame);
+            var engine = new SimulationEngine(world);
+            engine.Submit(hunt);
+            engine.AdvanceTo(DiscreteTime.SecondsPerStep(world));
+            var waiting = engine.Snapshot();
+            var battle = waiting.BoardBattle;
+            Check(battle is { Phase: BoardBattlePhase.Active } && battle.Id == hunt.Id + ":predator" &&
+                waiting.HexMap!.Ecology!.ActiveCombat.ContainsKey(battle.Id) &&
+                waiting.Events.Count(item => item.ActionId == battle.Id && item.Kind == "HuntPredatorEncounter") == 1 &&
+                waiting.Ledger.All(item => item.ActionId != hunt.Id || item.Reason != "WildGameHarvested"),
+                "The failed hunt did not enter one real encounter or improperly issued a harvest");
+            string path = Path.Combine(Path.GetTempPath(), "s07-predator-" + Guid.NewGuid() + ".sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(path);
+                store.Save(path, waiting);
+                var loaded = new SimulationEngine(store.Load(path));
+                Check(WorldCodec.Digest(waiting) == WorldCodec.Digest(loaded.Snapshot()), "The active encounter changed on reload");
+                for (int round = 0; round < world.Time!.Rules.MaximumBattleRounds && engine.Snapshot().BoardBattle!.Phase == BoardBattlePhase.Active; round++)
+                {
+                    engine.Step();
+                    loaded.Step();
+                }
+                var result = loaded.Snapshot();
+                Check(result.BoardBattle?.Phase == BoardBattlePhase.Finished && result.HexMap!.Ecology!.ResolvedCombat.Contains(battle!.Id) &&
+                    result.Events.Count(item => item.ActionId == battle.Id && item.Kind == "EcologyCombatSettled") == 1 &&
+                    WorldCodec.Digest(engine.Snapshot()) == WorldCodec.Digest(result), "Predator combat did not settle exactly once after reload");
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }),
         ("S07 a local buyer funds an observed wildlife hunt and the resulting hide trades once", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

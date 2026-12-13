@@ -1,7 +1,9 @@
 namespace Cultivation.Domain;
 
 public sealed record DemoWildlifeDangerRules(int Plains, int Desert, int ForestBonus, int MountainBonus,
-    int DenStrength, int DenFalloffPerHex, int ClosedDenDecayPerDay)
+    int DenStrength, int DenFalloffPerHex, int ClosedDenDecayPerDay,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    DemoPredatorEncounterRules? HuntEncounter = null)
 {
     public const string ConfigurationPath = "world/playable-demo-wildlife.json";
 
@@ -11,7 +13,21 @@ public sealed record DemoWildlifeDangerRules(int Plains, int Desert, int ForestB
             MountainBonus is < 0 or > 100 || DenStrength is <= 0 or > 100 ||
             DenFalloffPerHex is <= 0 or > 100 || ClosedDenDecayPerDay is <= 0 or > 100)
             throw new InvalidDataException($"{ConfigurationPath}: invalid terrain or den danger values");
+        HuntEncounter?.Validate();
     }
+}
+
+public sealed record DemoPredatorEncounterRules(int MinimumDanger, int MaximumChancePercent, int WolfHealth,
+    int WolfAttack, int WolfDefense)
+{
+    internal void Validate()
+    {
+        if (MinimumDanger is < 1 or >= 100 || MaximumChancePercent is < 1 or > 100 ||
+            WolfHealth is < 1 or > 100 || WolfAttack is < 0 or > 1000 || WolfDefense is < 0 or > 1000)
+            throw new InvalidDataException($"{DemoWildlifeDangerRules.ConfigurationPath}: invalid HuntEncounter values");
+    }
+
+    public int Chance(int danger) => Math.Max(0, danger - MinimumDanger) * MaximumChancePercent / (100 - MinimumDanger);
 }
 
 public static class DemoWildlifeDanger

@@ -1,0 +1,60 @@
+using Cultivation.Domain;
+
+namespace Cultivation.Simulation;
+
+internal static class DemoPredatorEncounters
+{
+    internal static bool IsBoundWolf(WorldState world, CharacterState character)
+    {
+        if (world.HexMap is not { DemoWildlifeDanger.HuntEncounter: not null, EcologyCombatants: { } bindings, Ecology: { } ecology } ||
+            character.MonsterKind != MonsterKind.Wolf || character.HexPosition is not { } cell ||
+            character.Id != "hunt-wolf:" + cell || !bindings.TryGetValue(character.Id, out var populationId) ||
+            populationId != "hunt-wolves:" + cell)
+            return false;
+        return ecology.Populations.Any(population => population.Id == populationId && population.Cell == cell &&
+            population.Species == "wolf" && population.Capacity == 1);
+    }
+
+    internal static void AfterFailedHunt(WorldState world, ActionIntent hunt, CharacterState actor, HexTile tile)
+    {
+        if (world.HexMap is not { DemoWildlifeDanger.HuntEncounter: { } rules } map || tile.Terrain != HexTerrain.Plains ||
+            world.CombatRules is not { } combat || actor.SeverelyInjured || actor.Health < combat.MinimumEngageHealth ||
+            rules.WolfHealth < combat.MinimumEngageHealth || world.BoardBattle is { Phase: BoardBattlePhase.Active } ||
+            world.Time is not { } time || TimeActions.Budget(world, actor.Id).Remaining < time.Rules.BattleActionPoints ||
+            map.Sites.Any(site => site.Anchor == tile.Coord))
+            return;
+        int chance = rules.Chance(DemoWildlifeDanger.At(world, tile) ?? 0);
+        if (chance == 0) return;
+        string populationId = "hunt-wolves:" + tile.Coord;
+        string animalId = "hunt-wolf:" + tile.Coord;
+        var defender = world.Characters.SingleOrDefault(character => character.Id == animalId);
+        if (defender is { Health: 0 }) return;
+        var random = new SeededRandom(world.RandomState);
+        int roll = (int)((ulong)random.NextUInt32() * 100 >> 32);
+        world.RandomState = random.State;
+        if (roll >= chance) return;
+
+        if (defender is null)
+        {
+            defender = new CharacterState(animalId, "野狼")
+            {
+                MonsterKind = MonsterKind.Wolf, Hostile = true, Health = rules.WolfHealth,
+                BaseAttack = rules.WolfAttack, BaseDefense = rules.WolfDefense, HexPosition = tile.Coord,
+                RegionId = actor.RegionId, DemoLocationId = actor.DemoLocationId, Mindset = world.MindsetRules?.Initial,
+                Stamina = world.StaminaRules is { } stamina ? new(stamina.Maximum) : null
+            };
+            var ecology = map.Ecology ?? new HexEcology([], []).Snapshot();
+            ecology = ecology with { Populations = [.. ecology.Populations, new MonsterPopulation(populationId, "wolf", tile.Coord, 1, 1)] };
+            map.Ecology = new HexEcology(ecology).Snapshot();
+            (map.EcologyCombatants ??= new(StringComparer.Ordinal)).Add(animalId, populationId);
+            world.Characters.Add(defender);
+            TimeActions.Refresh(world);
+        }
+
+        var encounter = new ActionIntent(hunt.Id + ":predator", actor.Id, defender.Id, "combat", 1, 0,
+            hunt.Source, ActionKind.Engage, "狩獵失手後遭遇當地掠食動物。");
+        if (CombatActions.Validate(world, encounter) is not null) return;
+        ActionExecutor.Emit(world, encounter.Id, "HuntPredatorEncounter", $"{actor.Id}:{defender.Id}:{chance}:{roll}");
+        CombatActions.Execute(world, encounter);
+    }
+}
