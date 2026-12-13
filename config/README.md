@@ -631,3 +631,5 @@ Demo characters/playable-demo-attributes.json 的 SpiritRestMultiplier（0.01–
 `world/playable-demo-travel-rations.json` 的 `MaximumDetourSteps` 允許額外 0–4 格，新 Demo 候選 2。只有本地取不到口糧且可支付至少一份時，才按本人已知格選一個附近聚落，一次改道。舊快照缺欄視為 0，未抵達不讀取該店庫存。
 
 `world/playable-demo-wildlife.json` 的 `SpiritWolf.GrowthIntervalDays` 設新 Demo 候選 7 日，0 停用，範圍 0–120。活著的非戰鬥有階狼在固定棲地靈氣可支持時，於日結升一階。`DemoWolfGrowthDay` 由同一個體保存，舊檔缺欄位維持原規則。
+
+`economy/playable-demo-ordinary-herb-haul.json` 在新 Demo 啟用非專職求財 NPC 運交自有藥草。需有兌現時限內的本人跨區買單與全段已知路，抵達後沿有限訂單撮合；舊快照缺值停用。

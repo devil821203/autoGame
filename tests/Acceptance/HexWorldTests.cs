@@ -1136,6 +1136,79 @@ internal static class HexWorldTests
             }
             finally { if (File.Exists(file)) File.Delete(file); }
         }),
+        ("S06 ordinary herb carriers follow only personally known regional bids and deliver owned goods", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("散修運交藥草", 73419, role);
+            var map = world.HexMap!;
+            var region = map.Regional!.Regions[0];
+            int buyerIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var buyer = world.Characters[buyerIndex] with
+                { HexPosition = region.Town, DemoLocationId = "town", RegionId = region.Id };
+            world.Characters[buyerIndex] = buyer;
+            int carrierIndex = world.Characters.FindIndex(actor => actor.Id != buyer.Id && !actor.Hostile &&
+                actor.TestProfession == TestProfession.None && actor.OrganizationId is null);
+            var origin = map.Regional.Routes.Where(route => route.Open && (route.FromRegion == region.Id || route.ToRegion == region.Id))
+                .Select(route => route.FromRegion == region.Id ? route.To : route.From).MinBy(cell => cell.DistanceTo(region.Town));
+            var carrier = world.Characters[carrierIndex] with
+            {
+                Aspiration = Aspiration.Wealth, HexPosition = region.Town, DemoLocationId = "town", RegionId = region.Id
+            };
+            carrier = carrier with { DesiredStones = Inventory.Balance(world, carrier.Id, "spirit-stone") + 5 };
+            world.Characters[carrierIndex] = carrier;
+            world.Ledger.Add(new(world.NextSequence++, 0, "ordinary-herb-cargo", region.ResourceOwner, carrier.Id, "herb", 1, "FixtureTransfer"));
+            world.Ledger.Add(new(world.NextSequence++, 0, "ordinary-herb-rations", "$genesis", carrier.Id, "food", 10, "Genesis"));
+            long price = world.Time!.MarketOrders!.Settings.BasePrices["herb"];
+            var bid = new ActionIntent("ordinary-herb-bid", buyer.Id, region.MarketOwner, "herb", 1, 0,
+                DecisionSource.Player, ActionKind.PlaceMarketBuy, LimitPrice: price);
+            var engine = new SimulationEngine(world);
+            engine.Submit(bid);
+            engine.AdvanceTo(MarketOrders.Duration(world));
+            var observed = engine.Snapshot();
+            Check(MarketOrders.Observe(observed, carrier.Id, region.MarketOwner, "herb")?.Bids.Length == 1,
+                "The carrier never saw the actual funded bid at the market");
+            map = observed.HexMap!;
+            carrier = observed.Characters[carrierIndex] with
+            {
+                RegionId = RegionGeometry.At(map, origin)!.Id, HexPosition = origin,
+                DemoLocationId = RegionGeometry.LocalPlace(map, origin)
+            };
+            observed.Characters[carrierIndex] = carrier;
+            Check(DemoMarketTransport.Choose(observed, carrier, DecisionSource.Npc) is null,
+                "A real bid revealed a route the carrier had never seen");
+            var road = HexNavigation.Path(map, origin, region.Town)!;
+            foreach (var cell in road)
+                observed.Events.Add(new(observed.NextSequence++, observed.Clock.Tick, "ordinary-herb-prior-route",
+                    "HexArrived", $"{carrier.Id}:{cell}"));
+
+            var old = WorldCodec.Clone(observed);
+            var oldMarket = old.Time!.MarketOrders!;
+            oldMarket.Settings = oldMarket.Settings with { Rules = oldMarket.Settings.Rules with { DemoOrdinaryHerbHaul = false } };
+            Check(DemoMarketTransport.Choose(old, carrier, DecisionSource.Npc) is null,
+                "Ordinary carriers in old market snapshots started new remote dispatches");
+            var trip = DemoMarketTransport.Choose(observed, carrier, DecisionSource.Npc);
+            Check(trip is { Kind: ActionKind.Travel } && trip.TargetId == region.Town.ToString(),
+                "The ordinary carrier did not follow its own quote and mapped road");
+            long arrival = MarketOrders.Now(observed) +
+                HexNavigation.Duration(observed, carrier, trip!.TargetId) * DiscreteTime.SecondsPerStep(observed);
+            engine = new SimulationEngine(observed);
+            engine.Submit(trip);
+            engine.AdvanceTo(arrival);
+            var delivered = engine.Snapshot();
+            var present = delivered.Characters[carrierIndex];
+            Check(present.HexPosition == region.Town && delivered.Time!.MarketOrders!.Fills.Count == 0,
+                "The cargo sold without reaching its intended market");
+            var sale = MarketOrderDecisions.LocalMaterialOrder(delivered, present, DecisionSource.Npc);
+            Check(sale is { Kind: ActionKind.PlaceMarketSell, Quantity: 1, ResourceId: "herb" },
+                "The existing local market did not use the real delivered cargo");
+            engine.Submit(sale!);
+            engine.AdvanceTo(arrival + MarketOrders.Duration(delivered));
+            var settled = engine.Snapshot();
+            var fill = settled.Time!.MarketOrders!.Fills.Single();
+            Check(fill.BuyOrderId == bid.Id && fill.Quantity == 1 && Inventory.Balance(settled, carrier.Id, "herb") == 0,
+                "The ordinary carrier's herb or payment bypassed matching or sold twice");
+        }),
         ("S04 fresh forest forage provides a finite daily source for travel provisions and restores exactly", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

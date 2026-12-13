@@ -8,20 +8,27 @@ internal static class DemoMarketTransport
     {
         if (world.Time?.MarketOrders is not { } market ||
             market.Settings.Rules.DemoSurplusBidRatio is not { } ratio ||
-            world.HexMap?.Regional is not { Frontier: not null } topology || world.LifeSystem is not { } life ||
-            actor.Health <= 0 || actor.Hostile || !HasMaterialReserve(actor) ||
+            world.HexMap is not { Regional: { Frontier: not null } topology } map || world.LifeSystem is not { } life ||
+            actor.Health <= 0 || actor.Hostile ||
             !market.Knowledge.TryGetValue(actor.Id, out var facts))
             return null;
 
+        bool herbHauler = market.Settings.Rules.DemoOrdinaryHerbHaul && source == DecisionSource.Npc &&
+            actor is { TestProfession: TestProfession.None, Aspiration: Aspiration.Wealth, Health: >= 50, SeverelyInjured: false } &&
+            Inventory.Balance(world, actor.Id, "herb") > 0 &&
+            Inventory.Balance(world, actor.Id, "spirit-stone") < actor.DesiredStones;
+        if (!herbHauler && !HasMaterialReserve(actor)) return null;
+
         long now = MarketOrders.Now(world);
-        var materials = MaterialRequirements(world, actor, life);
+        var materials = herbHauler ? new Dictionary<string, long>(StringComparer.Ordinal) { ["herb"] = 0 }
+            : MaterialRequirements(world, actor, life);
         foreach (var fact in facts.Values.OrderByDescending(fact => fact.ObservedAt)
                      .ThenBy(fact => fact.VenueId, StringComparer.Ordinal)
                      .ThenBy(fact => fact.ResourceId, StringComparer.Ordinal))
         {
             bool crossRegion = fact.RegionId != actor.RegionId;
             long deadline = crossRegion ? fact.CrossRegionExpiresAt ?? 0 : fact.ExpiresAt;
-            if ((crossRegion && market.Settings.Rules.DemoCrossRegionQuoteTicks is null) || deadline <= now ||
+            if ((crossRegion && market.Settings.Rules.DemoCrossRegionQuoteTicks is null) || herbHauler && !crossRegion || deadline <= now ||
                 !materials.TryGetValue(fact.ResourceId, out long reserve) ||
                 Inventory.Balance(world, actor.Id, fact.ResourceId) <= reserve ||
                 fact.ReferencePrice <= 0 || !fact.Bids.Any(bid => bid.Price >= fact.ReferencePrice * ratio))
@@ -34,7 +41,17 @@ internal static class DemoMarketTransport
                 : venue.LocationId;
             if (destination is null) continue;
             if (LocalDuty(world, actor, source)) return null;
-            long travelTicks = HexNavigation.Duration(world, actor, destination);
+            long travelTicks;
+            if (herbHauler)
+            {
+                var origin = HexNavigation.Position(map, actor);
+                if (RegionGeometry.Resolve(map, actor, destination) is not { } target ||
+                    HexNavigation.Path(map, origin, target, out travelTicks, null,
+                        DemoTravelLoad.For(world, actor)?.Burden?.StepTicks ?? 0) is not { Count: > 0 } path ||
+                    !HexTravelKnowledge.KnowsRoute(world, actor.Id, origin, path))
+                    continue;
+            }
+            else travelTicks = HexNavigation.Duration(world, actor, destination);
             long remaining = deadline - now - MarketOrders.Duration(world);
             if (remaining <= 0 || travelTicks <= 0 || travelTicks > remaining / DiscreteTime.SecondsPerStep(world))
                 continue;

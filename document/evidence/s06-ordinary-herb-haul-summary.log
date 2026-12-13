@@ -1,0 +1,5 @@
+2026-12-14 Asia/Taipei | S06/T11 | ordinary wanderer herb cargo
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s06-ordinary-herb-haul/core (0 warnings / 0 errors), --hex-geometry-only 80/80, full 764/764. Raw .tools/s06-ordinary-herb-haul/{build,hex,full}.log.
+Actual funded market bid observed on location; unknown intervening route refuses, legacy flag absent refuses, recorded personally known path allowed, actual world arrival before matching, exactly one owned herb delivered and one genuine fill.
+New Demo optional switch. Actor must be an NPC, non-specialist, ordinary wealth profile, healthy enough and have cash motive and actual herbs. Uses existing eligible venue, freshness/fair bid and paid crossing rules. No fabricated demand, stock, asset minting or remote live information.
+Same-version Windows and fresh campaigns still pending. Earlier pure c0d71b6 market comparisons predate this option.
