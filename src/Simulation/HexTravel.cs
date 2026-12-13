@@ -39,6 +39,8 @@ internal static class HexTravel
         var actor = w.Characters[index]; var next = trip.Remaining[0];
         var tile = map.Tiles.SingleOrDefault(t => t.Coord == next);
         var here = HexNavigation.Position(map, actor);
+        if (DemoNaturalDeath.IsDead(actor))
+            return Interrupt(w, i, trip, index, actor, here, "旅行因角色壽終而中斷。");
         if (DemoTravelLoad.For(w, actor) is { Overloaded: true })
             return Interrupt(w, i, trip, index, actor, here, "負重超出上限，須先卸下物品。");
         if (tile is null || !HexNavigation.Passable(tile) || !here.IsAdjacentTo(next) ||

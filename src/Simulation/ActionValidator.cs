@@ -39,6 +39,7 @@ public static class ActionValidator
         if (intent.ActorId is null) return "Unknown actor";
         var actor = actors is null ? world.Characters.SingleOrDefault(c => c.Id == intent.ActorId) : actors.GetValueOrDefault(intent.ActorId);
         if (actor is null) return "Unknown actor";
+        if (DemoNaturalDeath.IsDead(actor)) return "角色已壽終，無法行動。";
         if(EquipmentRepairActions.Busy(world,intent.ActorId))return "Actor awaiting equipment repair";
         if(EquipmentRepairActions.Locked(world,intent.ResourceId))return "Equipment reserved for repair";
         if(checkControl&&intent.Source==DecisionSource.Player&&(PlayerControl.NeedsSelection(world)||!PlayerControl.IsControlled(world,intent.ActorId)))return world.Time?.PlayerControl is null?"Actor is not player controlled":"Actor lacks current player control; select a qualified character";

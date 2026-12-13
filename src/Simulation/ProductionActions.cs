@@ -82,6 +82,19 @@ internal static class ProductionActions
 
     internal static bool Complete(WorldState w, ActionIntent i)
     {
+        var worker = w.Characters.Single(c => c.Id == i.ActorId);
+        if (DemoNaturalDeath.IsDead(worker))
+        {
+            string escrow = ActionExecutor.Escrow(i.Id);
+            if (i.Kind == ActionKind.Gather && w.Time?.ActionRuntime is not null && WorldPeriodEvents.Enabled(w))
+            {
+                ActionLifecycle.RequireRunning(w, i.Id);
+                ReservationService.Settle(w, i.Id + ":gather-resource", i.Quantity, false, ProductionActions.ResourceOwner(w, worker), "GatherRefund");
+                ActionLifecycle.Finish(w, i.Id, ActionPhase.Interrupted, "採集因角色壽終而中斷。");
+            }
+            else ActionExecutor.Transfer(w, i, escrow, i.Kind == ActionKind.Gather ? ResourceOwner(w, worker) : worker.Id, "ProductionRefund");
+            return false;
+        }
         bool success = true;
         if (i.Kind == ActionKind.Gather)
         {

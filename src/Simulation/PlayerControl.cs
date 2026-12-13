@@ -9,7 +9,13 @@ public static class PlayerControl
     public static bool HasGrant(WorldState w,string id)=>w.Time?.PlayerControl is not {} control?id==w.ControlledCharacterId:control.Grants.TryGetValue(id,out var grant)&&grant.RevokedAt is null;
     public static bool IsControlled(WorldState w,string id)=>id==w.ControlledCharacterId&&HasGrant(w,id);
     // Zero HP in an active battle is incapacitation, not death; existing battle cleanup remains usable.
-    public static bool NeedsSelection(WorldState w)=>w.Time?.PlayerControl is not null&&(!HasGrant(w,w.ControlledCharacterId)||w.Characters.Single(a=>a.Id==w.ControlledCharacterId).Health<=0&&!InCombat(w,w.ControlledCharacterId));
+    public static bool NeedsSelection(WorldState w)
+    {
+        if (w.Time is not { } time || time.PlayerControl is null && time.DemoLifeRules is null) return false;
+        var actor = w.Characters.Single(character => character.Id == w.ControlledCharacterId);
+        return DemoNaturalDeath.IsDead(actor) || time.PlayerControl is not null &&
+            (!HasGrant(w, actor.Id) || actor.Health <= 0 && !InCombat(w, actor.Id));
+    }
     public static bool CanSelect(WorldState w,string id)=>HasGrant(w,id)&&w.Characters.Any(a=>a.Id==id&&a.MonsterKind==MonsterKind.None&&a.Health>0);
     public static void EnableFresh(WorldState w,GameConfiguration? configuration=null)
     {

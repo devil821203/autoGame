@@ -79,10 +79,10 @@ public sealed partial class SimulationEngine
                     bool playerAuto = state.PlayerAutoSchedule;
                     state.PlayerAutoSchedule = false;
                     actions.AddRange(StepTimed(false, drainCatchup: false, cloneState: false, validate: false));
-                    state.PlayerAutoSchedule = playerAuto;
+                    state.PlayerAutoSchedule = playerAuto && !PlayerControl.NeedsSelection(state);
                     if(state.Time!.EventDecisions is null){
                         if (autonomous) AutonomousDecisions.Queue(state, planner);
-                        else if (playerAuto) AutonomousDecisions.Queue(state, planner, playerOnly: true);
+                        else if (state.PlayerAutoSchedule) AutonomousDecisions.Queue(state, planner, playerOnly: true);
                     }
                     TimedPending(state, actions, combatOnly: false);
                     queue.Schedule(checked(item.DueAt + DiscreteTime.SecondsPerStep(state)), SimulationEventKind.CompatibilityStep, "$compatibility");

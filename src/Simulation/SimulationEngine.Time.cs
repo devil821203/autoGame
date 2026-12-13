@@ -44,6 +44,7 @@ public sealed partial class SimulationEngine
                 var catchup = w.Time!.BattleTime.FirstOrDefault(b => b.RemainingTicks > 0);
                 w.Clock = w.Clock with { Tick = checked(w.Clock.Tick + 1) };
                 TimeActions.Refresh(w);
+                DemoNaturalDeath.Settle(w);
                 if(!w.Time.IndependentMissionExpiryEvents)MissionActions.Expire(w);
                 if(!w.Time.IndependentSocialExpiryEvents)SocialActions.Expire(w);
                 PartyActions.Advance(w); HuntActions.Advance(w);
@@ -104,7 +105,7 @@ public sealed partial class SimulationEngine
         }
         if (drainCatchup && !WorldPeriodEvents.Enabled(w))
         {
-            while (w.Time!.BattleTime.Any(r => r.RemainingTicks > 0) && !PlayerBattle())
+            while (w.Time!.BattleTime.Any(r => r.RemainingTicks > 0) && !PlayerBattle() && !PlayerControl.NeedsSelection(w))
             {
                 var replay = new SimulationEngine(w);
                 results.AddRange(replay.StepTimed(autonomous, drainCatchup: false)); w = replay.Snapshot();

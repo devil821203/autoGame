@@ -1,0 +1,10 @@
+2026-12-13 | S03 自然壽終及世界續行
+基準 c0f8ab8 及原工作樹角色來源。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s03-natural-death/calendar-core
+dotnet .tools/s03-natural-death/calendar-core/Acceptance.dll：732/732。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s03-natural-death/sqlite-core
+dotnet .tools/s03-natural-death/sqlite-core/Acceptance.dll --mortal-only：237/237。
+真正 Demo 的 120 日年界。壽終健康固定零且不列為重傷，既有合格控制切換僅改受控角色。SQLite 還原保存原資產與唯一壽終事件，生機歸零的角色仍活。
+初測人工縮短曆法不符時間規則。後續原生曆法發現目前可玩世界走相容時鐘，已補兩類時鐘入口。
+原始 .tools/s03-natural-death/{mortal,retry-mortal,control-mortal,calendar-mortal,calendar-full,sqlite-mortal}.log。
+財產繼承交易、無繼承人建立新角色與最新封裝待驗。

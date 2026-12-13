@@ -26,6 +26,9 @@ public sealed record DemoCultivationLifeRules(int MinimumAge, int MaximumAge, in
 public sealed record DemoCultivationLife(long BirthYear, int MortalBaseYears, long AdditionalYears,
     long VitalityLimit, decimal? TrueQi = null)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? NaturalDeathAtTick { get; init; }
+
     public DemoLifeSpan At(long year, CultivationStage stage, DemoCultivationLifeRules rules)
     {
         long baseYears = stage == CultivationStage.Mortal ? MortalBaseYears : rules.FirstRealmYears;

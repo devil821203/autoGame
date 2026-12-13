@@ -76,6 +76,9 @@ internal static class MortalCultivationIntegrity
         MortalCultivationConfiguration.ValidateAwakening(awakening);
         if (world.StaminaRules is { } stamina && rules.StaminaCostPerAction > stamina.Maximum)
             throw new InvalidDataException("cultivation/mortal-training.json: StaminaCostPerAction exceeds stamina Maximum");
+        var deaths = world.Characters.Any(DemoNaturalDeath.IsDead)
+            ? world.Events.Where(item => item.Kind == "NaturalDeath").ToLookup(item => item.Detail, StringComparer.Ordinal)
+            : null;
         foreach (var actor in world.Characters.Where(c => c.MortalCultivation is not null))
         {
             var s = actor.MortalCultivation!;
@@ -98,6 +101,11 @@ internal static class MortalCultivationIntegrity
                 if (life.MortalBaseYears < lifeRules.MortalMinimumYears || life.MortalBaseYears > lifeRules.MortalMaximumYears ||
                     life.AdditionalYears < 0 || (s.Stage == CultivationStage.Mortal ? life.TrueQi.HasValue : life.TrueQi is null or < 0))
                     throw new InvalidDataException($"Invalid Demo lifespan or first-realm resource: {actor.Id}");
+                if (life.NaturalDeathAtTick is long deathTick && (deathTick <= 0 || deathTick > world.Clock.Tick ||
+                    actor.Health != 0 || actor.SeverelyInjured ||
+                    !life.At(CalendarCalculator.Year(deathTick, world.Time!.Rules), s.Stage, lifeRules).NaturalDeath ||
+                    deaths![actor.Id].Count(item => item.ActionId == "natural-death:" + actor.Id && item.Tick == deathTick) != 1))
+                    throw new InvalidDataException($"Invalid natural death receipt: {actor.Id}");
             }
             if (world.MortalActionRules is { } ar &&
                 (s.BaseAttributes.Count != Enum.GetValues<MortalAttribute>().Length ||

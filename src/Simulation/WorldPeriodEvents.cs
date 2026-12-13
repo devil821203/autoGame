@@ -185,6 +185,7 @@ internal static class WorldPeriodEvents
 			case SimulationEventKind.CalendarDay:
 				w.Memories.RemoveAll((ActionMemory m) => m.Tick < unchecked(w.Clock.Tick - w.Rules.MemoryTicks));
 				ActionExecutor.Emit(w, item.CorrelationId, "DayStarted", CalendarCalculator.Date(w.Clock.Tick, w.Time!.Rules).ToString());
+				DemoNaturalDeath.Settle(w);
 				num2 = w.Time!.Rules.TicksPerDay * num;
 				break;
 			case SimulationEventKind.SettlementSettlement:

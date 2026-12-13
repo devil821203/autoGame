@@ -23,6 +23,71 @@ internal static class MortalCultivationTests
 
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("S03 the year boundary permanently ends a natural lifespan without treating low vitality as death", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Natural lifespan", 73419, role);
+            var calendar = world.Time!.Rules;
+            PlayerControl.EnableFresh(world);
+            int playerIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var player = world.Characters[playerIndex];
+            var cultivation = player.MortalCultivation!;
+            var life = cultivation.DemoLife!;
+            var successor = world.Characters.FindIndex(actor => actor.Id == "npc:method-trainee");
+            var candidate = world.Characters[successor];
+            var otherLife = candidate.MortalCultivation!.DemoLife!;
+            world.Characters[playerIndex] = player with { MortalCultivation = cultivation with
+            {
+                DemoLife = life with { BirthYear = 2 - life.MortalBaseYears }
+            }};
+            world.Characters[successor] = candidate with { MortalCultivation = candidate.MortalCultivation with
+            {
+                DemoLife = otherLife with { VitalityLimit = 0 }
+            }};
+            world.PlayerAutoSchedule = false;
+            long finalTick = 4L * calendar.DaysPerSeason * calendar.TicksPerDay;
+            long boundary = finalTick * DiscreteTime.SecondsPerStep(world);
+            var engine = new SimulationEngine(world);
+            while (engine.WorldTimeSeconds < boundary - 1)
+            {
+                var previous = engine.WorldTimeSeconds;
+                var next = engine.AdvanceTo(boundary - 1);
+                Check(next.WorldTime > previous, $"The simulation stopped before the boundary: {next}");
+            }
+            Check(!engine.RequiresControlSelection, "The character died before the year boundary");
+            var expired = engine.AdvanceTo(boundary + 1);
+            var dead = engine.Snapshot();
+            Check(expired.Reason == AdvanceStopReason.ControlRequired && expired.WorldTime == boundary &&
+                dead.Characters[playerIndex] is { Health: 0, SeverelyInjured: false } &&
+                dead.Characters[playerIndex].MortalCultivation!.DemoLife!.NaturalDeathAtTick == finalTick &&
+                dead.Events.Count(item => item.Kind == "NaturalDeath" && item.Detail == player.Id) == 1 &&
+                dead.Characters[successor].Health > 0, $"The year boundary did not settle only the expired lifespan: {expired}");
+            var withoutGrantMode = WorldCodec.Clone(dead);
+            withoutGrantMode.Time!.PlayerControl = null;
+            Check(PlayerControl.NeedsSelection(withoutGrantMode), "Normal Demo did not pause for its dead player");
+            var file = Path.Combine(Path.GetTempPath(), $"s03-natural-death-{Guid.NewGuid():N}.sqlite");
+            SimulationEngine restored;
+            try
+            {
+                var store = WorldStores.ForPath(file);
+                store.Save(file, dead);
+                var loaded = store.Load(file);
+                Check(WorldCodec.Digest(dead) == WorldCodec.Digest(loaded), "SQLite changed the existing world after death");
+                restored = new SimulationEngine(loaded);
+            }
+            finally
+            {
+                if (File.Exists(file)) File.Delete(file);
+            }
+            Check(restored.RequiresControlSelection && !PlayerControl.CanSelect(dead, player.Id) &&
+                Inventory.Balance(dead, player.Id, "spirit-stone") == Inventory.Balance(world, player.Id, "spirit-stone"),
+                "Reload revived the character or moved assets without inheritance");
+            Check(restored.SwitchControlledCharacter(candidate.Id, paused: true).Accepted, "Existing qualified control switch did not resume");
+            restored.AdvanceTo(boundary + 2);
+            Check(restored.Snapshot().Events.Count(item => item.Kind == "NaturalDeath" && item.Detail == player.Id) == 1,
+                "Natural death was settled twice after restoring and selecting another character");
+        }),
         ("S03 first breakthrough uses awakening, keeps foundations and extends lifespan with bonuses", () =>
         {
             var world = FirstRealmFixture();
