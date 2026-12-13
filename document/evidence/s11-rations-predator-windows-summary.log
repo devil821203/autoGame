@@ -1,0 +1,12 @@
+2026-12-13 | S11 Windows 口糧與野狼獨立候選
+來源：前一版已驗收角色與 UI 覆疊 + 版本差異 29bf6f6..2194818。書籤視窗差異沿前驗版本，口糧只覆疊 90606f0..b70e815 的標示。
+PowerShell -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/ExportPackage.ps1 -Archive <新ZIP> -EvidenceDirectory <輸出> -GodotExecutable <Godot .NET> -ProjectDirectory <隔離來源> -ExportAppData .tools/s11-water-hunting/profile
+PowerShell -ExecutionPolicy RemoteSigned -File VerifyPackage.ps1 -Archive <新ZIP> -EvidenceDirectory .tools/s11-rations-predator-windows/verified-retry -VerifyDisplayPreferences
+最終 43/43，0 失敗。含正常旅行口糧、旅程書籤、角色入口、視窗模式、存讀重啟。
+MAP_TRAVEL_RATIONS_PASS visible=true unknown_hidden=true readonly=true
+JOURNEY_JOURNAL_PASS live_arrival=true known_map_focus=true foreign_arrival_hidden=true
+SHA256 B1AFB7DC8C1168F6514533ACAA7DA9E02C36C53E104C75547E2CD4A784C356B5
+交付 document/evidence/CultivationDemo-Adjustment01-Rations-Predator-Windows-x64.zip
+失敗紀錄 .tools/s11-rations-predator-windows/{windows.log,windows-retry.err,verified/journey-journal-smoke.log}。
+最終證據 .tools/s11-rations-predator-windows/{export-retry.log,windows-final.log,verified-retry/}。
+此候選不含 d550b6c 自主購糧。目標機及人工操作待驗，已先執行可自動驗的原生程式。
