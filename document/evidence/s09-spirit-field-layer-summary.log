@@ -1,0 +1,6 @@
+調整01-20261213 S09 / D10 | 2026-12-14 Asia/Taipei | dev d6623b8
+改動 src/Simulation/DemoSpiritField.cs；src/Presentation/{HexMapCanvas,HexMapPanel,Main.MapDaylightSmoke}.cs；tests/WindowsDemo/VerifyPackage.ps1。以現有靈氣存量讀取強度與地圖視野規則。可切換，預設關閉，沒有靈氣扣領、資產及儲存格式變更。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s09-spirit-field-layer-final/core → 0 警告 0 錯誤；dotnet <out>/Acceptance.dll --hex-geometry-only → 80/80。
+dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false -m:1 → 0 警告 0 錯誤；Godot 4.7.2 Mono --path src/Presentation --resolution <1280x720|1920x1080> --position 0,0 -- --playable-demo --map-daylight-smoke → 28/28 指定標記，2/2 實窗。
+MAP_SPIRIT_FIELD_PASS live_stock=true toggle=true known_remote_hidden=true unknown_hidden=true unchanged_world=true。測試實際取像素，比對已知遠端、未知近處和可見靈脈中心，關閉或開啟皆不變更世界摘要。原始 .tools/s09-spirit-field-layer-final/{geometry,1280x720-out,1920x1080-out}.log。
+狀態測試中。全套 Windows 及主觀目標機辨識待驗。

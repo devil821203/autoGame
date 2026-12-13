@@ -27,6 +27,7 @@ public partial class HexMapPanel : VBoxContainer
     private List<string> regionIds=[];
     private CheckBox followBox=null!;
     private CheckBox knowledgeBox = null!;
+    private CheckBox spiritLayer = null!;
     public HexCoord? Selection { get; private set; }
     private HexMapCanvas canvas = null!;
     private Label details = null!;
@@ -51,16 +52,20 @@ public partial class HexMapPanel : VBoxContainer
         follow.Toggled += enabled => { canvas.FollowPlayer = enabled; Refresh(ReadWorld()); };
         regions=new OptionButton();row.AddChild(regions);regions.ItemSelected+=index=>ChooseRegion(regionIds[(int)index]);
         AddBookmarkControls(row);
-        void AddLayer(string label, Action<bool> toggle)
+        CheckBox AddLayer(string label, Action<bool> toggle, bool enabled = true)
         {
-            var check = new CheckBox { Text = label, ButtonPressed = true };
+            var check = new CheckBox { Text = label, ButtonPressed = enabled };
             row.AddChild(check);
             check.Toggled += visible => { toggle(visible); canvas.QueueRedraw(); };
+            return check;
         }
         AddLayer("地形", visible => canvas.ShowTerrain = visible);
         AddLayer("天氣效果", visible => canvas.ShowWeather = visible);
         AddLayer("資源", visible => canvas.ShowResources = visible);
         AddLayer("怪物", visible => canvas.ShowMonsters = visible);
+        spiritLayer = AddLayer("靈氣", visible => canvas.ShowSpiritField = visible, enabled: false);
+        spiritLayer.Name = "SpiritFieldLayer";
+        spiritLayer.Visible = false;
         var influenceLayer = new CheckBox { Text = "影響力", ButtonPressed = true };
         row.AddChild(influenceLayer);
         influenceLayer.Toggled += visible => { canvas.ShowInfluence = visible; Refresh(ReadWorld()); };
@@ -294,6 +299,7 @@ public partial class HexMapPanel : VBoxContainer
         hunt.Visible = false;
         forage.Visible = false;
         spiritMine.Visible = false;
+        spiritLayer.Visible = map?.DemoSpiritField is not null;
         knowledgeBox.Visible = !w.Characters.Any(actor => actor.DemoRole is not null);
         canvas.KnownCells = KnownCells(w);
         canvas.SettlementInfluence.Clear();
@@ -385,6 +391,8 @@ public partial class HexMapPanel : VBoxContainer
             (trip is null ? "" : $"｜旅行剩餘 {trip.Remaining.Count} 格") + "\n建築：" +
             string.Join("、", buildings.Select(b => map.BuildingDefinitions.Single(d => d.Id == b.DefinitionId).Name + " " + StatusName(b.Status)));
         if (DemoWildlifeDanger.At(w, tile) is int danger) details.Text += $"\n地區危險度：{danger}/100";
+        if (DemoSpiritField.At(w, tile.Coord) is { } spirit)
+            details.Text += $"\n靈氣：有效 {spirit.EffectiveLevel} 階｜存量 {spirit.Available}/{spirit.Capacity}";
         if (map.NodeHistory?.Any(node => node.Kind == HexWorldNodeKind.MonsterDen &&
             node.Anchor == tile.Coord && node.ClosedAt is null) == true)
             details.Text += "\n野狼巢穴";

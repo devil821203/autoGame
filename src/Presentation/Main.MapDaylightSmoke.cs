@@ -41,6 +41,7 @@ public partial class Main
             GD.Print("MAP_FRESHWATER_PASS observed=true unknown_hidden=true readonly=true");
             GD.Print("MAP_DANGER_PASS observed=true unknown_hidden=true readonly=true");
             GD.Print("MAP_TRAVEL_ESTIMATE_PASS observed=true ap=true stamina=true unknown_hidden=true");
+            await VerifySpiritFieldOverlay(sample);
             VerifyHuntMapEntry(sample);
             VerifyTravelWeightEntry(sample);
             VerifyTravelRationsEntry(sample);
@@ -474,6 +475,61 @@ public partial class Main
         }
         canvas.Refresh(original, null);
         GD.Print("MAP_ACTIVITY_POSES_PASS gather=true build=true cultivate=true unchanged_world=true");
+    }
+
+    private async Task VerifySpiritFieldOverlay(WorldState original)
+    {
+        var sample = WorldCodec.Clone(original);
+        var map = sample.HexMap!;
+        var anchor = map.DemoSpiritField!.Veins[0].Center;
+        var outside = map.Tiles.First(tile => tile.Coord.DistanceTo(anchor) == 2).Coord;
+        var unknown = anchor.Neighbors().First(cell => map.Tiles.Any(tile => tile.Coord == cell));
+        int player = sample.Characters.FindIndex(actor => actor.Id == sample.ControlledCharacterId);
+        sample.Characters[player] = sample.Characters[player] with
+        {
+            HexPosition = anchor, RegionId = RegionGeometry.At(map, anchor)!.Id,
+            DemoLocationId = RegionGeometry.LocalPlace(map, anchor)
+        };
+        var known = new HashSet<HexCoord> { anchor, outside };
+        var viewport = new SubViewport { Size = new(960, 740), RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
+        AddChild(viewport);
+        var panel = new HexMapPanel { Size = viewport.Size, ReadWorld = () => sample, ReadKnownCells = _ => known };
+        viewport.AddChild(panel);
+        try
+        {
+            var canvas = panel.Canvas;
+            canvas.ShowWeather = canvas.ShowRoutes = false;
+            canvas.FollowPlayer = false;
+            var check = (CheckBox)panel.FindChild("SpiritFieldLayer", true, false);
+            var field = DemoSpiritField.At(sample, anchor) ?? throw new InvalidOperationException("Missing spirit field");
+            string digest = WorldCodec.Digest(sample);
+            bool HasDetails(string fragment) => panel.FindChildren("*", "Label", true, false).OfType<Label>()
+                .Any(label => label.Text.Contains(fragment, StringComparison.Ordinal));
+            panel.Select(anchor);
+            if (!check.Visible || check.ButtonPressed || field.EffectiveLevel <= 0 ||
+                !HasDetails($"靈氣：有效 {field.EffectiveLevel} 階｜存量 {field.Available}/{field.Capacity}"))
+                throw new InvalidOperationException("The live field or the default overlay state was not shown correctly");
+            panel.Select(outside);
+            if (HasDetails("靈氣：有效")) throw new InvalidOperationException("A familiar tile outside sight revealed live spirit stock");
+            panel.Select(unknown);
+            if (HasDetails("靈氣：有效")) throw new InvalidOperationException("Unknown terrain revealed live spirit stock");
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            async Task<Color> Sample(HexCoord cell, bool overlay)
+            {
+                check.ButtonPressed = overlay;
+                canvas.CenterOn(cell);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                Vector2 target = canvas.GetGlobalRect().Position + canvas.Size / 2 + new Vector2(12, 8);
+                using var image = viewport.GetTexture().GetImage();
+                return image.GetPixel((int)target.X, (int)target.Y);
+            }
+            if (await Sample(anchor, false) == await Sample(anchor, true) ||
+                await Sample(outside, false) != await Sample(outside, true) ||
+                await Sample(unknown, false) != await Sample(unknown, true) || WorldCodec.Digest(sample) != digest)
+                throw new InvalidOperationException("The spirit layer failed to distinguish observed cells or changed the world");
+            GD.Print("MAP_SPIRIT_FIELD_PASS live_stock=true toggle=true known_remote_hidden=true unknown_hidden=true unchanged_world=true");
+        }
+        finally { viewport.QueueFree(); }
     }
 
     private static void VerifyMapMealPose(HexMapCanvas canvas, WorldState original, HexCoord at)

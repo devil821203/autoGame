@@ -6,9 +6,13 @@ public static class DemoSpiritField
 {
     public static SpiritFieldView? AtCurrentPosition(WorldState world, CharacterState actor)
     {
-        if (world.HexMap is not { DemoSpiritField: { } field } map || world.Time is not { } time) return null;
-        return SpiritualEnergy.ReadField(field, HexNavigation.Position(map, actor), world.Clock.Tick / time.Rules.TicksPerDay);
+        return world.HexMap is { DemoSpiritField: not null } map && world.Time is not null
+            ? At(world, HexNavigation.Position(map, actor)) : null;
     }
+
+    public static SpiritFieldView? At(WorldState world, HexCoord cell) =>
+        world.HexMap?.DemoSpiritField is { } field && world.Time is { } time
+            ? SpiritualEnergy.ReadField(field, cell, world.Clock.Tick / time.Rules.TicksPerDay) : null;
 
     internal static bool CanMeditate(WorldState world, CharacterState actor) =>
         world.HexMap?.DemoSpiritField is not { } field || AtCurrentPosition(world, actor)?.Available >= field.Rules.MeditationCost;

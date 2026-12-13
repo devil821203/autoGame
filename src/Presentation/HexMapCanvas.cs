@@ -1,4 +1,5 @@
 using Cultivation.Domain;
+using Cultivation.Simulation;
 using Godot;
 
 namespace Cultivation.Presentation;
@@ -61,6 +62,7 @@ public partial class HexMapCanvas : Control
     public bool ShowInfluence { get; set; } = true;
     public bool ShowTerrain { get; set; } = true;
     public bool ShowResources { get; set; } = true;
+    public bool ShowSpiritField { get; set; }
     public bool ShowMonsters { get; set; } = true;
     public bool ShowRoutes { get; set; } = true;
     private bool IsKnown(HexCoord cell) => KnownCells?.Contains(cell) ?? true;
@@ -376,6 +378,12 @@ public partial class HexMapCanvas : Control
             bool inSight = KnownCells is null || position.DistanceTo(tile.Coord) <= 1;
             var color = !IsKnown(tile.Coord) ? new Color("27302e") : !inSight || !ShowTerrain ? new Color("53605c") :
                 TerrainColor(tile,daylight);
+            if (ShowSpiritField && IsKnown(tile.Coord) && inSight &&
+                DemoSpiritField.At(world, tile.Coord) is { EffectiveLevel: > 0 } spirit)
+            {
+                float intensity = Mathf.Clamp((float)spirit.EffectiveLevel / map.DemoSpiritField!.Rules.VeinGrade, 0, 1);
+                color = color.Lerp(new Color("65e5bb"), 0.10f + 0.28f * intensity);
+            }
             DrawColoredPolygon(polygon, color);
             DrawPolyline(outline, new Color("293e37"), 1, true);
             if (selected == tile.Coord) DrawPolyline(outline, Colors.Gold, 3, true);
