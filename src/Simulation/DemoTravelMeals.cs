@@ -6,20 +6,22 @@ internal static class DemoTravelMeals
 {
     private const string Food = "food";
 
-    internal static ActionIntent? LocalProvision(WorldState world, CharacterState actor, ActionIntent travel, bool allowDetour = true)
+    internal static ActionIntent? LocalProvision(WorldState world, CharacterState actor, ActionIntent travel, bool allowDetour = true,
+        HexNavigation.DurationEstimator? estimator = null)
     {
         if (travel.Kind != ActionKind.Travel || world.Time?.TravelRations is not { } meals ||
             world.HexMap is not { } map)
             return null;
 
         var here = HexNavigation.Position(map, actor);
-        if (RegionGeometry.Resolve(map, actor, travel.TargetId) is not { } destination)
+        if (RegionGeometry.Resolve(map, actor, travel.TargetId) is not { } destination || here == destination)
             return null;
 
         var load = DemoTravelLoad.For(world, actor);
         if (load is { Overloaded: true }) return null;
         int burdenTicks = load?.Burden?.StepTicks ?? 0;
-        var path = HexNavigation.Path(map, here, destination, out _, null, burdenTicks);
+        var routes = estimator ?? new HexNavigation.DurationEstimator(map);
+        var path = routes.Path(here, destination, burdenTicks);
         if (path is not { Count: > 0 }) return null;
 
         long purchase = meals.Needed(actor.Id, path.Count) - Inventory.Balance(world, actor.Id, Food);
@@ -57,7 +59,7 @@ internal static class DemoTravelMeals
             world.SettlementRules?.Prices.SingleOrDefault(price => price.Item == Food) is { } foodPrice &&
             Inventory.Balance(world, actor.Id, "spirit-stone") >= foodPrice.Sell)
         {
-            var stop = Detour(world, map, actor, here, destination, path.Count, burdenTicks, meals.Rules.MaximumDetourSteps);
+            var stop = Detour(world, map, routes, actor, here, destination, path.Count, burdenTicks, meals.Rules.MaximumDetourSteps);
             if (stop is { } market)
             {
                 detour = market.SettlementId;
@@ -103,8 +105,9 @@ internal static class DemoTravelMeals
             SettlementActions.Validate(world, request) is null;
     }
 
-    private static (string SettlementId, HexCoord Cell)? Detour(WorldState world, HexMapState map, CharacterState actor,
-        HexCoord origin, HexCoord destination, int directSteps, int burdenTicks, int maximumDetour)
+    private static (string SettlementId, HexCoord Cell)? Detour(WorldState world, HexMapState map,
+        HexNavigation.DurationEstimator routes, CharacterState actor, HexCoord origin, HexCoord destination, int directSteps,
+        int burdenTicks, int maximumDetour)
     {
         (string SettlementId, HexCoord Cell)? selected = null;
         int bestSteps = directSteps + maximumDetour + 1;
@@ -114,8 +117,8 @@ internal static class DemoTravelMeals
             if (stop == origin || stop == destination || origin.DistanceTo(stop) > maximumDetour + 1 ||
                 origin.DistanceTo(stop) + stop.DistanceTo(destination) >= bestSteps)
                 continue;
-            var outward = HexNavigation.Path(map, origin, stop, out _, null, burdenTicks);
-            var onward = HexNavigation.Path(map, stop, destination, out _, null, burdenTicks);
+            var outward = routes.Path(origin, stop, burdenTicks);
+            var onward = routes.Path(stop, destination, burdenTicks);
             if (outward is not { Count: > 0 } || onward is not { Count: > 0 } ||
                 outward.Count + onward.Count >= bestSteps ||
                 !HexTravelKnowledge.KnowsRoute(world, actor.Id, origin, outward) ||
@@ -128,7 +131,8 @@ internal static class DemoTravelMeals
         return selected;
     }
 
-    internal static ActionIntent? Resume(WorldState world, CharacterState actor, DecisionSource source, NpcPlan plan)
+    internal static ActionIntent? Resume(WorldState world, CharacterState actor, DecisionSource source, NpcPlan plan,
+        HexNavigation.DurationEstimator? estimator = null)
     {
         if (plan.ExpiresTick <= world.Clock.Tick ||
             world.HexMap is not { } map || plan.ResumeTravelTarget is not { } target ||
@@ -137,14 +141,16 @@ internal static class DemoTravelMeals
 
         var load = DemoTravelLoad.For(world, actor);
         var here = HexNavigation.Position(map, actor);
-        var path = HexNavigation.Path(map, here, destination, out _, null, load?.Burden?.StepTicks ?? 0);
+        if (here == destination) return null;
+        var routes = estimator ?? new HexNavigation.DurationEstimator(map);
+        var path = routes.Path(here, destination, load?.Burden?.StepTicks ?? 0);
         if (path is not { Count: > 0 } || !HexTravelKnowledge.KnowsRoute(world, actor.Id, here, path)) return null;
         var trip = new ActionIntent($"provisioned-trip:{actor.Id}:{world.Clock.Tick}", actor.Id, destination.ToString(), "travel", 1, 0,
             source, ActionKind.Travel, "補給行動結束，續走原定路線。", plan);
         if (plan.Steps[0] == ActionKind.Travel && plan.RationDetourSettlementId is null) return trip;
         if (plan.Steps[0] != ActionKind.SettlementBuy || plan.RationDetourSettlementId is not { } detour) return null;
 
-        var purchase = LocalProvision(world, actor, trip, allowDetour: false);
+        var purchase = LocalProvision(world, actor, trip, allowDetour: false, estimator: routes);
         if (purchase is { Kind: ActionKind.SettlementBuy } && purchase.TargetId == detour)
             return purchase with { Plan = plan };
         return trip with { Plan = plan with { Steps = plan.Steps.Skip(1).ToList(), RationDetourSettlementId = null } };

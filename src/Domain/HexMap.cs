@@ -164,10 +164,14 @@ public static class HexNavigation
         Path(map,from,to,out duration,null);
 
     public static List<HexCoord>? Path(HexMapState map, HexCoord from, HexCoord to, out long duration,
-        IReadOnlySet<HexCoord>? avoid, int extraStepTicks = 0)
+        IReadOnlySet<HexCoord>? avoid, int extraStepTicks = 0) =>
+        FindPath(map, from, to, out duration, avoid, null, extraStepTicks);
+
+    private static List<HexCoord>? FindPath(HexMapState map, HexCoord from, HexCoord to, out long duration,
+        IReadOnlySet<HexCoord>? avoid, IReadOnlyDictionary<HexCoord, HexTile>? tiles, int extraStepTicks)
     {
         var previous = new Dictionary<HexCoord, HexCoord>();
-        duration = Search(map, from, to, avoid, previous, extraStepTicks: extraStepTicks);
+        duration = Search(map, from, to, avoid, previous, tiles, extraStepTicks);
         if (duration == long.MaxValue) return null;
         var path = new List<HexCoord>();
         for (var at = to; at != from; at = previous[at]) path.Add(at);
@@ -231,6 +235,9 @@ public static class HexNavigation
 
         public long Estimate(HexCoord from, HexCoord to, IReadOnlySet<HexCoord>? avoid = null) =>
             Search(map, from, to, avoid, null, tiles);
+
+        public List<HexCoord>? Path(HexCoord from, HexCoord to, int extraStepTicks = 0) =>
+            FindPath(map, from, to, out _, null, tiles, extraStepTicks);
 
         public long Estimate(CharacterState actor, string target, int extraStepTicks = 0) =>
             RegionGeometry.Resolve(map, actor, target) is { } to

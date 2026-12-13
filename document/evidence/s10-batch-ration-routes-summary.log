@@ -1,0 +1,5 @@
+2026-12-14 Asia/Taipei | S10 T08 | scoped route index reuse during autonomous ration decisions
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-batch-ration-routes/core (0 warnings/errors), specialized --hex-geometry-only 79/79, full 763/763.
+dotnet .tools/s10-batch-ration-routes/probe-bin/Probe.dll 73419 and 73420. Each verified every point on 24 production-world routes and measured six alternating paired runs after baseline warm-up. 288 routes per phase, preserved weighted and normal movements.
+73419 identical 2040 total steps, median 114.167 -> 36.709ms and approximately 61.34 MB -> 23.73 MB allocation. 73420 identical 1248 total steps, median 62.256 -> 17.468ms and about 49.77 MB -> 12.16 MB allocation.
+Raw .tools/s10-batch-ration-routes/{benchmark-73419.log,benchmark-73420.log,build.log,hex.log,full.log}, probe source in .tools/s10-batch-ration-routes/probe/. This is batch route lookup evidence; no measured FPS claim.

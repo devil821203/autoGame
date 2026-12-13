@@ -83,7 +83,7 @@ internal static class AutonomousDecisions
             AiLodScheduling.Mark(w, actor, controlled);
             if (w.Plans.SingleOrDefault(plan => plan.ActorId == actor.Id && plan.ResumeTravelTarget is not null) is { } provision)
             {
-                var resume = DemoTravelMeals.Resume(w, actor, source, provision);
+                var resume = DemoTravelMeals.Resume(w, actor, source, provision, TravelEstimator());
                 if (resume is not null && QueuePriority(resume, resume.DecisionDetail!)) continue;
                 w.Plans.Remove(provision);
                 ActionExecutor.Emit(w, actor.Id, "PlanInvalidated", "補給行動後的路線需重新規劃。");
@@ -307,8 +307,8 @@ internal static class AutonomousDecisions
 
         bool QueueLocalProvision(ActionIntent intent)
         {
-            if (intent.Kind != ActionKind.Travel || intent.Plan?.ResumeTravelTarget is not null ||
-                DemoTravelMeals.LocalProvision(w, byId[intent.ActorId], intent) is not { } purchase)
+            if (intent.Kind != ActionKind.Travel || intent.Plan?.ResumeTravelTarget is not null || w.Time?.TravelRations is null ||
+                DemoTravelMeals.LocalProvision(w, byId[intent.ActorId], intent, estimator: TravelEstimator()) is not { } purchase)
                 return false;
             string? rejection = ValidateCandidate(purchase);
             EventDecisions.RecordPriorityCandidate(w, purchase, purchase.DecisionDetail!, rejection);
@@ -316,6 +316,9 @@ internal static class AutonomousDecisions
             w.Pending.Add(new(w.NextSequence++, purchase));
             return true;
         }
+
+        HexNavigation.DurationEstimator? TravelEstimator() =>
+            w.HexMap is { } map ? travelEstimator ??= new(map) : null;
     }
 
     private static NpcPlan BuildPlan(LocalObservation o, ActionIntent intent)
