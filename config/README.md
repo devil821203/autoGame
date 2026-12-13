@@ -567,3 +567,5 @@ Demo 各區新居民初始戶使用 characters/playable-demo-population.json 的
 `characters/playable-demo-attributes.json` 的 `TrueQiRestMultiplier` 為 Demo 候選 0.2（0.01–1），以有效聚炁乘候選係數得到每次休息復原，限制在有效真元上限內。只有真元已開啟的角色適用，舊快照缺欄位沿既有規則。
 
 `world/playable-demo-wildlife.json` 的 `HuntEncounter.TravelMaximumChancePercent` 是新 Demo 目的地遇狼候選，預設 4%（1–100）；同一地格危險門檻以上線性上升。舊快照缺欄位未啟用旅行觸發。
+
+`economy/playable-demo-cross-region-surplus.json` 新 Demo 候選 120 ticks（1–1440）。本人在外區市集親見的實際買單可供跨區運貨，期限受當時原單剩餘時間與此上限共同限制。舊快照缺欄位時只沿原本地運輸。

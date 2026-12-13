@@ -8,7 +8,9 @@ public sealed record OrderBookRules(string Priority,string ExecutionPrice,bool A
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     decimal? DemoSurplusBidRatio = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    int? DemoMarketSurveyBatches = null);
+    int? DemoMarketSurveyBatches = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? DemoCrossRegionQuoteTicks = null);
 public sealed record OrderBookSettings(OrderBookRules Rules,Dictionary<string,long> BasePrices);
 public sealed record MarketCommand(ActionIntent Intent,long DueAt);
 public sealed class MarketOrder
@@ -35,7 +37,9 @@ public sealed class MarketOrder
 public sealed record MarketFill(string Id,string BuyOrderId,string SellOrderId,string VenueId,string ResourceId,long Quantity,long UnitPrice,long AtSeconds);
 public sealed record PublicOrderQuote(long Price,long Quantity);
 public sealed record KnownOrderBook(string ActorId,string VenueId,string RegionId,string ResourceId,long ObservedAt,long ExpiresAt,
-    string Source,decimal ReferencePrice,PublicOrderQuote[] Bids,PublicOrderQuote[] Asks);
+    string Source,decimal ReferencePrice,PublicOrderQuote[] Bids,PublicOrderQuote[] Asks,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    long? CrossRegionExpiresAt = null);
 public sealed class MarketOrderState
 {
     public int FormatVersion { get; set; }=1;

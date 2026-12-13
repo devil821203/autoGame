@@ -445,6 +445,8 @@ internal static class HexWorldTests
             if (funds < smith.DesiredStones)
                 world.Ledger.Add(new(world.NextSequence++, 0, "surplus-test-cash", "$genesis", smithId, "spirit-stone", smith.DesiredStones - funds, "Genesis"));
             var buyer = world.ControlledCharacterId;
+            world.Ledger.Add(new(world.NextSequence++, 0, "surplus-cross-route-meals",
+                "$genesis", smithId, "food", 10, "Genesis"));
             long price = world.Time!.MarketOrders!.Settings.BasePrices[item];
             var bid = new ActionIntent("surplus-test-bid", buyer, region.MarketOwner, item, 2, 0,
                 DecisionSource.Player, ActionKind.PlaceMarketBuy, LimitPrice: price);
@@ -524,6 +526,39 @@ internal static class HexWorldTests
             shipment.AdvanceTo(arrivedAt + MarketOrders.Duration(arrived));
             Check(shipment.Snapshot().Time!.MarketOrders!.Fills.Single().BuyOrderId == bid.Id,
                 "The delivery must use normal matching at the destination");
+            var cross = WorldCodec.Clone(observed);
+            var crossMap = cross.HexMap!;
+            var frontier = crossMap.Regional!.Routes.Where(route => route.Open && (route.FromRegion == region.Id || route.ToRegion == region.Id))
+                .Select(route => route.FromRegion == region.Id ? route.To : route.From)
+                .MinBy(cell => cell.DistanceTo(region.Town));
+            var carrierAway = seller with { RegionId = RegionGeometry.At(crossMap, frontier)!.Id,
+                HexPosition = frontier, DemoLocationId = RegionGeometry.LocalPlace(crossMap, frontier) };
+            cross.Characters[index] = carrierAway;
+            var legacyCross = WorldCodec.Clone(cross);
+            var legacyBook = legacyCross.Time!.MarketOrders!;
+            legacyBook.Settings = legacyBook.Settings with { Rules = legacyBook.Settings.Rules with { DemoCrossRegionQuoteTicks = null } };
+            Check(DemoMarketTransport.Choose(legacyCross, carrierAway, DecisionSource.Npc) is null,
+                "The old market snapshot unexpectedly traveled across regions");
+            var crossTrip = DemoMarketTransport.Choose(cross, carrierAway, DecisionSource.Npc);
+            Check(crossTrip is { Kind: ActionKind.Travel } && crossTrip.TargetId == region.Town.ToString(),
+                $"The merchant did not follow its known other-region quote. Route={HexNavigation.Duration(cross, carrierAway, region.Town.ToString())}; " +
+                $"deadline={cross.Time!.MarketOrders!.Knowledge[smithId][memoryKey].CrossRegionExpiresAt}");
+            var crossEngine = new SimulationEngine(cross);
+            crossEngine.Submit(crossTrip!);
+            long crossArrival = MarketOrders.Now(cross) + HexNavigation.Duration(cross, carrierAway, crossTrip!.TargetId) *
+                DiscreteTime.SecondsPerStep(cross);
+            crossEngine.AdvanceTo(crossArrival);
+            var across = crossEngine.Snapshot();
+            Check(across.Characters[index].HexPosition == region.Town &&
+                across.Time!.MarketOrders!.Fills.Count == 0 &&
+                Inventory.Balance(across, smithId, item) == Inventory.Balance(cross, smithId, item),
+                "Cross-region shipment delivered or changed the goods before reaching market");
+            var crossSale = MarketOrderDecisions.LocalMaterialOrder(across, across.Characters[index], DecisionSource.Npc);
+            Check(crossSale is { Kind: ActionKind.PlaceMarketSell, Quantity: 2 }, "Cross-region carrier could not sell the owned goods after arrival");
+            crossEngine.Submit(crossSale!);
+            crossEngine.AdvanceTo(crossArrival + MarketOrders.Duration(across));
+            Check(crossEngine.Snapshot().Time!.MarketOrders!.Fills.Single().BuyOrderId == bid.Id,
+                "Cross-region delivery did not pay from the original funded order");
             opened.Submit(order!);
             opened.AdvanceTo(1200);
             var settled = opened.Snapshot();

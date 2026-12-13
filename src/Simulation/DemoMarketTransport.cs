@@ -8,7 +8,7 @@ internal static class DemoMarketTransport
     {
         if (world.Time?.MarketOrders is not { } market ||
             market.Settings.Rules.DemoSurplusBidRatio is not { } ratio ||
-            world.HexMap?.Regional?.Frontier is null || world.LifeSystem is not { } life ||
+            world.HexMap?.Regional is not { Frontier: not null } topology || world.LifeSystem is not { } life ||
             actor.Health <= 0 || actor.Hostile || !HasMaterialReserve(actor) ||
             !market.Knowledge.TryGetValue(actor.Id, out var facts))
             return null;
@@ -19,7 +19,9 @@ internal static class DemoMarketTransport
                      .ThenBy(fact => fact.VenueId, StringComparer.Ordinal)
                      .ThenBy(fact => fact.ResourceId, StringComparer.Ordinal))
         {
-            if (fact.RegionId != actor.RegionId || fact.ExpiresAt <= now ||
+            bool crossRegion = fact.RegionId != actor.RegionId;
+            long deadline = crossRegion ? fact.CrossRegionExpiresAt ?? 0 : fact.ExpiresAt;
+            if ((crossRegion && market.Settings.Rules.DemoCrossRegionQuoteTicks is null) || deadline <= now ||
                 !materials.TryGetValue(fact.ResourceId, out long reserve) ||
                 Inventory.Balance(world, actor.Id, fact.ResourceId) <= reserve ||
                 fact.ReferencePrice <= 0 || !fact.Bids.Any(bid => bid.Price >= fact.ReferencePrice * ratio))
@@ -27,13 +29,17 @@ internal static class DemoMarketTransport
 
             var venue = market.Settings.Rules.Venues.FirstOrDefault(location => location.Id == fact.VenueId);
             if (venue is null || MarketOrders.IsAtVenue(world, actor, venue)) continue;
+            string? destination = crossRegion
+                ? topology.Regions.SingleOrDefault(region => region.Id == venue.RegionId && venue.LocationId == "town")?.Town.ToString()
+                : venue.LocationId;
+            if (destination is null) continue;
             if (LocalDuty(world, actor, source)) return null;
-            long travelTicks = HexNavigation.Duration(world, actor, venue.LocationId);
-            long remaining = fact.ExpiresAt - now - MarketOrders.Duration(world);
+            long travelTicks = HexNavigation.Duration(world, actor, destination);
+            long remaining = deadline - now - MarketOrders.Duration(world);
             if (remaining <= 0 || travelTicks <= 0 || travelTicks > remaining / DiscreteTime.SecondsPerStep(world))
                 continue;
 
-            var intent = Trip(world, actor, source, venue, $"攜帶自有餘料前往市集查看先前取得的買單（{fact.ResourceId}）");
+            var intent = Trip(world, actor, source, destination, $"攜帶自有餘料前往市集查看先前取得的買單（{fact.ResourceId}）");
             if (intent is not null) return intent;
         }
         return null;
@@ -52,7 +58,7 @@ internal static class DemoMarketTransport
         var materials = MaterialRequirements(world, actor, life);
         string? resource = SurveyableMaterials(world, actor, market, venue, materials, minimum).FirstOrDefault();
         if (resource is null || LocalDuty(world, actor, source)) return null;
-        return Trip(world, actor, source, venue, $"攜帶自有餘料到本地市集詢價（{resource}）");
+        return Trip(world, actor, source, venue.LocationId, $"攜帶自有餘料到本地市集詢價（{resource}）");
     }
 
     internal static void RememberSurvey(WorldState world, CharacterState actor, MarketOrderState market, MarketVenue venue,
@@ -97,9 +103,9 @@ internal static class DemoMarketTransport
         return MarketOrders.Now(world) % daySeconds < hours * 3600L;
     }
 
-    private static ActionIntent? Trip(WorldState world, CharacterState actor, DecisionSource source, MarketVenue venue, string reason)
+    private static ActionIntent? Trip(WorldState world, CharacterState actor, DecisionSource source, string destination, string reason)
     {
-        var intent = new ActionIntent($"market-trip:{actor.Id}:{world.NextSequence}", actor.Id, venue.LocationId,
+        var intent = new ActionIntent($"market-trip:{actor.Id}:{world.NextSequence}", actor.Id, destination,
             "travel", 1, 0, source, ActionKind.Travel, reason);
         return ActionValidator.Validate(world, intent) is null ? intent : null;
     }

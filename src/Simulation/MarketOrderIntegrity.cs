@@ -19,6 +19,8 @@ public static class MarketOrderIntegrity
             throw new InvalidDataException("economy/playable-demo-surplus-bid-ratio.json: expected ratio above zero through 10");
         if (r?.DemoMarketSurveyBatches is < 1 or > 10)
             throw new InvalidDataException("economy/playable-demo-market-survey-batches.json: expected 1 through 10 surplus batches");
+        if (r?.DemoCrossRegionQuoteTicks is < 1 or > 1440)
+            throw new InvalidDataException("economy/playable-demo-cross-region-surplus.json: expected 1 through 1440 ticks");
         if(w.Time.Content is null||events is null||m.FormatVersion!=1||r is null||r.Priority!="PriceTime"||r.ExecutionPrice!="RestingOrder"||r.AllowSelfTrade||r.TransactionFeeRate!=0||
             r.ReferenceTradeWindow<=0||r.DefaultExpiryDays<=0||r.OperationMinutes<=0||r.OperationActionPoints<=0||r.OperationActionPoints>w.Time.Rules.DailyActionPoints||
             r.OperationMinutes%w.Time.ActionDriven!.MinutesPerActionPoint!=0||r.OperationActionPoints!=r.OperationMinutes/w.Time.ActionDriven.MinutesPerActionPoint||
@@ -76,7 +78,13 @@ public static class MarketOrderIntegrity
         {
             if(!actors.Contains(actor)||facts is null)throw new InvalidDataException("Invalid book observer");
             foreach(var (key,f) in facts)
+            {
                 if(f is null||key!=f.VenueId+":"+f.ResourceId||f.ActorId!=actor||!r.Venues.Any(v=>v.Id==f.VenueId&&v.RegionId==f.RegionId)||!MarketOrders.Tradable(w,f.ResourceId)||f.Source!="observed:orderbook:"+f.VenueId||f.ObservedAt<0||f.ObservedAt>now||f.ExpiresAt<=f.ObservedAt||(f.ReferencePrice<0||f.ReferencePrice==0&&m.Settings.BasePrices.ContainsKey(f.ResourceId))||f.Bids is null||f.Asks is null||f.Bids.Concat(f.Asks).Any(q=>q is null||q.Price<=0||q.Quantity<=0))throw new InvalidDataException("Invalid book knowledge provenance");
+                if (f.CrossRegionExpiresAt is long deadline && (r.DemoCrossRegionQuoteTicks is not int ticks ||
+                    f.Bids.Length == 0 || deadline <= f.ObservedAt ||
+                    deadline - f.ObservedAt > checked((long)ticks * DiscreteTime.SecondsPerStep(w))))
+                    throw new InvalidDataException("Invalid cross-region quote deadline");
+            }
         }
     }
     private static bool EscrowMatches(List<LedgerEntry> entries, string account, string resource, MarketOrder order)
