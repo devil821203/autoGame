@@ -54,6 +54,16 @@ internal static class HexIntegrity
             if (!tilesByCell.TryAdd(t.Coord,t) || !Enum.IsDefined(t.Terrain) || (map.Regional?.Frontier is null && (t.Coord.Q is < -128 or > 128 || t.Coord.R is < -128 or > 128)) ||
                 t.LocalOrganizationId is not null && !w.Organizations.Any(o => o.Id == t.LocalOrganizationId))
                 throw new InvalidDataException("Invalid hex territory");
+        if (map.Bridges is { } bridges)
+        {
+            var directions = new HashSet<(HexCoord, HexCoord)>();
+            foreach (var bridge in bridges)
+                if (bridge is null || !tilesByCell.TryGetValue(bridge.A, out var a) || !HexNavigation.Passable(a) ||
+                    !tilesByCell.TryGetValue(bridge.B, out var b) || !HexNavigation.Passable(b) ||
+                    !RegionGeometry.HasRiverEdge(map, bridge.A, bridge.B) ||
+                    !directions.Add((bridge.A, bridge.B)) || !directions.Add((bridge.B, bridge.A)))
+                    throw new InvalidDataException("Invalid or duplicate hex river bridge");
+        }
         if (map.Journeys.Select(t => t.ActorId).Distinct().Count() != map.Journeys.Count) throw new InvalidDataException("Duplicate hex journeys");
         var logicalPlaces=new Dictionary<(string Region,string Place),HexCoord?>();
         foreach (var actor in w.Characters)

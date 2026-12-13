@@ -40,10 +40,10 @@ public static class SettlementPlacement
 {
     public static bool Allows(SettlementBuildingRule rule, HexTile tile) => rule.Terrain switch
     {
-        SettlementTerrainRequirement.Land => tile.Terrain != HexTerrain.Lake && !tile.Mountain,
+        SettlementTerrainRequirement.Land => HexNavigation.Passable(tile),
         SettlementTerrainRequirement.Plains => tile.Terrain == HexTerrain.Plains && !tile.Forest && !tile.Mountain,
-        SettlementTerrainRequirement.Forest => tile.Forest && !tile.Mountain && tile.Terrain != HexTerrain.Lake,
-        SettlementTerrainRequirement.Mountain => tile.Mountain && tile.Terrain != HexTerrain.Lake,
+        SettlementTerrainRequirement.Forest => tile.Forest && HexNavigation.Passable(tile),
+        SettlementTerrainRequirement.Mountain => tile.Mountain && !HexNavigation.IsWater(tile),
         _ => false
     };
 }

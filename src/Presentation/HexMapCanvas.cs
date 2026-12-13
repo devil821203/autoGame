@@ -214,7 +214,7 @@ public partial class HexMapCanvas : Control
     }
     private static Color TerrainColor(HexTile tile, Color daylight)
     {
-        var color = tile.Mountain ? new Color("747e83") : tile.Terrain == HexTerrain.Lake ? new Color("407db2") :
+        var color = tile.Terrain == HexTerrain.Ocean ? new Color("2d5387") : tile.Mountain ? new Color("747e83") : tile.Terrain == HexTerrain.Lake ? new Color("407db2") :
             tile.Terrain == HexTerrain.Desert ? new Color("c1a86b") : tile.Forest ? new Color("315e43") : new Color("809a59");
         return color * daylight;
     }
@@ -294,7 +294,7 @@ public partial class HexMapCanvas : Control
                 var border = tile.LocalOrganizationId switch { "sect" => Colors.Cyan, "gang" => Colors.Orange, _ => Colors.IndianRed };
                 DrawPolyline(polygon.Select(v => p + (v - p) * .83f).Append(p + (polygon[0] - p) * .83f).ToArray(), border, 2, true);
             }
-            string icon = tile.Mountain ? "山" : tile.Terrain == HexTerrain.Lake ? "水" : tile.Forest ? "林" : "";
+            string icon = tile.Terrain == HexTerrain.Ocean ? "海" : tile.Mountain ? "山" : tile.Terrain == HexTerrain.Lake ? "水" : tile.Forest ? "林" : "";
             if (tile.Settlement is not null) icon = tile.PlaceId == "sect" ? "宗" : tile.PlaceId == "town" ? "鎮" : "村";
             if (map.Sites.Any(s => s.Anchor == tile.Coord && s.Kind == SiteKind.City)) icon = "城";
             if (tile.PlaceId is "grove" or "alchemy" or "dungeon") icon = tile.PlaceId switch { "grove" => "藥", "alchemy" => "丹", _ => "險" };

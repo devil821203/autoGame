@@ -1,0 +1,64 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
+
+Godot_v4.7.2-stable_mono_win64_console.exe : ERROR: Failed to read the root certificate store.
+位於 線路:15 字元:5
++     & $godot --path $project --resolution $size -- --developer-mode - ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: Failed t...tificate store.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2582)
+MAP_FRESHWATER_PASS observed=true unknown_hidden=true readonly=true
+MAP_AVATAR_PAUSE_PASS frozen_pose=true resumed_walk=true manual_step=true restored_pause=true
+MAP_AVATAR_CATCHUP_PASS batched_arrivals=true destination_aligned=true facing_retained=true unchanged_world=true
+WARNING: 地圖角色動畫無法載入，改用待機標記：missing-demo-appearance
+   at: void Cultivation.Presentation.HexMapCanvas.UpdateAvatar(Cultivation.Domain.WorldState) (res://HexMapCanvas.cs:10
+6)
+   C# backtrace (most recent call first):
+       [0] void Godot.GD.PushWarning(string) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/GD.cs:396)
+       [1] void Cultivation.Presentation.HexMapCanvas.UpdateAvatar(Cultivation.Domain.WorldState) (G:\git\autoGame\.too
+ls\s04-adjustment-water\checkout\src\Presentation\HexMapCanvas.cs:106)
+       [2] void Cultivation.Presentation.HexMapCanvas.Refresh(Cultivation.Domain.WorldState, System.Nullable`1[Cultivat
+ion.Domain.HexCoord]) (G:\git\autoGame\.tools\s04-adjustment-water\checkout\src\Presentation\HexMapCanvas.cs:193)
+       [3] void Cultivation.Presentation.Main+<VerifyMapAvatarFallback>d__155.MoveNext() (G:\git\autoGame\.tools\s04-ad
+justment-water\checkout\src\Presentation\Main.MapDaylightSmoke.cs:347)
+       [4] void System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<TStateMachine>(TStateMachine&)
+       [5] System.Threading.Tasks.Task Cultivation.Presentation.Main.VerifyMapAvatarFallback(Godot.SubViewport, Cultiva
+tion.Presentation.HexMapCanvas, Cultivation.Domain.WorldState)
+       [6] void Cultivation.Presentation.Main+<VerifyMapDaylight>d__153.MoveNext() (G:\git\autoGame\.tools\s04-adjustme
+nt-water\checkout\src\Presentation\Main.MapDaylightSmoke.cs:37)
+       [7] void System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.Conte
+xtCallback, object)
+       [8] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1.MoveNext(System.Threadi
+ng.Thread)
+       [9] void System.Threading.Tasks.AwaitTaskContinuation.RunCallback(System.Threading.ContextCallback, object, Syst
+em.Threading.Tasks.Task&)
+       [10] void System.Threading.Tasks.Task.RunContinuations(object)
+       [11] bool System.Threading.Tasks.Task`1.TrySetResult(TResult)
+       [12] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1.SetExistingTaskResult(System.Threading.Tasks.
+Task`1[TResult], TResult)
+       [13] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder.SetResult()
+       [14] void Cultivation.Presentation.Main+<VerifyMapAvatarPause>d__157.MoveNext() (G:\git\autoGame\.tools\s04-adju
+stment-water\checkout\src\Presentation\Main.MapDaylightSmoke.cs:451)
+       [15] void System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.Cont
+extCallback, object)
+       [16] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1.MoveNext(System.Thread
+ing.Thread)
+       [17] void Godot.SignalAwaiter.SignalCallback(nint, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop
+.godot_bool*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/SignalAwaiter.cs:65)
+MAP_AVATAR_FALLBACK_PASS missing_appearance=true marker_visible=true repeat_refresh=true unchanged_world=true
+MAP_REST_PASS real_start=true pixels=3 restored=true settled=true unchanged_world=true
+MAP_TRAINING_AURA_PASS active=true other=false completed=false
+MAP_TRAINING_RESTORE_PASS settled=600 pixels=7744
+MAP_GATHER_PROGRESS_PASS halfway_pixels=13 replay=true cleared=true due=1200
+MAP_PRODUCTION_PROGRESS_PASS recipe=ointment halfway_pixels=13 restored=true cleared=true
+MAP_PRODUCTION_PROGRESS_PASS recipe=iron-sword halfway_pixels=13 restored=true cleared=true
+MAP_WEATHER_PASS visible_mist=true layer_toggle=true unknown_hidden=true restored=true unchanged_world=true
+MAP_DAYLIGHT_CAPTURE G:/git/autoGame/.tools/s04-adjustment-water/profile/Godot/app_userdata/自主修仙世界 — 階段 1/daylight-noon.png
+MAP_DAYLIGHT_CAPTURE G:/git/autoGame/.tools/s04-adjustment-water/profile/Godot/app_userdata/自主修仙世界 — 階段 1/daylight-midnight.png
+MAP_LAKE_RIPPLE_PASS cell=hex:10:32 replay=true fog=true
+MAP_FOREST_CAPTURE G:/git/autoGame/.tools/s04-adjustment-water/profile/Godot/app_userdata/自主修仙世界 — 階段 1/forest-noon.png
+MAP_FOREST_PASS cell=hex:5:3 replay=true layer=true sight=true
+MAP_WOLF_ICON_PASS in_sight=true layer=true out_of_sight_hidden=true depleted_hidden=true
+MAP_DAYLIGHT_PASS midnight=466249ff noon=809a59ff fog=27302eff restored=true

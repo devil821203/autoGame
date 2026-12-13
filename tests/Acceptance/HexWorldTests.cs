@@ -24,6 +24,61 @@ internal static class HexWorldTests
             ActionKind.ConstructBuilding, MissionId: w.HexMap.BuildingDefinitions[0].Id, OrganizationId: "sect");
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("S04 static freshwater takes the strongest nearby source and water tiles block travel", () =>
+        {
+            var lake = new HexTile(new(0, 0), HexTerrain.Lake);
+            var ocean = new HexTile(new(3, 0), HexTerrain.Ocean);
+            var map = new HexMapState
+            {
+                Tiles = [lake, new(new(1, 0)), new(new(2, 0)), ocean, new(new(4, 0)), new(new(5, 0))]
+            };
+            Check(FreshWater.At(map, new(1, 0)) == FreshWaterLevel.Abundant &&
+                FreshWater.At(map, new(2, 0)) == FreshWaterLevel.Ordinary &&
+                FreshWater.At(map, new(4, 0)) == FreshWaterLevel.Ordinary &&
+                FreshWater.At(map, new(5, 0)) == FreshWaterLevel.Scarce &&
+                FreshWater.At(map, ocean.Coord) == FreshWaterLevel.Scarce,
+                "Freshwater ranges did not match lake and coastal geography");
+            Check(!HexNavigation.Passable(lake) && !HexNavigation.Passable(ocean) &&
+                HexNavigation.Path(map, new(2, 0), new(4, 0)) is null,
+                "Lake or ocean permitted walking");
+        }),
+        ("S04 saved bridges remove only the river cost in both directions", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();
+            var world = PlayableDemoScenario.Create("河岸橋梁", 73419, role);
+            var map = world.HexMap!;
+            var tiles = map.Tiles.Where(HexNavigation.Passable).ToDictionary(tile => tile.Coord);
+            var endpoints = tiles.Values.SelectMany(from => from.Coord.Neighbors()
+                .Where(to => tiles.ContainsKey(to) && RegionGeometry.HasRiverEdge(map, from.Coord, to) &&
+                    RegionGeometry.Allows(map, from.Coord, to))
+                .Select(to => (From: from, To: tiles[to]))).First();
+            var (a, b) = endpoints;
+            int fee = map.Regional!.Frontier!.Rules.Rivers!.CrossingTicks;
+            Check(HexNavigation.StepCost(map, a.Coord, b) - HexNavigation.Cost(map, b) == fee &&
+                FreshWater.At(map, a.Coord) == FreshWaterLevel.Abundant, "Expected a river crossing and river freshwater");
+            map.Bridges = [new(a.Coord, b.Coord)];
+            string folder = Path.Combine(Path.GetTempPath(), "s04-bridge-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            var store = new SqliteWorldStore();
+            string path = Path.Combine(folder, "bridge.sqlite");
+            try
+            {
+                store.Save(path, world);
+                var loaded = store.Load(path);
+                var saved = loaded.HexMap!;
+                Check(HexNavigation.StepCost(saved, a.Coord, b) == HexNavigation.Cost(saved, b) &&
+                    HexNavigation.StepCost(saved, b.Coord, a) == HexNavigation.Cost(saved, a) &&
+                    FreshWater.At(saved, a.Coord) == FreshWaterLevel.Abundant,
+                    "The bridge did not preserve both travel directions or altered freshwater");
+                saved.Bridges!.Add(new(b.Coord, a.Coord));
+                Reject(loaded);
+            }
+            finally
+            {
+                if (File.Exists(path)) File.Delete(path);
+                Directory.Delete(folder);
+            }
+        }),
         ("D07 a resident can fill a local medicine bid while keeping one dose for self-care", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();

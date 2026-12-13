@@ -274,13 +274,19 @@ public partial class HexMapPanel : VBoxContainer
         siteEnter.Disabled = siteChoices.Selected < 0 || !SceneSites.CanEnter(w, sites[siteChoices.Selected]);
         siteEstablish.Disabled = !MayEstablish(w, tile.Coord);
         siteClose.Disabled = siteChoices.Selected < 0 || !MayClose(w, sites[siteChoices.Selected]);
-        string TerrainName(HexTerrain terrain) => terrain switch { HexTerrain.Lake => "湖泊", HexTerrain.Desert => "沙漠", _ => "平原" };
+        string TerrainName(HexTerrain terrain) => terrain switch { HexTerrain.Lake => "湖泊", HexTerrain.Ocean => "海洋", HexTerrain.Desert => "沙漠", _ => "平原" };
         string StatusName(BuildingStatus status) => status switch { BuildingStatus.Constructing => "施工中", BuildingStatus.Complete => "已完工", BuildingStatus.Suspended => "停工", _ => "已取消" };
         string Org(string? id) => id is null ? "無" : w.Organizations.Single(o => o.Id == id).Name;
         var actor = w.Characters.Single(c => c.Id == w.ControlledCharacterId);
         var trip = map.Journeys.SingleOrDefault(j => j.ActorId == actor.Id);
         var buildings = map.Buildings.Where(b => b.Coord == tile.Coord && b.Status != BuildingStatus.Cancelled).ToArray();
-        details.Text = $"選取 ({tile.Coord.Q}, {tile.Coord.R})｜{TerrainName(tile.Terrain)}{(tile.Mountain ? "／山脈" : "")}{(tile.Forest ? "／森林" : "")}｜{tile.Settlement ?? tile.PlaceId ?? "野外"}\n" +
+        string water = FreshWater.At(map, tile.Coord) switch
+        {
+            FreshWaterLevel.Abundant => "充沛",
+            FreshWaterLevel.Ordinary => "一般",
+            _ => "缺乏"
+        };
+        details.Text = $"選取 ({tile.Coord.Q}, {tile.Coord.R})｜{TerrainName(tile.Terrain)}{(tile.Mountain ? "／山脈" : "")}{(tile.Forest ? "／森林" : "")}｜{tile.Settlement ?? tile.PlaceId ?? "野外"}｜淡水：{water}\n" +
             $"組織領地：{Org(tile.LocalOrganizationId)}｜玩家位置 {HexNavigation.Position(map, actor)}" +
             (trip is null ? "" : $"｜旅行剩餘 {trip.Remaining.Count} 格") + "\n建築：" +
             string.Join("、", buildings.Select(b => map.BuildingDefinitions.Single(d => d.Id == b.DefinitionId).Name + " " + StatusName(b.Status)));

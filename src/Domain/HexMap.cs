@@ -56,13 +56,18 @@ public readonly record struct HexChunkAddress(int ChunkQ, int ChunkR, int LocalQ
         return local < 0 ? (chunk - 1, local + size) : (chunk, local);
     }
 }
-public enum HexTerrain { Plains, Desert, Lake }
+public enum HexTerrain { Plains, Desert, Lake, Ocean }
 // Keep existing numeric IDs: removed country kind 0 is deliberately not reused.
 public enum OrganizationKind { Sect = 1, Gang = 2, Stronghold = 3 }
 public sealed record HexTile(HexCoord Coord, HexTerrain Terrain = HexTerrain.Plains, bool Mountain = false,
     bool Forest = false, string? Settlement = null, string? PlaceId = null,
     string? LocalOrganizationId = null);
 public sealed record HexMovementRules(int PlainsTicks = 1, int ForestTicks = 2, int DesertTicks = 3);
+public sealed record HexBridge(HexCoord A, HexCoord B)
+{
+    public bool Crosses(HexCoord from, HexCoord to) =>
+        (A == from && B == to) || (B == from && A == to);
+}
 public sealed class HexMapState
 {
     public RegionalWorldState? Regional { get; set; }
@@ -82,6 +87,8 @@ public sealed class HexMapState
     public int Version { get; set; } = 1;
     public HexMovementRules Movement { get; set; } = new();
     public List<HexTile> Tiles { get; set; } = [];
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<HexBridge>? Bridges { get; set; }
     public List<HexJourney> Journeys { get; set; } = [];
     public List<BuildingDefinition> BuildingDefinitions { get; set; } = [];
     public List<HexBuilding> Buildings { get; set; } = [];
@@ -96,7 +103,8 @@ public sealed record HexBuilding(string Id, string DefinitionId, string Organiza
 
 public static class HexNavigation
 {
-    public static bool Passable(HexTile tile) => !tile.Mountain && tile.Terrain != HexTerrain.Lake;
+    public static bool IsWater(HexTile tile) => tile.Terrain is HexTerrain.Lake or HexTerrain.Ocean;
+    public static bool Passable(HexTile tile) => !tile.Mountain && !IsWater(tile);
     public static int Cost(HexMapState map, HexTile tile) =>
         Cost(map, tile, map.Regional?.Frontier?.Rules.RoadTicks is not null && Passable(tile)
             ? RegionGeometry.At(map, tile.Coord) : null);
@@ -120,7 +128,8 @@ public static class HexNavigation
     public static int StepCost(HexMapState map,HexCoord from,HexTile to) =>
         Cost(map,to) + RiverCrossingCost(map, from, to.Coord);
     private static int RiverCrossingCost(HexMapState map, HexCoord from, HexCoord to) =>
-        RegionGeometry.HasRiverEdge(map, from, to) ? map.Regional!.Frontier!.Rules.Rivers!.CrossingTicks : 0;
+        RegionGeometry.HasRiverEdge(map, from, to) && map.Bridges?.Any(bridge => bridge.Crosses(from, to)) != true
+            ? map.Regional!.Frontier!.Rules.Rivers!.CrossingTicks : 0;
     public static HexCoord Position(HexMapState map, CharacterState actor) => actor.HexPosition ?? Resolve(map, actor.DemoLocationId)
         ?? throw new InvalidDataException("Missing hex position");
     // Stable Dijkstra search: deterministic ties; all costs are positive integer Ticks.

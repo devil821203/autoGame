@@ -19,6 +19,18 @@ public partial class Main
             var map=sample.HexMap!;
             var player=sample.Characters.Single(c=>c.Id==sample.ControlledCharacterId);
             var at=HexNavigation.Position(map,player);
+            var waterInspector = new HexMapPanel { ReadWorld = () => sample, ReadKnownCells = _ => new HashSet<HexCoord> { at } };
+            AddChild(waterInspector);
+            bool ShowsWater() => waterInspector.FindChildren("*", "Label", recursive: true, owned: false)
+                .OfType<Label>().Any(label => label.Text.Contains("淡水："));
+            string waterDigest = WorldCodec.Digest(sample);
+            waterInspector.Select(at);
+            if (!ShowsWater()) throw new InvalidOperationException("Visible tile omitted freshwater");
+            waterInspector.Select(map.Tiles.First(tile => tile.Coord.DistanceTo(at) > 2).Coord);
+            if (ShowsWater() || WorldCodec.Digest(sample) != waterDigest)
+                throw new InvalidOperationException("Freshwater details disclosed hidden terrain or changed the world");
+            waterInspector.QueueFree();
+            GD.Print("MAP_FRESHWATER_PASS observed=true unknown_hidden=true readonly=true");
             canvas.KnownCells=new HashSet<HexCoord>{at};
             await VerifyMapAvatarPause(canvas, sample, at);
             VerifyMapAvatarCatchup(canvas, sample, at);

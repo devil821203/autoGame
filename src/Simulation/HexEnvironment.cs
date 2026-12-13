@@ -73,7 +73,7 @@ public sealed class HexEnvironment
     internal static bool Supports(HexTile tile, HexResourceHabitat habitat) => habitat switch
     {
         HexResourceHabitat.Water => tile.Terrain == HexTerrain.Lake,
-        HexResourceHabitat.Mountain => tile.Mountain && tile.Terrain != HexTerrain.Lake,
+        HexResourceHabitat.Mountain => tile.Mountain && !HexNavigation.IsWater(tile),
         HexResourceHabitat.Forest => tile.Forest && HexNavigation.Passable(tile),
         HexResourceHabitat.Plains => tile.Terrain == HexTerrain.Plains && !tile.Forest && !tile.Mountain,
         HexResourceHabitat.DryLand => tile.Terrain == HexTerrain.Desert && !tile.Forest && !tile.Mountain,
