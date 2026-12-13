@@ -913,6 +913,63 @@ internal static class BoardBattleTests
             }
             finally { if (File.Exists(file)) File.Delete(file); }
         }),
+        ("S07 an injured ranked wolf withdraws from the real board without death or spoils", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("妖狼戰術退避", 73419, role);
+            var map = world.HexMap!;
+            var cell = map.DemoSpiritDeposits!.Deposits[0].Cell;
+            string region = RegionGeometry.At(map, cell)!.Id;
+            string place = RegionGeometry.LocalPlace(map, cell);
+            var rules = map.DemoWildlifeDanger!.HuntEncounter!;
+            var wolf = DemoPredatorEncounters.AddWolf(world, map, cell, region, place, rules, useLocalSpirit: true);
+            Check(wolf.DemoWolfRank >= 2, "Fixture did not produce a ranked wolf");
+            int index = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var player = world.Characters[index] with { HexPosition = cell, RegionId = region, DemoLocationId = place };
+            world.Characters[index] = player;
+            var channels = world.CombatRules!.DemoChannels!;
+            world.CombatRules = world.CombatRules with
+            {
+                DemoChannels = channels with { Retreat = channels.Retreat! with { MinimumPercent = 100, MaximumPercent = 100 } }
+            };
+            var engine = new SimulationEngine(world);
+            const string id = "s07-ranked-wolf-withdrawal";
+            engine.Submit(new(id, player.Id, wolf.Id, "combat", 1, 0, DecisionSource.Player, ActionKind.Engage));
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value);
+            var battle = engine.Snapshot();
+            battle.BoardBattle!.PlayerAutoCombat = false;
+            int enemyIndex = battle.Characters.FindIndex(actor => actor.Id == wolf.Id);
+            int wounded = wolf.Health * rules.SpiritWolf!.RetreatHealthPercent / 100;
+            battle.Characters[enemyIndex] = wolf with { Health = wounded };
+            Check(battle.HexMap!.Ecology!.ActiveCombat.ContainsKey(id) &&
+                DemoPredatorEncounters.NeedsRetreat(battle, battle.BoardBattle, battle.Characters[enemyIndex]),
+                "The actual injured, bound wolf was not eligible to preserve its life");
+            var legacy = WorldCodec.Clone(battle);
+            legacy.HexMap!.DemoWildlifeDanger = legacy.HexMap.DemoWildlifeDanger! with
+                { HuntEncounter = rules with { SpiritWolf = rules.SpiritWolf with { RetreatHealthPercent = 0 } } };
+            Check(!DemoPredatorEncounters.NeedsRetreat(legacy, legacy.BoardBattle!, legacy.Characters[enemyIndex]),
+                "The older snapshot enabled withdrawal tactics");
+            string file = Path.Combine(Path.GetTempPath(), $"s07-wolf-withdrawal-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(file);
+                store.Save(file, battle);
+                engine = new SimulationEngine(battle);
+                var replay = new SimulationEngine(store.Load(file));
+                engine.Step(true);
+                replay.Step(true);
+                var after = replay.Snapshot();
+                string pack = after.HexMap!.EcologyCombatants![wolf.Id];
+                Check(WorldCodec.Digest(after) == WorldCodec.Digest(engine.Snapshot()) &&
+                    after.BoardBattle!.RetreatedActorId == wolf.Id && after.Characters[enemyIndex].Health == wounded &&
+                    after.HexMap.Ecology!.Populations.Single(population => population.Id == pack).Count == 1 &&
+                    !after.HexMap.Ecology.ActiveCombat.ContainsKey(id) && after.HexMap.Ecology.ResolvedCombat.Contains(id) &&
+                    !after.Ledger.Any(entry => entry.ActionId == id),
+                    "Withdrawal duplicated an outcome, left combat reserved, killed the wolf, or created spoils");
+            }
+            finally { if (File.Exists(file)) File.Delete(file); }
+        }),
         ("S08 first realm water guidance uses real rivers, pays spell resources and restores forced movement", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

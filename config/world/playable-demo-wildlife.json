@@ -28,7 +28,8 @@
       "HealthPerRank": 4,
       "AttackPerRank": 1,
       "DefensePerRank": 1,
-      "GrowthIntervalDays": 7
+      "GrowthIntervalDays": 7,
+      "RetreatHealthPercent": 25
     }
   }
 }

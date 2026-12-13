@@ -52,6 +52,16 @@ internal static class DemoPredatorEncounters
         }
     }
 
+    internal static bool NeedsRetreat(WorldState world, BoardBattle battle, CharacterState wolf)
+    {
+        if (battle.Fighters.Count != 2 || world.CombatRules?.DemoChannels?.Retreat is null ||
+            world.HexMap?.DemoWildlifeDanger?.HuntEncounter is not { SpiritWolf: { RetreatHealthPercent: > 0 } spirit } rules ||
+            wolf is not { Health: > 0, MonsterKind: MonsterKind.Wolf, DemoWolfRank: >= 2 })
+            return false;
+        long maximumHealth = rules.WolfHealth + wolf.DemoWolfRank * spirit.HealthPerRank;
+        return wolf.Health * 100L <= maximumHealth * spirit.RetreatHealthPercent;
+    }
+
     internal static void AfterFailedHunt(WorldState world, ActionIntent hunt, CharacterState actor, HexTile tile) =>
         TryEncounter(world, hunt, actor, tile, travel: false);
 

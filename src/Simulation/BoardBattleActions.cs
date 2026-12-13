@@ -99,7 +99,10 @@ internal static class BoardBattleActions
         {
             var actor = w.Characters.Single(c => c.Id == f.ActorId);
             if (actor.Health == 0 || b.Orders.Any(o => o.ActorId == f.ActorId) || w.Pending.Any(p => p.Intent.ActorId == f.ActorId)) continue;
-            var order = !actor.Hostile && NeedsRetreat(w, b, actor)
+            bool retreat = actor.Hostile
+                ? DemoPredatorEncounters.NeedsRetreat(w, b, actor) && !UsedCombatItem(w, b, actor.Id, b.Round + 1)
+                : NeedsRetreat(w, b, actor);
+            var order = retreat
                 ? new BoardTurn(b.Id, b.Round + 1) { Retreat = true }
                 : AutomaticOrder(w, b, f.ActorId);
             var intent = new ActionIntent($"board-ai:{b.Id}:{f.ActorId}:{b.Round + 1}", f.ActorId, b.Id, "board-turn", 1, 0, DecisionSource.Npc,
