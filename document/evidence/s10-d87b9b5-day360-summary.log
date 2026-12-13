@@ -1,0 +1,9 @@
+2026-12-14 Asia/Taipei | 調整01 S10/S06 T20 | d87b9b5 兩個種子的第 360 日
+兩組從同一版本已核對第 120 日續作，按 30 日正式保存一次。世界時間 31104000 秒，622092 次決策，兩組無缺日。無正數生態群組天數各 28。
+dotnet <Headless.dll> --demo-checkpoint-audit <snapshot> <day-000360.json>、--demo-soak-audit <continuation> <seed> 360、--demo-market-audit <snapshot> 各兩次，6/6 退出 0。
+73419 實體 SQLite 1586425856 bytes，SHA 17F5CE3FD534C851F174DA8F0F14D526877C490D36911EFB75CEE5103121731B，最後成交第 279 日，期末 81 日無成交；全市場 98 筆／136 份。
+73420 實體 SQLite 1582592000 bytes，SHA F11D45357EFFF06CB411FA6C57F30F61B86135D5B6A96D48D340D2BD6AB2FA4A，最後成交第 247 日，期末 113 日無成交；全市場 98 筆／137 份。
+主城藥草 44／46 份，末次在第 3 日；藥膏各 1 份，第 1 日。結算時各有藥草買單 9 份託管 36 錢，賣單 0。宗門庫房 2598／2677 份。
+歷史 c0d71b6 同日：99/138、101/140（筆／份），期末空窗 66／85。綜合配置和多個版本行為變動，不能把差異單獨歸因餘藥旗標。
+原始資料 `.tools/s10-surplus-pharmacy-d87b9b5/day360/` 與 `.tools/s10-medicine-reprice-c0d71b6/day360/`。最新單變項 73420 控制從第 120 日續跑到第 360 日，啟動位置 `.tools/s10-surplus-pharmacy-control-day360/`。
+Git 當前證據查詢 git log -1 --format=%H -- document/evidence/s10-d87b9b5-day360-summary.log。市場長期平衡維持測試中。
