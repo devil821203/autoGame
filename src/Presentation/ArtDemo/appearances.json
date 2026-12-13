@@ -32,7 +32,11 @@
         "cell": 128,
         "foot_y": 118,
         "walk_frames": 6,
-        "walk_fps": 10
+        "walk_fps": 10,
+        "activities": {
+          "atlas": "res://assets/characters/animations/wanderer_female_activities_placeholder_v01.png",
+          "poses": ["gather", "build", "cultivate", "rest", "eat", "carry"]
+        }
       }
     }
   ]

@@ -1,0 +1,7 @@
+調整01-20261213 S09 | 2026-12-14 Asia/Taipei | dev f6b71eb
+新資產 CHAR_ANIM_WANDERER_FEMALE_ACTIVITIES_PLACEHOLDER_V01。OpenAI 內建 ImageGen，工具未回傳模型版號，角色參考與動作參考及完整提示詞見 source_art/qingyun_demo/wanderer_female_activities_prompt_v01.txt。
+組態/程式：src/Presentation/ArtDemo/appearances.json、src/Presentation/Main.MapDaylightSmoke.cs、tests/WindowsDemo/VerifyPackage.ps1。部署圖與匯入索引 src/Presentation/assets/characters/animations/wanderer_female_activities_placeholder_v01.png（384×256）。母版 .png（1536×1024）以及 build_wanderer_female_activities_atlas.ps1 位於 source_art/qingyun_demo。
+母版 SHA-256 11F33A6989A2086D47ADF8DA45F91BB6056A08119D6878D10EA13E47B81DA538，部署圖 4E2ABE90052B9F1D138DBD1CBF1A3FEAA6C3127408B900EF469D3057764D9BF3。PowerShell 重建一致；六格邊界全透明，可見像素 3899/3825/3698/3062/2991/3148，錨點皆 y=117。
+Godot 4.7.2 --headless --editor --path src/Presentation --import --quit 成功。dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false -m:1 → 0 警告 0 錯誤。Godot --path src/Presentation --resolution <1280x720|1920x1080> --position 0,0 -- --playable-demo --map-daylight-smoke → 26/26 指定標記，2/2 視窗；核心不變，沿用 f6b71eb 的 767/767。
+初次取樣在切換外觀前保留舊節點，拿到男行者畫格而失敗。改在畫布刷新後讀取新角色，仍檢查實際暫停、六格位置、一次收據、讀檔不變與回待機。
+證據 .tools/s09-female-activities-final/{import,build,1280x720-out,1920x1080-out}.log、document/evidence/s09-female-activity-delivery-1080p.png。尚待正式多幀、人工觀感與授權。

@@ -51,7 +51,8 @@ public partial class Main
             await VerifyMapRest(viewport, canvas, sample);
             VerifyMapActivityPoses(canvas, sample);
             VerifyMapMealPose(canvas, sample, at);
-            VerifyMapDeliveryPose(canvas, sample);
+            await VerifyMapDeliveryPose(canvas, sample);
+            await VerifyMapDeliveryPose(canvas, sample, "wanderer_female");
             async Task<(Color Visible,Color Fog)> RenderAt(WorldState frame)
             {
                 canvas.Refresh(frame,null);
@@ -517,11 +518,11 @@ public partial class Main
         GD.Print("MAP_MEAL_POSE_PASS actual_ration=true paused=true expires=true same_snapshot_replay=false restored_replay=false");
     }
 
-    private static void VerifyMapDeliveryPose(HexMapCanvas canvas, WorldState original)
+    private async Task VerifyMapDeliveryPose(HexMapCanvas canvas, WorldState original, string? appearanceId = null)
     {
         var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
             .Single(item => item.Id == "sect-leader");
-        var start = PlayableDemoScenario.Create("搬運視窗驗收", 73420, role);
+        var start = PlayableDemoScenario.Create("搬運視窗驗收", 73420, role, appearanceId: appearanceId);
         var actor = start.Characters.Single(character => character.Id == start.ControlledCharacterId);
         var sect = start.Organizations.Single(organization => organization.Id == actor.OrganizationId);
         if (Inventory.Balance(start, actor.Id, "herb") == 0)
@@ -542,14 +543,31 @@ public partial class Main
         simulation.AdvanceTo(simulation.WorldTimeSeconds!.Value);
         var pending = simulation.Snapshot();
         var task = pending.Time!.Deferred.Single(item => item.Intent.Id == delivery.Id);
-        var avatar = canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
         string digest = WorldCodec.Digest(pending);
         canvas.ResetAvatarPosition();
         canvas.SetWorldPaused(true);
         canvas.Refresh(pending, null);
+        var avatar = canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
         if (avatar.Animation.ToString() != "activity_carry" || avatar.IsPlaying() ||
             avatar.SpriteFrames.GetFrameTexture("activity_carry", 0) is not AtlasTexture)
             throw new InvalidOperationException("Accepted delivery did not show the frozen cargo pose");
+        if (appearanceId == "wanderer_female")
+        {
+            string[] poses = ["gather", "build", "cultivate", "rest", "eat", "carry"];
+            const string femaleAtlas = "res://assets/characters/animations/wanderer_female_activities_placeholder_v01.png";
+            for (int index = 0; index < poses.Length; index++)
+            {
+                string animation = "activity_" + poses[index];
+                if (!avatar.SpriteFrames.HasAnimation(animation) ||
+                    avatar.SpriteFrames.GetFrameTexture(animation, 0) is not AtlasTexture tile ||
+                    tile.Atlas.ResourcePath != femaleAtlas || tile.Region.Position != new Vector2(index % 3 * 128, index / 3 * 128))
+                    throw new InvalidOperationException($"The female atlas omitted its expected {poses[index]} pose");
+            }
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = canvas.GetViewport().GetTexture().GetImage();
+            if (image.SavePng(ProjectSettings.GlobalizePath("user://world-avatar-female-delivery.png")) != Error.Ok)
+                throw new IOException("Unable to capture the female delivery pose");
+        }
         canvas.ResetAvatarPosition();
         var restored = WorldCodec.Deserialize(WorldCodec.Serialize(pending));
         canvas.Refresh(restored, null);
@@ -565,7 +583,8 @@ public partial class Main
         canvas.ResetAvatarPosition();
         canvas.SetWorldPaused(false);
         canvas.Refresh(original, null);
-        GD.Print("MAP_DELIVERY_POSE_PASS accepted=true paused=true restored=true settled_once=true idle_after=true");
+        string marker = appearanceId == "wanderer_female" ? "MAP_FEMALE_ACTIVITY_POSES_PASS slots=6" : "MAP_DELIVERY_POSE_PASS";
+        GD.Print($"{marker} accepted=true paused=true restored=true settled_once=true idle_after=true");
     }
 
     private async Task VerifyMapAvatarFallback(SubViewport viewport, HexMapCanvas canvas, WorldState world)
