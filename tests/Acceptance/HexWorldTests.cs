@@ -570,6 +570,28 @@ internal static class HexWorldTests
                     after.Events.Count(item => item.ActionId == wolf.Id && item.Kind == "SpiritWolfMatured") == 1 &&
                     after.HexMap!.EcologyCombatants![wolf.Id] == map.EcologyCombatants![wolf.Id],
                     "A growing wolf was reset, healed for free, rerolled, or promoted twice");
+                string completed = Path.ChangeExtension(save, ".matured.sqlite");
+                try
+                {
+                    store.Save(completed, after);
+                    var originalOutput = Console.Out;
+                    using var captured = new StringWriter();
+                    try
+                    {
+                        Console.SetOut(captured);
+                        Cultivation.Headless.DemoSoakAudit.EcologySnapshot(completed);
+                    }
+                    finally { Console.SetOut(originalOutput); }
+                    using var audit = System.Text.Json.JsonDocument.Parse(captured.ToString());
+                    var combatant = audit.RootElement.GetProperty("Combatants").EnumerateArray()
+                        .Single(entry => entry.GetProperty("Id").GetString() == wolf.Id);
+                    var maturation = audit.RootElement.GetProperty("WolfMaturations").EnumerateArray().Single();
+                    Check(combatant.GetProperty("WolfRank").GetInt32() == 2 &&
+                        combatant.GetProperty("WolfGrowthDay").GetInt64() == growth.GrowthIntervalDays &&
+                        maturation.GetProperty("WolfId").GetString() == wolf.Id,
+                        "The real ecology audit did not correlate the saved individual and its maturation event");
+                }
+                finally { if (File.Exists(completed)) File.Delete(completed); }
                 after.Characters[index] = grown with { DemoWolfGrowthDay = growth.GrowthIntervalDays + 2 };
                 Reject(after);
             }

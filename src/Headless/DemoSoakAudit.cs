@@ -99,7 +99,10 @@ public static class DemoSoakAudit
             ecology.Populations, Dens = denNodes, Danger = danger,
             SmallGame = DemoWildHuntingActions.SummarizeForAudit(world),
             Combatants = world.Characters.Where(actor => linkedActors.ContainsKey(actor.Id))
-                .Select(actor => new { actor.Id, actor.Health, Population = linkedActors[actor.Id] }),
+                .Select(actor => new { actor.Id, actor.Health, Population = linkedActors[actor.Id],
+                    WolfRank = actor.DemoWolfRank, WolfGrowthDay = actor.DemoWolfGrowthDay }),
+            WolfMaturations = world.Events.Where(item => item.Kind == "SpiritWolfMatured")
+                .Select(item => new { WolfId = item.ActionId, item.Tick, item.Detail }),
             Battles = battles, Settlements = settlements
         }));
     }
