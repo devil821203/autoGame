@@ -44,7 +44,7 @@ public static class MarketOrderIntegrity
         {
             bool live=o.Phase is MarketOrderPhase.Open or MarketOrderPhase.Submitting;
             var fills = fillsByBuy[id].Concat(fillsBySell[id].Where(fill => fill.BuyOrderId != id));
-            if(id!=o.Id||!actors.Contains(o.ActorId)||!owners.Contains(o.OwnerId)||!r.Venues.Any(v=>v.Id==o.VenueId)||!m.Settings.BasePrices.ContainsKey(o.ResourceId)||!Enum.IsDefined(o.Side)||!Enum.IsDefined(o.Phase)||
+            if(id!=o.Id||!actors.Contains(o.ActorId)||!owners.Contains(o.OwnerId)||!r.Venues.Any(v=>v.Id==o.VenueId)||!MarketOrders.Tradable(w,o.ResourceId)||!Enum.IsDefined(o.Side)||!Enum.IsDefined(o.Phase)||
                 o.Sequence<1||o.Sequence>=m.NextSequence||o.LimitPrice<=0||o.Quantity<=0||o.Remaining<0||o.Remaining>o.Quantity||o.CreatedAt<0||o.CreatedAt>now||o.ActiveAt!=checked(o.CreatedAt+MarketOrders.Duration(w))||o.ExpiresAt<=o.ActiveAt||o.Phase==MarketOrderPhase.Open&&o.ExpiresAt<now||
                 o.Reserved!=(o.Side==MarketOrderSide.Buy?checked(o.Quantity*o.LimitPrice):o.Quantity)||o.Consumed<0||o.Refunded<0||o.EscrowRemaining<0||
                 fills.Sum(f=>f.Quantity)!=o.Quantity-o.Remaining||o.Phase==MarketOrderPhase.Filled&&o.Remaining!=0||o.EscrowRemaining!=(live?(o.Side==MarketOrderSide.Buy?checked(o.Remaining*o.LimitPrice):o.Remaining):0))
@@ -76,7 +76,7 @@ public static class MarketOrderIntegrity
         {
             if(!actors.Contains(actor)||facts is null)throw new InvalidDataException("Invalid book observer");
             foreach(var (key,f) in facts)
-                if(f is null||key!=f.VenueId+":"+f.ResourceId||f.ActorId!=actor||!r.Venues.Any(v=>v.Id==f.VenueId&&v.RegionId==f.RegionId)||!m.Settings.BasePrices.ContainsKey(f.ResourceId)||f.Source!="observed:orderbook:"+f.VenueId||f.ObservedAt<0||f.ObservedAt>now||f.ExpiresAt<=f.ObservedAt||f.ReferencePrice<=0||f.Bids is null||f.Asks is null||f.Bids.Concat(f.Asks).Any(q=>q is null||q.Price<=0||q.Quantity<=0))throw new InvalidDataException("Invalid book knowledge provenance");
+                if(f is null||key!=f.VenueId+":"+f.ResourceId||f.ActorId!=actor||!r.Venues.Any(v=>v.Id==f.VenueId&&v.RegionId==f.RegionId)||!MarketOrders.Tradable(w,f.ResourceId)||f.Source!="observed:orderbook:"+f.VenueId||f.ObservedAt<0||f.ObservedAt>now||f.ExpiresAt<=f.ObservedAt||(f.ReferencePrice<0||f.ReferencePrice==0&&m.Settings.BasePrices.ContainsKey(f.ResourceId))||f.Bids is null||f.Asks is null||f.Bids.Concat(f.Asks).Any(q=>q is null||q.Price<=0||q.Quantity<=0))throw new InvalidDataException("Invalid book knowledge provenance");
         }
     }
     private static bool EscrowMatches(List<LedgerEntry> entries, string account, string resource, MarketOrder order)

@@ -1,0 +1,8 @@
+{
+  "Location": "dungeon",
+  "Health": 40,
+  "Attack": 4,
+  "Defense": 1,
+  "Herbs": 8,
+  "ManualSkill": "LiuxiSword"
+}

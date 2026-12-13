@@ -3,6 +3,8 @@ namespace Cultivation.Domain;
 public enum DecisionSource { Player, Npc }
 public sealed record CharacterState(string Id, string Name)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DemoStartingRole? DemoRole { get; init; }
     public TestProfession TestProfession { get; init; }
     public MortalCultivationState? MortalCultivation { get; init; }
     public Dictionary<string, Dictionary<MortalAttribute, long>> CurrentAttributeModifiers { get; init; } = [];

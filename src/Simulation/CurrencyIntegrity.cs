@@ -14,8 +14,11 @@ internal static class CurrencyIntegrity
             throw new InvalidDataException("items/currencies.json: invalid Kind/Name or duplicate classification");
         foreach (var c in definitions)
         {
-            if (c.Kind == CurrencyKind.SpiritStone && (c.Enabled || c.ResourceId is not null))
-                throw new InvalidDataException("items/currencies.json: SpiritStone.Enabled/ResourceId must remain disabled/null until rules are confirmed");
+            if (c.Kind == CurrencyKind.SpiritStone && (c.Enabled || c.ResourceId is not null) &&
+                (!c.Enabled || c.ResourceId is null or "spirit-stone" || w.HexMap?.Regional?.Frontier is null ||
+                !w.Characters.Any(a => a.DemoRole is not null) ||
+                !w.Items.Any(i => i.Id == c.ResourceId && i.Name == c.Name && i.Category == "貨幣")))
+                throw new InvalidDataException("items/currencies.json: invalid Demo spirit stone classification");
             if (c.Kind == CurrencyKind.Money && (!c.Enabled || c.ResourceId != "spirit-stone" ||
                 !w.Items.Any(i => i.Id == c.ResourceId && i.Name == c.Name && i.Category == "貨幣")))
                 throw new InvalidDataException("items/currencies.json: Money.Enabled/ResourceId/Name must match the existing money catalog");

@@ -80,6 +80,7 @@ public partial class Main : Control
         panel.AddChild(settingsButton);
         if (demoSound is {} sound && launchOptions.Contains("--demo-sound-smoke"))
             Callable.From(()=>sound.Verify(settingsButton)).CallDeferred();
+        AddPlayableDemoGuide(panel);
         characterJournal = new CharacterJournalWindow { Visible = false, PlayerKnowledgeOnly = playerView }; AddChild(characterJournal);
         characterAttributes = new CharacterAttributesWindow { Visible = false, PlayerKnowledgeOnly = playerView }; AddChild(characterAttributes);
         characterAttributes.VisibilityChanged += () =>
@@ -104,7 +105,18 @@ public partial class Main : Control
         savePicker = new FileDialog { Visible = false, FileMode = FileDialog.FileModeEnum.OpenFile, Access = FileDialog.AccessEnum.Filesystem, Filters = new[] { "*.json ; JSON世界存檔", "*.sqlite ; SQLite世界存檔", "*.db ; SQLite世界存檔" }, Title = "選取世界存檔" };
         AddChild(savePicker);
         AddSavePreview(savePicker);
-        savePicker.FileSelected += path => { LoadFromPath(path); Render(); };
+        savePicker.FileSelected += path =>
+        {
+            if (LoadFromPath(path) && playableDemoMenu?.Visible == true)
+            {
+                var world = engine.Snapshot();
+                var role = world.Characters.FirstOrDefault(actor => actor.Id == world.ControlledCharacterId)?.DemoRole;
+                if (role is not null) notice.Text += $"｜{role.Name}：{role.ActiveGoal}";
+                playableDemoMenu.Hide();
+            }
+            else if (playableDemoMenu?.Visible == true) playableDemoStatus.Text = notice.Text;
+            Render();
+        };
         waitTenButton = AddButton(buttons, "等待／前進十步", () => StepTicks(10));
         rate = new OptionButton();
         foreach (string text in new[] { "1 倍速", "2 倍速", "4 倍速" }) rate.AddItem(text);
@@ -224,7 +236,13 @@ public partial class Main : Control
         missionPanel = new MissionPanel { PlayerKnowledgeOnly = playerView, Name = "宗門任務", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(missionPanel);
         missionPanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "已排隊：" + intent.Kind + "；推進 Tick 後查看任務或事件結果。"; };
         combatPanel = new CombatPanel { Name = "戰鬥", PlayerKnowledgeOnly = playerView, ReadWorld = () => engine.Snapshot() }; tabs.AddChild(combatPanel);
-        combatPanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "已排隊：" + intent.Kind + "；推進 Tick 後查看戰鬥結果。"; };
+        combatPanel.Requested += intent =>
+        {
+            SubmitTracked(intent);
+            if (!engine.ActionDrivenTimeEnabled) notice.Text = "已排隊：" + intent.Kind + "；推進 Tick 後查看戰鬥結果。";
+            else if (intent.Kind == ActionKind.Engage && engine.Snapshot().BoardBattle is { Phase: BoardBattlePhase.Active } battle &&
+                battle.Id == intent.Id) tabs.CurrentTab = tabs.GetTabIdxFromControl(boardBattlePanel);
+        };
         boardBattlePanel = new BoardBattlePanel { Name = "雙陣地戰鬥", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(boardBattlePanel);
         boardBattlePanel.AdvanceRound += () => StepTicks(1);
         boardBattlePanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "戰場指令已排隊，推進Tick結算本輪。"; };
@@ -324,6 +342,8 @@ public partial class Main : Control
         if (OS.GetCmdlineUserArgs().Contains("--expedition-smoke")) ExpeditionSmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--performance-smoke")) PerformanceSmokeTest();
         var args = OS.GetCmdlineUserArgs();
+        if (OS.HasFeature("playable_demo") || args.Contains("--playable-demo") || args.Contains("--playable-demo-smoke"))
+            OpenPlayableDemo(args.Contains("--playable-demo-smoke"));
         if (args.Contains("--world-toolbar-smoke"))
             Callable.From(() => VerifyWorldToolbar(buttons, settingsButton)).CallDeferred();
         if (args.Contains("--journey-journal-smoke")) Callable.From(JourneyJournalSmokeTest).CallDeferred();
@@ -1148,7 +1168,7 @@ public partial class Main : Control
     {
         AdvanceSimulation(delta);
         refreshElapsed += delta;
-        if (refreshElapsed >= 0.2) { refreshElapsed = 0; Render(); }
+        if (refreshElapsed >= 0.2) { refreshElapsed = 0; Render(visiblePanelsOnly: true); }
     }
 
     private void AdvanceSimulation(double delta)
@@ -1390,7 +1410,7 @@ public partial class Main : Control
         LoadFromPath(lastSave);
     }
 
-    private void LoadFromPath(string path)
+    private bool LoadFromPath(string path)
     {
         try
         {
@@ -1404,8 +1424,9 @@ public partial class Main : Control
             paused = true;
             lastSave = path;
             notice.Text = "已載入並暫停：" + path;
+            return true;
         }
-        catch (Exception error) { notice.Text = "讀檔失敗：" + error.Message; }
+        catch (Exception error) { notice.Text = "讀檔失敗：" + error.Message; return false; }
     }
 
     private void SavePickerSmokeTest()
@@ -1458,17 +1479,21 @@ public partial class Main : Control
             catch (Exception e) { paused = true; notice.Text = "活動未執行：" + e.Message; }
         } else engine.Submit(intent);
     }
-    private void Render()
+    private void Render() => Render(visiblePanelsOnly: false);
+
+    private void Render(bool visiblePanelsOnly)
     {
         ulong start = renderSamples is null ? 0 : Time.GetTicksUsec();
-        RefreshWorldPanels();
+        RefreshWorldPanels(visiblePanelsOnly);
         if (renderSamples is { } samples) samples.Add((Time.GetTicksUsec() - start) / 1000d);
     }
 
-    private void RefreshWorldPanels()
+    private void RefreshWorldPanels(bool visiblePanelsOnly)
     {
         var snapshot = RenderSnapshot();
         demoSound?.Observe(snapshot,engine);
+        Inventory.BeginFrame(snapshot);
+        RefreshPlayableDemoGuide(snapshot);
         ObserveCharacter(snapshot);
         demoMap.QueueRedraw();
         if (journal.IsVisibleInTree()) journal.Refresh(snapshot);
@@ -1482,19 +1507,19 @@ public partial class Main : Control
         if (autonomousPlayerToggle is not null) autonomousPlayerToggle.Disabled = !engine.ActionDrivenTimeEnabled||engine.RequiresControlSelection;
         waitOneButton.Disabled=waitTenButton.Disabled=engine.RequiresControlSelection;
         foreach(var button in pillActions) { button.Disabled = snapshot.MedicineOnly; button.TooltipText = snapshot.MedicineOnly ? "移除丹藥期間，原耗丹行動暫停" : ""; }
-        lifeSkills.Refresh(snapshot);
-        paidServices.Refresh(snapshot);
-        mortalCultivation.Refresh(snapshot);
-        settlements.Refresh(snapshot,engine);
-        externalMarket.Refresh(snapshot,engine);
-        organizationLabor.Refresh(snapshot);
+        if (!visiblePanelsOnly || lifeSkills.IsVisibleInTree()) lifeSkills.Refresh(snapshot);
+        if (!visiblePanelsOnly || paidServices.IsVisibleInTree()) paidServices.Refresh(snapshot);
+        if (!visiblePanelsOnly || mortalCultivation.IsVisibleInTree()) mortalCultivation.Refresh(snapshot);
+        if (!visiblePanelsOnly || settlements.IsVisibleInTree()) settlements.Refresh(snapshot,engine);
+        if (!visiblePanelsOnly || externalMarket.IsVisibleInTree()) externalMarket.Refresh(snapshot,engine);
+        if (!visiblePanelsOnly || organizationLabor.IsVisibleInTree()) organizationLabor.Refresh(snapshot);
         if(settlementWindow.Visible)settlementWindow.Refresh(snapshot,engine);
-        sectEconomy.Refresh(snapshot);
-        sectScene.Refresh(snapshot);
-        hexMap.Refresh(snapshot);
-        siteScene.Refresh(snapshot);
-        sectFacilities.Refresh(snapshot);
-        expeditions.Refresh(snapshot);
+        if (!visiblePanelsOnly || sectEconomy.IsVisibleInTree()) sectEconomy.Refresh(snapshot);
+        if (!visiblePanelsOnly || sectScene.IsVisibleInTree()) sectScene.Refresh(snapshot);
+        if (!visiblePanelsOnly || hexMap.IsVisibleInTree()) hexMap.Refresh(snapshot);
+        if (!visiblePanelsOnly || siteScene.IsVisibleInTree()) siteScene.Refresh(snapshot);
+        if (!visiblePanelsOnly || sectFacilities.IsVisibleInTree()) sectFacilities.Refresh(snapshot);
+        if (!visiblePanelsOnly || expeditions.IsVisibleInTree()) expeditions.Refresh(snapshot);
         performance.Refresh(snapshot, engine.LastDiagnostics);
         if (actors.ItemCount != snapshot.Characters.Count)
         {
@@ -1504,13 +1529,14 @@ public partial class Main : Control
         var actor = journal.PlayerKnowledgeOnly
             ? snapshot.Characters.Single(character => character.Id == snapshot.ControlledCharacterId)
             : snapshot.Characters[Math.Clamp(actors.Selected, 0, snapshot.Characters.Count - 1)];
-        gameplay.Refresh(snapshot, actor.Id);
-        if (!journal.PlayerKnowledgeOnly) developer.Refresh(snapshot, actor.Id);
-        missionPanel.Refresh(snapshot);
-        combatPanel.Refresh(snapshot);
-        boardBattlePanel.Refresh(snapshot);
-        socialPanel.Refresh(snapshot);
-        governancePanel.Refresh(snapshot);
+        if (!visiblePanelsOnly || gameplay.IsVisibleInTree()) gameplay.Refresh(snapshot, actor.Id);
+        if (!journal.PlayerKnowledgeOnly)
+            developer.Refresh(snapshot, actor.Id, !visiblePanelsOnly || developer.IsVisibleInTree());
+        if (!visiblePanelsOnly || missionPanel.IsVisibleInTree()) missionPanel.Refresh(snapshot);
+        if (!visiblePanelsOnly || combatPanel.IsVisibleInTree()) combatPanel.Refresh(snapshot);
+        if (!visiblePanelsOnly || boardBattlePanel.IsVisibleInTree()) boardBattlePanel.Refresh(snapshot);
+        if (!visiblePanelsOnly || socialPanel.IsVisibleInTree()) socialPanel.Refresh(snapshot);
+        if (!visiblePanelsOnly || governancePanel.IsVisibleInTree()) governancePanel.Refresh(snapshot);
         if (journal.PlayerKnowledgeOnly)
             status.Text = $"{(paused ? "暫停" : "運作中")}｜{speed}倍速";
         else

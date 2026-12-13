@@ -4,6 +4,15 @@ namespace Cultivation.Simulation;
 
 public static class MarketOrders
 {
+    public static string? SpiritStoneResource(WorldState world) =>
+        world.Currencies?.FirstOrDefault(c => c.Kind == CurrencyKind.SpiritStone && c.Enabled)?.ResourceId;
+
+    public static bool Tradable(WorldState world, string resource) =>
+        world.Time?.MarketOrders is { } market && (market.Settings.BasePrices.ContainsKey(resource) ||
+        resource == SpiritStoneResource(world) || IsManual(world,resource));
+    private static bool IsManual(WorldState w,string resource) =>
+        resource.StartsWith("manual:",StringComparison.Ordinal) && w.Items.Any(item=>item.Id==resource) &&
+        w.Methods?.Catalog.Methods.Any(method=>method.Skills.Any(skill=>MethodTraining.ManualId(skill.Id)==resource))==true;
     internal static string Account(string id)=>"$order:"+id;
     internal static string CommandKey(string id)=>"$market-command:"+id;
     internal static string ExpiryKey(string id)=>"$market-expiry:"+id;
@@ -44,7 +53,7 @@ public static class MarketOrders
             return Eligibility(w,i,market.Settings.Rules.Venues.Single(v=>v.Id==order.VenueId));
         }
         var venue=market.Settings.Rules.Venues.SingleOrDefault(v=>v.Id==i.TargetId);
-        if(venue is null||!market.Settings.BasePrices.ContainsKey(i.ResourceId)||i.ResourceId is "spirit-stone" or "contribution" or "pill"||i.Quantity<=0||i.LimitPrice is not >0)return "Invalid market, item, quantity or limit price";
+        if(venue is null||!Tradable(w,i.ResourceId)||i.ResourceId is "spirit-stone" or "contribution" or "pill"||i.Quantity<=0||i.LimitPrice is not >0)return "Invalid market, item, quantity or limit price";
         var error=Eligibility(w,i,venue);if(error is not null)return error;
         try{
             long amount=i.Kind==ActionKind.PlaceMarketBuy?checked(i.Quantity*i.LimitPrice.Value):i.Quantity;
@@ -130,12 +139,13 @@ public static class MarketOrders
     public static decimal Reference(WorldState w,string venue,string resource)
     {
         var m=w.Time!.MarketOrders!;var fills=m.Fills.Where(f=>f.VenueId==venue&&f.ResourceId==resource).TakeLast(m.Settings.Rules.ReferenceTradeWindow).ToArray();
+        if (fills.Length == 0 && !m.Settings.BasePrices.ContainsKey(resource) && Tradable(w,resource)) return 0;
         return fills.Length==0?m.Settings.BasePrices[resource]:fills.Sum(f=>(decimal)f.Quantity*f.UnitPrice)/fills.Sum(f=>(decimal)f.Quantity);
     }
     public static KnownOrderBook? Observe(WorldState w,string actorId,string venueId,string resource)
     {
         var m=w.Time?.MarketOrders??throw new InvalidOperationException("R5 not enabled");var actor=w.Characters.Single(a=>a.Id==actorId);var venue=m.Settings.Rules.Venues.SingleOrDefault(v=>v.Id==venueId);
-        if(venue is null||!m.Settings.BasePrices.ContainsKey(resource))return null;
+        if(venue is null||!Tradable(w,resource))return null;
         string key=venueId+":"+resource;
         if(IsAtVenue(w,actor,venue))
         {
@@ -145,5 +155,29 @@ public static class MarketOrders
             if(!m.Knowledge.TryGetValue(actorId,out var known))m.Knowledge.Add(actorId,known=new(StringComparer.Ordinal));known[key]=book;return book;
         }
         return m.Knowledge.TryGetValue(actorId,out var facts)&&facts.TryGetValue(key,out var old)&&old.RegionId==actor.RegionId&&old.ExpiresAt>Now(w)?old:null;
+    }
+
+    public static IEnumerable<MarketFill> RecentPersonalFills(WorldState world,string actorId,string resource)
+    {
+        if (world.Time?.MarketOrders is not { } market) return [];
+        long lifetime = checked(world.Rules.MemoryTicks * DiscreteTime.SecondsPerStep(world));
+        long oldest = Now(world) - lifetime;
+        return market.Fills.Where(fill => fill.ResourceId == resource && fill.AtSeconds > oldest &&
+            (market.Orders[fill.BuyOrderId].ActorId == actorId || market.Orders[fill.SellOrderId].ActorId == actorId));
+    }
+}
+
+public sealed partial class SimulationEngine
+{
+    public void ObserveLocalOrderBook(string resource)
+    {
+        lock (gate)
+        {
+            if (state.Time?.MarketOrders is not { } market) return;
+            var actor = state.Characters.Single(a => a.Id == state.ControlledCharacterId);
+            var venue = market.Settings.Rules.Venues.FirstOrDefault(v =>
+                MarketOrders.IsAtVenue(state,actor,v));
+            if (venue is not null) MarketOrders.Observe(state,actor.Id,venue.Id,resource);
+        }
     }
 }

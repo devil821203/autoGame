@@ -8,6 +8,12 @@ public static class NewGameFactory
     public static WorldState CreateLike(WorldState current, string playerName, GameConfiguration? configuration = null)
     {
         var config = configuration ?? GameConfiguration.Find();
+        if (current.HexMap?.Regional is { } demoMap &&
+            current.Characters.FirstOrDefault(actor => actor.DemoRole is not null)?.DemoRole is { } start)
+        {
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r => r.Id == start.Id);
+            return PlayableDemoScenario.Create(playerName,demoMap.Seed,role with {PlayerGoal=start.PlayerGoal},config);
+        }
         if(current.Time?.IndependentLifeEvents==true)return LifeEventScenario.Create(playerName,config);
         if(current.Time?.EquipmentRepair is not null)return EquipmentRepairScenario.Create(playerName,config);
         if(current.Time?.PlayerControl is not null)return PlayerControlScenario.Create(playerName,current.HexMap?.Regional?.Seed,config);

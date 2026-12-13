@@ -29,10 +29,23 @@ public partial class Main
 			SubmitTracked(new("journal-travel", "player", "grove", "travel", 1, 0, DecisionSource.Player, ActionKind.Travel));
 			if (!engine.Step().Single().Accepted) throw new InvalidOperationException("Travel rejected"); Render();
 			var canvas = hexMap.Canvas; canvas.Size = new(850,430); hexMap.Refresh(engine.Snapshot());
+			var layers = hexMap.FindChildren("*","CheckBox",true,false).OfType<CheckBox>().ToDictionary(box => box.Text);
+			foreach (string label in new[]{"地形","資源","怪物","領地","路線"}) layers[label].ButtonPressed = false;
+			if (canvas.ShowTerrain || canvas.ShowResources || canvas.ShowMonsters || canvas.ShowControl || canvas.ShowRoutes)
+				throw new InvalidOperationException("Map layers did not turn off");
+			foreach (string label in new[]{"地形","資源","怪物","領地","路線"}) layers[label].ButtonPressed = true;
+			if (!canvas.ShowTerrain || !canvas.ShowResources || !canvas.ShowMonsters || !canvas.ShowControl || !canvas.ShowRoutes)
+				throw new InvalidOperationException("Map layers did not turn on");
 			if (canvas.PlayerScreenPosition.DistanceTo(canvas.Size/2) > .1f) throw new InvalidOperationException("Camera does not center player");
 			var destination = engine.Snapshot().HexMap!.Tiles.Single(t => t.PlaceId == "dungeon").Coord;
 			hexMap.Select(destination);
 			if (hexMap.Selection != destination || canvas.PlayerScreenPosition.DistanceTo(canvas.Size/2) > .1f) throw new InvalidOperationException("Selection changed follow target");
+			using var click = new InputEventMouseButton { Pressed = true, ButtonIndex = MouseButton.Left,
+				Position = canvas.PlayerScreenPosition };
+			canvas._GuiInput(click);
+			var current = engine.Snapshot();
+			if (hexMap.Selection != HexNavigation.Position(current.HexMap!, current.Characters.Single(c => c.Id == current.ControlledCharacterId)))
+				throw new InvalidOperationException("Map click at the followed character selected a different hex");
 			for (int n=0; n<15 && engine.Snapshot().Scheduled.Count>0; n++) { engine.Step(); Render(); }
 			if (engine.Snapshot().Characters.Single(c=>c.Id=="player").DemoLocationId!="grove" || canvas.PlayerScreenPosition.DistanceTo(canvas.Size/2)>.1f) throw new InvalidOperationException("Camera did not follow travel");
 			string digest=WorldCodec.Digest(engine.Snapshot()); Render();

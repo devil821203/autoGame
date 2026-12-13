@@ -50,9 +50,16 @@ public partial class HexMapPanel : VBoxContainer
         follow.Toggled += enabled => { canvas.FollowPlayer = enabled; Refresh(ReadWorld()); };
         regions=new OptionButton();row.AddChild(regions);regions.ItemSelected+=index=>ChooseRegion(regionIds[(int)index]);
         AddBookmarkControls(row);
-        var weatherLayer = new CheckBox { Text = "天氣效果", ButtonPressed = true };
-        row.AddChild(weatherLayer);
-        weatherLayer.Toggled += visible => { canvas.ShowWeather = visible; canvas.QueueRedraw(); };
+        void AddLayer(string label, Action<bool> toggle)
+        {
+            var check = new CheckBox { Text = label, ButtonPressed = true };
+            row.AddChild(check);
+            check.Toggled += visible => { toggle(visible); canvas.QueueRedraw(); };
+        }
+        AddLayer("地形", visible => canvas.ShowTerrain = visible);
+        AddLayer("天氣效果", visible => canvas.ShowWeather = visible);
+        AddLayer("資源", visible => canvas.ShowResources = visible);
+        AddLayer("怪物", visible => canvas.ShowMonsters = visible);
         var influenceLayer = new CheckBox { Text = "影響力", ButtonPressed = true };
         row.AddChild(influenceLayer);
         influenceLayer.Toggled += visible => { canvas.ShowInfluence = visible; Refresh(ReadWorld()); };
@@ -91,7 +98,7 @@ public partial class HexMapPanel : VBoxContainer
     public void Select(HexCoord coord) { Selection = coord; Refresh(ReadWorld()); }
     private void Respond(bool accept)
     {
-        if (Selection is { } cell && IsKnown(ReadWorld(), cell)) TransferResponded?.Invoke(cell, accept);
+        if (Selection is { } cell && CanInspect(ReadWorld(), cell)) TransferResponded?.Invoke(cell, accept);
     }
 
     private void RefreshTransfer(WorldState world, HexTile? tile)
@@ -135,12 +142,12 @@ public partial class HexMapPanel : VBoxContainer
         var world = ReadWorld();
         if (siteChoices.Selected < 0 || siteChoices.Selected >= siteIds.Count) return;
         var site = world.HexMap?.Sites.SingleOrDefault(s => s.Id == siteIds[siteChoices.Selected]);
-        if (site is not null && IsKnown(world, site.Anchor) && SceneSites.CanEnter(world, site)) EnterSite?.Invoke(site.Id);
+        if (site is not null && CanInspect(world, site.Anchor) && SceneSites.CanEnter(world, site)) EnterSite?.Invoke(site.Id);
     }
     public void ChooseSite(string id)
     {
         var world = ReadWorld(); var site = world.HexMap?.Sites.SingleOrDefault(s => s.Id == id);
-        if (site is null || !IsKnown(world, site.Anchor)) return;
+        if (site is null || !CanInspect(world, site.Anchor)) return;
         Select(site.Anchor); int index = siteIds.IndexOf(id);
         if (index >= 0) { siteChoices.Select(index); Refresh(world); }
     }
@@ -148,7 +155,7 @@ public partial class HexMapPanel : VBoxContainer
     public void EstablishSelectedSite()
     {
         var world = ReadWorld();
-        if (Selection is { } cell && IsKnown(world, cell) && MayEstablish(world, cell))
+        if (Selection is { } cell && CanInspect(world, cell) && MayEstablish(world, cell))
             EstablishSiteRequested?.Invoke(cell);
     }
 
@@ -157,7 +164,7 @@ public partial class HexMapPanel : VBoxContainer
         var world = ReadWorld();
         if (siteChoices.Selected < 0 || siteChoices.Selected >= siteIds.Count) return;
         var site = world.HexMap?.Sites.SingleOrDefault(s => s.Id == siteIds[siteChoices.Selected]);
-        if (site is not null && IsKnown(world, site.Anchor) && MayClose(world, site))
+        if (site is not null && CanInspect(world, site.Anchor) && MayClose(world, site))
             CloseSiteRequested?.Invoke(site.Id);
     }
 
@@ -184,8 +191,12 @@ public partial class HexMapPanel : VBoxContainer
     private string Target(WorldState w) => Target(w, Selection!.Value);
     private static string Target(WorldState w, HexCoord cell) => w.HexMap!.Regional is not null ? cell.ToString() : w.HexMap.Tiles.Single(t => t.Coord == cell).PlaceId ?? cell.ToString();
     private IReadOnlySet<HexCoord>? KnownCells(WorldState world) => ReadKnownCells?.Invoke(world) ??
-        (knowledgeBox.ButtonPressed ? HexTravelKnowledge.Observe(world, world.ControlledCharacterId) : null);
+        (world.Characters.Any(actor => actor.DemoRole is not null) || knowledgeBox.ButtonPressed
+            ? HexTravelKnowledge.Observe(world, world.ControlledCharacterId) : null);
     private bool IsKnown(WorldState world, HexCoord cell) => KnownCells(world)?.Contains(cell) ?? true;
+    private bool CanInspect(WorldState world, HexCoord cell) =>
+        KnownCells(world) is not { } known || known.Contains(cell) && world.HexMap is { } map &&
+            HexNavigation.Position(map,world.Characters.Single(a => a.Id == world.ControlledCharacterId)).DistanceTo(cell) <= 1;
     private string? KnownTravelTarget(WorldState world, HexCoord destination, IReadOnlySet<HexCoord>? known)
     {
         if (known is not null)
@@ -206,6 +217,7 @@ public partial class HexMapPanel : VBoxContainer
         if (Selection is { } cell && world.HexMap is not null && KnownTravelTarget(world, cell, KnownCells(world)) is { } target)
             Requested?.Invoke(Intent(world, ActionKind.Travel, target));
     }
+
     public void HuntSmallGame()
     {
         var world = ReadWorld();
@@ -247,14 +259,14 @@ public partial class HexMapPanel : VBoxContainer
     }
     public void Build()
     {
-        var w = ReadWorld(); if (Selection is not { } cell || w.HexMap is null || definitions.Selected < 0 || !IsKnown(w, cell)) return;
+        var w = ReadWorld(); if (Selection is not { } cell || w.HexMap is null || definitions.Selected < 0 || !CanInspect(w, cell)) return;
         var d = w.HexMap.BuildingDefinitions.Single(d => d.Id == definitionIds[definitions.Selected]);
         Requested?.Invoke(Intent(w, ActionKind.ConstructBuilding, Selection.Value.ToString(), d.Cost, d.Id));
     }
     public void Cancel()
     {
         var w = ReadWorld();
-        if (Selection is not { } cell || !IsKnown(w, cell)) return;
+        if (Selection is not { } cell || !CanInspect(w, cell)) return;
         var b = w.HexMap?.Buildings.FirstOrDefault(b => b.Coord == Selection && b.Status is BuildingStatus.Constructing or BuildingStatus.Suspended);
         if (b is not null) Requested?.Invoke(Intent(w, ActionKind.CancelBuilding, b.Id));
     }
@@ -309,6 +321,22 @@ public partial class HexMapPanel : VBoxContainer
             details.Text = $"選取 {tile.Coord}｜未知";
             reason.Text = "";
             canvas.Refresh(w, Selection);
+            return;
+        }
+        if (canvas.KnownCells is not null && !CanInspect(w,tile.Coord))
+        {
+            RefreshTransfer(w,null);
+            siteChoices.Clear(); siteIds.Clear();
+            siteEnter.Disabled = siteEstablish.Disabled = siteClose.Disabled = enter.Disabled = build.Disabled = cancel.Disabled = true;
+            string? returnTarget = KnownTravelTarget(w, tile.Coord, canvas.KnownCells);
+            travel.Disabled = returnTarget is null || ActionValidator.Validate(w,Intent(w, ActionKind.Travel,returnTarget)) is not null;
+            travel.Text = "返回已知地塊";
+            string arrivalKey = $"{w.ControlledCharacterId}:{tile.Coord}";
+            var observation = w.Events.LastOrDefault(e => e.Kind == "HexArrived" && e.Detail == arrivalKey);
+            string source = observation is null ? "已知位置" : $"親自到訪，時間 {GameTimeDisplay.Duration(w,observation.Tick)}";
+            details.Text = $"選取 {tile.Coord}｜{source}｜目前無法觀察當地狀態";
+            reason.Text = travel.Disabled ? "目前沒有可行的已知路線" : "可沿已知路線返回";
+            canvas.Refresh(w,Selection);
             return;
         }
         var sites = SceneSites.At(w, tile.Coord).ToArray();
@@ -366,9 +394,8 @@ public partial class HexMapPanel : VBoxContainer
             details.Text = $"地區 {RegionGeometry.At(map, tile.Coord)?.Name}｜玩家 {actor.RegionId}{seed}｜連線 {routes}\n" + details.Text;
         }
         string? travelTarget = KnownTravelTarget(w, tile.Coord, canvas.KnownCells);
-        string? travelError = travelTarget is null
-            ? "尚無已知路線"
-            : ActionValidator.Validate(w, Intent(w, ActionKind.Travel, travelTarget));
+        string? travelError = travelTarget is null ? "尚無已知路線" : ActionValidator.Validate(w, Intent(w, ActionKind.Travel, travelTarget));
+        travel.Text = travelError is null && travelTarget != Target(w) ? "前進一段路程" : "旅行至選取地塊";
         travel.Disabled = travelError is not null;
         enter.Disabled = actor.DemoLocationId != "sect" || trip is not null || tile.PlaceId != "sect";
         string? buildError = "無建築設定";

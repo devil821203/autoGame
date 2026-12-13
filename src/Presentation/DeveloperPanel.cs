@@ -54,7 +54,7 @@ public partial class DeveloperPanel : VBoxContainer
 
     public void ResetHistory() { history.Clear(); previous.Clear(); }
 
-    public void Refresh(WorldState w, string actorId)
+    public void Refresh(WorldState w, string actorId, bool drawControls = true)
     {
         selectedId = actorId;
         foreach (var actor in w.Characters)
@@ -65,6 +65,7 @@ public partial class DeveloperPanel : VBoxContainer
             values.Add(new(w.Clock.Tick, Inventory.Balance(w, actor.Id, "spirit-stone"), Inventory.Balance(w, actor.Id, "herb"), Inventory.Balance(w, actor.Id, "pill"), actor.Cultivation, actor.Health, actor.AlchemyExperience, actor.GatheringExperience, actor.Reputation));
             if (values.Count > 120) values.RemoveAt(0);
         }
+        if (!drawControls) return;
         characters.Clear(); var root = characters.CreateItem();
         static string Value(long current, long old) => $"{current} ({(current - old).ToString("+0;-0;0")})";
         foreach (var actor in w.Characters)

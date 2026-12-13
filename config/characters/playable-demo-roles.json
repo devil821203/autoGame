@@ -1,0 +1,71 @@
+[
+    {
+        "Id":  "mortal",
+        "Name":  "普通凡人",
+        "FirstGoal":  "從村鎮工作取得收入，再開啟凡人修練。",
+        "Stock":  {
+                      "herb":  1
+                  }
+    },
+    {
+        "Id":  "wanderer",
+        "Name":  "散修",
+        "FirstGoal":  "在地圖查看已知地區，規劃探索與取得功法的路線。",
+        "Stock":  {
+                      "herb":  2
+                  },
+        "Aspiration":  "Cultivation"
+    },
+    {
+        "Id":  "disciple",
+        "Name":  "宗門弟子",
+        "FirstGoal":  "查看宗門任務公告，挑選符合自身能力的差事。",
+        "Stock":  {
+                      "herb":  1
+                  },
+        "Position":  "Member"
+    },
+    {
+        "Id":  "sect-leader",
+        "Name":  "小型宗門掌門",
+        "FirstGoal":  "查看宗門用地與現有資產，規劃建設及招募。",
+        "Position":  "Leader"
+    },
+    {
+        "Id":  "merchant",
+        "Name":  "商人",
+        "FirstGoal":  "比較已知市場的商品與路程，規劃第一次跨區交易。",
+        "Stock":  {
+                        "spirit-stone":  25,
+                        "spirit-crystal":  2
+                  },
+        "Aspiration":  "Wealth"
+    },
+    {
+        "Id":  "physician",
+        "Name":  "醫師",
+        "FirstGoal":  "查看可用醫療服務與傷勢，了解治療的條件及成本。",
+        "Stock":  {
+                      "herb":  3
+                  },
+        "Profession":  "Physician"
+    },
+    {
+        "Id":  "pharmacist",
+        "Name":  "藥師",
+        "FirstGoal":  "查看製藥配方與材料來源，規劃第一次製作。",
+        "Stock":  {
+                      "herb":  4
+                  },
+        "Profession":  "Pharmacist"
+    },
+    {
+        "Id":  "smith",
+        "Name":  "鍛造師",
+        "FirstGoal":  "查看裝備耐久、製作配方與修理材料。",
+        "Stock":  {
+                      "iron-material":  2
+                  },
+        "Profession":  "Smith"
+    }
+]

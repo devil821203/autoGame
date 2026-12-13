@@ -54,6 +54,21 @@ public partial class Main
             p.Refresh(historyFixture, engine);
             if (!p.QueryText.Contains("最新帳本驗收")) throw new Exception("Older stoppages displaced a newer ledger entry");
             GD.Print("SETTLEMENT_HISTORY_ORDER_PASS");
+            var role=GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)[0];
+            var demo=PlayableDemoScenario.Create("聚落人口驗收",73419,role);
+            var outside=demo.Settlements.First(t=>demo.Organizations.Single(o=>o.Id==t.OrganizationId).RegionId!="valley");
+            var site=demo.HexMap!.Sites.Single(t=>t.Id==outside.SiteId);
+            int player=demo.Characters.FindIndex(a=>a.Id==demo.ControlledCharacterId);
+            demo.Characters[player]=demo.Characters[player] with {RegionId=RegionGeometry.At(demo.HexMap,site.Anchor)!.Id,HexPosition=site.Anchor};
+            engine=new(demo);
+            var month=(long)demo.SettlementDailyEconomy!.Income!.DaysPerPeriod*demo.Time!.Rules.TicksPerDay*DiscreteTime.SecondsPerStep(demo);
+            if(engine.AdvanceTo(month).Reason!=AdvanceStopReason.TargetReached) throw new Exception("Month boundary not reached");
+            p.Refresh(engine.Snapshot(),engine);
+            p.SelectSettlement(outside.Id);
+            p.Refresh(engine.Snapshot(),engine);
+            if(!p.QueryText.Contains("已抵達")||!p.QueryText.Contains("居民年齡分組")||!p.QueryText.Contains("最近人口月結　第 1 期")||!p.QueryText.Contains("最近日結實付"))
+                throw new Exception("Regional arrival, age groups or monthly payout missing");
+            GD.Print("SETTLEMENT_DEMOGRAPHICS_UI_PASS");
             settlementWindow.Hide();
             GD.Print("SETTLEMENT_MANAGEMENT_UI_SMOKE_PASS: window, public/private ownership query, trade, feedback, ledger filter, multiple settlements, read-only/remote restrictions, save/load reset");
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);GetTree().Quit();

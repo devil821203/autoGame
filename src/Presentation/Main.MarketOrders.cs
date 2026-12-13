@@ -52,7 +52,7 @@ public partial class Main
             entry.AddChild(marketSell);
             marketBuy.Pressed += () => PlaceMarketOrder(ActionKind.PlaceMarketBuy);
             marketSell.Pressed += () => PlaceMarketOrder(ActionKind.PlaceMarketSell);
-            marketItem.ItemSelected += _ => RefreshMarketOrderWindow(engine.Snapshot());
+            marketItem.ItemSelected += _ => ObserveSelectedMarketItem();
             marketOwner.ItemSelected += _ => RefreshMarketOrderWindow(engine.Snapshot());
             var cancellation = new HBoxContainer();
             panel.AddChild(cancellation);
@@ -65,6 +65,7 @@ public partial class Main
             panel.AddChild(marketBook);
         }
         RefreshMarketOrderWindow(engine.Snapshot());
+        ObserveSelectedMarketItem();
         if (DisplayServer.GetName() == "headless") marketOrderWindow.Show();
         else marketOrderWindow.PopupCentered(new Vector2I(760, 470));
     }
@@ -73,13 +74,20 @@ public partial class Main
         world.Time?.MarketOrders?.Settings.Rules.Venues.FirstOrDefault(venue =>
             MarketOrders.IsAtVenue(world,actor,venue));
 
+    private void ObserveSelectedMarketItem()
+    {
+        if (marketItem.Selected < 0) return;
+        engine.ObserveLocalOrderBook(marketItems[marketItem.Selected]);
+        RefreshMarketOrderWindow(engine.Snapshot());
+    }
+
     private void RefreshMarketOrderWindow(WorldState world)
     {
         var actor = world.Characters.Single(a => a.Id == world.ControlledCharacterId);
         var state = world.Time?.MarketOrders;
         var venue = LocalMarket(world, actor);
-        string[] items = state?.Settings.BasePrices.Keys.Where(id => id is not ("spirit-stone" or "contribution" or "pill"))
-            .Order(StringComparer.Ordinal).ToArray() ?? [];
+        string[] items=world.Items.Select(item=>item.Id).Where(id=>MarketOrders.Tradable(world,id) &&
+            id is not ("spirit-stone" or "contribution" or "pill")).Order(StringComparer.Ordinal).ToArray();
         string[] owners = world.Organizations.Where(o => o.Id == actor.OrganizationId && o.LeaderId == actor.Id)
             .Select(o => o.Id).Prepend(actor.Id).ToArray();
         UpdateMarketOptions(marketItem, ref marketItems, items, id => world.Items.Single(item => item.Id == id).Name);
@@ -96,16 +104,32 @@ public partial class Main
             id => FormatOrder(state!.Orders[id]));
         marketBuy.Disabled = marketSell.Disabled = !canOrder;
         marketCancel.Disabled = !canOrder || marketOpenIds.Length == 0;
-        if (venue is null || resource is null || state is null)
+        if (resource is null || state is null)
         {
             marketBook.Text = state is null ? "此世界未啟用區域訂單簿。" : "抵達本區城鎮後可查詢及操作。";
             return;
         }
-        var book = MarketOrders.Observe(world, actor.Id, venue.Id, resource)!;
+        var observedVenue = venue ?? state.Settings.Rules.Venues.FirstOrDefault(v => v.RegionId == actor.RegionId);
+        var book = observedVenue is null ? null : MarketOrders.Observe(world,actor.Id,observedVenue.Id,resource);
+        string personal = string.Join("\n",MarketOrders.RecentPersonalFills(world,actor.Id,resource).TakeLast(10)
+            .Select(fill => $"親自成交｜{fill.VenueId}｜{fill.AtSeconds} 秒｜單價 {fill.UnitPrice}｜數量 {fill.Quantity}"));
+        if (book is null)
+        {
+            marketBook.Text = "目前沒有有效行情。抵達本區城鎮後可查詢及操作。";
+            if (personal.Length > 0) marketBook.Text += "\n" + personal;
+            return;
+        }
         string Levels(IEnumerable<PublicOrderQuote> quotes) =>
             string.Join("\n", quotes.Select(quote => $"單價 {quote.Price}｜數量 {quote.Quantity}").DefaultIfEmpty("無"));
+        string reference = MarketReferenceText(world,resource,book.ReferencePrice);
+        marketBook.Text = $"{book.RegionId}｜{reference}\n來源：城鎮訂單簿｜觀察 {book.ObservedAt} 秒｜到期 {book.ExpiresAt} 秒\n買單\n{Levels(book.Bids)}\n賣單\n{Levels(book.Asks)}";
+        if (venue is null)
+        {
+            if (personal.Length > 0) marketBook.Text += "\n" + personal;
+            return;
+        }
         var fills = state.Fills.Where(fill => fill.VenueId == venue.Id && fill.ResourceId == resource).TakeLast(10);
-        marketBook.Text = $"{venue.RegionId}｜{MarketReferenceText(world,resource,book.ReferencePrice)}\n買單\n{Levels(book.Bids)}\n賣單\n{Levels(book.Asks)}\n\n" +
+        marketBook.Text += "\n\n" +
             "所選帳戶訂單\n" + string.Join("\n", orders.Select(FormatOrder).DefaultIfEmpty("無")) + "\n\n最近成交\n" +
             string.Join("\n", fills.Select(fill => $"{fill.AtSeconds} 秒｜單價 {fill.UnitPrice}｜數量 {fill.Quantity}").DefaultIfEmpty("無"));
     }
@@ -199,6 +223,20 @@ public partial class Main
             CreateMarketOrderWorld();
             OpenMarketOrderWindow();
             marketItem.Select(Array.IndexOf(marketItems, "herb"));
+            marketItem.EmitSignal(OptionButton.SignalName.ItemSelected,(long)marketItem.Selected);
+            var observed = engine.Snapshot();
+            var fact = observed.Time!.MarketOrders!.Knowledge[observed.ControlledCharacterId]["market:herb"];
+            var away = WorldCodec.Clone(observed);
+            int observer = away.Characters.FindIndex(actor => actor.Id == away.ControlledCharacterId);
+            away.Characters[observer] = away.Characters[observer] with { DemoLocationId = "grove", HexPosition = HexNavigation.Resolve(away.HexMap!,"grove") };
+            RefreshMarketOrderWindow(away);
+            if (!marketBuy.Disabled || !marketBook.Text.Contains($"到期 {fact.ExpiresAt} 秒") || marketBook.Text.Contains("最近成交"))
+                throw new InvalidOperationException("Remote order window did not respect the observed quote");
+            away.Time!.DiscreteEvents!.WorldTime = fact.ExpiresAt;
+            RefreshMarketOrderWindow(away);
+            if (!marketBook.Text.Contains("目前沒有有效行情"))
+                throw new InvalidOperationException("Expired order book still visible");
+            RefreshMarketOrderWindow(observed);
             marketPrice.Text = "1";
             marketBuy.EmitSignal(Button.SignalName.Pressed);
             var order = engine.Snapshot().Time!.MarketOrders!.Orders.Values.Single();

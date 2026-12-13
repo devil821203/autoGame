@@ -10,6 +10,7 @@ public partial class HexMapCanvas : Control
     private readonly Dictionary<HexCoord, bool> monsterMarkers = [];
     public event Action<HexCoord>? Selected;
     private WorldState? world;
+    private Dictionary<HexCoord, HexTile> tilesByCell = [];
     private HexCoord? selected;
     private float zoom = 1;
     private Vector2 pan = new(55, 45);
@@ -49,9 +50,12 @@ public partial class HexMapCanvas : Control
     }
     public bool FollowPlayer { get; set; } = true;
     public IReadOnlySet<HexCoord>? KnownCells { get; set; }
+    public bool ShowControl { get; set; } = true;
     public Dictionary<HexCoord, string> SettlementInfluence { get; } = new();
     public bool ShowInfluence { get; set; } = true;
-    public bool ShowControl { get; set; } = true;
+    public bool ShowTerrain { get; set; } = true;
+    public bool ShowResources { get; set; } = true;
+    public bool ShowMonsters { get; set; } = true;
     public bool ShowRoutes { get; set; } = true;
     private bool IsKnown(HexCoord cell) => KnownCells?.Contains(cell) ?? true;
     internal IReadOnlySet<HexCoord> MapBookmarks { get; set; } = new HashSet<HexCoord>();
@@ -176,6 +180,8 @@ public partial class HexMapCanvas : Control
     }
     public void Refresh(WorldState snapshot, HexCoord? selection)
     {
+        if (!ReferenceEquals(world?.HexMap, snapshot.HexMap))
+            tilesByCell = snapshot.HexMap?.Tiles.ToDictionary(tile => tile.Coord) ?? [];
         monsterMarkers.Clear();
         if (snapshot.HexMap?.Ecology is { } ecology)
         {
@@ -191,9 +197,25 @@ public partial class HexMapCanvas : Control
         PositionAvatar();
         QueueRedraw();
     }
+
     private void RecordMonster(HexCoord cell, string species) =>
         monsterMarkers[cell] = species == "wolf" || monsterMarkers.GetValueOrDefault(cell);
 
+    private IEnumerable<HexTile> TilesInRect(Vector2 from, Vector2 to)
+    {
+        float radius = Radius * zoom;
+        float columnWidth = Mathf.Sqrt(3) * radius;
+        int firstRow = Mathf.CeilToInt((from.Y - pan.Y - radius) / (1.5f * radius));
+        int lastRow = Mathf.FloorToInt((to.Y - pan.Y + radius) / (1.5f * radius));
+        for (int r = firstRow; r <= lastRow; r++)
+        {
+            float offset = r / 2f;
+            int firstColumn = Mathf.CeilToInt((from.X - pan.X) / columnWidth - offset - .5f);
+            int lastColumn = Mathf.FloorToInt((to.X - pan.X) / columnWidth - offset + .5f);
+            for (int q = firstColumn; q <= lastColumn; q++)
+                if (tilesByCell.TryGetValue(new(q,r),out var tile)) yield return tile;
+        }
+    }
     public override void _GuiInput(InputEvent input)
     {
         if (input is InputEventMouseButton button)
@@ -204,9 +226,10 @@ public partial class HexMapCanvas : Control
                 float next = Mathf.Clamp(zoom * (button.ButtonIndex == MouseButton.WheelUp ? 1.15f : 1 / 1.15f), .6f, 2.2f);
                 pan = button.Position - (button.Position - pan) * next / zoom; zoom = next; Follow(); QueueRedraw(); AcceptEvent();
             }
-            if (button.Pressed && button.ButtonIndex == MouseButton.Left && world?.HexMap is { } map)
+            if (button.Pressed && button.ButtonIndex == MouseButton.Left && world?.HexMap is not null)
             {
-                var tile = map.Tiles.FirstOrDefault(t => Geometry2D.IsPointInPolygon(button.Position, SetPolygon(Center(t.Coord))));
+                var tile = TilesInRect(button.Position,button.Position).FirstOrDefault(t =>
+                    Geometry2D.IsPointInPolygon(button.Position, SetPolygon(Center(t.Coord))));
                 if (tile is not null) Selected?.Invoke(tile.Coord); AcceptEvent();
             }
         }
@@ -266,15 +289,18 @@ public partial class HexMapCanvas : Control
         Follow();
         DrawRect(new(Vector2.Zero, Size), new Color("182625"));
         if (world?.HexMap is not { } map) { Text(new(20, 40), "請建立「六角世界／領地測試」情境", Colors.White); return; }
+        var player = world.Characters.Single(c => c.Id == world.ControlledCharacterId);
+        var position = HexNavigation.Position(map, player);
         var dayPhase = DayPhase(world);
         var daylight = TerrainDaylight(dayPhase);
         float mist = ShowWeather && dayPhase is { } progress ? MorningMistStrength(progress) : 0;
-        var weatherCenter = HexNavigation.Position(map, world.Characters.Single(actor => actor.Id == world.ControlledCharacterId));
-        foreach (var tile in map.Tiles)
+        foreach (var tile in TilesInRect(Vector2.Zero,Size))
         {
-            var p = Center(tile.Coord); if (p.X < -60 || p.Y < -60 || p.X > Size.X + 60 || p.Y > Size.Y + 60) continue;
+            var p = Center(tile.Coord);
             SetPolygon(p);
-            var color = !IsKnown(tile.Coord) ? new Color("27302e") : TerrainColor(tile,daylight);
+            bool inSight = KnownCells is null || position.DistanceTo(tile.Coord) <= 1;
+            var color = !IsKnown(tile.Coord) ? new Color("27302e") : !inSight || !ShowTerrain ? new Color("53605c") :
+                TerrainColor(tile,daylight);
             DrawColoredPolygon(polygon, color);
             DrawPolyline(outline, new Color("293e37"), 1, true);
             if (selected == tile.Coord) DrawPolyline(outline, Colors.Gold, 3, true);
@@ -284,9 +310,30 @@ public partial class HexMapCanvas : Control
                 DrawCircle(pin, 5 * zoom, new Color("123a36"));
                 DrawCircle(pin, 3 * zoom, new Color("8dedce"));
             }
-            if (!IsKnown(tile.Coord)) continue;
-            if (mist > 0 && (KnownCells is null || weatherCenter.DistanceTo(tile.Coord) <= 1))
-                DrawMorningMist(tile, p, mist, world.Time!.DiscreteEvents!.WorldTime);
+            if (!IsKnown(tile.Coord) || !inSight) continue;
+            if (mist > 0) DrawMorningMist(tile, p, mist, world.Time!.DiscreteEvents!.WorldTime);
+            if (ShowTerrain && tile.Terrain == HexTerrain.Lake && world.Time?.DiscreteEvents is { } lakeClock)
+                DrawLakeRipples(tile.Coord, p, lakeClock.WorldTime, daylight);
+            else if (ShowTerrain && tile.Forest && world.Time?.DiscreteEvents is { } forestClock)
+                DrawForest(tile.Coord, p, forestClock.WorldTime, daylight);
+            if (ShowTerrain && map.Regional?.Frontier?.Rules.Rivers is not null)
+                foreach (var next in tile.Coord.Neighbors())
+                {
+                    if (!IsKnown(next) || KnownCells is not null && position.DistanceTo(next) > 1 ||
+                        !tilesByCell.ContainsKey(next) || !RegionGeometry.HasRiverEdge(map,tile.Coord,next)) continue;
+                    var offset = Center(next) - p;
+                    var middle = p + offset / 2;
+                    var tangent = offset.Orthogonal().Normalized() * Radius * zoom / 2;
+                    DrawLine(middle - tangent,middle + tangent,new Color("63b6d2"),3 * zoom,true);
+                }
+            if (ShowRoutes && RegionGeometry.HasRoad(map,tile))
+                foreach (var next in tile.Coord.Neighbors())
+                {
+                    if (!IsKnown(next) || KnownCells is not null && position.DistanceTo(next) > 1 ||
+                        !tilesByCell.TryGetValue(next,out var adjacent) ||
+                        !RegionGeometry.HasRoad(map,adjacent) || !RegionGeometry.Allows(map,tile.Coord,next)) continue;
+                    DrawLine(p,(p + Center(next)) / 2,new Color("bbac87"),2 * zoom,true);
+                }
             if (ShowInfluence && SettlementInfluence.ContainsKey(tile.Coord))
                 DrawCircle(p + new Vector2(-12, 11) * zoom, 4 * zoom, Colors.Violet);
             if (ShowControl && tile.LocalOrganizationId is not null)
@@ -294,16 +341,16 @@ public partial class HexMapCanvas : Control
                 var border = tile.LocalOrganizationId switch { "sect" => Colors.Cyan, "gang" => Colors.Orange, _ => Colors.IndianRed };
                 DrawPolyline(polygon.Select(v => p + (v - p) * .83f).Append(p + (polygon[0] - p) * .83f).ToArray(), border, 2, true);
             }
-            string icon = tile.Terrain == HexTerrain.Ocean ? "海" : tile.Mountain ? "山" : tile.Terrain == HexTerrain.Lake ? "水" : tile.Forest ? "林" : "";
+            string icon = !ShowTerrain ? "" : tile.Terrain == HexTerrain.Ocean ? "海" : tile.Mountain ? "山" : tile.Terrain == HexTerrain.Lake ? "水" : tile.Forest ? "林" : "";
             if (tile.Settlement is not null) icon = tile.PlaceId == "sect" ? "宗" : tile.PlaceId == "town" ? "鎮" : "村";
             if (map.Sites.Any(s => s.Anchor == tile.Coord && s.Kind == SiteKind.City)) icon = "城";
-            if (tile.PlaceId is "grove" or "alchemy" or "dungeon") icon = tile.PlaceId switch { "grove" => "藥", "alchemy" => "丹", _ => "險" };
+            if (tile.PlaceId is "alchemy" or "dungeon") icon = tile.PlaceId == "alchemy" ? "丹" : "險";
+            if (ShowResources && (tile.PlaceId == "grove" || map.Regional?.Regions.Any(r => r.Resource == tile.Coord) == true))
+                icon = "藥";
             if (icon.Length > 0) Text(p + new Vector2(-8, 5), icon, Colors.White);
             foreach (var b in map.Buildings.Where(b => b.Coord == tile.Coord && b.Status != BuildingStatus.Cancelled))
                 DrawRect(new(p + new Vector2(7, -17) * zoom, new Vector2(9, 9) * zoom), b.Status == BuildingStatus.Complete ? Colors.White : Colors.Yellow);
         }
-        var player = world.Characters.Single(c => c.Id == world.ControlledCharacterId);
-        var position = HexNavigation.Position(map, player);
         if (ShowMonsters)
             foreach (var (cell, wolfPresent) in monsterMarkers)
                 if (IsKnown(cell) && (KnownCells is null || position.DistanceTo(cell) <= 1))
@@ -315,7 +362,8 @@ public partial class HexMapCanvas : Control
             if (points.Length > 1) DrawPolyline(points, Colors.Gold, 3, true);
         }
         if (ShowRoutes && map.Regional is { } topology)
-            foreach (var route in topology.Routes.Where(r => IsKnown(r.From) && IsKnown(r.To)))
+            foreach (var route in topology.Routes.Where(r => IsKnown(r.From) && IsKnown(r.To) &&
+                (KnownCells is null || position.DistanceTo(r.From) <= 1 && position.DistanceTo(r.To) <= 1)))
                 DrawLine(Center(route.From), Center(route.To), route.Open ? Colors.Gold : Colors.Red, 4, true);
         if (world.MortalTrainingWork.Any(work => work.Intent.ActorId == player.Id))
         {

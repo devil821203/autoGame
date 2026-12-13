@@ -78,6 +78,25 @@ public partial class Main
             characterAttributes.Refresh(w, engine);
             string digest = WorldCodec.Digest(w); Save(); Load(); Render();
             if (WorldCodec.Digest(engine.Snapshot()) != digest) throw new Exception("Mortal save/load changed state");
+            if(methodSmoke)
+            {
+                var role=GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).First();
+                var demo=PlayableDemoScenario.Create("秘籍驗收",73419,role);
+                string manual=MethodTraining.ManualId("LiuxiSword");
+                string den=demo.HexMap!.NodeHistory!.Single(node=>node.Kind==HexWorldNodeKind.MonsterDen).Id;
+                demo.Ledger.Add(new(demo.NextSequence++,0,"ui-manual-fixture",den,demo.ControlledCharacterId,manual,1,"FixtureTransfer"));
+                engine=new(demo);
+                mortalCultivation.Refresh(demo);
+                var skills=mortalCultivation.FindChildren("*","OptionButton",true,false).OfType<OptionButton>()
+                    .Single(box=>Enumerable.Range(0,box.ItemCount).Any(n=>box.GetItemText(n).Contains("研讀秘籍")));
+                int entry=Enumerable.Range(0,skills.ItemCount).Single(n=>skills.GetItemText(n).Contains("柳溪劍法"));
+                skills.Select(entry);
+                var study=mortalCultivation.FindChildren("*","Button",true,false).OfType<Button>().Single(b=>b.Text=="修練選定功法（主角）");
+                study.EmitSignal(Button.SignalName.Pressed);
+                if(engine.Snapshot().Methods!.Learners[demo.ControlledCharacterId].GetValueOrDefault("LiuxiSword")<=0)
+                    throw new Exception("Manual selection did not complete the first lesson");
+                GD.Print("DEMO_MANUAL_UI_PASS");
+            }
             characterAttributes.Hide(); characterJournal.Hide();
             var tree = GetTree();
             await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);

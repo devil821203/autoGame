@@ -67,10 +67,11 @@ public static class ActorKnowledge
             if(w.Time?.MarketOrders is {} orders)
             {
                 var venue=orders.Settings.Rules.Venues.FirstOrDefault(v=>v.RegionId==actor.RegionId&&v.LocationId==actor.DemoLocationId);
-                var book=venue is null || !orders.Settings.BasePrices.ContainsKey(item)
+                var book=venue is null || !MarketOrders.Tradable(w,item)
                     ? null : MarketOrders.Observe(w,actorId,venue.Id,item);
                 if(book is null)return null;
                 quote=new(venue!.Id,item,book.Asks.FirstOrDefault()?.Price??checked((long)decimal.Ceiling(book.ReferencePrice)),book.Bids.FirstOrDefault()?.Price??checked((long)decimal.Floor(book.ReferencePrice)),book.Asks.Sum(q=>q.Quantity),w.Clock.Tick,"orderbook:"+venue.Id);
+                if (quote.BuyPrice <= 0 || quote.SellPrice <= 0) return null;
             }
             else quote=MarketPricing.Quote(w,item,marketId);
             var fact=new KnownMarketFact(actorId,actor.RegionId,actor.DemoLocationId,quote,now,

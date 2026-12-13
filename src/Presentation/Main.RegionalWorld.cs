@@ -117,6 +117,10 @@ public partial class Main
             var startingPlayer = initial.Characters.Single(a => a.Id == initial.ControlledCharacterId);
             var origin = HexNavigation.Position(initial.HexMap!, startingPlayer);
             hexMap.ReadKnownCells = world => HexTravelKnowledge.Observe(world, world.ControlledCharacterId);
+            hexMap.Select(origin);
+            hexMap.ChooseRegion(destination.Id);
+            if (hexMap.Selection != origin)
+                throw new Exception("W7 region shortcut revealed an unknown town");
             hexMap.Select(destination.Town);
             hexMap.Travel();
             if (hexMap.Canvas.KnownCells?.Contains(destination.Town) != false ||
@@ -132,6 +136,11 @@ public partial class Main
             var known = hexMap.Canvas.KnownCells ?? throw new Exception("W7 role knowledge missing");
             if (!known.Contains(destination.Town) || !known.Overlaps(origin.Neighbors()))
                 throw new Exception("W7 travel did not reveal visited cells");
+            var remembered = known.First(cell => cell.DistanceTo(destination.Town) > 1);
+            hexMap.Select(remembered);
+            if (!hexMap.FindChildren("*","Label",true,false).OfType<Label>().Any(label =>
+                label.Text.Contains("親自到訪") && label.Text.Contains("目前無法觀察當地狀態")))
+                throw new Exception("Remembered land exposed live information or lost its observation source");
             OpenMarketOrderWindow();
             if (marketBuy.Disabled || !marketBook.Text.StartsWith(destination.Id + "｜", StringComparison.Ordinal))
                 throw new Exception("R6a arrival did not select the destination's order book");

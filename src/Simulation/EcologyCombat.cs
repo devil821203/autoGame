@@ -34,5 +34,13 @@ internal static class EcologyCombat
         if (!ecology.ResolveCombat(id, defeated ? 1 : 0)) throw new InvalidOperationException("Ecology settlement failed.");
         map.Ecology = ecology.Snapshot();
         ActionExecutor.Emit(world, id, "EcologyCombatSettled", defeated ? "1" : "0");
+        if (defeated && map.Regional?.Frontier is not null &&
+            map.EcologyCombatants.TryGetValue(defender,out var population) && ecology.Population(population).Count==0 &&
+            map.NodeHistory?.SingleOrDefault(n => n.Kind == HexWorldNodeKind.MonsterDen && n.SourceId == population && n.ClosedAt is null) is { } den)
+        {
+            var history = new HexWorldNodes(map.NodeHistory);
+            if (history.Close(world,den.Id,id+":den-closed"))
+                ActionExecutor.Emit(world,id,"MonsterDenClosed",den.Id);
+        }
     }
 }

@@ -151,6 +151,171 @@ public partial class Main
                 previewViewport.QueueFree();
             }
             GD.Print("W8_CONSTRUCTION_UI_SMOKE_PASS: preview, publish once, submit, materials and completion");
+            var role=config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r=>r.Id=="sect-leader");
+            var demo=PlayableDemoScenario.Create("工址驗收",73419,role);
+            engine=new SimulationEngine(demo);
+            var courtyard=demo.HexMap!.Sites.Single(s=>s.OrganizationId=="sect");
+            string initialDigest=WorldCodec.Digest(engine.Snapshot());
+            if(!siteScene.Enter(courtyard.Id)) throw new InvalidOperationException("Cannot enter demo courtyard.");
+            var width=(SpinBox)siteScene.FindChild("RoomWidth",true,false);
+            var depth=(SpinBox)siteScene.FindChild("RoomDepth",true,false);
+            var facing=(OptionButton)siteScene.FindChild("RoomFacing",true,false);
+            var anchor=(OptionButton)siteScene.FindChild("RoomAnchor",true,false);
+            if(!siteScene.PreviewPlacement()) throw new InvalidOperationException("Default room preview failed.");
+            width.Value=width.MaxValue;
+            if(siteScene.PublishSelectedBlueprint(10))
+                throw new InvalidOperationException("Changing room width published an obsolete preview.");
+            depth.Value=depth.MaxValue;
+            if(siteScene.PreviewPlacement() || siteScene.PublishSelectedBlueprint(10))
+                throw new InvalidOperationException("Oversized room passed courtyard validation.");
+            width.Value=2;
+            depth.Value=1;
+            facing.Select(1);
+            bool placed=false;
+            for(int index=0;index<anchor.ItemCount && !placed;index++)
+            {
+                anchor.Select(index);
+                placed=siteScene.PreviewPlacement();
+            }
+            if(!placed) throw new InvalidOperationException("No valid rotated room site.");
+            var layout=demo.HexMap.LocalSites!.Single(s=>s.SiteId==courtyard.Id);
+            string[] coordinates=anchor.GetItemText(anchor.Selected).Trim('(',')').Split(',');
+            var corner=new Vector2((int.Parse(coordinates[0])-layout.Walkable.Min(c=>c.X))*20+10,
+                (int.Parse(coordinates[1])-layout.Walkable.Min(c=>c.Y))*20+10);
+            width.Value=1;
+            var grid=(CourtyardPlacementGrid)siteScene.FindChild("PlacementGrid",true,false);
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            for(Node? parent=grid.GetParent();parent is not null;parent=parent.GetParent())
+                if(parent is ScrollContainer scroll)
+                {
+                    scroll.EnsureControlVisible(grid);
+                    await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                }
+            var viewport=grid.GetViewport();
+            bool windowed=DisplayServer.GetName()!="headless";
+            var transform=windowed ? grid.GetGlobalTransformWithCanvas() : Transform2D.Identity;
+            var from=transform*corner;
+            var to=transform*(corner+new Vector2(0,20));
+            void Dispatch(InputEventMouse input)
+            {
+                if(windowed) viewport.PushInput(input,true);
+                else grid._GuiInput(input);
+            }
+            Dispatch(new InputEventMouseMotion {Position=from});
+            if(windowed && viewport.GuiGetHoveredControl()!=grid)
+                throw new InvalidOperationException($"Viewport missed courtyard grid at {from}.");
+            Dispatch(new InputEventMouseButton {ButtonIndex=MouseButton.Left,Pressed=true,Position=from});
+            Dispatch(new InputEventMouseMotion {Position=to,ButtonMask=MouseButtonMask.Left});
+            Dispatch(new InputEventMouseButton {ButtonIndex=MouseButton.Left,Position=to});
+            GD.Print($"D06_DRAG mode={(windowed ? "viewport" : "control")} from={from} to={to}");
+            if (width.Value!=2 ||
+                initialDigest!=WorldCodec.Digest(engine.Snapshot()) ||
+                !siteScene.PublishSelectedBlueprint(10) || siteScene.PublishSelectedBlueprint(10))
+                throw new InvalidOperationException("Demo courtyard preview or publication failed.");
+            if(!siteScene.Enter(courtyard.Id) || engine.Snapshot().HexMap!.ConstructionOffers?.Count!=1)
+                throw new InvalidOperationException("Published courtyard order lost after re-entry.");
+            var published=engine.Snapshot().HexMap!.ConstructionOffers!.Single().Offer.Blueprint;
+            if(published.Footprint.Count!=2 || published.Footprint[0].X!=published.Footprint[1].X ||
+                published.Entry.X!=published.Footprint[0].X+1)
+                throw new InvalidOperationException("Rotated two-cell room lost footprint or facing.");
+            string offeredDigest=WorldCodec.Digest(engine.Snapshot());
+            Save();
+            Load();
+            if(WorldCodec.Digest(engine.Snapshot())!=offeredDigest || !siteScene.Enter(courtyard.Id) ||
+                engine.Snapshot().HexMap!.ConstructionOffers!.Single().Offer.Blueprint.Id!=published.Id)
+                throw new InvalidOperationException("Published courtyard order lost across save/load.");
+            siteScene.SubmitBlueprint();
+            var started=engine.Snapshot();
+            if(started.Scheduled.SingleOrDefault(t=>t.Intent.Id==published.Id) is { } pending)
+                engine.AdvanceTo(pending.DueAtSeconds ?? pending.DueTick*DiscreteTime.SecondsPerStep(started));
+            var completed=engine.Snapshot();
+            var savedLayout=completed.HexMap!.LocalSites!.Single(s=>s.SiteId==courtyard.Id);
+            if(!new LocalConstruction(completed,savedLayout).CanUse(completed,published.Id) ||
+                completed.HexMap.ConstructionOffers!.Any(o=>o.Offer.Blueprint.Id==published.Id) ||
+                !completed.Ledger.Any(e=>e.ActionId==published.Id && e.Reason=="BuildingConsumed"))
+                throw new InvalidOperationException($"Demo courtyard construction failed: {notice.Text}; {new LocalConstruction(started,savedLayout).ValidateProposal(started,published,started.ControlledCharacterId,DecisionSource.Player,out _)}");
+            var completedDigest=WorldCodec.Digest(completed);
+            Save();
+            Load();
+            if(WorldCodec.Digest(engine.Snapshot())!=completedDigest || !siteScene.Enter(courtyard.Id))
+                throw new InvalidOperationException("Completed courtyard changed across save/load.");
+            GD.Print("D06_COURTYARD_UI_PASS");
+            engine=new SimulationEngine(demo);
+            if(!siteScene.Enter(courtyard.Id)) throw new InvalidOperationException("Cannot reopen founding courtyard.");
+            string batchDigest=WorldCodec.Digest(engine.Snapshot());
+            var worksite=(OptionButton)siteScene.FindChild("Worksite",true,false);
+            var benefit=(SpinBox)siteScene.FindChild("ConstructionBenefit",true,false);
+            var queue=siteScene.FindChildren("*","Button",true,false).OfType<Button>().Single(b=>b.Text=="加入批次");
+            var publish=(Button)siteScene.FindChild("PublishBatch",true,false);
+            width.Value=depth.Value=1;
+            benefit.Value=10;
+            for(int order=0;order<2;order++)
+            {
+                worksite.Select(order);
+                bool found=false;
+                for(int i=0;i<anchor.ItemCount && !found;i++)
+                {
+                    anchor.Select(order==0 ? i : anchor.ItemCount-1-i);
+                    found=siteScene.PreviewPlacement();
+                }
+                if(!found) throw new InvalidOperationException("No space for batch.");
+                queue.EmitSignal(Button.SignalName.Pressed);
+            }
+            if(WorldCodec.Digest(engine.Snapshot())!=batchDigest || publish.Disabled)
+                throw new InvalidOperationException("Queuing changed the world or failed to enable publication.");
+            publish.EmitSignal(Button.SignalName.Pressed);
+            if(engine.Snapshot().HexMap!.ConstructionOffers!.Count!=2 || !publish.Disabled)
+                throw new InvalidOperationException("Batch button did not publish both orders.");
+            GD.Print("D06_BATCH_UI_PASS");
+            if(windowed)
+            {
+                for(Node? parent=grid.GetParent();parent is not null;parent=parent.GetParent())
+                    if(parent is ScrollContainer scroll) scroll.EnsureControlVisible(grid);
+                await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+                var point=engine.Snapshot().HexMap!.ConstructionOffers![1].Offer.Blueprint.Footprint[0];
+                var center=grid.GetGlobalTransformWithCanvas()*new Vector2((point.X-layout.Walkable.Min(c=>c.X))*20+10,
+                    (point.Y-layout.Walkable.Min(c=>c.Y))*20+10);
+                var screen=viewport.GetTexture().GetImage();
+                var color=screen.GetPixel((int)center.X,(int)center.Y);
+                if(Math.Abs(color.R-Colors.MediumPurple.R)+Math.Abs(color.G-Colors.MediumPurple.G)+Math.Abs(color.B-Colors.MediumPurple.B)>0.04)
+                    throw new InvalidOperationException($"Published worksite did not render at {center}: {color}");
+                GD.Print($"D06_RESERVED_CELL_PIXEL_PASS position={center} color={color.ToHtml(false)}");
+            }
+            engine=new SimulationEngine(demo);
+            if(!siteScene.Enter(courtyard.Id)) throw new InvalidOperationException("Cannot enter quarry site.");
+            var choices=(OptionButton)siteScene.FindChild("ConstructionDefinition",true,false);
+            choices.Select(Enumerable.Range(0,choices.ItemCount).Single(i=>choices.GetItemText(i)=="宗門採礦場"));
+            if(!siteScene.PreviewPlacement() || !siteScene.PublishSelectedBlueprint(10))
+                throw new InvalidOperationException("Quarry order was not published.");
+            var supply=engine.Snapshot();
+            WorldIntegrity.Validate(supply);
+            var quarry=supply.HexMap!.BuildingDefinitions.Single(d=>d.Id=="sect-quarry");
+            var procurement=supply.Missions.Where(m=>m.Id.StartsWith("construction-supply:",StringComparison.Ordinal)).ToArray();
+            if(procurement.Length==0 || procurement.Any(m=>m.Required!=quarry.Materials![m.ResourceId]-Inventory.Balance(demo,"sect",m.ResourceId) ||
+                Inventory.Balance(supply,"$mission:"+m.Id,"spirit-stone")!=m.Required*m.UnitPrice))
+                throw new InvalidOperationException("Construction shortages or budget reservation incorrect.");
+            string supplyDigest=WorldCodec.Digest(supply);
+            Save();
+            Load();
+            if(WorldCodec.Digest(engine.Snapshot())!=supplyDigest) throw new InvalidOperationException("Construction supply missions changed across load.");
+            GD.Print($"D06_SUPPLY_PASS {string.Join(",",procurement.Select(m=>$"{m.ResourceId}:{m.Required}@{m.UnitPrice}"))}");
+            if(!siteScene.Enter(courtyard.Id)) throw new InvalidOperationException("Cannot withdraw from the courtyard.");
+            siteScene.CancelBlueprint();
+            var withdrawn=engine.Snapshot();
+            if(withdrawn.HexMap!.ConstructionOffers!.Count!=0 ||
+                procurement.Any(m=>withdrawn.Missions.Single(saved=>saved.Id==m.Id).Status!=MissionStatus.Cancelled ||
+                    Inventory.Balance(withdrawn,"$mission:"+m.Id,"spirit-stone")!=0) ||
+                Inventory.Balance(withdrawn,"sect","spirit-stone")!=Inventory.Balance(demo,"sect","spirit-stone"))
+                throw new InvalidOperationException("Withdrawing a quarry order did not release its unpaid supply funds.");
+            var withdrawnDigest=WorldCodec.Digest(withdrawn);
+            siteScene.CancelBlueprint();
+            Save();
+            Load();
+            if(WorldCodec.Digest(engine.Snapshot())!=withdrawnDigest)
+                throw new InvalidOperationException("Withdrawn construction order replayed.");
+            GD.Print("D06_WITHDRAW_UI_PASS");
             GetTree().Quit();
         }
         catch (Exception error)

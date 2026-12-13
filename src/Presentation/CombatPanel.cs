@@ -11,19 +11,24 @@ public partial class CombatPanel : VBoxContainer
 	public event Action<ActionIntent>? Requested;
 	private OptionButton targets = null!;
 	private RichTextLabel details = null!;
+	private Label guidance = null!;
+	private HBoxContainer legacyActions = null!;
 	private string[] targetIds = [];
 	public string DetailsText => details.Text;
 
 	public override void _Ready()
 	{
-		AddChild(new Label { Text = "初版戰鬥：固定 Tick 自動互擊；不永久死亡。技能／戰中治療消耗丹藥，撤退可能失敗。" });
+		guidance = new Label();
+		AddChild(guidance);
 		targets = new OptionButton(); AddChild(targets);
 		var controls = new HBoxContainer(); AddChild(controls);
 		Add(controls, "玩家交戰", () => Command(ActionKind.Engage));
-		Add(controls, "強擊（1 丹藥）", () => Command(ActionKind.PowerStrike));
-		Add(controls, "戰中治療（1 丹藥）", () => Command(ActionKind.CombatHeal));
-		Add(controls, "嘗試撤退", () => Command(ActionKind.Retreat));
-		Add(controls, "戰後治療（需時間）", () => Command(ActionKind.Heal));
+		legacyActions = new HBoxContainer();
+		controls.AddChild(legacyActions);
+		Add(legacyActions, "強擊（1 丹藥）", () => Command(ActionKind.PowerStrike));
+		Add(legacyActions, "戰中治療（1 丹藥）", () => Command(ActionKind.CombatHeal));
+		Add(legacyActions, "嘗試撤退", () => Command(ActionKind.Retreat));
+		Add(legacyActions, "戰後治療（需時間）", () => Command(ActionKind.Heal));
 		details = new RichTextLabel { CustomMinimumSize = new Vector2(0, 300), SizeFlagsVertical = SizeFlags.ExpandFill }; AddChild(details);
 	}
 
@@ -65,7 +70,12 @@ public partial class CombatPanel : VBoxContainer
 	public void Refresh(WorldState w)
 	{
 		var actor = w.Characters.Single(c => c.Id == w.ControlledCharacterId);
-		var enemies = w.Characters.Where(c => c.Hostile && c.RegionId == actor.RegionId && (!w.DemoMapEnabled || c.DemoLocationId == actor.DemoLocationId)).ToArray();
+		bool playable = w.Characters.Any(c => c.DemoRole is not null);
+		legacyActions.Visible = !playable;
+		guidance.Text = playable ? "抵達敵人所在的地塊後，選擇對手並交戰。" :
+			"初版戰鬥：固定 Tick 自動互擊；不永久死亡。技能／戰中治療消耗丹藥，撤退可能失敗。";
+		var enemies = w.Characters.Where(c => c.Hostile && c.RegionId == actor.RegionId && (!w.DemoMapEnabled || c.DemoLocationId == actor.DemoLocationId) &&
+			(!playable || c.Health > 0 && c.HexPosition == actor.HexPosition)).ToArray();
 		if (PlayerKnowledgeOnly) enemies = enemies.Where(c => CanSeeTarget(w, actor, c)).ToArray();
 		var ids = enemies.Select(c => c.Id).ToArray();
 		if (!ids.SequenceEqual(targetIds))
@@ -80,6 +90,12 @@ public partial class CombatPanel : VBoxContainer
 		if (PlayerKnowledgeOnly)
 		{
 			details.Text = PlayerCombatDetails(w, actor, enemies);
+			return;
+		}
+		if (playable)
+		{
+			details.Text = $"生命 {actor.Health}｜戰鬥經驗 {actor.CombatExperience}\n所在地敵人\n" +
+				string.Join("\n",enemies.Select(enemy => $"{enemy.Name}｜生命 {enemy.Health}").DefaultIfEmpty("無"));
 			return;
 		}
 		details.Text = $"玩家生命 {actor.Health}｜丹藥 {Inventory.Balance(w, actor.Id, "pill")}｜戰鬥經驗 {actor.CombatExperience}\n" +

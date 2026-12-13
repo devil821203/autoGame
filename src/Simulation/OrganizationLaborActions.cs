@@ -19,7 +19,7 @@ public static class OrganizationLaborActions
         if(w.OrganizationLaborRules is not { } r||w.MemberRecruitmentRules is null||i.DurationTicks!=0||i.MissionId is not null||
             i.OrganizationId is null||!w.Organizations.Any(o=>o.Id==i.OrganizationId&&o.LeaderId==i.ActorId))return "Organization labor unavailable or leader permission required";
         var s=w.Settlements.SingleOrDefault(s=>s.Id==i.TargetId);var actor=w.Characters.Single(c=>c.Id==i.ActorId);
-        if(s is null||actor.RegionId!="valley"||HexNavigation.Position(w.HexMap!,actor)!=w.HexMap!.Sites.Single(t=>t.Id==s.SiteId).Anchor)return "Must arrive at settlement";
+        if(s is null||!SceneSites.IsAt(w.HexMap!,actor,w.HexMap!.Sites.Single(t=>t.Id==s.SiteId).Anchor))return "Must arrive at settlement";
         if(!w.OrganizationSites.Any(t=>t.SettlementId==s.Id&&t.OrganizationId==i.OrganizationId))return "Organization site required";
         if(i.Kind==ActionKind.SetOrganizationLabor)
         {

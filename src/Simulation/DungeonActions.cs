@@ -21,13 +21,47 @@ internal static class DungeonActions
     internal static void Execute(WorldState w, ActionIntent i)
     {
         var r = w.Dungeon!; var rng = new SeededRandom(w.RandomState);
+        var map = w.HexMap;
+        var den = map?.Regional?.Frontier is null ? null : map.NodeHistory?.LastOrDefault(node =>
+            node.Kind == HexWorldNodeKind.MonsterDen && node.Anchor == HexNavigation.Resolve(map,"dungeon"));
+        bool cleared=den?.ClosedAt is not null && map!.Ecology?.Populations.Any(p=>p.Id==den.SourceId && p.Count==0)==true;
+        if(den is not null && cleared && w.Methods is { } methods)
+        {
+            foreach(var skill in methods.Catalog.Methods.SelectMany(m=>m.Skills))
+            {
+                string manual=MethodTraining.ManualId(skill.Id);
+                if(Inventory.Balance(w,den.Id,manual)<=0 || !InventoryCapacity.CanReceive(w,i.ActorId,manual,1)) continue;
+                ActionExecutor.Transfer(w,i with {ResourceId=manual,Quantity=1},den.Id,i.ActorId,"DungeonManualRecovered");
+                ActionExecutor.Emit(w,i.Id,"DungeonManualRecovered",skill.Name);
+                return;
+            }
+        }
         double Roll() => rng.NextUInt32() / ((double)uint.MaxValue + 1);
         if (Roll() >= r.EncounterChance)
         {
             bool found = Roll() < r.HerbSuccessChance && InventoryCapacity.CanReceive(w, i.ActorId, "herb", 1);
-            if (found) w.Ledger.Add(new(w.NextSequence++, w.Clock.Tick, i.Id, "$dungeon-herb", i.ActorId, "herb", 1, "DungeonForaged"));
+            if (den is not null)
+            {
+                found = found && Inventory.Balance(w,den.Id,"herb") > 0;
+                if (found) ActionExecutor.Transfer(w,i with {ResourceId="herb",Quantity=1},den.Id,i.ActorId,"DungeonForaged");
+            }
+            else if (found) w.Ledger.Add(new(w.NextSequence++, w.Clock.Tick, i.Id, "$dungeon-herb", i.ActorId, "herb", 1, "DungeonForaged"));
             w.RandomState = rng.State;
             ActionExecutor.Emit(w, i.Id, found ? "DungeonGathered" : "DungeonGatherFailed", i.ActorId);
+            return;
+        }
+        if (den is not null)
+        {
+            w.RandomState = rng.State;
+            if (den.ClosedAt is null && map!.EcologyCombatants is { } bindings)
+                foreach (var candidate in w.Characters.Where(c => bindings.GetValueOrDefault(c.Id) == den.SourceId))
+                {
+                    var engage = new ActionIntent(i.Id,i.ActorId,candidate.Id,"combat",1,0,i.Source,ActionKind.Engage);
+                    if (CombatActions.Validate(w,engage) is not null) continue;
+                    EnterEncounter(w,i,candidate.Id,candidate.MonsterKind);
+                    return;
+                }
+            ActionExecutor.Emit(w,i.Id,"DungeonQuiet",i.ActorId);
             return;
         }
         bool wolf = Roll() < r.WolfChance;
@@ -50,6 +84,11 @@ internal static class DungeonActions
             if (Roll() < r.BanditPillChance) Drop(loot.BanditRecovery);
         }
         w.RandomState = rng.State;
+        EnterEncounter(w,i,monster,wolf ? MonsterKind.Wolf : MonsterKind.Bandit);
+    }
+
+    private static void EnterEncounter(WorldState w, ActionIntent i,string monster,MonsterKind kind)
+    {
         CombatActions.Execute(w, new(i.Id, i.ActorId, monster, "combat", 1, 0, i.Source, ActionKind.Engage));
         if (PartyActions.For(w, i.ActorId) is { } party)
         {
@@ -57,7 +96,7 @@ internal static class DungeonActions
             w.Combats[index] = w.Combats[index] with { Allies = party.Members.Where(id => id != i.ActorId).ToList() };
             w.Plans.RemoveAll(p => party.Members.Contains(p.ActorId));
         }
-        ActionExecutor.Emit(w, i.Id, "DungeonEncounter", $"{i.ActorId}:{monster}:{(wolf ? "Wolf" : "Bandit")}");
+        ActionExecutor.Emit(w, i.Id, "DungeonEncounter", $"{i.ActorId}:{monster}:{kind}");
     }
 }
 
