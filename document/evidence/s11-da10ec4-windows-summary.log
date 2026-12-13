@@ -1,0 +1,7 @@
+S11 Windows x64 | 2026-12-14 Asia/Taipei | 純 Git da10ec4
+git archive --format=zip -o .tools/s11-pure-da10ec4/source.zip da10ec4；解到隔離 checkout。
+Godot 4.7.2 stable Mono、.NET 8.0.428。實際指令 tests/WindowsDemo/ExportPackage.ps1 -Archive <zip> -EvidenceDirectory <export> -ProjectDirectory <checkout/src/Presentation> -GodotExecutable <Godot console> -ExportAppData <profile>。
+實際指令 tests/WindowsDemo/VerifyPackage.ps1 -Archive <zip> -EvidenceDirectory <verified> -VerifyDisplayPreferences → 50/50，0 失敗，0 未執行之命名案例。原始 .tools/s11-pure-da10ec4/{export-command,verify-command}.log、verified/。
+RELEASE 候選實際檢查：BOARD_WOLF_ATTACK_TRAIL_PASS、BOARD_WOLF_POSES_PASS；DEMO_MEMBER_WELFARE_PASS 玩家權限與庫存交付；MAP_DELIVERY_POSE_PASS 暫停、讀檔與實物交付一次。新局外觀功能另包，不在此版。
+交付 document/evidence/CultivationDemo-Adjustment01-Git-da10ec4-Windows-x64.zip｜91929882 bytes｜SHA-256 F7DB9ABCD2F75148C47E6B128AC9F59013139B661125572C27FD881BE6FAF975。
+工作包測試中。人工 3–5 小時完整遊玩、正式素材商用及目標機最低規格驗證待辦。
