@@ -10,24 +10,49 @@ public static class DemoResourceAudit
     public static IEnumerable<ResourceTotals> ResourceReport(WorldState world)
     {
         Inventory.BeginFrame(world);
-        foreach (var group in world.Ledger.GroupBy(entry => entry.ResourceId))
+        var flows = new Dictionary<string, LedgerFlows>(StringComparer.Ordinal);
+        foreach (var entry in world.Ledger)
         {
-            // Receivers have real balances, including escrow accounts. Issuance accounts only occur as senders.
-            var balances = group.Select(entry => entry.To).Distinct(StringComparer.Ordinal)
-                .ToDictionary(owner => owner, owner => Inventory.Balance(world,owner,group.Key),StringComparer.Ordinal);
-            var sources = group.Where(entry => !balances.ContainsKey(entry.From))
-                .GroupBy(entry => entry.From).ToDictionary(g => g.Key,g => g.Sum(entry => entry.Quantity));
-            if (sources.Keys.Any(id => !id.StartsWith('$') || id.StartsWith("$order:",StringComparison.Ordinal) ||
-                id.StartsWith("$escrow:",StringComparison.Ordinal) || id.StartsWith("$mission:",StringComparison.Ordinal)))
-                throw new InvalidDataException($"Unfunded transfer in {group.Key} ledger");
-            var consumed = group.Where(entry => entry.To == "consumed")
-                .GroupBy(entry => entry.Reason).ToDictionary(g => g.Key,g => g.Sum(entry => entry.Quantity));
-            long available = balances.Where(p => p.Key != "consumed" && !p.Key.StartsWith('$')).Sum(p => p.Value);
-            long reserved = balances.Where(p => p.Key.StartsWith('$')).Sum(p => p.Value);
-            long circulating = checked(sources.Values.Sum() - consumed.Values.Sum());
-            if (balances.Values.Any(value => value < 0) || circulating != checked(available + reserved))
-                throw new InvalidDataException($"Resource conservation failed for {group.Key} at tick {world.Clock.Tick}");
-            yield return new(group.Key,sources,consumed,available,reserved,circulating);
+            if (!flows.TryGetValue(entry.ResourceId, out var flow))
+                flows.Add(entry.ResourceId, flow = new());
+            flow.Receivers.Add(entry.To);
         }
+        foreach (var entry in world.Ledger)
+        {
+            var flow = flows[entry.ResourceId];
+            // Issuance accounts only send. Receivers include real escrow balances.
+            if (!flow.Receivers.Contains(entry.From)) Add(flow.Sources, entry.From, entry.Quantity);
+            if (entry.To == "consumed") Add(flow.Consumed, entry.Reason, entry.Quantity);
+        }
+
+        foreach (var (resource, flow) in flows)
+        {
+            if (flow.Sources.Keys.Any(id => !id.StartsWith('$') || id.StartsWith("$order:",StringComparison.Ordinal) ||
+                id.StartsWith("$escrow:",StringComparison.Ordinal) || id.StartsWith("$mission:",StringComparison.Ordinal)))
+                throw new InvalidDataException($"Unfunded transfer in {resource} ledger");
+            long available = 0, reserved = 0;
+            foreach (string owner in flow.Receivers)
+            {
+                long balance = Inventory.Balance(world, owner, resource);
+                if (balance < 0)
+                    throw new InvalidDataException($"Resource conservation failed for {resource} at tick {world.Clock.Tick}");
+                if (owner.StartsWith('$')) reserved = checked(reserved + balance);
+                else if (owner != "consumed") available = checked(available + balance);
+            }
+            long circulating = checked(flow.Sources.Values.Sum() - flow.Consumed.Values.Sum());
+            if (circulating != checked(available + reserved))
+                throw new InvalidDataException($"Resource conservation failed for {resource} at tick {world.Clock.Tick}");
+            yield return new(resource, flow.Sources, flow.Consumed, available, reserved, circulating);
+        }
+    }
+
+    private static void Add(Dictionary<string, long> totals, string account, long quantity) =>
+        totals[account] = checked(totals.GetValueOrDefault(account) + quantity);
+
+    private sealed class LedgerFlows
+    {
+        internal HashSet<string> Receivers { get; } = new(StringComparer.Ordinal);
+        internal Dictionary<string, long> Sources { get; } = new(StringComparer.Ordinal);
+        internal Dictionary<string, long> Consumed { get; } = new(StringComparer.Ordinal);
     }
 }

@@ -1,0 +1,7 @@
+2026-12-14 Asia/Taipei | S10 | byte-identical resource accounting with fewer ledger-row allocations
+dotnet build src/Headless/Headless.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-resource-ledger-report/candidate (0 warnings/errors). Exact --demo-checkpoint-audit checks on seed73419 day360 and seed73420 day120: 2/2.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-resource-ledger-report/core; dotnet .tools/s10-resource-ledger-report/core/Acceptance.dll: 761/761.
+Benchmark .tools/s10-resource-ledger-report/probe-bin/Probe.dll <saved SQLite>, six measured paired alternating JSON writes after warm-up and byte-equality check. Storage load excluded from timer and allocations.
+Day360: 28490 ledger rows, JSON SHA256 5E1C9C62D1A79BBA4C09AB7E8D72498CEB0A3C7158FFF7C1289CAE0736C3FD77. 2552168 → 1090432 bytes, median 37.019 → 28.683ms.
+Day120: 7953 ledger rows, JSON SHA256 E4513D5F2AD10D77832F197AD1695F9B52E8C955B06C8EEEC3D1C488C37E1604. 751064 → 293040 bytes, median 13.627 → 11.726ms. Allocation benefit is scoped to resource reports.
+Raw .tools/s10-resource-ledger-report/{benchmark-day120.log,benchmark-day360.log,day120-checkpoint.log,day360-checkpoint.log,full.log}. Full campaign runtime and minimum-hardware player acceptance not measured.
