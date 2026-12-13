@@ -47,6 +47,25 @@ public sealed record DemoAttributeRules(DemoAttributeRule[] Attributes,
 
 public static class DemoAttributeCalculator
 {
+    public static DemoAttributeValue Value(WorldState world, CharacterState actor, DemoAttributeRule rule)
+    {
+        if (rule.Id is not (DemoAttribute.PhysicalAttack or DemoAttribute.PhysicalDefense) || world.Advancement is null)
+            return Value(actor, rule);
+
+        bool attack = rule.Id == DemoAttribute.PhysicalAttack;
+        var weapon = CharacterProgression.LegacyWeaponBonuses(actor, world.Advancement);
+        int legacy = attack ? weapon.Attack : weapon.Defense;
+        int crafted = attack ? actor.EquipmentAttackBonus : actor.EquipmentDefenseBonus;
+        var equipment = new List<DemoAttributeAdjustment>();
+        if (legacy != 0)
+        {
+            string source = world.Items.FirstOrDefault(item => item.Id == actor.EquippedWeaponId)?.Name ?? "武器";
+            equipment.Add(new(source, legacy, 0));
+        }
+        if (crafted != 0) equipment.Add(new("鍛造裝備", crafted, 0));
+        return Value(actor, rule, equipment);
+    }
+
     public static DemoAttributeValue Value(CharacterState actor, DemoAttributeRule rule,
         IEnumerable<DemoAttributeAdjustment>? adjustments = null)
     {

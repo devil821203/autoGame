@@ -144,6 +144,50 @@ internal static class MortalCultivationTests
                 "Rules did not round-trip, or a legacy world unexpectedly enabled the candidate");
             Reject(() => new DemoAttributeRules(rules.Attributes[..38]).Validate(), "39");
         }),
+        ("S02 actual weapon changes appear in the physical attributes and retain their source", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("裝備來源", 73419, role);
+            var progression = world.Advancement!;
+            var attack = world.DemoAttributes!.Attributes.Single(rule => rule.Id == DemoAttribute.PhysicalAttack);
+            var defense = world.DemoAttributes.Attributes.Single(rule => rule.Id == DemoAttribute.PhysicalDefense);
+            var player = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
+            string weaponName = world.Items.Single(item => item.Id == progression.WeaponId).Name;
+            if (Inventory.Balance(world, player.Id, progression.WeaponId) == 0)
+                world.Ledger.Add(new(world.NextSequence++, 0, "attribute-weapon-stock", "$genesis", player.Id,
+                    progression.WeaponId, 1, "Genesis"));
+            var originalAttack = DemoAttributeCalculator.Value(world, player, attack);
+            var originalDefense = DemoAttributeCalculator.Value(world, player, defense);
+            var engine = new SimulationEngine(world);
+            Equip(ActionKind.EquipWeapon, "attribute-equip");
+            var equipped = WorldCodec.Clone(engine.Snapshot());
+            var wearer = equipped.Characters.Single(actor => actor.Id == player.Id);
+            var equipmentAttack = DemoAttributeCalculator.Value(equipped, wearer, attack);
+            var equipmentDefense = DemoAttributeCalculator.Value(equipped, wearer, defense);
+            Check(equipmentAttack.EffectiveValue == originalAttack.EffectiveValue + progression.WeaponAttack &&
+                equipmentDefense.EffectiveValue == originalDefense.EffectiveValue + progression.WeaponDefense &&
+                equipmentAttack.Sources.Any(source => source.Source == weaponName && source.Flat == progression.WeaponAttack),
+                "Equipped weapon bonus or its source disagrees with the authoritative equipment state");
+            Check(DemoAttributeCalculator.Value(equipped, wearer with { LegacyWeaponBroken = true }, attack).EffectiveValue ==
+                originalAttack.EffectiveValue, "The displayed bonus ignored the weapon's broken state");
+            Equip(ActionKind.UnequipWeapon, "attribute-unequip");
+            var removed = engine.Snapshot();
+            var nonWearer = removed.Characters.Single(actor => actor.Id == player.Id);
+            Check(DemoAttributeCalculator.Value(removed, nonWearer, attack).EffectiveValue == originalAttack.EffectiveValue &&
+                DemoAttributeCalculator.Value(removed, nonWearer, defense).EffectiveValue == originalDefense.EffectiveValue,
+                "Unequipping left a stale effective attribute");
+
+            void Equip(ActionKind kind, string id)
+            {
+                var state = engine.Snapshot();
+                var intent = new ActionIntent(id, player.Id, player.Id, progression.WeaponId, 1, 0, DecisionSource.Player, kind);
+                Check(ActionValidator.Validate(state, intent) is null, "The normal weapon command was rejected");
+                engine.Submit(intent);
+                engine.AdvanceTo(engine.WorldTimeSeconds!.Value +
+                    Math.Max(1, TimeActions.Cost(state, intent)) * DiscreteTime.SecondsPerStep(state));
+            }
+        }),
         ("D04 vitality covers every threshold, exhaustion, natural death and extension",()=>{
             var rules=GameConfiguration.Find().Read<DemoVitalityRules>(DemoVitalityRules.ConfigurationPath);
             var example=new DemoLifeSpan(20,100,80);

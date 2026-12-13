@@ -146,7 +146,7 @@ public partial class CharacterAttributesWindow : Window
                 });
                 foreach (var rule in group)
                 {
-                    var value = DemoAttributeCalculator.Value(a, rule);
+                    var value = DemoAttributeCalculator.Value(w, a, rule);
                     lines.Add($"{rule.Name}：{value.EffectiveValue:0.##}");
                     if (!attributeSources.ButtonPressed) continue;
                     lines.Add($"  起始 {value.StartingValue:0.##}｜根基 +{value.FoundationBonus:0.##}｜基礎 {value.BaseValue:0.##}");

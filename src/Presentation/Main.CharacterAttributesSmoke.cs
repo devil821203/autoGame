@@ -48,6 +48,20 @@ public partial class Main
                 WorldCodec.Digest(engine.Snapshot()) != roleDigest) throw new InvalidOperationException("Demo attribute sources did not render read-only");
             GD.Print("DEMO_ATTRIBUTE_SOURCES_PASS aspects=3 locked_qi=true readonly=true");
             var awakened = engine.Snapshot();
+            var equipmentWorld = WorldCodec.Clone(awakened);
+            string wearer = equipmentWorld.ControlledCharacterId;
+            string weaponId = equipmentWorld.Advancement!.WeaponId;
+            string weaponName = equipmentWorld.Items.Single(item => item.Id == weaponId).Name;
+            if (Inventory.Balance(equipmentWorld, wearer, weaponId) == 0)
+                equipmentWorld.Ledger.Add(new(equipmentWorld.NextSequence++, 0, "attribute-smoke-weapon", "$genesis",
+                    wearer, weaponId, 1, "Genesis"));
+            engine = new(equipmentWorld);
+            engine.Submit(new("attribute-smoke-equip", wearer, wearer, weaponId, 1, 0, DecisionSource.Player, ActionKind.EquipWeapon));
+            engine.AdvanceTo(2 * DiscreteTime.SecondsPerStep(equipmentWorld));
+            Render();
+            if (!characterAttributes.DisplayText.Contains($"{weaponName}：固定 +{equipmentWorld.Advancement.WeaponAttack}"))
+                throw new InvalidOperationException("The equipped weapon did not appear as an effective attack source");
+            GD.Print("DEMO_ATTRIBUTE_WEAPON_SOURCE_PASS equipped=true");
             int actorIndex = awakened.Characters.FindIndex(actor => actor.Id == awakened.ControlledCharacterId);
             var candidate = awakened.Characters[actorIndex];
             awakened.Characters[actorIndex] = candidate with { MortalCultivation = candidate.MortalCultivation! with

@@ -21,14 +21,20 @@ public static class CharacterProgression
     public static long GrowthPerPill(CharacterState actor, EconomyRules economy, AdvancementRules? rules) =>
         rules is null ? economy.GrowthPerPill : checked(economy.GrowthPerPill + MethodLevel(actor, rules) * rules.GrowthBonusPerMethodLevel);
 
+    public static (int Attack, int Defense) LegacyWeaponBonuses(CharacterState actor, AdvancementRules? rules) =>
+        rules is not null && !actor.LegacyWeaponBroken &&
+        (actor.EquippedWeaponId == rules.WeaponId || actor.EquippedWeaponId?.StartsWith("legacy-gear:", StringComparison.Ordinal) == true)
+            ? (rules.WeaponAttack, rules.WeaponDefense)
+            : (0, 0);
+
     public static CharacterStats Stats(CharacterState actor, AdvancementRules? rules)
     {
         var condition = actor.Health == 0 ? CharacterCondition.Incapacitated : actor.Health < 100 ? CharacterCondition.Injured : CharacterCondition.Healthy;
         if (rules is null) return new(actor.BaseAttack, actor.BaseDefense, 0, 0, 0, condition);
         int level = MethodLevel(actor, rules);
-        bool equipped = !actor.LegacyWeaponBroken&&(actor.EquippedWeaponId==rules.WeaponId||actor.EquippedWeaponId?.StartsWith("legacy-gear:",StringComparison.Ordinal)==true);
-        return new(checked(actor.BaseAttack + actor.EquipmentAttackBonus + actor.Realm * rules.AttackPerRealm + level * rules.AttackPerMethodLevel + (equipped ? rules.WeaponAttack : 0)),
-            checked(actor.BaseDefense + actor.EquipmentDefenseBonus + actor.Realm * rules.DefensePerRealm + (equipped ? rules.WeaponDefense : 0)),
+        var weapon = LegacyWeaponBonuses(actor, rules);
+        return new(checked(actor.BaseAttack + actor.EquipmentAttackBonus + actor.Realm * rules.AttackPerRealm + level * rules.AttackPerMethodLevel + weapon.Attack),
+            checked(actor.BaseDefense + actor.EquipmentDefenseBonus + actor.Realm * rules.DefensePerRealm + weapon.Defense),
             level, actor.AlchemyExperience / rules.SkillExperiencePerLevel, actor.GatheringExperience / rules.SkillExperiencePerLevel, condition);
     }
 }
