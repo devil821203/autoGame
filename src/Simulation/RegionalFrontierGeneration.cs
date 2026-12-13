@@ -20,6 +20,10 @@ internal static class RegionalFrontierGeneration
             rules.ForestPercent is < 0 or > 100 || rules.DesertPercent is < 0 or > 100 ||
             rules.ForestPercent + rules.DesertPercent > 100 || frontier.Published is null)
             throw new InvalidDataException($"{RulesPath}: invalid ChunkSize, ForestPercent, DesertPercent or Published");
+        if (rules.NorthCoast is { } coast &&
+            (coast.LandRows < 1 || coast.VariationRows < 0 ||
+             (long)coast.LandRows + coast.VariationRows >= rules.ChunkSize))
+            throw new InvalidDataException($"{RulesPath}: NorthCoast land and variation must leave land and sea in the first northern chunk");
         foreach (var (key, regionId) in frontier.Published)
         {
             var parts = key.Split(':');
@@ -56,6 +60,8 @@ internal static class RegionalFrontierGeneration
         var generator = new HexChunkGeneration(topology.Seed, topology.GeneratorVersion);
         var draft = generator.PrepareExpansion(map.Tiles, discovered, size, size, (cell, sample) =>
         {
+            if (rules.NorthCoast is { } coast && IsOcean(cell, topology.Seed, size, coast))
+                return new HexTile(cell, HexTerrain.Ocean);
             int roll = (int)(sample % 100);
             bool forest = roll < rules.ForestPercent;
             return new HexTile(cell, !forest && roll < rules.ForestPercent + rules.DesertPercent
@@ -73,5 +79,14 @@ internal static class RegionalFrontierGeneration
             frontier.Published.Add(new HexCoord(chunk.Q, chunk.R).ToString(), topology.Regions[band].Id);
             map.Tiles.AddRange(tilesByChunk[chunk]);
         }
+    }
+
+    private static bool IsOcean(HexCoord cell, ulong seed, int size, FrontierCoastRules coast)
+    {
+        // Use absolute coordinates, so neighboring chunks always publish the same coast.
+        long phase = ((long)cell.Q + (long)(seed % (uint)size)) % size;
+        if (phase < 0) phase += size;
+        long variation = Math.Min(phase, size - phase) * 2 * coast.VariationRows / size;
+        return cell.R < -coast.LandRows - variation;
     }
 }

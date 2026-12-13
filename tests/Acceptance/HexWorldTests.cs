@@ -157,6 +157,53 @@ internal static class HexWorldTests
                 stopped.Events.Any(e => e.Kind == "TravelInterrupted" && e.Detail == "渡河體力不足") &&
                 stopped.Events.All(e => e.Kind != "RiverCrossingStaminaSpent"), "Insufficient stamina did not stop before the river");
         }),
+        ("S04 the published coast is deterministic across chunks and survives SQLite", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("北方海岸", 73419, role);
+            var before = world.HexMap!.Tiles.ToArray();
+            var reverse = WorldCodec.Clone(world);
+            var old = WorldCodec.Clone(world);
+            old.HexMap!.Regional!.Frontier = new()
+            {
+                Rules = old.HexMap.Regional.Frontier!.Rules with { NorthCoast = null }
+            };
+            var left = new HexCoord(5, 0);
+            var right = new HexCoord(20, 0);
+            RegionalFrontierGeneration.Observe(world.HexMap, left);
+            RegionalFrontierGeneration.Observe(world.HexMap, right);
+            RegionalFrontierGeneration.Observe(reverse.HexMap!, right);
+            RegionalFrontierGeneration.Observe(reverse.HexMap!, left);
+            RegionalFrontierGeneration.Observe(old.HexMap, left);
+            Check(world.HexMap.Tiles.Take(before.Length).SequenceEqual(before) &&
+                world.HexMap.Tiles.Count == before.Length + 512, "Generation modified already-published land");
+            Check(world.HexMap.Tiles.OrderBy(tile => (tile.Coord.Q, tile.Coord.R)).SequenceEqual(
+                    reverse.HexMap!.Tiles.OrderBy(tile => (tile.Coord.Q, tile.Coord.R))),
+                "Coast depends on discovery order");
+            Check(old.HexMap.Tiles.All(tile => tile.Terrain != HexTerrain.Ocean),
+                "An earlier rules snapshot generated a new coastline");
+            var water = world.HexMap.Tiles.Where(tile => tile.Terrain == HexTerrain.Ocean)
+                .Select(tile => tile.Coord).ToHashSet();
+            Check(water.Count > 0 && water.Contains(new(15, -16)) && water.Contains(new(16, -16)),
+                "Coast did not continue across the frontier seam");
+            var shore = world.HexMap.Tiles.First(tile => HexNavigation.Passable(tile) &&
+                tile.Coord.Neighbors().Any(water.Contains) && FreshWater.At(world.HexMap, tile.Coord) == FreshWaterLevel.Ordinary);
+            var sea = shore.Coord.Neighbors().First(water.Contains);
+            Check(HexNavigation.Path(world.HexMap, shore.Coord, sea) is null,
+                "The generated coast allowed walking into the ocean");
+            string file = Path.Combine(Path.GetTempPath(), "s04-coast-" + Guid.NewGuid() + ".sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(file);
+                store.Save(file, world);
+                var reload = store.Load(file);
+                Check(WorldCodec.Digest(reload) == WorldCodec.Digest(world) &&
+                    FreshWater.At(reload.HexMap!, shore.Coord) == FreshWaterLevel.Ordinary,
+                    "The coast or freshwater changed after saving");
+            }
+            finally { if (File.Exists(file)) File.Delete(file); }
+        }),
         ("S04 static freshwater takes the strongest nearby source and water tiles block travel", () =>
         {
             var lake = new HexTile(new(0, 0), HexTerrain.Lake);

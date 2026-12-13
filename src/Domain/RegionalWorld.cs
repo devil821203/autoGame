@@ -8,7 +8,10 @@ public sealed record FrontierRules(int ChunkSize, int ForestPercent, int DesertP
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     int? RoadTicks = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    RiverRules? Rivers = null);
+    RiverRules? Rivers = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    FrontierCoastRules? NorthCoast = null);
+public sealed record FrontierCoastRules(int LandRows, int VariationRows);
 public sealed record RiverRules(int Spacing, int CrossingTicks,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     int? CrossingStamina = null);
