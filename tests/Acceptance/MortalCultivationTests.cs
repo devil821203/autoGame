@@ -56,6 +56,9 @@ internal static class MortalCultivationTests
                 Check(next.WorldTime > previous, $"The simulation stopped before the boundary: {next}");
             }
             Check(!engine.RequiresControlSelection, "The character died before the year boundary");
+            var beforeDeath = engine.Snapshot();
+            Check(engine.ObserveWorldAfterNaturalDeath(boundary) is null && engine.WorldTimeSeconds == boundary - 1,
+                "The diagnostic observation advanced a living player");
             var expired = engine.AdvanceTo(boundary + 1);
             var dead = engine.Snapshot();
             Check(expired.Reason == AdvanceStopReason.ControlRequired && expired.WorldTime == boundary &&
@@ -75,6 +78,21 @@ internal static class MortalCultivationTests
                 var loaded = store.Load(file);
                 Check(WorldCodec.Digest(dead) == WorldCodec.Digest(loaded), "SQLite changed the existing world after death");
                 restored = new SimulationEngine(loaded);
+                var observer = new SimulationEngine(loaded);
+                long nextTick = boundary + DiscreteTime.SecondsPerStep(loaded);
+                Check(observer.AdvanceTo(nextTick, autonomous: true).Reason == AdvanceStopReason.ControlRequired,
+                    "A restored dead player did not pause the normal game");
+                observer.ScheduleWorldSignal(nextTick, "mortality-observer", "after natural death");
+                Check(observer.ObserveWorldAfterNaturalDeath(nextTick) is { Reason: AdvanceStopReason.TargetReached } result &&
+                    result.WorldTime == nextTick && observer.RequiresControlSelection,
+                    "Observation could not process a world event without clearing the player's selection requirement");
+                var observed = observer.Snapshot();
+                Check(observed.ControlledCharacterId == player.Id && !observed.PlayerAutoSchedule &&
+                    observed.Characters[playerIndex].MortalCultivation!.DemoLife!.NaturalDeathAtTick == finalTick &&
+                    Inventory.Balance(observed, player.Id, "spirit-stone") == Inventory.Balance(loaded, player.Id, "spirit-stone") &&
+                    observed.Events.Count(item => item.Kind == "NaturalDeath" && item.Detail == player.Id) == 1 &&
+                    observed.Events.Any(item => item.Kind == "WorldSignal" && item.Detail.Contains("after natural death")),
+                    "Observation changed the dead player's control or estate, or skipped the scheduled world event");
             }
             finally
             {
@@ -87,6 +105,26 @@ internal static class MortalCultivationTests
             restored.AdvanceTo(boundary + 2);
             Check(restored.Snapshot().Events.Count(item => item.Kind == "NaturalDeath" && item.Detail == player.Id) == 1,
                 "Natural death was settled twice after restoring and selecting another character");
+
+            var output = Directory.CreateTempSubdirectory("s10-mortality-soak-");
+            try
+            {
+                var seedDirectory = output.CreateSubdirectory("seed-73419");
+                string checkpoint = Path.Combine(seedDirectory.FullName, "d11-current.sqlite");
+                var store = WorldStores.ForPath(checkpoint);
+                beforeDeath.Time!.PlayerControl = null;
+                store.Save(checkpoint, beforeDeath);
+                Cultivation.Headless.DemoSoak.Run(output.FullName, 73419, 1, checkpointDays: 30);
+                string milestone = Path.Combine(seedDirectory.FullName, "year-1.sqlite");
+                string report = Path.Combine(seedDirectory.FullName, $"day-{4 * calendar.DaysPerSeason:D6}.json");
+                Cultivation.Headless.DemoSoakAudit.CheckpointReport(milestone, report);
+                var sealedWorld = store.Load(milestone);
+                Check(sealedWorld.ControlledCharacterId == player.Id &&
+                    sealedWorld.Characters[playerIndex].MortalCultivation!.DemoLife!.NaturalDeathAtTick == finalTick &&
+                    Inventory.Balance(sealedWorld, player.Id, "spirit-stone") == Inventory.Balance(dead, player.Id, "spirit-stone"),
+                    "The unattended year milestone changed the deceased controller or their balance");
+            }
+            finally { output.Delete(recursive: true); }
         }),
         ("S03 first breakthrough uses awakening, keeps foundations and extends lifespan with bonuses", () =>
         {

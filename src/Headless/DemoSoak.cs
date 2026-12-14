@@ -27,6 +27,7 @@ public static class DemoSoak
         var engine = new SimulationEngine(world);
         long time = engine.WorldTimeSeconds!.Value;
         long end = checked(dayLength * daysPerYear * years);
+        bool observingAfterDeath = false;
         Console.WriteLine($"D11_SOAK seed={seed} start={time} target={end} day_seconds={dayLength} days_per_year={daysPerYear} checkpoint_days={checkpointDays}");
         if (time > 0 && time % dayLength == 0)
         {
@@ -49,6 +50,17 @@ public static class DemoSoak
             do
             {
                 progress = engine.AdvanceTo(target,autonomous:true);
+                if (progress.Reason == AdvanceStopReason.ControlRequired)
+                {
+                    long stoppedAt = progress.WorldTime;
+                    if (engine.ObserveWorldAfterNaturalDeath(target) is { } observed)
+                    {
+                        if (!observingAfterDeath)
+                            Console.WriteLine($"D11_OBSERVATION_AFTER_DEATH seed={seed} world_seconds={stoppedAt}");
+                        observingAfterDeath = true;
+                        progress = observed;
+                    }
+                }
                 if (progress.Reason is AdvanceStopReason.PlayerBattle or AdvanceStopReason.ControlRequired ||
                     progress.Reason != AdvanceStopReason.TargetReached && progress.WorldTime == time &&
                     progress.Processed == 0 && progress.Discarded == 0)

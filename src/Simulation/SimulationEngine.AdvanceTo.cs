@@ -23,11 +23,25 @@ public sealed partial class SimulationEngine
     {
         lock (gate) return AdvanceDiscrete(targetSeconds, autonomous, []);
     }
-    private AdvanceResult AdvanceDiscrete(long targetSeconds, bool autonomous, List<ActionResult> actions)
+
+    // Long-run observation advances NPCs without choosing a replacement player or transferring assets.
+    public AdvanceResult? ObserveWorldAfterNaturalDeath(long targetSeconds)
+    {
+        lock (gate)
+        {
+            var controlled = state.Characters.Single(actor => actor.Id == state.ControlledCharacterId);
+            return DemoNaturalDeath.IsDead(controlled)
+                ? AdvanceDiscrete(targetSeconds, autonomous: true, actions: [], pauseForControl: false)
+                : null;
+        }
+    }
+
+    private AdvanceResult AdvanceDiscrete(long targetSeconds, bool autonomous, List<ActionResult> actions,
+        bool pauseForControl = true)
     {
         var initial = state.Time?.DiscreteEvents ?? throw new InvalidOperationException("Discrete time not enabled");
         if (targetSeconds < initial.WorldTime) throw new ArgumentOutOfRangeException(nameof(targetSeconds));
-        if(StopForControlSelection())return LastAdvance!;
+        if (pauseForControl && StopForControlSelection()) return LastAdvance!;
         var original = state; var diagnostics = LastDiagnostics;
         var watch=System.Diagnostics.Stopwatch.StartNew();long allocation=GC.GetAllocatedBytesForCurrentThread();
         long evaluationsBefore=state.Time!.EventDecisions?.Evaluations??0;
@@ -117,9 +131,14 @@ public sealed partial class SimulationEngine
                 DrainOrSchedule();
                 TimedPending(state,actions,combatOnly:false);
                 SyncTrainingEvents(queue);
-            },()=>PlayerBattle()||PlayerControl.NeedsSelection(state));
+            }, () => PlayerBattle() || (pauseForControl && PlayerControl.NeedsSelection(state)));
             WorldPeriodEvents.ProjectClock(state);
-            if(PlayerControl.NeedsSelection(state)){state.PlayerAutoSchedule=false;progress=progress with {Reason=AdvanceStopReason.ControlRequired,Detail="目前角色無法控制，請選擇合格角色"};}
+            if (PlayerControl.NeedsSelection(state))
+            {
+                state.PlayerAutoSchedule = false;
+                if (pauseForControl)
+                    progress = progress with { Reason = AdvanceStopReason.ControlRequired, Detail = "目前角色無法控制，請選擇合格角色" };
+            }
             double validationStart=watch.Elapsed.TotalMilliseconds;
             WorldIntegrity.Validate(state);
             double elapsed=watch.Elapsed.TotalMilliseconds;
