@@ -4,7 +4,8 @@ namespace Cultivation.Simulation;
 
 internal static class PaidLifeServiceIntegrity
 {
-    internal static void Validate(WorldState w)
+    internal static void Validate(WorldState w, IReadOnlySet<string> processedIntents,
+        Func<ILookup<string, LedgerEntry>> loadLedgerByAction)
     {
         if (w.PaidServiceRules is not { } rules)
         {
@@ -35,10 +36,12 @@ internal static class PaidLifeServiceIntegrity
         foreach (var receipt in w.PaidServiceReceipts)
         {
             var c = receipt.Contract;
-            if (!Valid(c) || receipt.Tick < c.StartedTick || receipt.Tick > w.Clock.Tick || !w.ProcessedIntentIds.Contains(receipt.ActionId) ||
-                Inventory.Balance(w, PaidLifeServices.Account(receipt.ActionId), "spirit-stone") != 0 ||
-                w.Ledger.Count(l => l.ActionId == receipt.ActionId && l.From == PaidLifeServices.Account(receipt.ActionId) && l.To == (receipt.Success ? c.ProviderId : c.ClientId) && l.Quantity == c.Fee && l.ResourceId == "spirit-stone") != 1 ||
-                receipt.Output is not null && (!receipt.Success || w.Ledger.Count(l => l.ActionId == receipt.ActionId && l.From == c.ProviderId && l.To == c.ClientId && l.ResourceId == receipt.Output && l.Reason == "PaidServiceDelivery" && l.Quantity == 1) != 1))
+            var account = PaidLifeServices.Account(receipt.ActionId);
+            var entries = loadLedgerByAction()[receipt.ActionId];
+            if (!Valid(c) || receipt.Tick < c.StartedTick || receipt.Tick > w.Clock.Tick || !processedIntents.Contains(receipt.ActionId) ||
+                Inventory.Balance(w, account, "spirit-stone") != 0 ||
+                entries.Count(l => l.From == account && l.To == (receipt.Success ? c.ProviderId : c.ClientId) && l.Quantity == c.Fee && l.ResourceId == "spirit-stone") != 1 ||
+                receipt.Output is not null && (!receipt.Success || entries.Count(l => l.From == c.ProviderId && l.To == c.ClientId && l.ResourceId == receipt.Output && l.Reason == "PaidServiceDelivery" && l.Quantity == 1) != 1))
                 throw new InvalidDataException("Invalid paid service settlement backing");
         }
     }

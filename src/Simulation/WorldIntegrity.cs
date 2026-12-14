@@ -63,7 +63,7 @@ public static class WorldIntegrity
         }
         MethodTraining.ValidateWorld(world);
         SpecialistProfile.Validate(world);
-        PaidLifeServiceIntegrity.Validate(world);
+        PaidLifeServiceIntegrity.Validate(world, processedIntents, loadLedgerByAction);
         LifeSkillIntegrity.Validate(world);
         LifeSystemIntegrity.Validate(world);
         TimeActions.ValidateWorld(world, characters);
