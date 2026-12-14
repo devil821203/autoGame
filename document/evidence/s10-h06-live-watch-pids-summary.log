@@ -1,0 +1,3 @@
+2026-12-14 S10 T20 H06 監測接續。先前第二次更新的監測腳本仍讀 seed73419 舊 PID31544，當時記了一筆提早受阻，實際模擬紀錄和運行中 PID 未中斷。更正監測副本來源並同時對兩個實際運行中的 dotnet PID 核對。
+目前純 58d5055 主程序 73419 PID2592、73420 PID32120。正式實際 50／100 年監測服務 PID17580；73419 的 50 後延續守候 PID21728。原監測輸出保留在 `.tools/s10-h06-milestones-both58d5055`，現行使用 `.tools/s10-h06-milestones-verified58d5055/{status.log,active.processes.log,73419-after50.log}`。
+Get-Content 確認兩個腳本各自使用實際 PID，Get-Process 核對兩個主程序，實際繼續。二個舊腳本已安全結束，遊戲程序未被此更正重啟。尚未到 50／100 年正式里程碑。
