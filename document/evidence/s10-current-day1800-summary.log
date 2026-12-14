@@ -1,0 +1,7 @@
+2026-12-14 S06/S07/S10 actual 15-year halfway observation; 120 in-game days per year; 86400 game seconds/day.
+Run 4c63823 pure Headless: dotnet .tools/s10-pure-4c63823/out/Headless.dll --demo-soak-audit .tools/s10-current-day1800 <73419|73420> 1800
+The two actual report streams combine published days 1..1199 under .tools/s10-current-d1200 with naturally continued days 1200..1800 under .tools/s10-015ce83-continuation. No interpolated rows.
+Both 1800 reports verify seed/date/clock and resource checks 2/2; 155520000 seconds, 3110412 evaluations each, zero zero-decision days, 300 min/max living residents, settlement range 108..120, 29 days without positive ecology group.
+73419 first/last order fill day 1/294; 52 fill days, 1506 closing days without fills. Herb last closed in central market day 3. Closing available/reserved: beast-hide 4/0, food 38058/0, herb 40570/0, spirit-stone 120635/143.
+73420 first/last order fill day 1/275; 54 fill days, 1525 closing days without fills. Closing available/reserved: beast-hide 4/0, food 38066/0, herb 40579/0, spirit-stone 120651/127.
+Evidence .tools/s10-current-day1800/{73419,73420}-daily.json plus source day reports. This observation covers markets and ecological daily summary only; formal H06 50/100-year and release balance are still open.
