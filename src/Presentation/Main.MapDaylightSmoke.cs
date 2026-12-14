@@ -43,6 +43,7 @@ public partial class Main
             GD.Print("MAP_TRAVEL_ESTIMATE_PASS observed=true ap=true stamina=true unknown_hidden=true");
             await VerifySpiritFieldOverlay(sample);
             VerifyHuntMapEntry(sample);
+            VerifyShoreForageMapEntry(sample);
             VerifyTravelWeightEntry(sample);
             VerifyTravelRationsEntry(sample);
             canvas.KnownCells=new HashSet<HexCoord>{at};
@@ -324,6 +325,47 @@ public partial class Main
             GetTree().Quit();
         }
         catch(Exception error){ GD.PushError(error.ToString()); GetTree().Quit(1); }
+    }
+
+    private void VerifyShoreForageMapEntry(WorldState sample)
+    {
+        var world = WorldCodec.Clone(sample);
+        var map = world.HexMap!;
+        var lake = map.Tiles.Where(tile => tile.Terrain == HexTerrain.Lake).Select(tile => tile.Coord).ToHashSet();
+        int index = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+        var actor = world.Characters[index];
+        var bank = map.Tiles.First(tile => !tile.Forest && HexNavigation.Passable(tile) && tile.PlaceId is null &&
+            tile.Settlement is null && !map.Sites.Any(site => site.Anchor == tile.Coord) &&
+            tile.Coord.Neighbors().Any(lake.Contains) && RegionGeometry.At(map, tile.Coord) is not null).Coord;
+        world.Characters[index] = actor with
+        {
+            HexPosition = bank, RegionId = RegionGeometry.At(map, bank)!.Id, DemoLocationId = bank.ToString()
+        };
+        var simulator = new SimulationEngine(world);
+        var panel = new HexMapPanel { ReadWorld = simulator.Snapshot, ReadKnownCells = _ => new HashSet<HexCoord> { bank } };
+        AddChild(panel);
+        try
+        {
+            panel.Requested += simulator.Submit;
+            panel.Select(bank);
+            var action = panel.FindChildren("*", "Button", true, false).OfType<Button>()
+                .Single(button => button.Text == "採集岸邊食物");
+            if (!action.Visible || action.Disabled)
+                throw new InvalidOperationException("The known lake bank did not expose its available provisions");
+            var selectedWater = bank.Neighbors().First(lake.Contains);
+            panel.Select(selectedWater);
+            if (action.Visible) throw new InvalidOperationException("The lake itself exposed an unavailable shore action");
+            panel.Select(bank);
+            var before = Inventory.Balance(world, actor.Id, "food");
+            action.EmitSignal(Button.SignalName.Pressed);
+            simulator.AdvanceTo(DiscreteTime.SecondsPerStep(world));
+            var supplied = simulator.Snapshot();
+            if (Inventory.Balance(supplied, actor.Id, "food") != before + 1 ||
+                supplied.HexMap!.DemoForage!.Harvests.Single().Site != bank)
+                throw new InvalidOperationException("The map action did not settle one local shore provision");
+            GD.Print("MAP_SHORE_FORAGE_PASS visible_bank=true unseen_water_hidden=true real_food=true");
+        }
+        finally { panel.QueueFree(); }
     }
 
     private void VerifyHuntMapEntry(WorldState sample)

@@ -52,6 +52,7 @@ public static class DemoForageActions
         var terrain = map.Tiles.ToDictionary(tile => tile.Coord);
         var awards = world.Ledger.Where(entry => entry.From == Source || entry.Reason == Reward).ToLookup(entry => entry.ActionId);
         var quantities = new Dictionary<(HexCoord Cell, long Day), int>();
+        var capacities = new Dictionary<HexCoord, int>();
         long previousTick = 0;
         foreach (var harvest in forage.Harvests)
         {
@@ -61,7 +62,9 @@ public static class DemoForageActions
             previousTick = harvest.Tick;
             var key = (harvest.Site, harvest.Tick / time.Rules.TicksPerDay);
             quantities[key] = quantities.GetValueOrDefault(key) + 1;
-            if (quantities[key] > Capacity(map, ground, forage.Rules) || awards[harvest.ActionId].Count() != 1 ||
+            if (!capacities.TryGetValue(harvest.Site, out int capacity))
+                capacities[harvest.Site] = capacity = Capacity(map, ground, forage.Rules);
+            if (quantities[key] > capacity || awards[harvest.ActionId].Count() != 1 ||
                 !awards[harvest.ActionId].Any(entry => entry.ResourceId == "food" && entry.Quantity == 1 && entry.From == Source &&
                     entry.To == harvest.ActorId && entry.Tick == harvest.Tick && entry.Reason == Reward))
                 throw new InvalidDataException("Wild food exceeded its local supply or did not settle exactly once");
@@ -69,8 +72,35 @@ public static class DemoForageActions
         if (awards.Count != ids.Count) throw new InvalidDataException("Unbacked wild food issuance");
     }
 
-    private static int Capacity(HexMapState map, HexTile ground, DemoForageRules rules) =>
-        !ground.Forest || !HexNavigation.Passable(ground) || ground.Mountain || ground.Settlement is not null ||
-        ground.PlaceId is not null || map.Sites.Any(site => site.Anchor == ground.Coord)
-            ? 0 : rules.ForestDailyLimit + (FreshWater.At(map, ground.Coord) == FreshWaterLevel.Abundant ? rules.AbundantWaterBonus : 0);
+    private static int Capacity(HexMapState map, HexTile ground, DemoForageRules rules)
+    {
+        if (!HexNavigation.Passable(ground) || ground.Settlement is not null || ground.PlaceId is not null ||
+            map.Sites.Any(site => site.Anchor == ground.Coord))
+            return 0;
+        int forest = ground.Forest
+            ? rules.ForestDailyLimit + (FreshWater.At(map, ground.Coord) == FreshWaterLevel.Abundant ? rules.AbundantWaterBonus : 0)
+            : 0;
+        int shore = rules.Shore is { } water ? ShoreCapacity(map, ground.Coord, water) : 0;
+        return Math.Max(forest, shore);
+    }
+
+    private static int ShoreCapacity(HexMapState map, HexCoord cell, DemoShoreForageRules rules)
+    {
+        int maximum = Math.Max(rules.RiverDailyLimit, Math.Max(rules.LakeDailyLimit, rules.CoastDailyLimit));
+        int capacity = 0;
+        if (maximum == 0) return capacity;
+        foreach (var tile in map.Tiles)
+        {
+            if (!cell.IsAdjacentTo(tile.Coord)) continue;
+            int neighborCapacity = tile.Terrain switch
+            {
+                HexTerrain.Lake => rules.LakeDailyLimit,
+                HexTerrain.Ocean => rules.CoastDailyLimit,
+                _ => RegionGeometry.HasRiverEdge(map, cell, tile.Coord) ? rules.RiverDailyLimit : 0
+            };
+            capacity = Math.Max(capacity, neighborCapacity);
+            if (capacity == maximum) break;
+        }
+        return capacity;
+    }
 }

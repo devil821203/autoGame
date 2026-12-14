@@ -415,6 +415,7 @@ public partial class HexMapPanel : VBoxContainer
         if (DemoForageActions.Available(w, actor.Id, tile.Coord) is int wildFood)
         {
             details.Text += $"\n今日可採食物：{wildFood} 份";
+            forage.Text = tile.Forest ? "採集野生食物" : "採集岸邊食物";
             forage.Visible = true;
             forage.Disabled = ActionValidator.Validate(w, ForageIntent(w, tile.Coord)) is not null;
         }

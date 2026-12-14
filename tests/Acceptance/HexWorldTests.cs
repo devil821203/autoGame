@@ -1261,6 +1261,82 @@ internal static class HexWorldTests
             Check(DemoForageActions.Available(restored.Snapshot(), actor.Id, forest.Coord) == limit,
                 "Forage did not recover at the same world day after reading the save");
         }),
+        ("S04 shore food distinguishes water habitats, keeps land travel and pays a shared daily limit once", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Shore provisions", 73419, role);
+            var map = world.HexMap!;
+            var originalRules = map.DemoForage!.Rules;
+            var amounts = originalRules.Shore ?? throw new InvalidDataException("Missing shore rules");
+            RegionalFrontierGeneration.Observe(map, new HexCoord(5, 0));
+            RegionalFrontierGeneration.Observe(map, new HexCoord(20, 0));
+            var terrain = map.Tiles.ToDictionary(tile => tile.Coord);
+            var anchors = map.Sites.Select(site => site.Anchor).ToHashSet();
+            var banks = map.Tiles.Where(tile => !tile.Forest && HexNavigation.Passable(tile) &&
+                tile.PlaceId is null && tile.Settlement is null && !anchors.Contains(tile.Coord));
+            (bool River, bool Lake, bool Coast) Waters(HexCoord cell)
+            {
+                var near = cell.Neighbors().Where(terrain.ContainsKey).Select(next => terrain[next]).ToArray();
+                return (near.Any(tile => !HexNavigation.IsWater(tile) && RegionGeometry.HasRiverEdge(map, cell, tile.Coord)),
+                    near.Any(tile => tile.Terrain == HexTerrain.Lake), near.Any(tile => tile.Terrain == HexTerrain.Ocean));
+            }
+            var river = banks.First(tile => Waters(tile.Coord) is (true, false, false)).Coord;
+            var lake = banks.First(tile => Waters(tile.Coord) is (false, true, false)).Coord;
+            var coast = banks.First(tile => Waters(tile.Coord) is (false, false, true)).Coord;
+            var dry = banks.First(tile => Waters(tile.Coord) is (false, false, false)).Coord;
+            int index = world.Characters.FindIndex(person => person.Id == world.ControlledCharacterId);
+            var actor = world.Characters[index];
+            void Place(HexCoord cell) => world.Characters[index] = actor = actor with
+            {
+                HexPosition = cell, RegionId = RegionGeometry.At(map, cell)!.Id, DemoLocationId = cell.ToString()
+            };
+            foreach (var (cell, limit) in new (HexCoord, int?)[] {
+                (river, amounts.RiverDailyLimit), (lake, amounts.LakeDailyLimit), (coast, amounts.CoastDailyLimit), (dry, null) })
+            {
+                Place(cell);
+                Check(DemoForageActions.Available(world, actor.Id, cell) == limit,
+                    "The local shore capacity did not follow its water habitat");
+            }
+            var water = lake.Neighbors().First(cell => terrain.GetValueOrDefault(cell)?.Terrain == HexTerrain.Lake);
+            Check(HexNavigation.Path(map, lake, water) is null, "A shore food activity opened water travel");
+            Place(lake);
+            var legacy = WorldCodec.Deserialize(WorldCodec.Serialize(world));
+            legacy.HexMap!.DemoForage = new() { Rules = originalRules with { Shore = null } };
+            var legacyJson = WorldCodec.Serialize(legacy);
+            Check(!legacyJson.Contains("\"Shore\"", StringComparison.Ordinal) &&
+                DemoForageActions.Available(WorldCodec.Deserialize(legacyJson), actor.Id, lake) is null,
+                "A snapshot without shore rules silently acquired a new supply");
+            var engine = new SimulationEngine(world);
+            long initial = Inventory.Balance(world, actor.Id, "food");
+            long tick = DiscreteTime.SecondsPerStep(world);
+            for (int i = 0; i <= amounts.LakeDailyLimit; i++)
+            {
+                engine.Submit(new($"lake-provision:{i}", actor.Id, lake.ToString(), "food", 1, 0,
+                    DecisionSource.Player, ActionKind.GatherWildFood));
+                engine.AdvanceTo((i + 1) * tick);
+            }
+            var depleted = engine.Snapshot();
+            Check(Inventory.Balance(depleted, actor.Id, "food") == initial + amounts.LakeDailyLimit &&
+                depleted.HexMap!.DemoForage!.Harvests.Count == amounts.LakeDailyLimit &&
+                DemoForageActions.Available(depleted, actor.Id, lake) == 0,
+                "The real shoreline issued beyond its shared daily supply");
+            string path = Path.Combine(Path.GetTempPath(), $"s04-shore-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = new SqliteWorldStore();
+                store.Save(path, depleted);
+                var loaded = store.Load(path);
+                Check(DemoForageActions.Available(loaded, actor.Id, lake) == 0 &&
+                    WorldCodec.Digest(loaded) == WorldCodec.Digest(depleted),
+                    "SQLite did not preserve the shoreline limit or issued receipts");
+                var restored = new SimulationEngine(loaded);
+                restored.AdvanceTo(tick * world.Time!.Rules.TicksPerDay);
+                Check(DemoForageActions.Available(restored.Snapshot(), actor.Id, lake) == amounts.LakeDailyLimit,
+                    "The original daily shore supply did not reset after loading");
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }),
         ("S04 a traveler without a shop can hunt one real ration and continue the saved route", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
@@ -1273,6 +1349,8 @@ internal static class HexWorldTests
             var origin = map.Tiles.First(tile => tile.Terrain == HexTerrain.Plains && HexNavigation.Passable(tile) &&
                 !tile.Mountain && !tile.Forest && tile.PlaceId is null && tile.Settlement is null &&
                 RegionGeometry.At(map, tile.Coord)?.Id == actor.RegionId &&
+                !map.Tiles.Any(neighbor => tile.Coord.IsAdjacentTo(neighbor.Coord) &&
+                    (HexNavigation.IsWater(neighbor) || RegionGeometry.HasRiverEdge(map, tile.Coord, neighbor.Coord))) &&
                 tile.Coord.Neighbors().Any(cell => HexNavigation.Path(map, tile.Coord, cell)?.Count == 1)).Coord;
             actor = actor with { HexPosition = origin, DemoLocationId = origin.ToString() };
             world.Characters[index] = actor;

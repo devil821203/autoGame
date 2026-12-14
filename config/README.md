@@ -641,3 +641,5 @@ Demo `organizations/playable-demo-member-welfare.json` 控制組織治理可實�
 `settlements/playable-demo-barter.json` 啟用新 Demo 聚落商鋪易物。布林值，預設 true，寫入聚落規則快照，舊快照缺欄預設 false。沿用品項的商鋪收購／販售價格及現有行動點，兩方均必須可交付實際非貨幣庫存。
 
 `economy/playable-demo-pharmacist-surplus-listings.json` 為 H09 新 Demo 的餘藥掛售開關。預設 Demo 開啟；舊規則快照缺欄時停用。啟用需有既有保留劑量與掛單間隔。只有到場的專職藥師，資金已達自行設定目標、實貨高於保留且當地報價涵蓋材料補貨成本時，才以原市場流程掛售一份。沿用原來資金不足的流程與原配方，未加入指定買方或發貨來源。
+
+`world/playable-demo-forage.json` 的可選 `Shore` 定義河岸、湖岸、海岸每陸地格每日候選 1、2、1 份，各欄接受 0–10，0 關閉該棲地。只能在當前可步行的野外地格採集。同格森林及多種沿岸條件取最大值，共用食物物品、每日收據、負重、原 AP 和體力。建立 Demo 時從設定寫入規則快照；舊檔未存 `Shore` 時維持森林採集。此候選不影響其他情境。

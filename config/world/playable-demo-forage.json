@@ -1,5 +1,10 @@
 {
   "ForestDailyLimit": 2,
   "AbundantWaterBonus": 1,
-  "ActionPoints": 1
+  "ActionPoints": 1,
+  "Shore": {
+    "RiverDailyLimit": 1,
+    "LakeDailyLimit": 2,
+    "CoastDailyLimit": 1
+  }
 }

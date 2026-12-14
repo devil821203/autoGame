@@ -1,0 +1,18 @@
+2026-12-14 S04/HY12 freshwater and coastal gathering via existing GatherWildFood action and daily receipts. Starting UI and data basis 2aca1c9.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 and dotnet Acceptance.dll --hex-geometry-only; final 83 pass, 0 fail. First attempt fixture searched for ocean without publishing northern coast, retained .tools/s04-shore-forage/hex.log and corrected fixture via normal frontier observation. Regression covers river/lake/coast/dry, no lake travel, legacy missing optional rule, same-day exhaustion, SQLite digest and next-day recovery.
+Presentation Debug build succeeded 0 warnings/errors. Native --playable-demo --map-daylight-smoke at 1280x720 and 1920x1080; scoped markers 8 passed, 0 failed. Actual lake bank action delivered one food with ledger and harvest entry; unmapped lake selection offers no action.
+Single-parameter seven-day natural trials, two seeds and versions missing/present the Shore config, 4/4 completed. No NPC used shore food in that interval; hunts, existing food consumption and fills matched. Output .tools/s04-shore-forage-balance/observations.jsonl; candidate balance quantities require longer verification.
+Raw .tools/s04-shore-forage/ contains core/Presentation build outputs and both native logs.
+771/771 passed
+{"Seed":73419,"Mode":"legacy","Days":7,"ActualSeconds":604800,"Forage":0,"UnforestedShore":0,"Hunts":7,"RationsConsumed":17,"Fills":54,"SiteDayCounts":[]}
+{"Seed":73419,"Mode":"shore","Days":7,"ActualSeconds":604800,"Forage":0,"UnforestedShore":0,"Hunts":7,"RationsConsumed":17,"Fills":54,"SiteDayCounts":[]}
+{"Seed":73420,"Mode":"legacy","Days":7,"ActualSeconds":604800,"Forage":0,"UnforestedShore":0,"Hunts":6,"RationsConsumed":7,"Fills":52,"SiteDayCounts":[]}
+{"Seed":73420,"Mode":"shore","Days":7,"ActualSeconds":604800,"Forage":0,"UnforestedShore":0,"Hunts":6,"RationsConsumed":7,"Fills":52,"SiteDayCounts":[]}
+native-1280x720.log MAP_FRESHWATER_LAYER_PASS grade=true toggle=true known_remote_hidden=true unknown_hidden=true unchanged_world=true
+native-1280x720.log MAP_FORAGE_ENTRY_PASS local=true unknown_hidden=true action_settled=true
+native-1280x720.log MAP_SHORE_FORAGE_PASS visible_bank=true unseen_water_hidden=true real_food=true
+native-1280x720.log MAP_DAYLIGHT_PASS midnight=466249ff noon=809a59ff fog=27302eff restored=true
+native-1920x1080.log MAP_FRESHWATER_LAYER_PASS grade=true toggle=true known_remote_hidden=true unknown_hidden=true unchanged_world=true
+native-1920x1080.log MAP_FORAGE_ENTRY_PASS local=true unknown_hidden=true action_settled=true
+native-1920x1080.log MAP_SHORE_FORAGE_PASS visible_bank=true unseen_water_hidden=true real_food=true
+native-1920x1080.log MAP_DAYLIGHT_PASS midnight=466249ff noon=809a59ff fog=27302eff restored=true
