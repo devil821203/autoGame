@@ -11,3 +11,8 @@ SQLite 9916039168 bytes，分段 9905138489 bytes、SHA256 1F8DBFF5C3CA199405F87
 `dotnet <Headless.dll> --demo-soak-audit <root> 73420 2400`、`--demo-segmented-payload-audit <sqlite>`、`--demo-resume-audit <root> 73420`。原始 `.tools/s10-current-day2400-audit/{status,daily,payload,seed-73420-day-2400-resume-audit}.log`；另保存 73419 第 2760 日當次讀回。
 2026-12-15 01:37，以提交量剩餘約 37.50 GB、實體可用約 17.69 GB 為本輪啟動基準。監督 16348 保留 73419 worker 14412 至第 3000 日，並啟動 73420 worker 25184 至第 2520 日，寫入鎖依種子分開。01:39 觀察到第 2769／2401 日日報。新監督以不同檔名保存下一次兩份完整讀回輸出。
 交接 `.tools/s02-meditation-mindset/handover-4f2079f-parallel-next.log`；指定停點的稽核排程 `.tools/s10-current-day2880-audit/status.log` 與 `.tools/s10-current-73420-day2520-audit/status.log`；仍以第 2760／2400 日為最近已驗存檔。
+2026-12-15 02:15 Asia/Taipei，第二輪兩份已驗停點，現行 73419 第 2880 日與 73420 第 2520 日。均經 4f2079f 日報、SQLite 分段校驗及完整讀回，分別 3/3，共 6/6，失敗 0。
+73419 第 2880 日：248832000 模擬秒、2880 份報告、4976652 次決策，末成交第 257 日、期末連續 2623 日無成交。SQLite 12514131968 bytes，實體 3941773312 bytes，分段 12500382438 bytes／SHA256 57630E026C4EDD38479422C434EFBFE14C45960916A837E022A2C8B2C1FB4B12。
+73420 第 2520 日：217728000 模擬秒、2520 份報告、4354572 次決策，末成交第 277 日、期末連續 2243 日無成交。SQLite 10958512128 bytes，實體 3442671616 bytes，分段 10946467164 bytes／SHA256 964B7CC5F6264E6FC85035854E7DE9A241B33682BCDB93EB30AD0DEA4100FC24。
+重現 `dotnet <Headless.dll> --demo-soak-audit <root> <seed> <day>`、`--demo-segmented-payload-audit <sqlite>`、`--demo-resume-audit <root> <seed>`。兩個大型完整讀回依序執行，73420 02:12:32 結束後，73419 02:12:36 才啟動。原始 `.tools/s10-current-day2880-audit` 及 `.tools/s10-current-73420-day2520-audit` 的日報、分段及完整讀回。
+73420 的原有界 worker 到第 2520 日正常退出。監督 16348 保留 73419 worker 14412 繼續到第 3000 日，再驗兩個實際保存日。正式第 6000／12000 日仍待。
