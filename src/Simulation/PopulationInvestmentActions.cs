@@ -38,7 +38,7 @@ internal static class PopulationInvestmentActions
         EventDecisions.OrganizationChanged(w,owner);
         if(added>0)EventDecisions.SettlementPlanningChanged(w,s);
     }
-    internal static void ValidateWorld(WorldState w)
+    internal static void ValidateWorld(WorldState w, Func<ILookup<string, LedgerEntry>> loadLedgerByAction)
     {
         if(w.PopulationInvestmentRules is not { } r)
         {if(w.PopulationInvestments.Count>0)throw new InvalidDataException("Population investment receipts without rules");return;}
@@ -48,7 +48,7 @@ internal static class PopulationInvestmentActions
             throw new InvalidDataException("config/settlements/population-investment.json: invalid groups, resources, probability, population increment or AP");
         if(w.PopulationInvestments.Select(p=>p.Id).Distinct().Count()!=w.PopulationInvestments.Count||w.PopulationInvestments.Select(p=>p.Sequence).Distinct().Count()!=w.PopulationInvestments.Count)
             throw new InvalidDataException("Duplicate population investment receipt");
-        var ledger=w.Ledger.ToLookup(e=>e.ActionId);
+        var ledger = loadLedgerByAction();
         foreach(var p in w.PopulationInvestments)
         {
             var s=w.Settlements.SingleOrDefault(s=>s.Id==p.SettlementId);var random=new SeededRandom(p.RandomBefore);

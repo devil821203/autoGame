@@ -47,7 +47,7 @@ public static class SettlementDailyEconomy
         SettlementMaintenance.Advance(w, s);
     }
 
-    internal static void Validate(WorldState w)
+    internal static void Validate(WorldState w, Func<ILookup<string, LedgerEntry>> loadLedgerByAction)
     {
         SettlementMaintenance.Validate(w);
         if (w.SettlementDailyEconomy is not { } rules)
@@ -66,7 +66,7 @@ public static class SettlementDailyEconomy
         if (w.SettlementConsumption.Select(r => r.Id).Distinct().Count() != w.SettlementConsumption.Count ||
             w.SettlementConsumption.Select(r => (r.SettlementId, r.Tick, r.ResourceId)).Distinct().Count() != w.SettlementConsumption.Count)
             throw new InvalidDataException("Duplicate settlement daily consumption");
-        var ledger = w.Ledger.ToLookup(e => e.ActionId);
+        var ledger = loadLedgerByAction();
         var receipts = w.SettlementConsumption.ToDictionary(r => r.Id);
         var budget = funded ? HistoricalBudgets(w,receipts) : null;
         foreach (var r in w.SettlementConsumption)

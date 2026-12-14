@@ -23,6 +23,7 @@ public static class WorldIntegrity
         ILookup<string, LedgerEntry> GetLedgerByAction() => ledgerIndex ??= world.Ledger.ToLookup(
             entry => entry.ActionId ?? throw new InvalidDataException("Missing ledger action ID."),
             StringComparer.Ordinal);
+        Func<ILookup<string, LedgerEntry>> loadLedgerByAction = GetLedgerByAction;
         DiscreteTime.Validate(world, characters);
         WorldPeriodEvents.Validate(world);
         if (world.Time is { } time)
@@ -37,9 +38,9 @@ public static class WorldIntegrity
         SettlementIntegrity.Validate(world);
         SettlementEconomyIntegrity.Validate(world);
         SettlementOrganizationScenario.Validate(world);
-        PopulationInvestmentActions.ValidateWorld(world);
-        OrganizationLaborIntegrity.Validate(world);
-        EquipmentDurabilityActions.Validate(world);
+        PopulationInvestmentActions.ValidateWorld(world, loadLedgerByAction);
+        OrganizationLaborIntegrity.Validate(world, loadLedgerByAction);
+        EquipmentDurabilityActions.Validate(world, loadLedgerByAction);
         EquipmentRepairIntegrity.Validate(world);
         ScheduledEventIntegrity.Validate(world);
         RecoveryEvents.Validate(world);
@@ -47,8 +48,8 @@ public static class WorldIntegrity
         PayrollEvents.Validate(world);
         MissionExpiryEvents.Validate(world);
         SocialExpiryEvents.Validate(world);
-        ExternalMarketActions.ValidateWorld(world);
-        SettlementDailyEconomy.Validate(world);
+        ExternalMarketActions.ValidateWorld(world, loadLedgerByAction);
+        SettlementDailyEconomy.Validate(world, loadLedgerByAction);
         SettlementPopulationIncome.Validate(world);
         SettlementPopulationGrowth.Validate(world);
         MortalCultivationIntegrity.Validate(world);
@@ -73,7 +74,7 @@ public static class WorldIntegrity
         PerformanceIntegrity.Validate(world);
         ExpeditionIntegrity.Validate(world);
         TravelActions.ValidateWorld(world, processedIntents);
-        TestEconomyIntegrity.Validate(world);
+        TestEconomyIntegrity.Validate(world, loadLedgerByAction);
         SectFacilityIntegrity.Validate(world);
         if (world.Characters.Any(c => !Enum.IsDefined(c.MonsterKind) || !DemoPredatorEncounters.ValidRank(world, c) || c.MonsterKind != MonsterKind.None &&
             (!c.Hostile || (c.DemoLocationId != "dungeon" || world.Dungeon is null) && !DemoPredatorEncounters.IsBoundWolf(world, c))))

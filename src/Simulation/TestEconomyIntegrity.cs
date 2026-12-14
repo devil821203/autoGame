@@ -4,7 +4,7 @@ namespace Cultivation.Simulation;
 
 internal static class TestEconomyIntegrity
 {
-    internal static void Validate(WorldState w)
+    internal static void Validate(WorldState w, Func<ILookup<string, LedgerEntry>> loadLedgerByAction)
     {
         if (w.SectDuty is { MissionLifetimeTicks: < 0 }) throw new InvalidDataException("Invalid mission lifetime");
         if (w.SectDuty is { } d && (d.MissionIntervalTicks <= 0 || d.ReviewIntervalTicks <= 0 || d.MissLimit is < 1 or > 100 ||
@@ -25,7 +25,7 @@ internal static class TestEconomyIntegrity
             w.ProcurementQuotes.Select(q => q.ResourceId).Distinct().Count() != w.ProcurementQuotes.Count ||
             w.ProcurementQuotes.Any(q => q.ResourceId != r.PrimaryResourceId && q.ResourceId != "beast-hide" || q.UnitPrice < r.MinimumPrice || q.UnitPrice > r.MaximumPrice || q.ReceivedThisPeriod < 0)) throw new InvalidDataException("Invalid procurement rules or quotes");
         if (w.ProcurementReceipts.Select(x => x.Id).Distinct().Count() != w.ProcurementReceipts.Count) throw new InvalidDataException("Duplicate procurement receipt");
-        var procurementLedger = w.Ledger.ToLookup(e => e.ActionId, StringComparer.Ordinal);
+        var procurementLedger = loadLedgerByAction();
         foreach (var receipt in w.ProcurementReceipts)
         {
             if (receipt.ResourceId != r.PrimaryResourceId && receipt.ResourceId != "beast-hide" || receipt.Tick < 1 || receipt.Tick > w.Clock.Tick || receipt.Quantity <= 0 || receipt.UnitPrice < r.MinimumPrice || receipt.UnitPrice > r.MaximumPrice ||

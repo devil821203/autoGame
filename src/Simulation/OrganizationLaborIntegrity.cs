@@ -4,7 +4,7 @@ namespace Cultivation.Simulation;
 
 internal static class OrganizationLaborIntegrity
 {
-    internal static void Validate(WorldState w)
+    internal static void Validate(WorldState w, Func<ILookup<string, LedgerEntry>> loadLedgerByAction)
     {
         if(w.OrganizationLaborRules is not { } r)
         {
@@ -15,9 +15,8 @@ internal static class OrganizationLaborIntegrity
             {
                 var options = ValidateMemberRules(w);
                 DemoVillageRecruitment.ValidateHistory(w);
-                var memberIds = w.MemberRecruitments.Select(receipt => receipt.Id).ToHashSet(StringComparer.Ordinal);
-                if (memberIds.Count > 0)
-                    ValidateMembers(w, options, w.Ledger.Where(entry => memberIds.Contains(entry.ActionId)).ToLookup(entry => entry.ActionId));
+                if (w.MemberRecruitments.Count > 0)
+                    ValidateMembers(w, options, loadLedgerByAction());
             }
             return;
         }
@@ -32,7 +31,7 @@ internal static class OrganizationLaborIntegrity
             w.LaborRecruitments.Select(l=>l.Id).Distinct().Count()!=w.LaborRecruitments.Count||w.MemberRecruitments.Select(l=>l.Id).Distinct().Count()!=w.MemberRecruitments.Count||
             w.LaborPayroll.Select(p=>(p.OrganizationId,p.Tick)).Distinct().Count()!=w.LaborPayroll.Count)
             throw new InvalidDataException("Duplicate organization labor state or receipts");
-        var entries=w.Ledger.ToLookup(e=>e.ActionId);
+        var entries = loadLedgerByAction();
         foreach(var labor in w.OrganizationLabor)
         {
             if(!w.Organizations.Any(org=>org.Id==labor.OrganizationId)||labor.Count<0||labor.Count>OrganizationCapacity.LaborLimit(w,labor.OrganizationId)||

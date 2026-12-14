@@ -1,0 +1,9 @@
+2026-12-14 S10 shared validation ledger lookup across six subsystems, Asia/Taipei.
+Dependencies: existing WorldIntegrity per-action ledger lookup and 52a90a3 action receipt integration. Seven source files confined to src/Simulation. Passing the lazy lookup preserves the existing ordinal match and ledger checks.
+Clean `git archive --format=zip 1b1d3ed` with seven exact owned source updates. dotnet build <checkout>/tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-ledger-check-reuse/out -v:q: zero warning/error.
+dotnet .tools/s10-ledger-check-reuse/out/Acceptance.dll --sqlite-only 19/19; --regional-world-only 17/17; without filter 762/762.
+dotnet .tools/s10-ledger-check-reuse/<baseline|candidate>/Probe.dll <actual seed day360 SQLite>. Two warmup plus ten measured validations; same file and digest. Logs .tools/s10-ledger-check-reuse.
+73419 allocation median 54319064 -> 50074136 bytes; validation median 2259.585 -> 2268.896 ms; digest E91F8A2CACA997A65B358DB33B9513FE11B7BC9560ED51AED43615C613ACE423.
+73420 allocation median 54185380 -> 49980048 bytes; validation median 2407.821 -> 2459.933 ms; digest 0092940B1A375C265FE031B54C360604DBDF83A00A56B5DFD89C647F6B7855F7.
+Elapsed results are mixed with concurrent isolated long-running load and show no validated speedup. The confirmed result is lower allocation with exact state. Official T21 and 50/100-year tests remain open.
+Workspace with existing user overlay: dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-ledger-check-reuse/worktree -v:q; dotnet .tools/s10-ledger-check-reuse/worktree/Acceptance.dll => 777/777.

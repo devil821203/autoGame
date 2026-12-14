@@ -54,7 +54,7 @@ internal static class EquipmentDurabilityActions
         ActionExecutor.Emit(w,battle,"EquipmentDurabilityChanged",$"{actor}:{equipment}:{before}->{after}:{trigger}");
         EventDecisions.Request(w,actor,DecisionTrigger.StateChanged);
     }
-    internal static void Validate(WorldState w)
+    internal static void Validate(WorldState w, Func<ILookup<string, LedgerEntry>> loadLedgerByAction)
     {
         if(w.EquipmentDurability is not { } d)
         {if(w.Characters.Any(c=>c.LegacyWeaponBroken))throw new InvalidDataException("Legacy weapon damage flag without durability rules");return;}
@@ -64,7 +64,7 @@ internal static class EquipmentDurabilityActions
             throw new InvalidDataException("Duplicate durability instance or battle wear");
         if(d.BattleParticipants.Any(p=>string.IsNullOrWhiteSpace(p.Key)||p.Value.Count<2||p.Value.Distinct().Count()!=p.Value.Count||p.Value.Any(id=>!w.Characters.Any(c=>c.Id==id))))
             throw new InvalidDataException("Invalid durability battle participant history");
-        var ledger=w.Ledger.ToLookup(e=>e.ActionId);
+        var ledger = loadLedgerByAction();
         foreach(var g in d.LegacyWeapons)
         {
             if(w.Advancement is null||g.DefinitionId!=w.Advancement.WeaponId||g.Id!="legacy-gear:"+g.CreationId||g.Tick<0||g.Tick>w.Clock.Tick||

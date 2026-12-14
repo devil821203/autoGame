@@ -64,7 +64,7 @@ public static class ExternalMarketActions
         w.Memories.Add(new(i.ActorId,w.Clock.Tick,i.Kind,true,i.ResourceId,buy?-total:total,buy?i.Quantity:-i.Quantity,"external-market:"+i.TargetId));
         EventDecisions.OrganizationChanged(w,owner);
     }
-    internal static void ValidateWorld(WorldState w)
+    internal static void ValidateWorld(WorldState w, Func<ILookup<string, LedgerEntry>> loadLedgerByAction)
     {
         if(w.ExternalMarket is not { } m)return;
         var r=m.Rules;
@@ -73,7 +73,7 @@ public static class ExternalMarketActions
             r.BasePrices.Any(p=>p.Value<=0||p.Value>long.MaxValue/2||p.Key is "spirit-stone" or "contribution" or "pill"||!w.Items.Any(t=>t.Id==p.Key)))
             throw new InvalidDataException("config/economy/external-market.json: invalid settlement, price multipliers, BasePrices or ActionPoints");
         if(m.Receipts.Select(t=>t.Id).Distinct().Count()!=m.Receipts.Count)throw new InvalidDataException("Duplicate external market receipt");
-        var entries=w.Ledger.ToLookup(e=>e.ActionId);
+        var entries = loadLedgerByAction();
         foreach(var t in m.Receipts)
         {
             bool buy=t.Kind==ActionKind.ExternalMarketBuy;
