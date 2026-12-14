@@ -1,0 +1,5 @@
+2026-12-15 01:07 Asia/Taipei，調整01-20261213 S10／D11／T20，現行 73420 從第 2160 日至第 2280 日。使用 4f2079f 正常模擬、同版檢查日報、分段與完整讀回，3/3 失敗 0。
+196992000 模擬秒、2280 份日報、3939852 次決策。既有第 2161～2258 日共 98 份日報正常重播、逐欄相同。狼群未出現仍是開局 29 日，末成交第 277 日，結尾無成交 2003 日。
+SQLite 9916039168 bytes，分段 9905138489 bytes、SHA256 1F8DBFF5C3CA199405F874459618B0D2E4C56D1D9AA7C3E191419AC41043D2A9；NTFS 實際配置 3121438720 bytes。第 2160～2280 日邏輯平均約 4.32 MB／日。
+重現 `dotnet <Headless.dll> --demo-soak-audit <root> 73420 2280`、`--demo-segmented-payload-audit <sqlite>`、`--demo-resume-audit <root> 73420`。原始 `.tools/s10-current-day2280-audit/{status,daily,payload,readback}.log`。
+監督 22416 正待同一 worker 29256 完成第 2400 日，同時 73419 worker 31492 持續往第 2760 日且最近已驗至第 2640 日。兩現行世界第 6000／12000 日尚在推進。
