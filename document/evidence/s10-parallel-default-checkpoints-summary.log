@@ -27,3 +27,8 @@ SQLite 11479109632 bytes，分段 11466493551 bytes／SHA256 598FA68699E4A50BDBC
 03:02 監督 29168 兩份 SQLite（73420 第 2640 日、73419 第 3000 日）完整讀回通過，啟動 73420 worker 8912 往第 2880 日。現行第 6000／12000 日須繼續正常推進。
 2026-12-15 03:04，啟動前測得可用提交量約 38.16 GB、可用實體約 19.17 GB，監督 31076 繼續 73420 worker 8912 至第 2880 日，另啟動 73419 worker 18944 至第 3120 日，兩個種子的 SQLite 目錄獨立。
 03:07 已觀察現行 73419 第 3002 日、73420 第 2652 日的日誌。最近驗讀仍為 3000／2640；交接 `.tools/s02-meditation-mindset/handover-4f2079f-parallel-3120.log`。中間與終點查 `.tools/s10-current-73420-day2760-audit/status.log`、`.tools/s10-current-day3120-audit/status.log`。
+2026-12-15 03:50 Asia/Taipei，現行兩世界 73419 第 3120 日與 73420 第 2760 日，均以 4f2079f 通過日報、SQLite 分段及完整讀回，共 6/6，失敗 0。
+73419 第 3120 日（26 個遊戲年）：269568000 秒、3120 份日報、5391372 次決策，整日無決策 0，狼群未出現僅開局 29 日，末成交第 257 日、結尾空窗 2863 日。SQLite 13562331136 bytes、分段 13547428125 bytes／SHA256 32312F57167A461DC5D34C1DEE6A479EE06C1CF948FEABA207DA9837676104A2，實體配置 4264640512 bytes。
+73420 第 2760 日：238464000 秒、2760 份日報、4769292 次決策，狼群未出現僅開局 29 日，末成交第 277 日、結尾空窗 2483 日。SQLite 12004864000 bytes、分段 11991673160 bytes／SHA256 CF84884DB870E5DBAF62C55FC89098A622BD77C5B8F4BABB14A04FA794817AA6，實體配置 3764412416 bytes。
+命令 `dotnet <Headless.dll> --demo-soak-audit <root> <seed> <day>`、`--demo-segmented-payload-audit <sqlite>`、`--demo-resume-audit <root> <seed>`。原始 `.tools/s10-current-day3120-audit`、`.tools/s10-current-73420-day2760-audit`，證明狀態及日報保存於不同種子路徑。
+73419 worker 18944 正常結束於第 3120 日；73420 worker 8912 仍向第 2880 日，監督 31076 等待讀回後續作。正式第 6000／12000 日繼續。
