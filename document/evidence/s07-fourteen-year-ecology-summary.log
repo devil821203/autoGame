@@ -1,0 +1,5 @@
+2026-12-14 Asia/Taipei，調整01 S07 T13／T14、S10 T20。以 416bb67 逐日與 SQLite 稽核現行預設 Seed 73419／73420 的第 1,680 日（145,152,000 秒），前置 S04 水文地格、S07 現有生態與 S01 分段保存。
+兩組各 1,680 份日報。狼群存活數為零的日報均集中在第 1–29 日。第 30 日首個正數狼群為 73419 的 hex:11:9、73420 的 hex:8:8；第 120 日各 7 群，第 1,680 日各 8 群。兩組由第 30 日至 1,680 日各有 1,651 個連續含正數狼群的日報。
+兩份 SQLite 獨立核對均有 9 筆狼群狀態（含 1 筆數量 0）、9 個巢穴、8 隻狼，狼升階歷史 0。這份正常 Seed 長測觀測實際群落恢復及存續；個體升階另依既有專項測試，其他多年里程碑仍續跑。
+測試 4/4。逐日用 PowerShell Get-Content -LiteralPath <day-*.json> -Raw | ConvertFrom-Json，比對 Seed、日期及 Ecology 的正數 Count。持久化由 dotnet <Headless.dll> --demo-ecology-audit <d11-current.sqlite> 並核對 WorldSeconds=145152000。
+原始 .tools/s10-revised-d1680/734*-ecology-{daily,snapshot}.json，與 .tools/s02-meditation-mindset/new-profile/seed-734*/day-*.json。修改僅驗收文件，未增加族群、資源或刷新。
