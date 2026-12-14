@@ -1,0 +1,8 @@
+2026-12-14 S10/T20 exact pure d3a71b7 extended-run first year for two new games. 73419 50-year goal and 73420 100-year goal. `--demo-soak <root> <seed> <50|100> --checkpoint-days 30`.
+Per seed actual 120-day milestones, 10368000 seconds, 207372 reported evaluations, 0 days without decisions. Four independent checks each, 8/8: structure, all daily, reopened checkpoint vs original report and real settlement/order book.
+Fill counts 73/70, units 112/109; max gaps 18/12. Both samples 29 days with no positive group. These numeric summaries match historical flag off control first year. Raw .tools/s10-d3a71b7-{fifty-year,century}/year1-*.log.
+Additional read-only Brotli 4MiB lossless experiment for the two complete staged historical 6246a0e decade SQLite files. 2/2 byte-identical expanded source hashes; current save encoding unchanged. Raw .tools/s10-segment-compression-probe/decade-results.jsonl.
+pure d3a71b7 seed=73419 day=120 audits=4/4 bytes=530350080 SHA=F0F9AB017C22EE1C79F60F71D5241B95E126899568B0A40DB71DE4C87FA58BAD
+pure d3a71b7 seed=73420 day=120 audits=4/4 bytes=529928192 SHA=AC8B0D7FF92364ACBD8FB695EE0CACFC71CA74365014AC59058C604463629EF4
+{"File":"G:\\git\\autoGame\\.tools\\s10-6246a0e-decade-staged/seed-73419-pending-year-10.sqlite","OriginalBytes":5257568965,"CompressedBytes":192167892,"Chunks":1254,"RestoredSha256":"5CABAC7AC9C64488EAC6D04614C9C7FEF6290BDFF33539ED6B45D00040A94D90","EncodeMs":2681.3229,"DecodeMs":3946.2498}
+{"File":"G:\\git\\autoGame\\.tools\\s10-6246a0e-decade-staged/seed-73420-pending-year-10.sqlite","OriginalBytes":5235761362,"CompressedBytes":190417493,"Chunks":1249,"RestoredSha256":"0382AAC6F073AA1E02B7061784CAFF8428887EC8666CB73B7796219EDAE5AACB","EncodeMs":2521.272,"DecodeMs":4058.0238}
