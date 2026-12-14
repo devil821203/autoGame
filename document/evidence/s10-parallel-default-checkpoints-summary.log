@@ -25,3 +25,5 @@ SQLite 9916039168 bytes，分段 9905138489 bytes、SHA256 1F8DBFF5C3CA199405F87
 SQLite 11479109632 bytes，分段 11466493551 bytes／SHA256 598FA68699E4A50BDBCC44E7231689FE382DFE3EA608D3E4F16C458043BC1AA2，實際 NTFS 配置 3602690048 bytes。
 `dotnet <Headless.dll> --demo-soak-audit <root> 73420 2640`、`--demo-segmented-payload-audit <sqlite>`、`--demo-resume-audit <root> 73420`。原始 `.tools/s10-current-73420-day2640-audit/{status,daily,payload,readback}.log`。監督另把兩份世界的讀回結果保存在同目錄 `monitor-seed-*.log`。
 03:02 監督 29168 兩份 SQLite（73420 第 2640 日、73419 第 3000 日）完整讀回通過，啟動 73420 worker 8912 往第 2880 日。現行第 6000／12000 日須繼續正常推進。
+2026-12-15 03:04，啟動前測得可用提交量約 38.16 GB、可用實體約 19.17 GB，監督 31076 繼續 73420 worker 8912 至第 2880 日，另啟動 73419 worker 18944 至第 3120 日，兩個種子的 SQLite 目錄獨立。
+03:07 已觀察現行 73419 第 3002 日、73420 第 2652 日的日誌。最近驗讀仍為 3000／2640；交接 `.tools/s02-meditation-mindset/handover-4f2079f-parallel-3120.log`。中間與終點查 `.tools/s10-current-73420-day2760-audit/status.log`、`.tools/s10-current-day3120-audit/status.log`。
