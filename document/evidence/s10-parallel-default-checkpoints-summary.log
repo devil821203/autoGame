@@ -9,3 +9,5 @@ SQLite 9916039168 bytes，分段 9905138489 bytes、SHA256 1F8DBFF5C3CA199405F87
 2026-12-15 01:35 Asia/Taipei，現行 73420 第 2400 日正常保存，以 4f2079f 核對日報、分段校驗及完整讀回 3/3，失敗 0。監督 22416 先後讀回現行 73419 第 2760 日與 73420 第 2400 日，於 01:35 啟動 73419 worker 14412 向第 3000 日。
 第 2400 日 207360000 模擬秒、2400 份日報、4147212 次決策，末成交第 277 日，結尾空窗 2123 日，初始 29 日未形成有效狼群。SQLite 10436431872 bytes，分段 10424960979 bytes、SHA256 7C8D5A12FC065625EE540A9D77064B0C88D340BE8165F786923CA6D9FDC3A504，NTFS 實體資料配置 3281985536 bytes。
 `dotnet <Headless.dll> --demo-soak-audit <root> 73420 2400`、`--demo-segmented-payload-audit <sqlite>`、`--demo-resume-audit <root> 73420`。原始 `.tools/s10-current-day2400-audit/{status,daily,payload,seed-73420-day-2400-resume-audit}.log`；另保存 73419 第 2760 日當次讀回。
+2026-12-15 01:37，以提交量剩餘約 37.50 GB、實體可用約 17.69 GB 為本輪啟動基準。監督 16348 保留 73419 worker 14412 至第 3000 日，並啟動 73420 worker 25184 至第 2520 日，寫入鎖依種子分開。01:39 觀察到第 2769／2401 日日報。新監督以不同檔名保存下一次兩份完整讀回輸出。
+交接 `.tools/s02-meditation-mindset/handover-4f2079f-parallel-next.log`；指定停點的稽核排程 `.tools/s10-current-day2880-audit/status.log` 與 `.tools/s10-current-73420-day2520-audit/status.log`；仍以第 2760／2400 日為最近已驗存檔。
