@@ -27,6 +27,21 @@ internal static class ActionRuntimeIntegrity
             w.Events.Where(e => e.Kind != "ActionPhaseChanged" &&
                 e.ActionId is not null && receiptActions.Contains(e.ActionId));
         var actionEvents = receiptEvents.ToLookup(e => e.ActionId, StringComparer.Ordinal);
+        var activeWorkIds = (w.Time.EquipmentRepair?.Work.Select(task => task.Intent.Id) ?? [])
+            .Concat(w.Time.MarketOrders?.Commands.Select(task => task.Intent.Id) ?? [])
+            .Concat(w.MortalTrainingWork.Select(task => task.Intent.Id))
+            .Concat(w.LifeSystem?.Work.Select(task => task.Intent.Id) ?? [])
+            .Concat(w.Scheduled.Where(item => item.Intent.Kind == ActionKind.Travel).Select(item => item.Intent.Id))
+            .ToHashSet(StringComparer.Ordinal);
+        var scheduledWork = w.Scheduled
+            .Where(item => item.Intent.Kind is ActionKind.Transfer or ActionKind.LearnMethod or ActionKind.Gather or
+                ActionKind.SectGather or ActionKind.ConstructBuilding)
+            .Select(item => (item.Intent.Id, item.Intent.Kind))
+            .ToHashSet();
+        var deferredWork = w.Time.Deferred
+            .Where(item => UsesDeferredWork(item.Intent.Kind))
+            .Select(item => (item.Intent.Id, item.Intent.Kind))
+            .ToHashSet();
         bool Owner(string id)=>owners.Contains(id);
         foreach(var pair in runtime.Actions)
         {
@@ -201,8 +216,12 @@ internal static class ActionRuntimeIntegrity
                     throw new InvalidDataException("R2 scheduled transfer reservation does not match ledger/action: " + a.Id);
                 }
             }
-            bool work=a.Kind==ActionKind.Rest&&!ActionLifecycle.Terminal(a.Phase)&&(w.Characters.Single(c=>c.Id==a.ActorId).Stamina?.Resting==true||w.Time.ApRestingActors.Contains(a.ActorId))||w.Time.EquipmentRepair?.Work.Any(t=>t.Intent.Id==a.Id)==true||w.Time.MarketOrders?.Commands.Any(t=>t.Intent.Id==a.Id)==true||w.MortalTrainingWork.Any(t=>t.Intent.Id==a.Id)||w.LifeSystem?.Work.Any(t=>t.Intent.Id==a.Id)==true||w.Time.Deferred.Any(t=>t.Intent.Id==a.Id&&t.Intent.Kind==a.Kind&&(ActionLifecycle.AdditionalDeferred(a.Kind)||ActionLifecycle.PartyHuntCommand(a.Kind)||ActionLifecycle.SectCommand(a.Kind)||ActionLifecycle.EquipmentChange(a.Kind)||MissionActions.IsMission(a.Kind)||a.Kind is ActionKind.Transfer or ActionKind.Buy or ActionKind.Sell or ActionKind.UseMedicine))||w.Scheduled.Any(t=>t.Intent.Id==a.Id&&(t.Intent.Kind==ActionKind.Travel||t.Intent.Kind==ActionKind.Transfer&&a.Kind==ActionKind.Transfer||t.Intent.Kind==ActionKind.LearnMethod&&a.Kind==ActionKind.LearnMethod||t.Intent.Kind==ActionKind.Gather&&a.Kind==ActionKind.Gather||t.Intent.Kind==ActionKind.SectGather&&a.Kind==ActionKind.SectGather||t.Intent.Kind==ActionKind.ConstructBuilding&&a.Kind==ActionKind.ConstructBuilding));
-            if(work==ActionLifecycle.Terminal(a.Phase))throw new InvalidDataException("R2 action/work terminal mismatch: "+a.Id);
+            bool terminal = ActionLifecycle.Terminal(a.Phase);
+            bool restingWork = a.Kind == ActionKind.Rest && !terminal &&
+                (actors[a.ActorId].Stamina?.Resting == true || w.Time.ApRestingActors.Contains(a.ActorId));
+            bool work = restingWork || activeWorkIds.Contains(a.Id) ||
+                scheduledWork.Contains((a.Id, a.Kind)) || deferredWork.Contains((a.Id, a.Kind));
+            if (work == terminal) throw new InvalidDataException("R2 action/work terminal mismatch: " + a.Id);
         }
         foreach(var id in w.MortalTrainingWork.Select(t=>t.Intent.Id).Concat(w.LifeSystem?.Work.Select(t=>t.Intent.Id)??[]).Concat(w.Scheduled.Where(t=>t.Intent.Kind==ActionKind.Travel).Select(t=>t.Intent.Id)))
             if(!runtime.Actions.ContainsKey(id))throw new InvalidDataException("Live work missing R2 action instance");
@@ -300,4 +319,9 @@ internal static class ActionRuntimeIntegrity
         kind is ActionKind.PublishMission or ActionKind.AcceptMission or ActionKind.CancelMission or ActionKind.Rest ||
         ActionLifecycle.EquipmentChange(kind) || ActionLifecycle.AdditionalDeferred(kind) ||
         ActionLifecycle.PartyHuntCommand(kind) || ActionLifecycle.SectCommand(kind);
+
+    private static bool UsesDeferredWork(ActionKind kind) =>
+        ActionLifecycle.AdditionalDeferred(kind) || ActionLifecycle.PartyHuntCommand(kind) ||
+        ActionLifecycle.SectCommand(kind) || ActionLifecycle.EquipmentChange(kind) || MissionActions.IsMission(kind) ||
+        kind is ActionKind.Transfer or ActionKind.Buy or ActionKind.Sell or ActionKind.UseMedicine;
 }
