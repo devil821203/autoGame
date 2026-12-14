@@ -1,0 +1,11 @@
+調整01-20261213 S10／S05 ｜ 2026-12-14 14:43 Asia/Taipei ｜ Source 5ae7e6e
+純 Git 整合核心 762/762，工作樹另含既有修改 777/777，Windows ZIP 51/51。
+兩份新版預設開局（MeditationRecovery=2）第600日逐日稽核通過；各600份日報和 1,036,812 次決策，零決策空白日。
+預設群 seed 73419／73420 市場各51個成交日，末次第257／277日，閉窗343／323日；兩者皆有29日無存活狼族群。
+新版 seed 73420 D600 SQLite checkpoint audit PASS，world_seconds=51840000。
+純 5ae7e6e 讀舊種子73419第2070日 SQLite 9,019,088,896 bytes，與既有 JSON 逐欄相符（world_seconds=178848000）；檔長與寫入時間未變。
+隔離 wage3＋scarce farm0.92 種子73419第600日：人口126、出生6、宗門庫存20,113、實付工資151,380、未付款班次0、發幣15,020、閉窗364日；每日與 SQLite audit 通過。
+來源：.tools/s10-new-profile-day600-audit/、.tools/s10-5ae7e6e-compatibility/parity.log、.tools/s05-h09-wage3-water92/73419-day600-{fiscal,daily,checkpoint}.*、.tools/s10-current-worktree-5ae7e6e/full.log。
+指令：dotnet <headless>/Headless.dll --demo-soak-audit <profile-folder> <seed> 600；dotnet <headless>/Headless.dll --demo-checkpoint-audit <d11-current.sqlite> <day-NNNNNN.json>；dotnet <acceptance>/Acceptance.dll。
+必要後續：S10 D6000／D12000 並逐日、SQLite、市場及生態稽核，S05 候選兩種子十年，S11 目標硬體、人工遊玩及視聽驗收。
+財政稽核：dotnet .tools/s05-long-population-audit/fiscal/Probe.dll <d11-current.sqlite>。
