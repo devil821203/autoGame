@@ -63,6 +63,10 @@ public static class DemoSoakAudit
         var ecology = map.Ecology ?? throw new InvalidDataException("Missing ecology snapshot");
         var denNodes = (map.NodeHistory ?? []).Where(node => node.Kind == HexWorldNodeKind.MonsterDen).ToArray();
         var linkedActors = map.EcologyCombatants ?? [];
+        long? habitatDay = world.Time is { Rules.TicksPerDay: > 0 } time
+            ? world.Clock.Tick / time.Rules.TicksPerDay
+            : null;
+        var wolfRules = map.DemoWildlifeDanger?.HuntEncounter?.SpiritWolf;
         var settlements = world.Events.Where(entry => entry.Kind is "EcologyCombatSettled" or "MonsterDenClosed").ToArray();
         var battles = world.Combats.Where(battle => linkedActors.ContainsKey(battle.DefenderId) ||
             linkedActors.ContainsKey(battle.InitiatorId));
@@ -84,8 +88,23 @@ public static class DemoSoakAudit
             ecology.Populations, Dens = denNodes, Danger = danger,
             SmallGame = DemoWildHuntingActions.SummarizeForAudit(world),
             Combatants = world.Characters.Where(actor => linkedActors.ContainsKey(actor.Id))
-                .Select(actor => new { actor.Id, actor.Health, Population = linkedActors[actor.Id],
-                    WolfRank = actor.DemoWolfRank, WolfGrowthDay = actor.DemoWolfGrowthDay }),
+                .Select(actor =>
+                {
+                    int? baseLevel = null;
+                    int? effectiveLevel = null;
+                    if (actor.HexPosition is { } cell && map.DemoSpiritField is { } field && habitatDay is { } day)
+                    {
+                        baseLevel = SpiritualEnergy.BaseLevel(cell, field.Veins);
+                        effectiveLevel = SpiritualEnergy.ReadField(field, cell, day).EffectiveLevel;
+                    }
+                    return new
+                    {
+                        actor.Id, actor.Health, Population = linkedActors[actor.Id],
+                        WolfRank = actor.DemoWolfRank, WolfGrowthDay = actor.DemoWolfGrowthDay,
+                        HabitatCell = actor.HexPosition, HabitatBaseSpirit = baseLevel, HabitatEffectiveSpirit = effectiveLevel
+                    };
+                }),
+            WolfGrowthRules = wolfRules is null ? null : new { wolfRules.GrowthIntervalDays, wolfRules.MaximumRank },
             WolfMaturations = world.Events.Where(item => item.Kind == "SpiritWolfMatured")
                 .Select(item => new { WolfId = item.ActionId, item.Tick, item.Detail }),
             Battles = battles, Settlements = settlements

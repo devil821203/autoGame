@@ -1,0 +1,4 @@
+2026-12-14 S07 T14／F33。唯讀 `--demo-ecology-audit` 在既有 Combatants 附棲地、基礎及有效靈氣，並列升階間隔和最高階。保留既有欄位、遊戲規則、原存檔與原先 1200 份日報。
+現行第1200日兩個獨立自然種子皆8隻存活妖狼、三階，原棲地的基礎及有效靈氣皆3。規則每7日檢查、最高4階，需棲地有效靈氣高於現階。讀回時這項條件兩個樣本均未滿足，與既有十年無升階紀錄相容。另行唯讀遍歷指出兩世界當時未占用、符合通常巢址條件的平地最高有效靈氣皆3，四階以上0格。
+dotnet build <checkout/src/Headless/Headless.csproj> -c Release -p:NuGetAudit=false -m:1 -o .tools/s07-habitat-audit/out；dotnet <out>/Headless.dll --demo-ecology-audit <seed-day1200.sqlite> 兩份各一次。核對未改的既有欄及全部存活個體的新增欄位。原始 `.tools/s07-habitat-audit/{build.log,comparison.log,73419.log,73420.log}`。初版臨時獨立探針把基礎靈氣誤讀為傳回型別的屬性，改用現行 SpiritualEnergy.BaseLevel 後完成兩份；原始 `.tools/s07-ten-year-habitat/`。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s07-habitat-audit/acceptance；dotnet <acceptance>/Acceptance.dll --hex-geometry-only 84/84，--sqlite-only 19/19，失敗0。專項含具備足夠靈氣時的既有升階規則。
