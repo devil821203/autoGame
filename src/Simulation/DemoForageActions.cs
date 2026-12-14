@@ -53,17 +53,24 @@ public static class DemoForageActions
         var awards = world.Ledger.Where(entry => entry.From == Source || entry.Reason == Reward).ToLookup(entry => entry.ActionId);
         var quantities = new Dictionary<(HexCoord Cell, long Day), int>();
         var capacities = new Dictionary<HexCoord, int>();
+        var sites = (map.NodeHistory ?? []).Where(node => node.Kind == HexWorldNodeKind.OrganizationSite).ToArray();
+        var recordedSiteIds = sites.Select(node => node.SourceId).ToHashSet(StringComparer.Ordinal);
+        var fixedSites = map.Sites.Where(site => !recordedSiteIds.Contains(site.Id)).Select(site => site.Anchor).ToHashSet();
+        var siteHistory = sites.ToLookup(node => node.Anchor);
+        // Receipts and site lifecycles store ticks, so operations in the same tick are ordered by their live checks.
         long previousTick = 0;
         foreach (var harvest in forage.Harvests)
         {
             if (harvest.Tick < previousTick || harvest.Tick > world.Clock.Tick || !ids.Add(harvest.ActionId) ||
-                !processed.Contains(harvest.ActionId) || !actors.Contains(harvest.ActorId) || !terrain.TryGetValue(harvest.Site, out var ground))
+                !processed.Contains(harvest.ActionId) || !actors.Contains(harvest.ActorId) || !terrain.TryGetValue(harvest.Site, out var ground) ||
+                fixedSites.Contains(harvest.Site) || siteHistory[harvest.Site].Any(site => site.CreatedAt < harvest.Tick &&
+                    (site.ClosedAt is null || site.ClosedAt > harvest.Tick)))
                 throw new InvalidDataException("Invalid wild food harvest");
             previousTick = harvest.Tick;
             var key = (harvest.Site, harvest.Tick / time.Rules.TicksPerDay);
             quantities[key] = quantities.GetValueOrDefault(key) + 1;
             if (!capacities.TryGetValue(harvest.Site, out int capacity))
-                capacities[harvest.Site] = capacity = Capacity(map, ground, forage.Rules);
+                capacities[harvest.Site] = capacity = HabitatCapacity(map, ground, forage.Rules);
             if (quantities[key] > capacity || awards[harvest.ActionId].Count() != 1 ||
                 !awards[harvest.ActionId].Any(entry => entry.ResourceId == "food" && entry.Quantity == 1 && entry.From == Source &&
                     entry.To == harvest.ActorId && entry.Tick == harvest.Tick && entry.Reason == Reward))
@@ -72,10 +79,12 @@ public static class DemoForageActions
         if (awards.Count != ids.Count) throw new InvalidDataException("Unbacked wild food issuance");
     }
 
-    private static int Capacity(HexMapState map, HexTile ground, DemoForageRules rules)
+    private static int Capacity(HexMapState map, HexTile ground, DemoForageRules rules) =>
+        map.Sites.Any(site => site.Anchor == ground.Coord) ? 0 : HabitatCapacity(map, ground, rules);
+
+    private static int HabitatCapacity(HexMapState map, HexTile ground, DemoForageRules rules)
     {
-        if (!HexNavigation.Passable(ground) || ground.Settlement is not null || ground.PlaceId is not null ||
-            map.Sites.Any(site => site.Anchor == ground.Coord))
+        if (!HexNavigation.Passable(ground) || ground.Settlement is not null || ground.PlaceId is not null)
             return 0;
         int forest = ground.Forest
             ? rules.ForestDailyLimit + (FreshWater.At(map, ground.Coord) == FreshWaterLevel.Abundant ? rules.AbundantWaterBonus : 0)

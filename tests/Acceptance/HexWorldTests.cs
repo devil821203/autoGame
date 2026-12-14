@@ -1337,6 +1337,40 @@ internal static class HexWorldTests
             }
             finally { if (File.Exists(path)) File.Delete(path); }
         }),
+        ("S04 a newly established site keeps prior shore receipts and blocks later gathering", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "sect-leader");
+            var world = PlayableDemoScenario.Create("Shore site history", 73419, role);
+            var map = world.HexMap!;
+            var lakes = map.Tiles.Where(tile => tile.Terrain == HexTerrain.Lake).Select(tile => tile.Coord).ToHashSet();
+            int actorIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var actor = world.Characters[actorIndex];
+            int tileIndex = map.Tiles.FindIndex(tile => !tile.Forest && HexNavigation.Passable(tile) &&
+                tile.Settlement is null && tile.PlaceId is null && !map.Sites.Any(site => site.Anchor == tile.Coord) &&
+                tile.Coord.Neighbors().Any(lakes.Contains) && RegionGeometry.At(map, tile.Coord) is not null);
+            var anchor = map.Tiles[tileIndex].Coord;
+            world.Characters[actorIndex] = actor with
+            {
+                HexPosition = anchor, RegionId = RegionGeometry.At(map, anchor)!.Id, DemoLocationId = anchor.ToString()
+            };
+            map.Tiles[tileIndex] = map.Tiles[tileIndex] with { LocalOrganizationId = actor.OrganizationId };
+            var template = map.Sites.First(site => site.OrganizationId == actor.OrganizationId);
+            var site = template with { Id = "shore-history-outpost", Anchor = anchor };
+            var simulation = new SimulationEngine(world);
+            var gather = new ActionIntent("before-shore-site", actor.Id, anchor.ToString(), "food", 1, 0,
+                DecisionSource.Player, ActionKind.GatherWildFood);
+            simulation.Submit(gather);
+            simulation.AdvanceTo(DiscreteTime.SecondsPerStep(world) * 2L);
+            Check(simulation.Snapshot().HexMap!.DemoForage!.Harvests.Single().ActionId == gather.Id &&
+                simulation.EstablishHexSite(site, "after-shore-foraging", actor.Id),
+                "A valid earlier harvest prevented the normal site establishment");
+            var occupied = simulation.Snapshot();
+            WorldIntegrity.Validate(occupied);
+            Check(DemoForageActions.Available(occupied, actor.Id, anchor) is null &&
+                occupied.HexMap!.DemoForage!.Harvests.Single().ActionId == gather.Id,
+                "A new site erased the existing harvest or still permitted further gathering");
+        }),
         ("S04 a traveler without a shop can hunt one real ration and continue the saved route", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

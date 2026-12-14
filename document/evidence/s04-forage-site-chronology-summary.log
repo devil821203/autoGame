@@ -1,0 +1,5 @@
+2026-12-14 S04/S05: previous harvest receipts survive valid shore-site establishment. Current active sites still block current harvests.
+Native engine regression uses actual shared gather action and SimulationEngine.EstablishHexSite, then full world integrity and existing receipt match. No additional fields or saved schema changes.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1. --hex-geometry-only 84 passed, 0 failed; full worktree 772 passed, 0 failed. Existing players' modified acceptance files remain in working overlay.
+Raw .tools/s04-forage-site-history/{build.log,hex.log,full.log}. Exact package validation and human operation pending.
+PASS S04 a newly established site keeps prior shore receipts and blocks later gathering

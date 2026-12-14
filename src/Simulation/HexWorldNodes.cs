@@ -46,12 +46,13 @@ public sealed class HexWorldNodes
             !map.Tiles.Any(t => t.Coord == site.Anchor && t.LocalOrganizationId == owner && HexNavigation.Passable(t)) ||
             map.Sites.Any(s => s.Id == site.Id || s.Anchor == site.Anchor && s.OrganizationId is not null))
             return false;
-        var draft = WorldCodec.Clone(world);
-        draft.HexMap!.Sites.Add(site);
-        try { WorldIntegrity.Validate(draft); }
-        catch (InvalidDataException) { return false; }
         var node = new HexWorldNode(site.Id, HexWorldNodeKind.OrganizationSite, site.Anchor,
             site.Id, owner, world.Clock.Tick, eventId);
+        var draft = WorldCodec.Clone(world);
+        draft.HexMap!.Sites.Add(site);
+        draft.HexMap.NodeHistory = [.. Snapshot(), node];
+        try { WorldIntegrity.Validate(draft); }
+        catch (InvalidDataException) { return false; }
         if (!Establish(world, node)) return false;
         map.Sites.Add(site with { Slots = [.. site.Slots] });
         return true;
