@@ -1,0 +1,5 @@
+2026-12-14 S09 T19。v06 男女兩張圖均保留 v05 全部294912像素，384×896。新增交付搬運調整布包的第二幀，以及實際修練交疊雙手的第二幀。四張第二幀腳底 y=118。搬運4 FPS、修練2 FPS。
+OpenAI ImageGen，母版 `source_art/qingyun_demo/wanderer_carry_cultivate_alternate_v01.png` SHA256 E5AA421644040663362D684B0B3007FA22F73529F0AE07259DD0AB480ACFA881。提示詞同目錄 prompt v01。執行男 7EFD42CA301499F6A21DED539D6BD88ECBEF76D86F65604C5D093EB24FDB2CF9；女 3BCEC938CF99FF24F580A85997527B9728E51DABB3748948B79E91084D22D5CB。
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File source_art/qingyun_demo/build_wanderer_crafting_activity_atlases.ps1 -IncludeCarryCultivateAlternate。隔離 dotnet build <checkout/src/Presentation/CultivationGame.csproj> -c Debug -m:1 -p:NuGetAudit=false，0警告0錯誤。
+Godot4.7.2 --path <checkout/src/Presentation> --resolution <1280x720|1920x1080> -- --playable-demo --map-daylight-smoke。1280／1920兩尺寸×男女×搬運／修練 8/8。既有休息、進食、地圖可見性、工作姿勢同場回歸 2/2。測試使用正常交貨與讀回正常修練。原始 .tools/s09-carry-cultivate-cycle-final/{build-verified.log,verified-*.out.log,verified-*.err.log,pixels.log}。
+先修正奇數母版對半取格、C# 測試 tuple 目標型別及未指定外觀的正常載入回退。既有交付、命令、修練規則保持由領域層決定。人工美術與正式權利待驗。

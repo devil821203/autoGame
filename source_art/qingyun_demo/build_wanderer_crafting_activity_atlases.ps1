@@ -2,7 +2,8 @@
 param(
     [Parameter(ParameterSetName = 'Craft')][switch]$IncludeAlternate,
     [Parameter(ParameterSetName = 'Field')][switch]$IncludeFieldAlternate,
-    [Parameter(ParameterSetName = 'Rest')][switch]$IncludeRestAlternate
+    [Parameter(ParameterSetName = 'Rest')][switch]$IncludeRestAlternate,
+    [Parameter(ParameterSetName = 'CarryCultivate')][switch]$IncludeCarryCultivateAlternate
 )
 
 $ErrorActionPreference = 'Stop'
@@ -14,15 +15,16 @@ $master, $baseVersion, $outputVersion, $baseRows = switch ($PSCmdlet.ParameterSe
     'Craft' { 'wanderer_crafting_poses_alternate_v01.png', 'v02', 'v03', 3 }
     'Field' { 'wanderer_field_poses_alternate_v01.png', 'v03', 'v04', 4 }
     'Rest' { 'wanderer_rest_meal_alternate_v01.png', 'v04', 'v05', 5 }
+    'CarryCultivate' { 'wanderer_carry_cultivate_alternate_v01.png', 'v05', 'v06', 6 }
 }
 $source = [Drawing.Bitmap]::new((Join-Path $PSScriptRoot $master))
 $cell = 128
 $foot = 118
 
 try {
-    if ($source.Width % 2 -ne 0 -or $source.Height % 2 -ne 0 ) { throw 'Expected a 2 by 2 master.' }
-    $halfWidth = $source.Width / 2
-    $halfHeight = $source.Height / 2
+    if ($source.Width -lt 2 * $cell -or $source.Height -lt 2 * $cell) { throw 'Expected a 2 by 2 master.' }
+    $halfWidth = [int][Math]::Floor($source.Width / 2)
+    $halfHeight = [int][Math]::Floor($source.Height / 2)
     $previousAtlases = 'wanderer_activities_placeholder', 'wanderer_female_activities_placeholder'
     for ($row = 0; $row -lt $previousAtlases.Count; $row++) {
         $name = $previousAtlases[$row]
@@ -63,6 +65,8 @@ try {
                 $rect = [Drawing.Rectangle]::FromLTRB($left - 2, $top - 2, $right + 3, $bottom + 3)
                 $maxWidth, $maxHeight = if ($IncludeRestAlternate) {
                     if ($column -eq 0) { 100.0, 67.0 } else { 89.0, 108.0 }
+                } elseif ($IncludeCarryCultivateAlternate) {
+                    if ($column -eq 0) { 89.0, 108.0 } else { 88.0, 102.0 }
                 } else { 105.0, 92.0 }
                 $scale = [Math]::Min($maxWidth / $rect.Width, $maxHeight / $rect.Height)
                 $width = [int][Math]::Round($rect.Width * $scale)

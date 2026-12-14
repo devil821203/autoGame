@@ -15,8 +15,8 @@
         "walk_frames": 6,
         "walk_fps": 10,
         "activities": {
-          "atlas": "res://assets/characters/animations/wanderer_activities_placeholder_v05.png",
-          "poses": ["gather", "build", "cultivate", "rest", "eat", "carry", "pharmacy", "smith", "", "pharmacy", "smith", "", "gather", "build", "", "rest", "eat"]
+          "atlas": "res://assets/characters/animations/wanderer_activities_placeholder_v06.png",
+          "poses": ["gather", "build", "cultivate", "rest", "eat", "carry", "pharmacy", "smith", "", "pharmacy", "smith", "", "gather", "build", "", "rest", "eat", "", "carry", "cultivate"]
         }
       }
     },
@@ -34,8 +34,8 @@
         "walk_frames": 6,
         "walk_fps": 10,
         "activities": {
-          "atlas": "res://assets/characters/animations/wanderer_female_activities_placeholder_v05.png",
-          "poses": ["gather", "build", "cultivate", "rest", "eat", "carry", "pharmacy", "smith", "", "pharmacy", "smith", "", "gather", "build", "", "rest", "eat"]
+          "atlas": "res://assets/characters/animations/wanderer_female_activities_placeholder_v06.png",
+          "poses": ["gather", "build", "cultivate", "rest", "eat", "carry", "pharmacy", "smith", "", "pharmacy", "smith", "", "gather", "build", "", "rest", "eat", "", "carry", "cultivate"]
         }
       }
     }
