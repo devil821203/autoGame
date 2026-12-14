@@ -1,0 +1,6 @@
+2026-12-14 Asia/Taipei，調整01 S10／T20。新版 Demo 預設 MeditationRecovery=2，兩種子均實際發布第 1,440 日（120 日／年，124,416,000 秒）。
+73419／73420 各 1,440 日報、2,488,332 次決策、無空白決策日。居民 300、聚落人口 120；環境完整序列各有 29 日無正數生態族群。末成交第 257／277 日，末段無成交 1,183／1,163 日。
+73419：6,294,413,312 bytes SQLite；有效分段 6,287,488,995 bytes，SHA256 4E7B42F6328368F27B8E0E824E9C8BF7D35142875B4312AC70F3ADF8D696553A。全日報、分段及相同日報存讀 3/3；存讀原始輸出為 post-ten-73419-resume-verify.log。
+73420：6,297,473,024 bytes SQLite；有效分段 6,290,545,032 bytes，SHA256 2A99AB716A15B1DE36020668132D17CF544774E33D3FD57DE8111ADAE9789A8C。全日報、分段、相同日報存讀、市場與生態 5/5；99 筆成交／138 單位、期末 8 個正數生態族群。
+執行純 Git 2dffa49 的 Headless.dll。指令：dotnet <Headless> --demo-soak-audit <root> <seed> 1440、--demo-segmented-payload-audit <sqlite>、--demo-checkpoint-audit <sqlite> <原日報>；第二種子另跑 --demo-market-audit <sqlite>、--demo-ecology-audit <sqlite>。
+原始輸出 .tools/s10-revised-d1440/、.tools/s02-meditation-mindset/post-ten-{status,73419-resume-verify,73420-to-day1440}.log。主管 29192 於 16:30:37 啟動 PID 30728，73419 續行至第 1,680 日。後續必要里程碑第 6,000／12,000 日。舊設定的長測維持獨立。
