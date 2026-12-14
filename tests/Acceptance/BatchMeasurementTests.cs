@@ -36,6 +36,9 @@ internal static class BatchMeasurementTests
         string sparse = CreateRun("sparse", out string sparseSeed);
         string corrupt = CreateRun("corrupt", out string corruptSeed);
         string paused = CreateRun("paused", out string pausedSeed);
+        string importedRun = Path.Combine(parent.FullName, "imported");
+        string importedSeed = Directory.CreateDirectory(Path.Combine(importedRun, $"seed-{seed}")).FullName;
+        string otherSeed = Directory.CreateDirectory(Path.Combine(importedRun, $"seed-{seed + 1}")).FullName;
         try
         {
             Cultivation.Headless.DemoSoak.Run(baseline, seed, 1);
@@ -89,6 +92,38 @@ internal static class BatchMeasurementTests
                 File.Exists(Path.Combine(pausedSeed, $"day-{pauseDay:D6}.json")) &&
                 !File.Exists(Path.Combine(pausedSeed, $"day-{pauseDay + 1:D6}.json")),
                 "Stopping outside the regular cadence did not publish exactly the requested checkpoint");
+
+            File.Copy(pausedCheckpoint, Path.Combine(importedSeed, "d11-current.sqlite"));
+            string laterReport = $"day-{pauseDay + 1:D6}.json";
+            File.Copy(Path.Combine(baselineSeed, laterReport), Path.Combine(importedSeed, laterReport));
+            string matchingReport = $"day-{pauseDay:D6}.json";
+            string importedReport = Path.Combine(importedSeed, matchingReport);
+            try
+            {
+                Cultivation.Headless.DemoSoakAudit.VerifyResumeCheckpoint(importedRun, seed);
+                throw new Exception("Resume audit accepted a later report in place of the saved day");
+            }
+            catch (FileNotFoundException error) when (error.FileName == importedReport) { }
+
+            File.Copy(Path.Combine(pausedSeed, matchingReport), importedReport);
+            Check(Cultivation.Headless.DemoSoakAudit.VerifyResumeCheckpoint(importedRun, seed) ==
+                (pauseDay, daySeconds * pauseDay), "Resume audit did not select the day actually stored in SQLite");
+            File.WriteAllText(importedReport, altered.ToJsonString());
+            try
+            {
+                Cultivation.Headless.DemoSoakAudit.VerifyResumeCheckpoint(importedRun, seed);
+                throw new Exception("Resume audit accepted an edited report for the saved day");
+            }
+            catch (InvalidDataException error) when (error.Message.Contains("Checkpoint report mismatch")) { }
+
+            File.Copy(pausedCheckpoint, Path.Combine(otherSeed, "d11-current.sqlite"));
+            try
+            {
+                Cultivation.Headless.DemoSoakAudit.VerifyResumeCheckpoint(importedRun, seed + 1);
+                throw new Exception("Resume audit accepted a world filed under a different seed");
+            }
+            catch (InvalidDataException error) when (error.Message.Contains("Checkpoint seed")) { }
+
             Cultivation.Headless.DemoSoak.Run(paused, seed, 10, checkpointDays: 30, stopAfterDay: pauseDay);
             try
             {
@@ -121,12 +156,14 @@ internal static class BatchMeasurementTests
         }
         finally
         {
-            foreach (string folder in new[] { baselineSeed, sparseSeed, corruptSeed, pausedSeed })
+            string[] folders = [baselineSeed, sparseSeed, corruptSeed, pausedSeed, importedSeed, otherSeed];
+            foreach (string folder in folders)
             {
                 foreach (string file in Directory.EnumerateFiles(folder)) File.Delete(file);
                 Directory.Delete(folder);
-                Directory.Delete(Path.GetDirectoryName(folder)!);
             }
+            foreach (string run in folders.Select(folder => Path.GetDirectoryName(folder)!).Distinct())
+                Directory.Delete(run);
             parent.Delete();
         }
 

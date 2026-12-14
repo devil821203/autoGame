@@ -53,6 +53,13 @@ try
         DemoSoakAudit.CheckpointReport(checkpointPath, reportPath);
         return 0;
     }
+    if (args is ["--demo-resume-audit", var resumeRoot, var resumeSeed])
+    {
+        ulong requestedSeed = ulong.Parse(resumeSeed);
+        var (day, seconds) = DemoSoakAudit.VerifyResumeCheckpoint(resumeRoot, requestedSeed);
+        Console.WriteLine($"D11_RESUME_AUDIT_PASS seed={requestedSeed} day={day} world_seconds={seconds}");
+        return 0;
+    }
     if (args is ["--demo-segmented-payload-audit", var segmentedSnapshot])
     {
         var payload = SqliteWorldStore.VerifySegmentedPayload(segmentedSnapshot);

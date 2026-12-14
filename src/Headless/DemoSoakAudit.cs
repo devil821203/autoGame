@@ -29,6 +29,21 @@ public static class DemoSoakAudit
         Console.WriteLine($"D11_CHECKPOINT_AUDIT_PASS seed={seed} day={day} world_seconds={seconds}");
     }
 
+    public static (long Day, long WorldSeconds) VerifyResumeCheckpoint(string root, ulong expectedSeed)
+    {
+        string directory = Path.Combine(Path.GetFullPath(root), $"seed-{expectedSeed}");
+        string checkpoint = Path.Combine(directory, "d11-current.sqlite");
+        var (seed, day, seconds, json) = ReadCheckpointReport(checkpoint);
+        if (seed != expectedSeed)
+            throw new InvalidDataException($"Checkpoint seed {seed} does not match {expectedSeed}: {checkpoint}");
+
+        string report = Path.Combine(directory, $"day-{day:D6}.json");
+        if (!File.Exists(report))
+            throw new FileNotFoundException($"Published report is missing for the day-{day} checkpoint: {report}", report);
+        DemoSoak.VerifyDailyReport(report, json);
+        return (day, seconds);
+    }
+
     private sealed record ClosingPrice(string Venue, string Resource, int FirstTradeDay, int LastTradeDay,
         long FirstPrice, long LatestPrice, long MinimumClosingPrice, long MaximumClosingPrice, int TradingDays);
     private sealed record LegacyResourceFlow(string Item, Dictionary<string, long> Sources,
