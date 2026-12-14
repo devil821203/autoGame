@@ -1,0 +1,4 @@
+2026-12-14 S10 T20。本機 G: NTFS，對五份本次已驗、無程序寫入的隔離對照複本執行 Windows compact.exe /C /Q <明確檔案路徑>。不涉及遊戲存檔序列化、執行中世界或使用者原始資料。
+隔離五件合計物理配置 23,789,191,168→7,648,923,648 bytes，實省 16,140,267,520 bytes。每件以 Get-FileHash -Algorithm SHA256 前後核對，5/5。73420 D1230 壓縮後用 dotnet .tools/s10-2a0283e-pure/out/Headless.dll --demo-segmented-payload-audit <該複本> 再讀，1/1，payload 5364672756 bytes SHA256 BD949AB2D0A1A33A683F1190A98B95BBBCED3588D06AB6BE8FB98BB3C0B36ABC。
+精確檔案 `.tools/s10-015ce83-73420-day1230-overlap/older.sqlite`、`.tools/s10-015ce83-73419-day1230-overlap/older.sqlite`、`.tools/s10-current-d1140-replay/replayed-1170.sqlite`、`.tools/s10-2a0283e-day1020-overlap/older.sqlite`、`.tools/s10-636cda7-replay750-780/day780.sqlite`。若需還原磁碟屬性，使用 compact.exe /U /Q <同一複本>；遊戲仍按既有位元讀回。
+原始 `.tools/s10-015ce83-73420-day1230-overlap/archive-ntfs-check.log` 及 `.tools/s10-duplicate-archive-space/{hashes.log,compacted-sqlite-structure.log,*-duplicate.log}`。正式可攜容量與真實50／100年仍各依原工作包。
