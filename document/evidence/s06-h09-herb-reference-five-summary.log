@@ -1,0 +1,7 @@
+2026-12-14 Asia/Taipei，調整01 S06／S10 H09。純 Git 416bb67 的隔離開局，Seed 73419／73420，只在測試副本將 config/life/service-prices.json 的 MaterialPrices.herb 從 4 調為 5。訂單簿回退參考及付費服務材料價格共用該來源，現行正式設定仍為 4。遊戲規則、資產與情報無修改。
+雙種子第 360 日，現行 4→候選 5：全市場成交 97／99→91／89 筆，數量 136／138→130／128，成交日 51／51→50／49。最後成交日 257／277→264／258，候選分別多 7 日、少 19 日；主因最後改變的是獸皮成交日期。
+主市集草藥仍每個種子 16 筆、43 單位，最後第 3 日。全世界草藥 38／38→32／30 筆、71／71→65／63 份、成交金額 284／284→325／315。候選期末仍有主市集買單 12／11 份、託管 60／55、賣單 0；NPC 在場只有 0／1 份，場外各 8 份。兩個候選的外區來源存量至少 9,993 份。
+價格提高後，區域成交通量下降，主市集草藥停滯期未改善。候選保持隔離，保留測試與快照。另起 4→3 的單變項對照（主管 7292，第一 worker PID 29508）；這是待測候選。
+候選逐日、SQLite 及市場 6/6；現行第 360 日逐日 2/2；四份首年存檔讀出相同設定來源驗證 4/4。基準市場累計採十年實檔，因原日報及成交稽核證實兩個種子最後成交均在第 360 日之前，累計適用此比較。
+命令：dotnet <Headless> --demo-soak <root> <seed> 10 --checkpoint-days 120 --stop-after-day 360，--demo-soak-audit <root> <seed> 360、--demo-checkpoint-audit <sqlite> <原日報>、--demo-market-audit <sqlite>；dotnet .tools/s06-h09-herb-reference-five/measure-fixed-out/Probe.dll <year-1.sqlite> <4|5>。
+原始 .tools/s06-h09-herb-reference-five/ 的隔離設定、日報及稽核。設定讀回結果為 *-year1-price-verified.json。基準原始市場 .tools/s02-meditation-mindset/new-734*-year10-market.log。初次測試探針假定外市物件存在而擲錯；存檔的外市未開啟為既有行為，已由可選欄位方式在各自輸出位置重建、讀回，主測試均未受影響。
