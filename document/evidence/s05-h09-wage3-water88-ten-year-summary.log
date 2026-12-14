@@ -1,0 +1,6 @@
+2026-12-14 Asia/Taipei，調整01 S05 H09。隔離工資 3＋缺水農產 0.88、對照 0.92，Seed 73419／73420，均由實際存檔跑滿 1,200 日。所有數字除市場日期外，兩種子結果相同。
+0.92→0.88：期末人口均 126、出生 6、死亡 0，人口發幣 30,140→30,120。已付工資 302,580→175,965，未付班次 0→1,661，公庫 33,937→278。
+0.92→0.88：木材短缺 1,446→4,926 村日，缺量 20,232→99,527；糧食短缺 0→3,300 村日，少 69,300 單位。0.88 首次缺糧第 601 日、首次未付班次第 666 日；兩者末次均為第 1,200 日。所有缺糧收據的可售庫存都不足，871 個不同日出現負成長增量。
+0.92 與 0.88 同種子市場末次仍在 236／246 日，末段空窗 964／954 日。0.88 十年財政、糧材較弱，已完成隔離比較，保留兩種子存檔以供覆核。預設仍沿用既有規則。
+當次測試 12/12。0.88 雙種子財政、日報及 SQLite 完整讀回 6/6；兩設定在四個年度快照重算居民收據 4/4；兩份 0.88 年度快照額外核對日結與未付來源 2/2。命令：dotnet <Headless> --demo-soak-audit <root> <seed> 1200、--demo-checkpoint-audit <year-10.sqlite> <日報>、dotnet .tools/s05-long-population-audit/fiscal/Probe.dll <sqlite>、dotnet .tools/s05-h09-day600-comparison/out/Probe.dll <sqlite> 1200、dotnet .tools/s05-h09-wage3-water88/year10-demand/timeline-out/Probe.dll <sqlite>。
+原始 .tools/s05-h09-wage3-water88/{continuation-status,734*-year10-*}.log、.tools/s05-h09-wage3-water88/year10-demand/*.json。同一次覆核修正 0.92 既有報告的首胎日期：青雲第 51 日，其餘五村第 92 日；兩種子相同。
