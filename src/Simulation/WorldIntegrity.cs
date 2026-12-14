@@ -118,29 +118,7 @@ public static class WorldIntegrity
         if (ownerSet.Any(id => string.IsNullOrWhiteSpace(id) || id.StartsWith("$", StringComparison.Ordinal)) ||
             ownerSet.Count != world.Characters.Count + world.Organizations.Count || !characters.Contains(world.ControlledCharacterId))
             throw new InvalidDataException("Invalid owners or player assignment.");
-        var sequences = world.Ledger.Select(e => e.Sequence).Concat(world.Events.Select(e => e.Sequence))
-            .Concat(world.Pending.Select(e => e.Sequence)).Concat(world.Scheduled.Select(e => e.Sequence));
-        long sequenceCount = (long)world.Ledger.Count + world.Events.Count + world.Pending.Count + world.Scheduled.Count;
-        // The bitmap costs at most one byte per checked entry. Sparse histories keep the hash set.
-        var seenDense = world.NextSequence is > 0 and <= int.MaxValue && world.NextSequence <= 8 * sequenceCount
-            ? new BitArray((int)world.NextSequence)
-            : null;
-        var seenSparse = seenDense is null ? new HashSet<long>((int)Math.Min(sequenceCount, int.MaxValue)) : null;
-        foreach (long sequence in sequences)
-        {
-            if (sequence <= 0 || sequence >= world.NextSequence)
-                throw new InvalidDataException("Invalid sequence state.");
-            if (seenDense is not null)
-            {
-                int index = (int)sequence;
-                if (seenDense[index]) throw new InvalidDataException("Invalid sequence state.");
-                seenDense[index] = true;
-            }
-            else if (!seenSparse!.Add(sequence))
-            {
-                throw new InvalidDataException("Invalid sequence state.");
-            }
-        }
+        ValidateSequences(world);
         if (world.ProcessedIntentIds.Distinct(StringComparer.Ordinal).Count() != world.ProcessedIntentIds.Count)
             throw new InvalidDataException("Duplicate processed IDs.");
         var balances = new Dictionary<(string, string), long>();
@@ -337,6 +315,33 @@ public static class WorldIntegrity
         AdvancementIntegrity.Validate(world);
         CombatIntegrity.Validate(world);
         SocialIntegrity.Validate(world);
+    }
+
+    private static void ValidateSequences(WorldState world)
+    {
+        long end = world.NextSequence;
+        long total = (long)world.Ledger.Count + world.Events.Count + world.Pending.Count + world.Scheduled.Count;
+        // The bitmap costs at most one byte per checked entry. Sparse histories keep the hash set.
+        var dense = end is > 0 and <= int.MaxValue && end <= 8 * total ? new BitArray((int)end) : null;
+        var sparse = dense is null ? new HashSet<long>((int)Math.Min(total, int.MaxValue)) : null;
+        foreach (var entry in world.Ledger) Check(entry.Sequence);
+        foreach (var entry in world.Events) Check(entry.Sequence);
+        foreach (var entry in world.Pending) Check(entry.Sequence);
+        foreach (var entry in world.Scheduled) Check(entry.Sequence);
+
+        void Check(long sequence)
+        {
+            if (sequence <= 0 || sequence >= end)
+                throw new InvalidDataException("Invalid sequence state.");
+            if (dense is not null)
+            {
+                int index = (int)sequence;
+                if (dense[index]) throw new InvalidDataException("Invalid sequence state.");
+                dense[index] = true;
+            }
+            else if (!sparse!.Add(sequence))
+                throw new InvalidDataException("Invalid sequence state.");
+        }
     }
 
     private static IEnumerable<LedgerEntry> LedgerInSequenceOrder(List<LedgerEntry> ledger)
