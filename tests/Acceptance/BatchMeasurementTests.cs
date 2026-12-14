@@ -42,15 +42,19 @@ internal static class BatchMeasurementTests
             string replayName = $"day-{startDay + 1:D6}.json";
             string dayTwo = Path.Combine(baselineSeed, replayName);
             File.Copy(dayTwo, Path.Combine(sparseSeed, replayName));
-            var altered = JsonNode.Parse(File.ReadAllText(dayTwo))!;
+            string publishedReport = File.ReadAllText(dayTwo);
+            var altered = JsonNode.Parse(publishedReport)!;
             altered["Decisions"] = altered["Decisions"]!.GetValue<long>() + 1;
             string corruptReport = Path.Combine(corruptSeed, replayName);
             string corruptCheckpoint = Path.Combine(corruptSeed, "d11-current.sqlite");
             byte[] checkpointBeforeReplay = File.ReadAllBytes(corruptCheckpoint);
+            const string firstResource = "\"Resources\":[{";
+            Check(publishedReport.Contains(firstResource, StringComparison.Ordinal), "Replayed report must include resource totals");
             foreach (string invalidReport in new[]
             {
                 altered.ToJsonString(),
-                File.ReadAllText(dayTwo).Insert(1, $"\"Seed\":{seed},"),
+                publishedReport.Insert(1, $"\"Seed\":{seed},"),
+                publishedReport.Replace(firstResource, firstResource + "\"Item\":\"duplicate\",", StringComparison.Ordinal),
                 "{"
             })
             {

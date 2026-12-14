@@ -154,6 +154,11 @@ public static class DemoSoak
         {
             throw new InvalidDataException($"Invalid daily report JSON: {path}", error);
         }
+        catch (ArgumentException error)
+        {
+            // JsonNode materializes nested objects when comparing them and rejects duplicate keys.
+            throw new InvalidDataException($"Invalid daily report property: {path}", error);
+        }
     }
 
     internal static string SerializeDailyReport(ulong seed, long day, long time, WorldState sample) =>
