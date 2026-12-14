@@ -1,0 +1,8 @@
+2026-12-14 Asia/Taipei，調整01 S05 H09。隔離工資3，缺水農產水量係數由舊試驗0.92比對0.88，其他規則與同種子相同。73419／73420均實際推進第360日。
+0.88 日報、SQLite及財政六項通過。每種子人口126、出生6、糧食短缺0、未付工班0、已付工資94680。第360日每種子622092決策，成交52／54日，最後成交第236／246日、期末空窗124／114日，與0.92同日期的結果一致。
+每個種子以六個村合計，0.92→0.88。產出與購得糧食49,680→47,520，購得木材45,210→47,367。木材低於人數有186村日，兩值相同；短缺總量2,592→2,412（-6.94%），當日有可購庫存仍短缺2,502→2,322。高於最低的糧食單位4,831→2,766。
+兩種子公庫14,569→14,554，人口產幣8,972→8,952。缺木總量改善，缺木日數與市場時點無改善。需要十年核對持續性，保留原版設定及0.92的已實測十年證據。
+實際指令：dotnet <隔離Headless> --demo-soak <root> <seed> 10 --checkpoint-days 120 --stop-after-day 360；--demo-soak-audit <root> <seed> 360；--demo-checkpoint-audit <SQLite> <同日報告>；dotnet .tools/s05-long-population-audit/fiscal/Probe.dll <SQLite>；dotnet .tools/s05-h09-deficit-comparison/out/Probe.dll <SQLite>。
+證據 .tools/s05-h09-wage3-water88/{status,73419-daily,73420-daily,73419-fiscal,73420-fiscal}.log、.tools/s05-h09-deficit-comparison/{88,92}-734*.json。0.92 各種子早期收據取自同一已核對的十年 SQLite。四份需求稽核4/4。
+0.88 於16:24:49已自確實第360日續跑，監督PID19608，首個 worker 73419 PID28184 目標600。沿同兩個實際種子交替到1200日並依原財政、日報、存檔驗收。
+另行進度：舊長測73420第2280日的9,875,533,824 bytes SQLite以2dffa49逐欄讀回，D11_CHECKPOINT_AUDIT_PASS，原檔未改。證據 .tools/s10-d2040-d2070-daily/73420-day2280-checkpoint.log。
