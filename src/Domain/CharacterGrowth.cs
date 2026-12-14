@@ -8,7 +8,9 @@ public sealed record MindsetRules(int Minimum = 0, int Maximum = 100, int Initia
 public sealed record MindsetBand(int Minimum, int EfficiencyPercent);
 
 public sealed record DemoMindsetDynamics(int WorkCost, int TrainingCost, int RestRecovery, int RestTarget,
-    int CollapseThreshold, MindsetBand[] Bands)
+    int CollapseThreshold, MindsetBand[] Bands,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? MeditationRecovery = null)
 {
     public const string ConfigurationPath = "characters/playable-demo-mindset.json";
 
@@ -22,6 +24,7 @@ public sealed record DemoMindsetDynamics(int WorkCost, int TrainingCost, int Res
     public void Validate()
     {
         if (WorkCost is <= 0 or > 100 || TrainingCost is <= 0 or > 100 || RestRecovery is <= 0 or > 100 ||
+            MeditationRecovery is <= 0 or > 100 ||
             RestTarget is < 0 or > 100 || CollapseThreshold is <= 0 or >= 100 || RestTarget <= CollapseThreshold ||
             Bands is not { Length: > 0 } || Bands[^1]?.Minimum != 0)
             throw new InvalidDataException($"{ConfigurationPath}: invalid costs, recovery, threshold or bands");

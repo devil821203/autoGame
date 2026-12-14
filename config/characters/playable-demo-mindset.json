@@ -2,6 +2,7 @@
   "WorkCost": 1,
   "TrainingCost": 1,
   "RestRecovery": 2,
+  "MeditationRecovery": 2,
   "RestTarget": 50,
   "CollapseThreshold": 10,
   "Bands": [

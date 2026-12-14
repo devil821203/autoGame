@@ -216,6 +216,57 @@ internal static class MortalTrainingActionTests
                 Directory.Delete(folder);
             }
         }),
+        ("S02 Demo meditation recovers mindset at segment completion", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Meditation mindset", 73419, role);
+            var rules = world.MindsetRules!.DemoDynamics!;
+            int recovery = rules.MeditationRecovery ?? throw new InvalidOperationException("Missing Demo meditation recovery");
+            int initial = Math.Max(0, rules.RestTarget - recovery - 1);
+            Player(world, actor => actor with { Mindset = initial });
+            var legacy = WorldCodec.Clone(world);
+            legacy.MindsetRules = legacy.MindsetRules! with { DemoDynamics = rules with { MeditationRecovery = null } };
+            long segment = DiscreteTime.SecondsPerStep(world) * world.MortalActionRules!.DurationTicks;
+            var meditation = new ActionIntent("restore-mindset", world.ControlledCharacterId, world.ControlledCharacterId,
+                "qi", 2, 0, DecisionSource.Player, ActionKind.MeditateQi);
+            var continuous = new SimulationEngine(world);
+            continuous.Submit(meditation);
+            continuous.AdvanceTo(segment - 1);
+            Check(Player(continuous.Snapshot()).Mindset == initial, "Meditation recovered before the segment settled");
+            continuous.AdvanceTo(segment);
+            var between = continuous.Snapshot();
+            Check(Player(between).Mindset == Math.Min(rules.RestTarget, initial + recovery) &&
+                between.MortalTrainingWork.Single().RemainingIterations == 1, "First meditation recovery was skipped or repeated");
+
+            var folder = Directory.CreateTempSubdirectory("s02-meditation-");
+            try
+            {
+                var store = new SqliteWorldStore();
+                string intermediate = Path.Combine(folder.FullName, "intermediate.sqlite");
+                store.Save(intermediate, between);
+                var reloaded = new SimulationEngine(store.Load(intermediate));
+                continuous.AdvanceTo(segment * 2);
+                reloaded.AdvanceTo(segment * 2);
+                var final = reloaded.Snapshot();
+                Check(Player(final).Mindset == Math.Min(rules.RestTarget, initial + 2 * recovery) &&
+                    WorldCodec.Digest(final) == WorldCodec.Digest(continuous.Snapshot()),
+                    "Meditation exceeded the recovery target or reloaded twice");
+
+                string legacyPath = Path.Combine(folder.FullName, "legacy.sqlite");
+                store.Save(legacyPath, legacy);
+                var old = new SimulationEngine(store.Load(legacyPath));
+                old.Submit(meditation);
+                old.AdvanceTo(segment);
+                Check(Player(old.Snapshot()).Mindset == Math.Max(0, initial - rules.TrainingCost),
+                    "Older Demo snapshot without meditation recovery changed behavior");
+            }
+            finally
+            {
+                foreach (var file in folder.EnumerateFiles()) file.Delete();
+                folder.Delete();
+            }
+        }),
         ("S02 Demo gathering drains mindset only after gathering settles", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

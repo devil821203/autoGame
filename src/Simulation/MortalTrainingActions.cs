@@ -129,7 +129,10 @@ internal static class MortalTrainingActions
                 ActionExecutor.Emit(w, i.Id, "MethodTrainingCompleted", $"{a.Id}:{skill.Id}:熟練+{skillGain}:累計{learned[skill.Id]}:層{MethodTraining.Layer(w, a.Id, skill.Id)}");
             }
             ActionExecutor.Emit(w, i.Id, "MortalTrainingCompleted", $"{a.Id}:{i.ResourceId}:經驗{gain}:體力-{staminaCost}:性{s.SpiritLevel}/命{s.BodyLevel}/炁{s.QiLevel}");
-            DemoMindsetActions.CompleteWork(w, n, i.Id, training: true);
+            if (i.Kind == ActionKind.MeditateQi)
+                DemoMindsetActions.CompleteMeditation(w, n, i.Id);
+            else
+                DemoMindsetActions.CompleteWork(w, n, i.Id, training: true);
             ActionLifecycle.Checkpoint(w,i.Id,staminaCost);
             if (work.RemainingIterations > 1) {
                 if (stamina < staminaCost || stamina == 0) {
