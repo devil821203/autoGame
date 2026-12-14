@@ -57,8 +57,24 @@ internal static class ActionLifecycleTests
             var w=e.Snapshot();var a=w.Time!.ActionRuntime!.Actions["batch"];
             Check(a.Phase==ActionPhase.Running&&a.CompletedSegments==1&&a.StaminaConsumed==1&&a.ActionPointsPaid==6,"Checkpoint/AP wrong");
             Check(a.Transitions.Select(t=>t.Phase).SequenceEqual(new[]{ActionPhase.Proposed,ActionPhase.Validated,ActionPhase.Reserved,ActionPhase.Running}),"Missing lifecycle phases");
+            var runningDraft = WorldCodec.CloneForAdvance(w);
+            var draftAction = runningDraft.Time!.ActionRuntime!.Actions["batch"];
+            Check(!ReferenceEquals(a, draftAction) && !ReferenceEquals(a.Transitions, draftAction.Transitions),
+                "A running action was shared across the advance transaction");
+            ActionLifecycle.Checkpoint(runningDraft, "batch");
+            Check(a.CompletedSegments == 1 && draftAction.CompletedSegments == 2,
+                "A draft checkpoint modified the running action in the source");
             e.AdvanceTo(3600);w=e.Snapshot();a=w.Time!.ActionRuntime!.Actions["batch"];
             Check(a.Phase==ActionPhase.Completed&&a.CompletedSegments==6&&a.StaminaConsumed==6&&a.Version==1&&w.Methods!.Learners["player"]["QingyunFist"]==6,"Terminal settlement wrong");
+            var completedDraft = WorldCodec.CloneForAdvance(w);
+            var external = WorldCodec.Clone(w);
+            Check(ReferenceEquals(a, completedDraft.Time!.ActionRuntime!.Actions["batch"]) &&
+                !ReferenceEquals(a, external.Time!.ActionRuntime!.Actions["batch"]),
+                "A completed action was not shared exclusively inside the advance transaction");
+            ActionLifecycle.Finish(completedDraft, "batch", ActionPhase.Cancelled, "Repeated terminal action");
+            external.Time!.ActionRuntime!.Actions["batch"].Transitions.Clear();
+            Check(WorldCodec.Digest(completedDraft) == WorldCodec.Digest(w) && a.Transitions.Count == 5,
+                "A repeated finish or external snapshot changed the retained terminal action");
             string before=WorldCodec.Digest(w);e.Submit(Train("batch",6));e.AdvanceTo(3600);
             Check(e.Snapshot().Methods!.Learners["player"]["QingyunFist"]==6&&e.Snapshot().Time!.ActionRuntime!.Actions["batch"].Version==1,"Duplicate completed twice");
         }),

@@ -65,7 +65,11 @@ public static class WorldCodec
         return new JsonSerializerOptions { TypeInfoResolver = resolver };
     }
 
-    public static WorldState Clone(WorldState world)
+    public static WorldState Clone(WorldState world) => Clone(world, shareTerminalActions: false);
+
+    internal static WorldState CloneForAdvance(WorldState world) => Clone(world, shareTerminalActions: true);
+
+    private static WorldState Clone(WorldState world, bool shareTerminalActions)
     {
         // These lists hold immutable records or strings. Each snapshot owns its list.
         var clone = JsonSerializer.Deserialize<WorldState>(JsonSerializer.SerializeToUtf8Bytes(world,CloneOptions))
@@ -108,8 +112,11 @@ public static class WorldCodec
             }
             if (time.ActionRuntime is { } runtime)
                 clone.Time.ActionRuntime!.Actions = runtime.Actions?.ToDictionary(pair => pair.Key, pair =>
-                    pair.Value is { } action ? action with { Transitions = action.Transitions is null ? null! : new(action.Transitions) } : null!,
-                    StringComparer.Ordinal)!;
+                {
+                    var action = pair.Value;
+                    if (action is null || shareTerminalActions && ActionLifecycle.Terminal(action.Phase)) return action!;
+                    return action with { Transitions = action.Transitions is null ? null! : new(action.Transitions) };
+                }, StringComparer.Ordinal)!;
             if (time.MarketOrders is { } market)
             {
                 var marketCopy = clone.Time.MarketOrders!;

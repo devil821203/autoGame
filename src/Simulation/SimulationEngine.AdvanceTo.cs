@@ -46,7 +46,8 @@ public sealed partial class SimulationEngine
         var watch=System.Diagnostics.Stopwatch.StartNew();long allocation=GC.GetAllocatedBytesForCurrentThread();
         long evaluationsBefore=state.Time!.EventDecisions?.Evaluations??0;
         int tradesBefore=state.Trades.Count;
-        state = WorldCodec.Clone(state); Inventory.BeginFrame(state);
+        // Completed action instances are read-only inside the engine's advance transaction.
+        state = WorldCodec.CloneForAdvance(state); Inventory.BeginFrame(state);
         double cloneMilliseconds=watch.Elapsed.TotalMilliseconds;
         try
         {
