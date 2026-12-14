@@ -162,8 +162,13 @@ internal static class SqlitePersistenceTests
             using var files = new Files();
             var world = SegmentedWorld();
             const string diagnosticId = "repeated-diagnostic";
+            const string phaseId = "repeated-phase";
+            const string phase = "Running:Resources reserved";
             for (int i = 0; i < 2; i++)
+            {
                 world.Events.Add(new(world.NextSequence++, world.Clock.Tick, diagnosticId, "Decision", new string('界', 1_024)));
+                world.Events.Add(new(world.NextSequence++, world.Clock.Tick, phaseId, "ActionPhaseChanged", new string(phase.ToCharArray())));
+            }
             string path = files.PathFor("segmented.sqlite");
             var store = new SqliteWorldStore();
             store.Save(path, world);
@@ -186,10 +191,16 @@ internal static class SqlitePersistenceTests
             var diagnostics = loaded.Events.Where(item => item.ActionId == diagnosticId).ToArray();
             Check(diagnostics.Length == 2 && ReferenceEquals(diagnostics[0].Detail, diagnostics[1].Detail),
                 "Repeated diagnostic text was kept as separate strings after streaming load");
+            var phases = loaded.Events.Where(item => item.ActionId == phaseId).ToArray();
+            Check(phases.Length == 2 && ReferenceEquals(phases[0].Detail, phases[1].Detail),
+                "Repeated phase text was kept as separate strings after streaming load");
             var copied = WorldCodec.Clone(loaded);
             ActionExecutor.Emit(copied, "continuing-diagnostic", "Decision", new string('界', 1_024));
             Check(ReferenceEquals(copied.Events[^1].Detail, diagnostics[0].Detail) && loaded.Events.Count + 1 == copied.Events.Count,
                 "A resumed diagnostic did not share text independently of the saved event list");
+            ActionExecutor.Emit(copied, "continuing-phase", "ActionPhaseChanged", new string(phase.ToCharArray()));
+            Check(ReferenceEquals(copied.Events[^1].Detail, phases[0].Detail) && loaded.Events.Count + 2 == copied.Events.Count,
+                "A resumed phase did not share text independently of the saved event list");
             int entryIndex = loaded.Ledger.FindIndex(entry => entry.From == "$genesis" && entry.To == loaded.ControlledCharacterId);
             var entry = loaded.Ledger[entryIndex];
             long balance = Inventory.Balance(loaded, entry.To, entry.ResourceId);

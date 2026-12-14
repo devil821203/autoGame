@@ -81,7 +81,7 @@ internal static class ActionExecutor
 
     internal static void Emit(WorldState world, string id, string kind, string detail) =>
         world.Events.Add(new(world.NextSequence++, world.Clock.Tick, id, kind,
-            kind == "Decision" ? WorldEventText.ForDecision(world, detail) : detail));
+            kind is "Decision" or "ActionPhaseChanged" ? WorldEventText.ForRepeatedEvent(world, detail) : detail));
 }
 
 

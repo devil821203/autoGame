@@ -10,8 +10,8 @@ internal static class WorldEventText
 {
     private static readonly ConditionalWeakTable<WorldState, DetailPool> Pools = new();
 
-    internal static string ForDecision(WorldState world, string detail) =>
-        detail.Length >= DetailPool.MinimumLength ? Pools.GetValue(world, static _ => new()).Get(detail) : detail;
+    internal static string ForRepeatedEvent(WorldState world, string detail) =>
+        DetailPool.CanShare(detail) ? Pools.GetValue(world, static _ => new()).Get(detail) : detail;
 
     internal static void Share(WorldState source, WorldState clone)
     {
@@ -36,21 +36,34 @@ internal static class WorldEventText
 
     private sealed class DetailPool
     {
-        internal const int MinimumLength = 512;
+        private const int MinimumLength = 16;
+        private const int LongDetailLength = 512;
         private const int MaximumLength = 16_384;
-        private const int CharacterLimit = 16_000_000;
-        private const int EntryLimit = 8_192;
+        private readonly TextPool shortDetails = new(1_024, 128_000);
+        private readonly TextPool longDetails = new(8_192, 16_000_000);
+
+        internal static bool CanShare(string detail) => detail.Length is >= MinimumLength and <= MaximumLength;
+
+        internal string Get(string detail)
+        {
+            if (!CanShare(detail)) return detail;
+            // Keep short phase messages from filling the space for long decision reports.
+            return (detail.Length < LongDetailLength ? shortDetails : longDetails).Get(detail);
+        }
+    }
+
+    private sealed class TextPool(int entryLimit, int characterLimit)
+    {
         private readonly Dictionary<string, string> values = new(StringComparer.Ordinal);
         private int characters;
 
         internal string Get(string detail)
         {
-            if (detail.Length is < MinimumLength or > MaximumLength) return detail;
             // Snapshots may share the pool, but it only canonicalizes immutable string values.
             lock (values)
             {
                 if (values.TryGetValue(detail, out var existing)) return existing;
-                if (values.Count < EntryLimit && detail.Length <= CharacterLimit - characters)
+                if (values.Count < entryLimit && detail.Length <= characterLimit - characters)
                 {
                     values.Add(detail, detail);
                     characters += detail.Length;
