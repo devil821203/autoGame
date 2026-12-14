@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using Cultivation.Domain;
+using Cultivation.Simulation;
 
 namespace Cultivation.Persistence;
 
@@ -54,7 +55,7 @@ internal static class SaveMigration
     {
         try
         {
-            var world = JsonSerializer.Deserialize<WorldState>(payload) ?? throw new InvalidDataException("Empty world.");
+            var world = WorldCodec.DeserializeSnapshot(payload);
             var time = world.Time;
             var events = time?.DiscreteEvents;
             if (time?.Content is null || events is null || time.ActionRuntime is null || time.EventDecisions is null ||

@@ -161,6 +161,9 @@ internal static class SqlitePersistenceTests
         {
             using var files = new Files();
             var world = SegmentedWorld();
+            const string diagnosticId = "repeated-diagnostic";
+            for (int i = 0; i < 2; i++)
+                world.Events.Add(new(world.NextSequence++, world.Clock.Tick, diagnosticId, "Decision", new string('界', 1_024)));
             string path = files.PathFor("segmented.sqlite");
             var store = new SqliteWorldStore();
             store.Save(path, world);
@@ -180,6 +183,13 @@ internal static class SqlitePersistenceTests
             }
             var loaded = store.Load(path);
             Check(WorldCodec.Digest(world) == WorldCodec.Digest(loaded), "Segmented snapshot did not round-trip");
+            var diagnostics = loaded.Events.Where(item => item.ActionId == diagnosticId).ToArray();
+            Check(diagnostics.Length == 2 && ReferenceEquals(diagnostics[0].Detail, diagnostics[1].Detail),
+                "Repeated diagnostic text was kept as separate strings after streaming load");
+            var copied = WorldCodec.Clone(loaded);
+            ActionExecutor.Emit(copied, "continuing-diagnostic", "Decision", new string('界', 1_024));
+            Check(ReferenceEquals(copied.Events[^1].Detail, diagnostics[0].Detail) && loaded.Events.Count + 1 == copied.Events.Count,
+                "A resumed diagnostic did not share text independently of the saved event list");
             int entryIndex = loaded.Ledger.FindIndex(entry => entry.From == "$genesis" && entry.To == loaded.ControlledCharacterId);
             var entry = loaded.Ledger[entryIndex];
             long balance = Inventory.Balance(loaded, entry.To, entry.ResourceId);

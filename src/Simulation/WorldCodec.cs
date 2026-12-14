@@ -10,6 +10,7 @@ public static class WorldCodec
     public static string Serialize(WorldState world) => JsonSerializer.Serialize(world);
     public static WorldState Deserialize(string json) =>
         JsonSerializer.Deserialize<WorldState>(json) ?? throw new InvalidDataException("Empty world.");
+    public static WorldState DeserializeSnapshot(Stream payload) => WorldEventText.Read(payload);
     private static readonly JsonSerializerOptions CloneOptions = CreateCloneOptions();
 
     private static JsonSerializerOptions CreateCloneOptions()
@@ -70,6 +71,7 @@ public static class WorldCodec
         var clone = JsonSerializer.Deserialize<WorldState>(JsonSerializer.SerializeToUtf8Bytes(world,CloneOptions))
             ?? throw new InvalidDataException("Empty world.");
         clone.Events = world.Events is null ? null! : new(world.Events);
+        WorldEventText.Share(world, clone);
         clone.Ledger = world.Ledger is null ? null! : new(world.Ledger);
         clone.ProcessedIntentIds = world.ProcessedIntentIds is null ? null! : new(world.ProcessedIntentIds);
 
