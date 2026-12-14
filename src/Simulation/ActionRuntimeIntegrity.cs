@@ -17,14 +17,15 @@ internal static class ActionRuntimeIntegrity
             if (actor is null || string.IsNullOrWhiteSpace(actor.Id) || !actors.TryAdd(actor.Id,actor))
                 throw new InvalidDataException("Invalid or duplicate R2 character ID");
         var owners=actors.Keys.Concat(w.Organizations.Select(o=>o.Id)).ToHashSet(StringComparer.Ordinal);
-        // Only terminal command receipts below need a lookup in the full event history.
+        // The command receipts below use outcome events. Each action's transition history is checked separately.
         var receiptActions = runtime.Actions
             .Where(pair => (pair.Value.Phase is ActionPhase.Completed or ActionPhase.Failed) &&
                 ChecksEventReceipt(pair.Value.Kind))
             .Select(pair => pair.Key)
             .ToHashSet(StringComparer.Ordinal);
         var receiptEvents = receiptActions.Count == 0 ? Enumerable.Empty<WorldEvent>() :
-            w.Events.Where(e => e.ActionId is not null && receiptActions.Contains(e.ActionId));
+            w.Events.Where(e => e.Kind != "ActionPhaseChanged" &&
+                e.ActionId is not null && receiptActions.Contains(e.ActionId));
         var actionEvents = receiptEvents.ToLookup(e => e.ActionId, StringComparer.Ordinal);
         bool Owner(string id)=>owners.Contains(id);
         foreach(var pair in runtime.Actions)
@@ -202,8 +203,6 @@ internal static class ActionRuntimeIntegrity
             }
             bool work=a.Kind==ActionKind.Rest&&!ActionLifecycle.Terminal(a.Phase)&&(w.Characters.Single(c=>c.Id==a.ActorId).Stamina?.Resting==true||w.Time.ApRestingActors.Contains(a.ActorId))||w.Time.EquipmentRepair?.Work.Any(t=>t.Intent.Id==a.Id)==true||w.Time.MarketOrders?.Commands.Any(t=>t.Intent.Id==a.Id)==true||w.MortalTrainingWork.Any(t=>t.Intent.Id==a.Id)||w.LifeSystem?.Work.Any(t=>t.Intent.Id==a.Id)==true||w.Time.Deferred.Any(t=>t.Intent.Id==a.Id&&t.Intent.Kind==a.Kind&&(ActionLifecycle.AdditionalDeferred(a.Kind)||ActionLifecycle.PartyHuntCommand(a.Kind)||ActionLifecycle.SectCommand(a.Kind)||ActionLifecycle.EquipmentChange(a.Kind)||MissionActions.IsMission(a.Kind)||a.Kind is ActionKind.Transfer or ActionKind.Buy or ActionKind.Sell or ActionKind.UseMedicine))||w.Scheduled.Any(t=>t.Intent.Id==a.Id&&(t.Intent.Kind==ActionKind.Travel||t.Intent.Kind==ActionKind.Transfer&&a.Kind==ActionKind.Transfer||t.Intent.Kind==ActionKind.LearnMethod&&a.Kind==ActionKind.LearnMethod||t.Intent.Kind==ActionKind.Gather&&a.Kind==ActionKind.Gather||t.Intent.Kind==ActionKind.SectGather&&a.Kind==ActionKind.SectGather||t.Intent.Kind==ActionKind.ConstructBuilding&&a.Kind==ActionKind.ConstructBuilding));
             if(work==ActionLifecycle.Terminal(a.Phase))throw new InvalidDataException("R2 action/work terminal mismatch: "+a.Id);
-            if(ActionLifecycle.Terminal(a.Phase)&&(runtime.Reservations.Values.Any(r=>r.ActionId==a.Id&&r.Remaining!=0)||runtime.Capacities.Values.Any(p=>p.Leases.ContainsKey(a.Id))))
-                throw new InvalidDataException("Terminal action retains resources/capacity");
         }
         foreach(var id in w.MortalTrainingWork.Select(t=>t.Intent.Id).Concat(w.LifeSystem?.Work.Select(t=>t.Intent.Id)??[]).Concat(w.Scheduled.Where(t=>t.Intent.Kind==ActionKind.Travel).Select(t=>t.Intent.Id)))
             if(!runtime.Actions.ContainsKey(id))throw new InvalidDataException("Live work missing R2 action instance");
@@ -262,10 +261,12 @@ internal static class ActionRuntimeIntegrity
         foreach(var pair in runtime.Reservations)
         {
             var r=pair.Value;
-            if(pair.Key!=r.Id||string.IsNullOrWhiteSpace(r.Id)||!runtime.Actions.ContainsKey(r.ActionId)||!Owner(r.OwnerId)||
+            if(pair.Key!=r.Id||string.IsNullOrWhiteSpace(r.Id)||!runtime.Actions.TryGetValue(r.ActionId,out var action)||!Owner(r.OwnerId)||
                 !r.Account.StartsWith("$escrow:",StringComparison.Ordinal)||!w.Items.Any(i=>i.Id==r.ResourceId)||
                 r.Amount<=0||r.Consumed<0||r.Released<0||r.Consumed>r.Amount||r.Released>r.Amount-r.Consumed||r.Policy!=ConsumptionPolicy.EscrowRefundUnused)
                 throw new InvalidDataException("Invalid R2 reservation: "+pair.Key);
+            if (ActionLifecycle.Terminal(action.Phase) && r.Remaining != 0)
+                throw new InvalidDataException("Terminal action retains an open resource reservation: " + r.ActionId);
         }
         foreach(var group in runtime.Reservations.Values.GroupBy(r=>(r.Account,r.ResourceId)))
             if(Inventory.Balance(w,group.Key.Account,group.Key.ResourceId)!=group.Sum(r=>r.Remaining))throw new InvalidDataException("R2 reservation disagrees with authoritative ledger");

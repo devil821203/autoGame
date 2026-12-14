@@ -134,6 +134,32 @@ internal static class ActionLifecycleTests
                 Check(w.Time.ActionRuntime.Reservations.Values.All(r=>r.Remaining==0),"Leaked escrow");
             }
         }),
+        ("R2 a terminal action cannot retain even one resource reservation or capacity lease", () =>
+        {
+            var engine = new SimulationEngine(World());
+            var intent = Train("terminal-holds", 1);
+            engine.Submit(intent);
+            engine.AdvanceTo(600);
+            var world = engine.Snapshot();
+            var runtime = world.Time!.ActionRuntime!;
+            Check(runtime.Actions[intent.Id].Phase == ActionPhase.Completed, "The test action did not complete");
+            var charges = TimeActions.IndexUniqueCharges(world.Time.Charges);
+            var processed = world.ProcessedIntentIds.ToHashSet(StringComparer.Ordinal);
+            var reservation = new ResourceReservation("terminal-resource", intent.Id, intent.ActorId,
+                "herb", ActionExecutor.Escrow(intent.Id), 1);
+            runtime.Reservations.Add(reservation.Id, reservation);
+            RequireRejection("Terminal action retains an open resource reservation");
+            runtime.Reservations.Remove(reservation.Id);
+            runtime.Capacities.Add("terminal-capacity", new CapacityPool { Capacity = 1, Leases = { [intent.Id] = 1 } });
+            RequireRejection("Invalid R2 capacity lease");
+
+            void RequireRejection(string expected)
+            {
+                try { ActionRuntimeIntegrity.Validate(world, charges, processed); }
+                catch (InvalidDataException exception) when (exception.Message.Contains(expected, StringComparison.Ordinal)) { return; }
+                throw new Exception("The terminal resource check did not reject " + expected);
+            }
+        }),
         ("R2 service invalidation refunds fee and supplied material while retaining paid AP",()=>{
             var w=ServiceWorld();var i=Service(w,ServiceMaterialSource.Client);long money=Inventory.Balance(w,"player","spirit-stone"),herbs=Inventory.Balance(w,"player","herb");
             var e=new SimulationEngine(w);e.Submit(i);e.AdvanceTo(0);w=e.Snapshot();
