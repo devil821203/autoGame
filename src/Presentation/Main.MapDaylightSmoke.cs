@@ -445,14 +445,36 @@ public partial class Main
         AddChild(panel);
         bool ShowsRations() => panel.FindChildren("*", "Label", recursive: true, owned: false).OfType<Label>()
             .Any(label => label.Text.Contains("口糧 ", StringComparison.Ordinal) && label.Text.Contains("/1", StringComparison.Ordinal));
+        bool ShowsShortage() => panel.FindChildren("*", "Label", recursive: true, owned: false).OfType<Label>()
+            .Any(label => label.Text.Contains("口糧不足（0/1）", StringComparison.Ordinal));
+        var policy = (CheckBox)panel.FindChild("RequireTravelRations", true, false);
+        var travel = panel.FindChildren("*", "Button", true, false).OfType<Button>()
+            .Single(button => button.Text == "旅行至選取地塊");
+        var dispatched = new List<ActionIntent>();
+        panel.Requested += dispatched.Add;
         var digest = WorldCodec.Digest(world);
         panel.Select(to);
-        if (!ShowsRations()) throw new InvalidOperationException("Visible travel omitted its one required ration");
+        if (!ShowsRations() || !policy.Visible || policy.ButtonPressed || travel.Disabled)
+            throw new InvalidOperationException("The visible route omitted the ration estimate or changed the default policy");
+        panel.Travel();
+        if (dispatched.Count != 1) throw new InvalidOperationException("Default policy did not dispatch the known route");
+        policy.ButtonPressed = true;
+        panel.Travel();
+        if (!travel.Disabled || !ShowsShortage() || dispatched.Count != 1 || WorldCodec.Digest(world) != digest)
+            throw new InvalidOperationException("The configured departure check accepted an under-supplied trip");
         panel.Select(map.Tiles.First(tile => tile.Coord.DistanceTo(from) > 2).Coord);
-        if (ShowsRations() || WorldCodec.Digest(world) != digest)
+        if (ShowsRations() || ShowsShortage() || WorldCodec.Digest(world) != digest)
             throw new InvalidOperationException("Ration preview escaped the map fog or changed the world");
+        world.Ledger.Add(new(world.NextSequence++, 0, "travel-policy-probe", "$genesis", actor.Id, "food", 1, "Genesis"));
+        var supplied = WorldCodec.Digest(world);
+        panel.Select(to);
+        panel.Travel();
+        if (travel.Disabled || ShowsShortage() || dispatched.Count != 2 || dispatched[0].TargetId != dispatched[1].TargetId ||
+            WorldCodec.Digest(world) != supplied)
+            throw new InvalidOperationException("The configured departure check failed to re-enable the same route after supplying food");
         panel.QueueFree();
         GD.Print("MAP_TRAVEL_RATIONS_PASS visible=true unknown_hidden=true readonly=true");
+        GD.Print("MAP_TRAVEL_POLICY_PASS default_available=true insufficient_blocked=true supplied_available=true readonly=true");
     }
 
     private async Task VerifyMapRest(SubViewport viewport, HexMapCanvas canvas, WorldState original)

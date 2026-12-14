@@ -1,0 +1,12 @@
+2026-12-14 S04/D24 local player departure strategy. Existing path known to player, cost formula unchanged and option off by default.
+dotnet build src/Presentation/CultivationGame.csproj -p:NuGetAudit=false -m:1 → 0 warnings/errors. Real Godot 4.7.2 Mono --playable-demo --map-daylight-smoke, 1280x720/1920x1080, 8 scoped markers passed, 0 failed.
+Probe dispatches normal path by default, repeated direct handler call blocked when enabled with insufficient food, unknown tile omits details, known route re-enabled when one real provision is present. Verifies equal world digest around UI actions.
+Raw .tools/s04-travel-policy/{build.log,native-*.log}. Existing full core pure af2753f 756/756 and combined worktree 771/771, uses unchanged core. Package-specific and human testing pending.
+native-1280x720.log MAP_TRAVEL_ESTIMATE_PASS observed=true ap=true stamina=true unknown_hidden=true
+native-1280x720.log MAP_TRAVEL_RATIONS_PASS visible=true unknown_hidden=true readonly=true
+native-1280x720.log MAP_TRAVEL_POLICY_PASS default_available=true insufficient_blocked=true supplied_available=true readonly=true
+native-1280x720.log MAP_DAYLIGHT_PASS midnight=466249ff noon=809a59ff fog=27302eff restored=true
+native-1920x1080.log MAP_TRAVEL_ESTIMATE_PASS observed=true ap=true stamina=true unknown_hidden=true
+native-1920x1080.log MAP_TRAVEL_RATIONS_PASS visible=true unknown_hidden=true readonly=true
+native-1920x1080.log MAP_TRAVEL_POLICY_PASS default_available=true insufficient_blocked=true supplied_available=true readonly=true
+native-1920x1080.log MAP_DAYLIGHT_PASS midnight=466249ff noon=809a59ff fog=27302eff restored=true

@@ -28,6 +28,7 @@ public partial class HexMapPanel : VBoxContainer
     private CheckBox followBox=null!;
     private CheckBox knowledgeBox = null!;
     private CheckBox spiritLayer = null!;
+    private CheckBox requireTravelRations = null!;
     public HexCoord? Selection { get; private set; }
     private HexMapCanvas canvas = null!;
     private Label details = null!;
@@ -80,6 +81,13 @@ public partial class HexMapPanel : VBoxContainer
         knowledgeBox.Toggled += _ => Refresh(ReadWorld());
         controlLayer.Toggled += visible => { canvas.ShowControl = visible; canvas.QueueRedraw(); };
         routeLayer.Toggled += visible => { canvas.ShowRoutes = visible; canvas.QueueRedraw(); };
+        requireTravelRations = new CheckBox
+        {
+            Name = "RequireTravelRations", Text = "口糧足量再出發", Visible = false,
+            TooltipText = "出發前核對本次已知路段的口糧。缺糧時先自行補給。"
+        };
+        row.AddChild(requireTravelRations);
+        requireTravelRations.Toggled += _ => Refresh(ReadWorld());
         travel = Add(row, "旅行至選取地塊", Travel);
         enter = Add(row, "舊版青雲宗操作場景", () => EnterSect?.Invoke());
         hunt = Add(row, "狩獵小型獵物", HuntSmallGame);
@@ -205,8 +213,9 @@ public partial class HexMapPanel : VBoxContainer
         (world.Characters.Any(actor => actor.DemoRole is not null) || knowledgeBox.ButtonPressed
             ? HexTravelKnowledge.Observe(world, world.ControlledCharacterId) : null);
     private bool IsKnown(WorldState world, HexCoord cell) => KnownCells(world)?.Contains(cell) ?? true;
-    private bool CanInspect(WorldState world, HexCoord cell) =>
-        KnownCells(world) is not { } known || known.Contains(cell) && world.HexMap is { } map &&
+    private bool CanInspect(WorldState world, HexCoord cell) => CanInspect(world, cell, KnownCells(world));
+    private static bool CanInspect(WorldState world, HexCoord cell, IReadOnlySet<HexCoord>? known) =>
+        known is null || known.Contains(cell) && world.HexMap is { } map &&
             HexNavigation.Position(map,world.Characters.Single(a => a.Id == world.ControlledCharacterId)).DistanceTo(cell) <= 1;
     private string? KnownTravelTarget(WorldState world, HexCoord destination, IReadOnlySet<HexCoord>? known)
     {
@@ -225,8 +234,25 @@ public partial class HexMapPanel : VBoxContainer
     public void Travel()
     {
         var world = ReadWorld();
-        if (Selection is { } cell && world.HexMap is not null && KnownTravelTarget(world, cell, KnownCells(world)) is { } target)
+        if (Selection is { } cell && world.HexMap is not null &&
+            KnownTravelTarget(world, cell, KnownCells(world)) is { } target &&
+            TravelSupplyError(world, target) is null)
             Requested?.Invoke(Intent(world, ActionKind.Travel, target));
+    }
+
+    private string? TravelSupplyError(WorldState world, string target)
+    {
+        if (!requireTravelRations.ButtonPressed || world.Time?.TravelRations is not { } rations ||
+            world.HexMap is not { } map) return null;
+        var actor = world.Characters.Single(person => person.Id == world.ControlledCharacterId);
+        int burdenTicks = DemoTravelLoad.For(world, actor)?.Burden?.StepTicks ?? 0;
+        if (RegionGeometry.Resolve(map, actor, target) is not { } destination ||
+            HexNavigation.Path(map, HexNavigation.Position(map, actor), destination, out _, null, burdenTicks) is not { Count: > 0 } path)
+            return null;
+        long required = rations.Needed(actor.Id, path.Count);
+        if (required == 0) return null;
+        long carried = Inventory.Balance(world, actor.Id, "food");
+        return carried < required ? $"口糧不足（{carried}/{required}），先補給再出發" : null;
     }
 
     public void HuntSmallGame()
@@ -303,6 +329,7 @@ public partial class HexMapPanel : VBoxContainer
         forage.Visible = false;
         spiritMine.Visible = false;
         spiritLayer.Visible = map?.DemoSpiritField is not null;
+        requireTravelRations.Visible = map is not null && w.Time?.TravelRations is not null;
         knowledgeBox.Visible = !w.Characters.Any(actor => actor.DemoRole is not null);
         canvas.KnownCells = KnownCells(w);
         canvas.SettlementInfluence.Clear();
@@ -351,19 +378,21 @@ public partial class HexMapPanel : VBoxContainer
             canvas.Refresh(w, Selection);
             return;
         }
-        if (canvas.KnownCells is not null && !CanInspect(w,tile.Coord))
+        if (canvas.KnownCells is not null && !CanInspect(w, tile.Coord, canvas.KnownCells))
         {
             RefreshTransfer(w,null);
             siteChoices.Clear(); siteIds.Clear();
             siteEnter.Disabled = siteEstablish.Disabled = siteClose.Disabled = enter.Disabled = build.Disabled = cancel.Disabled = true;
             string? returnTarget = KnownTravelTarget(w, tile.Coord, canvas.KnownCells);
-            travel.Disabled = returnTarget is null || ActionValidator.Validate(w,Intent(w, ActionKind.Travel,returnTarget)) is not null;
+            string? returnSupply = returnTarget is null ? null : TravelSupplyError(w, returnTarget);
+            travel.Disabled = returnTarget is null || returnSupply is not null ||
+                ActionValidator.Validate(w, Intent(w, ActionKind.Travel, returnTarget)) is not null;
             travel.Text = "返回已知地塊";
             string arrivalKey = $"{w.ControlledCharacterId}:{tile.Coord}";
             var observation = w.Events.LastOrDefault(e => e.Kind == "HexArrived" && e.Detail == arrivalKey);
             string source = observation is null ? "已知位置" : $"親自到訪，時間 {GameTimeDisplay.Duration(w,observation.Tick)}";
             details.Text = $"選取 {tile.Coord}｜{source}｜目前無法觀察當地狀態";
-            reason.Text = travel.Disabled ? "目前沒有可行的已知路線" : "可沿已知路線返回";
+            reason.Text = returnSupply ?? (travel.Disabled ? "目前沒有可行的已知路線" : "可沿已知路線返回");
             canvas.Refresh(w,Selection);
             return;
         }
@@ -435,7 +464,8 @@ public partial class HexMapPanel : VBoxContainer
             details.Text = $"地區 {RegionGeometry.At(map, tile.Coord)?.Name}｜玩家 {actor.RegionId}{seed}｜連線 {routes}\n" + details.Text;
         }
         string? travelTarget = KnownTravelTarget(w, tile.Coord, canvas.KnownCells);
-        string? travelError = travelTarget is null ? "尚無已知路線" : ActionValidator.Validate(w, Intent(w, ActionKind.Travel, travelTarget));
+        string? travelError = travelTarget is null ? "尚無已知路線" :
+            ActionValidator.Validate(w, Intent(w, ActionKind.Travel, travelTarget)) ?? TravelSupplyError(w, travelTarget);
         travel.Text = travelError is null && travelTarget != Target(w) ? "前進一段路程" : "旅行至選取地塊";
         travel.Disabled = travelError is not null;
         enter.Disabled = actor.DemoLocationId != "sect" || trip is not null || tile.PlaceId != "sect";
