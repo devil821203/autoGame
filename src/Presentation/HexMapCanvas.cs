@@ -219,9 +219,12 @@ public partial class HexMapCanvas : Control
     }
     public void Refresh(WorldState snapshot, HexCoord? selection)
     {
-        if (!ReferenceEquals(world?.HexMap, snapshot.HexMap))
+        var previousMap = world?.HexMap;
+        var map = snapshot.HexMap;
+        if (!ReferenceEquals(previousMap, map))
         {
-            tilesByCell = snapshot.HexMap?.Tiles.ToDictionary(tile => tile.Coord) ?? [];
+            if (map is null || previousMap is null || !SameTiles(previousMap.Tiles, map.Tiles))
+                tilesByCell = map?.Tiles.ToDictionary(tile => tile.Coord) ?? [];
             freshWaterLevels.Clear();
         }
         monsterMarkers.Clear();
@@ -261,6 +264,15 @@ public partial class HexMapCanvas : Control
         Follow();
         PositionAvatar();
         QueueRedraw();
+    }
+
+    private static bool SameTiles(List<HexTile> before, List<HexTile> after)
+    {
+        if (before.Count != after.Count) return false;
+        // WorldCodec clones the list but preserves its immutable tiles.
+        for (int index = 0; index < before.Count; index++)
+            if (!ReferenceEquals(before[index], after[index])) return false;
+        return true;
     }
 
     private static string ActivePose(WorldState snapshot, CharacterState actor)

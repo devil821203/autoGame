@@ -188,6 +188,23 @@ public partial class Main
             var night=await RenderAt(sample);
             sample.Time.DiscreteEvents!.WorldTime=daySeconds/2;
             var noon=await RenderAt(sample);
+            var nextSnapshot = WorldCodec.Clone(sample);
+            if (await RenderAt(nextSnapshot) != noon)
+                throw new InvalidOperationException("An unchanged tile rendered differently in a detached snapshot");
+            var nextTiles = nextSnapshot.HexMap!.Tiles;
+            int tileIndex = nextTiles.FindIndex(tile => tile.Coord == at);
+            var tile = nextTiles[tileIndex];
+            var changed = WorldCodec.Clone(nextSnapshot);
+            changed.HexMap!.Tiles[tileIndex] = tile with
+            {
+                Terrain = tile.Terrain == HexTerrain.Desert ? HexTerrain.Plains : HexTerrain.Desert,
+                Forest = false,
+                Mountain = false
+            };
+            var changedFrame = await RenderAt(changed);
+            if (changedFrame.Visible == noon.Visible || changedFrame.Fog != noon.Fog || await RenderAt(nextSnapshot) != noon)
+                throw new InvalidOperationException("A changed tile did not refresh the map index or was retained after rewind");
+            GD.Print("MAP_TILE_INDEX_PASS detached=true changed_terrain=true return_to_original=true");
             var saved=WorldCodec.Deserialize(WorldCodec.Serialize(sample));
             var restored=await RenderAt(saved);
             sample.Time.DiscreteEvents.WorldTime=daySeconds;
