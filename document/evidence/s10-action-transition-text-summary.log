@@ -1,0 +1,4 @@
+2026-12-14 S10 T20。串流反序列化在有界範圍共用行動參與者、已付 AP 參與者、行動資源、行動階段理由與近鄰的 AP 扣點行動ID。string ordinal 等值維持原輸出及所有歷史。
+真實 d3a71b7 第360日雙種子。73419 742720112→588828440 bytes，少153891672；世界 SHA E91F8A2CACA997A65B358DB33B9513FE11B7BC9560ED51AED43615C613ACE423。73420 740339832→586517064 bytes，少153822768；世界 SHA 0092940B1A375C265FE031B54C360604DBDF83A00A56B5DFD89C647F6B7855F7。歷史事件、階段及決策數一致。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-action-transition-text/out；dotnet <out>/Acceptance.dll --sqlite-only 19/19；完整774/774。分段存讀實際驗行動與扣點的同角色文字共用，原始檔雜湊、世界摘要與相同續作保留。
+dotnet .tools/s10-action-transition-text/probe-after/Probe.dll <第360日SQLite>。原始 .tools/s10-action-transition-text/{build.log,sqlite-only.log,full.log,73419-after.log,73420-after.log}。舊版比較在 .tools/s10-recent-action-ids/。容量正式條件與兩長測繼續。

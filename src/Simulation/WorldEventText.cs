@@ -24,6 +24,7 @@ internal static class WorldEventText
         var details = new PooledStringConverter(pool.Get);
         var tags = new PooledStringConverter(new TextPool(2_048, 128_000).Get);
         var accounts = new PooledStringConverter(new TextPool(8_192, 512_000).Get);
+        var actors = new PooledStringConverter(new TextPool(4_096, 128_000).Get);
         var actionIds = new PooledStringConverter(new RecentActionIds().Get);
         var resolver = new DefaultJsonTypeInfoResolver();
         resolver.Modifiers.Add(info =>
@@ -46,6 +47,25 @@ internal static class WorldEventText
                     if (property.Name is nameof(LedgerEntry.From) or nameof(LedgerEntry.To))
                         property.CustomConverter = accounts;
                     if (property.Name == nameof(LedgerEntry.ActionId)) property.CustomConverter = actionIds;
+                }
+            }
+            if (info.Type == typeof(ActionInstance))
+            {
+                foreach (var property in info.Properties)
+                {
+                    if (property.Name is nameof(ActionInstance.ActorId) or nameof(ActionInstance.WorkerId))
+                        property.CustomConverter = actors;
+                    if (property.Name == nameof(ActionInstance.ResourceId)) property.CustomConverter = tags;
+                }
+            }
+            if (info.Type == typeof(ActionTransition))
+                info.Properties.Single(property => property.Name == nameof(ActionTransition.Reason)).CustomConverter = tags;
+            if (info.Type == typeof(ActionPointCharge))
+            {
+                foreach (var property in info.Properties)
+                {
+                    if (property.Name == nameof(ActionPointCharge.ActorId)) property.CustomConverter = actors;
+                    if (property.Name == nameof(ActionPointCharge.ActionId)) property.CustomConverter = actionIds;
                 }
             }
         });
