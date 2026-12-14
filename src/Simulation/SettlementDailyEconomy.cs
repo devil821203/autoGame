@@ -47,7 +47,8 @@ public static class SettlementDailyEconomy
         SettlementMaintenance.Advance(w, s);
     }
 
-    internal static void Validate(WorldState w, Func<ILookup<string, LedgerEntry>> loadLedgerByAction)
+    internal static void Validate(WorldState w, Func<ILookup<string, LedgerEntry>> loadLedgerByAction,
+        IEnumerable<LedgerEntry> ledgerInSequence)
     {
         SettlementMaintenance.Validate(w);
         if (w.SettlementDailyEconomy is not { } rules)
@@ -68,7 +69,7 @@ public static class SettlementDailyEconomy
             throw new InvalidDataException("Duplicate settlement daily consumption");
         var ledger = loadLedgerByAction();
         var receipts = w.SettlementConsumption.ToDictionary(r => r.Id);
-        var budget = funded ? HistoricalBudgets(w,receipts) : null;
+        var budget = funded ? HistoricalBudgets(w, receipts, ledgerInSequence) : null;
         foreach (var r in w.SettlementConsumption)
         {
             var s = w.Settlements.SingleOrDefault(s => s.Id == r.SettlementId);
@@ -88,7 +89,7 @@ public static class SettlementDailyEconomy
         }
         var publicAccounts = w.Settlements.Select(s => s.OrganizationId).ToHashSet(StringComparer.Ordinal);
         var balances = new Dictionary<(string Owner, string Item), long>();
-        foreach (var e in w.Ledger.OrderBy(e => e.Sequence))
+        foreach (var e in ledgerInSequence)
         {
             if (e.Reason == "SettlementDailyConsumption")
             {
@@ -100,13 +101,14 @@ public static class SettlementDailyEconomy
         }
     }
 
-    private static Dictionary<string,long> HistoricalBudgets(WorldState world, Dictionary<string,SettlementConsumptionReceipt> receipts)
+    private static Dictionary<string,long> HistoricalBudgets(WorldState world,
+        Dictionary<string,SettlementConsumptionReceipt> receipts, IEnumerable<LedgerEntry> ledgerInSequence)
     {
         var accounts = world.Settlements.ToDictionary(s => s.Id,s => s.ResidentsAccountId);
         var cash = accounts.Values.ToDictionary(id => id,_ => 0L);
         var result = new Dictionary<string,long>();
-        using var rows = world.Ledger.Where(e => e.ResourceId == "spirit-stone" &&
-            (cash.ContainsKey(e.From) || cash.ContainsKey(e.To))).OrderBy(e => e.Sequence).GetEnumerator();
+        using var rows = ledgerInSequence.Where(e => e.ResourceId == "spirit-stone" &&
+            (cash.ContainsKey(e.From) || cash.ContainsKey(e.To))).GetEnumerator();
         bool more = rows.MoveNext();
         foreach (var completed in world.Events.Where(e => e.Kind == "SettlementConsumptionCompleted").OrderBy(e => e.Sequence))
         {

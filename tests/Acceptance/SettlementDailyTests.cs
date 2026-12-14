@@ -67,6 +67,21 @@ internal static class SettlementDailyTests
             w=e.Snapshot();w.Ledger.Add(new(w.NextSequence++,w.Clock.Tick,"fake-resident-payment","$settlement-residents",w.Settlements.Single().OrganizationId,"spirit-stone",1,"SettlementConsumptionIncome"));Reject(w);
             w=e.Snapshot();w.SettlementConsumption.Add(w.SettlementConsumption[0]);Reject(w);
         }),
+        ("Demo resident payments validate against sequence even if the saved ledger is reordered", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(entry => entry.Id == "wanderer");
+            var engine = new SimulationEngine(PlayableDemoScenario.Create("聚落歷史序列", 73419, role, config));
+            Check(engine.AdvanceTo(86400).Reason == AdvanceStopReason.TargetReached, "Daily settlement did not finish");
+            var world = engine.Snapshot();
+            int paid = world.SettlementConsumption.FindIndex(receipt => receipt.Income > 0);
+            Check(paid >= 0, "Expected a resident payment receipt");
+            world.Ledger.Reverse();
+            WorldIntegrity.ValidateLoadedSnapshot(world);
+            var receipt = world.SettlementConsumption[paid];
+            world.SettlementConsumption[paid] = receipt with { StockBefore = receipt.StockBefore + 1 };
+            Reject(world);
+        }),
         ("Old settlement snapshots do not activate daily consumption or change rolling periods",()=>{
             var w=LegacyCreate();w.SettlementDailyEconomy=null;w.SettlementOperationRules=w.SettlementOperationRules! with{FixedDailySettlement=false};Stock(w,"wood",100);
             var e=new SimulationEngine(w);Advance(e,4);e.Submit(Intent(e.Snapshot(),ActionKind.UpgradeSettlementBuilding,"forestry"));Check(e.Step().Single().Accepted,"Legacy upgrade rejected");

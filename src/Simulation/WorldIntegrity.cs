@@ -30,6 +30,7 @@ public static class WorldIntegrity
             entry => entry.ActionId ?? throw new InvalidDataException("Missing ledger action ID."),
             StringComparer.Ordinal);
         Func<ILookup<string, LedgerEntry>> loadLedgerByAction = GetLedgerByAction;
+        var ledgerInSequence = LedgerInSequenceOrder(world.Ledger);
         DiscreteTime.Validate(world, characters);
         WorldPeriodEvents.Validate(world);
         if (world.Time is { } time)
@@ -58,7 +59,7 @@ public static class WorldIntegrity
         MissionExpiryEvents.Validate(world);
         SocialExpiryEvents.Validate(world);
         ExternalMarketActions.ValidateWorld(world, loadLedgerByAction, processedIntents);
-        SettlementDailyEconomy.Validate(world, loadLedgerByAction);
+        SettlementDailyEconomy.Validate(world, loadLedgerByAction, ledgerInSequence);
         SettlementPopulationIncome.Validate(world);
         SettlementPopulationGrowth.Validate(world);
         MortalCultivationIntegrity.Validate(world, processedIntents);
@@ -155,7 +156,7 @@ public static class WorldIntegrity
             ? world.MemberRecruitments.Select(receipt => receipt.Id).ToHashSet(StringComparer.Ordinal) : null;
         bool KnownAccount(string owner) => ownerSet.Contains(owner) || owner.StartsWith("$escrow:", StringComparison.Ordinal) ||
             orderAndMissionAccounts.Contains(owner);
-        foreach (var entry in LedgerInSequenceOrder(world.Ledger))
+        foreach (var entry in ledgerInSequence)
         {
             bool exactResourceBoundary = world.Time?.IndependentResourceEvents == true && entry.From == "$regeneration" &&
                 entry.Tick == world.Time.DiscreteEvents!.WorldTime / DiscreteTime.SecondsPerStep(world);
@@ -363,7 +364,7 @@ public static class WorldIntegrity
         for (int i = 1; i < ledger.Count; i++)
         {
             if (ledger[i].Sequence < ledger[i - 1].Sequence)
-                return ledger.OrderBy(entry => entry.Sequence);
+                return ledger.OrderBy(entry => entry.Sequence).ToArray();
         }
         return ledger;
     }
