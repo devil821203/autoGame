@@ -1,0 +1,7 @@
+2026-12-14 Asia/Taipei，調整01 S10／T20。新版預設兩種子實際到第 1,680 日（145,152,000 秒），日報、分段與 SQLite 讀回合計 6/6。各 1,680 份日報、2,903,052 次決策，末成交第 257／277 日，末段無成交 1,423／1,403 日。
+新版 73419 SQLite 7,328,038,912 bytes，有效分段 7,319,978,741 bytes SHA256 B9CA5D4A0062A293980E2ADA28B8D0E905F2DDBEF3908349863D39A3435B5EFB；73420 SQLite 7,332,507,648 bytes，有效分段 7,324,444,092 bytes SHA256 1216F9E38EF70F06EC7EDED60A567EB6E36F97CD207533036D6DAAE43D03A0EE。
+舊設定對照 73420 實際到第 2,520 日（217,728,000 秒），4,354,572 次決策、末成交第 275 日、末段 2,245 日。日報、分段及以 416bb67 讀回 3/3；10,912,940,032 bytes，有效分段 10,900,944,704 bytes SHA256 D075171A62511F6D636E5D809F5C541DA0767CF6271B20F9B5FE13631EE0EA35。
+新版改用已通過 763/763 的純 Git 416bb67。第一次續跑腳本的數字比對漏掉反斜線，誤取 1,200 日日報並由嚴格讀回拒絕。修正為明確數字字元類別，保留第一次原始輸出，兩份第 1,680 日存檔通過逐欄驗證。新主管 25756 於 17:23:11 啟動 73419 至第 1,920 日（PID 24004）。
+舊設定以原主管 5672 持續，73419 目前從 2,550 向 2,790 日（PID 26388）。新版與舊設定均尚需第 6,000／12,000 日及其他適用驗收。
+實際命令 `dotnet <Headless> --demo-soak-audit <root> <seed> <day>`、`--demo-segmented-payload-audit <sqlite>`、`--demo-checkpoint-audit <sqlite> <日報>`；新版 `ContinueBeyondTen-416bb67.ps1 -Resume` 交接原 worker。
+原始 .tools/s10-revised-d1680/、.tools/s10-d2040-d2070-daily/73420-day2520-*、.tools/s02-meditation-mindset/{handover-416bb67-initial-*-error,post-ten-status,post-ten-734*-resume-verify}.log。
