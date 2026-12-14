@@ -1,0 +1,4 @@
+2026-12-14 S10 T20／S06。`MarketOrderIntegrity` 先以市場類型和目前版本建局部事件查核，再檢查訂單和指令關聯，避開針對每筆訂單反覆掃其他類型。Orphan 到已驗證的訂單字典查找，保持原接受範圍及存檔格式。
+正常送出掛單並推進至開放的真實指令驗證，送出與到期均接受一份有效加過時版本，拒絕現行版本重複、缺失、時間錯、Actor 錯與孤立索引。dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-market-event-integrity/out。dotnet <out>/Acceptance.dll --action-lifecycle-only 20/20；完整 774/774。
+dotnet .tools/s10-market-event-integrity/probe-{before,after}/Probe.dll <實際73419第360日SQLite> <0|100000>。1846筆訂單、活躍4筆、42事件，15次中位3.772→3.198 ms。同一世界加10萬個與市場無關的排程資料作隔離壓力，5.315→5.021 ms。兩組配置中位均1441184 bytes，本機併行負載。
+原始 .tools/s10-market-event-integrity/{build.log,action.log,full.log,before-*.log,after-*.log,Program.cs}。正式目標機、50／100年及實際市場長期平衡繼續驗收。

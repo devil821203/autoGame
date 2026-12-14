@@ -77,15 +77,33 @@ public static class MarketOrderIntegrity
             bool Entry(string from,string to,string item,long amount,string reason)=>entries.Count(e=>e.From==from&&e.To==to&&e.ResourceId==item&&e.Quantity==amount&&e.Reason==reason)==1;
             if(entries.Count!=(improvement>0?3:2)||!Entry(MarketOrders.Account(buy.Id),sell.OwnerId,"spirit-stone",checked(f.Quantity*f.UnitPrice),"OrderPayment")||!Entry(MarketOrders.Account(sell.Id),buy.OwnerId,f.ResourceId,f.Quantity,"OrderGoods")||improvement>0&&!Entry(MarketOrders.Account(buy.Id),buy.OwnerId,"spirit-stone",improvement,"OrderPriceImprovement"))throw new InvalidDataException("Fill ledger legs missing or duplicated");
         }
+        var marketEvents = events.Pending.Where(e =>
+            (e.Kind is SimulationEventKind.MarketCommand or SimulationEventKind.MarketOrderExpiry) &&
+            e.Version == events.Versions[e.CorrelationId])
+            .ToLookup(e => (e.Kind, e.Detail));
         foreach(var c in m.Commands)
             if(!MarketOrders.Handles(c.Intent.Kind)||!actors.Contains(c.Intent.ActorId)||c.DueAt<now||!w.Time.ActionRuntime!.Actions.TryGetValue(c.Intent.Id,out var action)||action.Phase!=ActionPhase.Running||action.DueAt!=c.DueAt||
-                !m.Orders.ContainsKey(c.Intent.Kind==ActionKind.CancelMarketOrder?c.Intent.TargetId:c.Intent.Id)||events.Pending.Count(e=>e.Kind==SimulationEventKind.MarketCommand&&e.Detail==c.Intent.Id&&e.CorrelationId==MarketOrders.CommandKey(c.Intent.Id)&&e.DueAt==c.DueAt&&e.Version==events.Versions[e.CorrelationId])!=1)
+                !m.Orders.ContainsKey(c.Intent.Kind==ActionKind.CancelMarketOrder?c.Intent.TargetId:c.Intent.Id)||
+                marketEvents[(SimulationEventKind.MarketCommand, c.Intent.Id)].Count(e =>
+                    e.CorrelationId==MarketOrders.CommandKey(c.Intent.Id)&&e.DueAt==c.DueAt)!=1)
                 throw new InvalidDataException("Market command/event/action mismatch");
         foreach(var order in m.Orders.Values.Where(o=>o.Phase==MarketOrderPhase.Open))
-            if(events.Pending.Count(e=>e.Kind==SimulationEventKind.MarketOrderExpiry&&e.Detail==order.Id&&e.CorrelationId==MarketOrders.ExpiryKey(order.Id)&&e.DueAt==order.ExpiresAt&&e.Version==events.Versions[e.CorrelationId])!=1)throw new InvalidDataException("Order expiry event missing/duplicated");
-        foreach(var e in events.Pending.Where(e=>e.Version==events.Versions[e.CorrelationId]))
-            if(e.Kind==SimulationEventKind.MarketCommand&&!m.Commands.Any(c=>e.Detail==c.Intent.Id&&e.ActorId==c.Intent.ActorId&&e.CorrelationId==MarketOrders.CommandKey(c.Intent.Id))||
-                e.Kind==SimulationEventKind.MarketOrderExpiry&&!m.Orders.Values.Any(o=>o.Id==e.Detail&&o.ActorId==e.ActorId&&o.Phase==MarketOrderPhase.Open&&e.CorrelationId==MarketOrders.ExpiryKey(o.Id)))throw new InvalidDataException("Orphan market event");
+            if(marketEvents[(SimulationEventKind.MarketOrderExpiry, order.Id)].Count(e =>
+                e.CorrelationId==MarketOrders.ExpiryKey(order.Id)&&e.DueAt==order.ExpiresAt)!=1)
+                throw new InvalidDataException("Order expiry event missing/duplicated");
+        foreach (var group in marketEvents)
+        foreach (var e in group)
+        {
+            if (e.Kind == SimulationEventKind.MarketCommand &&
+                !m.Commands.Any(c => e.Detail == c.Intent.Id && e.ActorId == c.Intent.ActorId &&
+                    e.CorrelationId == MarketOrders.CommandKey(c.Intent.Id)))
+                throw new InvalidDataException("Orphan market event");
+            if (e.Kind == SimulationEventKind.MarketOrderExpiry &&
+                (e.Detail is null || !m.Orders.TryGetValue(e.Detail, out var order) ||
+                 order.ActorId != e.ActorId || order.Phase != MarketOrderPhase.Open ||
+                 e.CorrelationId != MarketOrders.ExpiryKey(order.Id)))
+                throw new InvalidDataException("Orphan market event");
+        }
         foreach(var (actor,facts) in m.Knowledge)
         {
             if(!actors.Contains(actor)||facts is null)throw new InvalidDataException("Invalid book observer");

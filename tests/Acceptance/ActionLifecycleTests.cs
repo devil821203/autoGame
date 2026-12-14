@@ -22,6 +22,48 @@ internal static class ActionLifecycleTests
     private static ActionIntent Service(WorldState w,ServiceMaterialSource source)=>new("medical","player",w.Characters.Single(a=>a.TestProfession==TestProfession.Physician).Id,"medical",1,0,
         DecisionSource.Player,ActionKind.RequestLifeService,LimitPrice:PaidLifeServices.Quote(w,"medical",source),ServiceMaterials:source);
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("R5 market event integrity requires one current entry with matching due time and owner", () =>
+        {
+            var engine = new SimulationEngine(MarketOrderTests.Fresh());
+            var order = MarketOrderTests.Post("integrity-bid", "player", buy: true, price: 3);
+            engine.Submit(order);
+            engine.AdvanceTo(0);
+            var submitting = engine.Snapshot();
+            Verify(submitting, SimulationEventKind.MarketCommand);
+            engine.AdvanceTo(submitting.Time!.MarketOrders!.Commands.Single().DueAt);
+            Verify(engine.Snapshot(), SimulationEventKind.MarketOrderExpiry);
+
+            void Verify(WorldState baseline, SimulationEventKind kind)
+            {
+                var valid = WorldCodec.Clone(baseline);
+                var pending = valid.Time!.DiscreteEvents!.Pending;
+                int index = pending.FindIndex(e => e.Kind == kind && e.Detail == order.Id);
+                Check(index >= 0, "The normal order path did not schedule " + kind);
+                var expected = pending[index];
+                pending.Add(expected with { Version = expected.Version - 1 });
+                MarketOrderIntegrity.Validate(valid);
+                pending.RemoveAt(pending.Count - 1);
+                foreach (var replacement in new[] { expected with { ActorId = "npc:03" },
+                    expected with { DueAt = expected.DueAt + 1 }, expected with { Detail = "orphan" } })
+                {
+                    pending[index] = replacement;
+                    ExpectInvalid(valid);
+                }
+                pending[index] = expected;
+                pending.Add(expected);
+                ExpectInvalid(valid);
+                pending.RemoveAt(pending.Count - 1);
+                pending.RemoveAt(index);
+                ExpectInvalid(valid);
+            }
+
+            static void ExpectInvalid(WorldState world)
+            {
+                try { MarketOrderIntegrity.Validate(world); }
+                catch (InvalidDataException) { return; }
+                throw new Exception("Malformed current market event passed integrity checking");
+            }
+        }),
         ("R2 indexed integrity rejects duplicate character IDs and notifications without their source",()=>{
             var valid=World();
             foreach(bool duplicateActor in new[]{true,false})
