@@ -1,0 +1,9 @@
+2026-12-14 S10/T20 pure 6246a0e two real seeds reached day1200, 103680000 world seconds, 2073612 decisions each. All calendar days have decision progress.
+73419 native milestone and daily report before semantic audit. 73420 separate isolated day1200 copy of a completed staged file, preserved hourly process showed high concurrent paging; stopped only that worker. Rebuilt final day report from actual snapshot, original native reports 1 to 1199 preserved. Separate fresh process reread same SQLite and matched report.
+Both --demo-segmented-payload-audit, --demo-soak-audit seed 1200, --demo-checkpoint-audit passed, total 6/6. 73419 SQLite 5263364096 bytes; 73420 SQLite 5241532416 bytes.
+Trading active days 48 per seed, last days 263/258, closing gaps 937/942. No positive ecology groups over the recorded 1200 days of this historical version. No inference about current version or required longer horizons.
+Raw .tools/s10-6246a0e-decade-staged/{copies.log,73419-structure.log,73419-native-daily.log,73419-native-checkpoint.log,73420-structure.log,73420-daily.log,73420-checkpoint.log,73420-recovered-summary.log}.
+D11_SEGMENTED_PAYLOAD_AUDIT_PASS bytes=5257568965 sha256=5CABAC7AC9C64488EAC6D04614C9C7FEF6290BDFF33539ED6B45D00040A94D90
+D11_CHECKPOINT_AUDIT_PASS seed=73419 day=1200 world_seconds=103680000
+D11_SEGMENTED_PAYLOAD_AUDIT_PASS bytes=5235761362 sha256=0382AAC6F073AA1E02B7061784CAFF8428887EC8666CB73B7796219EDAE5AACB
+D11_CHECKPOINT_AUDIT_PASS seed=73420 day=1200 world_seconds=103680000
