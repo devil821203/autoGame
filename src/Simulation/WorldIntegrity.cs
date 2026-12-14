@@ -38,9 +38,9 @@ public static class WorldIntegrity
         SettlementIntegrity.Validate(world);
         SettlementEconomyIntegrity.Validate(world);
         SettlementOrganizationScenario.Validate(world);
-        PopulationInvestmentActions.ValidateWorld(world, loadLedgerByAction);
-        OrganizationLaborIntegrity.Validate(world, loadLedgerByAction);
-        EquipmentDurabilityActions.Validate(world, loadLedgerByAction);
+        PopulationInvestmentActions.ValidateWorld(world, loadLedgerByAction, processedIntents);
+        OrganizationLaborIntegrity.Validate(world, loadLedgerByAction, processedIntents);
+        EquipmentDurabilityActions.Validate(world, loadLedgerByAction, processedIntents);
         EquipmentRepairIntegrity.Validate(world);
         ScheduledEventIntegrity.Validate(world);
         RecoveryEvents.Validate(world);
@@ -48,11 +48,11 @@ public static class WorldIntegrity
         PayrollEvents.Validate(world);
         MissionExpiryEvents.Validate(world);
         SocialExpiryEvents.Validate(world);
-        ExternalMarketActions.ValidateWorld(world, loadLedgerByAction);
+        ExternalMarketActions.ValidateWorld(world, loadLedgerByAction, processedIntents);
         SettlementDailyEconomy.Validate(world, loadLedgerByAction);
         SettlementPopulationIncome.Validate(world);
         SettlementPopulationGrowth.Validate(world);
-        MortalCultivationIntegrity.Validate(world);
+        MortalCultivationIntegrity.Validate(world, processedIntents);
         world.DemoAttributes?.Validate();
         if (world.Time?.DemoLifeRules is { } lifeRules)
         {
@@ -66,7 +66,7 @@ public static class WorldIntegrity
         PaidLifeServiceIntegrity.Validate(world, processedIntents, loadLedgerByAction);
         LifeSkillIntegrity.Validate(world);
         LifeSystemIntegrity.Validate(world);
-        TimeActions.ValidateWorld(world, characters);
+        TimeActions.ValidateWorld(world, characters, processedIntents);
         BoardBattleIntegrity.Validate(world);
         StaminaActions.ValidateWorld(world);
         CharacterGrowthIntegrity.Validate(world);

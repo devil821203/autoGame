@@ -64,7 +64,7 @@ public static class ExternalMarketActions
         w.Memories.Add(new(i.ActorId,w.Clock.Tick,i.Kind,true,i.ResourceId,buy?-total:total,buy?i.Quantity:-i.Quantity,"external-market:"+i.TargetId));
         EventDecisions.OrganizationChanged(w,owner);
     }
-    internal static void ValidateWorld(WorldState w, Func<ILookup<string, LedgerEntry>> loadLedgerByAction)
+    internal static void ValidateWorld(WorldState w, Func<ILookup<string, LedgerEntry>> loadLedgerByAction, IReadOnlySet<string> processedIntents)
     {
         if(w.ExternalMarket is not { } m)return;
         var r=m.Rules;
@@ -77,7 +77,7 @@ public static class ExternalMarketActions
         foreach(var t in m.Receipts)
         {
             bool buy=t.Kind==ActionKind.ExternalMarketBuy;
-            if(!Handles(t.Kind)||t.Tick<=0||t.Tick>w.Clock.Tick||t.Quantity<=0||t.TotalPrice<1||!w.ProcessedIntentIds.Contains(t.Id)||
+            if(!Handles(t.Kind)||t.Tick<=0||t.Tick>w.Clock.Tick||t.Quantity<=0||t.TotalPrice<1||!processedIntents.Contains(t.Id)||
                 !w.Characters.Any(c=>c.Id==t.ActorId)||!(w.Characters.Any(c=>c.Id==t.OwnerId)||w.Organizations.Any(o=>o.Id==t.OwnerId))||
                 !r.BasePrices.ContainsKey(ExternalMarketPricing.Definition(w,t.ItemId))||t.TotalPrice!=ExternalMarketPricing.Total(w,t.ItemId,t.Quantity,buy)||
                 t.DeliveredItemId!=(buy&&w.LifeSystem?.Recipes.Any(p=>p.Output==t.ItemId&&p.Slot is not null)==true?"gear:"+t.Id:t.ItemId)||

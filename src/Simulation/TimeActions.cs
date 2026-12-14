@@ -125,7 +125,7 @@ internal static class TimeActions
     }
     internal static bool Scheduled(ActionIntent i) => i.DurationTicks > 0 || i.Kind is ActionKind.Travel or ActionKind.Gather or ActionKind.Brew
         or ActionKind.Cultivate or ActionKind.Heal or ActionKind.LearnMethod or ActionKind.Breakthrough or ActionKind.SectGather or ActionKind.SectBrew or ActionKind.ConstructBuilding;
-    internal static void ValidateWorld(WorldState w, IReadOnlySet<string> characterIds)
+    internal static void ValidateWorld(WorldState w, IReadOnlySet<string> characterIds, IReadOnlySet<string> processedIntents)
     {
         if (w.Time is not { } t) return;
         if (t.ActionDriven is { } mode && (mode.IdleRetryTicks <= 0 || mode.MaximumAdvanceSteps <= 0) ||
@@ -147,7 +147,7 @@ internal static class TimeActions
             t.Budgets.Select(b => b.ActorId).Distinct().Count() != t.Budgets.Count ||
             t.Budgets.Any(b => !characterIds.Contains(b.ActorId) || b.Day != Day(w) || b.Remaining is < 0 or > 30 || b.BusyThroughTick < -1) ||
             t.Deferred.Select(d => d.Intent.Id).Distinct().Count() != t.Deferred.Count ||
-            t.Deferred.Any(d => (d.DueAtSeconds is {} preciseDue?preciseDue<t.DiscreteEvents!.WorldTime:d.DueTick<=w.Clock.Tick) || !w.ProcessedIntentIds.Contains(d.Intent.Id) || !characterIds.Contains(d.Intent.ActorId)) ||
+            t.Deferred.Any(d => (d.DueAtSeconds is {} preciseDue?preciseDue<t.DiscreteEvents!.WorldTime:d.DueTick<=w.Clock.Tick) || !processedIntents.Contains(d.Intent.Id) || !characterIds.Contains(d.Intent.ActorId)) ||
             t.BattleTime.Select(b => b.BattleId).Distinct().Count() != t.BattleTime.Count || t.BattleTime.Any(b => b.RemainingTicks < 0 || b.RemainingTicks > r.BattleActionPoints))
             throw new InvalidDataException("Invalid calendar or AP state");
 

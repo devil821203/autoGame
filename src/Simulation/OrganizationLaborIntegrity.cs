@@ -4,7 +4,7 @@ namespace Cultivation.Simulation;
 
 internal static class OrganizationLaborIntegrity
 {
-    internal static void Validate(WorldState w, Func<ILookup<string, LedgerEntry>> loadLedgerByAction)
+    internal static void Validate(WorldState w, Func<ILookup<string, LedgerEntry>> loadLedgerByAction, IReadOnlySet<string> processedIntents)
     {
         if(w.OrganizationLaborRules is not { } r)
         {
@@ -16,7 +16,7 @@ internal static class OrganizationLaborIntegrity
                 var options = ValidateMemberRules(w);
                 DemoVillageRecruitment.ValidateHistory(w);
                 if (w.MemberRecruitments.Count > 0)
-                    ValidateMembers(w, options, loadLedgerByAction());
+                    ValidateMembers(w, options, loadLedgerByAction(), processedIntents);
             }
             return;
         }
@@ -39,7 +39,7 @@ internal static class OrganizationLaborIntegrity
             int count=0;
             foreach(var hire in w.LaborRecruitments.Where(h=>h.OrganizationId==labor.OrganizationId))
             {
-                if(hire.CountBefore!=count++||hire.Tick<=0||hire.Tick>w.Clock.Tick||!w.ProcessedIntentIds.Contains(hire.Id)||!w.Settlements.Any(s=>s.Id==hire.SettlementId)||
+                if(hire.CountBefore!=count++||hire.Tick<=0||hire.Tick>w.Clock.Tick||!processedIntents.Contains(hire.Id)||!w.Settlements.Any(s=>s.Id==hire.SettlementId)||
                     entries[hire.Id].Count()!=1||!entries[hire.Id].Any(e=>e.Tick==hire.Tick&&e.From==labor.OrganizationId&&e.To=="consumed"&&e.ResourceId=="spirit-stone"&&e.Quantity==r.RecruitmentCost&&e.Reason=="LaborRecruitmentFee"))
                     throw new InvalidDataException("Unbacked labor recruitment");
             }
@@ -60,7 +60,7 @@ internal static class OrganizationLaborIntegrity
         if(w.SettlementDays.Where(d=>d.Laborers>0).GroupBy(d=>(d.OwnerId,d.Tick)).Any(g=>g.Sum(d=>d.Laborers)>
             (w.LaborPayroll.SingleOrDefault(p=>p.OrganizationId==g.Key.OwnerId&&p.Tick==g.Key.Tick&&p.Paid)?.Count??0)))
             throw new InvalidDataException("Labor produced in multiple buildings beyond paid headcount");
-        ValidateMembers(w, o, entries);
+        ValidateMembers(w, o, entries, processedIntents);
         var hired=w.LaborRecruitments.Select(r=>r.Id).ToHashSet();var paid=w.LaborPayroll.Select(r=>r.Id).ToHashSet();var joined=w.MemberRecruitments.Select(r=>r.Id).ToHashSet();
         if(w.LaborRecruitments.Any(h=>!w.OrganizationLabor.Any(l=>l.OrganizationId==h.OrganizationId))||w.Ledger.Any(e=>
             e.Reason=="LaborRecruitmentFee"&&!hired.Contains(e.ActionId)||e.Reason=="OrganizationLaborWages"&&!paid.Contains(e.ActionId)||
@@ -80,7 +80,7 @@ internal static class OrganizationLaborIntegrity
         return o;
     }
 
-    private static void ValidateMembers(WorldState w, MemberRecruitmentOptions o, ILookup<string, LedgerEntry> entries)
+    private static void ValidateMembers(WorldState w, MemberRecruitmentOptions o, ILookup<string, LedgerEntry> entries, IReadOnlySet<string> processedIntents)
     {
         foreach(var m in w.MemberRecruitments)
         {
@@ -92,7 +92,7 @@ internal static class OrganizationLaborIntegrity
             string stockSource = household?.ResidentsAccountId ?? OrganizationLaborActions.RecruitSource;
             string stockReason = household is null ? "RecruitInitialStock" : "RecruitHouseholdStock";
             if(m.Tick<0||m.Tick==0&&w.DemoVillageRecruitment is null||m.Tick>w.Clock.Tick||
-                m.RandomBefore==0||m.RandomAfter!=after||m.MemberId!="recruited:"+m.Id||!w.ProcessedIntentIds.Contains(m.Id)||
+                m.RandomBefore==0||m.RandomAfter!=after||m.MemberId!="recruited:"+m.Id||!processedIntents.Contains(m.Id)||
                 !w.Characters.Any(c=>c.Id==m.MemberId)||!w.Organizations.Any(org=>org.Id==m.OrganizationId)||!w.Settlements.Any(s=>s.Id==m.SettlementId)||
                 !stockMatches||entries[m.Id].Count()!=1+m.Stock.Count(p=>p.Value>0)||
                 !entries[m.Id].Any(e=>e.Tick==m.Tick&&e.From==m.OrganizationId&&e.To==m.MemberId&&e.ResourceId=="spirit-stone"&&e.Quantity==o.MemberCost&&e.Reason=="MemberRecruitmentFee")||

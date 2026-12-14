@@ -38,7 +38,7 @@ internal static class PopulationInvestmentActions
         EventDecisions.OrganizationChanged(w,owner);
         if(added>0)EventDecisions.SettlementPlanningChanged(w,s);
     }
-    internal static void ValidateWorld(WorldState w, Func<ILookup<string, LedgerEntry>> loadLedgerByAction)
+    internal static void ValidateWorld(WorldState w, Func<ILookup<string, LedgerEntry>> loadLedgerByAction, IReadOnlySet<string> processedIntents)
     {
         if(w.PopulationInvestmentRules is not { } r)
         {if(w.PopulationInvestments.Count>0)throw new InvalidDataException("Population investment receipts without rules");return;}
@@ -54,7 +54,7 @@ internal static class PopulationInvestmentActions
             var s=w.Settlements.SingleOrDefault(s=>s.Id==p.SettlementId);var random=new SeededRandom(p.RandomBefore);
             bool win=random.NextUInt32()/((decimal)uint.MaxValue+1)<r.SuccessProbability;
             long points=s?.OrganizationId==p.OwnerId?0:checked(r.ResourcesPerGroup.Values.Sum()*r.GroupsPerAttempt*w.SettlementRules.MaterialInfluence);
-            if(s is null||p.Tick<=0||p.Tick>w.Clock.Tick||p.Sequence<=0||p.Sequence>=w.NextSequence||!w.ProcessedIntentIds.Contains(p.Id)||
+            if(s is null||p.Tick<=0||p.Tick>w.Clock.Tick||p.Sequence<=0||p.Sequence>=w.NextSequence||!processedIntents.Contains(p.Id)||
                 p.RandomBefore==0||p.RandomAfter!=random.State||p.Success!=win||p.AddedPopulation!=(win?r.PopulationPerSuccess:0)||
                 p.PopulationBefore<0||p.PopulationBefore>p.Capacity-r.PopulationPerSuccess||p.Capacity>s.PopulationCapacity||p.Influence!=points||
                 !w.Organizations.Any(o=>o.Id==p.OwnerId)||ledger[p.Id].Count()!=r.ResourcesPerGroup.Count||

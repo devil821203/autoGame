@@ -54,7 +54,7 @@ internal static class EquipmentDurabilityActions
         ActionExecutor.Emit(w,battle,"EquipmentDurabilityChanged",$"{actor}:{equipment}:{before}->{after}:{trigger}");
         EventDecisions.Request(w,actor,DecisionTrigger.StateChanged);
     }
-    internal static void Validate(WorldState w, Func<ILookup<string, LedgerEntry>> loadLedgerByAction)
+    internal static void Validate(WorldState w, Func<ILookup<string, LedgerEntry>> loadLedgerByAction, IReadOnlySet<string> processedIntents)
     {
         if(w.EquipmentDurability is not { } d)
         {if(w.Characters.Any(c=>c.LegacyWeaponBroken))throw new InvalidDataException("Legacy weapon damage flag without durability rules");return;}
@@ -68,7 +68,7 @@ internal static class EquipmentDurabilityActions
         foreach(var g in d.LegacyWeapons)
         {
             if(w.Advancement is null||g.DefinitionId!=w.Advancement.WeaponId||g.Id!="legacy-gear:"+g.CreationId||g.Tick<0||g.Tick>w.Clock.Tick||
-                (g.BattleId is null?!w.ProcessedIntentIds.Contains(g.CreationId):!BattleExists(w,g.BattleId,g.OwnerId))||
+                (g.BattleId is null?!processedIntents.Contains(g.CreationId):!BattleExists(w,g.BattleId,g.OwnerId))||
                 !w.Items.Any(i=>i.Id==g.Id)||!w.Characters.Any(c=>c.Id==g.OwnerId)||
                 ledger[g.CreationId].Count(e=>e.Tick==g.Tick&&e.From==g.OwnerId&&e.To=="consumed"&&e.ResourceId==g.DefinitionId&&e.Quantity==1&&e.Reason=="EquipmentInstanced")!=1||
                 ledger[g.CreationId].Count(e=>e.Tick==g.Tick&&e.From==Source&&e.To==g.OwnerId&&e.ResourceId==g.Id&&e.Quantity==1&&e.Reason=="EquipmentInstanceCreated")!=1||

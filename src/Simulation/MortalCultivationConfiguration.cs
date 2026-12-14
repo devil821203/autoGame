@@ -44,7 +44,7 @@ public static class MortalCultivationConfiguration
 
 internal static class MortalCultivationIntegrity
 {
-    internal static void Validate(WorldState world)
+    internal static void Validate(WorldState world, IReadOnlySet<string> processedIntents)
     {
         if (world.MortalActionRules is { } options)
         {
@@ -63,7 +63,7 @@ internal static class MortalCultivationIntegrity
             world.MortalTrainingWork.Any(t => (world.Time?.DiscreteEvents is null && t.DueTick <= world.Clock.Tick) || !MortalTrainingActions.Handles(t.Intent.Kind) ||
                 t.Intent.Quantity < 1 || t.Intent.Quantity > (world.Time?.ActionDriven?.TrainingBatchLimit ?? 1) ||
                 t.RemainingIterations < 1 || t.RemainingIterations > t.Intent.Quantity ||
-                !world.ProcessedIntentIds.Contains(t.Intent.Id) || !world.Characters.Any(c => c.Id == t.Intent.ActorId && c.MortalCultivation is not null)))
+                !processedIntents.Contains(t.Intent.Id) || !world.Characters.Any(c => c.Id == t.Intent.ActorId && c.MortalCultivation is not null)))
             throw new InvalidDataException("Invalid mortal training work");
         if (world.MortalTrainingRules is not { } rules)
         {
