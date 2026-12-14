@@ -26,6 +26,9 @@ internal static class WorldEventText
         var accounts = new PooledStringConverter(new TextPool(8_192, 512_000).Get);
         var actors = new PooledStringConverter(new TextPool(4_096, 128_000).Get);
         var actionIds = new PooledStringConverter(new RecentActionIds().Get);
+        string? lastDictionaryKey = null;
+        var indexedActionIds = new PooledStringConverter(id =>
+            string.Equals(lastDictionaryKey, id, StringComparison.Ordinal) ? lastDictionaryKey! : id);
         var resolver = new DefaultJsonTypeInfoResolver();
         resolver.Modifiers.Add(info =>
         {
@@ -53,6 +56,7 @@ internal static class WorldEventText
             {
                 foreach (var property in info.Properties)
                 {
+                    if (property.Name == nameof(ActionInstance.Id)) property.CustomConverter = indexedActionIds;
                     if (property.Name is nameof(ActionInstance.ActorId) or nameof(ActionInstance.WorkerId))
                         property.CustomConverter = actors;
                     if (property.Name == nameof(ActionInstance.ResourceId)) property.CustomConverter = tags;
@@ -69,7 +73,10 @@ internal static class WorldEventText
                 }
             }
         });
-        var world = JsonSerializer.Deserialize<WorldState>(payload, new JsonSerializerOptions { TypeInfoResolver = resolver })
+        var options = new JsonSerializerOptions { TypeInfoResolver = resolver };
+        // The action map's key precedes the same ID in its value. Keep the framework's streaming dictionary reader.
+        options.Converters.Add(new PooledStringConverter(key => lastDictionaryKey = key, keysOnly: true));
+        var world = JsonSerializer.Deserialize<WorldState>(payload, options)
             ?? throw new InvalidDataException("Empty world.");
         Pools.Add(world, pool);
         return world;
@@ -130,12 +137,21 @@ internal static class WorldEventText
         }
     }
 
-    private sealed class PooledStringConverter(Func<string, string> share) : JsonConverter<string>
+    private sealed class PooledStringConverter(Func<string, string> share, bool keysOnly = false) : JsonConverter<string>
     {
-        public override string? Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
-            reader.GetString() is { } value ? share(value) : null;
+        public override string? Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+        {
+            string? value = reader.GetString();
+            return keysOnly || value is null ? value : share(value);
+        }
 
         public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) =>
             writer.WriteStringValue(value);
+
+        public override string ReadAsPropertyName(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
+            share(reader.GetString()!);
+
+        public override void WriteAsPropertyName(Utf8JsonWriter writer, string value, JsonSerializerOptions options) =>
+            writer.WritePropertyName(value);
     }
 }

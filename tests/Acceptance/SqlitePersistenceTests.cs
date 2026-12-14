@@ -210,7 +210,10 @@ internal static class SqlitePersistenceTests
             Check(matchingEntries.Length > 0 && matchingEntries.All(other => ReferenceEquals(other.From, entry.From) &&
                 ReferenceEquals(other.ResourceId, entry.ResourceId) && ReferenceEquals(other.Reason, entry.Reason)),
                 "Repeated ledger accounts and labels were kept as separate strings after streaming load");
-            var work = loaded.Time!.ActionRuntime!.Actions["r4-batch"];
+            var indexedWork = loaded.Time!.ActionRuntime!.Actions.Single(pair => pair.Key == "r4-batch");
+            var work = indexedWork.Value;
+            Check(ReferenceEquals(indexedWork.Key, work.Id),
+                "A segmented load kept separate strings for the indexed action ID");
             var charge = loaded.Time.Charges.Single(item => item.ActionId == work.Id && item.ActorId == work.ActorId);
             Check(ReferenceEquals(charge.ActorId, work.ActorId) && ReferenceEquals(work.ActorId, work.WorkerId),
                 "The same actor was stored as separate strings in a charge and its action after streaming load");
