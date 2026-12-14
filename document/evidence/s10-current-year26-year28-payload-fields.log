@@ -1,0 +1,10 @@
+2026-12-15 06:08 Asia/Taipei，調整01 S10／D11／T20，前置 S01。從目前兩個已驗證的第 3360／3120 日 SQLite 唯讀重測，分欄掃描 2/2、Brotli 記憶體往返 2/2、Windows ZIP 項目核對 1/1，失敗 0。續跑組件為 4f2079f。
+`dotnet .tools/s10-payload-fields/kind-run/Acceptance.dll <sqlite>` 以現行格式的 SQLite 段依序讀取，驗 quick_check、宣告長度及 SHA-256；逐欄計算 UTF-8 JSON 值的位元組，事件類型統計使用個別 JSON 物件。兩個 SHA-256 與同日既有分段驗證完全一致。附加彙整起初猜錯事件 Kind 名稱，改為資料中的 Decision 後，完成兩組彙整。
+73419 第 3360 日，JSON payload 14585540741 bytes；Events 12038920922 bytes（82.54%），其中 Decision 2420240 筆、8450955797 bytes（總內容 57.94%）；ActionRuntime 1937590243 bytes，Ledger 44479477 bytes。SQLite 邏輯長度 14601584640 bytes，NTFS 實體配置 4582031360 bytes；相比第 3240 日，120 日分別增加 518754304 與 158650368 bytes。
+73420 第 3120 日，JSON payload 13579153447 bytes；Events 11207599411 bytes（82.54%），其中 Decision 2256728 筆、7869426709 bytes（總內容 57.95%）；ActionRuntime 1804224453 bytes，Ledger 42174756 bytes。SQLite 邏輯長度 13594091520 bytes，NTFS 實體配置 4249845760 bytes；相比第 3000 日，120 日分別增加 529223680 與 161935360 bytes。
+`dotnet .tools/s10-segment-compression-probe/run/Acceptance.dll <sqlite>` 以 4 MiB 段對現有 JSON 做 Brotli Fastest 記憶體試驗，逐位元組比對解壓每段並核對完整 SHA-256。下列時間是壓縮／解壓本身，SQLite I/O、完整物件讀回及寫入耗時另計。
+73419：3478 段，壓縮 539295994 bytes（原 JSON 的 3.70%），壓縮 12024.24 ms、解壓 16361.47 ms，還原 SHA-256 55F686293EDAA6BADCAFCDCB8C324F4B1698425D9441979B4F33635B52FD7453。
+73420：3238 段，壓縮 500407942 bytes（原 JSON 的 3.69%），壓縮 11386.63 ms、解壓 15002.16 ms，還原 SHA-256 06C2BAA3D498FAFD9C6442EB9C46880BA8736708663404E6C6952238EDAC397F。
+若最近 120 日成長率維持，50 年單檔 SQLite 邏輯長度約 26.01～26.30 GB，100 年約 51.95～52.76 GB。此為磁碟規劃估計。正式年檔未實際測得，完整歷史長期保留的容量上界待核定；記憶體試驗未寫入新格式。
+Windows ZIP `CultivationDemo-Adjustment01-Git-bb42caa-Windows-x64.zip`，93462442 bytes。PowerShell 用 `System.IO.Compression.ZipFile.OpenRead` 檢查 340 個 ZIP 項目，含根目錄 CultivationDemo.exe，SQLite 項目及 S10 檔名 0。此為已交付遊戲包；大檔保留在 S10 測試目錄。
+實測原始來源 `.tools/s10-late-payload-fields/{status.log,73419-3360.json,73420-3120.json,windows-zip-inventory.log}`、`.tools/s10-late-brotli-probe/{status.log,73419-3360.json,73420-3120.json}`。重現探針原始碼 `.tools/s10-payload-fields/Program.cs`、`.tools/s10-segment-compression-probe/Program.cs`。
