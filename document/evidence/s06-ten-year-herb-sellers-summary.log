@@ -1,0 +1,4 @@
+2026-12-14 S06／S10，真實第1200日自然快照 73419、73420。主市集藥材買價4等於參考價，12／6單位買單已託管48／24，賣單均0。現場NPC私有庫存0／4，場外主區NPC各8。當地原生藥地各2，宗門庫各10254，遠區三處各有至少9990原地藥材。
+讀回兩個 SQLite 後，個別盤點全世界非受控、存活、非怪物、非敵對的持藥 NPC。每種子13人，常駐主市集0／2。73420在場 `npc:01` 醫師持3、保留量3，候選未掛賣；`npc:04` 藥師持1、保留量3，候選為買單。兩世界持藥 NPC 都沒有有效的主市集跨區買單情報，斷面中沒有得到能補該主市集的運輸候選。
+這是唯讀隔離探針對既有 LocalMaterialOrder／DemoMarketTransport.Choose 的單次斷面觀測，原始世界實際逐日報仍以原引擎為準。市場可見資料、宗門資產及配方權限依附既有規格，不用免費補貨或強制交易。
+dotnet build .tools/s06-ten-year-herb-sellers/Probe.csproj -p:NuGetAudit=false -c Release -m:1 -p:ProbeAssemblies=<純84ef567/out> -o .tools/s06-ten-year-herb-sellers/out；dotnet <out>/Probe.dll <actual-seed-day1200.sqlite> 2/2。原始 `.tools/s06-ten-year-herb-sellers/{build.log,73419.log,73420.log,Program.cs}` 與 `.tools/s10-current-d1200/{73419-market.log,73420-market.log}`。
