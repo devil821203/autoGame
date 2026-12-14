@@ -8,7 +8,7 @@ namespace Cultivation.Headless;
 
 public static class DemoSoak
 {
-    public static void Run(string output, ulong seed, int years, int checkpointDays = 1)
+    public static void Run(string output, ulong seed, int years, int checkpointDays = 1, int? stopAfterDay = null)
     {
         if (years is not (1 or 10 or 50 or 100)) throw new ArgumentOutOfRangeException(nameof(years));
         if (checkpointDays is < 1 or > 30) throw new ArgumentOutOfRangeException(nameof(checkpointDays));
@@ -24,9 +24,15 @@ public static class DemoSoak
             throw new InvalidDataException("Checkpoint does not belong to this Demo scenario");
         long dayLength = checked(DiscreteTime.SecondsPerStep(world) * world.Time!.Rules.TicksPerDay);
         int daysPerYear = checked(world.Time.Rules.DaysPerSeason * 4);
-        var engine = new SimulationEngine(world);
+        long horizonDays = checked((long)daysPerYear * years);
+        if (stopAfterDay is <= 0 || stopAfterDay > horizonDays)
+            throw new ArgumentOutOfRangeException(nameof(stopAfterDay));
+        SimulationEngine? engine = new SimulationEngine(world);
         long time = engine.WorldTimeSeconds!.Value;
-        long end = checked(dayLength * daysPerYear * years);
+        long horizon = checked(dayLength * horizonDays);
+        long end = stopAfterDay is { } stopDay ? checked(dayLength * stopDay) : horizon;
+        if (stopAfterDay.HasValue && end < time)
+            throw new InvalidOperationException("Requested stop day precedes the current checkpoint");
         bool observingAfterDeath = false;
         Console.WriteLine($"D11_SOAK seed={seed} start={time} target={end} day_seconds={dayLength} days_per_year={daysPerYear} checkpoint_days={checkpointDays}");
         if (time > 0 && time % dayLength == 0)
@@ -43,7 +49,7 @@ public static class DemoSoak
                 Console.WriteLine($"D11_REPORT_RESTORED seed={seed} day={savedDay} world_seconds={time}");
             }
         }
-        while (time < end)
+        while (time < end && engine is not null)
         {
             long target = checked((time/dayLength+1)*dayLength);
             AdvanceResult progress;
@@ -80,13 +86,23 @@ public static class DemoSoak
                 throw new InvalidDataException($"Replayed day differs from its published report: {report}");
 
             if (snapshot is not null)
-                PublishCheckpoint(store, ref snapshot, checkpoint, milestone ? Path.Combine(root, $"year-{day / daysPerYear}.sqlite") : null);
+            {
+                // Release the live state before verifying a milestone by deserializing the entire world.
+                if (milestone || time == end) engine = null;
+                var verified = PublishCheckpoint(store, ref snapshot, checkpoint,
+                    milestone ? Path.Combine(root, $"year-{day / daysPerYear}.sqlite") : null);
+                if (time < end && verified is not null)
+                    engine = new SimulationEngine(verified);
+            }
             if (!alreadyReported) PublishDailyReport(report, payload);
             Console.WriteLine($"D11_DAY seed={seed} day={day} world_seconds={time}");
         }
+        if (end < horizon)
+            Console.WriteLine($"D11_PAUSED seed={seed} day={time / dayLength} world_seconds={time}");
     }
 
-    private static void PublishCheckpoint(SqliteWorldStore store, ref WorldState? sample, string checkpoint, string? milestone)
+    private static WorldState? PublishCheckpoint(SqliteWorldStore store, ref WorldState? sample, string checkpoint,
+        string? milestone)
     {
         if (sample is null) throw new ArgumentNullException(nameof(sample));
         string staged = Path.Combine(Path.GetDirectoryName(checkpoint)!, $"d11-{Guid.NewGuid():N}.sqlite");
@@ -96,8 +112,9 @@ public static class DemoSoak
             string? expectedDigest = milestone is null ? null : WorldCodec.Digest(sample);
             // Verification loads another complete world. Keep only the digest of the detached snapshot.
             sample = null;
-            if (milestone is not null) PublishMilestone(store, expectedDigest!, staged, milestone);
+            var verified = milestone is null ? null : PublishMilestone(store, expectedDigest!, staged, milestone);
             File.Move(staged, checkpoint, overwrite: true);
+            return verified;
         }
         finally
         {
@@ -166,11 +183,12 @@ public static class DemoSoak
         }
     }
 
-    internal static void PublishMilestone(SqliteWorldStore store, string expectedDigest, string staged, string milestone)
+    private static WorldState PublishMilestone(SqliteWorldStore store, string expectedDigest, string staged, string milestone)
     {
         bool published = File.Exists(milestone);
         string candidate = published ? milestone : staged;
-        if (WorldCodec.Digest(store.Load(candidate)) != expectedDigest)
+        var verified = store.Load(candidate);
+        if (WorldCodec.Digest(verified) != expectedDigest)
             throw new InvalidDataException($"Milestone mismatch: {candidate}");
         if (!published)
         {
@@ -178,5 +196,6 @@ public static class DemoSoak
             File.Move(staged,milestone);
             File.Copy(milestone,staged);
         }
+        return verified;
     }
 }

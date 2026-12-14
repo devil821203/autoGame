@@ -35,6 +35,7 @@ internal static class BatchMeasurementTests
         string baseline = CreateRun("baseline", out string baselineSeed);
         string sparse = CreateRun("sparse", out string sparseSeed);
         string corrupt = CreateRun("corrupt", out string corruptSeed);
+        string paused = CreateRun("paused", out string pausedSeed);
         try
         {
             Cultivation.Headless.DemoSoak.Run(baseline, seed, 1);
@@ -64,10 +65,40 @@ internal static class BatchMeasurementTests
                 Check(WorldCodec.Digest(store.Load(Path.Combine(baselineSeed, name))) ==
                     WorldCodec.Digest(store.Load(Path.Combine(sparseSeed, name))),
                     "Sparse checkpoint cadence changed the final world or annual milestone");
+
+            int pauseDay = startDay + 1;
+            long daySeconds = startTime / startDay;
+            string pausedCheckpoint = Path.Combine(pausedSeed, "d11-current.sqlite");
+            Cultivation.Headless.DemoSoak.Run(paused, seed, 10, checkpointDays: 30, stopAfterDay: pauseDay);
+            Check(store.Load(pausedCheckpoint).Time!.DiscreteEvents!.WorldTime == daySeconds * pauseDay &&
+                File.Exists(Path.Combine(pausedSeed, $"day-{pauseDay:D6}.json")) &&
+                !File.Exists(Path.Combine(pausedSeed, $"day-{pauseDay + 1:D6}.json")),
+                "Stopping outside the regular cadence did not publish exactly the requested checkpoint");
+            Cultivation.Headless.DemoSoak.Run(paused, seed, 10, checkpointDays: 30, stopAfterDay: pauseDay);
+            try
+            {
+                Cultivation.Headless.DemoSoak.Run(paused, seed, 10, checkpointDays: 30, stopAfterDay: startDay);
+                throw new Exception("A past stop day was accepted");
+            }
+            catch (InvalidOperationException error) when (error.Message.Contains("precedes", StringComparison.Ordinal))
+            {
+                Check(store.Load(pausedCheckpoint).Time!.DiscreteEvents!.WorldTime == daySeconds * pauseDay,
+                    "A past stop day changed the durable checkpoint");
+            }
+            const int afterMilestone = 121;
+            Cultivation.Headless.DemoSoak.Run(paused, seed, 10, checkpointDays: 30, stopAfterDay: afterMilestone);
+            Cultivation.Headless.DemoSoak.Run(baseline, seed, 10, stopAfterDay: afterMilestone);
+            foreach (var report in Directory.EnumerateFiles(baselineSeed, "day-*.json"))
+                Check(File.ReadAllBytes(report).SequenceEqual(File.ReadAllBytes(Path.Combine(pausedSeed, Path.GetFileName(report)))),
+                    "Pausing or reloading an intermediate milestone changed daily replay");
+            foreach (string name in new[] { "d11-current.sqlite", "year-1.sqlite" })
+                Check(WorldCodec.Digest(store.Load(Path.Combine(baselineSeed, name))) ==
+                    WorldCodec.Digest(store.Load(Path.Combine(pausedSeed, name))),
+                    "Pausing or reloading an intermediate milestone changed the world digest");
         }
         finally
         {
-            foreach (string folder in new[] { baselineSeed, sparseSeed, corruptSeed })
+            foreach (string folder in new[] { baselineSeed, sparseSeed, corruptSeed, pausedSeed })
             {
                 foreach (string file in Directory.EnumerateFiles(folder)) File.Delete(file);
                 Directory.Delete(folder);
