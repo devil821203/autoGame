@@ -1,0 +1,7 @@
+2026-12-14 Asia/Taipei，調整01 S05／S10 T20，讀檔程式 92e07e5，Windows 交付紀錄 54eaae3。
+新版預設兩種子真實第1080日，日報、SQLite 與原日報逐欄比對 4/4，各 1,866,252 次決策、零空白決策日，期末無成交 823／803 日。73419／73420日終 SQLite 4,737,581,056／4,738,695,168 bytes。兩個檔案比對均未改寫原檔；73420 分段稽核再 1/1，有效 4,733,478,178 bytes，SHA256 7BF758474AFD99940B1758B5749236D5A6A7BEFFD09B16D3860098856D046B40。
+舊設定 73419 第2310日，日報 2,310 份、3,991,692 次決策、零空白，期末無成交 2016 日。10,051,084,288 bytes SQLite 分段稽核通過，有效10,040,035,946 bytes，SHA256 E19879A9CDF4B5D9BBD0B8157CEF4573A97DD6B0ED684B6A7D8A052433CF9BE2。舊設定另種子73420由第2040日以新版讀檔續到2280；15:27:17 啟動 PID22044，主管31696。
+S05 工資3與缺水農產0.92，第840日兩種子逐日、SQLite 與財政 6/6。各126人口、6出生、公庫25621、零未付工班。最後成交第236／246日，末段604／594日，預設對照583／563日；候選保持隔離，繼續雙種子十年。
+三個已結束的小型平衡情境的12份 SQLite（工資3單項、農產0.92單項、工資2＋0.92）做 NTFS 透明壓縮，以 fsutil hardlink list 確認獨立檔、Get-FileHash/檔長確認前後一致 12/12。釋出 4,349,607,936 bytes。此為測試目錄，無刪除，格式及歷史維持。
+指令：dotnet <Headless.dll> --demo-soak-audit <root> <seed> <day>；--demo-checkpoint-audit <SQLite> <日報>；--demo-segmented-payload-audit <SQLite>；dotnet .tools/s05-long-population-audit/fiscal/Probe.dll <SQLite>；compact.exe /C /Q <個別已結束的測試 SQLite>。
+原始輸出 .tools/s10-d1080-audit、.tools/s10-d2040-d2070-daily/73419-day2310*、.tools/s10-bounded-live-4c63823/status.log、.tools/s05-h09-wage3-water92/734*-day840-*、.tools/s05-h09-factorial-d120/compression/summary.log。雙組 50／100 年、平衡採用與人工驗收尚待。
