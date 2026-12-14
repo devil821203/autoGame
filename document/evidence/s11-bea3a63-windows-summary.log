@@ -1,0 +1,7 @@
+2026-12-14 S09 / S11 Windows x64 from clean Git bea3a63. ExportPackage.ps1 and VerifyPackage.ps1 -VerifyDisplayPreferences, 51 pass, 0 fail.
+document/evidence/CultivationDemo-Adjustment01-Git-bea3a63-Windows-x64.zip | 92125137 bytes | B9B20E5049971B75E7634E05AA38C062E7BFA374F3D46FD9CDDDE388C0D6743D
+Windows guide entry SHA-256 FBCF6B6DC8FD95A603C9B5C12FDEDFDC0A44DDC20D1733A917EA780B18A52DE2 matches exact source bytes.
+Core and all config/input tests identical to tested 7e89857 (755/755). Verified via git diff source paths. This UI package verification was executed on bea3a63.
+Raw .tools/s11-pure-bea3a63/verify-command.log and verified/map-daylight-smoke.log. Manual play, asset review and target performance pending.
+MAP_DELIVERY_POSE_PASS accepted=true paused=true restored=true settled_once=true idle_after=true left_mirror=true
+MAP_FEMALE_ACTIVITY_POSES_PASS slots=6 accepted=true paused=true restored=true settled_once=true idle_after=true left_mirror=true
