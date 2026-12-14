@@ -1,0 +1,46 @@
+2026-12-14 S10 T21/S11 Windows x64 ee621ba (index reuse). Pure archive 92128448 bytes, SHA-256 72DE87B5A06EF5C729AEC8A94DA1F51957A447620F44B6E4367BB162B270F797.
+ExportPackage.ps1 + VerifyPackage.ps1 -VerifyDisplayPreferences 51/51, including actual MAP_TILE_INDEX_PASS. Pure core equals previously tested 7e89857 at 755/755.
+Eight native focused runs: c952e4c vs ee621ba, four for 500 and four for 1000. Run: CultivationDemo.exe --resolution 1920x1080 --position 0,0 -- --playable-demo --demo-performance --demo-performance-real-time --demo-performance-save; add --stress-1000 --demo-performance-4x for 1000.
+RTX 3070 Ti, 59.95 Hz, VSync enabled and max FPS 0 with concurrent scenario CPU/RAM work. Every foreground focus count equals sampled and drawn. All eight matching SQLite digest round trips; peak working set below 4GB, largest 524746752 bytes.
+500 FPS base 55.21–55.28 vs 50.71–54.28, P99 47.89–61.19 vs 52.36–58.01 ms. 1000 FPS base 46.72–46.96 vs 45.71–45.97, P99 140.35–172.74 vs 125.80–145.14 ms. Full-frame benefit unproven; 60 FPS criterion still open.
+Raw .tools/s10-map-index-native-ab/measurements.log and per-run observations; package .tools/s11-pure-ee621ba/{verify-command.log,verified/map-daylight-smoke.log}.
+500-1-Base
+D11_WINDOW focused_frames=222 sampled_frames=222 drawn_frames=222 mode=Windowed
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=222 avg_fps=55.28 p99_frame_ms=61.19 max_frame_ms=207.33 simulation_mean_ms=52.89 simulation_max_ms=171.58 world_seconds=4800 peak_working_bytes=506507264
+D11_FRAME_DISTRIBUTION p95_frame_ms=22.32 low_1pct_fps=8.44 process_cpu_ms=2734.38
+D11_SAVE residents=500 bytes=2756608 save_ms=112.30 load_ms=109.66 peak_working_bytes=524746752 digest=EF02747541B14A701BC09F035FE94BD417921B5F105CB28A3EA48CDCE71D0DC7
+500-2-Indexed
+D11_WINDOW focused_frames=218 sampled_frames=218 drawn_frames=218 mode=Windowed
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=218 avg_fps=54.28 p99_frame_ms=52.36 max_frame_ms=249.51 simulation_mean_ms=58.08 simulation_max_ms=216.95 world_seconds=4800 peak_working_bytes=459116544
+D11_FRAME_DISTRIBUTION p95_frame_ms=20.40 low_1pct_fps=8.46 process_cpu_ms=2562.50
+D11_SAVE residents=500 bytes=2756608 save_ms=127.25 load_ms=142.00 peak_working_bytes=484761600 digest=EF02747541B14A701BC09F035FE94BD417921B5F105CB28A3EA48CDCE71D0DC7
+500-3-Indexed
+D11_WINDOW focused_frames=203 sampled_frames=203 drawn_frames=203 mode=Windowed
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=203 avg_fps=50.71 p99_frame_ms=58.01 max_frame_ms=414.73 simulation_mean_ms=47.08 simulation_max_ms=185.31 world_seconds=4800 peak_working_bytes=457891840
+D11_FRAME_DISTRIBUTION p95_frame_ms=20.27 low_1pct_fps=4.50 process_cpu_ms=2437.50
+D11_SAVE residents=500 bytes=2756608 save_ms=743.23 load_ms=257.73 peak_working_bytes=481079296 digest=EF02747541B14A701BC09F035FE94BD417921B5F105CB28A3EA48CDCE71D0DC7
+500-4-Base
+D11_WINDOW focused_frames=221 sampled_frames=221 drawn_frames=221 mode=Windowed
+D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=221 avg_fps=55.21 p99_frame_ms=47.89 max_frame_ms=218.37 simulation_mean_ms=51.90 simulation_max_ms=186.68 world_seconds=4800 peak_working_bytes=456982528
+D11_FRAME_DISTRIBUTION p95_frame_ms=25.28 low_1pct_fps=9.51 process_cpu_ms=2953.12
+D11_SAVE residents=500 bytes=2756608 save_ms=86.16 load_ms=137.59 peak_working_bytes=481566720 digest=EF02747541B14A701BC09F035FE94BD417921B5F105CB28A3EA48CDCE71D0DC7
+1000-1-Indexed
+D11_WINDOW focused_frames=184 sampled_frames=184 drawn_frames=184 mode=Windowed
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=184 avg_fps=45.97 p99_frame_ms=125.80 max_frame_ms=384.88 simulation_mean_ms=126.78 simulation_max_ms=358.21 world_seconds=19200 peak_working_bytes=460488704
+D11_FRAME_DISTRIBUTION p95_frame_ms=31.82 low_1pct_fps=3.92 process_cpu_ms=3625.00
+D11_SAVE residents=1000 bytes=6217728 save_ms=98.45 load_ms=127.35 peak_working_bytes=484020224 digest=8E4665EE2F5AC55E448B4B8A73F4C9D416CA0A537A0FAE276FDF00E5219192C4
+1000-2-Base
+D11_WINDOW focused_frames=187 sampled_frames=187 drawn_frames=187 mode=Windowed
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=187 avg_fps=46.72 p99_frame_ms=172.74 max_frame_ms=373.09 simulation_mean_ms=122.22 simulation_max_ms=348.50 world_seconds=19200 peak_working_bytes=467140608
+D11_FRAME_DISTRIBUTION p95_frame_ms=33.37 low_1pct_fps=3.66 process_cpu_ms=3265.62
+D11_SAVE residents=1000 bytes=6217728 save_ms=119.11 load_ms=90.52 peak_working_bytes=483803136 digest=8E4665EE2F5AC55E448B4B8A73F4C9D416CA0A537A0FAE276FDF00E5219192C4
+1000-3-Base
+D11_WINDOW focused_frames=188 sampled_frames=188 drawn_frames=188 mode=Windowed
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=188 avg_fps=46.96 p99_frame_ms=140.35 max_frame_ms=339.24 simulation_mean_ms=119.45 simulation_max_ms=329.65 world_seconds=19200 peak_working_bytes=468353024
+D11_FRAME_DISTRIBUTION p95_frame_ms=36.41 low_1pct_fps=4.17 process_cpu_ms=3156.25
+D11_SAVE residents=1000 bytes=6217728 save_ms=106.65 load_ms=116.31 peak_working_bytes=486531072 digest=8E4665EE2F5AC55E448B4B8A73F4C9D416CA0A537A0FAE276FDF00E5219192C4
+1000-4-Indexed
+D11_WINDOW focused_frames=183 sampled_frames=183 drawn_frames=183 mode=Windowed
+D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=183 avg_fps=45.71 p99_frame_ms=145.14 max_frame_ms=379.61 simulation_mean_ms=128.74 simulation_max_ms=339.42 world_seconds=19200 peak_working_bytes=469446656
+D11_FRAME_DISTRIBUTION p95_frame_ms=24.22 low_1pct_fps=3.81 process_cpu_ms=3312.50
+D11_SAVE residents=1000 bytes=6217728 save_ms=120.13 load_ms=135.20 peak_working_bytes=488423424 digest=8E4665EE2F5AC55E448B4B8A73F4C9D416CA0A537A0FAE276FDF00E5219192C4
