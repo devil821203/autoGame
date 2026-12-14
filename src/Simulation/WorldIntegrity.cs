@@ -15,10 +15,16 @@ public static class WorldIntegrity
         finally { Inventory.EndFrame(world); }
     }
 
-    public static void Validate(WorldState world)
+    public static void Validate(WorldState world) => Validate(world, reuseAdvanceIndexes: false);
+
+    // Advance clones discard external indexes before the engine appends intents and charges.
+    internal static void ValidateAdvance(WorldState world) => Validate(world, reuseAdvanceIndexes: true);
+
+    private static void Validate(WorldState world, bool reuseAdvanceIndexes)
     {
         var characters = world.Characters.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
-        var processedIntents = world.ProcessedIntentIds.ToHashSet(StringComparer.Ordinal);
+        var processedIntents = reuseAdvanceIndexes && world.ProcessedIntentIndex is { } intentIndex &&
+            intentIndex.Count == world.ProcessedIntentIds.Count ? intentIndex : world.ProcessedIntentIds.ToHashSet(StringComparer.Ordinal);
         ILookup<string, LedgerEntry>? ledgerIndex = null;
         ILookup<string, LedgerEntry> GetLedgerByAction() => ledgerIndex ??= world.Ledger.ToLookup(
             entry => entry.ActionId ?? throw new InvalidDataException("Missing ledger action ID."),
@@ -27,8 +33,11 @@ public static class WorldIntegrity
         DiscreteTime.Validate(world, characters);
         WorldPeriodEvents.Validate(world);
         if (world.Time is { } time)
-            ActionRuntimeIntegrity.Validate(world, TimeActions.IndexUniqueCharges(time.Charges), processedIntents,
-                actionId => GetLedgerByAction()[actionId]);
+        {
+            var charges = reuseAdvanceIndexes && time.ChargeIndex is { } chargeIndex && chargeIndex.Count == time.Charges.Count
+                ? chargeIndex : TimeActions.IndexUniqueCharges(time.Charges);
+            ActionRuntimeIntegrity.Validate(world, charges, processedIntents, actionId => GetLedgerByAction()[actionId]);
+        }
         EventDecisionIntegrity.Validate(world);
         ContentProfile.Validate(world);
         MarketOrderIntegrity.Validate(world);

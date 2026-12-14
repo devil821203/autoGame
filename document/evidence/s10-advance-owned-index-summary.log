@@ -1,0 +1,7 @@
+2026-12-14 Asia/Taipei 調整01 S10 T20/T21。程式基準 ddc6d0b，前置本地紀錄 11b1a2a。
+正常秒制推進交易在自己的快照中建立／追加兩個索引，驗證可重用已處理意圖及 AP 付款索引。快取數量與真實清單吻合才採用。外部快照、建構與另行公開驗證都重新建立索引，仍拒絕重複意圖、變更付款金額。現有回歸加入相同筆數的舊 AP 索引測試。
+同一真實 seed73420 第840日 SQLite，兩基準／兩候選程序，交錯順序各5次每次3,600秒正常自動推進。每次72決策，各終點摘要 ABC67E301C7B33C850CD97EFC4BFF8075F5F8BB62A5680A10EA50E79C8A030E6。每組10次。
+中位推進 1493.791→1326.530 ms（-11.20%），其中驗證 927.118→789.145 ms（-14.88%），程序 CPU 1781.250→1523.438 ms，單次配置 455,750,764→418,772,920 bytes（減36,977,844、中位約37 MB；同單步配對差約38 MB）。實測只比較真實長檔場景，仍須 Windows 前景及最低目標機驗收。
+指令：dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o <out> -v:q；dotnet <out>/Acceptance.dll --action-lifecycle-only、--batch-only、--sqlite-only、及無旗標；dotnet .tools/s10-advance-index-audit/<base-probe|candidate-probe>/Probe.dll .tools/s10-snapshot-memory-shape/copy/day840.sqlite。
+純版專項21/21、210/210、19/19，完整762/762，工作樹777/777。原始 .tools/s10-advance-index-audit/{base-probe*,candidate-probe*,pure-*,worktree-full}.log／.json。
+現行新局雙種子滿十年仍按 post-ten-status.log 自日1200續行；隔離 H09 73419 完成十年三項稽核，73420 繼續。尚有長測與人工。

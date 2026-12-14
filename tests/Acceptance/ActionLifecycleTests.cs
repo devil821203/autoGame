@@ -218,6 +218,7 @@ internal static class ActionLifecycleTests
                 charge.ActionId == "service-work:" + intent.Id && charge.ActorId == action.WorkerId);
             Check(providerCharge >= 0, "Provider AP charge missing");
             WorldIntegrity.Validate(world);
+            time.ChargeIndex = TimeActions.IndexUniqueCharges(time.Charges);
             var recorded = time.Charges[providerCharge];
             time.Charges[providerCharge] = recorded with { Cost = recorded.Cost + 1 };
 

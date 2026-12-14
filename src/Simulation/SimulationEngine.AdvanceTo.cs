@@ -74,7 +74,7 @@ public sealed partial class SimulationEngine
             SyncTrainingEvents(queue);
             if (PlayerBattle())
             {
-                WorldIntegrity.Validate(state);
+                WorldIntegrity.ValidateAdvance(state);
                 return LastAdvance = new(events.WorldTime, 0, 0, AdvanceStopReason.PlayerBattle);
             }
             var progress = queue.AdvanceTo(targetSeconds, item =>
@@ -141,7 +141,7 @@ public sealed partial class SimulationEngine
                     progress = progress with { Reason = AdvanceStopReason.ControlRequired, Detail = "目前角色無法控制，請選擇合格角色" };
             }
             double validationStart=watch.Elapsed.TotalMilliseconds;
-            WorldIntegrity.Validate(state);
+            WorldIntegrity.ValidateAdvance(state);
             double elapsed=watch.Elapsed.TotalMilliseconds;
             if(state.Time!.EventDecisions is {} decisions)LastDiagnostics=new(state.Clock.Tick,elapsed,cloneMilliseconds,decisionTicks * 1000d / System.Diagnostics.Stopwatch.Frequency,elapsed-validationStart,
                 checked((int)(decisions.Evaluations-evaluationsBefore)),events.Pending.Count,state.Trades.Count-tradesBefore,
