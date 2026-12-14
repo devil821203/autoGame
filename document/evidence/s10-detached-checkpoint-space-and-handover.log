@@ -1,0 +1,20 @@
+2026-12-14 Asia/Taipei，調整01 S10 T20。長跑版本 2dffa49。
+已分離且停用的11份歷史測試 SQLite 經逐檔 NTFS 透明壓縮，釋出 50,803,986,432 bytes。每份壓縮前後完整 SHA256、位元組長度與寫入時間一致，11/11。各獨立檔只一個 hardlink，無刪除。此為測試資料物理容量，長存檔歷史成長仍量測。
+新版預設種子73419實際第1440日，日報2,488,332決策，末成交第257日、末段1183日。6,294,413,312 bytes SQLite，分段有效 6,287,488,995 bytes，SHA256 4E7B42F6328368F27B8E0E824E9C8BF7D35142875B4312AC70F3ADF8D696553A。分段及全日報2/2。
+新流程主管29192於16:12:01以前成功用2dffa49核對73420第1200日、73419第1440日的日報及 SQLite 2/2，再啟動73420從1200日續向1440日（PID11220）。兩個已啟動窗口的資料保留。
+舊群73420真實第2280日，日報3,939,852次決策、末次成交第275日、期末2005日，SQLite 9,875,533,824 bytes；有效分段9,864,677,068 bytes SHA256 BA68719FCA5327FFA7AAEC1B6CA9BCB3E9C622B94D84A8F6E718CD93329D5379。日報及分段2/2。主管5672已以2dffa49續行73419 向2550日。
+命令：fsutil.exe hardlink list <測試檔>；Get-FileHash -Algorithm SHA256 <測試檔>；compact.exe /C /Q <已停且獨立的測試檔>；dotnet <Headless> --demo-soak-audit <根> <seed> <日數>、--demo-segmented-payload-audit <SQLite>、--demo-checkpoint-audit <SQLite> <原日報>。
+原始 .tools/s10-detached-checkpoint-storage/summary.log、.tools/s10-revised-d1440、.tools/s10-d2040-d2070-daily/73420-day2280*、.tools/s02-meditation-mindset/post-ten-status.log、.tools/s10-bounded-live-4c63823/status.log。第6000／12000日與人工仍待。
+檔案驗證（物理空間單位 bytes）：
+.tools/s10-bounded-live-4c63823/73419-pre-handover-day1830.sqlite bytes=7986294784 physicalBefore=7986294784 physicalAfter=2532954112 sha256=A3E077999DC36D26DF3496D980FBF97CA92F84E434B87BD6D91C0FB554EE3990
+.tools/s10-bounded-live-4c63823/73420-pre-handover-day1800.sqlite bytes=7820271616 physicalBefore=7820271616 physicalAfter=2486001664 sha256=9ED0118A4340C5F33D9FE9F5380BF269B4F20E798BAFE1E306FFC82C83F74FF4
+.tools/s10-live-58d5055-handover/73420-original-day1680.sqlite bytes=7305080832 physicalBefore=7305080832 physicalAfter=2326523904 sha256=64DA3EDD21B85C89B028EC5F553807388CD631A0476E0DE69C75265E44DC65CC
+.tools/s10-live-58d5055-handover/73419-original-day1620.sqlite bytes=7079284736 physicalBefore=7079284736 physicalAfter=2250887168 sha256=0B4ABEA7D73519B546E75C6DC6C5C667D66EAC468B7DC72760948069040FB7BA
+.tools/s10-58d5055-73420-d1620-replay/original-1650.sqlite bytes=7176335360 physicalBefore=7176335360 physicalAfter=2286387200 sha256=D469381461D30383AD9C608ED5DDF2722BD026CF209BFB7CAA7A71AF77A4BF6E
+.tools/s10-58d5055-73420-d1620-replay/original-1620.sqlite bytes=7047561216 physicalBefore=7047561216 physicalAfter=2245951488 sha256=4F0B789F859027ED1D08AA29B3AA48A8226970976D88C42DF1DACF1F58800336
+.tools/s10-58d5055-d1560-replay/original-1590.sqlite bytes=6949781504 physicalBefore=6949781504 physicalAfter=2209845248 sha256=C787F7A607E0767B96F0CBE371D4EFBB6FD1B5863485B5AA277000798D57E02D
+.tools/s10-015ce83-seed73419-d1560/day1560.sqlite bytes=6820253696 physicalBefore=6820253696 physicalAfter=2170155008 sha256=0DBE9A3712C95764B25C5B4BC7AB60CE1838C775DD030DF0FF28BBE94A3E8B0D
+.tools/s10-ten-year-73419/day1200-staged-safecopy.sqlite bytes=5515767808 physicalBefore=5515767808 physicalAfter=1701588992 sha256=73E9BCCFCE8EB196CD67C94B575D483D28F2D87DCC6B80A83F0C57751BCD3312
+.tools/s10-015ce83-73419-day1230-overlap/newer.sqlite bytes=5392904192 physicalBefore=5392904192 physicalAfter=1726361600 sha256=41B892149A8A7F631B1026066311BD53DE190D3BB6F920B209052A5715EC9902
+.tools/s10-015ce83-73420-day1230-overlap/newer.sqlite bytes=5370585088 physicalBefore=5370585088 physicalAfter=1723478016 sha256=8694F029ED0956B0CC351968CA6106818E99971D861F3FE4100D8FCD7A633766
+Verified=11 releasedBytes=50803986432
