@@ -31,6 +31,32 @@ public partial class DemoSoundscape
             world.LifeSystem!.Receipts.Add(new("fixture:craft",actor.Id,0,"ointment","ointment"));
             Observe(world,world);
             if(effects.Stream!=work) throw new InvalidOperationException("No work cue");
+            var shore = PlayableDemoScenario.Create("岸邊採集聲音", 73419, role);
+            var map = shore.HexMap!;
+            var lakes = map.Tiles.Where(tile => tile.Terrain == HexTerrain.Lake).Select(tile => tile.Coord).ToHashSet();
+            var bank = map.Tiles.First(tile => !tile.Forest && HexNavigation.Passable(tile) &&
+                tile.Settlement is null && tile.PlaceId is null && !map.Sites.Any(site => site.Anchor == tile.Coord) &&
+                tile.Coord.Neighbors().Any(lakes.Contains) && RegionGeometry.At(map, tile.Coord) is not null).Coord;
+            int gathererIndex = shore.Characters.FindIndex(person => person.Id == shore.ControlledCharacterId);
+            var gatherer = shore.Characters[gathererIndex];
+            shore.Characters[gathererIndex] = gatherer with
+            {
+                HexPosition = bank, RegionId = RegionGeometry.At(map, bank)!.Id, DemoLocationId = bank.ToString()
+            };
+            var forage = new SimulationEngine(shore);
+            Observe(forage.Snapshot(), forage);
+            effects.Stop();
+            forage.Submit(new("shore-sound-probe", gatherer.Id, bank.ToString(), "food", 1, 0,
+                DecisionSource.Player, ActionKind.GatherWildFood));
+            forage.AdvanceTo(DiscreteTime.SecondsPerStep(shore));
+            var result = forage.Snapshot();
+            Observe(result, forage);
+            if (effects.Stream != work || !effects.Playing || result.HexMap!.DemoForage!.Harvests.Count != 1)
+                throw new InvalidOperationException("A successful shoreline harvest did not play the local work cue");
+            effects.Stop();
+            Observe(result, forage);
+            if (effects.Playing) throw new InvalidOperationException("A shoreline receipt replayed the work cue");
+            Observe(world, world);
             world.BoardBattle=new(){Fighters=[new(actor.Id,default,new(0,0),1,1)]};
             world.Events.Add(new(world.NextSequence++,0,world.BoardBattle.Id,"BoardAttacked","fixture"));
             Observe(world,world);
@@ -78,7 +104,7 @@ public partial class DemoSoundscape
             if(!Muted || music.Playing || environment.Playing) throw new InvalidOperationException("Mute did not stop playback");
             popup.EmitSignal(PopupMenu.SignalName.IdPressed,1L);
             if(Muted || !music.Playing || !environment.Playing) throw new InvalidOperationException("Sound did not resume");
-            GD.Print(FormattableString.Invariant($"DEMO_SOUND_PASS music_frames={frames} peak={peak:F5} operation ambience work battle technique element channel earth-step protection medicine local-only delivered-event mute load"));
+            GD.Print(FormattableString.Invariant($"DEMO_SOUND_PASS music_frames={frames} peak={peak:F5} operation ambience work shore-work battle technique element channel earth-step protection medicine local-only delivered-event mute load"));
             GetTree().Quit();
         }
         catch(Exception error){GD.PushError(error.ToString());GetTree().Quit(1);}

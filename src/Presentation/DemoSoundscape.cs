@@ -99,7 +99,7 @@ public partial class DemoSoundscape : Node
             var combatCue = world.BoardBattle is {} board && board.Fighters.Any(f => f.ActorId == actor.Id)
                 ? RecentBattleCue(world.Events, board.Id, actor.Id) : null;
             bool working=world.LifeSystem?.Receipts.Skip(productionCount).Any(r=>r.ActorId==actor.Id)==true ||
-                world.Ledger.Skip(ledgerCount).Any(e=>e.To==actor.Id && e.Reason is "Gathered" or "SectHerbsGathered");
+                world.Ledger.Skip(ledgerCount).Any(e=>e.To==actor.Id && e.Reason is "Gathered" or "SectHerbsGathered" or "WildFoodGathered");
             if(combatCue is not null) Play(combatCue);
             else if(working) Play(work);
             else if(latest>lastEvent && world.Notifications.FindLastIndex(n=>n.EventSequence>lastEvent && n.RecipientId==actor.Id)>=0) Play(notice);
