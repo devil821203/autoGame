@@ -145,6 +145,7 @@ internal static class ActionLifecycleTests
             Check(runtime.Actions[intent.Id].Phase == ActionPhase.Completed, "The test action did not complete");
             var charges = TimeActions.IndexUniqueCharges(world.Time.Charges);
             var processed = world.ProcessedIntentIds.ToHashSet(StringComparer.Ordinal);
+            var ledgerByAction = world.Ledger.ToLookup(entry => entry.ActionId, StringComparer.Ordinal);
             var reservation = new ResourceReservation("terminal-resource", intent.Id, intent.ActorId,
                 "herb", ActionExecutor.Escrow(intent.Id), 1);
             runtime.Reservations.Add(reservation.Id, reservation);
@@ -155,7 +156,7 @@ internal static class ActionLifecycleTests
 
             void RequireRejection(string expected)
             {
-                try { ActionRuntimeIntegrity.Validate(world, charges, processed); }
+                try { ActionRuntimeIntegrity.Validate(world, charges, processed, actionId => ledgerByAction[actionId]); }
                 catch (InvalidDataException exception) when (exception.Message.Contains(expected, StringComparison.Ordinal)) { return; }
                 throw new Exception("The terminal resource check did not reject " + expected);
             }

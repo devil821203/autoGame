@@ -66,6 +66,38 @@ internal static class ScheduledTransferLifecycleTests
             foreach(bool missing in new[]{true,false}){var copy=WorldCodec.Clone(w);if(missing)copy.Time!.ActionRuntime!.Reservations.Remove("forged:transfer-resource");else{int n=copy.Scheduled.FindIndex(t=>t.Intent.Id=="forged");copy.Scheduled[n]=copy.Scheduled[n] with {Intent=copy.Scheduled[n].Intent with {TargetId="npc:04"}};}
                 bool rejected=false;try{WorldIntegrity.Validate(copy);}catch(InvalidDataException){rejected=true;}Check(rejected,"Forged transfer accepted");}
         }),
+        ("R2 transfer receipt lookup rejects missing and duplicate completion rows", () =>
+        {
+            var started = Start("receipt-transfer", out var engine);
+            engine.AdvanceTo(started.Scheduled.Single(item => item.Intent.Id == "receipt-transfer").DueAtSeconds!.Value);
+            var completed = engine.Snapshot();
+            int receiptIndex = completed.Ledger.FindIndex(row => row.ActionId == "receipt-transfer" && row.Reason == "Completed");
+            var receipt = completed.Ledger[receiptIndex];
+            var missing = WorldCodec.Clone(completed);
+            missing.Ledger[receiptIndex] = receipt with { ActionId = "unrelated-transfer" };
+            Reject(missing);
+
+            completed.Ledger.Add(new(completed.NextSequence++, completed.Clock.Tick, "replenish-fixture",
+                "player", receipt.From, receipt.ResourceId, receipt.Quantity, "FixtureTransfer"));
+            completed.Ledger.Add(receipt with { Sequence = completed.NextSequence++, Tick = completed.Clock.Tick,
+                ActionId = "unrelated-transfer" });
+            WorldIntegrity.Validate(completed);
+            completed.Ledger[^1] = completed.Ledger[^1] with { ActionId = receipt.ActionId };
+            Reject(completed);
+
+            static void Reject(WorldState world)
+            {
+                try
+                {
+                    WorldIntegrity.Validate(world);
+                    throw new Exception("Invalid scheduled transfer receipt was accepted");
+                }
+                catch (InvalidDataException error) when (error.Message.Contains("scheduled transfer reservation",
+                    StringComparison.Ordinal))
+                {
+                }
+            }
+        }),
         ("R2 zero duration transfer preserves existing behavior",()=>{
             var e=new SimulationEngine(World());e.Submit(Transfer("instant",duration:0));e.AdvanceTo(0);var w=e.Snapshot();
             Check(w.Time!.ActionRuntime!.Actions["instant"].Phase==ActionPhase.Running&&w.Time.Deferred.Any(t=>t.Intent.Id=="instant")&&!w.Ledger.Any(l=>l.ActionId=="instant"&&l.Reason=="Transfer")&&!w.Time.ActionRuntime.Reservations.ContainsKey("instant:transfer-resource"),"Deferred transfer reserved early or is missing action state");

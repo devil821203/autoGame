@@ -5,7 +5,7 @@ namespace Cultivation.Simulation;
 internal static class ActionRuntimeIntegrity
 {
     internal static void Validate(WorldState w, IReadOnlyDictionary<(string ActionId, string ActorId), int> charges,
-        IReadOnlySet<string> processedIntents)
+        IReadOnlySet<string> processedIntents, Func<string, IEnumerable<LedgerEntry>> receiptsFor)
     {
         if(w.Time?.ActionRuntime is not {} runtime)return;
         if(w.Time.DiscreteEvents is not {} events||runtime.FormatVersion!=1||runtime.Actions is null||runtime.Reservations is null||runtime.Capacities is null)
@@ -121,8 +121,8 @@ internal static class ActionRuntimeIntegrity
                 var deferred=w.Time.Deferred.SingleOrDefault(t=>t.Intent.Id==a.Id);
                 if(a.TargetId is null || !w.Organizations.Any(o=>o.Id==a.TargetId) || a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Failed) ||
                     a.Phase==ActionPhase.Running && (deferred is null || deferred.Intent.Kind!=a.Kind || deferred.Intent.ActorId!=a.ActorId || deferred.Intent.TargetId!=a.TargetId || deferred.Intent.ResourceId!=a.ResourceId || deferred.DueAtSeconds!=a.DueAt) ||
-                    a.Phase==ActionPhase.Completed && (w.Deliveries.Count(d=>d.ActionId==a.Id)!=1 || w.Ledger.Count(e=>e.ActionId==a.Id&&e.From==a.ActorId&&e.To==a.TargetId&&e.ResourceId==a.ResourceId&&e.Reason=="MissionDelivery")!=1 || w.Ledger.Count(e=>e.ActionId==a.Id&&e.To==a.ActorId&&e.Reason=="MissionPayment")!=1) ||
-                    a.Phase==ActionPhase.Failed && (w.Deliveries.Any(d=>d.ActionId==a.Id) || w.Ledger.Any(e=>e.ActionId==a.Id&&e.Reason is "MissionDelivery" or "MissionPayment")))
+                    a.Phase==ActionPhase.Completed && (w.Deliveries.Count(d=>d.ActionId==a.Id)!=1 || receiptsFor(a.Id).Count(e=>e.From==a.ActorId&&e.To==a.TargetId&&e.ResourceId==a.ResourceId&&e.Reason=="MissionDelivery")!=1 || receiptsFor(a.Id).Count(e=>e.To==a.ActorId&&e.Reason=="MissionPayment")!=1) ||
+                    a.Phase==ActionPhase.Failed && (w.Deliveries.Any(d=>d.ActionId==a.Id) || receiptsFor(a.Id).Any(e=>e.Reason is "MissionDelivery" or "MissionPayment")))
                     throw new InvalidDataException("R2 mission delivery mismatch: "+a.Id);
             }
             if (a.Kind == ActionKind.Rest)
@@ -162,8 +162,8 @@ internal static class ActionRuntimeIntegrity
                     a.Phase==ActionPhase.Running && (deferred is null || deferred.Intent.Kind!=a.Kind || deferred.Intent.ActorId!=a.ActorId || deferred.Intent.TargetId!=a.TargetId || deferred.Intent.ResourceId!=a.ResourceId || deferred.DueAtSeconds!=a.DueAt) ||
                     a.Phase==ActionPhase.Completed && actionEvents[a.Id].Count(e=>e.Kind==eventKind)!=1 ||
                     a.Phase==ActionPhase.Failed && actionEvents[a.Id].Any(e=>e.Kind==eventKind) ||
-                    a.Phase==ActionPhase.Completed && a.Kind==ActionKind.BuyContribution && (w.Ledger.Count(e=>e.ActionId==a.Id&&e.Reason=="ContributionPurchasePayment")!=1||w.Ledger.Count(e=>e.ActionId==a.Id&&e.Reason=="ContributionPurchased")!=1) ||
-                    a.Phase==ActionPhase.Completed && a.Kind==ActionKind.RedeemContribution && (w.Ledger.Count(e=>e.ActionId==a.Id&&e.Reason=="ContributionSpent")!=1||w.Ledger.Count(e=>e.ActionId==a.Id&&e.Reason=="ContributionRedemption")!=1))
+                    a.Phase==ActionPhase.Completed && a.Kind==ActionKind.BuyContribution && (receiptsFor(a.Id).Count(e=>e.Reason=="ContributionPurchasePayment")!=1||receiptsFor(a.Id).Count(e=>e.Reason=="ContributionPurchased")!=1) ||
+                    a.Phase==ActionPhase.Completed && a.Kind==ActionKind.RedeemContribution && (receiptsFor(a.Id).Count(e=>e.Reason=="ContributionSpent")!=1||receiptsFor(a.Id).Count(e=>e.Reason=="ContributionRedemption")!=1))
                     throw new InvalidDataException("R2 sect command mismatch: "+a.Id);
             }
             if (a.Kind == ActionKind.UseMedicine)
@@ -171,8 +171,8 @@ internal static class ActionRuntimeIntegrity
                 var deferred=w.Time.Deferred.SingleOrDefault(t=>t.Intent.Id==a.Id);
                 if(a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Failed) ||
                     a.Phase==ActionPhase.Running && (deferred is null || deferred.Intent.Kind!=a.Kind || deferred.Intent.ActorId!=a.ActorId || deferred.Intent.TargetId!=a.ActorId || deferred.Intent.ResourceId!=a.ResourceId || deferred.DueAtSeconds!=a.DueAt) ||
-                    a.Phase==ActionPhase.Completed && w.Ledger.Count(e=>e.ActionId==a.Id&&e.From==a.ActorId&&e.To=="consumed"&&e.ResourceId==a.ResourceId&&e.Quantity==1&&e.Reason=="MedicineConsumed")!=1 ||
-                    a.Phase==ActionPhase.Failed && w.Ledger.Any(e=>e.ActionId==a.Id&&e.Reason=="MedicineConsumed"))
+                    a.Phase==ActionPhase.Completed && receiptsFor(a.Id).Count(e=>e.From==a.ActorId&&e.To=="consumed"&&e.ResourceId==a.ResourceId&&e.Quantity==1&&e.Reason=="MedicineConsumed")!=1 ||
+                    a.Phase==ActionPhase.Failed && receiptsFor(a.Id).Any(e=>e.Reason=="MedicineConsumed"))
                     throw new InvalidDataException("R2 deferred medicine mismatch: "+a.Id);
             }
             if (a.Kind is ActionKind.Buy or ActionKind.Sell)
@@ -193,8 +193,8 @@ internal static class ActionRuntimeIntegrity
                 {
                     if (a.TargetId is null || !Owner(a.TargetId) || a.TargetId == a.ActorId || a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Failed) ||
                         a.Phase == ActionPhase.Running && (deferred is null || deferred.Intent.Kind != ActionKind.Transfer || deferred.Intent.DurationTicks != 0 || deferred.Intent.ActorId != a.ActorId || deferred.Intent.TargetId != a.TargetId || deferred.Intent.ResourceId != a.ResourceId || deferred.DueAtSeconds != a.DueAt) ||
-                        a.Phase == ActionPhase.Completed && w.Ledger.Count(e => e.ActionId == a.Id && e.From == a.ActorId && e.To == a.TargetId && e.ResourceId == a.ResourceId && e.Reason == "Transfer") != 1 ||
-                        a.Phase == ActionPhase.Failed && w.Ledger.Any(e => e.ActionId == a.Id && e.Reason == "Transfer"))
+                        a.Phase == ActionPhase.Completed && receiptsFor(a.Id).Count(e => e.From == a.ActorId && e.To == a.TargetId && e.ResourceId == a.ResourceId && e.Reason == "Transfer") != 1 ||
+                        a.Phase == ActionPhase.Failed && receiptsFor(a.Id).Any(e => e.Reason == "Transfer"))
                         throw new InvalidDataException("R2 deferred transfer mismatch: " + a.Id);
                 }
                 else
@@ -204,14 +204,14 @@ internal static class ActionRuntimeIntegrity
                     !runtime.Reservations.TryGetValue(a.Id + ":transfer-resource", out var transfer) ||
                     transfer.ActionId != a.Id || transfer.OwnerId != a.ActorId || transfer.ResourceId != a.ResourceId ||
                     transfer.Account != ActionExecutor.Escrow(a.Id) ||
-                    w.Ledger.Count(e => e.ActionId == a.Id && e.From == a.ActorId && e.To == transfer.Account &&
+                    receiptsFor(a.Id).Count(e => e.From == a.ActorId && e.To == transfer.Account &&
                         e.ResourceId == transfer.ResourceId && e.Quantity == transfer.Amount && e.Reason == "Reserved") != 1 ||
                     a.Phase == ActionPhase.Running && (transfer.Remaining != transfer.Amount || scheduled is null ||
                         w.Scheduled.Count(t => t.Intent.Id == a.Id) != 1 || scheduled.Intent.ActorId != a.ActorId ||
                         scheduled.Intent.TargetId != a.TargetId || scheduled.Intent.ResourceId != a.ResourceId ||
                         scheduled.Intent.Quantity != transfer.Amount || scheduled.Intent.DurationTicks <= 0 || scheduled.DueAtSeconds != a.DueAt) ||
                     a.Phase == ActionPhase.Completed && (transfer.Consumed != transfer.Amount ||
-                        w.Ledger.Count(e => e.ActionId == a.Id && e.From == transfer.Account && e.To == a.TargetId &&
+                        receiptsFor(a.Id).Count(e => e.From == transfer.Account && e.To == a.TargetId &&
                             e.ResourceId == transfer.ResourceId && e.Quantity == transfer.Amount && e.Reason == "Completed") != 1))
                     throw new InvalidDataException("R2 scheduled transfer reservation does not match ledger/action: " + a.Id);
                 }

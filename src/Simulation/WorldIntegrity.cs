@@ -19,10 +19,15 @@ public static class WorldIntegrity
     {
         var characters = world.Characters.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
         var processedIntents = world.ProcessedIntentIds.ToHashSet(StringComparer.Ordinal);
+        ILookup<string, LedgerEntry>? ledgerIndex = null;
+        ILookup<string, LedgerEntry> GetLedgerByAction() => ledgerIndex ??= world.Ledger.ToLookup(
+            entry => entry.ActionId ?? throw new InvalidDataException("Missing ledger action ID."),
+            StringComparer.Ordinal);
         DiscreteTime.Validate(world, characters);
         WorldPeriodEvents.Validate(world);
         if (world.Time is { } time)
-            ActionRuntimeIntegrity.Validate(world, TimeActions.IndexUniqueCharges(time.Charges), processedIntents);
+            ActionRuntimeIntegrity.Validate(world, TimeActions.IndexUniqueCharges(time.Charges), processedIntents,
+                actionId => GetLedgerByAction()[actionId]);
         EventDecisionIntegrity.Validate(world);
         ContentProfile.Validate(world);
         MarketOrderIntegrity.Validate(world);
@@ -123,9 +128,7 @@ public static class WorldIntegrity
         if (processedIntents.Count != world.ProcessedIntentIds.Count)
             throw new InvalidDataException("Duplicate processed IDs.");
         var balances = new Dictionary<(string, string), long>();
-        var ledgerByAction = world.Ledger.ToLookup(
-            entry => entry.ActionId ?? throw new InvalidDataException("Missing ledger action ID."),
-            StringComparer.Ordinal);
+        var ledgerByAction = GetLedgerByAction();
         ILookup<string, WorldEvent>? dungeonGatheringEvents = null;
         var settlementDays = world.SettlementDays.ToLookup(d=>d.Id,StringComparer.Ordinal);
         var consumption = world.SettlementConsumption.ToLookup(d=>d.Id,StringComparer.Ordinal);
