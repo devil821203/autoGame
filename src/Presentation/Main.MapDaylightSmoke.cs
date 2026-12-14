@@ -181,17 +181,38 @@ public partial class Main
                 var restoredCraft = WorldCodec.Deserialize(WorldCodec.Serialize(halfwayCraft));
                 var actorSprite = canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
                 string expectedAtlas = appearance == "wanderer_male"
-                    ? "wanderer_activities_placeholder_v02.png" : "wanderer_female_activities_placeholder_v02.png";
+                    ? "wanderer_activities_placeholder_v03.png" : "wanderer_female_activities_placeholder_v03.png";
                 bool ShowsProduction() => actorSprite.Animation.ToString() == motion &&
+                    actorSprite.SpriteFrames.GetFrameCount(motion) == 2 &&
+                    actorSprite.SpriteFrames.GetAnimationLoopMode(motion) == SpriteFrames.LoopMode.Linear &&
                     actorSprite.SpriteFrames.GetFrameTexture(motion, 0) is AtlasTexture frame &&
+                    actorSprite.SpriteFrames.GetFrameTexture(motion, 1) is AtlasTexture alternate &&
                     frame.Atlas.ResourcePath.EndsWith("/" + expectedAtlas, StringComparison.Ordinal) &&
-                    frame.Region.Position == new Vector2(motion == "activity_smith" ? 128 : 0, 256);
+                    alternate.Atlas == frame.Atlas &&
+                    frame.Region.Position == new Vector2(motion == "activity_smith" ? 128 : 0, 256) &&
+                    alternate.Region.Position == frame.Region.Position + new Vector2(0, 128);
                 if (!ShowsProduction() || width is < 11 or > 15 || width != await WorkPixels(restoredCraft, "efbf73ff") ||
                     !ShowsProduction())
                     throw new InvalidOperationException($"Production progress mismatch for {recipe}: {width}");
+                string restoredDigest = WorldCodec.Digest(restoredCraft);
+                var seenFrames = new HashSet<int> { actorSprite.Frame };
+                void RecordFrame() => seenFrames.Add(actorSprite.Frame);
+                actorSprite.FrameChanged += RecordFrame;
+                canvas.SetWorldPaused(false);
+                await ToSignal(GetTree().CreateTimer(0.55), SceneTreeTimer.SignalName.Timeout);
+                actorSprite.FrameChanged -= RecordFrame;
+                canvas.SetWorldPaused(true);
+                int pausedFrame = actorSprite.Frame;
+                await ToSignal(GetTree().CreateTimer(0.35), SceneTreeTimer.SignalName.Timeout);
+                if (!seenFrames.SetEquals([0, 1]) || actorSprite.IsPlaying() || actorSprite.Frame != pausedFrame ||
+                    WorldCodec.Digest(restoredCraft) != restoredDigest)
+                    throw new InvalidOperationException($"Production cycle did not advance and pause independently for {recipe}");
+                actorSprite.SetFrameAndProgress(1, 0);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 using (var capture = viewport.GetTexture().GetImage())
                     if (capture.SavePng(ProjectSettings.GlobalizePath($"user://craft-{recipe}-{appearance}-halfway.png")) != Error.Ok)
                         throw new IOException("Unable to capture production progress");
+                canvas.SetWorldPaused(false);
                 var resumedCraft = new SimulationEngine(restoredCraft);
                 resumedCraft.AdvanceTo(due);
                 var finished = resumedCraft.Snapshot();
@@ -200,7 +221,7 @@ public partial class Main
                     !actorSprite.Animation.ToString().StartsWith("idle_", StringComparison.Ordinal))
                     throw new InvalidOperationException($"Production failed or progress did not clear for {recipe}");
                 GD.Print($"MAP_PRODUCTION_PROGRESS_PASS recipe={recipe} halfway_pixels={width} restored=true cleared=true");
-                GD.Print($"MAP_CRAFT_POSE_PASS appearance={appearance} pose={motion} restored=true idle_after=true");
+                GD.Print($"MAP_CRAFT_POSE_PASS appearance={appearance} pose={motion} restored=true idle_after=true frames=2 pause=true");
             }
             canvas.KnownCells = new HashSet<HexCoord> { at };
             var night=await RenderAt(sample);
@@ -742,7 +763,7 @@ public partial class Main
         if (appearanceId == "wanderer_female")
         {
             string[] poses = ["gather", "build", "cultivate", "rest", "eat", "carry", "pharmacy", "smith"];
-            const string femaleAtlas = "res://assets/characters/animations/wanderer_female_activities_placeholder_v02.png";
+            const string femaleAtlas = "res://assets/characters/animations/wanderer_female_activities_placeholder_v03.png";
             for (int index = 0; index < poses.Length; index++)
             {
                 string animation = "activity_" + poses[index];

@@ -1,8 +1,14 @@
+param([switch]$IncludeAlternate)
+
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
 $art = Join-Path $PSScriptRoot '../../src/Presentation/assets/characters/animations'
-$source = [Drawing.Bitmap]::new((Join-Path $PSScriptRoot 'wanderer_crafting_poses_master_v01.png'))
+$master = if ($IncludeAlternate) { 'wanderer_crafting_poses_alternate_v01.png' } else { 'wanderer_crafting_poses_master_v01.png' }
+$source = [Drawing.Bitmap]::new((Join-Path $PSScriptRoot $master))
+$baseVersion = if ($IncludeAlternate) { 'v02' } else { 'v01' }
+$outputVersion = if ($IncludeAlternate) { 'v03' } else { 'v02' }
+$baseRows = if ($IncludeAlternate) { 3 } else { 2 }
 $cell = 128
 $foot = 118
 
@@ -13,11 +19,11 @@ try {
     $previousAtlases = 'wanderer_activities_placeholder', 'wanderer_female_activities_placeholder'
     for ($row = 0; $row -lt $previousAtlases.Count; $row++) {
         $name = $previousAtlases[$row]
-        $previous = [Drawing.Bitmap]::new((Join-Path $art "${name}_v01.png"))
-        $atlas = [Drawing.Bitmap]::new(3 * $cell, 3 * $cell, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        $previous = [Drawing.Bitmap]::new((Join-Path $art "${name}_${baseVersion}.png"))
+        $atlas = [Drawing.Bitmap]::new(3 * $cell, ($baseRows + 1) * $cell, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
         $graphics = $null
         try {
-            if ($previous.Width -ne 3 * $cell -or $previous.Height -ne 2 * $cell) { throw "Unexpected previous atlas size: $name" }
+            if ($previous.Width -ne 3 * $cell -or $previous.Height -ne $baseRows * $cell) { throw "Unexpected previous atlas size: $name" }
             for ($y = 0; $y -lt $previous.Height; $y++) {
                 for ($x = 0; $x -lt $previous.Width; $x++) {
                     $atlas.SetPixel($x, $y, $previous.GetPixel($x, $y))
@@ -52,10 +58,10 @@ try {
                 $width = [int][Math]::Round($rect.Width * $scale)
                 $height = [int][Math]::Round($rect.Height * $scale)
                 $x = $column * $cell + [int][Math]::Floor(($cell - $width) / 2)
-                $target = [Drawing.Rectangle]::new($x, 2 * $cell + $foot + 1 - $height, $width, $height)
+                $target = [Drawing.Rectangle]::new($x, $baseRows * $cell + $foot + 1 - $height, $width, $height)
                 $graphics.DrawImage($source, $target, $rect, [Drawing.GraphicsUnit]::Pixel)
             }
-            $atlas.Save((Join-Path $art "${name}_v02.png"), [Drawing.Imaging.ImageFormat]::Png)
+            $atlas.Save((Join-Path $art "${name}_${outputVersion}.png"), [Drawing.Imaging.ImageFormat]::Png)
         }
         finally {
             if ($null -ne $graphics) { $graphics.Dispose() }

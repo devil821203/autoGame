@@ -84,14 +84,17 @@ func append_activities(frames: SpriteFrames, path: String, poses: Array, cell: i
 		if not activity is String or activity.is_empty():
 			continue
 		var pose := StringName("activity_" + activity)
-		if frames.has_animation(pose):
-			continue
+		if not frames.has_animation(pose):
+			frames.add_animation(pose)
+		else:
+			# A repeated pose in the atlas adds another frame to the same work cycle.
+			frames.set_animation_speed(pose, 4.0)
+			frames.set_animation_loop(pose, true)
 		var tile := AtlasTexture.new()
 		tile.atlas = atlas
 		@warning_ignore("integer_division")
 		tile.region = Rect2((index % COLUMNS) * cell, (index / COLUMNS) * cell, cell, cell)
 		tile.filter_clip = true
-		frames.add_animation(pose)
 		frames.add_frame(pose, tile)
 
 func update_activity(activity: String, world_paused: bool) -> void:

@@ -61,10 +61,10 @@ $cases = [ordered]@{
         'MAP_FEMALE_ACTIVITY_POSES_PASS slots=8', 'MAP_SPIRIT_FIELD_PASS', 'MAP_FRESHWATER_LAYER_PASS', 'MAP_TILE_INDEX_PASS',
         'MAP_WILD_HUNT_ENTRY_PASS', 'MAP_TRAVEL_WEIGHT_PASS', 'MAP_TRAVEL_RATIONS_PASS', 'MAP_TRAVEL_POLICY_PASS',
         'MAP_FORAGE_ENTRY_PASS', 'MAP_SHORE_FORAGE_PASS',
-        'MAP_CRAFT_POSE_PASS appearance=wanderer_male pose=activity_pharmacy',
-        'MAP_CRAFT_POSE_PASS appearance=wanderer_female pose=activity_pharmacy',
-        'MAP_CRAFT_POSE_PASS appearance=wanderer_male pose=activity_smith',
-        'MAP_CRAFT_POSE_PASS appearance=wanderer_female pose=activity_smith'
+        'MAP_CRAFT_POSE_PASS appearance=wanderer_male pose=activity_pharmacy restored=true idle_after=true frames=2 pause=true',
+        'MAP_CRAFT_POSE_PASS appearance=wanderer_female pose=activity_pharmacy restored=true idle_after=true frames=2 pause=true',
+        'MAP_CRAFT_POSE_PASS appearance=wanderer_male pose=activity_smith restored=true idle_after=true frames=2 pause=true',
+        'MAP_CRAFT_POSE_PASS appearance=wanderer_female pose=activity_smith restored=true idle_after=true frames=2 pause=true'
     )
     'mission-visibility-smoke' = @('MISSION_VISIBILITY_PASS', 'MISSION_ELIGIBILITY_PASS')
     'regional-world-smoke' = 'REGIONAL_WORLD_UI_SMOKE_PASS'
