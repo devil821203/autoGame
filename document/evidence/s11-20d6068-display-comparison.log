@@ -1,0 +1,6 @@
+2026-12-14 Asia/Taipei，S11／D12、S10 效能；使用已驗封裝純 Git 20d6068 的相同獨立執行檔，1920x1080、500 NPC、RTX 3070 Ti、顯示更新率 59.95 Hz。
+原生 `CultivationDemo.exe --resolution 1920x1080 --position 0,0 [--disable-vsync] -- --playable-demo --demo-performance --demo-performance-real-time --demo-performance-save`。正常與關垂直同步交錯各三次，每次新隔離 APPDATA，八次模擬更新至 4800 秒，六場逐幀均前景且有實際渲染。
+開啟：每場平均 56.71／56.96／57.21 FPS；p95 17.24／17.23／17.21 ms；最大 185.72／156.76／153.89 ms；1% low 10.68／12.23／12.17 FPS。
+關閉：每場平均 325.08／362.29／359.06 FPS；p95 3.41／2.66／2.66 ms；最大 167.55／154.14／157.77 ms；1% low 28.11／32.16／30.74 FPS。
+三場中位數開啟→關閉：平均 56.96→359.06 FPS，模擬最大耗時 148.78→152.41 ms，程序 CPU 2171.88→4921.88 ms／約 4 秒。六場 SQLite 存後完整讀回，摘要均為 38507C2CC32A8C7CD92EB9ECD35AE6F69E5098A11329E4D9C1D03822ACB685A3。
+樣本有效性 6/6，SQLite 一致 6/6，診斷共 12/12，失敗 0。同步時本機顯示與重幀限制平均值，取消同步仍出現單幀長間隔。本次保留發行預設，指定最低硬體及必要人工仍待。原始資料 `.tools/s11-20d6068-display-comparison/summary.log` 與對應 `*-out.log`。
