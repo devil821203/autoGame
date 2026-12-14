@@ -1,0 +1,8 @@
+2026-12-14 Asia/Taipei，調整01 S06／S07／S10 T20、S05 H09。
+新版預設 MeditationRecovery=2，73419／73420 均實際發布第1,200日、103,680,000遊戲秒。每份1,200日報、2,073,612決策、零空白、300活居民、120聚落人口。末成交257／277日，末段空窗943／923日，共97／99筆、136／138單位。每份快照正數生態族群8，巢穴9。
+兩個 D1200 SQLite 是5,257,666,560／5,259,694,080 bytes，完整檔 SHA256 4446C832C534CFE8781DC2818410491B3E5F616ACF5A4AE7B68E75B14D7FC726／685E61AA6523B267ACA04B22B99B4407D7262E7B15238E8B0FB76873804E28EF。日報、分段、讀回、市場、生態 10/10。第二種子分段有效5,253,905,401 bytes，SHA256 9936592FE7FBB2FF45AD62D8EA7CB85A9E3E6A142EE8E6E7AEEB881CBA77F58B。
+主城藥草有資金買單11／8份，託管44／32元，無賣單。各15名健康、一般職業且缺錢的求財 NPC，城內3名親見有效報價、無草藥，已知外區採集路線0；外區12名，持草藥的8／4位均無主城有效個人報價與已知路線。地區公共藥草可讀庫存最高9,995份。路線與情報、庫房權限依原待決策項。
+S05 隔離工資3＋農產0.92 已驗雙種子第1,080日，日報、SQLite、財政6/6。各126人口、6出生、發幣27116、公庫31165、未付班次0，末段空窗844／834日，仍續十年。
+指令：dotnet <Headless> --demo-soak-audit <root> <seed> 1200；--demo-segmented-payload-audit <year-10.sqlite>；--demo-checkpoint-audit <sqlite> <日報>；--demo-market-audit <sqlite>；--demo-ecology-audit <sqlite>。另以 dotnet .tools/s06-late-herb-route-audit/out/Probe.dll <sqlite> 查兩份個人所知路徑與買單 2/2。S05 使用相同日報與存檔入口並運行 fiscal/Probe.dll。
+原始輸出 .tools/s02-meditation-mindset/new-734*-year10-*.log、.tools/s06-late-herb-route-audit/734*-year10.json、.tools/s05-h09-wage3-water92/734*-day1080-*。
+新版預設 15:48:21 以純 ddc6d0b 進入50／100年流程。監督6848，73419 worker21416 由第1200日向第1440日。舊群及S05續跑。Windows 人工與50／100年度仍待。
