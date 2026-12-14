@@ -1,0 +1,7 @@
+2026-12-14 18:50 Asia/Taipei，調整01-20261213／S10／T20，正常 Demo 入口續跑與純 Git 20d6068 驗證。兩個受驗日次共 6/6，失敗 0。
+現行預設 73419，第 2160 日（實際 186624000 秒），2160 份日報，3732492 次決策，29 日狼群尚未出現，末成交第 257 日，結尾空窗 1903 日。SQLite 9388740608 bytes；分段 9378420988 bytes，SHA256 2CF636E441793B59BC7A68038BF58F9D510A2DA4E8A76EC1F3A3C67489434415。
+舊設定對照 73420，第 2760 日（實際 238464000 秒），2760 份日報，4769292 次決策，末成交第 275 日，結尾空窗 2485 日。SQLite 11955998720 bytes；分段 11942858640 bytes，SHA256 DC62B2D50384B6AE04C898103A46EC0B921EAB2755339E355D1BF815846B756D。
+執行 `dotnet <Headless.dll> --demo-soak-audit <root> <seed> <day>`、`--demo-segmented-payload-audit <sqlite>`、`--demo-checkpoint-audit <sqlite> <report>`；結果分別為日報 2/2、分段 2/2、正常完整讀回 2/2。
+原始路徑：`.tools/s10-revised-d2160/73419-{daily.json,payload.log}`；`.tools/s02-meditation-mindset/post-ten-73419-resume-verify.log`；`.tools/s10-d2040-d2070-daily/73420-day2760-{daily.json,structure.log,checkpoint.log}`。
+現行預設監督 17720 讀回舊 416bb67 worker 6552 正常寫出的第 2160 日與另一種子的第 1920 日，再以 20d6068 啟動種子 73420 往第 2160 日（worker 21668）。舊設定監督 5672 繼續 73419 往第 3030 日（worker 15408）。
+現行雙種子第 6000／12000 日未達，持續正常推進；本階段維持測試中，Git 已本地提交。
