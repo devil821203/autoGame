@@ -1,0 +1,7 @@
+2026-12-14 S10/T20 detached checkpoint lifetime in Headless DemoSoak. Base 84b9097 source plus scoped lifetime change. No snapshot schema, audit criteria, or event content changed.
+dotnet build src/Headless/Headless.csproj -c Release -p:NuGetAudit=false -m:1; no warnings/errors. dotnet Headless.dll --demo-soak <soak> 73420 1 --checkpoint-days 30. Real daily output day120 at seconds 10368000, 207372 decisions.
+Exact `--demo-checkpoint-audit`, `--demo-segmented-payload-audit`, and `--demo-soak-audit ... 73420 120`, each one pass. One additional exact SQLite SHA comparison of `year-1.sqlite` and `d11-current.sqlite`, 4/4.
+Raw `.tools/s10-milestone-memory/{year1.log,audit.log,structure.log,daily.log,summary.log,build.log}`. No whole-run latency or peak-memory improvement claimed.
+year1 seed=73420 sha=C43EC82BA2566B9095A89A6487C55307173C7F7592E9E35B43150EB5D3436286 same_continuation=true bytes=529928192 days=120 decisions=207372
+D11_CHECKPOINT_AUDIT_PASS seed=73420 day=120 world_seconds=10368000
+D11_SEGMENTED_PAYLOAD_AUDIT_PASS bytes=529331826 sha256=6094FDE27ED8E1454C9EB4CC6034A542F9BA576A162D647D24B9EE0F4AD55FF1

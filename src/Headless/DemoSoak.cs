@@ -68,19 +68,23 @@ public static class DemoSoak
                 throw new InvalidDataException($"Replayed day differs from its published report: {report}");
 
             if (snapshot is not null)
-                PublishCheckpoint(store, snapshot, checkpoint, milestone ? Path.Combine(root, $"year-{day / daysPerYear}.sqlite") : null);
+                PublishCheckpoint(store, ref snapshot, checkpoint, milestone ? Path.Combine(root, $"year-{day / daysPerYear}.sqlite") : null);
             if (!alreadyReported) PublishDailyReport(report, payload);
             Console.WriteLine($"D11_DAY seed={seed} day={day} world_seconds={time}");
         }
     }
 
-    private static void PublishCheckpoint(SqliteWorldStore store, WorldState sample, string checkpoint, string? milestone)
+    private static void PublishCheckpoint(SqliteWorldStore store, ref WorldState? sample, string checkpoint, string? milestone)
     {
+        if (sample is null) throw new ArgumentNullException(nameof(sample));
         string staged = Path.Combine(Path.GetDirectoryName(checkpoint)!, $"d11-{Guid.NewGuid():N}.sqlite");
         store.Save(staged, sample);
         try
         {
-            if (milestone is not null) PublishMilestone(store, sample, staged, milestone);
+            string? expectedDigest = milestone is null ? null : WorldCodec.Digest(sample);
+            // Verification loads another complete world. Keep only the digest of the detached snapshot.
+            sample = null;
+            if (milestone is not null) PublishMilestone(store, expectedDigest!, staged, milestone);
             File.Move(staged, checkpoint, overwrite: true);
         }
         finally
@@ -150,11 +154,11 @@ public static class DemoSoak
         }
     }
 
-    internal static void PublishMilestone(SqliteWorldStore store, WorldState sample, string staged, string milestone)
+    internal static void PublishMilestone(SqliteWorldStore store, string expectedDigest, string staged, string milestone)
     {
         bool published = File.Exists(milestone);
         string candidate = published ? milestone : staged;
-        if (WorldCodec.Digest(store.Load(candidate)) != WorldCodec.Digest(sample))
+        if (WorldCodec.Digest(store.Load(candidate)) != expectedDigest)
             throw new InvalidDataException($"Milestone mismatch: {candidate}");
         if (!published)
         {
