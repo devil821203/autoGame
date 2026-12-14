@@ -225,8 +225,33 @@ public partial class Main
             if(WorldCodec.Digest(engine.Snapshot())!=offeredDigest || !siteScene.Enter(courtyard.Id) ||
                 engine.Snapshot().HexMap!.ConstructionOffers!.Single().Offer.Blueprint.Id!=published.Id)
                 throw new InvalidOperationException("Published courtyard order lost across save/load.");
-            siteScene.SubmitBlueprint();
+            var beforeDemoSubmit = engine.Snapshot();
+            ActionIntent? demoRequest = null;
+            void CaptureDemoRequest(ActionIntent intent) => demoRequest = intent;
+            siteScene.ConstructionRequested += CaptureDemoRequest;
+            try { siteScene.SubmitBlueprint(); }
+            finally { siteScene.ConstructionRequested -= CaptureDemoRequest; }
             var started=engine.Snapshot();
+            if (windowed)
+            {
+                var probe = new SimulationEngine(beforeDemoSubmit);
+                probe.Submit(demoRequest ?? throw new InvalidOperationException("Demo UI did not submit the blueprint"));
+                probe.AdvanceTo(probe.WorldTimeSeconds!.Value);
+                var active = probe.Snapshot();
+                if (!active.Scheduled.Any(item => item.Intent.Id == published.Id))
+                    throw new InvalidOperationException("The submitted Demo blueprint did not enter its scheduled work phase");
+                var workPreview = new SubViewport { Size = new(900, 480), RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
+                AddChild(workPreview);
+                try
+                {
+                    var builder = active.Characters.Single(actor => actor.Id == active.ControlledCharacterId);
+                    var cell = HexNavigation.Position(active.HexMap!, builder);
+                    var mapCanvas = new HexMapCanvas { Size = workPreview.Size, KnownCells = new HashSet<HexCoord> { cell } };
+                    workPreview.AddChild(mapCanvas);
+                    await VerifyFieldWorkCycles(mapCanvas, active, "build");
+                }
+                finally { workPreview.QueueFree(); }
+            }
             if(started.Scheduled.SingleOrDefault(t=>t.Intent.Id==published.Id) is { } pending)
                 engine.AdvanceTo(pending.DueAtSeconds ?? pending.DueTick*DiscreteTime.SecondsPerStep(started));
             var completed=engine.Snapshot();

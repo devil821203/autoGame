@@ -61,6 +61,8 @@ $cases = [ordered]@{
         'MAP_FEMALE_ACTIVITY_POSES_PASS slots=8', 'MAP_SPIRIT_FIELD_PASS', 'MAP_FRESHWATER_LAYER_PASS', 'MAP_TILE_INDEX_PASS',
         'MAP_WILD_HUNT_ENTRY_PASS', 'MAP_TRAVEL_WEIGHT_PASS', 'MAP_TRAVEL_RATIONS_PASS', 'MAP_TRAVEL_POLICY_PASS',
         'MAP_FORAGE_ENTRY_PASS', 'MAP_SHORE_FORAGE_PASS',
+        'MAP_FIELD_WORK_PASS activity=gather appearance=wanderer_male frames=2 pause=true unchanged_world=true',
+        'MAP_FIELD_WORK_PASS activity=gather appearance=wanderer_female frames=2 pause=true unchanged_world=true',
         'MAP_CRAFT_POSE_PASS appearance=wanderer_male pose=activity_pharmacy restored=true idle_after=true frames=2 pause=true',
         'MAP_CRAFT_POSE_PASS appearance=wanderer_female pose=activity_pharmacy restored=true idle_after=true frames=2 pause=true',
         'MAP_CRAFT_POSE_PASS appearance=wanderer_male pose=activity_smith restored=true idle_after=true frames=2 pause=true',
@@ -79,6 +81,8 @@ $cases = [ordered]@{
     'organization-labor-smoke' = 'ORGANIZATION_LABOR_UI_SMOKE_PASS'
     'w8-construction-smoke' = @(
         'D09_SCAFFOLD_PASS', 'D09_BUILDING_LAYERS_PASS', 'CONSTRUCTION_COUNTDOWN_PASS',
+        'MAP_FIELD_WORK_PASS activity=build appearance=wanderer_male frames=2 pause=true unchanged_world=true',
+        'MAP_FIELD_WORK_PASS activity=build appearance=wanderer_female frames=2 pause=true unchanged_world=true',
         'D06_COURTYARD_UI_PASS', 'D06_BATCH_UI_PASS', 'D06_RESERVED_CELL_PIXEL_PASS', 'D06_SUPPLY_PASS', 'D06_WITHDRAW_UI_PASS'
     )
 }

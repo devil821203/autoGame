@@ -143,6 +143,7 @@ public partial class Main
                 throw new InvalidOperationException($"Gather progress did not reflect elapsed time or replay: {fill}");
             if (canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar").Animation.ToString() != "activity_gather")
                 throw new InvalidOperationException("Running gathering is missing its map pose");
+            await VerifyFieldWorkCycles(canvas, halfway, "gather");
             using (var capture = viewport.GetTexture().GetImage())
                 if (capture.SavePng(ProjectSettings.GlobalizePath("user://gather-halfway.png")) != Error.Ok)
                     throw new IOException("Unable to capture gather progress");
@@ -181,7 +182,7 @@ public partial class Main
                 var restoredCraft = WorldCodec.Deserialize(WorldCodec.Serialize(halfwayCraft));
                 var actorSprite = canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
                 string expectedAtlas = appearance == "wanderer_male"
-                    ? "wanderer_activities_placeholder_v03.png" : "wanderer_female_activities_placeholder_v03.png";
+                    ? "wanderer_activities_placeholder_v04.png" : "wanderer_female_activities_placeholder_v04.png";
                 bool ShowsProduction() => actorSprite.Animation.ToString() == motion &&
                     actorSprite.SpriteFrames.GetFrameCount(motion) == 2 &&
                     actorSprite.SpriteFrames.GetAnimationLoopMode(motion) == SpriteFrames.LoopMode.Linear &&
@@ -195,18 +196,9 @@ public partial class Main
                     !ShowsProduction())
                     throw new InvalidOperationException($"Production progress mismatch for {recipe}: {width}");
                 string restoredDigest = WorldCodec.Digest(restoredCraft);
-                var seenFrames = new HashSet<int> { actorSprite.Frame };
-                void RecordFrame() => seenFrames.Add(actorSprite.Frame);
-                actorSprite.FrameChanged += RecordFrame;
-                canvas.SetWorldPaused(false);
-                await ToSignal(GetTree().CreateTimer(0.55), SceneTreeTimer.SignalName.Timeout);
-                actorSprite.FrameChanged -= RecordFrame;
-                canvas.SetWorldPaused(true);
-                int pausedFrame = actorSprite.Frame;
-                await ToSignal(GetTree().CreateTimer(0.35), SceneTreeTimer.SignalName.Timeout);
-                if (!seenFrames.SetEquals([0, 1]) || actorSprite.IsPlaying() || actorSprite.Frame != pausedFrame ||
-                    WorldCodec.Digest(restoredCraft) != restoredDigest)
-                    throw new InvalidOperationException($"Production cycle did not advance and pause independently for {recipe}");
+                await VerifyMapWorkCycle(canvas, actorSprite, motion);
+                if (WorldCodec.Digest(restoredCraft) != restoredDigest)
+                    throw new InvalidOperationException($"The production sprite altered the actual work for {recipe}");
                 actorSprite.SetFrameAndProgress(1, 0);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 using (var capture = viewport.GetTexture().GetImage())
@@ -572,6 +564,54 @@ public partial class Main
         GD.Print($"MAP_REST_PASS real_start=true pixels={shown} restored=true settled=true unchanged_world=true");
     }
 
+    private async Task VerifyMapWorkCycle(HexMapCanvas canvas, AnimatedSprite2D sprite, string animation)
+    {
+        var seen = new HashSet<int> { sprite.Frame };
+        void RecordFrame() => seen.Add(sprite.Frame);
+        sprite.FrameChanged += RecordFrame;
+        canvas.SetWorldPaused(false);
+        await ToSignal(GetTree().CreateTimer(0.55), SceneTreeTimer.SignalName.Timeout);
+        sprite.FrameChanged -= RecordFrame;
+        canvas.SetWorldPaused(true);
+        int pausedFrame = sprite.Frame;
+        await ToSignal(GetTree().CreateTimer(0.35), SceneTreeTimer.SignalName.Timeout);
+        if (!seen.SetEquals([0, 1]) || sprite.IsPlaying() || sprite.Frame != pausedFrame || sprite.Animation.ToString() != animation)
+            throw new InvalidOperationException($"The work cycle did not advance and pause for {animation}");
+    }
+
+    private async Task VerifyFieldWorkCycles(HexMapCanvas canvas, WorldState work, string activity)
+    {
+        string animation = "activity_" + activity;
+        foreach (var appearance in new[] { "wanderer_male", "wanderer_female" })
+        {
+            var sample = WorldCodec.Clone(work);
+            int player = sample.Characters.FindIndex(actor => actor.Id == sample.ControlledCharacterId);
+            sample.Characters[player] = sample.Characters[player] with { DemoAppearanceId = appearance };
+            string digest = WorldCodec.Digest(sample);
+            canvas.SetWorldPaused(true);
+            canvas.Refresh(sample, null);
+            var sprite = canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
+            var expectedFirst = new Vector2(activity == "build" ? 128 : 0, 0);
+            if (sprite.Animation.ToString() != animation || sprite.SpriteFrames.GetFrameCount(animation) != 2 ||
+                sprite.SpriteFrames.GetFrameTexture(animation, 0) is not AtlasTexture first ||
+                sprite.SpriteFrames.GetFrameTexture(animation, 1) is not AtlasTexture second ||
+                first.Region.Position != expectedFirst || second.Region.Position != expectedFirst + new Vector2(0, 512) ||
+                first.Atlas != second.Atlas || !first.Atlas.ResourcePath.EndsWith("_v04.png", StringComparison.Ordinal))
+                throw new InvalidOperationException($"The active {activity} did not select its assigned field-work frames");
+            await VerifyMapWorkCycle(canvas, sprite, animation);
+            if (WorldCodec.Digest(sample) != digest)
+                throw new InvalidOperationException($"The {activity} animation altered the work snapshot");
+            sprite.SetFrameAndProgress(1, 0);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = canvas.GetViewport().GetTexture().GetImage();
+            if (image.SavePng(ProjectSettings.GlobalizePath($"user://field-{activity}-{appearance}.png")) != Error.Ok)
+                throw new IOException($"Unable to capture the {activity} animation");
+            GD.Print($"MAP_FIELD_WORK_PASS activity={activity} appearance={appearance} frames=2 pause=true unchanged_world=true");
+        }
+        canvas.Refresh(work, null);
+        canvas.SetWorldPaused(false);
+    }
+
     private static void VerifyMapActivityPoses(HexMapCanvas canvas, WorldState original)
     {
         var avatar = canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
@@ -763,7 +803,7 @@ public partial class Main
         if (appearanceId == "wanderer_female")
         {
             string[] poses = ["gather", "build", "cultivate", "rest", "eat", "carry", "pharmacy", "smith"];
-            const string femaleAtlas = "res://assets/characters/animations/wanderer_female_activities_placeholder_v03.png";
+            const string femaleAtlas = "res://assets/characters/animations/wanderer_female_activities_placeholder_v04.png";
             for (int index = 0; index < poses.Length; index++)
             {
                 string animation = "activity_" + poses[index];

@@ -1,14 +1,19 @@
-param([switch]$IncludeAlternate)
+[CmdletBinding(DefaultParameterSetName = 'Base')]
+param(
+    [Parameter(ParameterSetName = 'Craft')][switch]$IncludeAlternate,
+    [Parameter(ParameterSetName = 'Field')][switch]$IncludeFieldAlternate
+)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
 $art = Join-Path $PSScriptRoot '../../src/Presentation/assets/characters/animations'
-$master = if ($IncludeAlternate) { 'wanderer_crafting_poses_alternate_v01.png' } else { 'wanderer_crafting_poses_master_v01.png' }
+$master, $baseVersion, $outputVersion, $baseRows = switch ($PSCmdlet.ParameterSetName) {
+    'Base' { 'wanderer_crafting_poses_master_v01.png', 'v01', 'v02', 2 }
+    'Craft' { 'wanderer_crafting_poses_alternate_v01.png', 'v02', 'v03', 3 }
+    'Field' { 'wanderer_field_poses_alternate_v01.png', 'v03', 'v04', 4 }
+}
 $source = [Drawing.Bitmap]::new((Join-Path $PSScriptRoot $master))
-$baseVersion = if ($IncludeAlternate) { 'v02' } else { 'v01' }
-$outputVersion = if ($IncludeAlternate) { 'v03' } else { 'v02' }
-$baseRows = if ($IncludeAlternate) { 3 } else { 2 }
 $cell = 128
 $foot = 118
 
