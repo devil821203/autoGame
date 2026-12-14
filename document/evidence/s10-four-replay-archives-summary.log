@@ -1,0 +1,13 @@
+調整01-20261213 S10 detached replay and audit archives, 2026-12-14 Asia/Taipei
+Baseline 58d5055; recorded prior progress 5e97503. Existing H06 runners remain at their original locations.
+Each isolated input resolved inside .tools with exactly one path (fsutil hardlink list). File hash verified before and after compact.exe /C /Q <literal path>.
+Path | bytes before (logical) | bytes after (allocated) | SHA256
+.tools/s10-58d5055-d1560-replay/replayed-1590.sqlite | 6949781504 | 2209845248 | C787F7A607E0767B96F0CBE371D4EFBB6FD1B5863485B5AA277000798D57E02D
+.tools/s10-58d5055-73420-d1620-replay/replayed-1650.sqlite | 7176335360 | 2286387200 | D469381461D30383AD9C608ED5DDF2722BD026CF209BFB7CAA7A71AF77A4BF6E
+.tools/s10-current-d1200/73419-day1200.sqlite | 5262512128 | 1686339584 | C79274F91626335C15B01D52BD135FB0F772C248D388BE1CCE7C4C5496E88F88
+.tools/s10-current-d1200/73420-day1200.sqlite | 5240999936 | 1682644992 | FBDB1844D2D557C79A997019F18CFDB26017F0D8EEC28F79D5A31BA0A30851FE
+Total extent savings as reported by compact.exe: 16764411904 bytes. An independent uncompressed matching observation remains in each pair.
+Structural command: dotnet .tools/s10-bounded-soak/out/Headless.dll --demo-segmented-payload-audit .tools/s10-58d5055-73420-d1620-replay/replayed-1650.sqlite
+D11_SEGMENTED_PAYLOAD_AUDIT_PASS bytes=7168441208 sha256=0CFD7EE795F49881D891719FC309A5D8DB1DA11D09C1388BFF50593FF69DF93A
+First audit launcher lacked Headless.runtimeconfig.json. Corrected to the runnable Headless output. Final 4/4 raw SHA256 checks plus 1/1 SQLite structural verification. Logs: .tools/s10-replay-archive-space.
+Rollback for an individual duplicate: compact.exe /U /Q <same literal file>. NTFS allocation is separate from SQLite format and formal retention acceptance.
