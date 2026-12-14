@@ -1,0 +1,8 @@
+2026-12-14 S09/S11 pure Git da1a41d. ExportPackage.ps1 and VerifyPackage.ps1 -VerifyDisplayPreferences 51 passed, 0 failed.
+document/evidence/CultivationDemo-Adjustment01-Git-da1a41d-Windows-x64.zip | 92309524 bytes | C6DBDEDDB8084640DF0A67AA02953262F5CBC64D0D6770F8B431E58551305846
+UI-only change vs validated d3a71b7 core 757/757; both styles and art sources registered. Actual package contains all four work pose markers.
+Raw .tools/s11-pure-da1a41d/{export-command.log,verify-command.log,verified/map-daylight-smoke.log}. Art rights and manual observation pending.
+MAP_CRAFT_POSE_PASS appearance=wanderer_male pose=activity_pharmacy restored=true idle_after=true
+MAP_CRAFT_POSE_PASS appearance=wanderer_male pose=activity_smith restored=true idle_after=true
+MAP_CRAFT_POSE_PASS appearance=wanderer_female pose=activity_pharmacy restored=true idle_after=true
+MAP_CRAFT_POSE_PASS appearance=wanderer_female pose=activity_smith restored=true idle_after=true
