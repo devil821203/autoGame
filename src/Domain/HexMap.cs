@@ -191,8 +191,12 @@ public static class HexNavigation
         tiles ??= map.Tiles.ToDictionary(t => t.Coord);
         if (!tiles.ContainsKey(from) || !tiles.TryGetValue(to, out var goal) || !Passable(goal)) return long.MaxValue;
         var frontier = new PriorityQueue<HexCoord, (long Estimate, int Q, int R)>();
-        var costs = new Dictionary<HexCoord, long> { [from] = 0 };
         var topology = map.Regional;
+        // The search never edits the topology, so keep each visited cell's region with its cost.
+        var costs = new Dictionary<HexCoord, (long Cost, WorldRegion? Region)>
+        {
+            [from] = (0, topology is null ? null : RegionGeometry.At(map, from))
+        };
         // Use a lower bound for estimation only. Recorded paths retain Dijkstra's tie order.
         long minimumStep = previous is null && topology?.Frontier?.Rules.Rivers?.CrossingTicks is not < 0
             ? Math.Max(0, Math.Min(Math.Min(map.Movement.PlainsTicks, map.Movement.ForestTicks),
@@ -203,22 +207,21 @@ public static class HexNavigation
         frontier.Enqueue(from, (Estimate(from, 0), from.Q, from.R));
         while (frontier.TryDequeue(out var at, out var priority))
         {
-            long costAt = costs[at];
+            var (costAt, origin) = costs[at];
             if (priority.Estimate != Estimate(at, costAt)) continue;
             if (at == to) return costAt;
-            var origin = topology is null ? null : RegionGeometry.At(map, at);
             for (int direction = 0; direction < HexCoord.NeighborCount; direction++)
             {
                 if (!at.TryNeighbor(direction, out var next) || avoid?.Contains(next) == true ||
                     !tiles.TryGetValue(next, out var tile) || !Passable(tile)) continue;
-                bool visited = costs.TryGetValue(next, out long old);
-                if (visited && old <= costAt) continue;
-                var region = topology is null ? null : RegionGeometry.At(map, next);
+                bool visited = costs.TryGetValue(next, out var old);
+                if (visited && old.Cost <= costAt) continue;
+                var region = visited ? old.Region : topology is null ? null : RegionGeometry.At(map, next);
                 if (topology is not null && !RegionGeometry.Allows(topology, at, next, origin, region)) continue;
                 int stepCost = checked(Cost(map, tile, region) + RiverCrossingCost(map, at, next) + extraStepTicks);
                 long cost = checked(costAt + stepCost);
-                if (visited && old <= cost) continue;
-                costs[next] = cost;
+                if (visited && old.Cost <= cost) continue;
+                costs[next] = (cost, region);
                 if (previous is not null) previous[next] = at;
                 frontier.Enqueue(next, (Estimate(next, cost), next.Q, next.R));
             }

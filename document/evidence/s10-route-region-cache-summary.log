@@ -1,0 +1,6 @@
+2026-12-14 S04/S10 keep a visited tile's region next to its distance for one invocation of shared HexNavigation search.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-route-region-cache/out, 0 warnings, 0 errors; --hex-geometry-only 84/84 and full worktree 773/773, 0 failures.
+Run prior .tools/s10-decision-detail-sharing/final/Headless.dll and scoped new .tools/s10-route-region-cache/out/Headless.dll with --demo-route-benchmark 73419 and 73420. Each run warmup 1 and measured 6; compare every fixed inter-region route SHA, length and duration. Eight exact route matches.
+73419 direct path median 11.90775 to 10.33845 ms, path allocations 3263352 to 3056568 bytes, direct duration 3.40790 to 3.10555 ms.
+73420 direct path median 13.39745 to 12.15820 ms, path allocations 4274782 to 4090713 bytes, direct duration 5.41145 to 4.95585 ms.
+Raw .tools/s10-route-region-cache/{73419,73420}-{before,after}.json and .tools/s10-route-region-cache/{benchmark-summary,build,hex,full}.log. This is a route-only measure while long runs share the host.
