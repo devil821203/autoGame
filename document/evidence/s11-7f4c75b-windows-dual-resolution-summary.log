@@ -1,0 +1,5 @@
+2026-12-14 S11 T25／調整01 T19 T22。純 Git `7f4c75b` Windows x64 93456563 bytes SHA256 B17BDB521B9369C8873EF52946DE3B232F973DB961D011764158719AA365FC8B，Godot 4.7.2 Mono，封裝附 .NET 8 的執行階段。
+git archive --format=zip 7f4c75b；powershell -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/ExportPackage.ps1 -Archive <zip> -EvidenceDirectory <export> -ProjectDirectory <checkout/src/Presentation> -GodotExecutable <Godot4.7.2-console> -ExportAppData <isolated-profile>；VerifyPackage.ps1 -Archive <zip> -EvidenceDirectory <verified> -VerifyDisplayPreferences：51/51。原始 .tools/s11-pure-7f4c75b。
+dotnet build <checkout/tests/Acceptance/Acceptance.csproj> -c Release -p:NuGetAudit=false -m:1 -o <core/out>；dotnet <core/out/Acceptance.dll>：759/759。之前工作區完整 774/774。原始 .tools/s11-pure-7f4c75b-core/{build.log,full.log}。
+第二輪驗正式獨立包而非開發版。CultivationDemo.exe --resolution <1280x720|1920x1080> -- --playable-demo --playable-demo-smoke 各八身分，共16/16。相同兩尺寸 --map-daylight-smoke 男女休息、進食、真實交貨及修練共16/16，完整地圖煙測2/2。原始 .tools/s11-7f4c75b-dual-resolution/{summary.log,1280x720-*.log,1920x1080-*.log}。
+指定最低硬體的 FPS、人工圖音與權利、實際3–5小時遊玩維持測試中。現行自然50／100年以已完成原世界接續的015ce83繼續。
