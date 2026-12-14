@@ -45,17 +45,28 @@ internal static class BatchMeasurementTests
             var altered = JsonNode.Parse(File.ReadAllText(dayTwo))!;
             altered["Decisions"] = altered["Decisions"]!.GetValue<long>() + 1;
             string corruptReport = Path.Combine(corruptSeed, replayName);
-            File.WriteAllText(corruptReport, altered.ToJsonString());
-            try
+            string corruptCheckpoint = Path.Combine(corruptSeed, "d11-current.sqlite");
+            byte[] checkpointBeforeReplay = File.ReadAllBytes(corruptCheckpoint);
+            foreach (string invalidReport in new[]
             {
-                Cultivation.Headless.DemoSoak.Run(corrupt, seed, 1, checkpointDays: 3);
-                throw new InvalidOperationException("An inconsistent replay report was accepted");
-            }
-            catch (InvalidDataException error) when (error.Message.Contains("Replayed day differs", StringComparison.Ordinal))
+                altered.ToJsonString(),
+                File.ReadAllText(dayTwo).Insert(1, $"\"Seed\":{seed},"),
+                "{"
+            })
             {
-                Check(File.ReadAllText(corruptReport) == altered.ToJsonString() &&
-                    store.Load(Path.Combine(corruptSeed, "d11-current.sqlite")).Time!.DiscreteEvents!.WorldTime == startTime,
-                    "A conflicting report was overwritten or published into the checkpoint");
+                File.WriteAllText(corruptReport, invalidReport);
+                try
+                {
+                    Cultivation.Headless.DemoSoak.Run(corrupt, seed, 1, checkpointDays: 3);
+                    throw new InvalidOperationException("An inconsistent replay report was accepted");
+                }
+                catch (InvalidDataException error) when (error.Message.Contains("Replayed day differs", StringComparison.Ordinal))
+                {
+                    Check(File.ReadAllText(corruptReport) == invalidReport &&
+                        File.ReadAllBytes(corruptCheckpoint).SequenceEqual(checkpointBeforeReplay) &&
+                        !File.Exists(Path.Combine(corruptSeed, $"day-{startDay + 2:D6}.json")),
+                        "A conflicting report was overwritten or advanced the checkpoint or daily reports");
+                }
             }
             Cultivation.Headless.DemoSoak.Run(sparse, seed, 1, checkpointDays: 3);
             foreach (var report in Directory.EnumerateFiles(baselineSeed, "day-*.json"))

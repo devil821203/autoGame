@@ -81,9 +81,17 @@ public static class DemoSoak
             string report = Path.Combine(root, $"day-{day:D6}.json");
             string payload = SerializeDailyReport(seed, day, time, sample);
             bool alreadyReported = File.Exists(report);
-            if (alreadyReported &&
-                !JsonNode.DeepEquals(JsonNode.Parse(File.ReadAllText(report)), JsonNode.Parse(payload)))
-                throw new InvalidDataException($"Replayed day differs from its published report: {report}");
+            if (alreadyReported)
+            {
+                try
+                {
+                    VerifyDailyReport(report, payload);
+                }
+                catch (InvalidDataException error)
+                {
+                    throw new InvalidDataException($"Replayed day differs from its published report: {report}", error);
+                }
+            }
 
             if (snapshot is not null)
             {

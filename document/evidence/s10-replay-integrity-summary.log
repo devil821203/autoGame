@@ -1,0 +1,8 @@
+調整01-20261213 S10／T20，2026-12-14 Asia/Taipei，基準 aa13fee。
+日報重播統一以既有 VerifyDailyReport 檢查頂層欄位，不接受重複 Seed、無效 JSON 或決策數被修改；隔離測試確認正式舊檔與日報位元未被覆蓋，下一天未發布。
+原程式搭配新增測試：209/210，重複 Seed 由 JsonObject.DeepEquals 拋出 System.ArgumentException。實際失敗來自 full duplicated prefetched report 核對路徑。
+命令：dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o <out> -v:q；dotnet <out>/Acceptance.dll --batch-only；--sqlite-only；以及無旗標完整執行。
+修正後工作樹 210/210、19/19、777/777，純 Git archive aa13fee 疊同兩檔 762/762。純版與工作樹建置皆 0 錯誤、0 警告。原始測試日誌 .tools/s10-replay-integrity/{before-batch,batch,sqlite,full,pure-full}.log。
+新預設 seed73419 實際第840日：1,451,532 決策，零空白日，300 活居民／120 聚落人口，51 成交日，最後257、末段583日，日報與 SQLite 2/2。證據 .tools/s10-d840-audit。
+舊設定 seed73420 第2040日實際 SQLite 8,850,026,496 bytes，分段有效內容 8,840,294,926 bytes，SHA256 03F52A8097BFF42878F5D16DBC79CE05873236226EFF12D05AC0FCA4DC5CF965。原 SQLite 檔長、寫入時間未變。原始 .tools/s10-d2040-audit/segment.log。
+舊組 .tools/s10-bounded-live-4c63823/status.log 已於14:46:01接續 seed73419 第2070→2310，以120日間隔。新組接續 seed73420 第600→840。工作包 S10 仍測試中，待其他長測與目標機。
