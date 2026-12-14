@@ -12,6 +12,7 @@ public partial class HexMapCanvas : Control
     public event Action<HexCoord>? Selected;
     private WorldState? world;
     private Dictionary<HexCoord, HexTile> tilesByCell = [];
+    private readonly Dictionary<HexCoord, FreshWaterLevel> freshWaterLevels = new();
     private HexCoord? selected;
     private float zoom = 1;
     private Vector2 pan = new(55, 45);
@@ -63,6 +64,7 @@ public partial class HexMapCanvas : Control
     public bool ShowTerrain { get; set; } = true;
     public bool ShowResources { get; set; } = true;
     public bool ShowSpiritField { get; set; }
+    public bool ShowFreshWater { get; set; }
     public bool ShowMonsters { get; set; } = true;
     public bool ShowRoutes { get; set; } = true;
     private bool IsKnown(HexCoord cell) => KnownCells?.Contains(cell) ?? true;
@@ -218,7 +220,10 @@ public partial class HexMapCanvas : Control
     public void Refresh(WorldState snapshot, HexCoord? selection)
     {
         if (!ReferenceEquals(world?.HexMap, snapshot.HexMap))
+        {
             tilesByCell = snapshot.HexMap?.Tiles.ToDictionary(tile => tile.Coord) ?? [];
+            freshWaterLevels.Clear();
+        }
         monsterMarkers.Clear();
         if (snapshot.HexMap?.Ecology is { } ecology)
         {
@@ -431,6 +436,20 @@ public partial class HexMapCanvas : Control
             if (ShowResources && (tile.PlaceId == "grove" || map.Regional?.Regions.Any(r => r.Resource == tile.Coord) == true))
                 icon = "藥";
             if (icon.Length > 0) Text(p + new Vector2(-8, 5), icon, Colors.White);
+            if (ShowFreshWater)
+            {
+                if (!freshWaterLevels.TryGetValue(tile.Coord, out var water))
+                    freshWaterLevels[tile.Coord] = water = FreshWater.At(map, tile.Coord);
+                var badgeColor = water switch
+                {
+                    FreshWaterLevel.Abundant => new Color("77d9f2"),
+                    FreshWaterLevel.Ordinary => new Color("a39ce9"),
+                    _ => new Color("9d897b")
+                };
+                var badge = p + new Vector2(14, 13) * zoom;
+                DrawCircle(badge, 5 * zoom, new Color("263937"));
+                DrawCircle(badge, 3 * zoom, badgeColor);
+            }
             foreach (var b in map.Buildings.Where(b => b.Coord == tile.Coord && b.Status != BuildingStatus.Cancelled))
                 DrawRect(new(p + new Vector2(7, -17) * zoom, new Vector2(9, 9) * zoom), b.Status == BuildingStatus.Complete ? Colors.White : Colors.Yellow);
         }

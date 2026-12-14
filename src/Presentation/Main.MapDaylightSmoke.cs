@@ -501,6 +501,7 @@ public partial class Main
             canvas.ShowWeather = canvas.ShowRoutes = false;
             canvas.FollowPlayer = false;
             var check = (CheckBox)panel.FindChild("SpiritFieldLayer", true, false);
+            var waterLayer = (CheckBox)panel.FindChild("FreshWaterLayer", true, false);
             var field = DemoSpiritField.At(sample, anchor) ?? throw new InvalidOperationException("Missing spirit field");
             string digest = WorldCodec.Digest(sample);
             bool HasDetails(string fragment) => panel.FindChildren("*", "Label", true, false).OfType<Label>()
@@ -514,20 +515,40 @@ public partial class Main
             panel.Select(unknown);
             if (HasDetails("靈氣：有效")) throw new InvalidOperationException("Unknown terrain revealed live spirit stock");
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            async Task<Color> Sample(HexCoord cell, bool overlay)
+            async Task<Color> Sample(CheckBox layer, HexCoord cell, bool enabled, Vector2 offset)
             {
-                check.ButtonPressed = overlay;
+                layer.ButtonPressed = enabled;
                 canvas.CenterOn(cell);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                Vector2 target = canvas.GetGlobalRect().Position + canvas.Size / 2 + new Vector2(12, 8);
+                Vector2 target = canvas.GetGlobalRect().Position + canvas.Size / 2 + offset;
                 using var image = viewport.GetTexture().GetImage();
                 return image.GetPixel((int)target.X, (int)target.Y);
             }
-            if (await Sample(anchor, false) == await Sample(anchor, true) ||
-                await Sample(outside, false) != await Sample(outside, true) ||
-                await Sample(unknown, false) != await Sample(unknown, true) || WorldCodec.Digest(sample) != digest)
+            var spiritOffset = new Vector2(12, 8);
+            if (await Sample(check, anchor, false, spiritOffset) == await Sample(check, anchor, true, spiritOffset) ||
+                await Sample(check, outside, false, spiritOffset) != await Sample(check, outside, true, spiritOffset) ||
+                await Sample(check, unknown, false, spiritOffset) != await Sample(check, unknown, true, spiritOffset) ||
+                WorldCodec.Digest(sample) != digest)
                 throw new InvalidOperationException("The spirit layer failed to distinguish observed cells or changed the world");
             GD.Print("MAP_SPIRIT_FIELD_PASS live_stock=true toggle=true known_remote_hidden=true unknown_hidden=true unchanged_world=true");
+            check.ButtonPressed = false;
+            if (!waterLayer.Visible || waterLayer.ButtonPressed)
+                throw new InvalidOperationException("The freshwater layer is unavailable or enabled by default");
+            var waterOffset = new Vector2(14, 13);
+            string expectedWaterColor = FreshWater.At(map, anchor) switch
+            {
+                FreshWaterLevel.Abundant => "77d9f2",
+                FreshWaterLevel.Ordinary => "a39ce9",
+                _ => "9d897b"
+            };
+            var withoutWater = await Sample(waterLayer, anchor, false, waterOffset);
+            var withWater = await Sample(waterLayer, anchor, true, waterOffset);
+            if (withWater == withoutWater || withWater.ToHtml(false) != expectedWaterColor ||
+                await Sample(waterLayer, outside, false, waterOffset) != await Sample(waterLayer, outside, true, waterOffset) ||
+                await Sample(waterLayer, unknown, false, waterOffset) != await Sample(waterLayer, unknown, true, waterOffset) ||
+                WorldCodec.Digest(sample) != digest)
+                throw new InvalidOperationException("The freshwater layer showed the wrong grade, revealed hidden terrain, or changed the world");
+            GD.Print("MAP_FRESHWATER_LAYER_PASS grade=true toggle=true known_remote_hidden=true unknown_hidden=true unchanged_world=true");
         }
         finally { viewport.QueueFree(); }
     }

@@ -60,6 +60,9 @@ public partial class HexMapPanel : VBoxContainer
             return check;
         }
         AddLayer("地形", visible => canvas.ShowTerrain = visible);
+        var freshwaterLayer = AddLayer("淡水", visible => canvas.ShowFreshWater = visible, enabled: false);
+        freshwaterLayer.Name = "FreshWaterLayer";
+        freshwaterLayer.TooltipText = "視野內的地塊淡水等級｜亮藍：充沛　紫藍：一般　褐灰：缺乏";
         AddLayer("天氣效果", visible => canvas.ShowWeather = visible);
         AddLayer("資源", visible => canvas.ShowResources = visible);
         AddLayer("怪物", visible => canvas.ShowMonsters = visible);
