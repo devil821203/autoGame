@@ -57,3 +57,6 @@ SQLite 15119564800 bytes、NTFS 實際配置 4743110656 bytes；分段 151029549
 2026-12-15 06:30 Asia/Taipei，現行 73420 第 3240 日（27 年），4f2079f 核對日報、SQLite 分段、完整讀回 3/3，失敗 0。279936000 模擬秒、3240 份日報、5598732 次決策，整日無決策 0；最初 29 日無有效狼群。末成交第 277 日、期末無成交 2963 日。
 SQLite 14123065344 bytes、NTFS 實際配置 4411166720 bytes；分段 14107548830 bytes，SHA256 128CF92E040D93E36D52687FB91CA32C31ABBE4009DC6C29EACD5AE819BC8BD1。原始 `.tools/s10-current-73420-day3240-audit/{status,daily,payload,readback}.log`。
 `dotnet <Headless.dll> --demo-soak-audit <root> 73420 3240`、`--demo-segmented-payload-audit <sqlite>`、`--demo-resume-audit <root> 73420`。Worker 16168 從同一程序接續發佈第 3241 日日報，續向第 3360 日；73419 續向第 3600 日。兩組現行第 6000／12000 日正式驗收未執行。
+2026-12-15 07:07 Asia/Taipei，現行 73419 第 3600 日（30 年），4f2079f 驗日報、SQLite 分段、完整讀回 3/3，失敗 0。311040000 模擬秒、3600 份日報、6220812 次決策，整日無決策 0。最初 29 日缺有效狼群，末成交第 257 日、期末無成交 3343 日。
+SQLite 15630045184 bytes、NTFS 實體配置 4898742272 bytes；分段 15612873907 bytes／SHA256 0924B4CFA8B0381439B260221E492C4B5B80F375EFFC6FB9C45EB0A1D11EACCC。原始 `.tools/s10-current-day3600-audit/{status,daily,payload,readback}.log`。
+`dotnet <Headless.dll> --demo-soak-audit <root> 73419 3600`、`--demo-segmented-payload-audit <sqlite>`、`--demo-resume-audit <root> 73419`。07:02 監督確認停點，啟動 73419 worker 29196 往第 3840 日。73420 續向第 3360 日。此為 30 年中途驗證，正式第 6000／12000 日仍待。
