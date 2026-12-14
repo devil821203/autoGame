@@ -18,3 +18,11 @@
 .tools/s10-015ce83-73419-day1230-overlap/newer.sqlite bytes=5392904192 physicalBefore=5392904192 physicalAfter=1726361600 sha256=41B892149A8A7F631B1026066311BD53DE190D3BB6F920B209052A5715EC9902
 .tools/s10-015ce83-73420-day1230-overlap/newer.sqlite bytes=5370585088 physicalBefore=5370585088 physicalAfter=1723478016 sha256=8694F029ED0956B0CC351968CA6106818E99971D861F3FE4100D8FCD7A633766
 Verified=11 releasedBytes=50803986432
+
+2026-12-14 17:42 Asia/Taipei。另核四份已封存的歷史測試檔。以 fsutil.exe hardlink list 查單一路徑，以 FileShare.None 確認未占用，記錄原始邏輯長度與 SHA-256，再以 compact.exe /C /Q 逐檔使用 NTFS 透明壓縮並重核。實際運行的測試存檔繼續由原流程管理。
+四份檔案原始字節 SHA-256 與邏輯長度 4/4；實際節省 14,760,353,792 bytes。用純 416bb67 跑 --demo-segmented-payload-audit 複核 73419 歷史分段實檔 1/1，有效 5,257,568,965 bytes SHA256 5CABAC7AC9C64488EAC6D04614C9C7FEF6290BDFF33539ED6B45D00040A94D90。格式維持相同。
+原始稽核 .tools/s10-detached-archive-space-1726/{verified.jsonl,*-compact.log,post-compression-payload.log}。
+{"Path":".tools/s10-checkpoint-cadence/soak/seed-73420/year-10.sqlite","StorageBefore":5515984896,"StorageAfter":1708380160,"LogicalBytes":5515984896,"Hash":"66ABF63D8B896409C1A01F38A59ACDA1F6912457021F12E47CB054D1CA93097E"}
+{"Path":".tools/s10-memory-retry/soak/seed-73419/year-10.sqlite","StorageBefore":5515767808,"StorageAfter":1701588992,"LogicalBytes":5515767808,"Hash":"73E9BCCFCE8EB196CD67C94B575D483D28F2D87DCC6B80A83F0C57751BCD3312"}
+{"Path":".tools/s10-6246a0e-decade-staged/seed-73419-pending-year-10.sqlite","StorageBefore":5263364096,"StorageAfter":1686278144,"LogicalBytes":5263364096,"Hash":"3D73FE3E59857B7734B171295440613D39249C38DFCDDEDFABA9176B4654A4ED"}
+{"Path":".tools/s10-6246a0e-decade-staged/seed-73420-pending-year-10.sqlite","StorageBefore":5241532416,"StorageAfter":1680048128,"LogicalBytes":5241532416,"Hash":"B98D82B6B5BD7F2CFE6C93C1BEE6AC36114023C4C0F1FA102919473BCAEC5F8F"}
