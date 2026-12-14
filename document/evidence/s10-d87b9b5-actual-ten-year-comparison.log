@@ -1,0 +1,6 @@
+2026-12-14 | H09／S06 S07 S10 | 獨立歷史 d87b9b5 開啟被動餘藥。兩個實際自然世界都到第1200日（103680000秒），稽核各5/5。300居民及120聚落人口維持，每個種子共2073612次決策，沒有缺少決策的日報。兩個種子第1200日各8個正存量族群、9處已記錄巢穴，未見妖狼升階，28天無正存量族群。
+73419 實際十年暫存 SQLite 5274992640 bytes SHA256 5253F64A527334AD042C24118301833E33E09F30892731E0CB299EB74941F197；payload 5269186748 bytes SHA256 111D515A4E63E08E65D18619D8E76F5E1315EBFC30C6EED89608C0ACA26476C2。只剩509378560 bytes可用實體記憶體時，先複製實際暫存、證明完整性，再停止本次舊版程序。以隔離的原始1199份逐日報告和實際第1200日存檔復原最後一份，原路徑未發佈最後日報。
+73420 正常發佈真實十年 SQLite，5268348928 bytes SHA256 5F25A245F011805E38E9E8C53B35CA15C58AA8AB6E09E1EE622F4D468821664C；payload 5262549049 bytes SHA256 781E705594DED19D2CED19FE6B3178B87F99C346BD25733771693266EB0DF5F5。複本以原本第1200日日報校驗。
+73419／73420 共98／98筆撮合，136／137單位，末次第279／247日；到期末921／953日沒有成交。主市集藥材買12／9，實際託管48／36，賣0／0；本區來源各2，宗門庫各10254。這組歷史開啟候選無法解消長期冷清，維持原本 84b9097 預設關閉。
+dotnet .tools/s10-2a0283e-pure/out/Headless.dll --demo-segmented-payload-audit <checkpoint>、--demo-soak-audit <history> <seed> 1200、--demo-checkpoint-audit <checkpoint> <day-001200.json>、--demo-market-audit <checkpoint>、--demo-ecology-audit <checkpoint>；73419 另用 --demo-checkpoint-report <checkpoint> 從實際存檔復原報表。皆用隔離實物及日報。原始 .tools/s10-d87b9b5-day1200 內 73419-pending-structure、73419-recovery-*、73420-*、pending-recovery。
+現行預設關閉版本另在實際 50／100 年運行。T20 的正式里程碑、容量有界、T21 硬體和正式平衡仍待。
