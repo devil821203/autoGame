@@ -1,0 +1,4 @@
+2026-12-14 S10 T20，沿既有串流讀回。以每次反序列化獨立的4096格有限索引共用鄰近事件與帳本中的同一指令ID。發生位置碰撞只替換快取，必須 Ordinal 真正相等才重用字串，每個查找只保留不超過256字元的ID。
+真實 d3a71b7 兩個第360日 SQLite，GC 後保留。73419 963799456→742720112 bytes，減221079344，摘要 E91F8A2CACA997A65B358DB33B9513FE11B7BC9560ED51AED43615C613ACE423。73420 960988456→740339832 bytes，減220648624，摘要 0092940B1A375C265FE031B54C360604DBDF83A00A56B5DFD89C647F6B7855F7。事件與決策數相同。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-recent-action-ids/out；dotnet <out>/Acceptance.dll --sqlite-only：19/19；完整：774/774。實際雙種子探針 dotnet .tools/s10-recent-action-ids/probe-after/Probe.dll <snapshot> 比對先前同一 JSON 的身份摘要與常駐記憶體。原始 .tools/s10-recent-action-ids。
+T20 既有持久格式、過往資料、決策內容維持。第1140日另準備同份存檔的等效重播；正式長跑與容量仍測試中。

@@ -189,8 +189,9 @@ internal static class SqlitePersistenceTests
             var loaded = store.Load(path);
             Check(WorldCodec.Digest(world) == WorldCodec.Digest(loaded), "Segmented snapshot did not round-trip");
             var diagnostics = loaded.Events.Where(item => item.ActionId == diagnosticId).ToArray();
-            Check(diagnostics.Length == 2 && ReferenceEquals(diagnostics[0].Detail, diagnostics[1].Detail),
-                "Repeated diagnostic text was kept as separate strings after streaming load");
+            Check(diagnostics.Length == 2 && ReferenceEquals(diagnostics[0].Detail, diagnostics[1].Detail) &&
+                ReferenceEquals(diagnostics[0].ActionId, diagnostics[1].ActionId),
+                "Adjacent diagnostic action IDs or detail were kept as separate strings after streaming load");
             var phases = loaded.Events.Where(item => item.ActionId == phaseId).ToArray();
             Check(phases.Length == 2 && ReferenceEquals(phases[0].Detail, phases[1].Detail) &&
                 ReferenceEquals(phases[0].Kind, phases[1].Kind),

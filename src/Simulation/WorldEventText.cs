@@ -24,6 +24,7 @@ internal static class WorldEventText
         var details = new PooledStringConverter(pool.Get);
         var tags = new PooledStringConverter(new TextPool(2_048, 128_000).Get);
         var accounts = new PooledStringConverter(new TextPool(8_192, 512_000).Get);
+        var actionIds = new PooledStringConverter(new RecentActionIds().Get);
         var resolver = new DefaultJsonTypeInfoResolver();
         resolver.Modifiers.Add(info =>
         {
@@ -33,6 +34,7 @@ internal static class WorldEventText
                 {
                     if (property.Name == nameof(WorldEvent.Detail)) property.CustomConverter = details;
                     if (property.Name == nameof(WorldEvent.Kind)) property.CustomConverter = tags;
+                    if (property.Name == nameof(WorldEvent.ActionId)) property.CustomConverter = actionIds;
                 }
             }
             if (info.Type == typeof(LedgerEntry))
@@ -43,6 +45,7 @@ internal static class WorldEventText
                         property.CustomConverter = tags;
                     if (property.Name is nameof(LedgerEntry.From) or nameof(LedgerEntry.To))
                         property.CustomConverter = accounts;
+                    if (property.Name == nameof(LedgerEntry.ActionId)) property.CustomConverter = actionIds;
                 }
             }
         });
@@ -88,6 +91,22 @@ internal static class WorldEventText
                 }
                 return detail;
             }
+        }
+    }
+
+    private sealed class RecentActionIds
+    {
+        private readonly string?[] slots = new string[4_096];
+
+        internal string Get(string id)
+        {
+            // Adjacent history rows often belong to the same action. Collisions only affect reuse.
+            if (id.Length > 256) return id;
+            int slot = StringComparer.Ordinal.GetHashCode(id) & (slots.Length - 1);
+            if (string.Equals(slots[slot], id, StringComparison.Ordinal))
+                return slots[slot]!;
+            slots[slot] = id;
+            return id;
         }
     }
 
