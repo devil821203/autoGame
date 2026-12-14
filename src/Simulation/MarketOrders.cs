@@ -167,13 +167,17 @@ public static class MarketOrders
             long observed = Now(w);
             long step = DiscreteTime.SecondsPerStep(w);
             int quoteTicks = m.Settings.Rules.DemoCrossRegionQuoteTicks ?? 0;
-            long? lastUsefulBid = quoteTicks > 0
-                ? orders.Where(order => order.Side == MarketOrderSide.Buy).Select(order => (long?)order.ExpiresAt).Min()
+            decimal reference = Reference(w, venueId, resource);
+            decimal? ratio = m.Settings.Rules.DemoSurplusBidRatio;
+            long? earliestUsefulBidExpiry = quoteTicks > 0
+                ? orders.Where(order => order.Side == MarketOrderSide.Buy &&
+                    (ratio is not { } minimum || (reference > 0 && order.LimitPrice >= reference * minimum)))
+                    .Select(order => (long?)order.ExpiresAt).Min()
                 : null;
-            long? travelDeadline = lastUsefulBid is long expires
+            long? travelDeadline = earliestUsefulBidExpiry is long expires
                 ? observed + Math.Min(expires - observed, checked((long)quoteTicks * step))
                 : null;
-            var book=new KnownOrderBook(actorId,venueId,venue.RegionId,resource,observed,checked(observed+w.Rules.MemoryTicks*step),"observed:orderbook:"+venueId,Reference(w,venueId,resource),Quotes(MarketOrderSide.Buy),Quotes(MarketOrderSide.Sell),travelDeadline);
+            var book=new KnownOrderBook(actorId,venueId,venue.RegionId,resource,observed,checked(observed+w.Rules.MemoryTicks*step),"observed:orderbook:"+venueId,reference,Quotes(MarketOrderSide.Buy),Quotes(MarketOrderSide.Sell),travelDeadline);
             if(!m.Knowledge.TryGetValue(actorId,out var known))m.Knowledge.Add(actorId,known=new(StringComparer.Ordinal));known[key]=book;return book;
         }
         return m.Knowledge.TryGetValue(actorId,out var facts)&&facts.TryGetValue(key,out var old)&&old.RegionId==actor.RegionId&&old.ExpiresAt>Now(w)?old:null;

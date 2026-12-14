@@ -1,0 +1,8 @@
+2026-12-14 S06/D07 authorized owned-material market transport can use physically observed competitive bids until their own conservative deadline. Actual earlier and later bids created through the normal funded market actions and real trip choice.
+Prior exact pre-fix Simulation.dll from .tools/s10-shared-processed-intents/out in a separate copy, new targeted assertions, exit 1, 83 passed and 1 failed: The visible below-reference bid was made actionable across regions.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s06-fair-quote-expiry/out: 0 warnings, 0 errors.
+dotnet .tools/s06-fair-quote-expiry/out/Acceptance.dll --hex-geometry-only: 84 passed, 0 failed.
+dotnet .tools/s06-fair-quote-expiry/out/Acceptance.dll --market-orders-only: 13 passed, 0 failed.
+dotnet .tools/s06-fair-quote-expiry/out/Acceptance.dll: 773 passed, 0 failed.
+KnownOrderBook wire shape stays identical, maintains visible low local price, uses observed eligible bid prices, preserves lifetime cap and route time, retains same behavior with the previous missing Demo ratio. Natural market impact remains to be measured.
+Raw .tools/s06-fair-quote-expiry/{build,before,hex,orders,full}.log.

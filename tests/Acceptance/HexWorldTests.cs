@@ -1026,6 +1026,33 @@ internal static class HexWorldTests
             crossEngine.AdvanceTo(crossArrival + MarketOrders.Duration(across));
             Check(crossEngine.Snapshot().Time!.MarketOrders!.Fills.Single().BuyOrderId == bid.Id,
                 "Cross-region delivery did not pay from the original funded order");
+
+            var staggered = new SimulationEngine(world);
+            var lowBid = bid with { Id = "surplus-test-earlier-low-bid", LimitPrice = price - 1 };
+            staggered.Submit(lowBid);
+            staggered.AdvanceTo(MarketOrders.Duration(world));
+            var beforeFair = staggered.Snapshot();
+            long lowExpiry = beforeFair.Time!.MarketOrders!.Orders[lowBid.Id].ExpiresAt;
+            var lowQuote = MarketOrders.Observe(beforeFair, smithId, region.MarketOwner, item)!;
+            Check(lowQuote.Bids.Length == 1 && lowQuote.CrossRegionExpiresAt is null,
+                "The visible below-reference bid was made actionable across regions");
+            long duration = MarketOrders.Duration(world);
+            staggered.AdvanceTo(lowExpiry - 2 * duration);
+            staggered.Submit(bid);
+            staggered.AdvanceTo(lowExpiry - duration);
+            var bothBids = staggered.Snapshot();
+            var fairQuote = MarketOrders.Observe(bothBids, smithId, region.MarketOwner, item)!;
+            Check(fairQuote.Bids.Length == 2 && fairQuote.CrossRegionExpiresAt > lowExpiry &&
+                fairQuote.CrossRegionExpiresAt <= bothBids.Time!.MarketOrders!.Orders[bid.Id].ExpiresAt,
+                "The observed fair bid incorrectly inherited the low bid's earlier expiry");
+            var travelingSmith = bothBids.Characters[index] with
+            {
+                RegionId = carrierAway.RegionId, HexPosition = frontier, DemoLocationId = carrierAway.DemoLocationId
+            };
+            bothBids.Characters[index] = travelingSmith;
+            Check(DemoMarketTransport.Choose(bothBids, travelingSmith, DecisionSource.Npc) is { Kind: ActionKind.Travel },
+                "The carrier did not use the actual valid bid's travel window");
+
             opened.Submit(order!);
             opened.AdvanceTo(1200);
             var settled = opened.Snapshot();
