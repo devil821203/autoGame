@@ -79,7 +79,7 @@ public static class DemoWildHuntingActions
         if (!caught) DemoPredatorEncounters.AfterFailedHunt(world, intent, actor, tile);
     }
 
-    internal static void ValidateHistory(WorldState world)
+    internal static void ValidateHistory(WorldState world, IReadOnlySet<string> processedIntents)
     {
         if (world.HexMap is not { DemoWildHunting: { } state } map) return;
         state.Rules.Validate();
@@ -90,14 +90,13 @@ public static class DemoWildHuntingActions
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var tiles = map.Tiles.ToDictionary(tile => tile.Coord);
         var actors = world.Characters.Select(actor => actor.Id).ToHashSet(StringComparer.Ordinal);
-        var processed = world.ProcessedIntentIds.ToHashSet(StringComparer.Ordinal);
         var events = world.Events.Where(item => item.Kind is "WildHuntCaught" or "WildHuntMissed").ToLookup(item => item.ActionId);
         var rewards = world.Ledger.Where(item => item.From == Source).ToLookup(item => item.ActionId);
         foreach (var hunt in state.Hunts)
         {
             var last = bySite.GetValueOrDefault(hunt.Site);
             if (!tiles.TryGetValue(hunt.Site, out var tile) || !IsHuntingGround(tile) || !actors.Contains(hunt.ActorId) ||
-                !ids.Add(hunt.ActionId) || !processed.Contains(hunt.ActionId) || hunt.Tick < (last?.Tick ?? 0) ||
+                !ids.Add(hunt.ActionId) || !processedIntents.Contains(hunt.ActionId) || hunt.Tick < (last?.Tick ?? 0) ||
                 hunt.Tick > world.Clock.Tick || hunt.Roll is < 0 or >= 100 || !PossibleCapacity(tile, state.Rules, hunt.Capacity) ||
                 hunt.Before <= 0 || hunt.Before != Restored(time.Rules.TicksPerDay, state.Rules, hunt.Capacity, hunt.Tick, last) ||
                 hunt.After != Math.Max(0, hunt.Before - (hunt.Caught ? state.Rules.HarvestDepletion : state.Rules.SearchDepletion)) ||

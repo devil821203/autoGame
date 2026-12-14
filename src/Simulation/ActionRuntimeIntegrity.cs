@@ -4,7 +4,8 @@ namespace Cultivation.Simulation;
 
 internal static class ActionRuntimeIntegrity
 {
-    internal static void Validate(WorldState w, IReadOnlyDictionary<(string ActionId, string ActorId), int> charges)
+    internal static void Validate(WorldState w, IReadOnlyDictionary<(string ActionId, string ActorId), int> charges,
+        IReadOnlySet<string> processedIntents)
     {
         if(w.Time?.ActionRuntime is not {} runtime)return;
         if(w.Time.DiscreteEvents is not {} events||runtime.FormatVersion!=1||runtime.Actions is null||runtime.Reservations is null||runtime.Capacities is null)
@@ -16,7 +17,6 @@ internal static class ActionRuntimeIntegrity
             if (actor is null || string.IsNullOrWhiteSpace(actor.Id) || !actors.TryAdd(actor.Id,actor))
                 throw new InvalidDataException("Invalid or duplicate R2 character ID");
         var owners=actors.Keys.Concat(w.Organizations.Select(o=>o.Id)).ToHashSet(StringComparer.Ordinal);
-        var processed=w.ProcessedIntentIds.ToHashSet(StringComparer.Ordinal);
         // Only terminal command receipts below need a lookup in the full event history.
         var receiptActions = runtime.Actions
             .Where(pair => (pair.Value.Phase is ActionPhase.Completed or ActionPhase.Failed) &&
@@ -34,7 +34,7 @@ internal static class ActionRuntimeIntegrity
             bool freeAction = a.Kind == ActionKind.Wait && w.Time.ActionDriven?.WaitActionPoints == 0 ||
                 a.Kind == ActionKind.Rest && w.Time.ActionDriven?.RestActionPointsPerStep is > 0;
             if(pair.Key!=a.Id||string.IsNullOrWhiteSpace(a.Id)||string.IsNullOrWhiteSpace(a.ResourceId)||!Owner(a.ActorId)||!actors.ContainsKey(a.WorkerId)||
-                !ActionLifecycle.Supports(a.Kind)||!processed.Contains(a.Id)||!Enum.IsDefined(a.Phase)||
+                !ActionLifecycle.Supports(a.Kind)||!processedIntents.Contains(a.Id)||!Enum.IsDefined(a.Phase)||
                 a.Phase is ActionPhase.Proposed or ActionPhase.Validated or ActionPhase.Reserved||a.StartedAt<0||a.StartedAt>events.WorldTime||a.DueAt<a.StartedAt||
                 a.TotalSegments<=0||a.CompletedSegments<0||a.CompletedSegments>a.TotalSegments||a.StaminaConsumed<0||a.StaminaAtStart<0||
                 a.ApPolicy!=ConsumptionPolicy.PaidUpfrontNoRefund||a.StaminaPolicy!=(MortalTrainingActions.Handles(a.Kind)?ConsumptionPolicy.PerCompletedSegment:ConsumptionPolicy.PaidUpfrontNoRefund)||

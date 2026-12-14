@@ -1,0 +1,9 @@
+2026-12-14 S10/T20 rebuild one ordinal accepted-intent set for whole-snapshot validation. Scope WorldIntegrity, ActionRuntimeIntegrity, TravelActions, HexIntegrity, DemoForageActions, DemoWildHuntingActions and ActionLifecycleTests.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-shared-processed-intents/out: 0 warnings, 0 errors.
+dotnet .tools/s10-shared-processed-intents/out/Acceptance.dll --action-lifecycle-only: 19 passed, 0 failed; duplicate accepted ID and stale runtime-set same-size corruption rejected.
+dotnet .tools/s10-shared-processed-intents/out/Acceptance.dll --hex-geometry-only: 84 passed, 0 failed.
+dotnet .tools/s10-shared-processed-intents/out/Acceptance.dll: 773 passed, 0 failed.
+Local indexing and membership component only, alternating five iterations per variant after loading both pure d3a71b7 Day360 snapshots. Full file content stays unchanged.
+73419: 261196 accepted IDs, 248651 actions, 377 hunts, no natural forage receipts, 1 scheduled; median 78.886 to 44.303 ms; 16223176 to 5408024 temporary thread bytes.
+73420: 260792 accepted IDs, 248394 actions, 345 hunts, no natural forage receipts, 0 scheduled; median 64.727 to 37.199 ms; 16223144 to 5407992 temporary thread bytes.
+Raw .tools/s10-shared-processed-intents/{build,action,hex,full,probe-build,probe}.log; reproducer .tools/s10-shared-processed-intents/{Probe.csproj,Program.cs}. Independent live Day600 and Windows checks continue.

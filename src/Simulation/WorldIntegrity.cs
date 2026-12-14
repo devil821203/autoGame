@@ -18,10 +18,11 @@ public static class WorldIntegrity
     public static void Validate(WorldState world)
     {
         var characters = world.Characters.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        var processedIntents = world.ProcessedIntentIds.ToHashSet(StringComparer.Ordinal);
         DiscreteTime.Validate(world, characters);
         WorldPeriodEvents.Validate(world);
         if (world.Time is { } time)
-            ActionRuntimeIntegrity.Validate(world, TimeActions.IndexUniqueCharges(time.Charges));
+            ActionRuntimeIntegrity.Validate(world, TimeActions.IndexUniqueCharges(time.Charges), processedIntents);
         EventDecisionIntegrity.Validate(world);
         ContentProfile.Validate(world);
         MarketOrderIntegrity.Validate(world);
@@ -66,7 +67,7 @@ public static class WorldIntegrity
         ConfigurationIntegrity.Validate(world);
         PerformanceIntegrity.Validate(world);
         ExpeditionIntegrity.Validate(world);
-        TravelActions.ValidateWorld(world);
+        TravelActions.ValidateWorld(world, processedIntents);
         TestEconomyIntegrity.Validate(world);
         SectFacilityIntegrity.Validate(world);
         if (world.Characters.Any(c => !Enum.IsDefined(c.MonsterKind) || !DemoPredatorEncounters.ValidRank(world, c) || c.MonsterKind != MonsterKind.None &&
@@ -119,7 +120,7 @@ public static class WorldIntegrity
             ownerSet.Count != world.Characters.Count + world.Organizations.Count || !characters.Contains(world.ControlledCharacterId))
             throw new InvalidDataException("Invalid owners or player assignment.");
         ValidateSequences(world);
-        if (world.ProcessedIntentIds.Distinct(StringComparer.Ordinal).Count() != world.ProcessedIntentIds.Count)
+        if (processedIntents.Count != world.ProcessedIntentIds.Count)
             throw new InvalidDataException("Duplicate processed IDs.");
         var balances = new Dictionary<(string, string), long>();
         var ledgerByAction = world.Ledger.ToLookup(
@@ -293,10 +294,10 @@ public static class WorldIntegrity
         {
             if (task.Intent.Kind == ActionKind.Travel)
             {
-                if ((task.DueAtSeconds is {} due?due<world.Time!.DiscreteEvents!.WorldTime:task.DueTick<=world.Clock.Tick) || !world.ProcessedIntentIds.Contains(task.Intent.Id)) throw new InvalidDataException("Invalid travel timing");
+                if ((task.DueAtSeconds is {} due?due<world.Time!.DiscreteEvents!.WorldTime:task.DueTick<=world.Clock.Tick) || !processedIntents.Contains(task.Intent.Id)) throw new InvalidDataException("Invalid travel timing");
                 continue;
             }
-            if ((task.DueAtSeconds is {} deadline?deadline<world.Time!.DiscreteEvents!.WorldTime:task.DueTick<=world.Clock.Tick) || !world.ProcessedIntentIds.Contains(task.Intent.Id) ||
+            if ((task.DueAtSeconds is {} deadline?deadline<world.Time!.DiscreteEvents!.WorldTime:task.DueTick<=world.Clock.Tick) || !processedIntents.Contains(task.Intent.Id) ||
                 task.Intent.Kind != ActionKind.ConstructBuilding && !ownerSet.Contains(task.Intent.TargetId) &&
                 HexBuildingActions.CompletedMine(world, task.Intent) is null || task.Intent.Quantity <= 0 ||
                 Inventory.Balance(world, ActionExecutor.Escrow(task.Intent.Id), task.Intent.ResourceId) !=

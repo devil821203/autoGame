@@ -210,6 +210,22 @@ internal static class ActionLifecycleTests
             var e=new SimulationEngine(World());string before=WorldCodec.Digest(e.Snapshot());
             Check(!e.ExecutePlayerActivity(Train("service-work:spoof")).Accepted&&before==WorldCodec.Digest(e.Snapshot()),"Internal charge id accepted");
         }),
+        ("S10 integrity rebuilds the accepted intent set and rejects duplicates", () =>
+        {
+            var engine = new SimulationEngine(World());
+            engine.Submit(Train("intent-index"));
+            engine.AdvanceTo(1);
+            var snapshot = engine.Snapshot();
+            var duplicate = WorldCodec.Clone(snapshot);
+            duplicate.ProcessedIntentIds.Add("intent-index");
+            try { WorldIntegrity.ValidateLoadedSnapshot(duplicate); throw new Exception("Duplicate processed ID accepted"); }
+            catch (InvalidDataException error) when (error.Message == "Duplicate processed IDs.") { }
+
+            snapshot.ProcessedIntentIndex = snapshot.ProcessedIntentIds.ToHashSet(StringComparer.Ordinal);
+            snapshot.ProcessedIntentIds[snapshot.ProcessedIntentIds.IndexOf("intent-index")] = "legacy-index-mismatch";
+            try { WorldIntegrity.ValidateLoadedSnapshot(snapshot); throw new Exception("Action passed with a stale accepted intent index"); }
+            catch (InvalidDataException error) when (error.Message.Contains("action state/progress/AP/version/history")) { }
+        }),
         ("R2 malformed transition snapshots fail with an explicit data error",()=>{
             var engine = new SimulationEngine(World());
             engine.Submit(Train("invalid-history"));

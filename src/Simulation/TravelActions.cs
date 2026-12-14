@@ -41,9 +41,9 @@ internal static class TravelActions
         ActionLifecycle.Checkpoint(w,i.Id);
         ActionLifecycle.Finish(w,i.Id,ActionPhase.Completed,"旅行抵達");
     }
-    internal static void ValidateWorld(WorldState w)
+    internal static void ValidateWorld(WorldState w, IReadOnlySet<string> processedIntents)
     {
-        if (w.HexMap is not null) { HexIntegrity.Validate(w); return; }
+        if (w.HexMap is not null) { HexIntegrity.Validate(w, processedIntents); return; }
         if (w.Characters.Any(c => c.HexPosition is not null) || w.Scheduled.Any(t => t.Intent.Kind == ActionKind.ConstructBuilding))
             throw new InvalidDataException("Hex state without hex map");
         if (w.DemoMapEnabled && w.Characters.Any(c => !DemoMap.Contains(c.DemoLocationId))) throw new InvalidDataException("Invalid demo location");

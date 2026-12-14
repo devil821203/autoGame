@@ -39,7 +39,7 @@ public static class DemoForageActions
         ActionExecutor.Emit(world, intent.Id, Reward, $"{intent.ActorId}:{cell}");
     }
 
-    internal static void ValidateHistory(WorldState world)
+    internal static void ValidateHistory(WorldState world, IReadOnlySet<string> processedIntents)
     {
         if (world.HexMap is not { DemoForage: { } forage } map) return;
         forage.Rules.Validate();
@@ -47,7 +47,6 @@ public static class DemoForageActions
             forage.Harvests is null) throw new InvalidDataException("Missing wild food calendar, cost or history");
         if (forage.Harvests.Count == 0) return;
         var ids = new HashSet<string>(StringComparer.Ordinal);
-        var processed = world.ProcessedIntentIds.ToHashSet(StringComparer.Ordinal);
         var actors = world.Characters.Select(actor => actor.Id).ToHashSet(StringComparer.Ordinal);
         var terrain = map.Tiles.ToDictionary(tile => tile.Coord);
         var awards = world.Ledger.Where(entry => entry.From == Source || entry.Reason == Reward).ToLookup(entry => entry.ActionId);
@@ -62,7 +61,7 @@ public static class DemoForageActions
         foreach (var harvest in forage.Harvests)
         {
             if (harvest.Tick < previousTick || harvest.Tick > world.Clock.Tick || !ids.Add(harvest.ActionId) ||
-                !processed.Contains(harvest.ActionId) || !actors.Contains(harvest.ActorId) || !terrain.TryGetValue(harvest.Site, out var ground) ||
+                !processedIntents.Contains(harvest.ActionId) || !actors.Contains(harvest.ActorId) || !terrain.TryGetValue(harvest.Site, out var ground) ||
                 fixedSites.Contains(harvest.Site) || siteHistory[harvest.Site].Any(site => site.CreatedAt < harvest.Tick &&
                     (site.ClosedAt is null || site.ClosedAt > harvest.Tick)))
                 throw new InvalidDataException("Invalid wild food harvest");
