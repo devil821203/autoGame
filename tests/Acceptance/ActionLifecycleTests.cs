@@ -211,9 +211,25 @@ internal static class ActionLifecycleTests
             Check(!e.ExecutePlayerActivity(Train("service-work:spoof")).Accepted&&before==WorldCodec.Digest(e.Snapshot()),"Internal charge id accepted");
         }),
         ("R2 malformed transition snapshots fail with an explicit data error",()=>{
-            var e=new SimulationEngine(World());e.Submit(Train("null-history"));e.AdvanceTo(0);var w=e.Snapshot();
-            w.Time!.ActionRuntime!.Actions["null-history"].Transitions[0]=null!;
-            try{new SimulationEngine(w);throw new Exception("Null transition accepted");}catch(InvalidDataException){}
+            var engine = new SimulationEngine(World());
+            engine.Submit(Train("invalid-history"));
+            engine.AdvanceTo(1);
+            var snapshot = engine.Snapshot();
+            void RejectTransition(Action<List<ActionTransition>> corrupt, string problem)
+            {
+                var malformed = WorldCodec.Clone(snapshot);
+                corrupt(malformed.Time!.ActionRuntime!.Actions["invalid-history"].Transitions);
+                try { new SimulationEngine(malformed); }
+                catch (InvalidDataException error) when (error.Message.Contains("action state/progress/AP/version/history")) { return; }
+                throw new Exception($"Invalid action history accepted: {problem}");
+            }
+            RejectTransition(items => items[0] = null!, "null transition");
+            RejectTransition(items => items.RemoveAt(0), "missing transition");
+            RejectTransition(items => items[1] = items[1] with { Phase = ActionPhase.Reserved }, "wrong phase");
+            RejectTransition(items => items[0] = items[0] with { AtSeconds = -1 }, "pre-start time");
+            RejectTransition(items => items[^1] = items[^1] with { AtSeconds = 2 }, "future time");
+            RejectTransition(items => items[1] = items[1] with { AtSeconds = 1 }, "non-monotonic time");
+            RejectTransition(items => items[^1] = items[^1] with { Reason = " " }, "missing reason");
         })
     };
 }

@@ -1,0 +1,10 @@
+2026-12-14 S10/T20/T21 action transition validation. Exact committed source plus the scoped patch in this commit and existing worktree overlays.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-transition-validation/out (0 warnings, 0 errors)
+dotnet .tools/s10-transition-validation/out/Acceptance.dll --action-lifecycle-only: 18 passed, 0 failed. Seven altered action histories rejected by SimulationEngine load.
+dotnet .tools/s10-transition-validation/out/Acceptance.dll: 772 passed, 0 failed.
+Alternating old/new histories only, 5 iterations per predicate after validating both for every history. DOTNET_RELEASE net8, Win-x64, concurrent autonomous jobs. Snapshot source exact pure d3a71b7, unmodified real Day360 for 73419 and 73420.
+73419 248651 histories: median 101.795 to 28.342 ms; temporary thread allocation 131287728 to 0 bytes per scan.
+73420 248394 histories: median 134.216 to 42.624 ms; temporary thread allocation 131152032 to 0 bytes per scan.
+The timings exclude complete save decoding, other integrity checks and scheduling. No persisted format or validation checks changed.
+Raw .tools/s10-transition-validation/{build,focus,full,probe-build,probe}.log; reproducer .tools/s10-transition-validation/{Probe.csproj,Program.cs}.
+dotnet .tools/s10-transition-validation/probe-out/Probe.dll .tools/s10-d3a71b7-day360/seed-73419-day360.sqlite .tools/s10-d3a71b7-day360/seed-73420-day360.sqlite

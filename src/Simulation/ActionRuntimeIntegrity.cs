@@ -40,11 +40,8 @@ internal static class ActionRuntimeIntegrity
                 a.ApPolicy!=ConsumptionPolicy.PaidUpfrontNoRefund||a.StaminaPolicy!=(MortalTrainingActions.Handles(a.Kind)?ConsumptionPolicy.PerCompletedSegment:ConsumptionPolicy.PaidUpfrontNoRefund)||
                 (hasCharge ? charged <= 0 : !freeAction) ||
                 a.ActionPointsPaid!=ActionLifecycle.PaidActionPoints(w,a,charges)||
-                !events.Versions.TryGetValue(a.Id,out long version)||version!=a.Version||a.Transitions is null||
-                a.Transitions.Any(t=>t is null)||a.Transitions.Count!=(ActionLifecycle.Terminal(a.Phase)?5:4)||
-                !a.Transitions.Take(4).Select(t=>t.Phase).SequenceEqual(new[]{ActionPhase.Proposed,ActionPhase.Validated,ActionPhase.Reserved,ActionPhase.Running})||
-                a.Transitions.Last().Phase!=a.Phase||a.Transitions.Any(t=>t.AtSeconds<a.StartedAt||t.AtSeconds>events.WorldTime||string.IsNullOrWhiteSpace(t.Reason))||
-                a.Transitions.Zip(a.Transitions.Skip(1)).Any(p=>p.First.AtSeconds>p.Second.AtSeconds)||
+                !events.Versions.TryGetValue(a.Id,out long version)||version!=a.Version||
+                !ValidTransitionHistory(a, events.WorldTime)||
                 a.Phase==ActionPhase.Completed&&a.CompletedSegments!=a.TotalSegments)
                 throw new InvalidDataException("Invalid R2 action state/progress/AP/version/history: "+pair.Key);
             if (a.Kind == ActionKind.Gather)
@@ -276,6 +273,26 @@ internal static class ActionRuntimeIntegrity
             if(string.IsNullOrWhiteSpace(pair.Key)||pair.Value.Capacity<=0||pair.Value.Leases is null||pair.Value.Leases.Values.Sum(v=>(long)v)>pair.Value.Capacity||
                 pair.Value.Leases.Any(l=>l.Value<=0||!runtime.Actions.TryGetValue(l.Key,out var a)||ActionLifecycle.Terminal(a.Phase)))
                 throw new InvalidDataException("Invalid R2 capacity lease");
+    }
+
+    private static bool ValidTransitionHistory(ActionInstance action, long worldTime)
+    {
+        ReadOnlySpan<ActionPhase> phases = [ActionPhase.Proposed, ActionPhase.Validated, ActionPhase.Reserved, ActionPhase.Running];
+        if (action.Transitions is not { } transitions ||
+            transitions.Count != phases.Length + (ActionLifecycle.Terminal(action.Phase) ? 1 : 0))
+            return false;
+
+        long earliest = action.StartedAt;
+        for (int index = 0; index < transitions.Count; index++)
+        {
+            var transition = transitions[index];
+            var expected = index < phases.Length ? phases[index] : action.Phase;
+            if (transition is null || transition.Phase != expected || transition.AtSeconds < earliest ||
+                transition.AtSeconds > worldTime || string.IsNullOrWhiteSpace(transition.Reason))
+                return false;
+            earliest = transition.AtSeconds;
+        }
+        return transitions[^1].Phase == action.Phase;
     }
 
     private static bool ChecksEventReceipt(ActionKind kind) =>
