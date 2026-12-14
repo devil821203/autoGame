@@ -1,0 +1,9 @@
+2026-12-14 Asia/Taipei | 調整01 S11/D12 | Windows 7e89857
+純來源 7e89857；Godot 4.7.2 Mono、.NET SDK 8.0.428；隨附 .NET 8 執行階段，缺 CoreCLR 拒絕測試已於 f60efcd 規則階段捕獲。
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/ExportPackage.ps1 -Archive <zip> -EvidenceDirectory <export> -ProjectDirectory <isolated-checkout>/src/Presentation -GodotExecutable <Godot console> -ExportAppData <isolated export profile>
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/VerifyPackage.ps1 -Archive <zip> -EvidenceDirectory <verified> -VerifyDisplayPreferences；51/51，0 失敗，0 跳過。
+同一隔離來源 dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o <core>；0 警告、0 錯誤，dotnet <core>/Acceptance.dll；755/755。
+ZIP document/evidence/CultivationDemo-Adjustment01-Git-7e89857-Windows-x64.zip，92124441 bytes，SHA256 AD7740B423D05D5584C6E0B2B3B3C51637875D2B00AF11C294F8FCBE6DD0BACB。
+操作手冊原始檔和 ZIP 同一 SHA256 FBCF6B6DC8FD95A603C9B5C12FDEDFDC0A44DDC20D1733A917EA780B18A52DE2。
+證據 `.tools/s11-pure-7e89857/{export-command,verify-command,guide-audit,core-build,core-regression}.log`。長期平衡、3–5 小時遊玩、目標機與正式素材仍待。
+查提交 git log -1 --format=%H -- document/evidence/s11-7e89857-windows-summary.log。
