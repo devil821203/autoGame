@@ -1,0 +1,4 @@
+2026-12-14 S11 T25，使用 git archive 純 dafc4ea，Windows x64 ZIP 93103560 bytes，SHA256 EACFD873427A2DA8D9323700F74B93317DC1C430F9B0F0ADA57492A5D04FEAAD。內含 .NET 執行階段及 v05 男、女休息和進食雙幀。
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/ExportPackage.ps1 -Archive <zip> -EvidenceDirectory <export> -ProjectDirectory <checkout/src/Presentation> -GodotExecutable <Godot4.7.2-console> -ExportAppData <isolated-profile>。VerifyPackage.ps1 -Archive <zip> -EvidenceDirectory <verified> -VerifyDisplayPreferences：51/51。
+dotnet build <checkout/tests/Acceptance/Acceptance.csproj> -c Release -p:NuGetAudit=false -m:1 -o <acceptance>；dotnet <acceptance/Acceptance.dll>：759/759，含市場排程索引後的新案例，失敗0。
+兩種外觀睡眠與進食的動態專項有 720p、1080p 真實畫面共8/8。原始純版 .tools/s11-pure-dafc4ea/{export-command.log,verify-command.log,acceptance-build.log,acceptance-full.log,verified}。色彩、動作觀感、指定硬體與3–5小時人工遊玩仍待。
