@@ -643,3 +643,5 @@ Demo `organizations/playable-demo-member-welfare.json` 控制組織治理可實�
 `economy/playable-demo-pharmacist-surplus-listings.json` 為 H09 新 Demo 的餘藥掛售開關。預設 Demo 開啟；舊規則快照缺欄時停用。啟用需有既有保留劑量與掛單間隔。只有到場的專職藥師，資金已達自行設定目標、實貨高於保留且當地報價涵蓋材料補貨成本時，才以原市場流程掛售一份。沿用原來資金不足的流程與原配方，未加入指定買方或發貨來源。
 
 `world/playable-demo-forage.json` 的可選 `Shore` 定義河岸、湖岸、海岸每陸地格每日候選 1、2、1 份，各欄接受 0–10，0 關閉該棲地。只能在當前可步行的野外地格採集。同格森林及多種沿岸條件取最大值，共用食物物品、每日收據、負重、原 AP 和體力。建立 Demo 時從設定寫入規則快照；舊檔未存 `Shore` 時維持森林採集。此候選不影響其他情境。
+
+`economy/playable-demo-pharmacist-surplus-listings.json` 為新建 Demo 的布林開關。`false` 為目前預設，只停用現金足夠時的被動一份餘藥掛單。原本短缺、臨床買方及資產保留條件仍由市場核心檢查。真值候選在兩種子第 360 日皆使期末空窗延長，未增加主城藥膏總成交。設定寫入新局快照，讀檔沿用存檔保存的值，舊欄缺省為關閉。

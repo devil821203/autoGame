@@ -2102,7 +2102,9 @@ internal static class HexWorldTests
             var seller = world.Characters.Single(actor => actor.RegionId == region.Id && actor.TestProfession == TestProfession.Pharmacist);
             var buyer = world.Characters.Single(actor => actor.RegionId == region.Id && actor.TestProfession == TestProfession.Physician);
             var book = world.Time!.MarketOrders!;
-            var settings = book.Settings;
+            Check(!book.Settings.Rules.DemoPharmacistSurplusListings,
+                "A fresh Demo enabled unsustained passive medicine offers");
+            var settings = book.Settings with { Rules = book.Settings.Rules with { DemoPharmacistSurplusListings = true } };
             long reserve = settings.Rules.DemoMedicineOfferReserve!.Value;
             GrantUpTo("ointment", reserve + 2);
             GrantUpTo("herb", 20);
