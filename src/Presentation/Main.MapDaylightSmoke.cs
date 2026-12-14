@@ -153,10 +153,17 @@ public partial class Main
             canvas.KnownCells = new HashSet<HexCoord> { at };
             sample = original;
             GD.Print($"MAP_GATHER_PROGRESS_PASS halfway_pixels={fill} replay=true cleared=true due={dueAt}");
-            foreach (var (roleId, recipe) in new[] { ("pharmacist", "ointment"), ("smith", "iron-sword") })
+            var productionRoles = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath);
+            foreach (var (roleId, recipe, appearance, motion) in new[]
             {
-                var producerRole = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(candidate => candidate.Id == roleId);
-                var producerWorld = PlayableDemoScenario.Create("生產驗收", 73420, producerRole);
+                ("pharmacist", "ointment", "wanderer_male", "activity_pharmacy"),
+                ("smith", "iron-sword", "wanderer_male", "activity_smith"),
+                ("pharmacist", "ointment", "wanderer_female", "activity_pharmacy"),
+                ("smith", "iron-sword", "wanderer_female", "activity_smith")
+            })
+            {
+                var producerRole = productionRoles.Single(candidate => candidate.Id == roleId);
+                var producerWorld = PlayableDemoScenario.Create("生產驗收", 73420, producerRole, appearanceId: appearance);
                 string producer = producerWorld.ControlledCharacterId;
                 var origin = HexNavigation.Position(producerWorld.HexMap!, producerWorld.Characters.Single(actor => actor.Id == producer));
                 canvas.KnownCells = new HashSet<HexCoord> { origin };
@@ -172,18 +179,28 @@ public partial class Main
                 var halfwayCraft = craftEngine.Snapshot();
                 int width = await WorkPixels(halfwayCraft, "efbf73ff");
                 var restoredCraft = WorldCodec.Deserialize(WorldCodec.Serialize(halfwayCraft));
-                if (width is < 11 or > 15 || width != await WorkPixels(restoredCraft, "efbf73ff"))
+                var actorSprite = canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
+                string expectedAtlas = appearance == "wanderer_male"
+                    ? "wanderer_activities_placeholder_v02.png" : "wanderer_female_activities_placeholder_v02.png";
+                bool ShowsProduction() => actorSprite.Animation.ToString() == motion &&
+                    actorSprite.SpriteFrames.GetFrameTexture(motion, 0) is AtlasTexture frame &&
+                    frame.Atlas.ResourcePath.EndsWith("/" + expectedAtlas, StringComparison.Ordinal) &&
+                    frame.Region.Position == new Vector2(motion == "activity_smith" ? 128 : 0, 256);
+                if (!ShowsProduction() || width is < 11 or > 15 || width != await WorkPixels(restoredCraft, "efbf73ff") ||
+                    !ShowsProduction())
                     throw new InvalidOperationException($"Production progress mismatch for {recipe}: {width}");
                 using (var capture = viewport.GetTexture().GetImage())
-                    if (capture.SavePng(ProjectSettings.GlobalizePath($"user://craft-{recipe}-halfway.png")) != Error.Ok)
+                    if (capture.SavePng(ProjectSettings.GlobalizePath($"user://craft-{recipe}-{appearance}-halfway.png")) != Error.Ok)
                         throw new IOException("Unable to capture production progress");
                 var resumedCraft = new SimulationEngine(restoredCraft);
                 resumedCraft.AdvanceTo(due);
                 var finished = resumedCraft.Snapshot();
                 if (finished.LifeSystem!.Receipts.Count(receipt => receipt.ActionId == craft.Id) != 1 ||
-                    await WorkPixels(finished, "efbf73ff") != 0)
+                    await WorkPixels(finished, "efbf73ff") != 0 ||
+                    !actorSprite.Animation.ToString().StartsWith("idle_", StringComparison.Ordinal))
                     throw new InvalidOperationException($"Production failed or progress did not clear for {recipe}");
                 GD.Print($"MAP_PRODUCTION_PROGRESS_PASS recipe={recipe} halfway_pixels={width} restored=true cleared=true");
+                GD.Print($"MAP_CRAFT_POSE_PASS appearance={appearance} pose={motion} restored=true idle_after=true");
             }
             canvas.KnownCells = new HashSet<HexCoord> { at };
             var night=await RenderAt(sample);
@@ -724,8 +741,8 @@ public partial class Main
             throw new InvalidOperationException("Left-facing cargo mirroring persisted into a right-facing pose");
         if (appearanceId == "wanderer_female")
         {
-            string[] poses = ["gather", "build", "cultivate", "rest", "eat", "carry"];
-            const string femaleAtlas = "res://assets/characters/animations/wanderer_female_activities_placeholder_v01.png";
+            string[] poses = ["gather", "build", "cultivate", "rest", "eat", "carry", "pharmacy", "smith"];
+            const string femaleAtlas = "res://assets/characters/animations/wanderer_female_activities_placeholder_v02.png";
             for (int index = 0; index < poses.Length; index++)
             {
                 string animation = "activity_" + poses[index];
@@ -754,7 +771,7 @@ public partial class Main
         canvas.ResetAvatarPosition();
         canvas.SetWorldPaused(false);
         canvas.Refresh(original, null);
-        string marker = appearanceId == "wanderer_female" ? "MAP_FEMALE_ACTIVITY_POSES_PASS slots=6" : "MAP_DELIVERY_POSE_PASS";
+        string marker = appearanceId == "wanderer_female" ? "MAP_FEMALE_ACTIVITY_POSES_PASS slots=8" : "MAP_DELIVERY_POSE_PASS";
         GD.Print($"{marker} accepted=true paused=true restored=true settled_once=true idle_after=true left_mirror=true");
     }
 

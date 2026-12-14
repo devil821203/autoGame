@@ -1,0 +1,67 @@
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Drawing
+
+$art = Join-Path $PSScriptRoot '../../src/Presentation/assets/characters/animations'
+$source = [Drawing.Bitmap]::new((Join-Path $PSScriptRoot 'wanderer_crafting_poses_master_v01.png'))
+$cell = 128
+$foot = 118
+
+try {
+    if ($source.Width % 2 -ne 0 -or $source.Height % 2 -ne 0 ) { throw 'Expected a 2 by 2 master.' }
+    $halfWidth = $source.Width / 2
+    $halfHeight = $source.Height / 2
+    $previousAtlases = 'wanderer_activities_placeholder', 'wanderer_female_activities_placeholder'
+    for ($row = 0; $row -lt $previousAtlases.Count; $row++) {
+        $name = $previousAtlases[$row]
+        $previous = [Drawing.Bitmap]::new((Join-Path $art "${name}_v01.png"))
+        $atlas = [Drawing.Bitmap]::new(3 * $cell, 3 * $cell, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        $graphics = $null
+        try {
+            if ($previous.Width -ne 3 * $cell -or $previous.Height -ne 2 * $cell) { throw "Unexpected previous atlas size: $name" }
+            for ($y = 0; $y -lt $previous.Height; $y++) {
+                for ($x = 0; $x -lt $previous.Width; $x++) {
+                    $atlas.SetPixel($x, $y, $previous.GetPixel($x, $y))
+                }
+            }
+            $graphics = [Drawing.Graphics]::FromImage($atlas)
+            $graphics.CompositingMode = [Drawing.Drawing2D.CompositingMode]::SourceCopy
+            $graphics.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+            $graphics.PixelOffsetMode = [Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+            for ($column = 0; $column -lt 2; $column++) {
+                $x0 = $column * $halfWidth
+                $y0 = $row * $halfHeight
+                $left = $x0 + $halfWidth
+                $top = $y0 + $halfHeight
+                $right = $x0
+                $bottom = $y0
+                for ($y = $y0; $y -lt $y0 + $halfHeight; $y++) {
+                    for ($x = $x0; $x -lt $x0 + $halfWidth; $x++) {
+                        if ($source.GetPixel($x, $y).A -lt 32) { continue }
+                        $left = [Math]::Min($left, $x)
+                        $top = [Math]::Min($top, $y)
+                        $right = [Math]::Max($right, $x)
+                        $bottom = [Math]::Max($bottom, $y)
+                    }
+                }
+                if ($left -ge $right -or $top -ge $bottom -or $left -lt $x0 + 3 -or $top -lt $y0 + 3 -or
+                    $right -ge $x0 + $halfWidth - 3 -or $bottom -ge $y0 + $halfHeight - 3) {
+                    throw "The pose is empty or crosses its quadrant: $row, $column"
+                }
+                $rect = [Drawing.Rectangle]::FromLTRB($left - 2, $top - 2, $right + 3, $bottom + 3)
+                $scale = [Math]::Min(105.0 / $rect.Width, 92.0 / $rect.Height)
+                $width = [int][Math]::Round($rect.Width * $scale)
+                $height = [int][Math]::Round($rect.Height * $scale)
+                $x = $column * $cell + [int][Math]::Floor(($cell - $width) / 2)
+                $target = [Drawing.Rectangle]::new($x, 2 * $cell + $foot + 1 - $height, $width, $height)
+                $graphics.DrawImage($source, $target, $rect, [Drawing.GraphicsUnit]::Pixel)
+            }
+            $atlas.Save((Join-Path $art "${name}_v02.png"), [Drawing.Imaging.ImageFormat]::Png)
+        }
+        finally {
+            if ($null -ne $graphics) { $graphics.Dispose() }
+            $atlas.Dispose()
+            $previous.Dispose()
+        }
+    }
+}
+finally { $source.Dispose() }

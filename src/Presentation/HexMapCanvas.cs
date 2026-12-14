@@ -282,6 +282,14 @@ public partial class HexMapCanvas : Control
         if (snapshot.MortalTrainingWork.Any(training => training.Intent.ActorId == actor.Id)) return "cultivate";
         if (snapshot.Time?.Deferred.Any(task => task.Intent.ActorId == actor.Id && task.Intent.Kind == ActionKind.DeliverMission) == true)
             return "carry";
+        if (snapshot.LifeSystem is { } life &&
+            life.Work.FirstOrDefault(task => task.Intent.ActorId == actor.Id && task.Intent.Kind == ActionKind.CraftLifeItem) is { } craft)
+            return life.Recipes.FirstOrDefault(recipe => recipe.Id == craft.Intent.ResourceId)?.Skill switch
+            {
+                LifeSkillKind.Pharmacy => "pharmacy",
+                LifeSkillKind.Smithing => "smith",
+                _ => ""
+            };
         var work = snapshot.Scheduled.FirstOrDefault(task => task.Intent.ActorId == actor.Id)?.Intent.Kind;
         return work switch
         {
