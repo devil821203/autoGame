@@ -42,3 +42,6 @@ SQLite 12534706176 bytes，分段 12520930176 bytes，SHA256 1F797841E914FCCE299
 2026-12-15 04:46 Asia/Taipei，現行 73419 第 3240 日（27 個遊戲年）實際完成日報、SQLite 分段與完整讀回 3/3，無失敗。279936000 模擬秒、5598732 次決策、整日無決策 0。末成交第 257 日，期末無成交 2983 日，初期有效狼群缺席 29 日。
 SQLite 14082830336 bytes、NTFS 實際 4423380992 bytes；分段 14067358948 bytes、SHA256 FDDD2CCCC089A03BD3A57CABF4B49FDEFAE5F728F179A2A2FF3D81723711EC17。原始 `.tools/s10-current-day3240-audit/{status,daily,payload,readback}.log`。
 重現 `dotnet <4f2079f Headless.dll> --demo-soak-audit <root> 73419 3240`、`--demo-segmented-payload-audit <sqlite>`、`--demo-resume-audit <root> 73419`。兩個模擬進程保持獨立進行；完整讀回中實體餘量曾測得 815620096 bytes，等正在進行的核對釋放記憶體，再依同一容量規則安排後處理。
+2026-12-15 05:00 Asia/Taipei，現行 73420 第 3000 日（25 個遊戲年），使用 4f2079f 的日報、SQLite 分段及完整讀回 3/3，失敗 0。
+259200000 模擬秒、3000 份日報、5184012 次決策，初始 29 日無有效狼群，末成交第 277 日、期末無成交 2723 日。SQLite 13064867840 bytes，分段 13050511321 bytes／SHA256 AE4591F0FD7974F16A4C57D166801540B997D8802A6511DE162FA0B9C4C854E1，NTFS 實體配置 4087910400 bytes。
+兩個現行預設世界均已實際驗證第 3000 日；73419 已進到第 3240 日的完整保存及讀回。原始 `.tools/s10-current-73420-day3000-audit/{status,daily,payload,readback}.log`。`--demo-soak-audit <root> 73420 3000`、`--demo-segmented-payload-audit <sqlite>`、`--demo-resume-audit <root> 73420` 可以重現這次查驗。
