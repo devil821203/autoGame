@@ -1,0 +1,12 @@
+2026-12-14 S09 搬運工作姿勢原生驗證
+Working base a8feeed with scoped S09 changes. Windows Godot 4.7.2-stable Mono, Presentation Release build, isolated APPDATA.
+Command: Godot_v4.7.2-stable_mono_win64_console.exe --path src/Presentation --resolution <width>x<height> -- --playable-demo --map-daylight-smoke
+Native 1280x720 and 1920x1080 exited 0. Six required markers, 6 passed, 0 failed.
+Actual left and right delivery, pause, restore, once-only settlement, idle, and undistorted directional walk. No save change.
+Raw build and native logs under .tools/s09-map-work-facing.
+native-1280x720.log MAP_DELIVERY_POSE_PASS accepted=true paused=true restored=true settled_once=true idle_after=true left_mirror=true
+native-1280x720.log MAP_FEMALE_ACTIVITY_POSES_PASS slots=6 accepted=true paused=true restored=true settled_once=true idle_after=true left_mirror=true
+native-1280x720.log MAP_DAYLIGHT_PASS midnight=466249ff noon=809a59ff fog=27302eff restored=true
+native-1920x1080.log MAP_DELIVERY_POSE_PASS accepted=true paused=true restored=true settled_once=true idle_after=true left_mirror=true
+native-1920x1080.log MAP_FEMALE_ACTIVITY_POSES_PASS slots=6 accepted=true paused=true restored=true settled_once=true idle_after=true left_mirror=true
+native-1920x1080.log MAP_DAYLIGHT_PASS midnight=466249ff noon=809a59ff fog=27302eff restored=true

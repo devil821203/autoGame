@@ -98,8 +98,10 @@ func update_activity(activity: String, world_paused: bool) -> void:
 	if sprite_frames == null:
 		return
 	var next := "activity_" + activity
-	if activity.is_empty() or not sprite_frames.has_animation(next):
+	var has_activity := not activity.is_empty() and sprite_frames.has_animation(next)
+	if not has_activity:
 		next = "idle_" + facing
+	flip_h = has_activity and facing == "left"
 	if animation != next or not world_paused and not is_playing():
 		play(next)
 	if world_paused:
@@ -115,6 +117,7 @@ func update_motion(velocity: Vector2, world_paused: bool) -> void:
 	if world_paused:
 		pause()
 		return
+	flip_h = false
 	var moving := velocity.length_squared() > movement_threshold * movement_threshold
 	if moving:
 		var horizontally := "right" if velocity.x > 0 else "left"

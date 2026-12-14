@@ -607,6 +607,19 @@ public partial class Main
         if (avatar.Animation.ToString() != "activity_carry" || avatar.IsPlaying() ||
             avatar.SpriteFrames.GetFrameTexture("activity_carry", 0) is not AtlasTexture)
             throw new InvalidOperationException("Accepted delivery did not show the frozen cargo pose");
+        Vector2 offset = avatar.Offset;
+        Vector2 position = avatar.Position;
+        avatar.Call("update_motion", Vector2.Left * 20, false);
+        if (avatar.Animation.ToString() != "walk_left" || avatar.FlipH)
+            throw new InvalidOperationException("The authored left walk was incorrectly mirrored");
+        avatar.Call("update_activity", "carry", true);
+        if (avatar.Animation.ToString() != "activity_carry" || !avatar.FlipH || avatar.IsPlaying() ||
+            avatar.Offset != offset || avatar.Position != position)
+            throw new InvalidOperationException("The paused left cargo pose lost its direction or foot anchor");
+        avatar.Call("update_motion", Vector2.Right * 20, false);
+        avatar.Call("update_activity", "carry", true);
+        if (avatar.Animation.ToString() != "activity_carry" || avatar.FlipH || avatar.IsPlaying())
+            throw new InvalidOperationException("Left-facing cargo mirroring persisted into a right-facing pose");
         if (appearanceId == "wanderer_female")
         {
             string[] poses = ["gather", "build", "cultivate", "rest", "eat", "carry"];
@@ -640,7 +653,7 @@ public partial class Main
         canvas.SetWorldPaused(false);
         canvas.Refresh(original, null);
         string marker = appearanceId == "wanderer_female" ? "MAP_FEMALE_ACTIVITY_POSES_PASS slots=6" : "MAP_DELIVERY_POSE_PASS";
-        GD.Print($"{marker} accepted=true paused=true restored=true settled_once=true idle_after=true");
+        GD.Print($"{marker} accepted=true paused=true restored=true settled_once=true idle_after=true left_mirror=true");
     }
 
     private async Task VerifyMapAvatarFallback(SubViewport viewport, HexMapCanvas canvas, WorldState world)
