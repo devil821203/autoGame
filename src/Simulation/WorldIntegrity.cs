@@ -104,10 +104,10 @@ public static class WorldIntegrity
         if (world.Notifications.Count > 0)
         {
             var notifiedSequences = world.Notifications.Select(n => n.EventSequence).ToHashSet();
-            var notificationEvents = world.Events.Where(e => notifiedSequences.Contains(e.Sequence)).ToLookup(e => e.Sequence);
+            var notificationEvents = world.Events.Where(e => e.Kind == "ResourceRegenerated" &&
+                notifiedSequences.Contains(e.Sequence)).ToLookup(e => e.Sequence);
             if (world.Notifications.Distinct().Count() != world.Notifications.Count || world.Notifications.Any(n =>
-                !characters.Contains(n.RecipientId) || notificationEvents[n.EventSequence].Count() != 1 ||
-                notificationEvents[n.EventSequence].Single().Kind != "ResourceRegenerated"))
+                !characters.Contains(n.RecipientId) || notificationEvents[n.EventSequence].Count() != 1))
                 throw new InvalidDataException("Invalid world notification source or recipient");
         }
         var rules = world.Rules;

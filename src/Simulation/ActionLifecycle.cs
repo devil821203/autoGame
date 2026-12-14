@@ -51,12 +51,12 @@ public static class ActionLifecycle
         Transition(w, action, ActionPhase.Running, "Resources reserved; existing resolver started");
     }
     internal static int PaidActionPoints(WorldState w, ActionInstance action,
-        IReadOnlyDictionary<(string ActionId, string ActorId), int>? charges = null)
+        IReadOnlyDictionary<(string ActionId, string ActorId), int>? charges = null, int? actorCost = null)
     {
         int PaidBy(string id, string actorId) => charges is null
             ? TimeActions.RecordedCost(w.Time!, id, actorId)
             : charges.GetValueOrDefault((id, actorId));
-        int paid = PaidBy(action.Id, action.ActorId);
+        int paid = actorCost ?? PaidBy(action.Id, action.ActorId);
         if(action.Kind==ActionKind.RequestLifeService)
             paid = checked(paid + PaidBy("service-work:" + action.Id, action.WorkerId));
         return paid;

@@ -55,7 +55,7 @@ internal static class ActionRuntimeIntegrity
                 a.TotalSegments<=0||a.CompletedSegments<0||a.CompletedSegments>a.TotalSegments||a.StaminaConsumed<0||a.StaminaAtStart<0||
                 a.ApPolicy!=ConsumptionPolicy.PaidUpfrontNoRefund||a.StaminaPolicy!=(MortalTrainingActions.Handles(a.Kind)?ConsumptionPolicy.PerCompletedSegment:ConsumptionPolicy.PaidUpfrontNoRefund)||
                 (hasCharge ? charged <= 0 : !freeAction) ||
-                a.ActionPointsPaid!=ActionLifecycle.PaidActionPoints(w,a,charges)||
+                a.ActionPointsPaid!=ActionLifecycle.PaidActionPoints(w,a,charges,charged)||
                 !events.Versions.TryGetValue(a.Id,out long version)||version!=a.Version||
                 !ValidTransitionHistory(a, events.WorldTime)||
                 a.Phase==ActionPhase.Completed&&a.CompletedSegments!=a.TotalSegments)

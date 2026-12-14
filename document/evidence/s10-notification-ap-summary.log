@@ -1,0 +1,7 @@
+2026-12-14 Asia/Taipei，調整01 S10／S09，T01／T19／T20。以 dev d192ad1 為開工基準。實盤十年快照分段量測的動作逐筆檢查約 685 ms、事件通知約 121 ms，隔離剖析證據 .tools/s10-integrity-phase-measure/{phases-detailed,audit-detailed}.log。
+ActionRuntimeIntegrity 傳入已查到的行動者 AP 費用，ActionLifecycle 沿用既有服務工作者費用加總。通知候選以既有 ResourceRegenerated 類型、序號及接收人核對；整體事件序號唯一性仍由 ValidateSequences 檢查。
+擴充既有 GovernanceTests：通知引用無關事件應拒絕，合法事件加上重複序號亦拒絕。dotnet build tests/Acceptance/Acceptance.csproj -c Release；dotnet <Acceptance.dll> --action-lifecycle-only 21/21、--r301-only 50/50、--sqlite-only 19/19、完整純來源 763/763、工作樹 778/778。
+同一 Seed 73419 真實第 1,200 日快照，93,165 筆分錄及 14,400 消費收據。依基準／候選／候選／基準執行每批 5 次，各 10 次。驗證中位 1329.78455→1220.3808 ms，CPU 1312.5→1226.5625 ms，執行緒配置中位 145,084,920→145,085,376 bytes。世界摘要皆 9A331C0FB46E146847F60F873BE8A7B16763030F0FB43E4A318B031064C6F531。
+用候選純版讀新版預設 73420 的實際第 1,920 日 SQLite，逐欄與原日報一致。該種子 1,920 日報、3,317,772 決策，末成交第 277 日／空窗 1,643 日；SQLite 8,368,476,160 bytes，分段有效 8,359,274,417 bytes SHA256 9481DD4C3F1DDF7352544CA323D7E26315E464E83B7089C72ABF5C1640AD2CA7。日報、分段與讀回 3/3；現行兩個種子皆已完成十六年。
+實際命令 `dotnet .tools/s10-notification-ap-audit/{base,candidate}-probe/Probe.dll <year-10.sqlite>`、`dotnet <Headless> --demo-soak-audit <root> 73420 1920`、`--demo-segmented-payload-audit <sqlite>`、`--demo-checkpoint-audit <sqlite> <day-001920.json>`。
+原始 .tools/s10-notification-ap-audit/{pure-*,worktree-*,base-measure.jsonl,candidate-measure.jsonl}、.tools/s10-revised-d1920/73420-*。分段量測首輪因 PowerShell 將原生 stderr 計為錯誤提前結束，改以獨立標準輸出及標準錯誤檔捕捉後，相同快照讀回通過。Windows 前景另驗。

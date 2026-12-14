@@ -89,9 +89,23 @@ internal static class GovernanceTests
             Check(after.Notifications.Count == 1 && after.Notifications[0].RecipientId == "npc:00", "Notification leaked to town or traveler");
             Check(after.Events.Single(x => x.Sequence == after.Notifications[0].EventSequence).Kind == "ResourceRegenerated", "Source missing");
             Check(WorldCodec.Digest(after) == WorldCodec.Digest(resumed.Snapshot()), "Notification continuation diverged");
+            int sourceIndex = after.Events.FindIndex(item => item.Sequence == after.Notifications[0].EventSequence);
+            var unrelated = after.Events[sourceIndex] with { Kind = "UnrelatedEvent" };
+            var invalidSource = WorldCodec.Clone(after);
+            invalidSource.Events[sourceIndex] = unrelated;
+            RejectInvalidSnapshot(invalidSource, "Notification accepted an unrelated event source");
+            var duplicateSequence = WorldCodec.Clone(after);
+            duplicateSequence.Events.Add(unrelated);
+            RejectInvalidSnapshot(duplicateSequence, "Notification accepted a duplicate event sequence");
             after.Notifications.Add(after.Notifications[0]);
-            bool rejected = false; try { _ = new SimulationEngine(after); } catch (InvalidDataException) { rejected = true; }
-            Check(rejected, "Duplicate notification loaded");
+            RejectInvalidSnapshot(after, "Duplicate notification loaded");
+
+            static void RejectInvalidSnapshot(WorldState snapshot, string message)
+            {
+                try { _ = new SimulationEngine(snapshot); }
+                catch (InvalidDataException) { return; }
+                throw new InvalidOperationException(message);
+            }
         }),
         ("Herb regeneration is capped auditable and resumes at the same tick", () =>
         {
