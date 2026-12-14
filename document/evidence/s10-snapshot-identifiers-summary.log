@@ -1,0 +1,6 @@
+2026-12-14 S10 T20。SQLite 串流讀回時將重複的 WorldEvent.Kind 以及 LedgerEntry.From、To、Reason、ResourceId 共用成等值字串。種類和帳戶分開有界，獨特的指令識別碼及原本歷史均保留。
+同一對 d3a71b7 真實第360日 SQLite，dotnet .tools/s10-snapshot-identifiers/probe-{before,after}/Probe.dll <file> 比對完整 GC 後保留記憶體及 WorldCodec.Digest。
+73419：1120762232 → 963799456 bytes（減少 156962776 bytes）；世界 SHA E91F8A2CACA997A65B358DB33B9513FE11B7BC9560ED51AED43615C613ACE423 相同，1243251筆階段和261080筆決策。
+73420：1117514248 → 960988456 bytes（減少 156525792 bytes）；世界 SHA 0092940B1A375C265FE031B54C360604DBDF83A00A56B5DFD89C647F6B7855F7 相同，1241965筆階段和260651筆決策。
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-snapshot-identifiers/out；dotnet <out>/Acceptance.dll --sqlite-only 19/19；無參數全量 773/773，無失敗。分段測試檢查界內標籤及帳戶重用、讀寫 JSON 等效、數值修改和續作。原始 .tools/s10-snapshot-identifiers/{build.log,sqlite-only.log,full.log,73419-*.log,73420-*.log}。
+真實年度及視窗測試仍分別執行。實際磁碟格式和完整歷史以原流程保留，容量驗收待決。

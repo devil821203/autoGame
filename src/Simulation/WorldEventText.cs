@@ -21,12 +21,30 @@ internal static class WorldEventText
     internal static WorldState Read(Stream payload)
     {
         var pool = new DetailPool();
-        var converter = new DetailConverter(pool);
+        var details = new PooledStringConverter(pool.Get);
+        var tags = new PooledStringConverter(new TextPool(2_048, 128_000).Get);
+        var accounts = new PooledStringConverter(new TextPool(8_192, 512_000).Get);
         var resolver = new DefaultJsonTypeInfoResolver();
         resolver.Modifiers.Add(info =>
         {
             if (info.Type == typeof(WorldEvent))
-                info.Properties.Single(property => property.Name == nameof(WorldEvent.Detail)).CustomConverter = converter;
+            {
+                foreach (var property in info.Properties)
+                {
+                    if (property.Name == nameof(WorldEvent.Detail)) property.CustomConverter = details;
+                    if (property.Name == nameof(WorldEvent.Kind)) property.CustomConverter = tags;
+                }
+            }
+            if (info.Type == typeof(LedgerEntry))
+            {
+                foreach (var property in info.Properties)
+                {
+                    if (property.Name is nameof(LedgerEntry.ResourceId) or nameof(LedgerEntry.Reason))
+                        property.CustomConverter = tags;
+                    if (property.Name is nameof(LedgerEntry.From) or nameof(LedgerEntry.To))
+                        property.CustomConverter = accounts;
+                }
+            }
         });
         var world = JsonSerializer.Deserialize<WorldState>(payload, new JsonSerializerOptions { TypeInfoResolver = resolver })
             ?? throw new InvalidDataException("Empty world.");
@@ -73,10 +91,10 @@ internal static class WorldEventText
         }
     }
 
-    private sealed class DetailConverter(DetailPool pool) : JsonConverter<string>
+    private sealed class PooledStringConverter(Func<string, string> share) : JsonConverter<string>
     {
         public override string? Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
-            reader.GetString() is { } detail ? pool.Get(detail) : null;
+            reader.GetString() is { } value ? share(value) : null;
 
         public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) =>
             writer.WriteStringValue(value);

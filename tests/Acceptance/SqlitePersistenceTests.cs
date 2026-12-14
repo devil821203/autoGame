@@ -192,7 +192,8 @@ internal static class SqlitePersistenceTests
             Check(diagnostics.Length == 2 && ReferenceEquals(diagnostics[0].Detail, diagnostics[1].Detail),
                 "Repeated diagnostic text was kept as separate strings after streaming load");
             var phases = loaded.Events.Where(item => item.ActionId == phaseId).ToArray();
-            Check(phases.Length == 2 && ReferenceEquals(phases[0].Detail, phases[1].Detail),
+            Check(phases.Length == 2 && ReferenceEquals(phases[0].Detail, phases[1].Detail) &&
+                ReferenceEquals(phases[0].Kind, phases[1].Kind),
                 "Repeated phase text was kept as separate strings after streaming load");
             var copied = WorldCodec.Clone(loaded);
             ActionExecutor.Emit(copied, "continuing-diagnostic", "Decision", new string('界', 1_024));
@@ -203,6 +204,11 @@ internal static class SqlitePersistenceTests
                 "A resumed phase did not share text independently of the saved event list");
             int entryIndex = loaded.Ledger.FindIndex(entry => entry.From == "$genesis" && entry.To == loaded.ControlledCharacterId);
             var entry = loaded.Ledger[entryIndex];
+            var matchingEntries = loaded.Ledger.Where(other => other.Sequence != entry.Sequence &&
+                other.From == entry.From && other.ResourceId == entry.ResourceId && other.Reason == entry.Reason).ToArray();
+            Check(matchingEntries.Length > 0 && matchingEntries.All(other => ReferenceEquals(other.From, entry.From) &&
+                ReferenceEquals(other.ResourceId, entry.ResourceId) && ReferenceEquals(other.Reason, entry.Reason)),
+                "Repeated ledger accounts and labels were kept as separate strings after streaming load");
             long balance = Inventory.Balance(loaded, entry.To, entry.ResourceId);
             loaded.Ledger[entryIndex] = entry with { Quantity = entry.Quantity + 1 };
             Check(Inventory.Balance(loaded, entry.To, entry.ResourceId) == balance + 1,
