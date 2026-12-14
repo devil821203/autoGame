@@ -11,7 +11,7 @@ public static class DemoSoak
     public static void Run(string output, ulong seed, int years, int checkpointDays = 1, int? stopAfterDay = null)
     {
         if (years is not (1 or 10 or 50 or 100)) throw new ArgumentOutOfRangeException(nameof(years));
-        if (checkpointDays is < 1 or > 30) throw new ArgumentOutOfRangeException(nameof(checkpointDays));
+        if (checkpointDays is < 1 or > 120) throw new ArgumentOutOfRangeException(nameof(checkpointDays));
         string root = Path.Combine(Path.GetFullPath(output), $"seed-{seed}");
         Directory.CreateDirectory(root);
         using var writerLock = new FileStream(Path.Combine(root,"d11.lock"),FileMode.OpenOrCreate,FileAccess.Write,FileShare.None);

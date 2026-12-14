@@ -69,7 +69,7 @@ internal static class BatchMeasurementTests
             int pauseDay = startDay + 1;
             long daySeconds = startTime / startDay;
             string pausedCheckpoint = Path.Combine(pausedSeed, "d11-current.sqlite");
-            Cultivation.Headless.DemoSoak.Run(paused, seed, 10, checkpointDays: 30, stopAfterDay: pauseDay);
+            Cultivation.Headless.DemoSoak.Run(paused, seed, 10, checkpointDays: 120, stopAfterDay: pauseDay);
             Check(store.Load(pausedCheckpoint).Time!.DiscreteEvents!.WorldTime == daySeconds * pauseDay &&
                 File.Exists(Path.Combine(pausedSeed, $"day-{pauseDay:D6}.json")) &&
                 !File.Exists(Path.Combine(pausedSeed, $"day-{pauseDay + 1:D6}.json")),
@@ -86,7 +86,7 @@ internal static class BatchMeasurementTests
                     "A past stop day changed the durable checkpoint");
             }
             const int afterMilestone = 121;
-            Cultivation.Headless.DemoSoak.Run(paused, seed, 10, checkpointDays: 30, stopAfterDay: afterMilestone);
+            Cultivation.Headless.DemoSoak.Run(paused, seed, 10, checkpointDays: 120, stopAfterDay: afterMilestone);
             Cultivation.Headless.DemoSoak.Run(baseline, seed, 10, stopAfterDay: afterMilestone);
             foreach (var report in Directory.EnumerateFiles(baselineSeed, "day-*.json"))
                 Check(File.ReadAllBytes(report).SequenceEqual(File.ReadAllBytes(Path.Combine(pausedSeed, Path.GetFileName(report)))),
@@ -95,6 +95,14 @@ internal static class BatchMeasurementTests
                 Check(WorldCodec.Digest(store.Load(Path.Combine(baselineSeed, name))) ==
                     WorldCodec.Digest(store.Load(Path.Combine(pausedSeed, name))),
                     "Pausing or reloading an intermediate milestone changed the world digest");
+            try
+            {
+                Cultivation.Headless.DemoSoak.Run(paused, seed, 10, checkpointDays: 121, stopAfterDay: afterMilestone);
+                throw new Exception("An interval beyond the supported resume window was accepted");
+            }
+            catch (ArgumentOutOfRangeException error) when (error.ParamName == "checkpointDays")
+            {
+            }
         }
         finally
         {
