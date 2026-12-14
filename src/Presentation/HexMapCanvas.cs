@@ -31,12 +31,38 @@ public partial class HexMapCanvas : Control
     private long avatarEventBoundary;
     private bool mealPending;
     private float mealSeconds;
+    private string? settledWorkPose;
+    private float settledWorkSeconds;
+
+    private bool ShowingSettledWork => settledWorkSeconds > 0 && avatarActivity.Length == 0 &&
+        walkFraction >= 1 && IsVisibleInTree();
+
+    internal void ShowSettledWork(string pose)
+    {
+        if (avatarActivity.Length > 0) return;
+        settledWorkPose = pose;
+        settledWorkSeconds = .55f;
+        if (ShowingSettledWork && avatarPositionValid) ShowStationaryPose();
+    }
+
+    internal void ClearSettledWork(bool refreshPose = true)
+    {
+        if (settledWorkPose is null) return;
+        settledWorkPose = null;
+        settledWorkSeconds = 0;
+        if (refreshPose && avatarPositionValid && walkFraction >= 1) ShowStationaryPose();
+    }
 
     public void SetWorldPaused(bool paused)
     {
         if (worldPaused == paused) return;
         worldPaused = paused;
         if (playerAvatar is not { Visible: true, SpriteFrames: not null } avatar || !avatarPositionValid) return;
+        if (ShowingSettledWork)
+        {
+            ShowStationaryPose();
+            return;
+        }
         if (paused)
         {
             avatar.Pause();
@@ -54,6 +80,7 @@ public partial class HexMapCanvas : Control
         avatarPositionValid = false;
         mealPending = false;
         mealSeconds = 0;
+        ClearSettledWork(refreshPose: false);
         SetProcess(false);
     }
     public bool FollowPlayer { get; set; } = true;
@@ -83,6 +110,10 @@ public partial class HexMapCanvas : Control
         CustomMinimumSize = new(850, 430);
         ClipContents = true;
         MouseFilter = MouseFilterEnum.Stop;
+        VisibilityChanged += () =>
+        {
+            if (settledWorkPose is not null && avatarPositionValid && walkFraction >= 1) ShowStationaryPose();
+        };
         wolfIcon = GD.Load<Texture2D>("res://assets/monsters/mountain_wolf_v01.png");
         SetProcess(false);
     }
@@ -164,7 +195,13 @@ public partial class HexMapCanvas : Control
 
     public override void _Process(double delta)
     {
-        if (worldPaused || !avatarPositionValid) return;
+        if (!avatarPositionValid) return;
+        if (ShowingSettledWork)
+        {
+            settledWorkSeconds = Math.Max(0, settledWorkSeconds - (float)delta);
+            if (settledWorkSeconds == 0) ClearSettledWork();
+        }
+        if (worldPaused) return;
         if (walkFraction < 1)
         {
             walkFraction = Math.Min(1, walkFraction + (float)delta / walkDuration);
@@ -176,7 +213,7 @@ public partial class HexMapCanvas : Control
             mealSeconds = Math.Max(0, mealSeconds - (float)delta);
             if (mealSeconds == 0) ShowStationaryPose();
         }
-        SetProcess(walkFraction < 1 || mealSeconds > 0);
+        SetProcess(walkFraction < 1 || mealSeconds > 0 || ShowingSettledWork);
     }
 
     private bool SameAvatarWorld(WorldState snapshot) =>
@@ -193,9 +230,11 @@ public partial class HexMapCanvas : Control
             mealPending = false;
             if (avatarActivity.Length == 0) mealSeconds = .45f;
         }
-        string pose = avatarActivity.Length > 0 ? avatarActivity : mealSeconds > 0 ? "eat" : "";
-        playerAvatar!.Call("update_activity", pose, worldPaused);
-        SetProcess(!worldPaused && mealSeconds > 0);
+        bool completion = ShowingSettledWork;
+        string pose = avatarActivity.Length > 0 ? avatarActivity : completion ? settledWorkPose! : mealSeconds > 0 ? "eat" : "";
+        // Settlement feedback uses presentation time while the world clock is paused.
+        playerAvatar!.Call("update_activity", pose, worldPaused && !completion);
+        SetProcess(completion || !worldPaused && mealSeconds > 0);
     }
 
     private void PositionAvatar()
@@ -240,6 +279,7 @@ public partial class HexMapCanvas : Control
         {
             mealPending = false;
             mealSeconds = 0;
+            ClearSettledWork(refreshPose: false);
         }
         else
         {
@@ -257,6 +297,7 @@ public partial class HexMapCanvas : Control
         {
             var actor = snapshot.Characters.Single(character => character.Id == snapshot.ControlledCharacterId);
             avatarActivity = ActivePose(snapshot, actor);
+            if (avatarActivity.Length > 0) ClearSettledWork(refreshPose: false);
             if (walkFraction >= 1) ShowStationaryPose();
         }
         world = snapshot;

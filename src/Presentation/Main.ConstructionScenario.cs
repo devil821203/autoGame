@@ -234,8 +234,13 @@ public partial class Main
             var started=engine.Snapshot();
             if (windowed)
             {
+                if (!started.Events.Skip(beforeDemoSubmit.Events.Count).Any(item =>
+                    item.ActionId == published.Id && item.Kind == "BuildingCompleted"))
+                    throw new InvalidOperationException("The normal Demo command did not complete construction interactively");
+                var requested = demoRequest ?? throw new InvalidOperationException("Demo UI did not submit the blueprint");
+                await VerifySettledWorkFeedback(requested, "build");
                 var probe = new SimulationEngine(beforeDemoSubmit);
-                probe.Submit(demoRequest ?? throw new InvalidOperationException("Demo UI did not submit the blueprint"));
+                probe.Submit(requested);
                 probe.AdvanceTo(probe.WorldTimeSeconds!.Value);
                 var active = probe.Snapshot();
                 if (!active.Scheduled.Any(item => item.Intent.Id == published.Id))

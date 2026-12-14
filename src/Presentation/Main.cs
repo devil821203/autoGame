@@ -1605,12 +1605,48 @@ public partial class Main : Control
     {
         demoSound?.Operate();
         var world = engine.Snapshot();
+        hexMap.Canvas.ClearSettledWork();
         ObserveCharacter(world);
         characterJournal.Track(intent, world.ControlledCharacterId);
-        if (world.Time?.ActionDriven is not null) {
-            try { var result = engine.ExecutePlayerActivity(intent); paused = true; notice.Text = result.Accepted ? "指令已執行，請查看結果並下達下一個指令。" : result.Reason; ObserveCharacter(); }
-            catch (Exception e) { paused = true; notice.Text = "活動未執行：" + e.Message; }
-        } else engine.Submit(intent);
+        if (world.Time?.ActionDriven is null)
+        {
+            engine.Submit(intent);
+            return;
+        }
+        ActionResult result;
+        try { result = engine.ExecutePlayerActivity(intent); }
+        catch (Exception e) { paused = true; notice.Text = "活動未執行：" + e.Message; return; }
+        paused = true;
+        notice.Text = result.Accepted ? "指令已執行，請查看結果並下達下一個指令。" : result.Reason;
+        var after = engine.Snapshot();
+        ObserveCharacter(after);
+        if (result.Accepted) PresentWorkSettlement(world, after, intent);
+    }
+
+    private void PresentWorkSettlement(WorldState before, WorldState after, ActionIntent intent)
+    {
+        if (after.HexMap?.Regional?.Frontier is null || after.ControlledCharacterId != intent.ActorId) return;
+        string? pose = intent.Kind switch
+        {
+            ActionKind.ConstructBuilding when after.Events.Skip(before.Events.Count).Any(item =>
+                item.ActionId == intent.Id && item.Kind == "BuildingCompleted") => "build",
+            ActionKind.Gather or ActionKind.SectGather or ActionKind.GatherWildFood when
+                after.Ledger.Skip(before.Ledger.Count).Any(entry => entry.ActionId == intent.Id &&
+                    entry.Reason is "Gathered" or "SectHerbsGathered" or "WildFoodGathered") => "gather",
+            ActionKind.CraftLifeItem when after.LifeSystem is { } life &&
+                life.Receipts.Skip(before.LifeSystem?.Receipts.Count ?? 0).Any(receipt =>
+                    receipt.ActionId == intent.Id && receipt.ActorId == intent.ActorId) =>
+                life.Recipes.FirstOrDefault(recipe => recipe.Id == intent.ResourceId)?.Skill switch
+                {
+                    LifeSkillKind.Pharmacy => "pharmacy",
+                    LifeSkillKind.Smithing => "smith",
+                    _ => null
+                },
+            _ => null
+        };
+        if (pose is null) return;
+        hexMap.Refresh(after);
+        hexMap.Canvas.ShowSettledWork(pose);
     }
     private void Render() => Render(visiblePanelsOnly: false);
 

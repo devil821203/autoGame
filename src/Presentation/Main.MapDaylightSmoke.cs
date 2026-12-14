@@ -154,6 +154,7 @@ public partial class Main
             canvas.KnownCells = new HashSet<HexCoord> { at };
             sample = original;
             GD.Print($"MAP_GATHER_PROGRESS_PASS halfway_pixels={fill} replay=true cleared=true due={dueAt}");
+            await VerifyInteractiveWorkFeedback(gatherWorld, gather, "gather");
             var productionRoles = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath);
             foreach (var (roleId, recipe, appearance, motion) in new[]
             {
@@ -214,6 +215,8 @@ public partial class Main
                     throw new InvalidOperationException($"Production failed or progress did not clear for {recipe}");
                 GD.Print($"MAP_PRODUCTION_PROGRESS_PASS recipe={recipe} halfway_pixels={width} restored=true cleared=true");
                 GD.Print($"MAP_CRAFT_POSE_PASS appearance={appearance} pose={motion} restored=true idle_after=true frames=2 pause=true");
+                if (appearance == "wanderer_male")
+                    await VerifyInteractiveWorkFeedback(producerWorld, craft, motion["activity_".Length..]);
             }
             canvas.KnownCells = new HashSet<HexCoord> { at };
             var night=await RenderAt(sample);
@@ -562,6 +565,46 @@ public partial class Main
             throw new InvalidOperationException("Rest marker remained after the actual recovery resolved");
         canvas.Refresh(original, null);
         GD.Print($"MAP_REST_PASS real_start=true pixels={shown} restored=true settled=true unchanged_world=true");
+    }
+
+    private async Task VerifyInteractiveWorkFeedback(WorldState opening, ActionIntent intent, string activity)
+    {
+        engine = new SimulationEngine(opening);
+        playableDemoMenu?.Hide();
+        hexMap.Canvas.ResetAvatarPosition();
+        Render();
+        SubmitTracked(intent);
+        await VerifySettledWorkFeedback(intent, activity);
+    }
+
+    private async Task VerifySettledWorkFeedback(ActionIntent intent, string activity)
+    {
+        var tabs = (TabContainer)hexMap.GetParent();
+        int previousTab = tabs.CurrentTab;
+        string digest = WorldCodec.Digest(engine.Snapshot());
+        tabs.CurrentTab = tabs.GetTabIdxFromControl(hexMap);
+        try
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            var sprite = hexMap.Canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
+            if (!paused || sprite.Animation.ToString() != "activity_" + activity || !sprite.IsPlaying())
+                throw new InvalidOperationException($"The completed {activity} did not show feedback on the world map");
+            await ToSignal(GetTree().CreateTimer(0.75), SceneTreeTimer.SignalName.Timeout);
+            if (!sprite.Animation.ToString().StartsWith("idle_", StringComparison.Ordinal) ||
+                WorldCodec.Digest(engine.Snapshot()) != digest)
+                throw new InvalidOperationException($"The {activity} feedback did not clear independently of world time");
+            SubmitTracked(intent);
+            if (!sprite.Animation.ToString().StartsWith("idle_", StringComparison.Ordinal) ||
+                WorldCodec.Digest(engine.Snapshot()) != digest)
+                throw new InvalidOperationException($"Rejecting duplicate {activity} replayed the completed feedback");
+            hexMap.Canvas.ShowSettledWork(activity);
+            hexMap.Canvas.ResetAvatarPosition();
+            hexMap.Refresh(engine.Snapshot());
+            if (!sprite.Animation.ToString().StartsWith("idle_", StringComparison.Ordinal))
+                throw new InvalidOperationException($"The {activity} feedback survived resetting the map avatar");
+            GD.Print($"MAP_WORK_SETTLEMENT_PASS activity={activity} feedback=true clock_unchanged=true duplicate_rejected=true reset_cleared=true");
+        }
+        finally { tabs.CurrentTab = previousTab; }
     }
 
     private async Task VerifyMapWorkCycle(HexMapCanvas canvas, AnimatedSprite2D sprite, string animation)
