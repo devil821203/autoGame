@@ -50,9 +50,16 @@ public partial class Main
             await VerifyMapAvatarPause(canvas, sample, at);
             VerifyMapAvatarCatchup(canvas, sample, at);
             await VerifyMapAvatarFallback(viewport, canvas, sample);
-            await VerifyMapRest(viewport, canvas, sample);
+            foreach (string appearance in new[] { "wanderer_male", "wanderer_female" })
+            {
+                var activitySample = WorldCodec.Clone(sample);
+                int appearanceIndex = activitySample.Characters.FindIndex(a => a.Id == sample.ControlledCharacterId);
+                activitySample.Characters[appearanceIndex] = activitySample.Characters[appearanceIndex] with { DemoAppearanceId = appearance };
+                await VerifyMapRest(viewport, canvas, activitySample);
+                await VerifyMapMealPose(canvas, activitySample, at);
+            }
+            canvas.Refresh(sample, null);
             VerifyMapActivityPoses(canvas, sample);
-            VerifyMapMealPose(canvas, sample, at);
             await VerifyMapDeliveryPose(canvas, sample);
             await VerifyMapDeliveryPose(canvas, sample, "wanderer_female");
             async Task<(Color Visible,Color Fog)> RenderAt(WorldState frame)
@@ -183,7 +190,7 @@ public partial class Main
                 var restoredCraft = WorldCodec.Deserialize(WorldCodec.Serialize(halfwayCraft));
                 var actorSprite = canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
                 string expectedAtlas = appearance == "wanderer_male"
-                    ? "wanderer_activities_placeholder_v04.png" : "wanderer_female_activities_placeholder_v04.png";
+                    ? "wanderer_activities_placeholder_v05.png" : "wanderer_female_activities_placeholder_v05.png";
                 bool ShowsProduction() => actorSprite.Animation.ToString() == motion &&
                     actorSprite.SpriteFrames.GetFrameCount(motion) == 2 &&
                     actorSprite.SpriteFrames.GetAnimationLoopMode(motion) == SpriteFrames.LoopMode.Linear &&
@@ -553,8 +560,12 @@ public partial class Main
         if (shown == 0 || await MarkerPixels(restored) != shown || WorldCodec.Digest(resting) != digest ||
             avatar.Animation.ToString() != "activity_rest")
             throw new InvalidOperationException("Rest did not render consistently across refresh and save/load");
+        VerifyRestMealFrames(avatar, "rest", player.DemoAppearanceId!);
+        await VerifyMapWorkCycle(canvas, avatar, "activity_rest");
+        avatar.SetFrameAndProgress(1, 0);
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         using (var image = viewport.GetTexture().GetImage())
-            if (image.SavePng(ProjectSettings.GlobalizePath("user://world-avatar-rest.png")) != Error.Ok)
+            if (image.SavePng(ProjectSettings.GlobalizePath($"user://world-avatar-rest-{player.DemoAppearanceId}.png")) != Error.Ok)
                 throw new IOException("Unable to capture the resting map avatar");
         var resumed = new SimulationEngine(restored);
         for (int pulse = 0; pulse < 10 && IsResting(resumed.Snapshot()); pulse++)
@@ -564,7 +575,8 @@ public partial class Main
             !avatar.Animation.ToString().StartsWith("idle_", StringComparison.Ordinal))
             throw new InvalidOperationException("Rest marker remained after the actual recovery resolved");
         canvas.Refresh(original, null);
-        GD.Print($"MAP_REST_PASS real_start=true pixels={shown} restored=true settled=true unchanged_world=true");
+        canvas.SetWorldPaused(false);
+        GD.Print($"MAP_REST_PASS real_start=true pixels={shown} restored=true settled=true unchanged_world=true appearance={player.DemoAppearanceId} frames=2");
     }
 
     private async Task VerifyInteractiveWorkFeedback(WorldState opening, ActionIntent intent, string activity)
@@ -639,7 +651,7 @@ public partial class Main
                 sprite.SpriteFrames.GetFrameTexture(animation, 0) is not AtlasTexture first ||
                 sprite.SpriteFrames.GetFrameTexture(animation, 1) is not AtlasTexture second ||
                 first.Region.Position != expectedFirst || second.Region.Position != expectedFirst + new Vector2(0, 512) ||
-                first.Atlas != second.Atlas || !first.Atlas.ResourcePath.EndsWith("_v04.png", StringComparison.Ordinal))
+                first.Atlas != second.Atlas || !first.Atlas.ResourcePath.EndsWith("_v05.png", StringComparison.Ordinal))
                 throw new InvalidOperationException($"The active {activity} did not select its assigned field-work frames");
             await VerifyMapWorkCycle(canvas, sprite, animation);
             if (WorldCodec.Digest(sample) != digest)
@@ -755,7 +767,7 @@ public partial class Main
         finally { viewport.QueueFree(); }
     }
 
-    private static void VerifyMapMealPose(HexMapCanvas canvas, WorldState original, HexCoord at)
+    private async Task VerifyMapMealPose(HexMapCanvas canvas, WorldState original, HexCoord at)
     {
         var start = WorldCodec.Clone(original);
         var actor = start.Characters.Single(character => character.Id == start.ControlledCharacterId);
@@ -783,7 +795,20 @@ public partial class Main
         canvas.Refresh(settled, null);
         if (avatar.Animation.ToString() != "activity_eat" || avatar.IsPlaying())
             throw new InvalidOperationException("The real travel meal did not set a frozen meal pose while paused");
+        VerifyRestMealFrames(avatar, "eat", actor.DemoAppearanceId!);
+        int pausedFrame = avatar.Frame;
+        await ToSignal(GetTree().CreateTimer(0.30), SceneTreeTimer.SignalName.Timeout);
+        if (avatar.Frame != pausedFrame) throw new InvalidOperationException("A paused meal changed frame");
         canvas.SetWorldPaused(false);
+        bool alternatePlayed = false;
+        void RecordMealFrame()
+        {
+            if (avatar.Animation.ToString() == "activity_eat" && avatar.Frame == 1) alternatePlayed = true;
+        }
+        avatar.FrameChanged += RecordMealFrame;
+        await ToSignal(GetTree().CreateTimer(0.65), SceneTreeTimer.SignalName.Timeout);
+        avatar.FrameChanged -= RecordMealFrame;
+        if (!alternatePlayed) throw new InvalidOperationException("Consuming the ration never played the alternate meal frame");
         canvas._Process(1);
         canvas.Refresh(settled, null);
         if (!avatar.Animation.ToString().StartsWith("idle_", StringComparison.Ordinal))
@@ -794,7 +819,21 @@ public partial class Main
             throw new InvalidOperationException("Restoring an already consumed ration replayed it or changed the game");
         canvas.ResetAvatarPosition();
         canvas.Refresh(original, null);
-        GD.Print("MAP_MEAL_POSE_PASS actual_ration=true paused=true expires=true same_snapshot_replay=false restored_replay=false");
+        GD.Print($"MAP_MEAL_POSE_PASS actual_ration=true paused=true expires=true same_snapshot_replay=false restored_replay=false appearance={actor.DemoAppearanceId} frames=2");
+    }
+
+    private static void VerifyRestMealFrames(AnimatedSprite2D avatar, string activity, string appearance)
+    {
+        string animation = "activity_" + activity;
+        string atlas = appearance == "wanderer_male"
+            ? "wanderer_activities_placeholder_v05.png" : "wanderer_female_activities_placeholder_v05.png";
+        int column = activity == "rest" ? 0 : 128;
+        if (avatar.SpriteFrames.GetFrameCount(animation) != 2 ||
+            avatar.SpriteFrames.GetFrameTexture(animation, 0) is not AtlasTexture first ||
+            avatar.SpriteFrames.GetFrameTexture(animation, 1) is not AtlasTexture second ||
+            first.Region.Position != new Vector2(column, 128) || second.Region.Position != new Vector2(column, 640) ||
+            first.Atlas != second.Atlas || !first.Atlas.ResourcePath.EndsWith("/" + atlas, StringComparison.Ordinal))
+            throw new InvalidOperationException($"Wrong {activity} frames for {appearance}");
     }
 
     private async Task VerifyMapDeliveryPose(HexMapCanvas canvas, WorldState original, string? appearanceId = null)
@@ -846,7 +885,7 @@ public partial class Main
         if (appearanceId == "wanderer_female")
         {
             string[] poses = ["gather", "build", "cultivate", "rest", "eat", "carry", "pharmacy", "smith"];
-            const string femaleAtlas = "res://assets/characters/animations/wanderer_female_activities_placeholder_v04.png";
+            const string femaleAtlas = "res://assets/characters/animations/wanderer_female_activities_placeholder_v05.png";
             for (int index = 0; index < poses.Length; index++)
             {
                 string animation = "activity_" + poses[index];

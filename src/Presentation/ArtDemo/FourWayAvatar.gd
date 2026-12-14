@@ -88,7 +88,7 @@ func append_activities(frames: SpriteFrames, path: String, poses: Array, cell: i
 			frames.add_animation(pose)
 		else:
 			# A repeated pose in the atlas adds another frame to the same work cycle.
-			frames.set_animation_speed(pose, 4.0)
+			frames.set_animation_speed(pose, 2.0 if activity == "rest" else 4.0)
 			frames.set_animation_loop(pose, true)
 		var tile := AtlasTexture.new()
 		tile.atlas = atlas

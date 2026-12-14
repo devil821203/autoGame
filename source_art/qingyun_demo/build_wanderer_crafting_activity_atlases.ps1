@@ -1,7 +1,8 @@
 [CmdletBinding(DefaultParameterSetName = 'Base')]
 param(
     [Parameter(ParameterSetName = 'Craft')][switch]$IncludeAlternate,
-    [Parameter(ParameterSetName = 'Field')][switch]$IncludeFieldAlternate
+    [Parameter(ParameterSetName = 'Field')][switch]$IncludeFieldAlternate,
+    [Parameter(ParameterSetName = 'Rest')][switch]$IncludeRestAlternate
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,6 +13,7 @@ $master, $baseVersion, $outputVersion, $baseRows = switch ($PSCmdlet.ParameterSe
     'Base' { 'wanderer_crafting_poses_master_v01.png', 'v01', 'v02', 2 }
     'Craft' { 'wanderer_crafting_poses_alternate_v01.png', 'v02', 'v03', 3 }
     'Field' { 'wanderer_field_poses_alternate_v01.png', 'v03', 'v04', 4 }
+    'Rest' { 'wanderer_rest_meal_alternate_v01.png', 'v04', 'v05', 5 }
 }
 $source = [Drawing.Bitmap]::new((Join-Path $PSScriptRoot $master))
 $cell = 128
@@ -59,7 +61,10 @@ try {
                     throw "The pose is empty or crosses its quadrant: $row, $column"
                 }
                 $rect = [Drawing.Rectangle]::FromLTRB($left - 2, $top - 2, $right + 3, $bottom + 3)
-                $scale = [Math]::Min(105.0 / $rect.Width, 92.0 / $rect.Height)
+                $maxWidth, $maxHeight = if ($IncludeRestAlternate) {
+                    if ($column -eq 0) { 100.0, 67.0 } else { 89.0, 108.0 }
+                } else { 105.0, 92.0 }
+                $scale = [Math]::Min($maxWidth / $rect.Width, $maxHeight / $rect.Height)
                 $width = [int][Math]::Round($rect.Width * $scale)
                 $height = [int][Math]::Round($rect.Height * $scale)
                 $x = $column * $cell + [int][Math]::Floor(($cell - $width) / 2)
