@@ -1,0 +1,5 @@
+2026-12-14 Asia/Taipei，調整01 S09／S11 T19/T22。程式基準 385aad1；沿用 Demo 原創程序音效與正常 Godot 入口。
+既有音效驗收新增同一組十個實際 PCM 來源。核對 16-bit 單聲道、原 16 kHz、有效樣本、非靜音且未達數位削波。實際掃描 music、environment、operation、work、battle、notice、technique、earth step、protection、medicine。確認 Godot master bus 開場音樂峰值有限、保有訊號且低於 1。
+隔離 git archive 基準疊一份測試程式，dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false -m:1 -v:q，0 警告0錯誤；Godot 4.7.2 .NET --headless --editor --path <project> --import，再以 --path <project> --resolution <1280x720|1920x1080> -- --playable-demo --demo-sound-smoke 實際執行。
+2/2 通過。兩解析度各擷取7680 frames 開場混音，峰值0.00476／0.00584。十種 PCM 波形各通過，最大的 PCM 峰值20670／32767。既有用例依舊檢查操作、環境、岸邊實際採集、戰鬥技巧、事件、本地權限、靜音、存讀。
+原始證據 .tools/s09-pcm-validation/{build-fixed,import-out,1280x720-out,1920x1080-out}.log。先前同一核心 762/762、工作樹 777/777 可重用，變更限 Presentation 的驗收分支。完成隔離視窗，Windows 重新匯出及實際音量與觀感仍待。

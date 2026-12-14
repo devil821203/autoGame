@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Cultivation.Domain;
 using Cultivation.Simulation;
 using Godot;
@@ -10,6 +11,7 @@ public partial class DemoSoundscape
     {
         try
         {
+            int waveformPeak = VerifyWaveforms();
             var capture=new AudioEffectCapture();
             int slot=AudioServer.GetBusEffectCount(0);
             AudioServer.AddBusEffect(0,capture);
@@ -17,7 +19,8 @@ public partial class DemoSoundscape
             int frames=capture.GetFramesAvailable();
             float peak=frames==0 ? 0 : capture.GetBuffer(frames).Max(frame=>Math.Max(Math.Abs(frame.X),Math.Abs(frame.Y)));
             AudioServer.RemoveBusEffect(0,slot);
-            if(peak<=0 || !music.Playing) throw new InvalidOperationException("Opening music produced no mixed samples");
+            if(!float.IsFinite(peak) || peak<=0 || !music.Playing) throw new InvalidOperationException("Opening music produced no valid mixed samples");
+            if (peak >= 1) throw new InvalidOperationException("Opening music clipped in the master mix");
             var role=GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r=>r.Id=="wanderer");
             var world=PlayableDemoScenario.Create("聲音驗收",73419,role);
             int index=world.Characters.FindIndex(c=>c.Id==world.ControlledCharacterId);
@@ -104,9 +107,35 @@ public partial class DemoSoundscape
             if(!Muted || music.Playing || environment.Playing) throw new InvalidOperationException("Mute did not stop playback");
             popup.EmitSignal(PopupMenu.SignalName.IdPressed,1L);
             if(Muted || !music.Playing || !environment.Playing) throw new InvalidOperationException("Sound did not resume");
-            GD.Print(FormattableString.Invariant($"DEMO_SOUND_PASS music_frames={frames} peak={peak:F5} operation ambience work shore-work battle technique element channel earth-step protection medicine local-only delivered-event mute load"));
+            GD.Print(FormattableString.Invariant($"DEMO_SOUND_PASS music_frames={frames} peak={peak:F5} waveform_peak={waveformPeak} operation ambience work shore-work battle technique element channel earth-step protection medicine local-only delivered-event mute load"));
             GetTree().Quit();
         }
         catch(Exception error){GD.PushError(error.ToString());GetTree().Quit(1);}
+    }
+
+    private int VerifyWaveforms()
+    {
+        var waveforms = new (string Name, AudioStreamWav Stream)[]
+        {
+            ("music", (AudioStreamWav)music.Stream), ("environment", (AudioStreamWav)environment.Stream),
+            ("operation", click), ("work", work), ("battle", battle), ("notice", notice),
+            ("technique", technique), ("earth step", earthStep), ("protection", protection), ("medicine", medicine)
+        };
+        int maximum = 0;
+        foreach (var (name, stream) in waveforms)
+        {
+            byte[] samples = stream.Data;
+            if (stream.Format != AudioStreamWav.FormatEnum.Format16Bits || stream.MixRate != Rate ||
+                stream.Stereo || samples.Length == 0 || samples.Length % sizeof(short) != 0)
+                throw new InvalidOperationException($"Invalid PCM format: {name}");
+
+            int waveformPeak = 0;
+            for (int offset = 0; offset < samples.Length; offset += sizeof(short))
+                waveformPeak = Math.Max(waveformPeak, Math.Abs((int)BinaryPrimitives.ReadInt16LittleEndian(samples.AsSpan(offset, sizeof(short)))));
+            if (waveformPeak is 0 or >= short.MaxValue)
+                throw new InvalidOperationException($"Silent or clipped waveform: {name}, peak={waveformPeak}");
+            maximum = Math.Max(maximum, waveformPeak);
+        }
+        return maximum;
     }
 }
