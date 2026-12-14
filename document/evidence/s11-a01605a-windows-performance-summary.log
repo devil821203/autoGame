@@ -1,0 +1,32 @@
+2026-12-14 S10/S11 exact pure Git a01605a Windows candidate including 504ad1e and natural-death headless observation.
+git archive --format=zip a01605a; ExportPackage.ps1; VerifyPackage.ps1 -VerifyDisplayPreferences: 51 pass, 0 fail.
+dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1, 0 warnings and 0 errors; exact tracked Acceptance 757 pass, 0 fail.
+document/evidence/CultivationDemo-Adjustment01-Git-a01605a-Windows-x64.zip 92311856 bytes SHA-256 C1576392A24133452303E895F2655528E86A7AEFF07D3C49DBAC6D419B6DCD39.
+Real Windows RTX 3070 Ti, 59.95 Hz. Concurrent long tests and varying system load. CultivationDemo.exe --resolution 1920x1080 --position 0,0 [--disable-vsync] -- --playable-demo --demo-performance --demo-performance-real-time --demo-performance-save [--stress-1000 --demo-performance-4x].
+Each case ran 8 simulation updates with focused, processed, and drawn frame counts matching. Pairwise save/reopen digests match within each NPC scale across diagnostic toggles. 4 completed, 0 failed. Highest peak working set 539918336 bytes. Normal 500 NPC 60 FPS target remains unmet here; disabled VSync is a diagnostic only.
+Raw .tools/s11-pure-a01605a/{verify-command,acceptance-build,acceptance-full}.log; .tools/s10-a01605a-vsync/combined.log and per-run output.
+500-on D11_DISPLAY refresh_hz=59.95 vsync=Enabled max_fps=0
+500-on D11_WINDOW focused_frames=226 sampled_frames=226 drawn_frames=226 mode=Windowed
+500-on D11_FRAME_COST renders=18 render_sum_ms=125.36 render_snapshot_sum_ms=97.10 simulation_clone_sum_ms=33.16 validation_sum_ms=82.21
+500-on D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=226 avg_fps=56.46 p99_frame_ms=40.52 max_frame_ms=191.95 simulation_mean_ms=43.40 simulation_max_ms=148.84 world_seconds=4800 peak_working_bytes=512954368
+500-on D11_FRAME_DISTRIBUTION p95_frame_ms=19.35 low_1pct_fps=10.46 process_cpu_ms=2125.00
+500-on D11_SAVE residents=500 bytes=2756608 save_ms=71.45 load_ms=122.66 peak_working_bytes=539918336 digest=E26242681E915FE01A0D41426326A684B1851F2CB56ED2494A2A6C26A7C829E6
+500-off D11_DISPLAY refresh_hz=59.95 vsync=Disabled max_fps=0
+500-off D11_WINDOW focused_frames=1111 sampled_frames=1111 drawn_frames=1111 mode=Windowed
+500-off D11_FRAME_COST renders=20 render_sum_ms=124.99 render_snapshot_sum_ms=94.95 simulation_clone_sum_ms=40.34 validation_sum_ms=86.17
+500-off D11_MEASURE residents=500 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=1111 avg_fps=277.36 p99_frame_ms=17.30 max_frame_ms=174.09 simulation_mean_ms=46.22 simulation_max_ms=168.84 world_seconds=4800 peak_working_bytes=463175680
+500-off D11_FRAME_DISTRIBUTION p95_frame_ms=5.01 low_1pct_fps=24.62 process_cpu_ms=4937.50
+500-off D11_SAVE residents=500 bytes=2756608 save_ms=73.57 load_ms=111.81 peak_working_bytes=487411712 digest=E26242681E915FE01A0D41426326A684B1851F2CB56ED2494A2A6C26A7C829E6
+1000-off D11_DISPLAY refresh_hz=59.95 vsync=Disabled max_fps=0
+1000-off D11_WINDOW focused_frames=725 sampled_frames=725 drawn_frames=725 mode=Windowed
+1000-off D11_FRAME_COST renders=17 render_sum_ms=118.41 render_snapshot_sum_ms=99.94 simulation_clone_sum_ms=55.32 validation_sum_ms=113.96
+1000-off D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=725 avg_fps=181.20 p99_frame_ms=56.01 max_frame_ms=312.57 simulation_mean_ms=117.76 simulation_max_ms=307.07 world_seconds=19200 peak_working_bytes=473092096
+1000-off D11_FRAME_DISTRIBUTION p95_frame_ms=5.93 low_1pct_fps=8.17 process_cpu_ms=5109.38
+1000-off D11_SAVE residents=1000 bytes=6217728 save_ms=70.16 load_ms=89.16 peak_working_bytes=492748800 digest=0E879D794A04B30ADEF6305CB5A253726DEB8FA0732AFE686119D346F3AA52DC
+1000-on D11_DISPLAY refresh_hz=59.95 vsync=Enabled max_fps=0
+1000-on D11_WINDOW focused_frames=190 sampled_frames=190 drawn_frames=190 mode=Windowed
+1000-on D11_FRAME_COST renders=17 render_sum_ms=127.94 render_snapshot_sum_ms=107.30 simulation_clone_sum_ms=54.50 validation_sum_ms=119.59
+1000-on D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=190 avg_fps=47.47 p99_frame_ms=135.19 max_frame_ms=342.06 simulation_mean_ms=116.67 simulation_max_ms=335.55 world_seconds=19200 peak_working_bytes=472739840
+1000-on D11_FRAME_DISTRIBUTION p95_frame_ms=23.92 low_1pct_fps=4.19 process_cpu_ms=3359.38
+1000-on D11_SAVE residents=1000 bytes=6217728 save_ms=63.91 load_ms=92.81 peak_working_bytes=488734720 digest=0E879D794A04B30ADEF6305CB5A253726DEB8FA0732AFE686119D346F3AA52DC
+Bundle guide SHA-256 0A8CC9226C5B807EB49BDFC11804976BAC8ED023D22E34C31DE43A96DED5225B.
