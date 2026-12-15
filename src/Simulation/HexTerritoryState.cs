@@ -10,6 +10,7 @@ public sealed record HexControlTransfer(string Id, HexCoord Cell, string FromOrg
 
 public sealed class HexTerritoryState
 {
+    public const int MaximumDistanceFromOriginalCenter = 3;
     private const string TransferEvent = "HexControlTransferred";
     private readonly Dictionary<(HexCoord Cell, string Organization), HexInfluence> influence = [];
 
@@ -56,7 +57,21 @@ public sealed class HexTerritoryState
             map.Buildings.Any(b => b.Coord == tile.Coord && b.Status != BuildingStatus.Cancelled) ||
             world.Settlements.Any(s => s.Territory.Contains(tile.Coord)))
             return "The independent scenario transfers only land without site or building claims.";
+        if (world.DemoAttributes is not null &&
+            (!HexNavigation.Passable(tile) || OriginalCenter(map, transfer.ToOrganizationId) is not { } center ||
+                tile.Coord.DistanceTo(center) > MaximumDistanceFromOriginalCenter))
+            return "受讓土地必須可通行，且位於受讓組織原始據點三格內。";
         return null;
+    }
+
+    private static HexCoord? OriginalCenter(HexMapState map, string organizationId)
+    {
+        var published = map.NodeHistory?.Where(node =>
+            node.Kind == HexWorldNodeKind.OrganizationSite && node.OwnerId == organizationId).ToArray() ?? [];
+        var addedIds = published.Select(node => node.SourceId).ToHashSet(StringComparer.Ordinal);
+        return map.Sites.Where(site => site.OrganizationId == organizationId && !addedIds.Contains(site.Id))
+            .OrderBy(site => site.Id, StringComparer.Ordinal).FirstOrDefault()?.Anchor
+            ?? published.OrderBy(node => node.CreatedAt).ThenBy(node => node.Id, StringComparer.Ordinal).FirstOrDefault()?.Anchor;
     }
 
     public string? TransferControl(WorldState world, HexControlTransfer transfer)

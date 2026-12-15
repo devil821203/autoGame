@@ -186,6 +186,56 @@ internal static class HexSandboxTests
             "Control event lost attribution or deduplication on restore");
     });
 
+    internal static (string Name, Action Body) DemoTerritoryTransfer => ("QT-E03 formal Demo transfers cannot extend beyond the original center", () =>
+    {
+        var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+            .Single(item => item.Id == "sect-leader");
+        var world = PlayableDemoScenario.Create("Territory radius", 73419, role);
+        var map = world.HexMap!;
+        const string recipient = "gang";
+        const string receiver = "npc:03";
+        int organizationIndex = world.Organizations.FindIndex(organization => organization.Id == recipient);
+        world.Organizations[organizationIndex] = world.Organizations[organizationIndex] with { LeaderId = receiver };
+        int receiverIndex = world.Characters.FindIndex(actor => actor.Id == receiver);
+        world.Characters[receiverIndex] = world.Characters[receiverIndex] with
+        {
+            OrganizationId = recipient, Position = OrganizationPosition.Leader
+        };
+        world.MemberDuties.RemoveAll(duty => duty.ActorId == receiver);
+        var founding = map.Sites.Single(site => site.OrganizationId == recipient);
+        var center = founding.Anchor;
+        var sites = map.Sites.Select(site => site.Anchor).ToHashSet();
+        var owned = world.Settlements.SelectMany(settlement => settlement.Territory).ToHashSet();
+        HexTile Pick(int distance) => map.Tiles.First(tile => tile.Coord.DistanceTo(center) == distance &&
+            tile.PlaceId is null && tile.Settlement is null && HexNavigation.Passable(tile) &&
+            tile.LocalOrganizationId != recipient && !sites.Contains(tile.Coord) && !owned.Contains(tile.Coord) &&
+            !map.Buildings.Any(building => building.Coord == tile.Coord));
+        var third = Pick(3);
+        var fourth = Pick(4);
+        foreach (var cell in new[] { third, fourth })
+            map.Tiles[map.Tiles.IndexOf(cell)] = cell with { LocalOrganizationId = "sect" };
+        var outpost = map.Tiles.First(tile => tile.Coord != third.Coord && tile.Coord != fourth.Coord &&
+            tile.Coord.DistanceTo(fourth.Coord) <= 3 && HexNavigation.Passable(tile) &&
+            SceneSites.AllowsIndependentCenter(tile.Coord, sites) && !owned.Contains(tile.Coord));
+        map.Sites.Add(founding with { Id = "fixture-secondary-site", Anchor = outpost.Coord });
+        var history = new HexWorldNodes(map.NodeHistory);
+        Check(history.RegisterSite(world, "fixture-secondary-site", "fixture-secondary-open"), "Could not establish the additional site fixture");
+        map.NodeHistory = history.Snapshot();
+
+        var engine = new SimulationEngine(world);
+        string before = WorldCodec.Digest(engine.Snapshot());
+        var transfer = new HexControlTransfer("demo-territory-radius", fourth.Coord, "sect", recipient, world.ControlledCharacterId, receiver);
+        Check(engine.TransferHexControl(transfer) is not null && WorldCodec.Digest(engine.Snapshot()) == before,
+            "A fourth-ring transfer changed control or consumed its identifier");
+        Check(engine.TransferHexControl(transfer with { Cell = third.Coord }) is null, "An otherwise legal third-ring transfer was blocked");
+        var after = engine.Snapshot();
+        Check(HexTerritoryState.ReadControl(after, third.Coord)?.OrganizationId == recipient &&
+            HexTerritoryState.ReadControl(after, fourth.Coord)?.OrganizationId == "sect" &&
+            world.Ledger.SequenceEqual(after.Ledger) &&
+            JsonSerializer.Serialize(world.Characters) == JsonSerializer.Serialize(after.Characters),
+            "The transfer changed assets, population or an unrelated cell");
+    });
+
     internal static (string Name, Action Body) TravelKnowledge => ("W7 only the actor's own arrivals expose remote cells", () =>
     {
         var world = RegionalWorldScenario.Create();

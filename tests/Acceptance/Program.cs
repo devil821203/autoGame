@@ -677,7 +677,7 @@ if (!args.Any(a => a.EndsWith("-only", StringComparison.Ordinal))) allTests = al
 if (args.Contains("--hex-environment-only")) allTests = HexEnvironmentTests.Cases.Concat(GatherLifecycleTests.Cases).ToArray();
 if (args.Contains("--w4-only")) allTests = [HexSandboxTests.Ecology, HexSandboxTests.EcologySchedule];
 if (args.Contains("--w5-only")) allTests = [HexSandboxTests.Nodes, HexSandboxTests.SiteClosure];
-if (args.Contains("--w6-only")) allTests = [HexSandboxTests.Territory, HexSandboxTests.TerritoryTransfer];
+if (args.Contains("--w6-only")) allTests = [HexSandboxTests.Territory, HexSandboxTests.TerritoryTransfer, HexSandboxTests.DemoTerritoryTransfer];
 if (args.Contains("--w7-only")) allTests = [HexSandboxTests.TravelKnowledge, .. HexWorldTests.Cases, .. RegionalWorldTests.Cases];
 if (args.Contains("--w8-only")) allTests = [HexSandboxTests.Construction, HexSandboxTests.ConstructionNpc];
 if (args.Contains("--w9-only")) allTests = [.. HexIntegrationTests.Cases, HexSandboxTests.ScheduledConstructionNpc];
@@ -685,7 +685,7 @@ if (args.Contains("--w9-performance-only")) allTests = HexIntegrationPerformance
 if (!args.Any(a => a.EndsWith("-only", StringComparison.Ordinal)))
     allTests = [.. allTests, .. HexIntegrationTests.Cases, HexSandboxTests.ScheduledConstructionNpc];
 if (!args.Any(a => a.EndsWith("-only", StringComparison.Ordinal)))
-    allTests = allTests.Concat([HexSandboxTests.Ecology, HexSandboxTests.EcologySchedule, HexSandboxTests.Nodes, HexSandboxTests.SiteClosure, HexSandboxTests.Territory, HexSandboxTests.TerritoryTransfer, HexSandboxTests.TravelKnowledge, HexSandboxTests.Construction, HexSandboxTests.ConstructionNpc]).ToArray();
+    allTests = allTests.Concat([HexSandboxTests.Ecology, HexSandboxTests.EcologySchedule, HexSandboxTests.Nodes, HexSandboxTests.SiteClosure, HexSandboxTests.Territory, HexSandboxTests.TerritoryTransfer, HexSandboxTests.DemoTerritoryTransfer, HexSandboxTests.TravelKnowledge, HexSandboxTests.Construction, HexSandboxTests.ConstructionNpc]).ToArray();
 if (args.Contains("--w9-current-saves"))
 {
     var migrations = PersistenceMigrationTests.Cases.Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
