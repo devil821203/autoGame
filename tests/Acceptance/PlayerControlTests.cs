@@ -10,6 +10,16 @@ internal static class PlayerControlTests
     private static void Check(bool value,string message){if(!value)throw new Exception(message);}
     private static ActionIntent Train(string id,string actor="player",DecisionSource source=DecisionSource.Player,long count=1)=>new(id,actor,actor,"method:QingyunFist",count,0,source,ActionKind.TrainMortalAttribute);
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("B06 existing declared actions map once to the Demo's fourteen autonomy categories", () =>
+        {
+            Check(Enum.GetValues<AutonomousActionCategory>().Length == 14, "Unexpected strategy category count");
+            foreach (var kind in Enum.GetValues<ActionKind>())
+                Check(Enum.IsDefined(AutonomousActionCategories.For(kind)), $"Unmapped action {kind}");
+            Check(AutonomousActionCategories.For(ActionKind.HuntSmallGame) == AutonomousActionCategory.Gathering &&
+                AutonomousActionCategories.For(ActionKind.ExploreDungeon) == AutonomousActionCategory.Exploration &&
+                AutonomousActionCategories.For(ActionKind.BoardTurn) == AutonomousActionCategory.Combat,
+                "Hunt, exploration and actual battle were conflated");
+        }),
         ("B02 playable Demo preserves the same living controlled actor across save and switch requests", () =>
         {
             var configuration = GameConfiguration.Find();

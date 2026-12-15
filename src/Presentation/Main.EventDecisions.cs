@@ -35,12 +35,30 @@ public partial class Main
         var local = trace.LocalKnowledge.Select(f =>
             $"{f.SubjectId}｜{f.Source}｜{f.ObservedAt}～{f.ExpiresAt} 秒｜{f.Detail}");
         var candidates = trace.Candidates.Select(c =>
-            $"{c.Kind} {c.TargetId}｜{c.Score:F3}｜{c.Rejected ?? "可執行"}｜{c.Reason}");
+            $"{AutonomousCategoryName(AutonomousActionCategories.For(c.Kind))}｜{c.Kind} {c.TargetId}｜{c.Score:F3}｜{c.Rejected ?? "可執行"}｜{c.Reason}");
         return string.Join("\n", new[]
         {
             $"R3 決策 {trace.AtSeconds} 秒｜{string.Join("、", trace.Reasons)}｜選擇 {trace.SelectedAction ?? "無"}"
         }.Concat(market).Concat(local).Concat(candidates));
     }
+    private static string AutonomousCategoryName(AutonomousActionCategory category) => category switch
+    {
+        AutonomousActionCategory.Survival => "生存",
+        AutonomousActionCategory.Treatment => "治療",
+        AutonomousActionCategory.Rest => "休息",
+        AutonomousActionCategory.Mindset => "心境",
+        AutonomousActionCategory.Cultivation => "修練",
+        AutonomousActionCategory.Learning => "學習",
+        AutonomousActionCategory.Work => "工作",
+        AutonomousActionCategory.Gathering => "採集",
+        AutonomousActionCategory.Crafting => "製作",
+        AutonomousActionCategory.Trade => "交易",
+        AutonomousActionCategory.Combat => "戰鬥",
+        AutonomousActionCategory.Exploration => "探索",
+        AutonomousActionCategory.Social => "社交",
+        AutonomousActionCategory.Management => "管理",
+        _ => throw new ArgumentOutOfRangeException(nameof(category))
+    };
     private void EventDecisionSmokeTest()
     {
         try
