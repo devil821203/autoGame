@@ -93,6 +93,7 @@ public static class PlayableDemoScenario
         PopulateWolfDen(world,config);
         PopulateRegions(world, config, performanceResidents, role);
         PopulateSettlements(world,config);
+        DemoFrontierCommerceActions.EnableFresh(world, config);
         DemoVillageRecruitment.EnableFresh(world, config);
         world.HexMap.TravelLoadRules = config.Read<DemoTravelLoadRules>(DemoTravelLoadRules.ConfigurationPath);
         world.Time.TravelRations = new() { Rules = config.Read<DemoTravelRationRules>(DemoTravelRationRules.ConfigurationPath) };

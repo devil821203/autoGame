@@ -63,6 +63,7 @@ public static class WorldIntegrity
         SettlementIntegrity.Validate(world);
         SettlementEconomyIntegrity.Validate(world);
         SettlementRankProgression.Validate(world, loadLedgerByAction);
+        DemoFrontierCommerceActions.Validate(world, loadLedgerByAction);
         var settlementTaxActions = SettlementShopTaxes.Validate(world, loadLedgerByAction, processedIntents);
         SettlementOrganizationScenario.Validate(world);
         PopulationInvestmentActions.ValidateWorld(world, loadLedgerByAction, processedIntents);
@@ -177,6 +178,7 @@ public static class WorldIntegrity
             ? world.MemberRecruitments.Select(receipt => receipt.Id).ToHashSet(StringComparer.Ordinal) : null;
         bool KnownAccount(string owner) => ownerSet.Contains(owner) || owner.StartsWith("$escrow:", StringComparison.Ordinal) ||
             orderAndMissionAccounts.Contains(owner);
+        HashSet<(string, string, bool)>? frontierPostings = null;
         foreach (var entry in ledgerInSequence)
         {
             bool exactResourceBoundary = world.Time?.IndependentResourceEvents == true && entry.From == "$regeneration" &&
@@ -187,8 +189,15 @@ public static class WorldIntegrity
                 SettlementActions.ValidateBarterReceipt(world, ledgerByAction[entry.ActionId]);
             if (entry.Reason == SettlementShopTaxes.PaymentReason && !settlementTaxActions.Contains(entry.ActionId))
                 throw new InvalidDataException("Unbacked settlement purchase tax.");
-            if (!KnownAccount(entry.To) || (!KnownAccount(entry.From) && entry.From != "$genesis" && entry.From != "$alchemy" && entry.From != "$regeneration" && entry.From != "$dungeon" && entry.From != "$test-procurement" && entry.From != "$dungeon-herb" && entry.From != "$contribution" && entry.From != "$life-production" && entry.From != "$settlement-production" && entry.From != SettlementPopulationIncome.Source && entry.From != "$settlement-residents" && entry.From != "$external-market" && entry.From != "$recruitment" && entry.From != "$equipment-instance" && entry.From != DemoWildHuntingActions.Source && entry.From != DemoForageActions.Source && entry.From != DemoSpiritGenerators.Source))
+            if (!KnownAccount(entry.To) || (!KnownAccount(entry.From) && entry.From != "$genesis" && entry.From != "$alchemy" && entry.From != "$regeneration" && entry.From != "$dungeon" && entry.From != "$test-procurement" && entry.From != "$dungeon-herb" && entry.From != "$contribution" && entry.From != "$life-production" && entry.From != "$settlement-production" && entry.From != SettlementPopulationIncome.Source && entry.From != "$settlement-residents" && entry.From != "$external-market" && entry.From != "$recruitment" && entry.From != "$equipment-instance" && entry.From != DemoWildHuntingActions.Source && entry.From != DemoForageActions.Source && entry.From != DemoSpiritGenerators.Source && entry.From != DemoFrontierCommerceActions.ProductionSource))
                 throw new InvalidDataException("Unknown ledger account.");
+            if (entry.From == DemoFrontierCommerceActions.ProductionSource ||
+                entry.Reason is DemoFrontierCommerceActions.ProductionReason or DemoFrontierCommerceActions.ConsumptionReason)
+            {
+                string account = entry.From == DemoFrontierCommerceActions.ProductionSource ? entry.To : entry.From;
+                DemoFrontierCommerceActions.ValidatePosting(world, entry, balances.GetValueOrDefault((account, entry.ResourceId)),
+                    frontierPostings ??= []);
+            }
             if (entry.Reason == DemoForageActions.Reward && entry.From != DemoForageActions.Source)
                 throw new InvalidDataException("Invalid wild food source");
             if (entry.Reason == DemoSpiritGenerators.Reason && entry.From != DemoSpiritGenerators.Source)
@@ -226,10 +235,13 @@ public static class WorldIntegrity
             else if (entry.From == "$genesis")
             {
                 if (entry.Tick != 0 || entry.Reason != "Genesis") throw new InvalidDataException("Invalid issuance.");
+                if (entry.To.StartsWith("frontier-trade:", StringComparison.Ordinal) &&
+                    entry.ActionId != entry.To + ":opening")
+                    throw new InvalidDataException("Unbacked frontier trade opening assets.");
             }
-            else if (entry.From == SettlementPopulationIncome.Source)
+            else if (entry.From is SettlementPopulationIncome.Source or DemoFrontierCommerceActions.ProductionSource)
             {
-                // The period, recipient and amount were verified together by SettlementPopulationIncome.Validate.
+                // Period, recipient and amount are validated against each source's own rules.
             }
             else if (entry.From == DemoSpiritGenerators.Source)
             {

@@ -1,0 +1,27 @@
+{
+  "DaysPerPeriod": 10,
+  "OpeningMoney": 60,
+  "Industries": [
+    {
+      "BiomeId": "rainforest",
+      "Commodities": [
+        { "ItemId": "wood", "OpeningStock": 24, "Capacity": 60, "Produced": 12, "Consumed": 2 },
+        { "ItemId": "mineral", "OpeningStock": 4, "Capacity": 20, "Produced": 0, "Consumed": 3 }
+      ]
+    },
+    {
+      "BiomeId": "desert",
+      "Commodities": [
+        { "ItemId": "mineral", "OpeningStock": 24, "Capacity": 60, "Produced": 10, "Consumed": 2 },
+        { "ItemId": "food", "OpeningStock": 4, "Capacity": 20, "Produced": 0, "Consumed": 3 }
+      ]
+    },
+    {
+      "BiomeId": "wetland",
+      "Commodities": [
+        { "ItemId": "herb", "OpeningStock": 18, "Capacity": 60, "Produced": 8, "Consumed": 2 },
+        { "ItemId": "wood", "OpeningStock": 4, "Capacity": 20, "Produced": 0, "Consumed": 3 }
+      ]
+    }
+  ]
+}

@@ -105,6 +105,7 @@ public sealed partial class SimulationEngine
                     DemoSpiritGenerators.Advance(w);
                     DemoPredatorEncounters.MatureRankedWolves(w);
                     DemoDenGrowth.Advance(w);
+                    DemoFrontierCommerceActions.Advance(w);
                 }
             }
         }

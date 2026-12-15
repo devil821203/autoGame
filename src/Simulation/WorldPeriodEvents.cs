@@ -189,6 +189,7 @@ internal static class WorldPeriodEvents
 				DemoSpiritGenerators.Advance(w);
 				DemoPredatorEncounters.MatureRankedWolves(w);
 				DemoDenGrowth.Advance(w);
+				DemoFrontierCommerceActions.Advance(w);
 				num2 = w.Time!.Rules.TicksPerDay * num;
 				break;
 			case SimulationEventKind.SettlementSettlement:

@@ -27,6 +27,8 @@ public sealed class RegionalFrontier
 {
     public required FrontierRules Rules { get; init; }
     public SortedDictionary<string,string> Published { get; init; } = new(StringComparer.Ordinal);
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DemoFrontierCommerce? Commerce { get; set; }
 }
 public sealed class RegionalWorldState
 {

@@ -26,6 +26,75 @@ internal static class SettlementTests
     }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("QT-F03 abstract frontier trade owns finite assets and publication stops abstract production", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Frontier commerce", 73419, role, config);
+            var topology = world.HexMap!.Regional!;
+            var frontier = topology.Frontier!;
+            var commerce = frontier.Commerce!;
+            var point = commerce.Points.First();
+            var industry = commerce.Rules.Industries.Single(rule => rule.BiomeId == point.BiomeId);
+            var output = industry.Commodities.First(item => item.Produced > 0);
+            var input = industry.Commodities.First(item => item.Produced == 0 && item.Consumed > 0);
+            Check(!frontier.Published.ContainsKey(point.Address.ToString()) &&
+                Inventory.Balance(world, point.AccountId, "spirit-stone") == commerce.Rules.OpeningMoney &&
+                Inventory.Balance(world, point.AccountId, output.ItemId) == output.OpeningStock,
+                "A logical area reserved no actual funding or exposed terrain on opening");
+            long day = DiscreteTime.SecondsPerStep(world) * (long)world.Time!.Rules.TicksPerDay;
+            long firstCycle = day * commerce.Rules.DaysPerPeriod;
+            void Advance(SimulationEngine simulation, long target)
+            {
+                for (int advances = 0; advances < 100 && simulation.WorldTimeSeconds < target; advances++)
+                    simulation.AdvanceTo(target);
+                Check(simulation.WorldTimeSeconds == target, $"Expected {target} seconds, reached {simulation.WorldTimeSeconds}");
+            }
+            var engine = new SimulationEngine(world);
+            Advance(engine, firstCycle);
+            var produced = WorldCodec.Clone(engine.Snapshot());
+            long amount = Math.Min(output.Capacity, output.OpeningStock - output.Consumed + output.Produced);
+            Check(Inventory.Balance(produced, point.AccountId, output.ItemId) == amount &&
+                Inventory.Balance(produced, point.AccountId, input.ItemId) == Math.Max(0, input.OpeningStock - input.Consumed) &&
+                produced.HexMap?.Regional?.Frontier?.Commerce?.LastPeriod == 1 &&
+                Inventory.Balance(produced, point.AccountId, "spirit-stone") == commerce.Rules.OpeningMoney,
+                $"Abstract industry on period {produced.HexMap?.Regional?.Frontier?.Commerce?.LastPeriod}, " +
+                $"{output.ItemId}={Inventory.Balance(produced, point.AccountId, output.ItemId)} expected {amount}, " +
+                $"{input.ItemId}={Inventory.Balance(produced, point.AccountId, input.ItemId)}, " +
+                $"money={Inventory.Balance(produced, point.AccountId, "spirit-stone")}");
+            var map = produced.HexMap!;
+            int size = frontier.Rules.ChunkSize;
+            int southRow = topology.Rules.Height - 1;
+            var border = map.Tiles.First(tile => tile.Coord.R == southRow && tile.Coord.Q > point.Address.Q * size &&
+                tile.Coord.Q < (point.Address.Q + 1) * size - 1 && HexNavigation.Passable(tile) &&
+                map.Tiles.Any(neighbor => neighbor.Coord == new HexCoord(tile.Coord.Q, southRow - 1) && HexNavigation.Passable(neighbor)));
+            int playerIndex = produced.Characters.FindIndex(actor => actor.Id == produced.ControlledCharacterId);
+            var player = produced.Characters[playerIndex];
+            var from = new HexCoord(border.Coord.Q, southRow - 1);
+            produced.Characters[playerIndex] = player with
+                { HexPosition = from, RegionId = RegionGeometry.At(map, from)!.Id, DemoLocationId = RegionGeometry.LocalPlace(map, from) };
+            engine = new SimulationEngine(produced);
+            var travel = engine.ExecutePlayerActivity(new("frontier-commerce-edge", player.Id, border.Coord.ToString(),
+                "travel", 1, 0, DecisionSource.Player, ActionKind.Travel));
+            Check(travel.Accepted, travel.Reason);
+            var materialized = WorldCodec.Clone(engine.Snapshot());
+            var existing = materialized.HexMap!.Regional!.Frontier!.Commerce!.Points.Single(item => item.AccountId == point.AccountId);
+            Check(existing.PublishedAtSequence is not null &&
+                materialized.HexMap.Regional.Frontier.Published.ContainsKey(point.Address.ToString()) &&
+                Inventory.Balance(materialized, existing.AccountId, output.ItemId) == amount,
+                "Actual frontier publication did not preserve original trading assets");
+            var resumed = new SimulationEngine(materialized);
+            Advance(resumed, 2 * firstCycle);
+            var final = resumed.Snapshot();
+            Check(Inventory.Balance(final, point.AccountId, output.ItemId) == amount &&
+                final.Ledger.Count(row => row.ActionId == point.AccountId + ":opening") == industry.Commodities.Count(item => item.OpeningStock > 0) + 1 &&
+                final.HexMap!.Regional!.Frontier!.Commerce!.LastPeriod == 2,
+                "Publishing or resuming recreated stock, or abstract production continued after materialization");
+            int posting = final.Ledger.FindIndex(row => row.To == point.AccountId && row.Reason == "FrontierCommodityProduced");
+            var original = final.Ledger[posting];
+            final.Ledger[posting] = original with { Quantity = original.Quantity + 1 };
+            Reject(final);
+        }),
         ("QT-E01 sustained village decline preserves settled assets, residents and earlier receipts", () =>
         {
             var config = GameConfiguration.Find();

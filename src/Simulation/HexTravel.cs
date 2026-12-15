@@ -64,6 +64,7 @@ internal static class HexTravel
         w.Characters[index] = actor;
         ActionExecutor.Emit(w, i.Id, "HexArrived", $"{actor.Id}:{next}");
         RegionalFrontierGeneration.Observe(map,next);
+        DemoFrontierCommerceActions.RecordPublications(w);
         if (w.Time?.TravelRations is not null && actor.Stamina is { } remainingStamina && w.StaminaRules is { } travelRules &&
             remainingStamina.Current < StaminaCalculator.Cost(w, actor, ActionKind.Travel, travelRules))
             return Interrupt(w, i, trip, index, actor, next, "抵達後體力不足，於此地塊停止旅行。");
