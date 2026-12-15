@@ -121,3 +121,8 @@ G: 第 5160 日開寫前 68265762816 bytes，寫入期取樣 60944515072 bytes�
 G: AvailableFreeSpace 72,506,564,608 bytes。依第 5,280 日檔案與最近一期增量外推，73419 第 6000 日為 25,819,111,424、73420 25,752,150,016 bytes。按 73419 先發布、73420 上一檔至第 5880 日、次一里程碑兩完整副本並存，估計新增尖峰為 82,881,728,512 bytes，缺口約 10,375,163,904 bytes。模型是近期成長外推及實際 File.Copy 發布流程，未作為實測留存量。
 D: NTFS 預走原版 73420 第 120 日 529,543,168 bytes，跨磁碟單次複製 2.4001 秒，來源／目的 SHA-256 E180FFF1474ECADF52380973ED856BD2397B3FCC99731BD5D6E2126F0D948ECC。第 120 日完整存讀、第 121 日原版重播與完整存讀各 1/1，報告與原版 SHA-256 295DDAEC1899E02D09665E4DD70A727D7CD64EE3DDF306A3E1B38ACF3DF4BB07 一致。套件 151 檔 SHA-256 預檢全符。用程序範圍 RemoteSigned，仍遵循機器與使用者政策。第一次預檢將含中文檔名的清單以預設字集讀取而失敗，改為明確 UTF-8 後全通過。
 原始 .tools/s10-architecture-audit/alternate-volume/{pilot-before,pilot-replay,pilot-after,pilot-result,handoff-status,coordinator-output,coordinator-error}.log。排程 PID 23712。等待原版 73420 既定第 5520 日退出，再唯讀核對 G: 原檔及逐日證據，於 D: 以同版同設定繼續，需驗證實際移交與里程碑。
+
+2026-12-15 18:07（台灣） 原版雙種子 5,280 日的既有每日 JSON 逐日驗證及彙整。
+dotnet <384d22c 純 Git Headless.dll> --demo-soak-periods .tools/s02-meditation-mindset/new-profile <73419 或 73420> 5280 120；兩個命令 exit 0，各 176 個完整 30 日、44 個完整年。兩份分別在背景長跑及彼此並行時由輸出檔建立至完寫約 41.00／19.12 秒、輸出 2,118,190／2,096,806 bytes。只讀已發布日報。
+兩組各 9,123,852 決策、第 44 年各 207,360，皆無零決策日。年末居民 202／190，聚落人口皆 72，第 44 年每日有活動狼群。兩組各 51 有撮合日，末撮合第 257／277 日，期末空窗 5,023／5,003 日。糧食 150,882／150,890，草藥 41,267／41,272，靈石各 186,442，兩組三種資源可用加預留等於流通合計 6/6。
+首輪 PowerShell 摘要假定 Months／Years 欄位，原命令兩個 exit 0，已改按 Periods 的 Period 值篩選，不重跑已成功稽核。原始 .tools/s10-architecture-audit/alternate-volume/{periods-73419-5280,periods-73420-5280,periods-5280-summary.jsonl}。未以日報推定完整 SQLite 年末讀回或有效行動數。
