@@ -4,5 +4,13 @@
   "DesertPercent": 10,
   "RoadTicks": 1,
   "Rivers": { "Spacing": 24, "CrossingTicks": 1, "CrossingStamina": 1, "MountainHeadwaters": 12 },
-  "NorthCoast": { "LandRows": 12, "VariationRows": 3 }
+  "NorthCoast": { "LandRows": 12, "VariationRows": 3 },
+  "Biomes": [
+    { "Id": "rainforest", "Name": "雨林", "ForestPercent": 65, "DesertPercent": 0, "LakePercent": 1,
+      "ElementWeights": { "Metal": 10, "Water": 20, "Wood": 50, "Fire": 5, "Earth": 15 } },
+    { "Id": "desert", "Name": "沙漠", "ForestPercent": 3, "DesertPercent": 72, "LakePercent": 0,
+      "ElementWeights": { "Metal": 10, "Water": 5, "Wood": 5, "Fire": 35, "Earth": 45 } },
+    { "Id": "wetland", "Name": "沼澤", "ForestPercent": 32, "DesertPercent": 0, "LakePercent": 5,
+      "ElementWeights": { "Metal": 5, "Water": 45, "Wood": 10, "Fire": 5, "Earth": 35 } }
+  ]
 }

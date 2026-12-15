@@ -6,6 +6,42 @@ internal static class HexChunkGenerationTests
 {
     internal static IEnumerable<(string Name, Action Body)> Cases =>
     [
+        ("QT-F01 frontier biome selection follows saved seed and leaves existing coast and terrain in place", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Frontier templates", 73419, role, config);
+            var map = world.HexMap!;
+            var topology = map.Regional!;
+            var rules = topology.Frontier!.Rules;
+            var oldTiles = map.Tiles.ToArray();
+            ulong rng = world.RandomState;
+            var probes = new[] { new HexCoord(0, 8), new HexCoord(0, 26), new HexCoord(0, 45) };
+            var restored = WorldCodec.Deserialize(WorldCodec.Serialize(world));
+            foreach (var probe in probes) RegionalFrontierGeneration.Observe(map, probe);
+            foreach (var probe in probes.Reverse()) RegionalFrontierGeneration.Observe(restored.HexMap!, probe);
+            var newCells = map.Tiles.Skip(oldTiles.Length).ToArray();
+            Check(newCells.Length > 0 && oldTiles.SequenceEqual(map.Tiles.Take(oldTiles.Length)) && world.RandomState == rng,
+                "A template rewrote old tiles or consumed the simulation RNG");
+            Check(Order(map.Tiles).SequenceEqual(Order(restored.HexMap!.Tiles)), "Template assignment depended on exploration order");
+            Check(newCells.All(tile =>
+            {
+                var biome = RegionalFrontierGeneration.PublishedBiome(map, tile.Coord);
+                return biome is not null &&
+                    biome.Id == RegionalFrontierGeneration.PublishedBiome(restored.HexMap!, tile.Coord)?.Id;
+            }), "A published terrain template did not reproduce after restoring the world");
+            var chosen = Enumerable.Range(-16, 32).Select(q => RegionalFrontierGeneration.ChooseBiome(topology, q, 0)!.Id).ToHashSet();
+            Check(chosen.SetEquals(rules.Biomes!.Select(template => template.Id)) &&
+                RegionalFrontierGeneration.PublishedBiome(map, new HexCoord(-100, 8)) is null,
+                "Template selection omitted a known biome or exposed an unpublished cell");
+            Check(newCells.Where(tile => tile.Terrain == HexTerrain.Lake).All(tile =>
+            {
+                var address = HexChunkAddress.FromCell(tile.Coord, rules.ChunkSize, rules.ChunkSize);
+                return address.LocalQ > 0 && address.LocalQ < rules.ChunkSize - 1 &&
+                    address.LocalR > 0 && address.LocalR < rules.ChunkSize - 1;
+            }), "Interior lakes blocked a chunk boundary.");
+            WorldIntegrity.Validate(world);
+        }),
         ("W2 chunk terrain is independent of generation order across zero", () =>
         {
             var generator = new HexChunkGeneration(12345, 1);

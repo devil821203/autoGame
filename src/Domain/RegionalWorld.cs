@@ -10,7 +10,13 @@ public sealed record FrontierRules(int ChunkSize, int ForestPercent, int DesertP
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     RiverRules? Rivers = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    FrontierCoastRules? NorthCoast = null);
+    FrontierCoastRules? NorthCoast = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public FrontierBiome[]? Biomes { get; init; }
+}
+public sealed record FrontierBiome(string Id, string Name, int ForestPercent, int DesertPercent, int LakePercent,
+    Dictionary<DemoCombatElement, int> ElementWeights);
 public sealed record FrontierCoastRules(int LandRows, int VariationRows);
 public sealed record RiverRules(int Spacing, int CrossingTicks,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

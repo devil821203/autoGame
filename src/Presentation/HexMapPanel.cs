@@ -461,7 +461,8 @@ public partial class HexMapPanel : VBoxContainer
         {
             int routes = topology.Routes.Count(r => canvas.KnownCells is not { } known || known.Contains(r.From) && known.Contains(r.To));
             string seed = canvas.KnownCells is null ? $"｜Seed {topology.Seed}" : "";
-            details.Text = $"地區 {RegionGeometry.At(map, tile.Coord)?.Name}｜玩家 {actor.RegionId}{seed}｜連線 {routes}\n" + details.Text;
+            string biome = RegionalFrontierGeneration.PublishedBiome(map, tile.Coord) is { } template ? $"｜{template.Name}" : "";
+            details.Text = $"地區 {RegionGeometry.At(map, tile.Coord)?.Name}{biome}｜玩家 {actor.RegionId}{seed}｜連線 {routes}\n" + details.Text;
         }
         string? travelTarget = KnownTravelTarget(w, tile.Coord, canvas.KnownCells);
         string? travelError = travelTarget is null ? "尚無已知路線" :
