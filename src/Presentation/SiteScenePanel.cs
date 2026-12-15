@@ -406,14 +406,13 @@ public partial class SiteScenePanel : VBoxContainer
         bool dedicated = SceneSites.ShowsDedicatedScene(world, site.Id);
         if (bound is null || boundDedicated != dedicated || bound.Id != site.Id || bound.MainLevel != site.MainLevel || !bound.Slots.SequenceEqual(site.Slots) || bound.Name != site.Name || bound.MainBuilding != site.MainBuilding || bound.Kind != site.Kind || bound.OrganizationId != site.OrganizationId)
         {
-            siteViewport.Visible = dedicated;
             if (dedicated)
             {
                 var courtyard = GD.Load<PackedScene>($"res://Scenes/Areas/{site.Kind}Site.tscn").Instantiate<SiteCourtyard>();
                 siteViewport.SetScene(courtyard, SiteCourtyard.SceneSize, reset: bound?.Id != site.Id);
                 courtyard.Bind(site);
                 courtyard.Selected += id => selection.Text = id == "main"
-                    ? $"{site.MainBuilding} Lv.{site.MainLevel}｜查看本場景的主建築與可用格位。"
+                    ? $"{site.MainBuilding} Lv.{site.MainLevel}｜此主建築只控制本場景建築格；升級操作尚未開放。"
                     : $"{site.Name}／建築格 {id}" + (placementRow.Visible ? "｜在施工選單選擇工址、房間尺寸與入口。" : "");
                 courtyard.ExitRequested += () => BackToMap?.Invoke();
             }
