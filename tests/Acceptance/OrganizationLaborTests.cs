@@ -189,6 +189,8 @@ internal static class OrganizationLaborTests
                     Check(member.OrganizationId == sect && member.HexPosition == site.Anchor &&
                         DemoBreakthroughActions.Life(after, member)?.Age == attempt.Age,
                         "The new member did not carry the actual resident age and local placement");
+                    Check(member.DemoAppearanceId is not null && member.DemoAppearanceId == DemoNpcAppearance.Select(after, member.Id),
+                        "The named resident did not receive its independent saved appearance");
                     long carried = recruitment.Stock["spirit-stone"];
                     Check(carried > 0 && carried <= beforeHousehold / settlement.Population &&
                         Inventory.Balance(after, settlement.ResidentsAccountId, "spirit-stone") == beforeHousehold - carried &&

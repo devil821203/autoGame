@@ -85,6 +85,7 @@ public static class OrganizationLaborActions
             string id="recruited:"+i.Id;var t=rules.Template;
             var character=t with{Id=id,Name=rules.Options.MemberName+" "+(w.MemberRecruitments.Count+1),OrganizationId=org,Position=OrganizationPosition.Member,
                 RegionId=region,DemoLocationId=location,HexPosition=anchor,TestProfession=TestProfession.None,
+                DemoAppearanceId=DemoNpcAppearance.Select(w,id),
                 Stamina=w.StaminaRules is { } stamina?new(stamina.Maximum):null,Mindset=w.MindsetRules?.Initial,
                 LifeSkills=w.LifeSkillRules is null?null:new(),MortalCultivation=w.MortalActionRules is { } mortal?
                     new(){BaseAttributes=Enum.GetValues<MortalAttribute>().ToDictionary(a=>a,_=>mortal.InitialAttributeValue)}:null};

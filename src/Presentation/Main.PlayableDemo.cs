@@ -382,13 +382,25 @@ public partial class Main
                 throw new InvalidOperationException("Custom world lost the chosen seed or name.");
             void VerifySelectedAppearance()
             {
-                characterAttributes.Refresh(engine.Snapshot(), engine);
+                var world = engine.Snapshot();
+                characterAttributes.Refresh(world, engine);
+                characterAttributes.SelectActor(world.ControlledCharacterId);
                 var avatar = hexMap.Canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
                 var frames = avatar.SpriteFrames;
                 if (frames.GetFrameTexture("idle_down", 0) is not AtlasTexture
                     { Atlas.ResourcePath: "res://assets/characters/animations/wanderer_female_four_way_placeholder_v01.png" } ||
                     frames.GetFrameCount("walk_left") != 6 || characterAttributes.PortraitPath != femalePortrait)
                     throw new InvalidOperationException("The controlled actor's map sprite or detail portrait did not follow its saved appearance");
+                var controlled = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
+                var map = world.HexMap!;
+                var nearby = world.Characters.First(actor => actor.Id != controlled.Id && actor.DemoAppearanceId is not null &&
+                    actor.RegionId == controlled.RegionId && HexNavigation.Position(map, actor).DistanceTo(HexNavigation.Position(map, controlled)) <= 1);
+                characterAttributes.SelectActor(nearby.Id);
+                string? expectedPortrait = DemoAppearanceCatalog.Options.Single(option => option.Id == nearby.DemoAppearanceId).PortraitPath;
+                if (characterAttributes.SelectedActorId != nearby.Id || characterAttributes.PortraitPath != expectedPortrait ||
+                    engine.Snapshot().ControlledCharacterId != controlled.Id)
+                    throw new InvalidOperationException("The visible NPC portrait did not follow its saved appearance and observation permissions");
+                characterAttributes.SelectActor(controlled.Id);
             }
             VerifySelectedAppearance();
             Save();
@@ -428,6 +440,7 @@ public partial class Main
                 throw new InvalidOperationException("Recreating the same scenario lost the selected appearance");
             VerifySelectedAppearance();
             GD.Print("PLAYABLE_DEMO_APPEARANCE_PASS preview=true four_way=true portrait=true json=true sqlite=true restart=true");
+            GD.Print("PLAYABLE_DEMO_NPC_PORTRAIT_PASS visible=true persisted=true same_controlled_actor=true");
             GD.Print("PLAYABLE_DEMO_ENTRY_SMOKE_PASS");
             GetTree().Quit();
         }

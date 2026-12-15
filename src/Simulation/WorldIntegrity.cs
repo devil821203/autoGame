@@ -127,9 +127,13 @@ public static class WorldIntegrity
         }
         var rules = world.Rules;
         if (world.Characters.Any(c => !double.IsFinite(c.SectAffinity) || c.SectAffinity is < 0 or > 1)) throw new InvalidDataException("Invalid sect affinity.");
+        var appearancePool = world.DemoNpcAppearancePool?.ToHashSet(StringComparer.Ordinal);
+        if (appearancePool is not null && (world.DemoAttributes is null || appearancePool.Count == 0 ||
+            appearancePool.Count != world.DemoNpcAppearancePool!.Length || appearancePool.Any(id => !DemoNpcAppearance.IsAppearanceId(id))))
+            throw new InvalidDataException($"{DemoNpcAppearance.ConfigurationPath}: invalid or duplicate appearance IDs.");
         if (world.Characters.Any(c => c.DemoAppearanceId is { } appearance &&
-            (c.DemoRole is null || appearance.Length is < 1 or > 64 ||
-             appearance.Any(ch => !char.IsAsciiLetterOrDigit(ch) && ch is not ('_' or '-')))))
+            (!DemoNpcAppearance.IsAppearanceId(appearance) || c.MonsterKind != MonsterKind.None ||
+                c.DemoRole is null && appearancePool?.Contains(appearance) != true)))
             throw new InvalidDataException("Invalid Demo character appearance ID.");
         if (rules.HealingPerPill <= 0 || rules.HealingPerPill > 100 || rules.MemoryTicks <= 0 || rules.PlanLifetimeTicks <= 0 || rules.DecisionBudget <= 0 || rules.GatheringExperiencePerSpeedLevel <= 0 ||
             world.Characters.Any(c => c.Reputation < 0 || c.DesiredReputation < 0) ||

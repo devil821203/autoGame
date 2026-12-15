@@ -66,7 +66,7 @@ public partial class BoardBattlePanel
     {
         if (actor is not { DemoRole: not null } || actor.Id != controlledId)
         {
-            cell.Icon = null;
+            cell.Icon = actor?.DemoAppearanceId is { } npcAppearance ? BattlePortrait(npcAppearance) : null;
             return;
         }
 
@@ -91,9 +91,14 @@ public partial class BoardBattlePanel
     private void SetWandererFrame(WandererBattleView view, ulong now)
     {
         var reaction = view.Until > now && view.Pose is { } pose ? WandererFrame(view.AppearanceId, pose) : null;
-        if (!battlePortraits.TryGetValue(view.AppearanceId, out var portrait))
-            battlePortraits[view.AppearanceId] = portrait = DemoAppearanceCatalog.Portrait(view.AppearanceId);
-        var frame = reaction ?? portrait;
+        var frame = reaction ?? BattlePortrait(view.AppearanceId);
         if (view.Cell.Icon != frame) view.Cell.Icon = frame;
+    }
+
+    private Texture2D? BattlePortrait(string appearance)
+    {
+        if (!battlePortraits.TryGetValue(appearance, out var portrait))
+            battlePortraits[appearance] = portrait = DemoAppearanceCatalog.Portrait(appearance);
+        return portrait;
     }
 }

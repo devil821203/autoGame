@@ -653,3 +653,5 @@ Demo `organizations/playable-demo-member-welfare.json` 控制組織治理可實�
 `economy/playable-demo-pharmacist-surplus-listings.json` 為新建 Demo 的布林開關。`false` 為目前預設，只停用現金足夠時的被動一份餘藥掛單。原本短缺、臨床買方及資產保留條件仍由市場核心檢查。真值候選在兩種子第 360 日皆使期末空窗延長，未增加主城藥膏總成交。設定寫入新局快照，讀檔沿用存檔保存的值，舊欄缺省為關閉。
 
 `organizations/playable-demo-village-recruitment.json` 的 `AllocateByInfluence` 僅為新 Demo 開啟。第一次邀請鎖定當期總名額及村內影響力，按整數比例與最大餘數分配。村落自主份額供所有合法到場組織共用。未啟用或缺欄時沿用原共用名額。
+
+`characters/playable-demo-npc-appearances.json` 保存 Demo 普通具名 NPC 可使用的既有外觀 ID，選擇取初始 Seed、角色 ID 與獨立的外觀通道。對應 `src/Presentation/ArtDemo/appearances.json`。新存檔保存有效池及個人選擇，舊檔缺欄維持原顯示，怪物保留物種素材。

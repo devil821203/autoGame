@@ -37,6 +37,8 @@ internal static class NewGameTests
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
                 .Single(item => item.Id == "wanderer");
             var legacy = PlayableDemoScenario.Create("行者", 73419, role);
+            legacy.DemoNpcAppearancePool = null;
+            legacy.Characters = legacy.Characters.Select(actor => actor with { DemoAppearanceId = null }).ToList();
             string legacyJson = WorldCodec.Serialize(legacy);
             var legacyRestored = WorldCodec.Deserialize(legacyJson);
             CharacterState Player(WorldState world) => world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
@@ -47,8 +49,16 @@ internal static class NewGameTests
             var selected = PlayableDemoScenario.Create("行者", 73419, role, appearanceId: appearance);
             var restored = WorldCodec.Deserialize(WorldCodec.Serialize(selected));
             var restarted = NewGameFactory.CreateLike(restored, "新行者");
+            IEnumerable<(string Id, string? Appearance)> Residents(WorldState world) => world.Characters
+                .Where(actor => actor.Id != world.ControlledCharacterId && actor.MonsterKind == MonsterKind.None)
+                .Select(actor => (actor.Id, actor.DemoAppearanceId));
+            var expected = Residents(selected).ToArray();
             if (Player(restored).DemoAppearanceId != appearance || Player(restarted).DemoAppearanceId != appearance ||
-                restarted.Characters.Any(actor => actor.Id != restarted.ControlledCharacterId && actor.DemoAppearanceId is not null))
+                !Residents(restored).SequenceEqual(expected) || !Residents(restarted).SequenceEqual(expected) ||
+                expected.Select(item => item.Appearance).Distinct(StringComparer.Ordinal).Count() < 2 ||
+                expected.Any(item => item.Appearance is null || !selected.DemoNpcAppearancePool!.Contains(item.Appearance)) ||
+                restored.Characters.Any(actor => actor.MonsterKind != MonsterKind.None && actor.DemoAppearanceId is not null) ||
+                selected.RandomState != legacy.RandomState)
                 throw new InvalidOperationException("The selected appearance was lost or applied to other residents");
             string invalid = WorldCodec.Serialize(selected).Replace(appearance, "res://unrelated.png", StringComparison.Ordinal);
             try { _ = new SimulationEngine(WorldCodec.Deserialize(invalid)); }
