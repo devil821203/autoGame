@@ -10,6 +10,39 @@ internal static class SocialTests
     private static void Steps(SimulationEngine e, int n) { for (int i = 0; i < n; i++) e.Step(); }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("QT-G01 directional relationships decay from their last interaction and preserve mentorship and history", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("疏遠與師承驗收", 73419, role, config);
+            var rates = world.SocialRules!.RelationshipDetails!.Decay!;
+            string first = world.ControlledCharacterId;
+            int otherIndex = world.Characters.FindIndex(actor => actor.Id != first && !actor.Hostile);
+            string other = world.Characters[otherIndex].Id;
+            var recorded = new RelationshipState(first, other, -5, 6, 7, Cooperating: true)
+            {
+                Familiarity = 5, Awe = 2, LastInteraction = new("first-cooperation", 0, RelationshipInteractionKind.Cooperation)
+            };
+            world.Relationships.Add(recorded);
+            world.Clock = world.Clock with { Tick = rates.DaysPerInterval * world.Time!.Rules.TicksPerDay };
+            var saved = WorldCodec.Clone(world);
+            string digest = WorldCodec.Digest(saved);
+            var value = SocialActions.Relation(saved, first, other);
+            Check(value == recorded with { Affinity = -4, Trust = 5, Grudge = 6, Familiarity = 3, Awe = 1 } &&
+                WorldCodec.Digest(saved) == digest && SocialActions.Relation(saved, other, first) == new RelationshipState(other, first),
+                "The derived scores overwrote history, lost the cooperation label or created a reverse relationship");
+            saved.Characters[otherIndex] = saved.Characters[otherIndex] with { MentorId = first };
+            Check(SocialActions.Relation(saved, first, other) == recorded, "Active mentorship did not delay decay");
+            saved.Characters[otherIndex] = saved.Characters[otherIndex] with { MentorId = null };
+            SocialActions.Adjust(saved, first, other, 1, 2, 0, actionId: "new-contact", kind: RelationshipInteractionKind.Assistance);
+            SocialActions.Adjust(saved, first, other, 1, 2, 0, actionId: "new-contact", kind: RelationshipInteractionKind.Assistance);
+            var refreshed = saved.Relationships.Single(item => item.FromId == first && item.ToId == other);
+            Check(refreshed.Affinity == -3 && refreshed.Trust == 7 && refreshed.Familiarity == 4 &&
+                refreshed.LastInteraction?.Tick == saved.Clock.Tick && SocialActions.Relation(saved, first, other) == refreshed,
+                "A new interaction used stale scores, applied twice, or left the old decay clock");
+            world.SocialRules = world.SocialRules with { RelationshipDetails = world.SocialRules.RelationshipDetails with { Decay = null } };
+            Check(SocialActions.Relation(world, first, other) == recorded, "An older world adopted unconfigured decay");
+        }),
         ("QT-G04 local authorized leaders sign a lasting non-aggression agreement which expires at its world deadline", () =>
         {
             var config = GameConfiguration.Find();

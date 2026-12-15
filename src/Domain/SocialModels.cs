@@ -15,6 +15,39 @@ public sealed record SocialRules(long OfferLifetimeTicks = 30, long CooldownTick
 public sealed record DemoRelationshipRules(int FamiliarityPerInteraction, int RespectForMentor)
 {
     public const string ConfigurationPath = "organizations/playable-demo-relationships.json";
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public RelationshipDecayRules? Decay { get; init; }
+}
+
+public sealed record RelationshipDecayRules(int DaysPerInterval, int Affinity, int Trust, int Familiarity, int Awe, int Grudge,
+    int MentorshipIntervalMultiplier);
+
+public static class SocialRelationshipValues
+{
+    public static RelationshipState Current(WorldState world, RelationshipState recorded, bool? mentorship = null)
+    {
+        if (world.SocialRules?.RelationshipDetails?.Decay is not { } rates || recorded.LastInteraction is not { } last ||
+            world.Time?.Rules is not { TicksPerDay: > 0 } time) return recorded;
+        long elapsed = world.Clock.Tick - last.Tick;
+        long interval = (long)rates.DaysPerInterval * time.TicksPerDay;
+        if (elapsed < interval) return recorded;
+        bool betweenMentorAndStudent = mentorship ?? world.Characters.Any(actor =>
+            actor.Id == recorded.FromId && actor.MentorId == recorded.ToId ||
+            actor.Id == recorded.ToId && actor.MentorId == recorded.FromId);
+        if (betweenMentorAndStudent) interval *= rates.MentorshipIntervalMultiplier;
+        long periods = Math.Min(100, elapsed / interval);
+        if (periods == 0) return recorded;
+        int TowardZero(int value, int rate) => Math.Sign(value) * Math.Max(0, Math.Abs(value) - (int)periods * rate);
+        return recorded with
+        {
+            Affinity = TowardZero(recorded.Affinity, rates.Affinity),
+            Trust = TowardZero(recorded.Trust, rates.Trust),
+            Familiarity = TowardZero(recorded.Familiarity, rates.Familiarity),
+            Awe = TowardZero(recorded.Awe, rates.Awe),
+            Grudge = TowardZero(recorded.Grudge, rates.Grudge)
+        };
+    }
 }
 
 public static class SocialPricing

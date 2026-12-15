@@ -27,6 +27,10 @@ internal static class AutonomousDecisions
         var latestNotifications = requestedActors is null ? WorldSpatialIndex.LatestNotifications(w) : null;
         var stamps = requestedActors is null ? w.AiUpdates.ToDictionary(s => s.ActorId, StringComparer.Ordinal) : null;
         var relations = w.Relationships.ToLookup(r => r.FromId, StringComparer.Ordinal);
+        RelationshipState EffectiveRelationship(RelationshipState row) =>
+            SocialRelationshipValues.Current(w, row, byId[row.FromId].MentorId == row.ToId || byId[row.ToId].MentorId == row.FromId);
+        RelationshipState? RelationshipTo(string from, string? to) =>
+            relations[from].FirstOrDefault(row => row.ToId == to) is { } row ? EffectiveRelationship(row) : null;
         var invitations = w.SocialOffers.Where(o => o.Status == SocialOfferStatus.Pending).ToLookup(o => o.ToId, StringComparer.Ordinal);
         var memberCounts = w.Characters.Where(c => c.OrganizationId is not null).ToLookup(c => c.OrganizationId!);
         var membershipRewards = w.Missions.Where(m => m.MembersOnly && m.ResourceId == "pill" && m.Status == MissionStatus.Active &&
@@ -206,7 +210,7 @@ internal static class AutonomousDecisions
             double MissionRelationship(MissionState mission)
             {
                 string? leader = w.Organizations.Single(o => o.Id == mission.OrganizationId).LeaderId;
-                var relation = relations[actor.Id].FirstOrDefault(r => r.ToId == leader);
+                var relation = RelationshipTo(actor.Id, leader);
                 return relation is null ? 0 : (relation.Trust + relation.Affinity - relation.Grudge * 2) / 400.0;
             }
             long Own(string item) => Inventory.Balance(w, actor.Id, item);
@@ -224,21 +228,22 @@ internal static class AutonomousDecisions
                 w.SocialRules,
                 invitations[actor.Id].Where(i => byId[i.FromId].RegionId == actor.RegionId).Select(i =>
                 {
-                    var relation = relations[actor.Id].FirstOrDefault(r => r.ToId == i.FromId);
+                    var relation = RelationshipTo(actor.Id, i.FromId);
                     return new ReceivedSocialOffer(i.Id, i.FromId, i.Kind, i.ExpiresTick, relation?.Trust ?? 0, relation?.Grudge ?? 0, "invitation:" + actor.Id, w.Clock.Tick);
                 }).ToArray(),
-                relations[actor.Id].Where(r => byId[r.ToId].RegionId == actor.RegionId && (r.Cooperating || actor.MentorId == r.ToId)).Take(4).Select(r =>
+                relations[actor.Id].Where(r => byId[r.ToId].RegionId == actor.RegionId && (r.Cooperating || actor.MentorId == r.ToId)).Take(4)
+                    .Select(EffectiveRelationship).Select(r =>
                 {
                     var other = byId[r.ToId];
                     return new KnownContact(other.Id, r.Cooperating, actor.MentorId == other.Id,
                         !eventMode && r.Cooperating && other.AlchemyChance > 0 && Inventory.Balance(w, other.Id, "herb") < w.Rules.HerbsPerPill,
                         other.MethodId is not null && (actor.MethodId is null || actor.MethodExperience < other.MethodExperience),
                         r.Trust, r.Grudge, "contact:" + actor.Id, w.Clock.Tick,
-                        eventMode || w.SocialRules is null ? null : SocialPricing.Lesson(w.SocialRules, relations[other.Id].FirstOrDefault(t => t.ToId == actor.Id)?.Trust ?? 0));
+                        eventMode || w.SocialRules is null ? null : SocialPricing.Lesson(w.SocialRules, RelationshipTo(other.Id, actor.Id)?.Trust ?? 0));
                 }).ToArray(),
                 admissionNotices.Where(n => n.organization.RegionId == actor.RegionId).Select(n =>
                 {
-                    var relation = relations[actor.Id].FirstOrDefault(r => r.ToId == n.organization.LeaderId);
+                    var relation = RelationshipTo(actor.Id, n.organization.LeaderId);
                     var opportunity = membershipRewards[n.organization.Id].Where(m => m.RegionId == actor.RegionId && (!eventMode || ActorKnowledge.CanSeeMission(actor, m)))
                         .OrderByDescending(m => m.UnitPrice).ThenByDescending(m => m.DeadlineTick).ThenBy(m => m.Id, StringComparer.Ordinal).FirstOrDefault();
                     return new OrganizationObservation(n.policy, n.organization.RegionId, memberCounts[n.organization.Id].Count(),
@@ -251,10 +256,10 @@ internal static class AutonomousDecisions
                     var target = byId[r.ToId];
                     return target.Id != actor.Id && target.RegionId == actor.RegionId && target.OrganizationId is null &&
                         !target.Hostile && target.Health > 0 && !recentRecruitments[actor.Id].Any(i => i.ToId == target.Id);
-                }).OrderBy(r => r.ToId, StringComparer.Ordinal).Take(4).Select(r =>
+                }).OrderBy(r => r.ToId, StringComparer.Ordinal).Take(4).Select(EffectiveRelationship).Select(r =>
                     new RecruitmentContact(r.ToId, byId[r.ToId].Reputation, r.Trust, r.Grudge,
                         $"recruitment-contact:{actor.Id}:{actor.RegionId}", w.Clock.Tick)).ToArray(),
-                relations[actor.Id].Where(r =>
+                relations[actor.Id].Select(EffectiveRelationship).Where(r =>
                 {
                     var target = byId[r.ToId];
                     return actor.OrganizationId is not null && target.OrganizationId == actor.OrganizationId &&

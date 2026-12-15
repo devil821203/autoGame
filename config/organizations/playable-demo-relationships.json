@@ -1,4 +1,13 @@
 {
   "FamiliarityPerInteraction": 1,
-  "RespectForMentor": 2
+  "RespectForMentor": 2,
+  "Decay": {
+    "DaysPerInterval": 15,
+    "Affinity": 1,
+    "Trust": 1,
+    "Familiarity": 2,
+    "Awe": 1,
+    "Grudge": 1,
+    "MentorshipIntervalMultiplier": 2
+  }
 }

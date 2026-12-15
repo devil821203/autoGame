@@ -25,6 +25,10 @@ internal static class SocialIntegrity
         if (r.RelationshipDetails is { } details && (details.FamiliarityPerInteraction is < 1 or > 100 ||
             details.RespectForMentor is < 0 or > 100))
             throw new InvalidDataException($"{DemoRelationshipRules.ConfigurationPath}: invalid relationship values.");
+        if (r.RelationshipDetails?.Decay is { } decay && (decay.DaysPerInterval is < 1 or > 120 ||
+            decay.MentorshipIntervalMultiplier is < 1 or > 30 ||
+            new[] { decay.Affinity, decay.Trust, decay.Familiarity, decay.Awe, decay.Grudge }.Any(rate => rate is < 0 or > 100)))
+            throw new InvalidDataException($"{DemoRelationshipRules.ConfigurationPath}: invalid relationship decay.");
         if (w.Relationships.Select(s => (s.FromId, s.ToId)).Distinct().Count() != w.Relationships.Count || w.Relationships.Any(s => !actors.ContainsKey(s.FromId) || !actors.ContainsKey(s.ToId) || s.FromId == s.ToId || s.Affinity is < -100 or > 100 || s.Trust is < -100 or > 100 || s.Grudge is < 0 or > 100)) throw new InvalidDataException("Invalid sparse relationships.");
         if (w.Relationships.Any(relation => relation.Familiarity is < 0 or > 100 || relation.Awe is < 0 or > 100 ||
             (relation.LastInteraction is { } interaction

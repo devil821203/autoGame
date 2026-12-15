@@ -7,7 +7,8 @@ internal static class SocialActions
     private static bool IsInvitation(ActionKind kind) => kind is ActionKind.InviteCooperation or ActionKind.InviteApprentice or
         ActionKind.InviteRecruit or ActionKind.InviteSuccessor or ActionKind.InviteNonAggression;
     internal static bool Handles(ActionKind kind) => IsInvitation(kind) || kind is ActionKind.AcceptSocialOffer or ActionKind.DeclineSocialOffer or ActionKind.AssistPartner or ActionKind.StudyWithMentor;
-    internal static RelationshipState Relation(WorldState w, string from, string to) => w.Relationships.SingleOrDefault(r => r.FromId == from && r.ToId == to) ?? new(from, to);
+    internal static RelationshipState Relation(WorldState w, string from, string to) =>
+        SocialRelationshipValues.Current(w, w.Relationships.SingleOrDefault(r => r.FromId == from && r.ToId == to) ?? new(from, to));
     internal static string? Validate(WorldState w, ActionIntent i)
     {
         if (w.SocialRules is not { } rules) return "Social interactions not enabled";
@@ -156,8 +157,9 @@ internal static class SocialActions
         string? actionId = null, RelationshipInteractionKind? kind = null, bool respectMentor = false)
     {
         if (w.SocialRules is null || from == to) return;
-        var old = Relation(w, from, to);
+        var old = w.Relationships.SingleOrDefault(r => r.FromId == from && r.ToId == to) ?? new(from, to);
         if (actionId is not null && old.LastInteraction?.ActionId == actionId) return;
+        if (actionId is not null) old = SocialRelationshipValues.Current(w, old);
         var updated = old with
         {
             Affinity = Math.Clamp(old.Affinity + affinity, -100, 100),
