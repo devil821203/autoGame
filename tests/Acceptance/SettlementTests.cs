@@ -26,6 +26,39 @@ internal static class SettlementTests
     }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("QT-F04 frontier dispatch reports real unfunded candidates without adding cargo or transactions", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Frontier order blockers", 73419, role, config);
+            var topology = world.HexMap!.Regional!;
+            var original = topology.Frontier!.Commerce!;
+            var commerce = new DemoFrontierCommerce
+            {
+                Rules = original.Rules with { Caravans = original.Rules.Caravans! with { LocalReservePerResident = 100 } },
+                Points = original.Points
+            };
+            topology.Frontier.Commerce = commerce;
+            var point = commerce.Points[0];
+            var town = world.Settlements.Single(settlement =>
+                world.HexMap.Sites.Single(site => site.Id == settlement.SiteId).Anchor == topology.Regions[0].Town);
+            foreach (string owner in new[] { point.AccountId, town.OrganizationId })
+            {
+                long funds = Inventory.Balance(world, owner, "spirit-stone");
+                if (funds > 0)
+                    world.Ledger.Add(new(world.NextSequence++, 0, "budget-test-spend", owner, "consumed", "spirit-stone", funds, "BudgetTestSpend"));
+            }
+            var industry = commerce.Rules.Industries.Single(item => item.BiomeId == point.BiomeId);
+            int ledgerCount = world.Ledger.Count;
+            const string period = "budget-test-frontier-order";
+            DemoFrontierCaravans.TryDispatch(world, commerce, point, industry, period);
+            var report = world.Events.Single(item => item.ActionId == period + ":caravan");
+            var fields = report.Detail.Split('|');
+            Check(report.Kind == "FrontierCaravanNoFeasibleOrder" && fields[0] == town.Id &&
+                fields.Skip(1).Sum(int.Parse) == 2 * industry.Commodities.Length && int.Parse(fields[4]) > 0 &&
+                world.Ledger.Count == ledgerCount && commerce.Caravans is null,
+                "The no-order diagnostic missed real budget depletion or changed actual commerce");
+        }),
         ("QT-E02 an attached village uses real parent construction without creating an independent economy", () =>
         {
             var config = GameConfiguration.Find();

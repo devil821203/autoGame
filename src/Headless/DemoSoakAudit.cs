@@ -323,6 +323,28 @@ public static class DemoSoakAudit
         }).ToArray();
         var hunting = world.HexMap?.DemoWildHunting;
         var frontierTrade = world.HexMap?.Regional?.Frontier?.Commerce;
+        var frontierBlocked = world.Events.Where(item => item.Kind is "FrontierCaravanNoFeasibleOrder" or "FrontierCaravanNoRoute")
+            .Select(item =>
+            {
+                var fields = item.Detail.Split('|');
+                bool hasDetails = item.Kind == "FrontierCaravanNoFeasibleOrder" && fields.Length == 5;
+                int? Count(int index) => hasDetails && int.TryParse(fields[index], out int count) && count >= 0 ? count : null;
+                return new
+                {
+                    SettlementId = fields[0], item.Kind, NoDemand = Count(1), NoStock = Count(2),
+                    NoPrice = Count(3), NoBudget = Count(4)
+                };
+            }).GroupBy(item => item.SettlementId, StringComparer.Ordinal).OrderBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => new
+            {
+                SettlementId = group.Key, NoRoute = group.Count(item => item.Kind == "FrontierCaravanNoRoute"),
+                NoOrder = group.Count(item => item.Kind == "FrontierCaravanNoFeasibleOrder"),
+                HistoricalNoOrderWithoutBreakdown = group.Count(item => item.Kind == "FrontierCaravanNoFeasibleOrder" && item.NoDemand is null),
+                DirectionalCandidatesWithoutDemand = group.Sum(item => item.NoDemand),
+                DirectionalCandidatesWithoutStock = group.Sum(item => item.NoStock),
+                DirectionalCandidatesWithoutPrice = group.Sum(item => item.NoPrice),
+                DirectionalCandidatesWithoutBudget = group.Sum(item => item.NoBudget)
+            }).ToArray();
         var hideSupply = hunting?.Hunts.Where(hunt => hunt.ActionId.StartsWith("hide-hunt:", StringComparison.Ordinal))
             .GroupBy(hunt => hunt.Site).OrderBy(group => group.Key.Q).ThenBy(group => group.Key.R)
             .Select(group =>
@@ -354,6 +376,7 @@ public static class DemoSoakAudit
             FrontierCommerce = frontierTrade is null ? null : new
             {
                 frontierTrade.LastPeriod,
+                DispatchBlockers = frontierBlocked,
                 Points = frontierTrade.Points.Select(point => new
                 {
                     point.AccountId, point.BiomeId,

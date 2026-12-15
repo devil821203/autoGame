@@ -60,6 +60,7 @@ internal static class DemoFrontierCaravans
             .OrderBy(item => item.Id, StringComparer.Ordinal).FirstOrDefault();
         if (town is null) return;
         var candidates = new List<(string Item, bool Import, long Quantity, long Unit)>();
+        int noDemand = 0, noStock = 0, noPrice = 0, noBudget = 0;
         foreach (var item in industry.Commodities)
         {
             long local = SettlementDailyEconomy.Available(world, town, town.OrganizationId, item.ItemId);
@@ -69,24 +70,28 @@ internal static class DemoFrontierCaravans
             long localSurplus = Math.Max(0, local - target);
             long remoteSurplus = Math.Max(0, remote - item.Consumed);
             long remoteNeed = Math.Max(0, Math.Min(item.Capacity, item.Consumed * 2) - remote);
-            Add(import: true, Math.Min(localNeed, remoteSurplus), town.OrganizationId);
-            Add(import: false, Math.Min(remoteNeed, localSurplus), point.AccountId);
+            Add(import: true, localNeed, remoteSurplus, town.OrganizationId);
+            Add(import: false, remoteNeed, localSurplus, point.AccountId);
 
-            void Add(bool import, long quantity, string buyer)
+            void Add(bool import, long need, long available, string buyer)
             {
+                if (need <= 0) { noDemand++; return; }
+                if (available <= 0) { noStock++; return; }
                 long price = UnitPrice(world, rules, item.ItemId, import);
-                if (quantity <= 0 || price <= 0) return;
+                if (price <= 0) { noPrice++; return; }
                 long budget = buyer == town.OrganizationId
                     ? SettlementDailyEconomy.Available(world, town, buyer, "spirit-stone")
                     : Inventory.Balance(world, buyer, "spirit-stone");
-                long tradable = Math.Min(Math.Min(quantity, rules.MaximumCargo), budget / price);
+                long tradable = Math.Min(Math.Min(need, available), Math.Min(rules.MaximumCargo, budget / price));
                 if (tradable > 0) candidates.Add((item.ItemId, import, tradable, price));
+                else noBudget++;
             }
         }
         string id = periodId + ":caravan";
         if (candidates.Count == 0)
         {
-            ActionExecutor.Emit(world, id, "FrontierCaravanNoFeasibleOrder", town.Id);
+            ActionExecutor.Emit(world, id, "FrontierCaravanNoFeasibleOrder",
+                FormattableString.Invariant($"{town.Id}|{noDemand}|{noStock}|{noPrice}|{noBudget}"));
             return;
         }
         int size = map.Regional.Frontier!.Rules.ChunkSize;
