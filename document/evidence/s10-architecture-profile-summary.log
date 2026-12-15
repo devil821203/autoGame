@@ -27,3 +27,12 @@ long-period {"Seed":73419,"Days":3840,"ElapsedMs":13647.349900000001,"Months":12
 long-period {"Seed":73420,"Days":3600,"ElapsedMs":14227.9066,"Months":120,"Years":30,"DecisionTotal":6220812,"MarketLastDay":277,"LatestYearDecision":207360,"OutputBytes":1426127}
 原始 `.tools/s10-architecture-audit/later-periods-{73419,73420}.log`、`later-periods-summary.jsonl`。原版執行程序、存檔和正式年檔策略沿用。
 2026-12-15 09:35 Asia/Taipei，針對 D11／T24 追加相同首年檔後三日分項探針，最終世界摘要 6707308A724D53B43447E483D6EBEA00B2B4ED96D0EB3E0E75A3B534ED81B609 與基準相同。NPC 決策段 5432 次呼叫、2155.3236 ms、713535712 bytes 配置；JSON 寫入至 flush 844.1365 ms、524752 bytes 配置。計時重疊的區段不合計，單次程序在原長測並行的同工作站完成。原始 `.tools/s10-architecture-audit/phase-extra.log` 與隔離探針 `.tools/s10-architecture-audit/phase/pure`。
+2026-12-15 09:40 Asia/Taipei，使用 73419 已保存的第 1200 日 `year-10.sqlite`（5257666560 bytes）與 `day-001200.json`，合併／原三項／合併的次序量測，5/5、失敗 0。合併兩次驗完同日日報，市場／生態 JSON 與舊各項相同。原三項共 135441.83 ms，合併 50671.08／45782.98 ms，峰值工作集約 2.10 GB。
+extra {"Test":"decade-new-A","Exit":0,"WallMs":50671.079900000004,"CpuMs":33734.375,"PeakBytes":2104520704}
+extra {"Test":"decade-old-checkpoint","Exit":0,"WallMs":44615.552500000005,"CpuMs":34968.75,"PeakBytes":2058547200}
+extra {"Test":"decade-old-ecology","Exit":0,"WallMs":48796.349,"CpuMs":35140.625,"PeakBytes":2065149952}
+extra {"Test":"decade-old-market","Exit":0,"WallMs":42029.928700000004,"CpuMs":33218.75,"PeakBytes":2095869952}
+extra {"Test":"decade-new-B","Exit":0,"WallMs":45782.981400000004,"CpuMs":34609.375,"PeakBytes":2073239552}
+extra manifest_excluded_wrong_configuration exit=1 sha=A040447F76C4461C9452F61E93B23F31885688DA56B5BDC3172F0EEFC6FEF2FF sqlite_length=531103744 sqlite_last_write_utc=2026-12-15T01:16:14.1010735Z
+指令為 `--demo-checkpoint-audit <save> <report>`、`--demo-market-audit <save>`、`--demo-ecology-audit <save>`、`--demo-milestone-audit <save> <report>`。原始 `.tools/s10-architecture-audit/decade-{new-A,new-B,old-checkpoint,old-market,old-ecology,audit-match}.log` 與 `decade-audit-timing.jsonl`。
+以 CRLF 版本隨附設定嘗試接續 LF 版本的 L2，設定指紋不一致，在讀取既有 SQLite 前拒絕。實測退出碼 1 符合預期。續作紀錄 SHA-256、SQLite 長度與最後寫入時間相同。原始 `.tools/s10-architecture-audit/config-reject-{summary,error}.log`。
