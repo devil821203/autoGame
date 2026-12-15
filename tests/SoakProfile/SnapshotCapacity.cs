@@ -20,7 +20,7 @@ internal sealed class SnapshotCapacity
         using var process = Process.GetCurrentProcess();
         var cpu = process.TotalProcessorTime;
         long began = Stopwatch.GetTimestamp();
-        var payload = SqliteWorldStore.InspectSegmentedPayload(path, audit.Read);
+        var payload = SqliteWorldStore.InspectSegmentedPayload(path, source => SnapshotJsonTokens.Read(source, audit.ReadToken));
         double elapsed = Stopwatch.GetElapsedTime(began).TotalMilliseconds;
         process.Refresh();
         Console.WriteLine(JsonSerializer.Serialize(new
@@ -33,28 +33,6 @@ internal sealed class SnapshotCapacity
             Components = audit.components.OrderByDescending(entry => entry.Value.Bytes),
             HistoryEventsByKind = audit.eventKinds.OrderByDescending(entry => entry.Value.Bytes)
         }));
-    }
-
-    private void Read(Stream source)
-    {
-        byte[] buffer = new byte[256 * 1024];
-        int carried = 0;
-        long offset = 0;
-        JsonReaderState state = default;
-        while (true)
-        {
-            if (carried == buffer.Length) Array.Resize(ref buffer, checked(buffer.Length * 2));
-            int count = source.Read(buffer.AsSpan(carried));
-            bool final = count == 0;
-            var reader = new Utf8JsonReader(buffer.AsSpan(0, carried + count), final, state);
-            while (reader.Read()) ReadToken(ref reader, offset);
-            if (final) break;
-            int consumed = (int)reader.BytesConsumed;
-            carried += count - consumed;
-            buffer.AsSpan(consumed, carried).CopyTo(buffer);
-            offset += consumed;
-            state = reader.CurrentState;
-        }
     }
 
     private void ReadToken(ref Utf8JsonReader reader, long offset)
