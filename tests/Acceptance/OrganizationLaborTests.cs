@@ -99,6 +99,64 @@ internal static class OrganizationLaborTests
             legacy.MemberRecruitmentRules = null;
             Check(ActionValidator.Validate(new SimulationEngine(legacy).Snapshot(), invite) is not null,
                 "An older Demo began using new village recruitment rules");
+
+            var weighted = WorldCodec.Clone(world);
+            var weightedVillage = weighted.Settlements.Single(town => town.Id == settlement.Id);
+            weighted.DemoVillageRecruitment = new()
+            {
+                Rules = weighted.DemoVillageRecruitment!.Rules with { MaximumSlots = 3, IdleWorkersPerSlot = 1, BaseConsentPercent = 1 }
+            };
+            var staffed = weightedVillage.Buildings.First(building => building.EmployeeCount > 0);
+            weightedVillage.Buildings[weightedVillage.Buildings.IndexOf(staffed)] = staffed with { EmployeeCount = 0 };
+            long point = weighted.SettlementRules!.MaterialInfluence;
+            weightedVillage.AutonomousInfluence = point;
+            weighted.Ledger.Add(new(weighted.NextSequence++, 0, "influence-village-wood", "$genesis", sect, "wood", 2, "Genesis"));
+            var weightedEngine = new SimulationEngine(weighted);
+            var support = invite with { Id = "recruitment-prior-support", Kind = ActionKind.SupportSettlement, ResourceId = "wood", Quantity = 2 };
+            Check(ActionValidator.Validate(weightedEngine.Snapshot(), support) is null, "The organization could not legitimately earn village influence");
+            weightedEngine.Submit(support);
+            for (int step = 0; step < 8 && !weightedEngine.Snapshot().SettlementInfluence.Any(row => row.Id == support.Id); step++)
+                weightedEngine.Step();
+            var weightedState = weightedEngine.Snapshot();
+            var local = weightedState.Settlements.Single(item => item.Id == settlement.Id);
+            Check(DemoVillageRecruitment.LocalSlots(weightedState, player.Id, local) == (0, 3) &&
+                DemoVillageRecruitment.LocalAvailableSlots(weightedState, player.Id, local) == 3 &&
+                DemoVillageRecruitment.LocalAvailableSlots(weightedState, visitingLeader.Id, local) == 1,
+                "A visiting organization received reserved slots or village autonomy lost its common slot");
+            var historical = WorldCodec.Clone(weightedState);
+            historical.DemoVillageRecruitment = new()
+            {
+                Rules = historical.DemoVillageRecruitment!.Rules with { AllocateByInfluence = false }
+            };
+            Check(DemoVillageRecruitment.LocalAvailableSlots(historical, visitingLeader.Id, local) is null &&
+                DemoVillageRecruitment.LocalSlots(historical, visitingLeader.Id, local) == (0, 3),
+                "Legacy recruitment reinterpreted its original common pool");
+            var exact = new VillageRecruitmentQuota(3, [new(null, long.MaxValue), new(sect, long.MaxValue), new(rival, long.MaxValue)]);
+            Check(exact.TryUse(sect) && exact.TryUse(sect) && !exact.TryUse(sect) && exact.TryUse(rival) && !exact.TryUse(rival),
+                "Large influence totals overflowed or duplicated the common pool");
+            var visitingOrder = alternate with { Id = "visiting-leader-uses-common-quota" };
+            Check(ActionValidator.Validate(weightedState, visitingOrder) is null,
+                "Visiting leader unavailable: " + ActionValidator.Validate(weightedState, visitingOrder));
+            weightedEngine.Submit(visitingOrder);
+            for (int step = 0; step < 8 && !weightedEngine.Snapshot().DemoVillageRecruitment!.Attempts.Any(); step++)
+                weightedEngine.Step();
+            var usedCommon = WorldCodec.Deserialize(WorldCodec.Serialize(weightedEngine.Snapshot()));
+            var usedVillage = usedCommon.Settlements.Single(item => item.Id == settlement.Id);
+            Check(usedCommon.DemoVillageRecruitment!.Attempts.Count == 1, "Expected first visitor attempt: " +
+                string.Join(", ", usedCommon.Events.Where(item => item.ActionId == visitingOrder.Id).Select(item => item.Detail)));
+            var savedAttempt = usedCommon.DemoVillageRecruitment!.Attempts.Single();
+            Check(savedAttempt.OrganizationId == rival && savedAttempt.OpeningInfluence?.Length == 2 &&
+                DemoVillageRecruitment.LocalAvailableSlots(usedCommon, visitingLeader.Id, usedVillage) == 0 &&
+                DemoVillageRecruitment.LocalAvailableSlots(usedCommon, player.Id, usedVillage) == 2 &&
+                OrganizationLaborActions.Validate(usedCommon, alternate)?.Contains("招募配額", StringComparison.Ordinal) == true,
+                "The visiting leader could reuse a common slot or take a different organization's reserves");
+            usedVillage.AutonomousInfluence = point * 500;
+            WorldIntegrity.Validate(usedCommon);
+            var restoredQuota = new SimulationEngine(usedCommon);
+            Check(restoredQuota.ExecutePlayerActivity(invite with { Id = "leader-uses-reserved-slot" }).Accepted &&
+                restoredQuota.Snapshot().DemoVillageRecruitment!.Attempts.Count == 2,
+                "A mid-window influence change removed an already allocated slot or duplicated an attempt");
+
             foreach (var branch in new[] { false, true })
             {
                 var fixture = WorldCodec.Clone(world);

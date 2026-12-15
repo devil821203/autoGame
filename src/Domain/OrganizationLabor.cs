@@ -19,6 +19,9 @@ public sealed record DemoVillageRecruitmentRules(int DaysPerWindow, int IdleWork
 {
     public const string ConfigurationPath = "organizations/playable-demo-village-recruitment.json";
 
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AllocateByInfluence { get; init; }
+
     public void Validate()
     {
         if (DaysPerWindow is < 1 or > 120 || IdleWorkersPerSlot is < 1 or > 1000 || MaximumSlots is < 1 or > 100 ||
@@ -35,6 +38,7 @@ public sealed record DemoVillageRecruitmentPlanning(int TargetMembers, long Trea
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     bool VisitKnownSettlements = false);
 public sealed record DemoVillageCandidateAssessmentRules(int AgeBandYears, int ExactPerception, int ExactMedicineLevel);
+public sealed record RecruitmentInfluence(string? OrganizationId, long Points);
 
 public sealed record DemoVillageRecruitmentAttempt(string Id, string SettlementId, string OrganizationId, string RecruiterId,
     long Tick, long Sequence, long Window, int Slot, int SlotsAtOpening, int IdleWorkersAtOpening, int Age,
@@ -43,6 +47,8 @@ public sealed record DemoVillageRecruitmentAttempt(string Id, string SettlementI
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public bool Accepted => Roll < ConsentPercent;
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public RecruitmentInfluence[]? OpeningInfluence { get; init; }
 }
 
 public sealed class DemoVillageRecruitmentState

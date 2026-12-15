@@ -11,10 +11,10 @@ public static class DemoVillageRecruitment
     {
         if (world.DemoVillageRecruitment?.Rules.Assessment is not { } assessment ||
             world.SettlementDailyEconomy?.Ages is not { } ages ||
-            !world.Organizations.Any(organization => organization.LeaderId == actorId) ||
+            world.Organizations.SingleOrDefault(organization => organization.LeaderId == actorId) is not { } owner ||
             world.Settlements.SingleOrDefault(town => town.Id == settlementId) is not { } settlement ||
             LocalSlots(world, actorId, settlement) is not { } slots || slots.Used >= slots.Total ||
-            !SettlementDemographics.HasIdleWorker(settlement))
+            !SettlementDemographics.HasIdleWorker(settlement) || !HasAvailableQuota(world, settlement, owner.Id))
             return null;
 
         var actor = world.Characters.Single(person => person.Id == actorId);
@@ -51,6 +51,15 @@ public static class DemoVillageRecruitment
             : (latest.Slot + 1, latest.SlotsAtOpening);
     }
 
+    public static int? LocalAvailableSlots(WorldState world, string actorId, SettlementState settlement)
+    {
+        if (world.DemoVillageRecruitment?.Rules.AllocateByInfluence != true ||
+            !IsPresent(world, actorId, settlement) ||
+            world.Organizations.SingleOrDefault(organization => organization.LeaderId == actorId) is not { } owner)
+            return null;
+        return EffectiveQuota(world, settlement).Available(owner.Id);
+    }
+
     internal static bool KnowsExhaustedSlots(WorldState world, CharacterState actor, SettlementState settlement)
     {
         long window = Window(world, world.Clock.Tick);
@@ -69,6 +78,7 @@ public static class DemoVillageRecruitment
             return "須親自抵達聚落。";
         if (slots.Used >= slots.Total || !SettlementDemographics.HasIdleWorker(settlement))
             return "此聚落目前沒有可用的共同招募名額。";
+        if (!HasAvailableQuota(world, settlement, owner)) return "本組織目前沒有可用的村落招募配額。";
         int members = world.Characters.Count(actor => actor.OrganizationId == owner);
         if (members >= OrganizationCapacity.MemberLimit(world, owner) ||
             world.OrganizationPolicies.Any(policy => policy.OrganizationId == owner && members >= policy.MaximumMembers))
@@ -93,7 +103,10 @@ public static class DemoVillageRecruitment
         var attempt = new DemoVillageRecruitmentAttempt(intent.Id, settlement.Id, intent.OrganizationId!, recruiter.Id,
             world.Clock.Tick, world.NextSequence, window, slot, Slots(rules, opening), opening, age,
             reputation, Consent(rules, reputation), roll, settlement.Population,
-            world.SettlementPopulationGrowth.Any(row => row.SettlementId == settlement.Id && row.Tick == world.Clock.Tick));
+            world.SettlementPopulationGrowth.Any(row => row.SettlementId == settlement.Id && row.Tick == world.Clock.Tick))
+        {
+            OpeningInfluence = rules.AllocateByInfluence && slot == 0 ? ReadInfluence(settlement) : null
+        };
         world.DemoVillageRecruitment.Attempts.Add(attempt);
         if (attempt.Accepted)
             SettlementDemographics.RemoveIdleWorker(settlement, ages, age);
@@ -130,11 +143,24 @@ public static class DemoVillageRecruitment
         foreach (var window in state.Attempts.GroupBy(row => (row.SettlementId, row.Window)))
         {
             int slot = 0;
-            int opening = window.First().IdleWorkersAtOpening;
+            var first = window.First();
+            int opening = first.IdleWorkersAtOpening;
+            VillageRecruitmentQuota? quota = null;
+            if (state.Rules.AllocateByInfluence)
+            {
+                var shares = first.OpeningInfluence;
+                if (shares is null || shares.Any(share => share is null) || shares.Count(share => share.OrganizationId is null) != 1 ||
+                    shares.Select(share => share.OrganizationId).Distinct(StringComparer.Ordinal).Count() != shares.Length ||
+                    shares.Any(share => share.Points < 0 || share.OrganizationId is { } ownerId &&
+                        !world.Organizations.Any(org => org.Id == ownerId)))
+                    throw new InvalidDataException("Invalid opening recruitment influence.");
+                quota = new(Slots(state.Rules, opening), shares);
+            }
             foreach (var row in window)
             {
                 var random = CandidateRandom(world, row.SettlementId, row.Window, row.Slot);
                 if (opening <= 0 || row.IdleWorkersAtOpening != opening || row.SlotsAtOpening != Slots(state.Rules, opening) ||
+                    (row.Slot != 0 || quota is null) && row.OpeningInfluence is not null || quota?.TryUse(row.OrganizationId) == false ||
                     !attempts.Add(row.Id) || !processed.Contains(row.Id) || !towns.Contains(row.SettlementId) ||
                     !world.Characters.Any(actor => actor.Id == row.RecruiterId) || !world.Organizations.Any(org => org.Id == row.OrganizationId) ||
                     row.Tick < 0 || row.Tick > world.Clock.Tick || row.Window != Window(world, row.Tick) ||
@@ -150,6 +176,25 @@ public static class DemoVillageRecruitment
         }
         if (joined.Count != 0 || events.Any(group => !attempts.Contains(group.Key)))
             throw new InvalidDataException("Unbacked village recruitment");
+    }
+
+    private static RecruitmentInfluence[] ReadInfluence(SettlementState settlement) =>
+        SettlementInfluenceShare.Read(settlement).Select(share => new RecruitmentInfluence(share.OrganizationId, share.Points)).ToArray();
+
+    private static bool HasAvailableQuota(WorldState world, SettlementState settlement, string owner) =>
+        world.DemoVillageRecruitment?.Rules.AllocateByInfluence != true || EffectiveQuota(world, settlement).Available(owner) > 0;
+
+    private static VillageRecruitmentQuota EffectiveQuota(WorldState world, SettlementState settlement)
+    {
+        var state = world.DemoVillageRecruitment!;
+        long window = Window(world, world.Clock.Tick);
+        var attempts = state.Attempts.Where(row => row.SettlementId == settlement.Id && row.Window == window).ToArray();
+        var opening = attempts.FirstOrDefault();
+        var quota = new VillageRecruitmentQuota(opening?.SlotsAtOpening ?? Slots(state.Rules, Idle(settlement)),
+            opening?.OpeningInfluence ?? ReadInfluence(settlement));
+        foreach (var row in attempts)
+            if (!quota.TryUse(row.OrganizationId)) throw new InvalidDataException("Recruitment exceeded the opening influence quota.");
+        return quota;
     }
 
     private static bool IsPresent(WorldState world, string actorId, SettlementState settlement) =>

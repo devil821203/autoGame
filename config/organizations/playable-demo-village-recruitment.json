@@ -5,6 +5,7 @@
   "BaseConsentPercent": 65,
   "ActionPoints": 2,
   "MemberCost": 30,
+  "AllocateByInfluence": true,
   "Assessment": {
     "AgeBandYears": 10,
     "ExactPerception": 15,

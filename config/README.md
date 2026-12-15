@@ -651,3 +651,5 @@ Demo `organizations/playable-demo-member-welfare.json` 控制組織治理可實�
 `world/playable-demo-forage.json` 的可選 `Shore` 定義河岸、湖岸、海岸每陸地格每日候選 1、2、1 份，各欄接受 0–10，0 關閉該棲地。只能在當前可步行的野外地格採集。同格森林及多種沿岸條件取最大值，共用食物物品、每日收據、負重、原 AP 和體力。建立 Demo 時從設定寫入規則快照；舊檔未存 `Shore` 時維持森林採集。此候選不影響其他情境。
 
 `economy/playable-demo-pharmacist-surplus-listings.json` 為新建 Demo 的布林開關。`false` 為目前預設，只停用現金足夠時的被動一份餘藥掛單。原本短缺、臨床買方及資產保留條件仍由市場核心檢查。真值候選在兩種子第 360 日皆使期末空窗延長，未增加主城藥膏總成交。設定寫入新局快照，讀檔沿用存檔保存的值，舊欄缺省為關閉。
+
+`organizations/playable-demo-village-recruitment.json` 的 `AllocateByInfluence` 僅為新 Demo 開啟。第一次邀請鎖定當期總名額及村內影響力，按整數比例與最大餘數分配。村落自主份額供所有合法到場組織共用。未啟用或缺欄時沿用原共用名額。
