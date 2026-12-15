@@ -26,6 +26,67 @@ internal static class SettlementTests
     }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("QT-F04 frontier caravan reserves real cargo and coins and settles or returns exactly once after loading", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+            var initial = PlayableDemoScenario.Create("Frontier caravan", 73419, role, config);
+            foreach (int returnRisk in new[] { 0, 100 })
+            {
+                var world = WorldCodec.Clone(initial);
+                var frontier = world.HexMap!.Regional!.Frontier!;
+                var original = frontier.Commerce!;
+                var commerce = new DemoFrontierCommerce
+                {
+                    Rules = original.Rules with
+                    {
+                        Caravans = original.Rules.Caravans! with { ReturnRiskPercent = returnRisk, LocalReservePerResident = 20 }
+                    },
+                    Points = original.Points
+                };
+                frontier.Commerce = commerce;
+                var point = commerce.Points.First();
+                long step = DiscreteTime.SecondsPerStep(world);
+                long dispatchTime = step * world.Time!.Rules.TicksPerDay * commerce.Rules.DaysPerPeriod;
+                void Advance(SimulationEngine simulation, long until)
+                {
+                    for (int i = 0; i < 100 && simulation.WorldTimeSeconds < until; i++) simulation.AdvanceTo(until);
+                    Check(simulation.WorldTimeSeconds == until, "The caravan acceptance world did not reach its checkpoint");
+                }
+                var engine = new SimulationEngine(world);
+                Advance(engine, dispatchTime);
+                var saved = WorldCodec.Clone(engine.Snapshot());
+                var caravan = saved.HexMap!.Regional!.Frontier!.Commerce!.Caravans!
+                    .Single(item => item.TradingPointId == point.AccountId);
+                var town = saved.Settlements.Single(item => item.Id == caravan.SettlementId);
+                string escrow = "$escrow:" + caravan.Id;
+                long beforeMoney = Inventory.Balance(saved, point.AccountId, "spirit-stone");
+                long beforeGoods = Inventory.Balance(saved, town.OrganizationId, caravan.ItemId);
+                long shippingStock = Inventory.Balance(saved, point.AccountId, caravan.ItemId);
+                Check(caravan is { Import: true, ItemId: "herb", Status: FrontierCaravanStatus.InTransit } &&
+                    beforeMoney == commerce.Rules.OpeningMoney &&
+                    Inventory.Balance(saved, escrow, caravan.ItemId) == caravan.Quantity &&
+                    Inventory.Balance(saved, escrow, "spirit-stone") == caravan.Money &&
+                    saved.Ledger.Count(row => row.ActionId == caravan.Id) == 2 &&
+                    caravan.ArrivalTick > caravan.DispatchTick, "Dispatch did not reserve separate goods and funds for a real route");
+                engine = new SimulationEngine(saved);
+                Advance(engine, caravan.ArrivalTick * step);
+                var received = WorldCodec.Clone(engine.Snapshot());
+                var closed = received.HexMap!.Regional!.Frontier!.Commerce!.Caravans!.Single(item => item.Id == caravan.Id);
+                bool delivered = returnRisk == 0;
+                Check(closed.Status == (delivered ? FrontierCaravanStatus.Arrived : FrontierCaravanStatus.Returned) &&
+                    closed.ReturnReason == (delivered ? null : FrontierCaravanReturnReason.TransitRisk) &&
+                    Inventory.Balance(received, escrow, caravan.ItemId) == 0 && Inventory.Balance(received, escrow, "spirit-stone") == 0 &&
+                    Inventory.Balance(received, town.OrganizationId, caravan.ItemId) == beforeGoods + (delivered ? caravan.Quantity : 0) &&
+                    Inventory.Balance(received, point.AccountId, caravan.ItemId) == shippingStock + (delivered ? 0 : caravan.Quantity) &&
+                    Inventory.Balance(received, point.AccountId, "spirit-stone") == beforeMoney + (delivered ? caravan.Money : 0) &&
+                    received.Ledger.Count(row => row.ActionId == caravan.Id) == 4, "Caravan arrival or return misrouted actual assets");
+                engine = new SimulationEngine(received);
+                Advance(engine, (caravan.ArrivalTick + world.Time.Rules.TicksPerDay) * step);
+                Check(engine.Snapshot().Ledger.Count(row => row.ActionId == caravan.Id) == 4,
+                    "A completed caravan settled again after resuming");
+            }
+        }),
         ("QT-F03 abstract frontier trade owns finite assets and publication stops abstract production", () =>
         {
             var config = GameConfiguration.Find();
@@ -34,6 +95,7 @@ internal static class SettlementTests
             var topology = world.HexMap!.Regional!;
             var frontier = topology.Frontier!;
             var commerce = frontier.Commerce!;
+            frontier.Commerce = new() { Rules = commerce.Rules with { Caravans = null }, Points = commerce.Points };
             var point = commerce.Points.First();
             var industry = commerce.Rules.Industries.Single(rule => rule.BiomeId == point.BiomeId);
             var output = industry.Commodities.First(item => item.Produced > 0);

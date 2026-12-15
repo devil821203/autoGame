@@ -1,6 +1,14 @@
 {
   "DaysPerPeriod": 10,
   "OpeningMoney": 60,
+  "Caravans": {
+    "MaximumCargo": 8,
+    "LocalReservePerResident": 2,
+    "MinimumTravelDays": 1,
+    "ImportMarkupPercent": 25,
+    "ExportDiscountPercent": 20,
+    "ReturnRiskPercent": 8
+  },
   "Industries": [
     {
       "BiomeId": "rainforest",

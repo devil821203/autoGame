@@ -189,6 +189,7 @@ public static class WorldIntegrity
                 SettlementActions.ValidateBarterReceipt(world, ledgerByAction[entry.ActionId]);
             if (entry.Reason == SettlementShopTaxes.PaymentReason && !settlementTaxActions.Contains(entry.ActionId))
                 throw new InvalidDataException("Unbacked settlement purchase tax.");
+            DemoFrontierCaravans.ValidateReservationEntries(world, entry);
             if (!KnownAccount(entry.To) || (!KnownAccount(entry.From) && entry.From != "$genesis" && entry.From != "$alchemy" && entry.From != "$regeneration" && entry.From != "$dungeon" && entry.From != "$test-procurement" && entry.From != "$dungeon-herb" && entry.From != "$contribution" && entry.From != "$life-production" && entry.From != "$settlement-production" && entry.From != SettlementPopulationIncome.Source && entry.From != "$settlement-residents" && entry.From != "$external-market" && entry.From != "$recruitment" && entry.From != "$equipment-instance" && entry.From != DemoWildHuntingActions.Source && entry.From != DemoForageActions.Source && entry.From != DemoSpiritGenerators.Source && entry.From != DemoFrontierCommerceActions.ProductionSource))
                 throw new InvalidDataException("Unknown ledger account.");
             if (entry.From == DemoFrontierCommerceActions.ProductionSource ||
@@ -358,7 +359,8 @@ public static class WorldIntegrity
             if (!tasks.Any(t => ActionExecutor.Escrow(t.Intent.Id) == pair.Key.Item1 && t.Intent.ResourceId == pair.Key.Item2 && t.Intent.Quantity == pair.Value) &&
                 world.LifeSystem?.Work.Any(t => ActionExecutor.Escrow(t.Intent.Id) == pair.Key.Item1 && t.Inputs.GetValueOrDefault(pair.Key.Item2) == pair.Value ||
                     t.Service is { } c && PaidLifeServices.Account(t.Intent.Id) == pair.Key.Item1 && pair.Key.Item2 == "spirit-stone" && pair.Value == c.Fee) != true &&
-                world.Time?.ActionRuntime?.Reservations.Values.Where(r=>r.Account==pair.Key.Item1&&r.ResourceId==pair.Key.Item2).Sum(r=>r.Remaining)!=pair.Value)
+                world.Time?.ActionRuntime?.Reservations.Values.Where(r=>r.Account==pair.Key.Item1&&r.ResourceId==pair.Key.Item2).Sum(r=>r.Remaining)!=pair.Value &&
+                !DemoFrontierCaravans.OwnsReservation(world, pair.Key.Item1, pair.Key.Item2, pair.Value))
                 throw new InvalidDataException("Orphaned reservation.");
         try { EconomyIntegrity.Validate(world, ledgerByAction); }
         catch (OverflowException error) { throw new InvalidDataException("Economy arithmetic overflow.", error); }

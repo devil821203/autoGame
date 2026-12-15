@@ -49,6 +49,7 @@ internal static class DemoFrontierCommerceActions
     internal static void Advance(WorldState world)
     {
         if (world.HexMap?.Regional?.Frontier?.Commerce is not { } commerce) return;
+        DemoFrontierCaravans.ResolveArrivals(world, commerce);
         long interval = Interval(world, commerce.Rules);
         long tick = world.Clock.Tick;
         long period = tick / interval;
@@ -65,6 +66,7 @@ internal static class DemoFrontierCommerceActions
                 Credit(world, id, point.AccountId, "consumed", commodity.ItemId, used, ConsumptionReason);
                 Credit(world, id, ProductionSource, point.AccountId, commodity.ItemId, made, ProductionReason);
             }
+            DemoFrontierCaravans.TryDispatch(world, commerce, point, Industry(commerce.Rules, point), id);
         }
         commerce.LastPeriod = period;
     }
@@ -73,12 +75,14 @@ internal static class DemoFrontierCommerceActions
     {
         if (world.HexMap?.Regional is not { Frontier.Commerce: { } commerce } topology) return;
         ValidateRules(world, commerce.Rules);
-        if (commerce.Points is null || commerce.Points.Length != topology.Regions.Count ||
+        if (commerce.Points is null || commerce.Points.Length != topology.Regions.Count || commerce.Points.Any(point => point is null) ||
             commerce.Points.Select(point => point.AccountId).Distinct(StringComparer.Ordinal).Count() != commerce.Points.Length ||
             commerce.LastPeriod < 0 || commerce.LastPeriod > world.Clock.Tick / Interval(world, commerce.Rules))
             throw new InvalidDataException("Invalid abstract trade point balances or period.");
         var entries = loadByAction();
         var publications = world.Events.Where(item => item.Kind == PublishedEvent).ToLookup(item => item.ActionId, StringComparer.Ordinal);
+        if (publications.Any(group => !commerce.Points.Any(point => point.AccountId == group.Key)))
+            throw new InvalidDataException("Frontier publication without a trading point.");
         int size = topology.Frontier!.Rules.ChunkSize;
         for (int i = 0; i < commerce.Points.Length; i++)
         {
@@ -103,6 +107,7 @@ internal static class DemoFrontierCommerceActions
                 entry.ResourceId == stock.ItemId && entry.Quantity == stock.OpeningStock) != 1))
                 throw new InvalidDataException("Abstract trade point opening assets do not match their rules.");
         }
+        DemoFrontierCaravans.Validate(world, commerce, entries);
     }
 
     internal static void ValidatePosting(WorldState world, LedgerEntry entry, long priorStock,
@@ -134,7 +139,11 @@ internal static class DemoFrontierCommerceActions
                     stock.Produced == 0 && stock.Consumed == 0 || !world.Items.Any(item => item.Id == stock.ItemId) ||
                     world.Currencies?.Any(currency => currency.ResourceId == stock.ItemId) == true) ||
                 items.Select(stock => stock.ItemId).Distinct(StringComparer.Ordinal).Count() != items.Length) ||
-            industries.Select(industry => industry.BiomeId).Distinct(StringComparer.Ordinal).Count() != industries.Length)
+            industries.Select(industry => industry.BiomeId).Distinct(StringComparer.Ordinal).Count() != industries.Length ||
+            rules.Caravans is { } caravan && (caravan.MaximumCargo is < 1 or > 1_000 ||
+                caravan.LocalReservePerResident is < 1 or > 100 || caravan.MinimumTravelDays is < 1 or > 30 ||
+                caravan.ImportMarkupPercent is < 0 or > 100 || caravan.ExportDiscountPercent is < 0 or >= 100 ||
+                caravan.ReturnRiskPercent is < 0 or > 100))
             throw new InvalidDataException($"{DemoFrontierCommerceRules.ConfigurationPath}: invalid finite frontier industries.");
     }
 
