@@ -37,7 +37,9 @@ public static class DemoSoak
         string? expectedContent = level?.VerifyManifest(root, seed, config, hasCheckpoint);
         var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(role => role.Id == "wanderer");
         long loadStarted = diagnostics ? Stopwatch.GetTimestamp() : 0;
-        var world = hasCheckpoint ? store.Load(checkpoint) : PlayableDemoScenario.Create("長期觀察",seed,role,config);
+        var world = hasCheckpoint ? store.Load(checkpoint) : level?.Name is "L2" or "L3"
+            ? PlayableDemoScenario.CreateSoakBaseline(seed, role, config)
+            : PlayableDemoScenario.Create("長期觀察", seed, role, config);
         double loadMs = diagnostics ? Stopwatch.GetElapsedTime(loadStarted).TotalMilliseconds : 0;
         if (world.HexMap?.Regional?.Seed != seed || world.Characters.Single(a=>a.Id==world.ControlledCharacterId).DemoRole?.Id != role.Id)
             throw new InvalidDataException("Checkpoint does not belong to this Demo scenario");

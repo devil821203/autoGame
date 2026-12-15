@@ -16,6 +16,9 @@ public static class PlayableDemoScenario
         return CreateWorld("效能量測", seed, role, GameConfiguration.Find(), residents, null);
     }
 
+    public static WorldState CreateSoakBaseline(ulong seed, DemoStartingRole role, GameConfiguration configuration) =>
+        CreateWorld("長期觀察", seed, role, configuration, 500, null);
+
     private static WorldState CreateWorld(string name, ulong? seed, DemoStartingRole role, GameConfiguration config,
         int? performanceResidents, string? appearanceId)
     {
