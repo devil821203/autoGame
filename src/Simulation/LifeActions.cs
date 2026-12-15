@@ -18,12 +18,30 @@ internal static class LifeActions
         life.ExceptionalOintment = new(setup.Item.Id, MedicineQuality.Exceptional, setup.HealthRestored, setup.MinimumPharmacyLevel);
     }
 
+    internal static void EnableGradedOintments(WorldState world, GameConfiguration configuration)
+    {
+        var setups = configuration.Read<GradedMedicineSetup[]>(GradedMedicineSetup.ConfigurationPath);
+        var life = world.LifeSystem!;
+        var definitions = new List<SpecialMedicine>();
+        foreach (var setup in setups)
+        {
+            if (setup is not { Item: { } item, Recipe: { } recipe, HealingMultiplier: > 0 and <= 2 } ||
+                item.Id != recipe.Output || world.Items.Any(existing => existing.Id == item.Id))
+                throw new InvalidDataException($"{GradedMedicineSetup.ConfigurationPath}: invalid graded ointment item or healing multiplier");
+            int healing = checked((int)decimal.Floor(setup.HealingMultiplier * world.LifeSkillRules!.OintmentHealing));
+            definitions.Add(new(item.Id, setup.Quality, healing, setup.MinimumPharmacyLevel));
+            world.Items.Add(item);
+            life.Recipes.Add(recipe);
+        }
+        life.GradedOintments = definitions.OrderBy(item => item.Quality).ToArray();
+    }
+
     private static int? ImmediateMedicineHealing(WorldState world, string item) =>
         item == "ointment" ? world.LifeSkillRules!.OintmentHealing :
-        world.LifeSystem!.ExceptionalOintment is { } special && special.ItemId == item ? special.HealthRestored : null;
+        world.LifeSystem!.AlternateOintment(item)?.HealthRestored;
 
     internal static bool MeetsRecipeSkill(WorldState world, CharacterState actor, LifeRecipe recipe) =>
-        world.LifeSystem?.ExceptionalOintment is not { } medicine || medicine.ItemId != recipe.Output ||
+        world.LifeSystem?.AlternateOintment(recipe.Output) is not { } medicine ||
         actor.LifeSkills is { } skills &&
             LifeSkillCalculator.Level(skills, LifeSkillKind.Pharmacy, world.LifeSkillRules!) >= medicine.MinimumPharmacyLevel;
 
@@ -63,7 +81,7 @@ internal static class LifeActions
                 if(i.TargetId!=a.Id||!life.Recipes.Any(r=>r.Id==i.ResourceId))return "Unknown life recipe";
                 var r=life.Recipes.Single(r=>r.Id==i.ResourceId);
                 if (!MeetsRecipeSkill(w, a, r))
-                    return $"製作極品藥膏需要製藥 Lv.{life.ExceptionalOintment!.MinimumPharmacyLevel}";
+                    return $"此藥膏配方需要製藥 Lv.{life.AlternateOintment(r.Output)!.MinimumPharmacyLevel}";
                 if (r.RequiredLocation is { } location && (w.HexMap is not { } map ||
                     a.DemoLocationId != location || RegionGeometry.Resolve(map, a, location) != HexNavigation.Position(map, a)))
                     return "製作需抵達配方指定的工作地點";

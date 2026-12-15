@@ -34,6 +34,15 @@ internal static class LifeSystemIntegrity
                 medicine.ItemId is "ointment" or "bleeding-powder" ||
                 s.Recipes.Count(recipe => recipe.Output == medicine.ItemId && recipe.Skill == LifeSkillKind.Pharmacy && recipe.Slot is null) != 1))
             throw new InvalidDataException("life/playable-demo-exceptional-ointment.json: invalid exceptional medicine definition");
+        if (s.GradedOintments is { } grades &&
+            (grades is not [{ Quality: MedicineQuality.Crude }, { Quality: MedicineQuality.Fine }, { Quality: MedicineQuality.Superior }] ||
+             grades.Select(item => item.ItemId).Distinct(StringComparer.Ordinal).Count() != grades.Length ||
+             grades.Any(item => item.HealthRestored is < 1 or > 100 || item.MinimumPharmacyLevel is < 0 or > 1000 ||
+                item.ItemId is "ointment" or "bleeding-powder" || item.ItemId == s.ExceptionalOintment?.ItemId ||
+                s.Recipes.Count(recipe => recipe.Output == item.ItemId && recipe.Skill == LifeSkillKind.Pharmacy && recipe.Slot is null) != 1) ||
+             grades[0].HealthRestored >= w.LifeSkillRules!.OintmentHealing || grades[1].HealthRestored <= w.LifeSkillRules.OintmentHealing ||
+             grades[2].HealthRestored <= grades[1].HealthRestored))
+            throw new InvalidDataException($"{GradedMedicineSetup.ConfigurationPath}: invalid graded medicine definitions");
         var processed = s.Work.Select(work => work.Intent.Id).Concat(s.Receipts.Select(receipt => receipt.ActionId))
             .ToHashSet(StringComparer.Ordinal);
         processed.IntersectWith(w.ProcessedIntentIds);

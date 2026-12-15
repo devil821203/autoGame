@@ -10,10 +10,11 @@ public partial class LifeSkillPanel : VBoxContainer
     public event Action<ActionIntent>? Requested;
     public event Action<string, string, bool>? EquipmentProtectionChanged;
     private Label info=null!,status=null!;
-    private OptionButton patients=null!,recipes=null!,equipment=null!;
+    private OptionButton patients=null!,recipes=null!,equipment=null!, gradedOintments=null!;
     private Button exceptionalOintment = null!;
+    private Button useGradedOintment = null!;
     private Button equipmentLock = null!;
-    private readonly List<string> patientIds=[],recipeIds=[],gearIds=[];
+    private readonly List<string> patientIds=[],recipeIds=[],gearIds=[],ointmentIds=[];
     private readonly List<(Button Button,ActionKind Kind)> controls=[];
     public string DisplayText=>info.Text+"\n"+status.Text;
     public override void _Ready()
@@ -31,6 +32,15 @@ public partial class LifeSkillPanel : VBoxContainer
         {
             if (ReadWorld().LifeSystem?.ExceptionalOintment is { } medicine) Command(ActionKind.UseMedicine, medicine.ItemId);
         };
+        gradedOintments = new OptionButton { Name = "GradedOintments", Visible = false };
+        medicines.AddChild(gradedOintments);
+        useGradedOintment = new Button { Name = "UseGradedOintment", Text = "使用所選藥膏", Visible = false };
+        medicines.AddChild(useGradedOintment);
+        useGradedOintment.Pressed += () =>
+        {
+            if (SelectedOintment() is { } id) Command(ActionKind.UseMedicine, id);
+        };
+        gradedOintments.ItemSelected += _ => Refresh(ReadWorld());
         Add(medicines,"戰鬥使用止血散（取代本輪攻擊）",ActionKind.UseCombatMedicine);
         var gear=new HFlowContainer();AddChild(gear);equipment=new OptionButton();gear.AddChild(equipment);Add(gear,"穿戴",ActionKind.EquipCraftedItem);Add(gear,"卸下",ActionKind.UnequipCraftedItem);
         equipmentLock = new Button { Name = "EquipmentProtection" };
@@ -58,6 +68,8 @@ public partial class LifeSkillPanel : VBoxContainer
         return new("ui-life:"+w.NextSequence,w.ControlledCharacterId,target,resource,1,0,DecisionSource.Player,kind);
     }
     public void Command(ActionKind kind,string? item=null)=>Requested?.Invoke(Intent(ReadWorld(),kind,item));
+    private string? SelectedOintment() => gradedOintments.Selected >= 0 && gradedOintments.Selected < ointmentIds.Count
+        ? ointmentIds[gradedOintments.Selected] : null;
     public void SelectRecipe(string id){int n=recipeIds.IndexOf(id);if(n>=0)recipes.Select(n);}
     public void SelectEquipment(string id){int n=gearIds.IndexOf(id);if(n>=0)equipment.Select(n);}
     private static void Bind(OptionButton box,List<string> ids,IEnumerable<(string Id,string Name)> entries)
@@ -69,8 +81,18 @@ public partial class LifeSkillPanel : VBoxContainer
     public void Refresh(WorldState w)
     {
         if(info is null)return;
-        if(w.LifeSystem is not {} life){info.Text="此情境尚未啟用生活技能，請建立生活技能測試。";foreach(var c in controls)c.Button.Disabled=true;exceptionalOintment.Hide();equipmentLock.Hide();return;}
+        if(w.LifeSystem is not {} life){info.Text="此情境尚未啟用生活技能，請建立生活技能測試。";foreach(var c in controls)c.Button.Disabled=true;exceptionalOintment.Hide();gradedOintments.Hide();useGradedOintment.Hide();equipmentLock.Hide();return;}
         var a=w.Characters.Single(c=>c.Id==w.ControlledCharacterId);var s=a.LifeSkills??new();var r=w.LifeSkillRules!;
+        gradedOintments.Visible = useGradedOintment.Visible = life.GradedOintments is { Length: > 0 };
+        if (life.GradedOintments is { } grades)
+        {
+            Bind(gradedOintments, ointmentIds, grades.Select(item => (item.ItemId,
+                $"{w.Items.Single(definition => definition.Id == item.ItemId).Name}（{Inventory.Balance(w, a.Id, item.ItemId)}）")));
+            var chosen = grades.SingleOrDefault(item => item.ItemId == SelectedOintment());
+            string? error = chosen is null ? "請選擇一種藥膏。" : ActionValidator.Validate(w, Intent(w, ActionKind.UseMedicine, chosen.ItemId));
+            useGradedOintment.Disabled = error is not null;
+            useGradedOintment.TooltipText = error ?? $"在非戰鬥中最多恢復 {chosen!.HealthRestored} 氣血。";
+        }
         exceptionalOintment.Visible = life.ExceptionalOintment is not null;
         if (life.ExceptionalOintment is { } medicine)
         {

@@ -1,0 +1,23 @@
+[
+  {
+    "Item": { "Id": "crude-ointment", "Name": "粗製藥膏", "Category": "藥物" },
+    "Recipe": { "Id": "craft-crude-ointment", "Skill": "Pharmacy", "Inputs": { "herb": 1 }, "Output": "crude-ointment", "Ticks": 2, "RequiredLocation": "town" },
+    "Quality": "Crude",
+    "HealingMultiplier": 0.5,
+    "MinimumPharmacyLevel": 0
+  },
+  {
+    "Item": { "Id": "fine-ointment", "Name": "精製藥膏", "Category": "藥物" },
+    "Recipe": { "Id": "craft-fine-ointment", "Skill": "Pharmacy", "Inputs": { "herb": 4 }, "Output": "fine-ointment", "Ticks": 3, "RequiredLocation": "town" },
+    "Quality": "Fine",
+    "HealingMultiplier": 1.25,
+    "MinimumPharmacyLevel": 2
+  },
+  {
+    "Item": { "Id": "superior-ointment", "Name": "上品藥膏", "Category": "藥物" },
+    "Recipe": { "Id": "craft-superior-ointment", "Skill": "Pharmacy", "Inputs": { "herb": 5 }, "Output": "superior-ointment", "Ticks": 4, "RequiredLocation": "town" },
+    "Quality": "Superior",
+    "HealingMultiplier": 1.5,
+    "MinimumPharmacyLevel": 3
+  }
+]

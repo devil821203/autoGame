@@ -11,6 +11,57 @@ internal static class LifeSystemTests
     static void Begin(SimulationEngine e,ActionIntent i){e.Submit(i);var r=e.Step(false);Check(r.Single(x=>x.IntentId==i.Id).Accepted,"Rejected "+i.Kind+": "+r.Single(x=>x.IntentId==i.Id).Reason);}
     static void Stock(WorldState w,string owner,string item,long qty)=>w.Ledger.Add(new(w.NextSequence++,0,"test-stock:"+w.NextSequence,"$genesis",owner,item,qty,"Genesis"));
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("QT-D02 graded ointment recipes produce independently consumed and persisted qualities", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "pharmacist");
+            var world = PlayableDemoScenario.Create("藥膏品質", 73419, role, config);
+            var life = world.LifeSystem!;
+            var configured = config.Read<GradedMedicineSetup[]>(GradedMedicineSetup.ConfigurationPath);
+            var grades = life.GradedOintments!;
+            Check(grades.Select(item => item.Quality).SequenceEqual([MedicineQuality.Crude, MedicineQuality.Fine, MedicineQuality.Superior]) &&
+                life.ExceptionalOintment is { Quality: MedicineQuality.Exceptional, HealthRestored: 80 } &&
+                life.Recipes.Any(item => item.Output == "ointment"), "The five qualities replaced an existing recipe or collapsed stock IDs");
+            int index = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            string player = world.ControlledCharacterId;
+            var atWorkshop = world.Characters[index] with { HexPosition = world.HexMap!.Regional!.Regions[0].Town,
+                DemoLocationId = "town", LifeSkills = new() };
+            world.Characters[index] = atWorkshop;
+            Stock(world, player, "herb", configured.Sum(item => item.Recipe.Inputs["herb"]));
+            Check(ActionValidator.Validate(world, I("unskilled-upper-grade", ActionKind.CraftLifeItem, configured[^1].Recipe.Id, player, player)) is not null,
+                "A novice qualified for the superior recipe");
+            world.Characters[index] = atWorkshop with { LifeSkills = new(PharmacyExperience:
+                grades[^1].MinimumPharmacyLevel * world.LifeSkillRules!.ExperiencePerLevel) };
+            var engine = new SimulationEngine(world);
+            foreach (var entry in configured)
+            {
+                var craft = I("grade:" + entry.Item.Id, ActionKind.CraftLifeItem, entry.Recipe.Id, player, player);
+                var result = engine.ExecutePlayerActivity(craft);
+                Check(result.Accepted, result.Reason);
+                for (int step = 0; step < 8 && engine.Snapshot().LifeSystem!.Work.Any(work => work.Intent.Id == craft.Id); step++)
+                    engine.Step();
+            }
+            var saved = engine.Snapshot();
+            Check(configured.All(entry => Inventory.Balance(saved, player, entry.Item.Id) == 1 &&
+                saved.LifeSystem!.Receipts.Count(receipt => receipt.ActionId == "grade:" + entry.Item.Id && receipt.ActorId == player &&
+                    receipt.RecipeId == entry.Recipe.Id && receipt.Output == entry.Item.Id) == 1),
+                "A graded recipe did not settle exactly once: " + string.Join(", ", configured.Select(entry =>
+                    $"{entry.Item.Id} stock={Inventory.Balance(saved, player, entry.Item.Id)} receipts={saved.LifeSystem!.Receipts.Count(receipt => receipt.RecipeId == entry.Recipe.Id && receipt.ActorId == player)}")));
+            foreach (var grade in grades)
+            {
+                var wounded = WorldCodec.Deserialize(WorldCodec.Serialize(saved));
+                wounded.Characters[index] = wounded.Characters[index] with { Health = 10, SeverelyInjured = true };
+                var resumed = new SimulationEngine(wounded);
+                var use = I("consume-grade:" + grade.ItemId, ActionKind.UseMedicine, grade.ItemId, player, player);
+                var result = resumed.ExecutePlayerActivity(use);
+                Check(result.Accepted, result.Reason);
+                var healed = resumed.Snapshot();
+                Check(healed.Characters[index].Health == 10 + grade.HealthRestored && healed.Characters[index].SeverelyInjured &&
+                    Inventory.Balance(healed, player, grade.ItemId) == 0 &&
+                    healed.Ledger.Count(entry => entry.ActionId == use.Id && entry.ResourceId == grade.ItemId && entry.Reason == "MedicineConsumed") == 1,
+                    "Healing used the wrong rank, cleared the injury, or charged twice");
+            }
+        }),
         ("QT-D02 exceptional ointment uses its own recipe, stock and configured healing", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

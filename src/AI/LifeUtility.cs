@@ -5,7 +5,10 @@ namespace Cultivation.AI;
 public sealed record LifeObservation(CharacterState Actor,long Tick,DecisionSource Source,
     IReadOnlyDictionary<string,long> Stock,IReadOnlyList<CharacterState> PresentPatients,
     IReadOnlyList<LifeRecipe> Recipes,IReadOnlyList<CraftedEquipment> OwnedEquipment,
-    SpecialMedicine? ExceptionalOintment = null);
+    SpecialMedicine? ExceptionalOintment = null)
+{
+    public IReadOnlyList<SpecialMedicine>? GradedOintments { get; init; }
+}
 public static class LifeUtility
 {
     public static IEnumerable<ScoredAction> Evaluate(LifeObservation o)
@@ -23,8 +26,16 @@ public static class LifeUtility
         {
             if (o.Stock.GetValueOrDefault("ointment") > 0)
                 yield return Offer(ActionKind.UseMedicine,a.Id,"ointment",(100-a.Health)/3.0,"自用現有藥膏恢復生命");
-            else if (o.ExceptionalOintment is { } special && o.Stock.GetValueOrDefault(special.ItemId) > 0)
-                yield return Offer(ActionKind.UseMedicine,a.Id,special.ItemId,(100-a.Health)/3.0,"缺少普通藥膏，評估自用已持有的極品藥膏");
+            else
+            {
+                var alternatives = (o.GradedOintments ?? []).Concat(o.ExceptionalOintment is { } exceptional ? [exceptional] : []);
+                int missing = 100 - a.Health;
+                var suitable = alternatives.Where(item => o.Stock.GetValueOrDefault(item.ItemId) > 0)
+                    .OrderByDescending(item => Math.Min(item.HealthRestored, missing)).ThenBy(item => item.HealthRestored)
+                    .ThenBy(item => item.ItemId, StringComparer.Ordinal).FirstOrDefault();
+                if (suitable is not null)
+                    yield return Offer(ActionKind.UseMedicine, a.Id, suitable.ItemId, missing / 3.0, "自用已持有且適合氣血缺口的藥膏");
+            }
         }
         foreach(var g in o.OwnedEquipment)
             if(g.Slot=="weapon"&&a.EquippedWeaponId is null&&a.CraftedWeaponId is null||g.Slot=="armor"&&a.EquippedArmorId is null)

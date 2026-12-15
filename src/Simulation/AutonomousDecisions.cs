@@ -68,7 +68,7 @@ internal static class AutonomousDecisions
                 PaidLifeServices.Evaluate(w, actor, source, localActors).Any(c => c.Intent.ResourceId == "medical" && ValidateCandidate(c.Intent) is null);
             if (w.HexMap?.Regional?.Frontier is not null && !canRequestHealing && !actor.SeverelyInjured &&
                 actor.Health is > 0 and < 70 && (Inventory.Balance(w, actor.Id, "ointment") > 0 ||
-                    w.LifeSystem?.ExceptionalOintment is { } special && Inventory.Balance(w, actor.Id, special.ItemId) > 0))
+                    w.LifeSystem?.AlternateOintments().Any(item => Inventory.Balance(w, actor.Id, item.ItemId) > 0) == true))
             {
                 var selfCare=LifeDecisions.Evaluate(w,actor,source).FirstOrDefault(choice=>choice.Intent.Kind==ActionKind.UseMedicine);
                 if(selfCare is not null && QueuePriority(selfCare.Intent,selfCare.Reason,selfCare.Score))

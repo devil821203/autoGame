@@ -28,7 +28,27 @@ public partial class Main
             characterAttributes.PopupCentered();
             if(WorldCodec.Digest(engine.Snapshot())!=digest||!characterAttributes.DisplayText.Contains("製藥：Lv.0｜熟練 10")||!characterJournal.DisplayText.Contains("開始觀察"))throw new InvalidOperationException("Life save or attributes failed");
             characterAttributes.Hide();
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "pharmacist");
+            var demo = PlayableDemoScenario.Create("藥膏介面驗收", 73419, role);
+            int actorIndex = demo.Characters.FindIndex(actor => actor.Id == demo.ControlledCharacterId);
+            string actorId = demo.ControlledCharacterId;
+            demo.Characters[actorIndex] = demo.Characters[actorIndex] with { Health = 20 };
+            var grade = demo.LifeSystem!.GradedOintments!.Single(item => item.Quality == MedicineQuality.Crude);
+            demo.Ledger.Add(new(demo.NextSequence++, 0, "graded-medicine-ui-dose", "$genesis", actorId, grade.ItemId, 1, "Genesis"));
+            engine = new(demo);
+            Render();
+            var choices = (OptionButton)lifeSkills.FindChild("GradedOintments", true, false);
+            var useGrade = (Button)lifeSkills.FindChild("UseGradedOintment", true, false);
+            if (!choices.Visible || choices.ItemCount != 3) throw new InvalidOperationException("Graded medicine choices missing.");
+            choices.Select(0);
+            choices.EmitSignal(OptionButton.SignalName.ItemSelected, 0);
+            if (useGrade.Disabled) throw new InvalidOperationException("The held medicine could not be selected.");
+            useGrade.EmitSignal(BaseButton.SignalName.Pressed);
+            var healed = engine.Snapshot();
+            if (healed.Characters[actorIndex].Health != 20 + grade.HealthRestored || Inventory.Balance(healed, actorId, grade.ItemId) != 0)
+                throw new InvalidOperationException("The selected grade did not consume one real dose and apply its effect.");
             GD.Print("LIFE_EQUIPMENT_PROTECTION_PASS");
+            GD.Print("LIFE_MEDICINE_GRADES_PASS");
             GD.Print("LIFE_SKILLS_UI_SMOKE_PASS: scenario, severe treatment, pharmacy, smithing, quality equipment, equip, attributes, journal, save/load");GetTree().Quit();
         }
         catch(Exception e){GD.PrintErr("LIFE_SKILLS_UI_SMOKE_FAIL: "+e);GetTree().Quit(1);}
