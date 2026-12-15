@@ -117,7 +117,7 @@ public static class ActionValidator
         if (string.IsNullOrWhiteSpace(intent.ResourceId) || intent.Quantity <= 0) return "Invalid resource or quantity";
         if (intent.DurationTicks < 0 || intent.DurationTicks > long.MaxValue - world.Clock.Tick) return "Invalid duration";
         if (Inventory.Balance(world, intent.ActorId, intent.ResourceId) < intent.Quantity) return "Insufficient resources";
-        if (actor.EquippedWeaponId == intent.ResourceId || actor.CraftedWeaponId == intent.ResourceId || actor.EquippedArmorId == intent.ResourceId) return "Unequip weapon before transferring it";
+        if (EquipmentSlots.Contains(actor, intent.ResourceId)) return "Unequip item before transferring it";
         if (!InventoryCapacity.CanReceive(world, intent.TargetId, intent.ResourceId, intent.Quantity)) return "Recipient capacity exceeded";
         return null;
     }

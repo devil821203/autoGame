@@ -8,6 +8,20 @@ internal static class EquipmentRepairTests
     private static string Gear(WorldState w,string actor="player")=>w.EquipmentDurability!.LegacyWeapons.First(g=>Inventory.Balance(w,actor,g.Id)==1).Id;
     private static ActionIntent Repair(WorldState w,string id="repair-test",string actor="player",string? smith=null)=>new(id,actor,smith??actor,Gear(w,actor),1,0,actor==w.ControlledCharacterId?DecisionSource.Player:DecisionSource.Npc,ActionKind.RepairEquipment);
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("C11 eight-slot display resolves legacy and crafted main-hand equipment without duplicating it", () =>
+        {
+            var world = EquipmentRepairScenario.Create();
+            var actor = world.Characters.Single(character => character.Id == world.ControlledCharacterId);
+            var legacy = actor with { EquippedWeaponId = "iron-sword" };
+            var crafted = actor with { EquippedWeaponId = null, CraftedWeaponId = "gear:sword", EquippedArmorId = "gear:armor" };
+            var slots = Enum.GetValues<EquipmentSlot>();
+            Check(slots.Length == 8 && EquipmentSlots.Equipped(legacy, EquipmentSlot.MainHand) == "iron-sword",
+                "Legacy main-hand item is missing");
+            Check(EquipmentSlots.Equipped(crafted, EquipmentSlot.MainHand) == "gear:sword" &&
+                EquipmentSlots.Equipped(crafted, EquipmentSlot.UpperBody) == "gear:armor" &&
+                slots.Count(slot => EquipmentSlots.Equipped(crafted, slot) is not null) == 2,
+                "Crafted weapon or armor was omitted or duplicated");
+        }),
         ("R8 self repair reserves material and equipment until exact completion",()=>{
             var w=EquipmentRepairScenario.Create();string gear=Gear(w);long material=Inventory.Balance(w,"player","iron-material");var e=new SimulationEngine(w);
             e.Submit(Repair(w));e.AdvanceTo(0);var started=e.Snapshot();

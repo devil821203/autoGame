@@ -153,6 +153,7 @@ public static class WorldCodec
         return actor with
         {
             AutonomousPriorities = actor.AutonomousPriorities?.ToArray(),
+            AdditionalEquipment = actor.AdditionalEquipment is null ? null : new(actor.AdditionalEquipment),
             CurrentAttributeModifiers=actor.CurrentAttributeModifiers?.ToDictionary(pair=>pair.Key,
                 pair=>pair.Value is null ? null! : new Dictionary<MortalAttribute,long>(pair.Value),StringComparer.Ordinal)!,
             MortalCultivation=cultivation is null ? null : cultivation with

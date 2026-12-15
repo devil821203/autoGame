@@ -104,6 +104,10 @@ public partial class Main
                 throw new InvalidOperationException("A nearby NPC's private finance was displayed in player mode");
             characterAttributes.SelectActor(player);
             GD.Print("PLAYER_PERSONAL_FINANCE_PASS");
+            foreach (string slot in new[] { "頭部", "上身", "下身", "鞋履", "主手", "副手", "飾品 1", "飾品 2" })
+                if (!characterAttributes.DisplayText.Contains(slot + "：", StringComparison.Ordinal))
+                    throw new InvalidOperationException($"Equipment slot is missing: {slot}");
+            GD.Print("PLAYER_EQUIPMENT_SLOTS_PASS");
             if (!mortalCultivation.DetailsText.Contains("修練中") || !characterAttributes.DisplayText.Contains("修練中") ||
                 mortalCultivation.DetailsText.Contains(studyId) || characterAttributes.DisplayText.Contains(studyId) ||
                 !MortalCultivationPanel.Describe(active, active.Characters.Single(actor => actor.Id == player)).Contains(studyId))

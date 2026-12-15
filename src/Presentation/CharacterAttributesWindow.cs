@@ -191,8 +191,27 @@ public partial class CharacterAttributesWindow : Window
         else if (a.MortalCultivation is null)
             lines.Add("\n精神力、靈力與性命炁屬性未在此情境啟用。");
         if (a.MortalCultivation is not null) lines.Add("\n【凡人修為】\n" + MortalCultivationPanel.Describe(w, a, showActionDiagnostics: !PlayerKnowledgeOnly));
-        var equipped=new[]{a.CraftedWeaponId,a.EquippedWeaponId,a.EquippedArmorId}.Where(id=>id is not null).Select(id=>id!).ToArray();
-        if(equipped.Length>0)lines.Add("\n【裝備耐久】\n"+string.Join("\n",equipped.Select(id=>$"{w.Items.SingleOrDefault(i=>i.Id==id)?.Name??id}：{EquipmentCondition.Description(w,id)}")));
+        lines.Add("\n【普通裝備】");
+        foreach (var slot in Enum.GetValues<EquipmentSlot>())
+        {
+            string name = slot switch
+            {
+                EquipmentSlot.Head => "頭部",
+                EquipmentSlot.UpperBody => "上身",
+                EquipmentSlot.LowerBody => "下身",
+                EquipmentSlot.Footwear => "鞋履",
+                EquipmentSlot.MainHand => "主手",
+                EquipmentSlot.OffHand => "副手",
+                EquipmentSlot.AccessoryOne => "飾品 1",
+                EquipmentSlot.AccessoryTwo => "飾品 2",
+                _ => throw new ArgumentOutOfRangeException(nameof(slot))
+            };
+            string? id = EquipmentSlots.Equipped(a, slot);
+            bool locked = slot == EquipmentSlot.OffHand && w.LifeSystem is { } equipmentRuntime &&
+                EquipmentSlots.OffHandLocked(a, equipmentRuntime);
+            lines.Add(locked ? $"{name}：雙手武器占用" : id is null ? $"{name}：空" :
+                $"{name}：{w.Items.SingleOrDefault(item => item.Id == id)?.Name ?? id}｜{EquipmentCondition.Description(w, id)}");
+        }
         string output=string.Join("\n",lines); if(details.Text!=output) details.Text=output;
     }
 }

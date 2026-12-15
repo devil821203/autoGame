@@ -11,6 +11,45 @@ internal static class LifeSystemTests
     static void Begin(SimulationEngine e,ActionIntent i){e.Submit(i);var r=e.Step(false);Check(r.Single(x=>x.IntentId==i.Id).Accepted,"Rejected "+i.Kind+": "+r.Single(x=>x.IntentId==i.Id).Reason);}
     static void Stock(WorldState w,string owner,string item,long qty)=>w.Ledger.Add(new(w.NextSequence++,0,"test-stock:"+w.NextSequence,"$genesis",owner,item,qty,"Genesis"));
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("QT-C04 ordinary equipment fills compatible slots and enforces two-handed conflicts", () =>
+        {
+            var world = World();
+            var baseRecipe = world.LifeSystem!.Recipes.Single(recipe => recipe.Id == "iron-sword");
+            foreach (string material in baseRecipe.Inputs.Keys) Stock(world, "player", material, 100);
+            foreach (string slot in new[] { "two-handed-weapon", "off-hand", "accessory" })
+                world.LifeSystem.Recipes.Add(baseRecipe with { Id = "fixture-" + slot, Slot = slot });
+            var engine = new SimulationEngine(world);
+            string Craft(string slot, string id)
+            {
+                Begin(engine, I(id, ActionKind.CraftLifeItem, "fixture-" + slot));
+                Steps(engine, baseRecipe.Ticks);
+                return "gear:" + id;
+            }
+            string twoHanded = Craft("two-handed-weapon", "two-handed");
+            string offHand = Craft("off-hand", "off-hand");
+            string first = Craft("accessory", "accessory-first");
+            string second = Craft("accessory", "accessory-second");
+            string third = Craft("accessory", "accessory-third");
+            Begin(engine, I("equip-secondary", ActionKind.EquipCraftedItem, offHand));
+            Check(ActionValidator.Validate(engine.Snapshot(), I("blocked-two", ActionKind.EquipCraftedItem, twoHanded)) is not null,
+                "Two-handed equipment displaced the off-hand item");
+            Begin(engine, I("remove-secondary", ActionKind.UnequipCraftedItem, offHand));
+            Begin(engine, I("equip-two", ActionKind.EquipCraftedItem, twoHanded));
+            Begin(engine, I("equip-first", ActionKind.EquipCraftedItem, first));
+            Begin(engine, I("equip-second", ActionKind.EquipCraftedItem, second));
+            var restored = WorldCodec.Deserialize(WorldCodec.Serialize(engine.Snapshot()));
+            WorldIntegrity.Validate(restored);
+            var player = restored.Characters.Single(character => character.Id == "player");
+            Check(EquipmentSlots.Equipped(player, EquipmentSlot.MainHand) == twoHanded &&
+                EquipmentSlots.OffHandLocked(player, restored.LifeSystem!) &&
+                EquipmentSlots.Equipped(player, EquipmentSlot.AccessoryOne) == first &&
+                EquipmentSlots.Equipped(player, EquipmentSlot.AccessoryTwo) == second,
+                "Equipment assignments or two-handed occupancy did not survive save");
+            Check(ActionValidator.Validate(restored, I("blocked-off", ActionKind.EquipCraftedItem, offHand)) is not null &&
+                ActionValidator.Validate(restored, I("blocked-third", ActionKind.EquipCraftedItem, third)) is not null &&
+                ActionValidator.Validate(restored, I("blocked-transfer", ActionKind.Transfer, first, "npc:00")) is not null,
+                "Equipped items bypassed slot or custody conflicts");
+        }),
         ("S06 Demo iron refinement uses real ore and settles only once after restoring", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

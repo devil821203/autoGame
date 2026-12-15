@@ -57,9 +57,10 @@ internal static class LifeActions
             return i.ResourceId is not ("ointment" or "bleeding-powder")||a.Health is <=0 or >=100||Inventory.Balance(w,a.Id,i.ResourceId)<1||i.ResourceId=="bleeding-powder"&&life.Effects.Any(e=>e.ActorId==a.Id)?"Medicine unavailable or no healing needed":null;
         var gear=life.Equipment.SingleOrDefault(g=>g.Id==i.ResourceId);
         if(gear is null||Inventory.Balance(w,a.Id,gear.Id)!=1)return "Equipment not owned";
-        if(i.Kind==ActionKind.EquipCraftedItem)
-            return gear.Slot=="weapon"?(a.EquippedWeaponId is not null||a.CraftedWeaponId is not null?"Unequip weapon first":null):a.EquippedArmorId is not null?"Unequip armor first":null;
-        return a.CraftedWeaponId!=gear.Id&&a.EquippedArmorId!=gear.Id?"Equipment not equipped":null;
+        if (i.Kind == ActionKind.EquipCraftedItem)
+            return EquipmentSlots.Contains(a, gear.Id) || FindEquipSlot(a, gear, life) is null
+                ? "This equipment is already in use or its slot is occupied" : null;
+        return EquipmentSlots.Contains(a, gear.Id) ? null : "Equipment not equipped";
     }
     internal static void Execute(WorldState w,ActionIntent i)
     {
@@ -88,12 +89,37 @@ internal static class LifeActions
             ActionExecutor.Emit(w,i.Id,"MedicineUsed",$"{a.Id}:{i.ResourceId}");return;
         }
         var g=life.Equipment.Single(g=>g.Id==i.ResourceId);bool equip=i.Kind==ActionKind.EquipCraftedItem;
-        w.Characters[index]=a with {CraftedWeaponId=g.Slot=="weapon"?(equip?g.Id:null):a.CraftedWeaponId,EquippedArmorId=g.Slot=="armor"?(equip?g.Id:null):a.EquippedArmorId};
+        var slot = equip ? FindEquipSlot(a, g, life)!.Value :
+            EquipmentSlots.Destinations(g.Slot).Single(candidate => EquipmentSlots.Equipped(a, candidate) == g.Id);
+        w.Characters[index] = slot switch
+        {
+            EquipmentSlot.MainHand => a with { CraftedWeaponId = equip ? g.Id : null },
+            EquipmentSlot.UpperBody => a with { EquippedArmorId = equip ? g.Id : null },
+            _ => a with { AdditionalEquipment = UpdateAdditionalEquipment(a, slot, equip ? g.Id : null) }
+        };
         RecomputeEquipment(w,a.Id);ActionExecutor.Emit(w,i.Id,"LifeEquipmentChanged",$"{a.Id}:{i.Kind}:{g.Id}");
+    }
+    private static EquipmentSlot? FindEquipSlot(CharacterState actor, CraftedEquipment gear, LifeSystemState life)
+    {
+        if (gear.Slot == "two-handed-weapon" && EquipmentSlots.Equipped(actor, EquipmentSlot.OffHand) is not null ||
+            gear.Slot == "off-hand" && EquipmentSlots.OffHandLocked(actor, life))
+            return null;
+        foreach (var slot in EquipmentSlots.Destinations(gear.Slot))
+            if (EquipmentSlots.Equipped(actor, slot) is null) return slot;
+        return null;
+    }
+
+    private static SortedDictionary<EquipmentSlot, string>? UpdateAdditionalEquipment(
+        CharacterState actor, EquipmentSlot slot, string? id)
+    {
+        SortedDictionary<EquipmentSlot, string> items = actor.AdditionalEquipment is { } existing ? new(existing) : [];
+        if (id is null) items.Remove(slot);
+        else items.Add(slot, id);
+        return items.Count == 0 ? null : items;
     }
     internal static void RecomputeEquipment(WorldState w,string id)
     {
-        int n=w.Characters.FindIndex(c=>c.Id==id);var a=w.Characters[n];var gear=w.LifeSystem!.Equipment.Where(g=>(g.Id==a.CraftedWeaponId||g.Id==a.EquippedArmorId)&&EquipmentCondition.Intact(w,g.Id)).ToArray();
+        int n=w.Characters.FindIndex(c=>c.Id==id);var a=w.Characters[n];var gear=w.LifeSystem!.Equipment.Where(g=>EquipmentSlots.Contains(a,g.Id)&&EquipmentCondition.Intact(w,g.Id)).ToArray();
         w.Characters[n]=a with {EquipmentAttackBonus=gear.Sum(g=>g.Attack),EquipmentDefenseBonus=gear.Sum(g=>g.Defense)};
     }
     private static void Gain(WorldState w,string id,LifeSkillKind kind)

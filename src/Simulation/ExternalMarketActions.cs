@@ -35,7 +35,7 @@ public static class ExternalMarketActions
         bool buy=i.Kind==ActionKind.ExternalMarketBuy;
         var recipe=w.LifeSystem?.Recipes.SingleOrDefault(r=>r.Output==definition&&r.Slot is not null);
         if(buy&&(i.ResourceId!=definition||recipe is not null&&i.Quantity!=1))return "Equipment purchases require one catalog item";
-        if(!buy&&w.Characters.Any(c=>c.CraftedWeaponId==i.ResourceId||c.EquippedArmorId==i.ResourceId||c.EquippedWeaponId==i.ResourceId))return "Unequip item before sale";
+        if(!buy&&w.Characters.Any(c=>EquipmentSlots.Contains(c,i.ResourceId)))return "Unequip item before sale";
         long total;
         try{total=ExternalMarketPricing.Total(w,i.ResourceId,i.Quantity,buy);}catch(OverflowException){return "External market price overflow";}
         if(total<1)return "Batch price below one money";

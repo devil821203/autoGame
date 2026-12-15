@@ -6,7 +6,7 @@ public static class EquipmentRepairActions
 {
     public static bool Busy(WorldState w,string actor)=>w.Time?.EquipmentRepair?.Work.Any(t=>t.Intent.ActorId==actor||t.Intent.TargetId==actor)==true;
     public static bool Locked(WorldState w,string equipment)=>w.Time?.EquipmentRepair?.Work.Any(t=>t.Intent.ResourceId==equipment)==true;
-    private static bool Equipped(CharacterState c,string id)=>c.EquippedWeaponId==id||c.CraftedWeaponId==id||c.EquippedArmorId==id;
+    private static bool Equipped(CharacterState c,string id)=>EquipmentSlots.Contains(c,id);
     private static string Slot(WorldState w,string id)=>w.EquipmentDurability!.LegacyWeapons.Any(g=>g.Id==id)?"weapon":w.LifeSystem!.Equipment.Single(g=>g.Id==id).Slot;
     private static bool Battle(WorldState w,string actor)=>BoardBattleActions.Participant(w,actor)||CombatActions.Active(w,actor) is not null;
     public static bool SameLocation(CharacterState owner, CharacterState worker) =>
