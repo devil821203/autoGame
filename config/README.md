@@ -675,3 +675,7 @@ settlements/playable-demo-shop-tax.json 的候選交易稅率與減免上限為1
 life/playable-demo-spirit-tonic.json 設定候選養神飲，兩份藥草、三刻、製藥一級及回復四點神元。僅現有神元缺額可飲用，沿用真的物品帳本與有效上限。舊快照缺養神飲欄位維持原行為。
 
 settlements/playable-demo-happiness.json 的糧食、住房、安全、薪資、醫療、淡水權重合計100。候選每日最多變動5分、住房目標占用0.8、淡水不足及普通依序為0.25、0.75。正向出生進度額外候選最大增減25%，零或缺欄沿用原出生公式；不改實際消費、年齡及死亡規則。
+
+settlements/playable-demo-rank.json 的新 Demo 候選是升級條件連續三日且幸福度至少60，衰退條件連續十五日且幸福度不高於45。使用原有等級、公共住房與升級成本、既有村域淡水及鄰近合法用地。降級保留資產、居民及憑證。舊快照缺規則仍沿用原流程。
+
+world/playable-demo-wild-hunting.json 的 AuditRegionalCoverage 啟用獨立日報中的小型獵物分區覆蓋、巢穴、靈狼數及最高階；是新局診斷快照，不改原獵物資源或獵獲機率。
