@@ -55,3 +55,9 @@ reserve-year D11_SEGMENTED_PAYLOAD_AUDIT_PASS bytes=528948363 sha256=C6B8AAEC3F6
 reserve-year seed=73419 yearly_payload_and_world_equal
 reserve-year seed=73420 yearly_payload_and_world_equal
 重現 `--demo-soak-level <root> <seed> L2 --diagnostics`、`--demo-soak-periods <root> <seed> 120 120`、`--demo-resume-audit <root> <seed>`、`--demo-segmented-payload-audit <year.sqlite>`、`--compare-worlds <reference-year.sqlite> <candidate-year.sqlite>`。原始 `.tools/s10-architecture-audit/reserve-{config-preflight,L2-*,periods-*,checkpoint-*,payload-*,world-*,verified}.log` 及 `reserve-levels-status.jsonl`。
+
+2026-12-15 11:18（台灣）：診斷尾段與獨立計時，起始基準 dev/41ce089。
+實際建置 `dotnet build tests/Acceptance/Acceptance.csproj -c Release -o .tools/s10-architecture-audit/diagnostic-tail/bin --no-restore /p:UseSharedCompilation=false -m:1`，0 警告、0 錯誤。`dotnet <Acceptance.dll>` 原工作樹 780/780，失敗 0。
+73419 `--demo-soak-level <plain> 73419 L0`，`--demo-soak-level <resumed> 73419 L0 --stop-after-day 1 --diagnostics`，續作移除停點參數；相同結束日再呼叫一次。日 1 與日 2–7 分別累計。兩種模式 7 組日報 SHA-256 相同，分段 34699685 bytes、SHA-256 DB27A92C062A70709746A7F8DC1A077DD9C44FB81A865E2FE7E4ACA22A3C23CC；`--demo-resume-audit <resumed> 73419` 和兩份 `--demo-segmented-payload-audit <sqlite>` 通過。
+73420 `--demo-soak-level <month> 73420 L1 --diagnostics` 第 1–30 日，共 53391 已處理／1198 丟棄，完整 30 日與部分年度各一。驗證快照及檢查點只於存檔日有時間，日報相等且完成重跑不重複發布統計。
+原始檔 `.tools/s10-architecture-audit/diagnostic-tail/{build,plain,start,resume,noop,month,plain-payload,resume-payload,resume-audit,verify,acceptance}.log`。PowerShell 指令檔受主機執行政策限制，同段檢核以命令區塊執行，`DIAGNOSTIC_PROFILE_VERIFY_PASS`。原版正式長跑仍使用原先二進位。

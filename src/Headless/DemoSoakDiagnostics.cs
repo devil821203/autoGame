@@ -38,7 +38,9 @@ internal sealed class DemoSoakDiagnostics(ulong seed, int daysPerYear, long star
     private TimeSpan pause;
     private int generation0, generation1, generation2;
     private long processed, discarded;
-    private double clone, decisions, validation, advance, report, checkpoint;
+    private double clone, decisions, validation, advance, report, snapshot, checkpoint;
+    private long lastDay = startDay;
+    private DemoSoakCounters? lastCounters;
 
     internal void BeginDay(SimulationEngine engine)
     {
@@ -51,7 +53,7 @@ internal sealed class DemoSoakDiagnostics(ulong seed, int daysPerYear, long star
         generation1 = GC.CollectionCount(1);
         generation2 = GC.CollectionCount(2);
         processed = discarded = 0;
-        clone = decisions = validation = advance = report = checkpoint = 0;
+        clone = decisions = validation = advance = report = snapshot = checkpoint = 0;
         started = Stopwatch.GetTimestamp();
     }
 
@@ -66,8 +68,9 @@ internal sealed class DemoSoakDiagnostics(ulong seed, int daysPerYear, long star
     }
 
     internal void AdvanceFinished() => advance = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-    internal void ReportFinished() => report = Stopwatch.GetElapsedTime(started).TotalMilliseconds - advance;
-    internal void CheckpointFinished() => checkpoint = Stopwatch.GetElapsedTime(started).TotalMilliseconds - advance - report;
+    internal void SnapshotFinished(long phaseStarted) => snapshot = Stopwatch.GetElapsedTime(phaseStarted).TotalMilliseconds;
+    internal void ReportFinished(long phaseStarted) => report += Stopwatch.GetElapsedTime(phaseStarted).TotalMilliseconds;
+    internal void CheckpointFinished(long phaseStarted) => checkpoint = Stopwatch.GetElapsedTime(phaseStarted).TotalMilliseconds;
 
     internal void Complete(long day, DemoSoakCounters after, string payload, string? checkpointPath)
     {
@@ -77,7 +80,8 @@ internal sealed class DemoSoakDiagnostics(ulong seed, int daysPerYear, long star
         {
             Seed = seed, Day = day, Processed = processed, Discarded = discarded, Counters = after,
             AdvanceMs = advance, CloneMs = clone, DecisionMs = decisions, AdvanceValidationMs = validation,
-            ReportMs = report, CheckpointMs = checkpoint, TotalMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+            ReportMs = report, SnapshotMs = snapshot, CheckpointMs = checkpoint,
+            TotalMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds,
             CpuMs = (process.TotalProcessorTime - cpu).TotalMilliseconds, AllocatedBytes = allocatedBytes,
             WorkingSetBytes = process.WorkingSet64, ProcessPeakBytes = process.PeakWorkingSet64,
             GcPauseMs = (GC.GetTotalPauseDuration() - pause).TotalMilliseconds,
@@ -85,24 +89,34 @@ internal sealed class DemoSoakDiagnostics(ulong seed, int daysPerYear, long star
             Generation2 = GC.CollectionCount(2) - generation2, ReportBytes = Encoding.UTF8.GetByteCount(payload),
             CheckpointBytes = checkpointPath is null ? (long?)null : new FileInfo(checkpointPath).Length
         }));
+        lastDay = day;
+        lastCounters = after;
         month.Add(processed, discarded, before, after);
         year.Add(processed, discarded, before, after);
         if (day % 30 == 0)
         {
-            Print("30-day", month, day, after);
+            Print("30-day", month, day, after, 30);
             month = new(day + 1);
         }
         if (day % daysPerYear == 0)
         {
-            Print("year", year, day, after);
+            Print("year", year, day, after, daysPerYear);
             year = new(day + 1);
         }
     }
 
-    private void Print(string period, Totals totals, long day, DemoSoakCounters after) =>
+    internal void Finish()
+    {
+        if (lastCounters is not { } after) return;
+        if (month.FirstDay <= lastDay) Print("30-day", month, lastDay, after, 30);
+        if (year.FirstDay <= lastDay) Print("year", year, lastDay, after, daysPerYear);
+    }
+
+    private void Print(string period, Totals totals, long day, DemoSoakCounters after, int periodDays) =>
         Console.WriteLine("D11_PROFILE_PERIOD " + JsonSerializer.Serialize(new
         {
             Seed = seed, Period = period, FirstCoveredDay = totals.FirstDay, LastCoveredDay = day,
+            Complete = day - totals.FirstDay + 1 == periodDays,
             totals.Processed, totals.Discarded, totals.Decisions, totals.CompletedActions,
             totals.LedgerRows, totals.HistoryEvents, AtClose = after
         }));

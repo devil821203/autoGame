@@ -118,7 +118,10 @@ public static class DemoSoak
             long day = time/dayLength;
             bool milestone = day % daysPerYear == 0 && day / daysPerYear is 1 or 10 or 50 or 100;
             bool needsCheckpoint = milestone || day % checkpointDays == 0 || time == end;
+            long snapshotStarted = meter is not null && needsCheckpoint ? Stopwatch.GetTimestamp() : 0;
             var snapshot = needsCheckpoint ? engine.Snapshot() : null;
+            if (snapshotStarted != 0) meter!.SnapshotFinished(snapshotStarted);
+            long reportStarted = meter is null ? 0 : Stopwatch.GetTimestamp();
             var sample = engine.CaptureDemoDailySample(resources.Cursor);
             resources.Append(sample.Ledger);
             string report = Path.Combine(root, $"day-{day:D6}.json");
@@ -135,24 +138,31 @@ public static class DemoSoak
                     throw new InvalidDataException($"Replayed day differs from its published report: {report}", error);
                 }
             }
-            meter?.ReportFinished();
+            meter?.ReportFinished(reportStarted);
             var counters = meter is null ? null : engine.CaptureDemoSoakCounters();
 
             if (snapshot is not null)
             {
+                long checkpointStarted = meter is null ? 0 : Stopwatch.GetTimestamp();
                 // Release the live state before verifying a milestone by deserializing the entire world.
                 if (milestone || time == end) engine = null;
                 var verified = PublishCheckpoint(store, ref snapshot, checkpoint,
                     milestone ? Path.Combine(root, $"year-{day / daysPerYear}.sqlite") : null);
                 if (time < end && verified is not null)
                     engine = new SimulationEngine(verified);
-                meter?.CheckpointFinished();
+                meter?.CheckpointFinished(checkpointStarted);
             }
-            if (!alreadyReported) PublishDailyReport(report, payload);
+            if (!alreadyReported)
+            {
+                reportStarted = meter is null ? 0 : Stopwatch.GetTimestamp();
+                PublishDailyReport(report, payload);
+                meter?.ReportFinished(reportStarted);
+            }
             if (meter is not null)
                 meter.Complete(day, counters!, payload, needsCheckpoint ? checkpoint : null);
             Console.WriteLine($"D11_DAY seed={seed} day={day} world_seconds={time}");
         }
+        meter?.Finish();
         if (end < horizon)
             Console.WriteLine($"D11_PAUSED seed={seed} day={time / dayLength} world_seconds={time}");
     }
