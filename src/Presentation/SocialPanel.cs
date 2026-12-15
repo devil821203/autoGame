@@ -55,18 +55,35 @@ public partial class SocialPanel : VBoxContainer
         var offers = w.SocialOffers.Where(o => o.ToId == actor.Id && o.Status == SocialOfferStatus.Pending).ToArray();
         UpdateOptions(incoming, ref offerIds, offers.Select(o => o.Id).ToArray(), offers.Select(o => o.Kind + ":" + o.FromId));
         var history = w.SocialOffers.Where(o => !PlayerKnowledgeOnly || o.FromId == actor.Id || o.ToId == actor.Id);
-        var relationships = w.Relationships.Where(r => !PlayerKnowledgeOnly || r.FromId == actor.Id || r.ToId == actor.Id);
+        var relationships = w.Relationships.Where(r => !PlayerKnowledgeOnly || r.FromId == actor.Id);
         var memberships = w.Characters.Where(c => (!PlayerKnowledgeOnly || c.Id == actor.Id) && (c.MentorId is not null || c.OrganizationId is not null));
         details.Text = w.SocialRules is null ? "此世界未啟用社交；請建立社交新情境。" :
             "邀請\n" + string.Join("\n", history.TakeLast(20).Select(o => $"{o.FromId} → {o.ToId}: {o.Kind} / {o.Status} / 截止 {(o.ExpiresAtSeconds is {} due?$"{due}秒（剩餘{Math.Max(0,due-w.Time!.DiscreteEvents!.WorldTime)}秒）":o.ExpiresTick+" Tick")}")) +
             "\n\n稀疏關係（僅保存已互動關係）\n" + string.Join("\n", relationships.TakeLast(30).Select(r =>
                 $"{r.FromId} → {r.ToId}｜好感 {r.Affinity}｜信任 {r.Trust}｜仇恨 {r.Grudge}｜合作 {r.Cooperating}" +
-                (w.SocialRules.RelationshipDetails is null ? "" : $"｜熟悉 {r.Familiarity}｜敬畏 {r.Awe}"))) +
+                (w.SocialRules.RelationshipDetails is null ? "" : $"｜熟悉 {r.Familiarity}｜敬畏 {r.Awe}") +
+                (r.LastInteraction is { } interaction ? $"｜最近互動 {InteractionName(interaction.Kind)}（第 {interaction.Tick} 刻）" : ""))) +
             "\n\n師徒與成員\n" + string.Join("\n", memberships.Select(c => $"{c.Name}: 師父 {c.MentorId ?? "無"}, 組織 {c.OrganizationId ?? "無"}, 職位 {c.Position}")) +
             $"\n\n授課原價 {w.SocialRules!.LessonPrice} 錢財；玩家師父目前報價：" +
             (actor.MentorId is null ? "無師父" : SocialPricing.Lesson(w.SocialRules, w.Relationships.FirstOrDefault(r => r.FromId == actor.MentorId && r.ToId == actor.Id)?.Trust ?? 0).ToString()) +
             $"；互動冷卻 {w.SocialRules.CooldownTicks} Tick。任免、政策及獎勵請至「組織治理」。";
     }
+
+    private static string InteractionName(RelationshipInteractionKind? kind) => kind switch
+    {
+        RelationshipInteractionKind.Cooperation => "合作",
+        RelationshipInteractionKind.Apprenticeship => "收徒",
+        RelationshipInteractionKind.Recruitment => "招募",
+        RelationshipInteractionKind.Succession => "接任",
+        RelationshipInteractionKind.Assistance => "互助",
+        RelationshipInteractionKind.Lesson => "授課",
+        RelationshipInteractionKind.Trade => "成交",
+        RelationshipInteractionKind.Mission => "委託",
+        RelationshipInteractionKind.Reward => "獎勵",
+        RelationshipInteractionKind.Expulsion => "驅逐",
+        RelationshipInteractionKind.Attack => "受襲",
+        _ => "歷史互動"
+    };
 
     private bool CanContact(WorldState world, CharacterState actor, CharacterState peer) =>
         peer.Id != actor.Id && peer.RegionId == actor.RegionId && !peer.Hostile &&

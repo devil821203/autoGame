@@ -80,10 +80,10 @@ internal static class MissionActions
         ActionExecutor.Transfer(w, i with { Quantity = payment, ResourceId = "spirit-stone" }, Account(mission.Id), i.ActorId, "MissionPayment");
         w.Deliveries.Add(new(i.Id, mission.Id, w.Clock.Tick, i.ActorId, quantity, payment));
         var leader = w.Organizations.Single(o => o.Id == mission.OrganizationId).LeaderId;
-        if (leader is not null) SocialActions.Adjust(w, leader, i.ActorId, 1, 1, 0, actionId: i.Id);
+        if (leader is not null) SocialActions.Adjust(w, leader, i.ActorId, 1, 1, 0, actionId: i.Id, kind: RelationshipInteractionKind.Mission);
         if (w.SocialRules is { } social)
         {
-            if (leader is not null) SocialActions.Adjust(w, i.ActorId, leader, 1, 1, 0, actionId: i.Id);
+            if (leader is not null) SocialActions.Adjust(w, i.ActorId, leader, 1, 1, 0, actionId: i.Id, kind: RelationshipInteractionKind.Mission);
             int actorIndex = w.Characters.FindIndex(c => c.Id == i.ActorId);
             var actor = w.Characters[actorIndex];
             long headroom = long.MaxValue - actor.Reputation;

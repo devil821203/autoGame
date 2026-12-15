@@ -28,7 +28,8 @@ internal static class SocialIntegrity
         if (w.Relationships.Select(s => (s.FromId, s.ToId)).Distinct().Count() != w.Relationships.Count || w.Relationships.Any(s => !actors.ContainsKey(s.FromId) || !actors.ContainsKey(s.ToId) || s.FromId == s.ToId || s.Affinity is < -100 or > 100 || s.Trust is < -100 or > 100 || s.Grudge is < 0 or > 100)) throw new InvalidDataException("Invalid sparse relationships.");
         if (w.Relationships.Any(relation => relation.Familiarity is < 0 or > 100 || relation.Awe is < 0 or > 100 ||
             (relation.LastInteraction is { } interaction
-                ? r.RelationshipDetails is null || string.IsNullOrWhiteSpace(interaction.ActionId) || interaction.Tick < 0 || interaction.Tick > w.Clock.Tick
+                ? r.RelationshipDetails is null || string.IsNullOrWhiteSpace(interaction.ActionId) || interaction.Tick < 0 ||
+                    interaction.Tick > w.Clock.Tick || interaction.Kind is { } kind && !Enum.IsDefined(kind)
                 : relation.Familiarity != 0 || relation.Awe != 0)))
             throw new InvalidDataException("Invalid detailed relationship interaction.");
         if (w.SocialOffers.Select(s => s.Id).Distinct().Count() != w.SocialOffers.Count || w.SocialOffers.Any(s => !actors.ContainsKey(s.FromId) || !actors.ContainsKey(s.ToId) || s.FromId == s.ToId || !Enum.IsDefined(s.Kind) || !Enum.IsDefined(s.Status) || s.ExpiresTick <= 0 ||

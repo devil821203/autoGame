@@ -26,13 +26,34 @@ internal static class SocialTests
             var mentor = settled.Relationships.Single(edge => edge.FromId == "player");
             Check(student.Affinity == world.SocialRules.AffinityGain && student.Trust == world.SocialRules.TrustGain &&
                 student.Familiarity == settings.FamiliarityPerInteraction && student.Awe == settings.RespectForMentor &&
-                mentor.Awe == 0 && student.Grudge == 0 && student.LastInteraction is { } interaction && interaction.ActionId == accept.Id &&
+                mentor.Awe == 0 && student.Grudge == 0 && student.LastInteraction is { Kind: RelationshipInteractionKind.Apprenticeship } interaction && interaction.ActionId == accept.Id &&
                 settled.Events.Any(item => item.ActionId == accept.Id && item.Tick == interaction.Tick),
                 "The interpersonal values were conflated or lost their source");
             var resumed = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(settled)));
             resumed.Submit(accept);
             Check(!resumed.Step().Single().Accepted && resumed.Snapshot().Relationships.SequenceEqual(settled.Relationships),
                 "Replaying a resolved acceptance changed the sparse state");
+        }),
+        ("QT-G01 accepted timed human attack records the defender's own relationship once", () =>
+        {
+            var world = PlayerControlScenario.Create();
+            world.SocialRules = world.SocialRules! with { RelationshipDetails = new(1, 2) };
+            var target = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
+            int attackerIndex = world.Characters.FindIndex(actor => actor.Id == "npc:00");
+            var attacker = world.Characters[attackerIndex] with { Hostile = true, Health = 100, RegionId = target.RegionId,
+                DemoLocationId = target.DemoLocationId, HexPosition = target.HexPosition };
+            world.Characters[attackerIndex] = attacker;
+            var engine = new SimulationEngine(world);
+            var attack = new ActionIntent("typed-human-attack", attacker.Id, target.Id, "combat", 1, 0, DecisionSource.Npc, ActionKind.Engage);
+            engine.Submit(attack);
+            engine.AdvanceTo(0);
+            var attacked = WorldCodec.Deserialize(WorldCodec.Serialize(engine.Snapshot()));
+            var edge = attacked.Relationships.Single();
+            Check(attacked.BoardBattle?.Id == attack.Id && edge.FromId == target.Id && edge.ToId == attacker.Id && edge.Grudge == 20 &&
+                edge.LastInteraction is { Kind: RelationshipInteractionKind.Attack } hit && hit.ActionId == attack.Id &&
+                attacked.Events.Count(item => item.ActionId == hit.ActionId && item.Tick == hit.Tick && item.Kind == "TimedBattleStarted") == 1,
+                "Timed combat missed the directional relation or duplicated the attack record");
+            _ = new SimulationEngine(attacked);
         }),
         ("Trusted lesson quote matches validation payment and save continuation", () =>
         {

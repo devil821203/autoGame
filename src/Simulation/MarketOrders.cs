@@ -120,8 +120,8 @@ public static class MarketOrders
             ActionExecutor.Emit(w,fillId,"MarketFilled",$"{incoming.ResourceId}:{quantity}@{price}");
             if (w.SocialRules?.RelationshipDetails is not null && buy.OwnerId == buy.ActorId && sell.OwnerId == sell.ActorId)
             {
-                SocialActions.Adjust(w, buy.ActorId, sell.ActorId, 0, 0, 0, actionId: fillId);
-                SocialActions.Adjust(w, sell.ActorId, buy.ActorId, 0, 0, 0, actionId: fillId);
+                SocialActions.Adjust(w, buy.ActorId, sell.ActorId, 0, 0, 0, actionId: fillId, kind: RelationshipInteractionKind.Trade);
+                SocialActions.Adjust(w, sell.ActorId, buy.ActorId, 0, 0, 0, actionId: fillId, kind: RelationshipInteractionKind.Trade);
             }
             EventDecisions.Request(w,buy.ActorId,DecisionTrigger.StateChanged);EventDecisions.Request(w,sell.ActorId,DecisionTrigger.StateChanged);
         }

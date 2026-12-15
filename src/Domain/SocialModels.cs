@@ -35,7 +35,11 @@ public sealed record RelationshipState(string FromId, string ToId, int Affinity 
     public RelationshipInteraction? LastInteraction { get; init; }
 }
 
-public sealed record RelationshipInteraction(string ActionId, long Tick);
+public enum RelationshipInteractionKind { Cooperation, Apprenticeship, Recruitment, Succession, Assistance, Lesson, Trade, Mission, Reward, Expulsion, Attack }
+
+public sealed record RelationshipInteraction(string ActionId, long Tick,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    RelationshipInteractionKind? Kind = null);
 public enum SocialOfferKind { Cooperation, Apprenticeship, Recruitment, Succession }
 public enum SocialOfferStatus { Pending, Accepted, Declined, Expired }
 public sealed record SocialOffer(string Id, string FromId, string ToId, SocialOfferKind Kind,

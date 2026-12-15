@@ -222,6 +222,10 @@ public sealed partial class SimulationEngine
             w.BoardBattle.PlayerAutoCombat=w.Characters.Single(c=>c.Id==w.ControlledCharacterId).DemoRole is not null;
         w.Plans.RemoveAll(p => members.Contains(p.ActorId) || p.ActorId == defender);
         ActionExecutor.Emit(w, id, "TimedBattleStarted", $"{initiator}->{defender}");
+        if (!chargeInitiator && w.SocialRules?.RelationshipDetails is not null &&
+            w.Characters.Single(actor => actor.Id == initiator).MonsterKind == MonsterKind.None &&
+            w.Characters.Single(actor => actor.Id == defender).MonsterKind == MonsterKind.None)
+            SocialActions.Adjust(w, defender, initiator, -10, -10, 20, actionId: id, kind: RelationshipInteractionKind.Attack);
         if (!w.BoardBattle.Fighters.Any(f => f.ActorId == w.ControlledCharacterId))
         {
             while (w.BoardBattle.Phase == BoardBattlePhase.Active)

@@ -43,7 +43,8 @@ internal static class MarketOrderTests
             var related = first.Relationships.Where(relation => relation.FromId is buyer or seller && relation.ToId is buyer or seller).ToArray();
             Check(first.Relationships.Count == 2 && related.Select(r => r.FromId).Distinct().Count() == 2 && related.All(r =>
                 r.Familiarity == 2 && r.Affinity == 0 && r.Trust == 0 && r.Awe == 0 && r.Grudge == 0 &&
-                r.LastInteraction?.ActionId == fill.Id), "A real fill failed to update only its counterparties exactly once");
+                r.LastInteraction is { Kind: RelationshipInteractionKind.Trade } item && item.ActionId == fill.Id),
+                "A real fill failed to update only its counterparties exactly once");
             var restored = new SimulationEngine(WorldCodec.Clone(first));
             restored.Submit(Post("familiarity-buy", buyer, true, 7));
             restored.AdvanceTo(restored.WorldTimeSeconds!.Value);

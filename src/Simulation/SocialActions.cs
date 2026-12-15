@@ -89,10 +89,18 @@ internal static class SocialActions
                     w.Characters[formerIndex] = w.Characters[formerIndex] with { Position = OrganizationPosition.Member };
                     w.Characters[index] = w.Characters[index] with { Position = OrganizationPosition.Leader };
                 }
+                var interaction = offer.Kind switch
+                {
+                    SocialOfferKind.Cooperation => RelationshipInteractionKind.Cooperation,
+                    SocialOfferKind.Apprenticeship => RelationshipInteractionKind.Apprenticeship,
+                    SocialOfferKind.Recruitment => RelationshipInteractionKind.Recruitment,
+                    SocialOfferKind.Succession => RelationshipInteractionKind.Succession,
+                    _ => throw new InvalidOperationException("Unknown accepted social offer")
+                };
                 Adjust(w, i.ActorId, i.TargetId, rules.AffinityGain, rules.TrustGain, 0, offer.Kind == SocialOfferKind.Cooperation,
-                    i.Id, respectMentor: offer.Kind == SocialOfferKind.Apprenticeship);
+                    i.Id, interaction, respectMentor: offer.Kind == SocialOfferKind.Apprenticeship);
                 Adjust(w, i.TargetId, i.ActorId, rules.AffinityGain, rules.TrustGain, 0, offer.Kind == SocialOfferKind.Cooperation,
-                    i.Id);
+                    i.Id, interaction);
             }
         }
         else
@@ -105,9 +113,10 @@ internal static class SocialActions
                 var teacher = w.Characters.Single(c => c.Id == i.TargetId); var student = w.Characters[index];
                 w.Characters[index] = student with { MethodId = teacher.MethodId, MethodExperience = Math.Min(teacher.MethodExperience, CharacterDevelopment.GainExperience(student.MethodExperience, StaminaCalculator.Growth(w, student, rules.LessonExperience))) };
             }
-            Adjust(w, i.TargetId, i.ActorId, rules.AffinityGain, rules.TrustGain, 0, actionId: i.Id);
+            Adjust(w, i.TargetId, i.ActorId, rules.AffinityGain, rules.TrustGain, 0, actionId: i.Id,
+                kind: lesson ? RelationshipInteractionKind.Lesson : RelationshipInteractionKind.Assistance);
             if (lesson && w.SocialRules?.RelationshipDetails is not null)
-                Adjust(w, i.ActorId, i.TargetId, 0, 0, 0, actionId: i.Id, respectMentor: true);
+                Adjust(w, i.ActorId, i.TargetId, 0, 0, 0, actionId: i.Id, kind: RelationshipInteractionKind.Lesson, respectMentor: true);
         }
         ActionExecutor.Emit(w, i.Id, "Social", $"{i.ActorId}:{i.Kind}:{i.TargetId}");
         // Only the direct participants know about this private interaction.
@@ -116,7 +125,7 @@ internal static class SocialActions
     }
 
     internal static void Adjust(WorldState w, string from, string to, int affinity, int trust, int grudge, bool cooperating = false,
-        string? actionId = null, bool respectMentor = false)
+        string? actionId = null, RelationshipInteractionKind? kind = null, bool respectMentor = false)
     {
         if (w.SocialRules is null || from == to) return;
         var old = Relation(w, from, to);
@@ -133,7 +142,7 @@ internal static class SocialActions
             {
                 Familiarity = Math.Min(100, updated.Familiarity + details.FamiliarityPerInteraction),
                 Awe = Math.Min(100, updated.Awe + (respectMentor ? details.RespectForMentor : 0)),
-                LastInteraction = new(actionId, w.Clock.Tick)
+                LastInteraction = new(actionId, w.Clock.Tick, kind)
             };
         w.Relationships.RemoveAll(r => r.FromId == from && r.ToId == to);
         w.Relationships.Add(updated);
