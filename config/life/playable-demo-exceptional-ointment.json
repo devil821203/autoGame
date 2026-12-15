@@ -1,0 +1,13 @@
+{
+  "Item": { "Id": "exceptional-ointment", "Name": "極品藥膏", "Category": "藥物" },
+  "Recipe": {
+    "Id": "exceptional-ointment",
+    "Skill": "Pharmacy",
+    "Inputs": { "herb": 5 },
+    "Output": "exceptional-ointment",
+    "Ticks": 3,
+    "RequiredLocation": "town"
+  },
+  "HealthRestored": 80,
+  "MinimumPharmacyLevel": 1
+}

@@ -1,6 +1,9 @@
 namespace Cultivation.Domain;
 
 public enum EquipmentQuality { Ordinary, Fine, Superior }
+public enum MedicineQuality { Crude = 1, Ordinary, Fine, Superior, Exceptional }
+public sealed record SpecialMedicine(string ItemId, MedicineQuality Quality, int HealthRestored, int MinimumPharmacyLevel);
+public sealed record SpecialMedicineSetup(ItemDefinition Item, LifeRecipe Recipe, int HealthRestored, int MinimumPharmacyLevel);
 public sealed record LifeRecipe(string Id, LifeSkillKind Skill, Dictionary<string,long> Inputs, string Output,
     int Ticks, string? Slot = null, int Attack = 0, int Defense = 0,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -29,6 +32,8 @@ public sealed record MedicineEffect(string Id, string ActorId, int Remaining, in
 public sealed record CombatMedicineUse(string BattleId, string ActorId, int Round);
 public sealed class LifeSystemState
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SpecialMedicine? ExceptionalOintment { get; set; }
     public List<string> FinishedBattles { get; set; } = [];
     public LifeOptions Options { get; set; } = new();
     public List<LifeRecipe> Recipes { get; set; } = [];

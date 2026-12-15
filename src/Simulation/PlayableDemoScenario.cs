@@ -97,6 +97,7 @@ public static class PlayableDemoScenario
         world.HexMap.DemoForage = new() { Rules = forage };
         world.Time.Costs[ActionKind.GatherWildFood] = forage.ActionPoints;
         world.LifeSystem!.Recipes.Add(config.Read<LifeRecipe>("life/playable-demo-refine-iron.json"));
+        LifeActions.EnableExceptionalOintment(world, config);
         demoMarket.Settings.BasePrices.TryAdd("mineral", world.SettlementRules!.Prices.Single(price => price.Item == "mineral").Sell);
         PopulateCourtyards(world,config);
         world.HexMap.BuildingDefinitions.Add(config.Read<BuildingDefinition>("buildings/playable-demo-quarry.json"));

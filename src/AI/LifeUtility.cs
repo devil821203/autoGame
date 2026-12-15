@@ -4,7 +4,8 @@ namespace Cultivation.AI;
 
 public sealed record LifeObservation(CharacterState Actor,long Tick,DecisionSource Source,
     IReadOnlyDictionary<string,long> Stock,IReadOnlyList<CharacterState> PresentPatients,
-    IReadOnlyList<LifeRecipe> Recipes,IReadOnlyList<CraftedEquipment> OwnedEquipment);
+    IReadOnlyList<LifeRecipe> Recipes,IReadOnlyList<CraftedEquipment> OwnedEquipment,
+    SpecialMedicine? ExceptionalOintment = null);
 public static class LifeUtility
 {
     public static IEnumerable<ScoredAction> Evaluate(LifeObservation o)
@@ -18,7 +19,13 @@ public static class LifeUtility
             if(p.SeverelyInjured)yield return Offer(ActionKind.TreatSevereInjury,p.Id,"severe-injury",20*a.SocialWeight,"依同地可見重傷需求協助治療");
             else if(p.Health is >0 and <80)yield return Offer(ActionKind.MedicalTreatment,p.Id,"herb",(100-p.Health)*a.SocialWeight/5,"依同地可見缺血與社交偏好提供醫療");
         }
-        if(a.Health is >0 and <70&&o.Stock.GetValueOrDefault("ointment")>0)yield return Offer(ActionKind.UseMedicine,a.Id,"ointment",(100-a.Health)/3.0,"自用現有藥膏恢復生命");
+        if(a.Health is >0 and <70)
+        {
+            if (o.Stock.GetValueOrDefault("ointment") > 0)
+                yield return Offer(ActionKind.UseMedicine,a.Id,"ointment",(100-a.Health)/3.0,"自用現有藥膏恢復生命");
+            else if (o.ExceptionalOintment is { } special && o.Stock.GetValueOrDefault(special.ItemId) > 0)
+                yield return Offer(ActionKind.UseMedicine,a.Id,special.ItemId,(100-a.Health)/3.0,"缺少普通藥膏，評估自用已持有的極品藥膏");
+        }
         foreach(var g in o.OwnedEquipment)
             if(g.Slot=="weapon"&&a.EquippedWeaponId is null&&a.CraftedWeaponId is null||g.Slot=="armor"&&a.EquippedArmorId is null)
                 yield return Offer(ActionKind.EquipCraftedItem,a.Id,g.Id,8*a.CombatDrive,"穿用已持有裝備提升安全，不消耗新材料");

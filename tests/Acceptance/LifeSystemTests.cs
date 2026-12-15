@@ -11,6 +11,62 @@ internal static class LifeSystemTests
     static void Begin(SimulationEngine e,ActionIntent i){e.Submit(i);var r=e.Step(false);Check(r.Single(x=>x.IntentId==i.Id).Accepted,"Rejected "+i.Kind+": "+r.Single(x=>x.IntentId==i.Id).Reason);}
     static void Stock(WorldState w,string owner,string item,long qty)=>w.Ledger.Add(new(w.NextSequence++,0,"test-stock:"+w.NextSequence,"$genesis",owner,item,qty,"Genesis"));
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("QT-D02 exceptional ointment uses its own recipe, stock and configured healing", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "pharmacist");
+            var world = PlayableDemoScenario.Create("Exceptional medicine", 73419, role);
+            var medicine = world.LifeSystem!.ExceptionalOintment!;
+            string actor = world.ControlledCharacterId;
+            var recipe = world.LifeSystem.Recipes.Single(item => item.Output == medicine.ItemId);
+            var craft = I("exceptional-recipe", ActionKind.CraftLifeItem, recipe.Id, actor, actor);
+            var use = I("exceptional-use", ActionKind.UseMedicine, medicine.ItemId, actor, actor);
+            Check(medicine.Quality == MedicineQuality.Exceptional && ActionValidator.Validate(world, use) is not null,
+                "The recipe supplied usable medicine without production or injury");
+            int index = world.Characters.FindIndex(person => person.Id == actor);
+            var player = world.Characters[index];
+            world.Characters[index] = player with
+            {
+                HexPosition = world.HexMap!.Regional!.Regions[0].Town, DemoLocationId = "town"
+            };
+            long required = recipe.Inputs["herb"];
+            Stock(world, actor, "herb", required);
+            var atWorkshop = world.Characters[index];
+            world.Characters[index] = atWorkshop with { LifeSkills = new() };
+            Check(ActionValidator.Validate(world, craft)?.Contains("製藥 Lv.", StringComparison.Ordinal) == true,
+                "An unqualified worker could make exceptional medicine");
+            world.Characters[index] = atWorkshop with
+            {
+                LifeSkills = new(PharmacyExperience: medicine.MinimumPharmacyLevel * world.LifeSkillRules!.ExperiencePerLevel)
+            };
+            long herbsBefore = Inventory.Balance(world, actor, "herb");
+            long ordinaryBefore = Inventory.Balance(world, actor, "ointment");
+            var engine = new SimulationEngine(world);
+            Check(engine.ExecutePlayerActivity(craft).Accepted, "The actual town production entry rejected the recipe");
+            var finished = engine.Snapshot();
+            Check(Inventory.Balance(finished, actor, medicine.ItemId) == 1 &&
+                Inventory.Balance(finished, actor, "herb") == herbsBefore - required &&
+                Inventory.Balance(finished, actor, "ointment") == ordinaryBefore &&
+                finished.LifeSystem!.Receipts.Count(receipt => receipt.ActionId == craft.Id) == 1,
+                "The recipe spent the wrong inputs or duplicated medicine");
+            finished.Characters[index] = finished.Characters[index] with { Health = 35, SeverelyInjured = true };
+            var shortage = WorldCodec.Clone(finished);
+            if (ordinaryBefore > 0)
+                shortage.Ledger.Add(new(shortage.NextSequence++, shortage.Clock.Tick, "ordinary-ointment-used",
+                    actor, "consumed", "ointment", ordinaryBefore, "FixtureTransfer"));
+            Check(LifeDecisions.Evaluate(shortage, shortage.Characters[index], DecisionSource.Player).Any(candidate =>
+                    candidate.Intent.Kind == ActionKind.UseMedicine && candidate.Intent.ResourceId == medicine.ItemId &&
+                    ActionValidator.Validate(shortage, candidate.Intent) is null),
+                "The real decision path ignored owned exceptional medicine when ordinary medicine was depleted");
+            engine = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(finished)));
+            var application = engine.ExecutePlayerActivity(use);
+            Check(application.Accepted, "Exceptional medicine was rejected: " + application.Reason);
+            var healed = engine.Snapshot();
+            Check(healed.Characters[index] is { Health: 100, SeverelyInjured: true } &&
+                Inventory.Balance(healed, actor, medicine.ItemId) == 0 &&
+                healed.Ledger.Count(row => row.ActionId == use.Id && row.Reason == "MedicineConsumed") == 1 &&
+                healed.LifeSystem!.Effects.Count == 0, "Instant medicine exceeded the cap, cured the injury or duplicated its use");
+        }),
         ("QT-C04 ordinary equipment fills compatible slots and enforces two-handed conflicts", () =>
         {
             var world = World();

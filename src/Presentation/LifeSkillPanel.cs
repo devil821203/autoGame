@@ -10,6 +10,7 @@ public partial class LifeSkillPanel : VBoxContainer
     public event Action<ActionIntent>? Requested;
     private Label info=null!,status=null!;
     private OptionButton patients=null!,recipes=null!,equipment=null!;
+    private Button exceptionalOintment = null!;
     private readonly List<string> patientIds=[],recipeIds=[],gearIds=[];
     private readonly List<(Button Button,ActionKind Kind)> controls=[];
     public string DisplayText=>info.Text+"\n"+status.Text;
@@ -22,6 +23,12 @@ public partial class LifeSkillPanel : VBoxContainer
         var production=new HFlowContainer();AddChild(production);recipes=new OptionButton();production.AddChild(recipes);Add(production,"製作選中配方",ActionKind.CraftLifeItem);
         var medicines=new HFlowContainer();AddChild(medicines);Add(medicines,"使用藥膏（非戰鬥）",ActionKind.UseMedicine);
         var powder=new Button {Text="使用止血散（非戰鬥）"};medicines.AddChild(powder);powder.Pressed+=()=>Command(ActionKind.UseMedicine,"bleeding-powder");
+        exceptionalOintment = new Button { Visible = false };
+        medicines.AddChild(exceptionalOintment);
+        exceptionalOintment.Pressed += () =>
+        {
+            if (ReadWorld().LifeSystem?.ExceptionalOintment is { } medicine) Command(ActionKind.UseMedicine, medicine.ItemId);
+        };
         Add(medicines,"戰鬥使用止血散（取代本輪攻擊）",ActionKind.UseCombatMedicine);
         var gear=new HFlowContainer();AddChild(gear);equipment=new OptionButton();gear.AddChild(equipment);Add(gear,"穿戴",ActionKind.EquipCraftedItem);Add(gear,"卸下",ActionKind.UnequipCraftedItem);
         status=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart};AddChild(status);
@@ -50,8 +57,17 @@ public partial class LifeSkillPanel : VBoxContainer
     public void Refresh(WorldState w)
     {
         if(info is null)return;
-        if(w.LifeSystem is not {} life){info.Text="此情境尚未啟用生活技能，請建立生活技能測試。";foreach(var c in controls)c.Button.Disabled=true;return;}
+        if(w.LifeSystem is not {} life){info.Text="此情境尚未啟用生活技能，請建立生活技能測試。";foreach(var c in controls)c.Button.Disabled=true;exceptionalOintment.Hide();return;}
         var a=w.Characters.Single(c=>c.Id==w.ControlledCharacterId);var s=a.LifeSkills??new();var r=w.LifeSkillRules!;
+        exceptionalOintment.Visible = life.ExceptionalOintment is not null;
+        if (life.ExceptionalOintment is { } medicine)
+        {
+            string name = w.Items.Single(item => item.Id == medicine.ItemId).Name;
+            exceptionalOintment.Text = $"使用{name}（{Inventory.Balance(w, a.Id, medicine.ItemId)}）";
+            string? error = ActionValidator.Validate(w, Intent(w, ActionKind.UseMedicine, medicine.ItemId));
+            exceptionalOintment.Disabled = error is not null;
+            exceptionalOintment.TooltipText = error ?? $"在非戰鬥中最多恢復 {medicine.HealthRestored} 氣血。";
+        }
         info.Text=$"煉丹：{(w.AlchemyEnabled?"啟用":"停用")}｜{a.Name}｜生命{a.Health}｜重傷{(a.SeverelyInjured?"是":"否")}｜醫術Lv.{LifeSkillCalculator.Level(s,LifeSkillKind.Medicine,r)}／製藥Lv.{LifeSkillCalculator.Level(s,LifeSkillKind.Pharmacy,r)}／鍛造Lv.{LifeSkillCalculator.Level(s,LifeSkillKind.Smithing,r)}\n"+
             string.Join("｜",new[]{"herb","ointment","bleeding-powder","iron-material","beast-hide"}.Select(id=>$"{w.Items.Single(i=>i.Id==id).Name} {Inventory.Balance(w,a.Id,id)}"));
         Bind(patients,patientIds,new[]{a}.Concat(w.Characters.Where(c=>c.Id!=a.Id&&c.RegionId==a.RegionId&&c.DemoLocationId==a.DemoLocationId&&c.HexPosition==a.HexPosition)).Select(c=>(c.Id,c.Name)));

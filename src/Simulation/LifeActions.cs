@@ -4,6 +4,24 @@ namespace Cultivation.Simulation;
 
 internal static class LifeActions
 {
+    private const string ExceptionalOintmentPath = "life/playable-demo-exceptional-ointment.json";
+
+    internal static void EnableExceptionalOintment(WorldState world, GameConfiguration configuration)
+    {
+        var setup = configuration.Read<SpecialMedicineSetup>(ExceptionalOintmentPath);
+        if (setup.Item is null || setup.Recipe is null || setup.Recipe.Output != setup.Item.Id ||
+            world.Items.Any(item => item.Id == setup.Item.Id))
+            throw new InvalidDataException($"{ExceptionalOintmentPath}: invalid or repeated medicine item");
+        world.Items.Add(setup.Item);
+        var life = world.LifeSystem!;
+        life.Recipes.Add(setup.Recipe);
+        life.ExceptionalOintment = new(setup.Item.Id, MedicineQuality.Exceptional, setup.HealthRestored, setup.MinimumPharmacyLevel);
+    }
+
+    private static int? ImmediateMedicineHealing(WorldState world, string item) =>
+        item == "ointment" ? world.LifeSkillRules!.OintmentHealing :
+        world.LifeSystem!.ExceptionalOintment is { } special && special.ItemId == item ? special.HealthRestored : null;
+
     internal static bool Handles(ActionKind k) => k is ActionKind.MedicalTreatment or ActionKind.TreatSevereInjury or ActionKind.CraftLifeItem or ActionKind.UseMedicine or ActionKind.UseCombatMedicine or ActionKind.EquipCraftedItem or ActionKind.UnequipCraftedItem;
     internal static bool IsWork(ActionKind k) => k is ActionKind.MedicalTreatment or ActionKind.TreatSevereInjury or ActionKind.CraftLifeItem;
     internal static int Cost(WorldState w, ActionIntent i) => i.Kind switch {
@@ -39,6 +57,9 @@ internal static class LifeActions
             {
                 if(i.TargetId!=a.Id||!life.Recipes.Any(r=>r.Id==i.ResourceId))return "Unknown life recipe";
                 var r=life.Recipes.Single(r=>r.Id==i.ResourceId);
+                if (life.ExceptionalOintment is { } medicine && medicine.ItemId == r.Output &&
+                    LifeSkillCalculator.Level(a.LifeSkills, LifeSkillKind.Pharmacy, w.LifeSkillRules) < medicine.MinimumPharmacyLevel)
+                    return $"製作極品藥膏需要製藥 Lv.{medicine.MinimumPharmacyLevel}";
                 if (r.RequiredLocation is { } location && (w.HexMap is not { } map ||
                     a.DemoLocationId != location || RegionGeometry.Resolve(map, a, location) != HexNavigation.Position(map, a)))
                     return "製作需抵達配方指定的工作地點";
@@ -54,7 +75,10 @@ internal static class LifeActions
         }
         if(i.TargetId!=a.Id)return "Life item target must be self";
         if(i.Kind==ActionKind.UseMedicine)
-            return i.ResourceId is not ("ointment" or "bleeding-powder")||a.Health is <=0 or >=100||Inventory.Balance(w,a.Id,i.ResourceId)<1||i.ResourceId=="bleeding-powder"&&life.Effects.Any(e=>e.ActorId==a.Id)?"Medicine unavailable or no healing needed":null;
+            return ImmediateMedicineHealing(w, i.ResourceId) is null && i.ResourceId != "bleeding-powder" ||
+                a.Health is <=0 or >=100 || Inventory.Balance(w,a.Id,i.ResourceId)<1 ||
+                i.ResourceId == "bleeding-powder" && life.Effects.Any(e=>e.ActorId==a.Id)
+                ? "Medicine unavailable or no healing needed" : null;
         var gear=life.Equipment.SingleOrDefault(g=>g.Id==i.ResourceId);
         if(gear is null||Inventory.Balance(w,a.Id,gear.Id)!=1)return "Equipment not owned";
         if (i.Kind == ActionKind.EquipCraftedItem)
@@ -75,7 +99,8 @@ internal static class LifeActions
         if(i.Kind is ActionKind.UseMedicine or ActionKind.UseCombatMedicine)
         {
             ActionExecutor.Transfer(w,i,a.Id,"consumed","MedicineConsumed");
-            if(i.ResourceId=="ointment")w.Characters[index]=a with {Health=Math.Min(100,a.Health+w.LifeSkillRules!.OintmentHealing)};
+            if (ImmediateMedicineHealing(w, i.ResourceId) is int healing)
+                w.Characters[index] = a with { Health = Math.Min(100, a.Health + healing) };
             else
             {
                 int count=w.LifeSkillRules!.BleedingPowderRounds;

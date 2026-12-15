@@ -28,6 +28,12 @@ internal static class LifeSystemIntegrity
             r.Inputs.Any(p=>p.Value<1||p.Value>1000000||!w.Items.Any(i=>i.Id==p.Key))||!w.Items.Any(i=>i.Id==r.Output)||r.Slot is { } slot && EquipmentSlots.Destinations(slot).Count == 0||r.Attack is <0 or >1000000||r.Defense is <0 or >1000000 ||
             r.DesiredStock is <1 or >1000000 || r.DesiredStock is not null && r.Slot is not null ||
             r.RequiredLocation is not (null or "town")))throw new InvalidDataException("Invalid life recipes");
+        if (s.ExceptionalOintment is { } medicine &&
+            (medicine.Quality != MedicineQuality.Exceptional || medicine.HealthRestored is < 1 or > 100 ||
+                medicine.MinimumPharmacyLevel is < 1 or > 1000 ||
+                medicine.ItemId is "ointment" or "bleeding-powder" ||
+                s.Recipes.Count(recipe => recipe.Output == medicine.ItemId && recipe.Skill == LifeSkillKind.Pharmacy && recipe.Slot is null) != 1))
+            throw new InvalidDataException("life/playable-demo-exceptional-ointment.json: invalid exceptional medicine definition");
         var processed = s.Work.Select(work => work.Intent.Id).Concat(s.Receipts.Select(receipt => receipt.ActionId))
             .ToHashSet(StringComparer.Ordinal);
         processed.IntersectWith(w.ProcessedIntentIds);
