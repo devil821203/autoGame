@@ -10,7 +10,11 @@ public sealed record DemoFrontierCommerceRules(int DaysPerPeriod, long OpeningMo
 }
 
 public sealed record DemoFrontierCaravanRules(long MaximumCargo, long LocalReservePerResident, int MinimumTravelDays,
-    int ImportMarkupPercent, int ExportDiscountPercent, int ReturnRiskPercent);
+    int ImportMarkupPercent, int ExportDiscountPercent, int ReturnRiskPercent)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int TransitLossPercent { get; init; }
+}
 
 public enum FrontierCaravanStatus { InTransit, Arrived, Returned }
 public enum FrontierCaravanReturnReason { RouteUnavailable, TransitRisk, ReceivingCapacity }
@@ -25,6 +29,8 @@ public sealed record DemoFrontierCaravan(string Id, string TradingPointId, strin
     public long? ClosedTick { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public FrontierCaravanReturnReason? ReturnReason { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public long CargoLost { get; init; }
 }
 
 public sealed record DemoFrontierTradingPoint(HexCoord Address, string AccountId, string BiomeId)

@@ -7,7 +7,8 @@
     "MinimumTravelDays": 1,
     "ImportMarkupPercent": 25,
     "ExportDiscountPercent": 20,
-    "ReturnRiskPercent": 8
+    "ReturnRiskPercent": 8,
+    "TransitLossPercent": 15
   },
   "Industries": [
     {

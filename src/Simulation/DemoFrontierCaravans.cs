@@ -10,6 +10,7 @@ internal static class DemoFrontierCaravans
     private const string Reserved = "FrontierCaravanReserved";
     private const string Delivered = "FrontierCaravanDelivered";
     private const string Refunded = "FrontierCaravanRefunded";
+    private const string Lost = "FrontierCaravanCargoLost";
 
     internal static void ResolveArrivals(WorldState world, DemoFrontierCommerce commerce)
     {
@@ -33,15 +34,19 @@ internal static class DemoFrontierCaravans
             bool delivered = failure is null;
             string goodsRecipient = delivered ? buyer : seller;
             string cashRecipient = delivered ? seller : buyer;
-            if (!InventoryCapacity.CanReceive(world, goodsRecipient, caravan.ItemId, caravan.Quantity) ||
+            long lost = Loss(rules, caravan.Quantity, failure);
+            long cargo = caravan.Quantity - lost;
+            if (cargo > 0 && !InventoryCapacity.CanReceive(world, goodsRecipient, caravan.ItemId, cargo) ||
                 !InventoryCapacity.CanReceive(world, cashRecipient, "spirit-stone", caravan.Money)) continue;
             string reason = delivered ? Delivered : Refunded;
-            Move(world, caravan.Id, Escrow(caravan.Id), goodsRecipient, caravan.ItemId, caravan.Quantity, reason);
-            Move(world, caravan.Id, Escrow(caravan.Id), cashRecipient, "spirit-stone", caravan.Money, reason);
+            string escrow = Escrow(caravan.Id);
+            if (cargo > 0) Move(world, caravan.Id, escrow, goodsRecipient, caravan.ItemId, cargo, reason);
+            if (lost > 0) Move(world, caravan.Id, escrow, "consumed", caravan.ItemId, lost, Lost);
+            Move(world, caravan.Id, escrow, cashRecipient, "spirit-stone", caravan.Money, reason);
             caravanList[index] = caravan with
             {
                 ClosedTick = world.Clock.Tick, Status = delivered ? FrontierCaravanStatus.Arrived : FrontierCaravanStatus.Returned,
-                ReturnReason = failure
+                ReturnReason = failure, CargoLost = lost
             };
             ActionExecutor.Emit(world, caravan.Id, reason, town.Id);
             EventDecisions.SettlementPlanningChanged(world, town);
@@ -153,6 +158,9 @@ internal static class DemoFrontierCaravans
 
     private static string Escrow(string id) => "$escrow:" + id;
 
+    private static long Loss(DemoFrontierCaravanRules rules, long quantity, FrontierCaravanReturnReason? reason) =>
+        reason == FrontierCaravanReturnReason.TransitRisk ? (quantity * rules.TransitLossPercent + 99) / 100 : 0;
+
     internal static bool OwnsReservation(WorldState world, string account, string item, long amount)
         => world.HexMap?.Regional?.Frontier?.Commerce?.Caravans?.Any(caravan =>
             caravan.Status == FrontierCaravanStatus.InTransit && Escrow(caravan.Id) == account &&
@@ -196,10 +204,11 @@ internal static class DemoFrontierCaravans
                     !caravan.Border.IsAdjacentTo(depot) || depot.R != topology.Rules.Height ||
                     HexChunkAddress.FromCell(depot, size, size).ChunkQ != point.Address.Q ||
                     !map.Tiles.Any(tile => tile.Coord == depot && HexNavigation.Passable(tile))) ||
-                !Enum.IsDefined(caravan.Status) || caravan.Quantity <= 0 ||
+                !Enum.IsDefined(caravan.Status) || caravan.Quantity <= 0 || caravan.Quantity > rules.MaximumCargo ||
                 (caravan.Status == FrontierCaravanStatus.Returned) != caravan.ReturnReason.HasValue ||
+                caravan.CargoLost != Loss(rules, caravan.Quantity, caravan.ReturnReason) ||
                 caravan.ReturnReason is { } failure && !Enum.IsDefined(failure) ||
-                caravan.Quantity > rules.MaximumCargo || unit <= 0 || (Int128)unit * caravan.Quantity != caravan.Money ||
+                unit <= 0 || (Int128)unit * caravan.Quantity != caravan.Money ||
                 caravan.RouteTicks <= 0 || caravan.DispatchTick <= 0 || caravan.DispatchTick > world.Clock.Tick ||
                 caravan.DispatchTick % interval != 0 ||
                 caravan.Id != $"{point.AccountId}:period:{caravan.DispatchTick / interval}:caravan" ||
@@ -217,7 +226,9 @@ internal static class DemoFrontierCaravans
             var entries = ledger[caravan.Id].ToArray();
             var record = events[caravan.Id].ToArray();
             var initial = new[] { (seller, caravan.ItemId, caravan.Quantity), (buyer, "spirit-stone", caravan.Money) };
-            if (entries.Length != (caravan.ClosedTick.HasValue ? 4 : 2) ||
+            long restoredCargo = caravan.Quantity - caravan.CargoLost;
+            int clearingEntries = 1 + (restoredCargo > 0 ? 1 : 0) + (caravan.CargoLost > 0 ? 1 : 0);
+            if (entries.Length != (caravan.ClosedTick.HasValue ? 2 + clearingEntries : 2) ||
                 record.Length != (caravan.ClosedTick.HasValue ? 2 : 1) ||
                 record.Count(item => item.Tick == caravan.DispatchTick && item.Kind == "FrontierCaravanDeparted" && item.Detail == town.Id) != 1 ||
                 initial.Any(row => entries.Count(entry => entry.Reason == Reserved && entry.Tick == caravan.DispatchTick &&
@@ -232,11 +243,12 @@ internal static class DemoFrontierCaravans
                 bool rolledReturn = Roll(topology.Seed, caravan.Id + ":route") < rules.ReturnRiskPercent;
                 bool invalidRisk = delivered && rolledReturn || caravan.ReturnReason == FrontierCaravanReturnReason.TransitRisk && !rolledReturn;
                 string reason = delivered ? Delivered : Refunded;
-                var settled = new[] { (delivered ? buyer : seller, caravan.ItemId, caravan.Quantity),
-                    (delivered ? seller : buyer, "spirit-stone", caravan.Money) };
+                var settled = new[] { (delivered ? buyer : seller, caravan.ItemId, restoredCargo, reason),
+                    (delivered ? seller : buyer, "spirit-stone", caravan.Money, reason),
+                    ("consumed", caravan.ItemId, caravan.CargoLost, Lost) };
                 if (record.Count(item => item.Tick == when && item.Kind == reason && item.Detail == town.Id) != 1 ||
                     invalidRisk ||
-                    settled.Any(row => entries.Count(entry => entry.Reason == reason && entry.Tick == when &&
+                    settled.Where(row => row.Item3 > 0).Any(row => entries.Count(entry => entry.Reason == row.Item4 && entry.Tick == when &&
                     entry.From == reserved && entry.To == row.Item1 && entry.ResourceId == row.Item2 && entry.Quantity == row.Item3) != 1))
                     throw new InvalidDataException("Caravan settlement does not match the original escrow.");
             }

@@ -146,7 +146,7 @@ internal static class DemoFrontierCommerceActions
             rules.Caravans is { } caravan && (caravan.MaximumCargo is < 1 or > 1_000 ||
                 caravan.LocalReservePerResident is < 1 or > 100 || caravan.MinimumTravelDays is < 1 or > 30 ||
                 caravan.ImportMarkupPercent is < 0 or > 100 || caravan.ExportDiscountPercent is < 0 or >= 100 ||
-                caravan.ReturnRiskPercent is < 0 or > 100))
+                caravan.ReturnRiskPercent is < 0 or > 100 || caravan.TransitLossPercent is < 0 or > 100))
             throw new InvalidDataException($"{DemoFrontierCommerceRules.ConfigurationPath}: invalid finite frontier industries.");
     }
 

@@ -137,7 +137,7 @@ internal static class SettlementTests
             var config = GameConfiguration.Find();
             var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
             var initial = PlayableDemoScenario.Create("Frontier caravan", 73419, role, config);
-            foreach (int returnRisk in new[] { 0, 100 })
+            foreach (var (returnRisk, cargoLossPercent) in new[] { (0, 0), (100, 0), (100, 25), (100, 100) })
             {
                 var world = WorldCodec.Clone(initial);
                 var frontier = world.HexMap!.Regional!.Frontier!;
@@ -146,7 +146,10 @@ internal static class SettlementTests
                 {
                     Rules = original.Rules with
                     {
-                        Caravans = original.Rules.Caravans! with { ReturnRiskPercent = returnRisk, LocalReservePerResident = 20 }
+                        Caravans = original.Rules.Caravans! with
+                        {
+                            ReturnRiskPercent = returnRisk, LocalReservePerResident = 20, TransitLossPercent = cargoLossPercent
+                        }
                     },
                     Points = original.Points
                 };
@@ -196,16 +199,21 @@ internal static class SettlementTests
                 var received = WorldCodec.Clone(engine.Snapshot());
                 var closed = received.HexMap!.Regional!.Frontier!.Commerce!.Caravans!.Single(item => item.Id == caravan.Id);
                 bool delivered = returnRisk == 0;
+                long lostCargo = (caravan.Quantity * cargoLossPercent + 99) / 100;
+                int totalPostings = 3 + (caravan.Quantity > lostCargo ? 1 : 0) + (lostCargo > 0 ? 1 : 0);
                 Check(closed.Status == (delivered ? FrontierCaravanStatus.Arrived : FrontierCaravanStatus.Returned) &&
                     closed.ReturnReason == (delivered ? null : FrontierCaravanReturnReason.TransitRisk) &&
+                    closed.CargoLost == lostCargo &&
                     Inventory.Balance(received, escrow, caravan.ItemId) == 0 && Inventory.Balance(received, escrow, "spirit-stone") == 0 &&
                     Inventory.Balance(received, town.OrganizationId, caravan.ItemId) == beforeGoods + (delivered ? caravan.Quantity : 0) &&
-                    Inventory.Balance(received, point.AccountId, caravan.ItemId) == shippingStock + (delivered ? 0 : caravan.Quantity) &&
+                    Inventory.Balance(received, point.AccountId, caravan.ItemId) == shippingStock + (delivered ? 0 : caravan.Quantity - lostCargo) &&
                     Inventory.Balance(received, point.AccountId, "spirit-stone") == beforeMoney + (delivered ? caravan.Money : 0) &&
-                    received.Ledger.Count(row => row.ActionId == caravan.Id) == 4, "Caravan arrival or return misrouted actual assets");
+                    received.Ledger.Count(row => row.ActionId == caravan.Id) == totalPostings &&
+                    received.Ledger.Where(row => row.ActionId == caravan.Id && row.From == escrow && row.To == "consumed")
+                        .Sum(row => row.Quantity) == lostCargo, "Caravan arrival or return misrouted actual assets");
                 engine = new SimulationEngine(received);
                 Advance(engine, (caravan.ArrivalTick + world.Time.Rules.TicksPerDay) * step);
-                Check(engine.Snapshot().Ledger.Count(row => row.ActionId == caravan.Id) == 4,
+                Check(engine.Snapshot().Ledger.Count(row => row.ActionId == caravan.Id) == totalPostings,
                     "A completed caravan settled again after resuming");
                 if (delivered)
                 {

@@ -394,7 +394,8 @@ public static class DemoSoakAudit
                     .Select(group => new
                     {
                         group.Key.Import, group.Key.Materialized, Status = group.Key.Status.ToString(), Reason = group.Key.ReturnReason?.ToString(),
-                        Count = group.Count(), Cargo = group.Sum(item => item.Quantity), Money = group.Sum(item => item.Money)
+                        Count = group.Count(), Cargo = group.Sum(item => item.Quantity),
+                        LostCargo = group.Sum(item => item.CargoLost), Money = group.Sum(item => item.Money)
                     }).ToArray()
             },
             FillCount = book.Fills.Count, FilledUnits = book.Fills.Sum(f => f.Quantity)
