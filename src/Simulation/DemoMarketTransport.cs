@@ -13,11 +13,13 @@ internal static class DemoMarketTransport
             !market.Knowledge.TryGetValue(actor.Id, out var facts))
             return null;
 
-        bool herbHauler = CanHaulOwnedHerbs(world, actor, source, market);
+        long? herbReserve = OwnedHerbReserve(world, actor, source, market);
+        bool herbHauler = herbReserve.HasValue;
+        bool savingsMet = Inventory.Balance(world, actor.Id, "spirit-stone") >= actor.DesiredStones;
         if (!herbHauler && !HasMaterialReserve(actor)) return null;
 
         long now = MarketOrders.Now(world);
-        var materials = herbHauler ? new Dictionary<string, long>(StringComparer.Ordinal) { ["herb"] = 0 }
+        var materials = herbReserve is { } herbs ? new Dictionary<string, long>(StringComparer.Ordinal) { ["herb"] = herbs }
             : MaterialRequirements(world, actor, life);
         foreach (var fact in facts.Values.OrderByDescending(fact => fact.ObservedAt)
                      .ThenBy(fact => fact.VenueId, StringComparer.Ordinal)
@@ -47,6 +49,9 @@ internal static class DemoMarketTransport
                         DemoTravelLoad.For(world, actor)?.Burden?.StepTicks ?? 0) is not { Count: > 0 } path ||
                     !HexTravelKnowledge.KnowsRoute(world, actor.Id, origin, path))
                     continue;
+                if (savingsMet && world.Time?.TravelRations is { } travel &&
+                    Inventory.Balance(world, actor.Id, "food") < travel.Needed(actor.Id, path.Count))
+                    continue;
             }
             else travelTicks = HexNavigation.Duration(world, actor, destination);
             long remaining = deadline - now - MarketOrders.Duration(world);
@@ -62,7 +67,7 @@ internal static class DemoMarketTransport
     internal static void RememberHerbBid(WorldState world, CharacterState actor, DecisionSource source,
         MarketOrderState market, MarketVenue venue)
     {
-        if (!CanHaulOwnedHerbs(world, actor, source, market)) return;
+        if (!OwnedHerbReserve(world, actor, source, market).HasValue) return;
         long now = MarketOrders.Now(world);
         if (market.Knowledge.GetValueOrDefault(actor.Id)?.GetValueOrDefault(venue.Id + ":herb")?.ObservedAt == now)
             return;
@@ -72,11 +77,16 @@ internal static class DemoMarketTransport
             MarketOrders.Observe(world, actor.Id, venue.Id, "herb");
     }
 
-    private static bool CanHaulOwnedHerbs(WorldState world, CharacterState actor, DecisionSource source, MarketOrderState market) =>
-        market.Settings.Rules.DemoOrdinaryHerbHaul && source == DecisionSource.Npc &&
-        actor is { TestProfession: TestProfession.None, Aspiration: Aspiration.Wealth, Hostile: false, Health: >= 50, SeverelyInjured: false } &&
-        Inventory.Balance(world, actor.Id, "herb") > 0 &&
-        Inventory.Balance(world, actor.Id, "spirit-stone") < actor.DesiredStones;
+    internal static long? OwnedHerbReserve(WorldState world, CharacterState actor, DecisionSource source, MarketOrderState market)
+    {
+        if (!market.Settings.Rules.DemoOrdinaryHerbHaul || source != DecisionSource.Npc ||
+            actor is not { TestProfession: TestProfession.None, Aspiration: Aspiration.Wealth, Hostile: false, Health: >= 50, SeverelyInjured: false })
+            return null;
+        bool updated = market.Settings.Rules.DemoContinueTradeAfterSavings;
+        if (!updated && Inventory.Balance(world, actor.Id, "spirit-stone") >= actor.DesiredStones) return null;
+        long reserve = updated && actor.Health < 80 && actor.LifeSkills is not null ? world.LifeSkillRules?.TreatmentHerbs ?? 0 : 0;
+        return Inventory.Balance(world, actor.Id, "herb") > reserve ? reserve : null;
+    }
 
     internal static ActionIntent? Survey(WorldState world, CharacterState actor, DecisionSource source)
     {

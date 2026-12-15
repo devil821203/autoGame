@@ -22,7 +22,11 @@ public sealed record OrderBookRules(string Priority,string ExecutionPrice,bool A
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     bool DemoOrdinaryHerbHaul = false,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    bool DemoPharmacistSurplusListings = false);
+    bool DemoPharmacistSurplusListings = false)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DemoContinueTradeAfterSavings { get; init; }
+}
 public sealed record OrderBookSettings(OrderBookRules Rules,Dictionary<string,long> BasePrices);
 public sealed record MarketCommand(ActionIntent Intent,long DueAt);
 public sealed class MarketOrder

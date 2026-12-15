@@ -130,6 +130,9 @@ internal static class MarketOrderDecisions
         }
         bool needsCash = cash < actor.DesiredStones;
         decimal? surplusBidRatio = market.Settings.Rules.DemoSurplusBidRatio;
+        if (market.Settings.Rules.DemoContinueTradeAfterSavings &&
+            DemoMarketTransport.OwnedHerbReserve(w, actor, source, market) is { } herbReserve)
+            materials.TryAdd("herb", herbReserve);
         int? pharmacyReserve = skill == LifeSkillKind.Pharmacy ? market.Settings.Rules.DemoMedicineOfferReserve : null;
         bool mayListSpareMedicine = market.Settings.Rules.DemoPharmacistSurplusListings &&
             source == DecisionSource.Npc && actor.TestProfession == TestProfession.Pharmacist && pharmacyReserve is not null;
@@ -143,6 +146,9 @@ internal static class MarketOrderDecisions
                 !life.Recipes.Any(recipe=>recipe.Inputs.ContainsKey(bid.ResourceId) ||
                 recipe.Skill==skill && recipe.Output==bid.ResourceId)) continue;
             long reserve = residentMedicine ? 1 : materials.GetValueOrDefault(bid.ResourceId);
+            if (bid.ResourceId == "herb" && market.Settings.Rules.DemoContinueTradeAfterSavings &&
+                actor is { TestProfession: TestProfession.None, LifeSkills: not null, Health: < 80 })
+                reserve = Math.Max(reserve, w.LifeSkillRules?.TreatmentHerbs ?? 0);
             long surplus = Inventory.Balance(w, actor.Id, bid.ResourceId) - reserve;
             if (surplus<=0) continue;
             if (!needsCash && (surplusBidRatio is not decimal ratio || !materials.ContainsKey(bid.ResourceId) ||

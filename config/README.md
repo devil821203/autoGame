@@ -655,3 +655,5 @@ Demo `organizations/playable-demo-member-welfare.json` 控制組織治理可實�
 `organizations/playable-demo-village-recruitment.json` 的 `AllocateByInfluence` 僅為新 Demo 開啟。第一次邀請鎖定當期總名額及村內影響力，按整數比例與最大餘數分配。村落自主份額供所有合法到場組織共用。未啟用或缺欄時沿用原共用名額。
 
 `characters/playable-demo-npc-appearances.json` 保存 Demo 普通具名 NPC 可使用的既有外觀 ID，選擇取初始 Seed、角色 ID 與獨立的外觀通道。對應 `src/Presentation/ArtDemo/appearances.json`。新存檔保存有效池及個人選擇，舊檔缺欄維持原顯示，怪物保留物種素材。
+
+`economy/playable-demo-continue-trade-after-savings.json` 僅為新 Demo 啟用。普通藥草行商即使已達存款目標，若有扣除自療保留後的餘量，可依既有有效報價寄售或攜貨到場。外區路徑必須本人已知且路糧充足。缺欄的舊存檔仍使用原規則。

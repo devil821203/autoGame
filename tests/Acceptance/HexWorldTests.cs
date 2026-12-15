@@ -1288,7 +1288,7 @@ internal static class HexWorldTests
             {
                 Aspiration = Aspiration.Wealth, HexPosition = region.Town, DemoLocationId = "town", RegionId = region.Id
             };
-            carrier = carrier with { DesiredStones = Inventory.Balance(world, carrier.Id, "spirit-stone") + 5 };
+            carrier = carrier with { DesiredStones = Inventory.Balance(world, carrier.Id, "spirit-stone") };
             world.Characters[carrierIndex] = carrier;
             world.Ledger.Add(new(world.NextSequence++, 0, "ordinary-herb-cargo", region.ResourceOwner, carrier.Id, "herb", 1, "FixtureTransfer"));
             world.Ledger.Add(new(world.NextSequence++, 0, "ordinary-herb-rations", "$genesis", carrier.Id, "food", 10, "Genesis"));
@@ -1320,9 +1320,16 @@ internal static class HexWorldTests
 
             var old = WorldCodec.Clone(observed);
             var oldMarket = old.Time!.MarketOrders!;
-            oldMarket.Settings = oldMarket.Settings with { Rules = oldMarket.Settings.Rules with { DemoOrdinaryHerbHaul = false } };
+            oldMarket.Settings = oldMarket.Settings with { Rules = oldMarket.Settings.Rules with { DemoContinueTradeAfterSavings = false } };
             Check(DemoMarketTransport.Choose(old, carrier, DecisionSource.Npc) is null,
-                "Ordinary carriers in old market snapshots started new remote dispatches");
+                "A legacy savings-goal carrier started a new remote dispatch");
+            var unprovisioned = WorldCodec.Clone(observed);
+            long provisions = Inventory.Balance(unprovisioned, carrier.Id, "food");
+            unprovisioned.Ledger.Add(new(unprovisioned.NextSequence++, unprovisioned.Clock.Tick, "fixture-unprovisioned-trip",
+                carrier.Id, "consumed", "food", provisions, "FixtureTransfer"));
+            unprovisioned.Time!.TravelRations = new() { Rules = unprovisioned.Time.TravelRations!.Rules with { StepsPerRation = 1 } };
+            Check(DemoMarketTransport.Choose(unprovisioned, carrier, DecisionSource.Npc) is null,
+                "An optional post-savings delivery began without required rations");
             var unobserved = WorldCodec.Clone(observed);
             unobserved.Time!.MarketOrders!.Knowledge.Remove(carrier.Id);
             MarketOrderDecisions.LocalMaterialOrder(unobserved, carrier, DecisionSource.Npc);
@@ -1340,6 +1347,10 @@ internal static class HexWorldTests
             var present = delivered.Characters[carrierIndex];
             Check(present.HexPosition == region.Town && delivered.Time!.MarketOrders!.Fills.Count == 0,
                 "The cargo sold without reaching its intended market");
+            var injured = WorldCodec.Clone(delivered);
+            injured.Characters[carrierIndex] = present with { Health = 55 };
+            Check(MarketOrderDecisions.LocalMaterialOrder(injured, injured.Characters[carrierIndex], DecisionSource.Npc) is null,
+                "A carrier with low health sold the only held treatment herb");
             var sale = MarketOrderDecisions.LocalMaterialOrder(delivered, present, DecisionSource.Npc);
             Check(sale is { Kind: ActionKind.PlaceMarketSell, Quantity: 1, ResourceId: "herb" },
                 "The existing local market did not use the real delivered cargo");
