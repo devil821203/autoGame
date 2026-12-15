@@ -83,7 +83,7 @@ $cases = [ordered]@{
     'settlement-maintenance-smoke' = 'SETTLEMENT_MAINTENANCE_UI_PASS'
     'organization-labor-smoke' = 'ORGANIZATION_LABOR_UI_SMOKE_PASS'
     'w8-construction-smoke' = @(
-        'D09_SCAFFOLD_PASS', 'D09_BUILDING_LAYERS_PASS', 'CONSTRUCTION_COUNTDOWN_PASS',
+        'D09_SCAFFOLD_PASS', 'D09_BUILDING_LAYERS_PASS', 'CONSTRUCTION_COUNTDOWN_PASS', 'DEMO_SHARED_SITE_VIEW_PASS',
         'MAP_FIELD_WORK_PASS activity=build appearance=wanderer_male frames=2 pause=true unchanged_world=true',
         'MAP_FIELD_WORK_PASS activity=build appearance=wanderer_female frames=2 pause=true unchanged_world=true',
         'MAP_WORK_SETTLEMENT_PASS activity=build feedback=true clock_unchanged=true duplicate_rejected=true reset_cleared=true',

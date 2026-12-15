@@ -28,6 +28,7 @@ internal static class HexIntegrity
                 throw new InvalidDataException("Node history references missing world data.");
             DemoDenGrowth.Validate(w, map, history);
         }
+        if (map.DemoCourtyardRadius is < 1 or > 32) throw new InvalidDataException("Invalid Demo courtyard radius.");
         if (map.LocalSites is { } localSites)
         {
             if (localSites.Select(site => site.SiteId).Distinct(StringComparer.Ordinal).Count() != localSites.Count ||

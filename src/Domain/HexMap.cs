@@ -94,6 +94,8 @@ public sealed class HexMapState
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public List<LocalConstructionSnapshot>? LocalSites { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? DemoCourtyardRadius { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public List<SiteConstructionOffer>? ConstructionOffers { get; set; }
     public List<SceneSite> Sites { get; set; } = [];
     public int Version { get; set; } = 1;

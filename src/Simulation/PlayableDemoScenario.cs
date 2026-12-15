@@ -100,7 +100,6 @@ public static class PlayableDemoScenario
         world.LifeSystem!.Recipes.Add(config.Read<LifeRecipe>("life/playable-demo-refine-iron.json"));
         LifeActions.EnableExceptionalOintment(world, config);
         demoMarket.Settings.BasePrices.TryAdd("mineral", world.SettlementRules!.Prices.Single(price => price.Item == "mineral").Sell);
-        PopulateCourtyards(world,config);
         world.HexMap.BuildingDefinitions.Add(config.Read<BuildingDefinition>("buildings/playable-demo-quarry.json"));
         int playerIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
         var player = world.Characters[playerIndex];
@@ -166,27 +165,21 @@ public static class PlayableDemoScenario
             EventDecisions.Request(world, setup.ActorId, DecisionTrigger.StateChanged);
         }
         DemoBreakthroughActions.EnableFresh(world, config);
+        ConfigureCourtyard(world, config);
         WorldIntegrity.Validate(world);
         return world;
     }
 
     private sealed record CourtyardRules(int Radius);
 
-    private static void PopulateCourtyards(WorldState world,GameConfiguration config)
+    private static void ConfigureCourtyard(WorldState world, GameConfiguration config)
     {
         const string path="buildings/playable-demo-courtyard.json";
         int radius=config.Read<CourtyardRules>(path).Radius;
         if(radius is <1 or >32) throw new InvalidDataException($"{path}: Radius must be 1 through 32");
-        var map=world.HexMap!;
-        map.LocalSites ??= [];
-        foreach(var site in map.Sites.Where(site=>site.OrganizationId is not null))
-        {
-            if(map.LocalSites.Any(layout=>layout.SiteId==site.Id)) continue;
-            var cells=map.Tiles.Where(tile=>site.Anchor.DistanceTo(tile.Coord)<=radius && HexNavigation.Passable(tile))
-                .Select(tile=>new LocalCell(tile.Coord.Q-site.Anchor.Q+radius,tile.Coord.R-site.Anchor.R+radius));
-            var planner=new LocalConstruction(site.Id,cells,new(radius,radius));
-            map.LocalSites.Add(planner.Snapshot());
-        }
+        world.HexMap!.DemoCourtyardRadius = radius;
+        if (SceneSites.PlayerManagedSite(world) is { } site)
+            SimulationEngine.PrepareCourtyard(world, site);
     }
     private sealed record StartingPatient(string ActorId, int Health);
 

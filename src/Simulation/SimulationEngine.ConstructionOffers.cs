@@ -4,6 +4,25 @@ namespace Cultivation.Simulation;
 
 public sealed partial class SimulationEngine
 {
+    public void PreparePlayerCourtyard(string siteId)
+    {
+        lock (gate)
+        {
+            if (SceneSites.PlayerManagedSite(state) is { } site && site.Id == siteId && SceneSites.CanEnter(state, site))
+                PrepareCourtyard(state, site);
+        }
+    }
+
+    internal static void PrepareCourtyard(WorldState world, SceneSite site)
+    {
+        if (world.HexMap is not { DemoCourtyardRadius: { } radius } map ||
+            map.LocalSites?.Any(layout => layout.SiteId == site.Id) == true) return;
+        var cells = map.Tiles.Where(tile => site.Anchor.DistanceTo(tile.Coord) <= radius && HexNavigation.Passable(tile))
+            .Select(tile => new LocalCell(tile.Coord.Q - site.Anchor.Q + radius, tile.Coord.R - site.Anchor.R + radius));
+        var planner = new LocalConstruction(site.Id, cells, new(radius, radius));
+        (map.LocalSites ??= []).Add(planner.Snapshot());
+    }
+
     public bool WithdrawConstructionOffer(string siteId,string publisherId,string blueprintId)
     {
         lock(gate)

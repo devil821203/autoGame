@@ -14,6 +14,18 @@ public static class SceneSites
         existingCenters.All(existing => existing.DistanceTo(center) >= MinimumIndependentCenterDistance);
 
     public static IEnumerable<SceneSite> At(WorldState w, HexCoord coord) => w.HexMap?.Sites.Where(s => s.Anchor == coord) ?? [];
+    public static SceneSite? PlayerManagedSite(WorldState world)
+    {
+        var actor = world.Characters.Single(character => character.Id == world.ControlledCharacterId);
+        if (actor is not { Health: > 0, OrganizationId: { } organization } ||
+            !world.Organizations.Any(owner => owner.Id == organization && owner.LeaderId == actor.Id)) return null;
+        return world.HexMap?.Sites.Where(site => site.OrganizationId == organization)
+            .OrderBy(site => site.Id, StringComparer.Ordinal).FirstOrDefault();
+    }
+
+    public static bool ShowsDedicatedScene(WorldState world, string siteId) =>
+        world.DemoAttributes is null || PlayerManagedSite(world)?.Id == siteId;
+
     public static bool IsAt(HexMapState map, CharacterState actor, HexCoord anchor) =>
         (map.Regional is null ? actor.RegionId == "valley" : RegionGeometry.At(map,anchor)?.Id == actor.RegionId) &&
         HexNavigation.Position(map,actor) == anchor;

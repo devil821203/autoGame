@@ -153,6 +153,21 @@ public partial class Main
             GD.Print("W8_CONSTRUCTION_UI_SMOKE_PASS: preview, publish once, submit, materials and completion");
             var role=config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r=>r.Id=="sect-leader");
             var demo=PlayableDemoScenario.Create("工址驗收",73419,role);
+            var visitor = PlayableDemoScenario.Create("共用據點驗收", 73419,
+                config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r => r.Id == "wanderer"));
+            var visitorMap = visitor.HexMap!;
+            var publicSite = visitorMap.Sites.First(site => site.Kind == SiteKind.Town);
+            int visitorIndex = visitor.Characters.FindIndex(actor => actor.Id == visitor.ControlledCharacterId);
+            visitor.Characters[visitorIndex] = visitor.Characters[visitorIndex] with
+            {
+                HexPosition = publicSite.Anchor, DemoLocationId = RegionGeometry.LocalPlace(visitorMap, publicSite.Anchor),
+                RegionId = RegionGeometry.At(visitorMap, publicSite.Anchor)!.Id
+            };
+            engine = new SimulationEngine(visitor);
+            if (!siteScene.Enter(publicSite.Id) || engine.Snapshot().HexMap!.LocalSites?.Count > 0 ||
+                !siteScene.FindChildren("*", "Button", true, false).OfType<Button>().Any(button => button.Text == "返回世界地圖"))
+                throw new InvalidOperationException("The unowned settlement did not open its shared site view.");
+            GD.Print("DEMO_SHARED_SITE_VIEW_PASS");
             engine=new SimulationEngine(demo);
             var courtyard=demo.HexMap!.Sites.Single(s=>s.OrganizationId=="sect");
             string initialDigest=WorldCodec.Digest(engine.Snapshot());

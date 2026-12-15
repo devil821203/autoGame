@@ -113,7 +113,8 @@ public partial class SiteScenePanel : VBoxContainer
         if (site is null || !SceneSites.CanEnter(world, site)) return false;
         ClearBatch();
         ActiveSiteId = id;
-        var saved=world.HexMap?.LocalSites?.SingleOrDefault(layout=>layout.SiteId==id);
+        var saved = SceneSites.ShowsDedicatedScene(world, id)
+            ? world.HexMap?.LocalSites?.SingleOrDefault(layout => layout.SiteId == id) : null;
         if(saved is not null)
         {
             if(world.HexMap?.Regional?.Frontier is not null)
@@ -329,7 +330,8 @@ public partial class SiteScenePanel : VBoxContainer
 
     private void RefreshConstruction(WorldState world)
     {
-        constructionRow.Visible = construction is not null && ActiveSiteId == constructionSiteId;
+        constructionRow.Visible = construction is not null && ActiveSiteId is { } siteId && siteId == constructionSiteId &&
+            SceneSites.ShowsDedicatedScene(world, siteId);
         placementRow.Visible=constructionRow.Visible && world.HexMap?.Regional?.Frontier is not null &&
             world.HexMap.Sites.Any(site=>site.Id==ActiveSiteId && world.Organizations.Any(o=>o.Id==site.OrganizationId && o.LeaderId==world.ControlledCharacterId));
         placementGrid.ShowPreview(placementRow.Visible ? SelectedBlueprint : null);
@@ -388,6 +390,8 @@ public partial class SiteScenePanel : VBoxContainer
             return $"施工中｜預定剩餘 {Math.Max(0, seconds - clock.WorldTime)} 秒";
         return $"施工中｜預定剩餘 {GameTimeDisplay.Duration(world, Math.Max(0, task.DueTick - world.Clock.Tick))}";
     }
+    private bool boundDedicated;
+
     public void Refresh(WorldState world)
     {
         var site = world.HexMap?.Sites.SingleOrDefault(s => s.Id == ActiveSiteId);
@@ -399,28 +403,44 @@ public partial class SiteScenePanel : VBoxContainer
             RefreshConstruction(world);
             summary.Text = "尚未進入場景，或已離開入口；請從世界地塊選單重新進入。"; selection.Text = ""; return;
         }
-        if (bound is null || bound.Id != site.Id || bound.MainLevel != site.MainLevel || !bound.Slots.SequenceEqual(site.Slots) || bound.Name != site.Name || bound.MainBuilding != site.MainBuilding || bound.Kind != site.Kind || bound.OrganizationId != site.OrganizationId)
+        bool dedicated = SceneSites.ShowsDedicatedScene(world, site.Id);
+        if (bound is null || boundDedicated != dedicated || bound.Id != site.Id || bound.MainLevel != site.MainLevel || !bound.Slots.SequenceEqual(site.Slots) || bound.Name != site.Name || bound.MainBuilding != site.MainBuilding || bound.Kind != site.Kind || bound.OrganizationId != site.OrganizationId)
         {
-            var courtyard = GD.Load<PackedScene>($"res://Scenes/Areas/{site.Kind}Site.tscn").Instantiate<SiteCourtyard>();
-            siteViewport.SetScene(courtyard, SiteCourtyard.SceneSize, reset: bound?.Id != site.Id);
-            courtyard.Bind(site); courtyard.Selected += id => selection.Text = id == "main"
-                ? $"{site.MainBuilding} Lv.{site.MainLevel}｜此主建築只控制本場景建築格；升級操作尚未開放。"
-                : $"{site.Name}／建築格 {id}"+(placementRow.Visible ? "｜在施工選單選擇工址、房間尺寸與入口。" : "");
-            courtyard.ExitRequested += () => BackToMap?.Invoke();
+            siteViewport.Visible = dedicated;
+            if (dedicated)
+            {
+                var courtyard = GD.Load<PackedScene>($"res://Scenes/Areas/{site.Kind}Site.tscn").Instantiate<SiteCourtyard>();
+                siteViewport.SetScene(courtyard, SiteCourtyard.SceneSize, reset: bound?.Id != site.Id);
+                courtyard.Bind(site);
+                courtyard.Selected += id => selection.Text = id == "main"
+                    ? $"{site.MainBuilding} Lv.{site.MainLevel}｜查看本場景的主建築與可用格位。"
+                    : $"{site.Name}／建築格 {id}" + (placementRow.Visible ? "｜在施工選單選擇工址、房間尺寸與入口。" : "");
+                courtyard.ExitRequested += () => BackToMap?.Invoke();
+            }
+            else
+                siteViewport.SetScene(null, Vector2.Zero, reset: false);
             foreach (var child in services.GetChildren()) { services.RemoveChild(child); child.QueueFree(); }
+            if (!dedicated) Add(services, "返回世界地圖", () => BackToMap?.Invoke());
             if (site.OrganizationId == "sect")
             {
                 Add(services, "宗門任務", () => OpenService?.Invoke("missions"));
                 Add(services, "宗門設施與兌換", () => OpenService?.Invoke("exchange"));
             }
             if (site.Id == "settlement:qingyun") Add(services, "青雲鎮市場", () => OpenService?.Invoke("market"));
-            bound = site; selection.Text = "點主建築查看等級，點可用空地查看建築格。";
+            bound = site;
+            boundDedicated = dedicated;
+            selection.Text = dedicated ? "點主建築查看等級，點可用空地查看建築格。" : "";
         }
         UnlockedSlots = site.Slots.Count(s => s.RequiredLevel <= site.MainLevel);
         var owner = world.Organizations.SingleOrDefault(o => o.Id == site.OrganizationId);
         RefreshConstruction(world);
-        summary.Text = $"{site.Name}｜{SiteCourtyard.KindName(site.Kind)}｜主建築 Lv.{site.MainLevel}｜可用格 {UnlockedSlots}/{site.Slots.Count}\n" +
-            (owner is null ? "聚落主建築與場景資料獨立；人口、歸屬與政治結算尚未接入。" :
-                $"組織：{owner.Name}｜組織錢財 {Inventory.Balance(world, owner.Id, "spirit-stone")}（沿用原帳戶）");
+        summary.Text = $"{site.Name}｜{SiteCourtyard.KindName(site.Kind)}｜主建築 Lv.{site.MainLevel}" +
+            (dedicated ? $"｜可用格 {UnlockedSlots}/{site.Slots.Count}" : "");
+        if (owner is not null)
+            summary.Text += dedicated
+                ? $"\n組織 {owner.Name}｜錢財 {Inventory.Balance(world, owner.Id, "spirit-stone")}"
+                : $"\n組織 {owner.Name}";
+        else if (world.Settlements.SingleOrDefault(settlement => settlement.SiteId == site.Id) is { } settlement)
+            summary.Text += $"\n居民 {settlement.Population}｜建築 {settlement.Buildings.Count}";
     }
 }

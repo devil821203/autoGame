@@ -174,7 +174,11 @@ public partial class Main : Control
         siteScene.ConstructionOfferRequested += (site, offer) => engine.PublishConstructionOffer(site, engine.Snapshot().ControlledCharacterId, offer);
         siteScene.ConstructionBatchRequested += (site, offers) => engine.PublishConstructionOffers(site,engine.Snapshot().ControlledCharacterId,offers);
         siteScene.ConstructionWithdrawalRequested += (site, id) => engine.WithdrawConstructionOffer(site,engine.Snapshot().ControlledCharacterId,id);
-        hexMap.EnterSite += id => { if (siteScene.Enter(id)) tabs.CurrentTab = tabs.GetTabIdxFromControl(siteScene); };
+        hexMap.EnterSite += id =>
+        {
+            engine.PreparePlayerCourtyard(id);
+            if (siteScene.Enter(id)) tabs.CurrentTab = tabs.GetTabIdxFromControl(siteScene);
+        };
         hexMap.EstablishSiteRequested += EstablishSelectedHexSite;
         hexMap.CloseSiteRequested += CloseSelectedHexSite;
         hexMap.TransferOffered += (cell, recipient) => { notice.Text = engine.OfferHexTransfer(cell, recipient) ?? "已提出移交，等待對方確認。"; Render(); };

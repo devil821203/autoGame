@@ -24,6 +24,42 @@ internal static class HexWorldTests
             ActionKind.ConstructBuilding, MissionId: w.HexMap.BuildingDefinitions[0].Id, OrganizationId: "sect");
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("QT-H02 only the managed Demo organization has a dedicated courtyard", () =>
+        {
+            var config = GameConfiguration.Find();
+            var roles = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath);
+            var wanderer = PlayableDemoScenario.Create("Shared site views", 73419, roles.Single(role => role.Id == "wanderer"), config);
+            Check(wanderer.HexMap!.LocalSites?.Count is null or 0 &&
+                wanderer.HexMap.Sites.All(site => !SceneSites.ShowsDedicatedScene(wanderer, site.Id)),
+                "An independent character generated or acquired private organization scenes");
+            var leader = PlayableDemoScenario.Create("Managed courtyard", 73419, roles.Single(role => role.Id == "sect-leader"), config);
+            var map = leader.HexMap!;
+            var home = SceneSites.PlayerManagedSite(leader)!;
+            var guest = map.Sites.First(site => site.OrganizationId is not null && site.OrganizationId != home.OrganizationId);
+            Check(map.LocalSites!.Single().SiteId == home.Id && !SceneSites.ShowsDedicatedScene(leader, guest.Id),
+                "Non-player organizations received permanent maps");
+            var existing = System.Text.Json.JsonSerializer.Serialize(map.LocalSites);
+            map.LocalSites = null;
+            var engine = new SimulationEngine(leader);
+            var before = engine.Snapshot();
+            engine.PreparePlayerCourtyard(guest.Id);
+            Check(WorldCodec.Digest(engine.Snapshot()) == WorldCodec.Digest(before), "A guest visit generated a courtyard");
+            engine.PreparePlayerCourtyard(home.Id);
+            var generated = engine.Snapshot();
+            Check(System.Text.Json.JsonSerializer.Serialize(generated.HexMap!.LocalSites) == existing && generated.RandomState == before.RandomState,
+                "Generating the authorized layout changed its terrain identity or world RNG");
+            var restored = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(generated)));
+            restored.PreparePlayerCourtyard(home.Id);
+            Check(WorldCodec.Digest(restored.Snapshot()) == WorldCodec.Digest(generated), "Reentering replaced the saved layout");
+
+            generated.HexMap.DemoCourtyardRadius = null;
+            var entrance = new LocalCell(0, 0);
+            generated.HexMap.LocalSites!.Add(new LocalConstruction(guest.Id, [entrance], entrance).Snapshot());
+            restored = new SimulationEngine(generated);
+            restored.PreparePlayerCourtyard(guest.Id);
+            Check(restored.Snapshot().HexMap!.LocalSites!.Count == 2 && !SceneSites.ShowsDedicatedScene(generated, guest.Id),
+                "A historical non-player layout was exposed or discarded");
+        }),
         ("QT-F01 standalone centers reject distance two and allow distance three before other checks", () =>
         {
             HexCoord[] existing = [new(-1, 0), new(6, 0)];
