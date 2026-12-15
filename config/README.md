@@ -679,3 +679,5 @@ settlements/playable-demo-happiness.json 的糧食、住房、安全、薪資、
 settlements/playable-demo-rank.json 的新 Demo 候選是升級條件連續三日且幸福度至少60，衰退條件連續十五日且幸福度不高於45。使用原有等級、公共住房與升級成本、既有村域淡水及鄰近合法用地。降級保留資產、居民及憑證。舊快照缺規則仍沿用原流程。
 
 world/playable-demo-wild-hunting.json 的 AuditRegionalCoverage 啟用獨立日報中的小型獵物分區覆蓋、巢穴、靈狼數及最高階；是新局診斷快照，不改原獵物資源或獵獲機率。
+
+economy/playable-demo-frontier-commerce.json 以分區群系配置開局幣60、庫存及十日產需，已公開時停止抽象產出並保留原帳戶。Caravans 候選運量最多8、每名聚落居民預備2份、至少一日、入貨溢價25%、出貨折扣20%、途中退回機率8%。資產雙方先預留，規則寫入新局，舊快照缺欄時仍沒有這些商隊。
