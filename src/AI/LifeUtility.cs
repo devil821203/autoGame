@@ -47,6 +47,9 @@ public static class LifeUtility
                 yield return Offer(ActionKind.EquipCraftedItem,a.Id,g.Id,8*a.CombatDrive,"穿用已持有裝備提升安全，不消耗新材料");
         foreach(var r in o.Recipes)
         {
+            if (o.GradedOintments?.Any(grade => grade.ItemId == r.Output) == true &&
+                o.Stock.GetValueOrDefault("ointment") < (o.Recipes.FirstOrDefault(recipe => recipe.Output == "ointment")?.DesiredStock ?? 2))
+                continue;
             bool need=r.Slot=="weapon"?a.EquippedWeaponId is null&&a.CraftedWeaponId is null&&!o.OwnedEquipment.Any(g=>g.Slot=="weapon"):
                 r.Slot=="armor"?a.EquippedArmorId is null&&!o.OwnedEquipment.Any(g=>g.Slot=="armor"):
                 r.Slot is { } slot ? SlotAvailable(slot) && !o.OwnedEquipment.Any(g => g.Slot == slot) :
