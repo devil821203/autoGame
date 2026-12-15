@@ -224,8 +224,9 @@ try
         }
     }
     if (ticks < 0) throw new ArgumentOutOfRangeException(nameof(ticks));
-    var store = new JsonWorldStore();
-    var engine = new SimulationEngine(load is null ? MedicineOnlyProfile.ApplyFresh(social ? SocialScenario.Create(seed) : combat ? CombatScenario.Create(seed) : advancement ? AdvancementScenario.Create(seed) : missions ? MissionScenario.Create(seed) : autonomous ? AutonomousWorld.Create(seed) : DemoWorld.Create(seed)) : store.Load(load));
+    IWorldStore StoreFor(string path) => Path.GetExtension(path).ToLowerInvariant() is ".sqlite" or ".db"
+        ? WorldStores.ForPath(path) : new JsonWorldStore();
+    var engine = new SimulationEngine(load is null ? MedicineOnlyProfile.ApplyFresh(social ? SocialScenario.Create(seed) : combat ? CombatScenario.Create(seed) : advancement ? AdvancementScenario.Create(seed) : missions ? MissionScenario.Create(seed) : autonomous ? AutonomousWorld.Create(seed) : DemoWorld.Create(seed)) : StoreFor(load).Load(load));
     if (load is null && social) engine.Submit(new("social-demo", "player", "npc:04", "social", 1, 0, DecisionSource.Player, ActionKind.InviteRecruit));
     if (load is null && missions) engine.Submit(MissionScenario.Publish(engine.Snapshot()));
     if (load is null && !autonomous)
@@ -239,7 +240,7 @@ try
     for (int i = 0; i < ticks; i++)
         if (autonomous) AutonomousRunner.Step(engine); else engine.Step();
     var final = engine.Snapshot();
-    if (save is not null) store.Save(save, final);
+    if (save is not null) StoreFor(save).Save(save, final);
     Console.WriteLine($"Tick={final.Clock.Tick} Scheduled={final.Scheduled.Count} Ledger={final.Ledger.Count}");
     Console.WriteLine($"SHA256={WorldCodec.Digest(final)}");
     if (autonomous)
