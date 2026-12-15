@@ -80,8 +80,8 @@ public partial class OrganizationLaborPanel : VBoxContainer
                     DemoVillageRecruitment.LocalSlots(w, w.ControlledCharacterId, s) is { } slots)
                 {
                     overview.Text = $"聚落共用名額 {slots.Used}/{slots.Total}｜接受後支付 {w.MemberRecruitmentRules!.Options.MemberCost} 顆靈石";
-                    if (DemoVillageRecruitment.LocalAvailableSlots(w, w.ControlledCharacterId, s) is { } available)
-                        overview.Text += $"\n本組織可用名額 {available}";
+                    if (DemoVillageRecruitment.LocalAvailableSlots(w, w.ControlledCharacterId, s) is { } organizationSlots)
+                        overview.Text += $"\n本組織可用名額 {organizationSlots}";
                     if (DemoVillageRecruitment.LocalCandidateAge(w, w.ControlledCharacterId, s.Id) is { } age)
                         overview.Text += age.MinimumAge == age.MaximumAge ? $"\n候選年齡約 {age.MinimumAge} 歲" :
                             $"\n候選年齡約 {age.MinimumAge}–{age.MaximumAge} 歲";
