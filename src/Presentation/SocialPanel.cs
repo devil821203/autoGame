@@ -55,7 +55,7 @@ public partial class SocialPanel : VBoxContainer
         var offers = w.SocialOffers.Where(o => o.ToId == actor.Id && o.Status == SocialOfferStatus.Pending).ToArray();
         UpdateOptions(incoming, ref offerIds, offers.Select(o => o.Id).ToArray(), offers.Select(o => o.Kind + ":" + o.FromId));
         var history = w.SocialOffers.Where(o => !PlayerKnowledgeOnly || o.FromId == actor.Id || o.ToId == actor.Id);
-        var relationships = w.Relationships.Where(r => !PlayerKnowledgeOnly || r.FromId == actor.Id);
+        var relationships = w.Relationships.Where(r => !PlayerKnowledgeOnly || r.FromId == actor.Id || r.ToId == actor.Id);
         var memberships = w.Characters.Where(c => (!PlayerKnowledgeOnly || c.Id == actor.Id) && (c.MentorId is not null || c.OrganizationId is not null));
         details.Text = w.SocialRules is null ? "此世界未啟用社交；請建立社交新情境。" :
             "邀請\n" + string.Join("\n", history.TakeLast(20).Select(o => $"{o.FromId} → {o.ToId}: {o.Kind} / {o.Status} / 截止 {(o.ExpiresAtSeconds is {} due?$"{due}秒（剩餘{Math.Max(0,due-w.Time!.DiscreteEvents!.WorldTime)}秒）":o.ExpiresTick+" Tick")}")) +

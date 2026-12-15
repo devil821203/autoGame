@@ -136,12 +136,18 @@ public partial class Main
         };
         sample.SocialOffers.Add(new("private-fixture", remote.Id, other.Id, SocialOfferKind.Apprenticeship, 903));
         sample.SocialOffers.Add(new("own-fixture", other.Id, actor.Id, SocialOfferKind.Cooperation, 904));
-        sample.Relationships.Add(new(remote.Id, other.Id, Trust: 64));
-        sample.Relationships.Add(new(other.Id, actor.Id, Trust: 42));
+        sample.Relationships.Add(new(remote.Id, other.Id, Trust: 64)
+        {
+            LastInteraction = new("unseen-interaction", sample.Clock.Tick, RelationshipInteractionKind.Expulsion)
+        });
+        sample.Relationships.Add(new(other.Id, actor.Id, Trust: 42)
+        {
+            LastInteraction = new("known-interaction", sample.Clock.Tick, RelationshipInteractionKind.Trade)
+        });
         socialPanel.Refresh(sample);
         string value = socialPanel.DetailsText;
-        if (!value.Contains("信任 42") || !value.Contains("Cooperation / Pending") ||
-            value.Contains("信任 64") || value.Contains("Apprenticeship / Pending") || value.Contains("未觀察角色"))
+        if (!value.Contains("信任 42") || !value.Contains("Cooperation / Pending") || !value.Contains("最近互動 成交") ||
+            value.Contains("信任 64") || value.Contains("Apprenticeship / Pending") || value.Contains("未觀察角色") || value.Contains("最近互動 驅逐"))
             throw new InvalidOperationException("Player social history exposed third-party records or hid an addressed offer");
         var choices = socialPanel.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>();
         if (choices.Any(choice => Enumerable.Range(0, choice.ItemCount).Any(index => choice.GetItemText(index) == "未觀察角色")))
