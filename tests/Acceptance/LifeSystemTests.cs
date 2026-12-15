@@ -37,6 +37,9 @@ internal static class LifeSystemTests
             Stock(world, owner, "wood", 10);
             Stock(world, owner, "spirit-stone", 100);
             Stock(world, player, "herb", 1);
+            Check(!LifeDecisions.Evaluate(world, world.Characters.Single(person => person.Id == player), DecisionSource.Player)
+                .Any(choice => choice.Intent.Kind == ActionKind.CraftLifeItem && choice.Intent.ResourceId == rules.SeedPreparation.Id),
+                "Routine decisions spent herbs on seeds without an accessible field");
             var layout = map.LocalSites!.Single(item => item.SiteId == parent.Id);
             var planner = new LocalConstruction(world, layout);
             var blueprint = (from cell in layout.Walkable from entry in layout.Walkable
@@ -64,6 +67,8 @@ internal static class LifeSystemTests
             var plant = I("plant-medicinal-crop", ActionKind.PlantDemoCrop, rules.Seed.Id, build.Id, player) with { Quantity = rules.SeedCost };
             var harvest = I("harvest-medicinal-crop", ActionKind.HarvestDemoCrop, rules.CropItem, build.Id, player) with { Quantity = rules.Yield };
             Check(ActionValidator.Validate(completed, harvest) is not null, "An empty plot could provide a harvest");
+            Check(LifeDecisions.Evaluate(completed, completed.Characters[playerIndex], DecisionSource.Player)
+                .Any(choice => choice.Intent.Kind == ActionKind.PlantDemoCrop), "A local worker owning prepared seeds did not consider planting");
             engine = new(completed);
             var planting = engine.ExecutePlayerActivity(plant);
             Check(planting.Accepted, planting.Reason);

@@ -12,6 +12,7 @@ public sealed record LifeObservation(CharacterState Actor,long Tick,DecisionSour
     public decimal TrueQiCapacity { get; init; }
     public ResourceMedicine? SpiritTonic { get; init; }
     public decimal SpiritCapacity { get; init; }
+    public string? UnavailableRecipeId { get; init; }
 }
 public static class LifeUtility
 {
@@ -61,6 +62,7 @@ public static class LifeUtility
                 yield return Offer(ActionKind.EquipCraftedItem,a.Id,g.Id,8*a.CombatDrive,"穿用已持有裝備提升安全，不消耗新材料");
         foreach(var r in o.Recipes)
         {
+            if (r.Id == o.UnavailableRecipeId) continue;
             bool graded = o.GradedOintments?.Any(grade => grade.ItemId == r.Output) == true;
             bool qiMedicine = o.TrueQiTonic?.ItemId == r.Output;
             bool spiritMedicine = o.SpiritTonic?.ItemId == r.Output;
