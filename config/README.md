@@ -661,3 +661,5 @@ Demo `organizations/playable-demo-member-welfare.json` 控制組織治理可實�
 `life/playable-demo-graded-ointment.json` 控制粗製、精製與上品藥膏的材料、工期、製藥門檻、藥物 ID 及對普通藥膏的療效倍率。現行 Demo 候選倍率為 0.5／1.25／1.5。獨立的極品設定及普通藥膏保持原來源。新建世界保存計算後的效果，舊檔缺欄沿用既有藥物；階級只改本款回復量。
 
 `life/playable-demo-heavy-sword.json` 是 Demo 重鐵雙手劍的品項與配方。配置候選為4份鐵料、5刻、攻9防1、筋骨12、凡人可用且須習得柳溪劍法。經現有城鎮製作、庫存、格位與負重規則。新存檔保存選用條件，舊裝備配方缺欄仍適用舊規則。
+
+`settlements/playable-demo-shop-tax.json` 定義新 Demo 的獨立聚落商鋪購買稅。候選稅率10%與最高影響力減免50%，計算以萬分比、向下取整。買家付貨款與實際稅額，稅入村落財務帳戶。缺欄的舊存檔維持原行為。

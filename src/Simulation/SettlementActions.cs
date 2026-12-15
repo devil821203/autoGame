@@ -72,8 +72,13 @@ internal static class SettlementActions
         bool buy = i.Kind == ActionKind.SettlementBuy;
         var seller = buy ? shopOwner : actor.Id;
         var buyer = buy ? actor.Id : shopOwner;
+        long subtotal = i.Quantity * unit;
+        long tax = SettlementShopTaxes.PurchaseQuote(w, i)?.Tax ?? 0;
+        if (subtotal > long.MaxValue - tax) return "Trade quantity overflow";
+        if (tax > 0 && !InventoryCapacity.CanReceive(w, s.OrganizationId, "spirit-stone", tax + (seller == s.OrganizationId ? subtotal : 0)))
+            return "Settlement treasury capacity exceeded";
         return SettlementDailyEconomy.Available(w,s,seller,i.ResourceId) < i.Quantity ? "Insufficient shop or seller stock" :
-            SettlementDailyEconomy.Available(w,s,buyer,"spirit-stone") < i.Quantity * unit ? "Insufficient buyer funds" : null;
+            SettlementDailyEconomy.Available(w,s,buyer,"spirit-stone") < subtotal + tax ? "Insufficient buyer funds" : null;
     }
 
     private static string? ValidateBarter(WorldState w, SettlementState s, ActionIntent intent, SettlementShopPrice requested, string shop)
@@ -164,8 +169,11 @@ internal static class SettlementActions
             bool buy = i.Kind == ActionKind.SettlementBuy;
             var shop=SettlementOperations.Shop(w,s,i)!;string shopOwner=SettlementOperations.Owner(w,s,shop);
             string seller = buy ? shopOwner : i.ActorId, buyer = buy ? i.ActorId : shopOwner;
+            long subtotal = checked(i.Quantity * (buy ? price.Sell : price.Buy));
             Move(w, i.Id, seller, buyer, i.ResourceId, i.Quantity, "SettlementShopGoods");
-            Move(w, i.Id, buyer, seller, "spirit-stone", checked(i.Quantity * (buy ? price.Sell : price.Buy)), "SettlementShopPayment");
+            Move(w, i.Id, buyer, seller, "spirit-stone", subtotal, "SettlementShopPayment");
+            if (buy && SettlementShopTaxes.Record(w, s, w.Characters.Single(actor => actor.Id == buyer), shopOwner, i.Id, subtotal) is { Tax: > 0 } receipt)
+                Move(w, i.Id, buyer, s.OrganizationId, "spirit-stone", receipt.Tax, SettlementShopTaxes.PaymentReason);
         }
         ActionExecutor.Emit(w, i.Id, "SettlementActionCompleted", $"{s.Id}:{i.Kind}:{i.ResourceId}:{i.Quantity}");
     }

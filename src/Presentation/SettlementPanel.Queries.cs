@@ -273,7 +273,10 @@ public partial class SettlementPanel
         if(history.Text.Length==0)history.Text="沒有符合條件的紀錄。";
         foreach(var pair in actionButtons){
             var intent=CreateIntent(w,s,pair.Key);var error=ActionValidator.Validate(w,intent);
-            pair.Value.Disabled=error is not null;pair.Value.TooltipText=error is null?"可執行；送出後推進Tick結算。":Explain(error);
+            pair.Value.Disabled=error is not null;
+            pair.Value.TooltipText = error is not null ? Explain(error) : SettlementShopTaxes.PurchaseQuote(w, intent) is { } quote
+                ? $"商品 {quote.Subtotal}｜村落交易稅 {quote.Tax}｜合計 {quote.Subtotal + quote.Tax} 錢財。"
+                : "可執行；送出後推進Tick結算。";
         }
     }
 }

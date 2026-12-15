@@ -3,6 +3,12 @@ namespace Cultivation.Domain;
 public sealed record SettlementLevelRule(int Level, int RequiredPopulation, long Stones, long Wood);
 public sealed record SettlementShopPrice(string Item, long Buy, long Sell);
 public sealed record SettlementBarterPayment(string Item, long Quantity);
+public sealed record SettlementShopTaxRules(int RateBasisPoints, int MaximumInfluenceReliefBasisPoints)
+{
+    public const string ConfigurationPath = "settlements/playable-demo-shop-tax.json";
+}
+public sealed record SettlementShopTaxReceipt(string ActionId, string BuyerId, string ShopOwnerId, long Tick,
+    long Subtotal, long Tax, long Influence, Int128 TotalInfluence);
 public sealed record SettlementRuntimeRules(int InitialLevel, int InitialPopulation, decimal InitialHappiness,
     decimal MinimumHappiness, decimal MaximumHappiness, long InitialStones, int HallCapacity,
     int HousingCapacity, int HallCapacityPerLevel, int EmployeeLimit, long DailyWage,
@@ -13,6 +19,8 @@ public sealed record SettlementRuntimeRules(int InitialLevel, int InitialPopulat
     public Dictionary<SettlementBuildingKind,long>? DailyOutputOverrides { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool BarterEnabled { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SettlementShopTaxRules? ShopTax { get; init; }
     public long DailyOutput(SettlementBuildingKind kind) => DailyOutputOverrides?.GetValueOrDefault(kind,DailyOutputPerEmployee) ?? DailyOutputPerEmployee;
 }
 public sealed record SettlementDemoLayout(string SiteId, HexCoord Forest, HexCoord Mountain);

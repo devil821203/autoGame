@@ -26,6 +26,54 @@ internal static class SettlementTests
     }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("QT-F03 village purchase tax is paid by the actual buyer and preserves limited local influence relief", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "sect-leader");
+            var world = PlayableDemoScenario.Create("村落交易稅", 73419, role, config);
+            var map = world.HexMap!;
+            var town = world.Settlements.First(place => map.Sites.Any(site => site.Id == place.SiteId && site.Anchor == map.Regional!.Regions[0].Town));
+            int actorIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var actor = world.Characters[actorIndex];
+            world.Characters[actorIndex] = actor with { HexPosition = map.Regional!.Regions[0].Town, DemoLocationId = "town" };
+            void Stock(string owner, string item, long quantity) => world.Ledger.Add(new(world.NextSequence++, 0,
+                "trade-tax-test-stock", "$genesis", owner, item, quantity, "Genesis"));
+            Stock(actor.Id, "spirit-stone", 100);
+            Stock(actor.OrganizationId!, "wood", 20);
+            Stock(town.OrganizationId, "wood", 20);
+            var purchase = new ActionIntent("taxed-purchase", actor.Id, town.Id, "wood", 20, 0, DecisionSource.Player, ActionKind.SettlementBuy);
+            Check(SettlementShopTaxes.PurchaseQuote(world, purchase) == (60L, 6L), "The full village tax did not use the actual order subtotal");
+            var old = WorldCodec.Clone(world);
+            old.SettlementRules = old.SettlementRules! with { ShopTax = null };
+            Check(SettlementShopTaxes.PurchaseQuote(old, purchase) is null, "An old save inherited a new purchase tax");
+            var support = purchase with { Id = "local-trade-tax-influence", Kind = ActionKind.SupportSettlement, Quantity = 20,
+                OrganizationId = actor.OrganizationId };
+            town.AutonomousInfluence = 0;
+            var engine = new SimulationEngine(world);
+            var contribution = engine.ExecutePlayerActivity(support);
+            Check(contribution.Accepted, contribution.Reason);
+            var before = engine.Snapshot();
+            Check(SettlementShopTaxes.PurchaseQuote(before, purchase) == (60L, 3L), "Full influence erased tax or earned no limited relief");
+            long buyerCash = Inventory.Balance(before, actor.Id, "spirit-stone");
+            long villageCash = Inventory.Balance(before, town.OrganizationId, "spirit-stone");
+            var executed = engine.ExecutePlayerActivity(purchase);
+            Check(executed.Accepted, executed.Reason);
+            for (int step = 0; step < 8 && !engine.Snapshot().Ledger.Any(row => row.ActionId == purchase.Id && row.Reason == SettlementShopTaxes.PaymentReason); step++)
+                engine.Step();
+            var after = WorldCodec.Deserialize(WorldCodec.Serialize(engine.Snapshot()));
+            var receipt = after.Settlements.Single(item => item.Id == town.Id).ShopTaxReceipts!.Single(item => item.ActionId == purchase.Id);
+            Check(receipt.Tax == 3 && receipt.Influence == receipt.TotalInfluence &&
+                Inventory.Balance(after, actor.Id, "spirit-stone") == buyerCash - 63 &&
+                Inventory.Balance(after, town.OrganizationId, "spirit-stone") == villageCash + 63 &&
+                after.Ledger.Count(row => row.ActionId == purchase.Id && row.From == actor.Id &&
+                    row.To == town.OrganizationId && row.Reason == SettlementShopTaxes.PaymentReason && row.Quantity == 3) == 1,
+                "The village tax was destroyed, duplicated or charged to the wrong account");
+            var loaded = new SimulationEngine(after);
+            Check(!loaded.ExecutePlayerActivity(purchase).Accepted && WorldCodec.Digest(loaded.Snapshot()) == WorldCodec.Digest(after),
+                "Renewed a settled tax after loading the save");
+            after.Settlements.Single(item => item.Id == town.Id).ShopTaxReceipts!.Clear();
+            Reject(after);
+        }),
         ("QT-E04 settlement influence uses exact local thresholds and persistent autonomy", () =>
         {
             var world = Create();

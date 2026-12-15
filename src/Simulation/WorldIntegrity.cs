@@ -62,6 +62,7 @@ public static class WorldIntegrity
         if (world.Organizations.Any(o => !Enum.IsDefined(o.Kind))) throw new InvalidDataException("Invalid or removed organization kind");
         SettlementIntegrity.Validate(world);
         SettlementEconomyIntegrity.Validate(world);
+        var settlementTaxActions = SettlementShopTaxes.Validate(world, loadLedgerByAction, processedIntents);
         SettlementOrganizationScenario.Validate(world);
         PopulationInvestmentActions.ValidateWorld(world, loadLedgerByAction, processedIntents);
         OrganizationLaborIntegrity.Validate(world, loadLedgerByAction, processedIntents);
@@ -183,6 +184,8 @@ public static class WorldIntegrity
                 throw new InvalidDataException("Invalid ledger entry.");
             if (entry.Reason is SettlementActions.BarterPaymentReason or SettlementActions.BarterGoodsReason)
                 SettlementActions.ValidateBarterReceipt(world, ledgerByAction[entry.ActionId]);
+            if (entry.Reason == SettlementShopTaxes.PaymentReason && !settlementTaxActions.Contains(entry.ActionId))
+                throw new InvalidDataException("Unbacked settlement purchase tax.");
             if (!KnownAccount(entry.To) || (!KnownAccount(entry.From) && entry.From != "$genesis" && entry.From != "$alchemy" && entry.From != "$regeneration" && entry.From != "$dungeon" && entry.From != "$test-procurement" && entry.From != "$dungeon-herb" && entry.From != "$contribution" && entry.From != "$life-production" && entry.From != "$settlement-production" && entry.From != SettlementPopulationIncome.Source && entry.From != "$settlement-residents" && entry.From != "$external-market" && entry.From != "$recruitment" && entry.From != "$equipment-instance" && entry.From != DemoWildHuntingActions.Source && entry.From != DemoForageActions.Source && entry.From != DemoSpiritGenerators.Source))
                 throw new InvalidDataException("Unknown ledger account.");
             if (entry.Reason == DemoForageActions.Reward && entry.From != DemoForageActions.Source)

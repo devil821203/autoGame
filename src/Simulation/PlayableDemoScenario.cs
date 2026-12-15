@@ -237,7 +237,8 @@ public static class PlayableDemoScenario
         var map = world.HexMap!;
         var rules = config.Read<SettlementRuntimeRules>("settlements/runtime.json");
         SettlementEconomyIntegrity.ValidateRules(rules);
-        world.SettlementRules = rules with { BarterEnabled = config.Read<bool>("settlements/playable-demo-barter.json") };
+        world.SettlementRules = rules with { BarterEnabled = config.Read<bool>("settlements/playable-demo-barter.json"),
+            ShopTax = config.Read<SettlementShopTaxRules>(SettlementShopTaxRules.ConfigurationPath) };
         var daily = config.Read<SettlementDailyEconomyRules>("settlements/daily-economy.json");
         world.SettlementDailyEconomy = daily with
         {
