@@ -62,6 +62,23 @@ internal static class LifeSystemTests
                     candidate.Intent.Kind == ActionKind.UseMedicine && candidate.Intent.ResourceId == medicine.ItemId &&
                     ActionValidator.Validate(shortage, candidate.Intent) is null),
                 "The real decision path ignored owned exceptional medicine when ordinary medicine was depleted");
+            // Exercise the full scheduler outside the town, with craft work finished and no accessible provider.
+            var map = shortage.HexMap!;
+            var position = map.Tiles.First(tile => HexNavigation.Passable(tile) && RegionGeometry.At(map, tile.Coord)?.Id ==
+                shortage.Characters[index].RegionId && shortage.Characters.All(person => person.HexPosition != tile.Coord)).Coord;
+            shortage.Characters[index] = shortage.Characters[index] with
+                { SeverelyInjured = false, HexPosition = position, DemoLocationId = RegionGeometry.LocalPlace(map, position) };
+            shortage.PlayerAutoSchedule = true;
+            var pausedChoice = new SimulationEngine(shortage);
+            pausedChoice.SavePlayerStrategy(actor, AutonomousPriority.Preset()
+                .Select(priority => priority with { Enabled = priority.Category == AutonomousActionCategory.Rest }).ToArray(), []);
+            var toPlan = pausedChoice.Snapshot();
+            AutonomousDecisions.Queue(toPlan, new Cultivation.AI.UtilityPlanner(), requestedActors: [actor]);
+            Check(toPlan.Pending.SingleOrDefault(entry => entry.Intent.ActorId == actor)?.Intent is
+                { Kind: ActionKind.UseMedicine } planned && planned.ResourceId == medicine.ItemId,
+                "A held exceptional dose outside the physician's reach did not enter the same self-care priority as ordinary ointment. " +
+                string.Join(", ", toPlan.Pending.Where(entry => entry.Intent.ActorId == actor).Select(entry => entry.Intent.Kind)) +
+                " validator=" + ActionValidator.Validate(toPlan, use));
             engine = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(finished)));
             var application = engine.ExecutePlayerActivity(use);
             Check(application.Accepted, "Exceptional medicine was rejected: " + application.Reason);
