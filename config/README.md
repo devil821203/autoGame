@@ -688,3 +688,8 @@ economy/playable-demo-frontier-commerce.json 以分區群系配置開局幣60、
 - `organizations/playable-demo-relationships.json` 的選填 `Decay` 設定每 15 日的五維向零變化，好感／信任／敬畏／仇恨各 1、熟悉 2，現有師徒的間隔為兩倍。缺配置或無日曆的快照維持既有分數。
 
 - `life/playable-demo-crops.json` 是 Demo 藥草田候選。平地、普通以上淡水、靈氣存量至少1，備種實耗藥草，播種耗1份種苗與3行動點，3日後收成3份藥草與耗2行動點。施工也須支付木材及錢財。設定快照保留至後續播種，既有存檔缺藥田規則時沿原行為。
+
+- `life/playable-demo-clinic.json` 調整組織醫館付費施工、候選2個並行療程床位及每次實耗1木材的營運料。現地合格醫師與原有付費服務共用契約；舊世界無配置沿原服務。
+- `organizations/playable-demo-regional-reputation.json` 本地聲望候選上限100，真實掛單成交、完成專職服務及委託交付各增加1。各地區與本人、組織實際交易方分開，缺配置不另計。
+- `economy/playable-demo-frontier-commerce.json` 中 `TransitLossPercent` 路途事故貨損候選15%，向上取整至整件，耗用實際在途預留，剩餘貨物與貨款照既有退回。舊世界預設0。
+- `life/playable-demo-exceptional-ointment.json` 的選用 `Outcome` 設定極品藥膏基礎成功候選90%，每級技能增加2百分點，上限100%；自行製作失敗耗用候選50%材料。受託製作依既有承諾退還材料及費用。
