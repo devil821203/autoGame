@@ -3,6 +3,8 @@ using Cultivation.Domain;
 namespace Cultivation.Simulation;
 
 public sealed record DemoDailySettlement(string Id, int Population, int WorkingPopulation);
+public sealed record DemoSoakCounters(int LivingNpcs, int LedgerRows, int HistoryEvents, int PendingEvents,
+    int ConsumedEventIds, int CompletedActions, long Decisions);
 
 // Diagnostic data only. A live capture always owns its ledger list.
 public sealed record DemoDailySample(long Tick, int Actors, int LivingResidents, DemoDailySettlement[] Settlements,
@@ -28,8 +30,31 @@ public sealed record DemoDailySample(long Tick, int Actors, int LivingResidents,
 
 public sealed partial class SimulationEngine
 {
-    public DemoDailySample CaptureDemoDailySample()
+    public DemoSoakCounters CaptureDemoSoakCounters()
     {
-        lock (gate) return DemoDailySample.Capture(state, new List<LedgerEntry>(state.Ledger));
+        lock (gate)
+        {
+            var time = state.Time ?? throw new InvalidOperationException("The soak needs discrete time.");
+            var events = time.DiscreteEvents!;
+            return new(state.Characters.Count(actor => actor.Health > 0 && actor.Id != state.ControlledCharacterId &&
+                    actor.MonsterKind == MonsterKind.None),
+                state.Ledger.Count, state.Events.Count, events.Pending.Count, events.ConsumedEventIds.Count,
+                time.ActionRuntime?.Actions.Values.Count(value => value.Phase == ActionPhase.Completed) ?? 0,
+                time.EventDecisions?.Evaluations ?? 0);
+        }
+    }
+
+    public DemoDailySample CaptureDemoDailySample() => CaptureDemoDailySample(0);
+
+    // Within a continuous soak run, the engine only appends to the ledger.
+    // The caller can capture its unread suffix without exposing the engine's list.
+    public DemoDailySample CaptureDemoDailySample(int ledgerOffset)
+    {
+        lock (gate)
+        {
+            if (ledgerOffset < 0 || ledgerOffset > state.Ledger.Count)
+                throw new ArgumentOutOfRangeException(nameof(ledgerOffset));
+            return DemoDailySample.Capture(state, state.Ledger.GetRange(ledgerOffset, state.Ledger.Count - ledgerOffset));
+        }
     }
 }

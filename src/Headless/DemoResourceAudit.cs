@@ -33,23 +33,28 @@ public static class DemoResourceAudit
 
         foreach (var (resource, flow) in flows)
         {
-            if (flow.Sources.Keys.Any(id => !id.StartsWith('$') || id.StartsWith("$order:",StringComparison.Ordinal) ||
-                id.StartsWith("$escrow:",StringComparison.Ordinal) || id.StartsWith("$mission:",StringComparison.Ordinal)))
-                throw new InvalidDataException($"Unfunded transfer in {resource} ledger");
-            long available = 0, reserved = 0;
-            foreach (string owner in flow.Receivers)
-            {
-                long balance = Inventory.Balance(world, owner, resource);
-                if (balance < 0)
-                    throw new InvalidDataException($"Resource conservation failed for {resource} at tick {tick}");
-                if (owner.StartsWith('$')) reserved = checked(reserved + balance);
-                else if (owner != "consumed") available = checked(available + balance);
-            }
-            long circulating = checked(flow.Sources.Values.Sum() - flow.Consumed.Values.Sum());
-            if (circulating != checked(available + reserved))
-                throw new InvalidDataException($"Resource conservation failed for {resource} at tick {tick}");
-            yield return new(resource, flow.Sources, flow.Consumed, available, reserved, circulating);
+            yield return Summarize(resource, tick, flow.Sources, flow.Consumed, flow.Receivers.Select(owner =>
+                KeyValuePair.Create(owner, Inventory.Balance(world, owner, resource))));
         }
+    }
+
+    internal static ResourceTotals Summarize(string resource, long tick, Dictionary<string, long> sources,
+        Dictionary<string, long> consumed, IEnumerable<KeyValuePair<string, long>> balances)
+    {
+        if (sources.Keys.Any(id => !id.StartsWith('$') || id.StartsWith("$order:", StringComparison.Ordinal) ||
+            id.StartsWith("$escrow:", StringComparison.Ordinal) || id.StartsWith("$mission:", StringComparison.Ordinal)))
+            throw new InvalidDataException($"Unfunded transfer in {resource} ledger");
+        long available = 0, reserved = 0;
+        foreach (var (owner, balance) in balances)
+        {
+            if (balance < 0) throw new InvalidDataException($"Resource conservation failed for {resource} at tick {tick}");
+            if (owner.StartsWith('$')) reserved = checked(reserved + balance);
+            else if (owner != "consumed") available = checked(available + balance);
+        }
+        long circulating = checked(sources.Values.Sum() - consumed.Values.Sum());
+        if (circulating != checked(available + reserved))
+            throw new InvalidDataException($"Resource conservation failed for {resource} at tick {tick}");
+        return new(resource, sources, consumed, available, reserved, circulating);
     }
 
     private static void Add(Dictionary<string, long> totals, string account, long quantity) =>

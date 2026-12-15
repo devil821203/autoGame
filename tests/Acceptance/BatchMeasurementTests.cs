@@ -13,6 +13,59 @@ internal static class BatchMeasurementTests
     }
     static void Check(bool ok,string message){if(!ok)throw new Exception(message);}
 
+    private static void VerifyResourceRollup()
+    {
+        var rollup = new Cultivation.Headless.DemoResourceRollup();
+        var world = new WorldState();
+        long sequence = 0;
+        void Append(params (string From, string To, long Quantity)[] rows)
+        {
+            var entries = rows.Select(row => new LedgerEntry(++sequence, 0, "test", row.From, row.To,
+                "spirit-stone", row.Quantity, "use")).ToArray();
+            world.Ledger.AddRange(entries);
+            rollup.Append(entries);
+            var full = Cultivation.Headless.DemoResourceAudit.ResourceReport(world);
+            Check(System.Text.Json.JsonSerializer.Serialize(rollup.Report(0)) ==
+                System.Text.Json.JsonSerializer.Serialize(full), "The ledger suffix changed the wire totals or ordering");
+            Check(rollup.Cursor == world.Ledger.Count, "The cursor did not include every applied entry");
+        }
+
+        Append(("$genesis", "alice", 10), ("$migrant", "bob", 3));
+        Append(("alice", "$migrant", 3), ("$second-source", "alice", 5), ("alice", "$order:1", 2));
+        Append(("$order:1", "alice", 2), ("alice", "consumed", 4), ("bob", "bob", 1));
+    }
+
+    private static void VerifySoakLevelIdentity()
+    {
+        const ulong seed = 73419;
+        string root = Directory.CreateTempSubdirectory("d11-level-identity-").FullName;
+        string seedDirectory = Path.Combine(root, $"seed-{seed}");
+        try
+        {
+            Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 1);
+            try
+            {
+                Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L1", stopAfterDay: 2);
+                throw new Exception("A different soak level was allowed to take over the same run");
+            }
+            catch (InvalidDataException) { }
+            Check(Cultivation.Headless.DemoSoakAudit.VerifyResumeCheckpoint(root, seed).Day == 1,
+                "A rejected level changed the durable stop");
+            Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 2, diagnostics: true);
+            Check(Cultivation.Headless.DemoSoakAudit.VerifyResumeCheckpoint(root, seed).Day == 2,
+                "The recorded level did not resume or the independent full-ledger report differs");
+        }
+        finally
+        {
+            if (Directory.Exists(seedDirectory))
+            {
+                foreach (string file in Directory.EnumerateFiles(seedDirectory)) File.Delete(file);
+                Directory.Delete(seedDirectory);
+            }
+            Directory.Delete(root);
+        }
+    }
+
     private static void VerifySoakCheckpointCadence()
     {
         const ulong seed = 73419;
@@ -469,6 +522,8 @@ internal static class BatchMeasurementTests
         Clean(node);return node.ToJsonString();
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new(string,Action)[]{
+        ("S10 cumulative resource totals match a full ledger scan across batches and account changes", VerifyResourceRollup),
+        ("S10 a recorded test level resumes with matching identity and rejects another level", VerifySoakLevelIdentity),
         ("S10 sparse long-run checkpoints preserve daily replay and reject a conflicting prepublished report", VerifySoakCheckpointCadence),
         ("D11 daily audit rejects negative populations and resource imbalances before the final report", VerifySoakAuditDailyInvariants),
         ("D11 market audit reports stock and purchasing power even when the book is empty", VerifyMarketSnapshotCoverage),

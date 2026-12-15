@@ -62,6 +62,11 @@ internal static class SqlitePersistenceTests
             Check(day.GetProperty("Seed").GetUInt64() == seed && day.GetProperty("Day").GetInt64() == 1 &&
                 day.GetProperty("WorldSeconds").GetInt64() == secondsPerDay, "Recovery did not publish the correct report");
             DemoSoakAudit.CheckpointReport(firstCheckpoint, firstReport);
+            var milestone = JsonNode.Parse(DemoSoakAudit.MilestoneSnapshot(firstCheckpoint, firstReport))!;
+            Check(milestone["CheckpointVerified"]!.GetValue<bool>() &&
+                milestone["Market"]!["Seed"]!.GetValue<ulong>() == seed &&
+                milestone["Ecology"]!["Seed"]!.GetValue<ulong>() == seed,
+                "Combined milestone audit did not verify each view of the same seed");
             string fromSqlite = DemoSoakAudit.CreateCheckpointReport(firstCheckpoint);
             Check(JsonNode.DeepEquals(JsonNode.Parse(fromSqlite), JsonNode.Parse(File.ReadAllText(firstReport))),
                 "Read-only checkpoint report disagrees with the published daily report");
@@ -87,6 +92,8 @@ internal static class SqlitePersistenceTests
             File.WriteAllText(editedReport, edited.ToJsonString());
             Reject(() => DemoSoakAudit.CheckpointReport(firstCheckpoint, editedReport),
                 "Checkpoint audit accepted a balanced report with altered resources");
+            Reject(() => DemoSoakAudit.MilestoneSnapshot(firstCheckpoint, editedReport),
+                "Combined milestone audit accepted a modified report");
             Reject(() => DemoSoakAudit.CheckpointReport(checkpoint, firstReport),
                 "Checkpoint audit accepted a report from a different day");
             Check(store.Load(checkpoint).Time!.DiscreteEvents!.WorldTime == 2 * secondsPerDay,

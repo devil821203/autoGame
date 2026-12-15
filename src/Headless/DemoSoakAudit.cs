@@ -9,9 +9,12 @@ public static class DemoSoakAudit
 {
     public static string CreateCheckpointReport(string checkpointPath) => ReadCheckpointReport(checkpointPath).Report;
 
-    private static (ulong Seed, long Day, long Seconds, string Report) ReadCheckpointReport(string checkpointPath)
+    private static (ulong Seed, long Day, long Seconds, string Report) ReadCheckpointReport(string checkpointPath) =>
+        ReadCheckpointReport(checkpointPath, WorldStores.ForPath(checkpointPath).Load(checkpointPath));
+
+    private static (ulong Seed, long Day, long Seconds, string Report) ReadCheckpointReport(string checkpointPath,
+        WorldState world)
     {
-        var world = WorldStores.ForPath(checkpointPath).Load(checkpointPath);
         if (world.HexMap?.Regional is not { } regional || world.Time?.DiscreteEvents is not { } events)
             throw new InvalidDataException($"Missing Demo checkpoint metadata: {checkpointPath}");
         long dayLength = checked(DiscreteTime.SecondsPerStep(world) * world.Time.Rules.TicksPerDay);
@@ -27,6 +30,20 @@ public static class DemoSoakAudit
         var (seed, day, seconds, json) = ReadCheckpointReport(checkpointPath);
         DemoSoak.VerifyDailyReport(reportPath, json);
         Console.WriteLine($"D11_CHECKPOINT_AUDIT_PASS seed={seed} day={day} world_seconds={seconds}");
+    }
+
+    public static string MilestoneSnapshot(string checkpointPath, string reportPath)
+    {
+        var world = WorldStores.ForPath(checkpointPath).Load(checkpointPath);
+        var (seed, day, seconds, report) = ReadCheckpointReport(checkpointPath, world);
+        DemoSoak.VerifyDailyReport(reportPath, report);
+        return JsonSerializer.Serialize(new
+        {
+            Seed = seed, Day = day, WorldSeconds = seconds,
+            CheckpointVerified = true,
+            Ecology = JsonSerializer.Deserialize<JsonElement>(EcologySnapshot(world)),
+            Market = JsonSerializer.Deserialize<JsonElement>(MarketSnapshot(world))
+        });
     }
 
     public static (long Day, long WorldSeconds) VerifyResumeCheckpoint(string root, ulong expectedSeed)
@@ -71,9 +88,11 @@ public static class DemoSoakAudit
         return flows;
     }
 
-    public static void EcologySnapshot(string path)
+    public static void EcologySnapshot(string path) =>
+        Console.WriteLine(EcologySnapshot(WorldStores.ForPath(path).Load(path)));
+
+    private static string EcologySnapshot(WorldState world)
     {
-        var world = WorldStores.ForPath(path).Load(path);
         var map = world.HexMap ?? throw new InvalidDataException("Missing hex map");
         var ecology = map.Ecology ?? throw new InvalidDataException("Missing ecology snapshot");
         var denNodes = (map.NodeHistory ?? []).Where(node => node.Kind == HexWorldNodeKind.MonsterDen).ToArray();
@@ -97,7 +116,7 @@ public static class DemoSoakAudit
                 Maximum = group.Max(tile => tile.Danger),
                 Mean = group.Average(tile => tile.Danger)
             }).ToArray();
-        Console.WriteLine(JsonSerializer.Serialize(new
+        return JsonSerializer.Serialize(new
         {
             Seed = map.Regional?.Seed, WorldSeconds = world.Time?.DiscreteEvents?.WorldTime,
             ecology.Populations, Dens = denNodes, Danger = danger,
@@ -123,11 +142,13 @@ public static class DemoSoakAudit
             WolfMaturations = world.Events.Where(item => item.Kind == "SpiritWolfMatured")
                 .Select(item => new { WolfId = item.ActionId, item.Tick, item.Detail }),
             Battles = battles, Settlements = settlements
-        }));
+        });
     }
-    public static void MarketSnapshot(string path)
+    public static void MarketSnapshot(string path) =>
+        Console.WriteLine(MarketSnapshot(WorldStores.ForPath(path).Load(path)));
+
+    private static string MarketSnapshot(WorldState world)
     {
-        var world = WorldStores.ForPath(path).Load(path);
         var book = world.Time?.MarketOrders ?? throw new InvalidDataException("Missing order book");
         Inventory.BeginFrame(world);
         var orders = book.Orders.Values.GroupBy(order => (order.VenueId, order.ResourceId, order.Side, order.Phase))
@@ -265,7 +286,7 @@ public static class DemoSoakAudit
                     HabitatCapacityAtLastAttempt = last.Capacity
                 };
             }).ToArray();
-        Console.WriteLine(JsonSerializer.Serialize(new
+        return JsonSerializer.Serialize(new
         {
             Seed = world.HexMap?.Regional?.Seed, WorldSeconds = now,
             Orders = orders, Providers = providers, StockByMarket = stockByMarket, MarketCoverage = marketCoverage,
@@ -277,7 +298,7 @@ public static class DemoSoakAudit
                 Sites = hideSupply
             },
             FillCount = book.Fills.Count, FilledUnits = book.Fills.Sum(f => f.Quantity)
-        }));
+        });
     }
     public static void Run(string output, ulong seed, int days, bool allowLegacyReports = false)
     {

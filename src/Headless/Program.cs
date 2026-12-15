@@ -53,6 +53,11 @@ try
         DemoSoakAudit.CheckpointReport(checkpointPath, reportPath);
         return 0;
     }
+    if (args is ["--demo-milestone-audit", var milestoneSnapshot, var milestoneReport])
+    {
+        Console.WriteLine(DemoSoakAudit.MilestoneSnapshot(milestoneSnapshot, milestoneReport));
+        return 0;
+    }
     if (args is ["--demo-resume-audit", var resumeRoot, var resumeSeed])
     {
         ulong requestedSeed = ulong.Parse(resumeSeed);
@@ -69,6 +74,20 @@ try
     if (args is ["--demo-soak-audit" or "--demo-soak-audit-legacy", var auditDirectory, var auditSeed, var auditDays])
     {
         DemoSoakAudit.Run(auditDirectory, ulong.Parse(auditSeed), int.Parse(auditDays), allowLegacyReports: args[0] == "--demo-soak-audit-legacy");
+        return 0;
+    }
+    if (args.Length >= 4 && args[0] == "--demo-soak-level")
+    {
+        var flags = args[4..];
+        bool diagnostics = flags is ["--diagnostics"] or ["--stop-after-day", _, "--diagnostics"];
+        int? limit = flags switch
+        {
+            [] or ["--diagnostics"] => null,
+            ["--stop-after-day", var day] => int.Parse(day),
+            ["--stop-after-day", var day, "--diagnostics"] => int.Parse(day),
+            _ => throw new ArgumentException("Expected [--stop-after-day <day>] [--diagnostics].")
+        };
+        DemoSoak.RunLevel(args[1], ulong.Parse(args[2]), args[3], limit, diagnostics);
         return 0;
     }
     if (args.Length == 4 && args[0] == "--demo-soak")

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cultivation.Domain;
@@ -9,6 +10,18 @@ namespace Cultivation.Headless;
 public static class DemoSoak
 {
     public static void Run(string output, ulong seed, int years, int checkpointDays = 1, int? stopAfterDay = null)
+        => Run(output, seed, years, checkpointDays, stopAfterDay, level: null, diagnostics: false);
+
+    public static void RunLevel(string output, ulong seed, string name, int? stopAfterDay = null, bool diagnostics = false)
+    {
+        var level = DemoSoakLevel.Parse(name);
+        if (level.DayLimit is int maximum && stopAfterDay > maximum)
+            throw new ArgumentOutOfRangeException(nameof(stopAfterDay));
+        Run(output, seed, level.Years, level.CheckpointDays, stopAfterDay ?? level.DayLimit, level, diagnostics);
+    }
+
+    private static void Run(string output, ulong seed, int years, int checkpointDays, int? stopAfterDay,
+        DemoSoakLevel? level, bool diagnostics)
     {
         if (years is not (1 or 10 or 50 or 100)) throw new ArgumentOutOfRangeException(nameof(years));
         if (checkpointDays is < 1 or > 120) throw new ArgumentOutOfRangeException(nameof(checkpointDays));
@@ -18,15 +31,25 @@ public static class DemoSoak
         string checkpoint = Path.Combine(root,"d11-current.sqlite");
         var store = new SqliteWorldStore();
         var config = GameConfiguration.Find();
+        bool hasCheckpoint = File.Exists(checkpoint);
+        if (level is null && File.Exists(Path.Combine(root, DemoSoakLevel.ManifestName)))
+            throw new InvalidDataException("Use the same level to continue this soak.");
+        string? expectedContent = level?.VerifyManifest(root, seed, config, hasCheckpoint);
         var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(role => role.Id == "wanderer");
-        var world = File.Exists(checkpoint) ? store.Load(checkpoint) : PlayableDemoScenario.Create("長期觀察",seed,role,config);
+        long loadStarted = diagnostics ? Stopwatch.GetTimestamp() : 0;
+        var world = hasCheckpoint ? store.Load(checkpoint) : PlayableDemoScenario.Create("長期觀察",seed,role,config);
+        double loadMs = diagnostics ? Stopwatch.GetElapsedTime(loadStarted).TotalMilliseconds : 0;
         if (world.HexMap?.Regional?.Seed != seed || world.Characters.Single(a=>a.Id==world.ControlledCharacterId).DemoRole?.Id != role.Id)
             throw new InvalidDataException("Checkpoint does not belong to this Demo scenario");
+        if (expectedContent is not null && (world.Time?.Content is not { } content ||
+            ContentProfile.Fingerprint(content) != expectedContent))
+            throw new InvalidDataException("Checkpoint content differs from this soak's recorded configuration.");
         long dayLength = checked(DiscreteTime.SecondsPerStep(world) * world.Time!.Rules.TicksPerDay);
         int daysPerYear = checked(world.Time.Rules.DaysPerSeason * 4);
         long horizonDays = checked((long)daysPerYear * years);
         if (stopAfterDay is <= 0 || stopAfterDay > horizonDays)
             throw new ArgumentOutOfRangeException(nameof(stopAfterDay));
+        long engineStarted = diagnostics ? Stopwatch.GetTimestamp() : 0;
         SimulationEngine? engine = new SimulationEngine(world);
         long time = engine.WorldTimeSeconds!.Value;
         long horizon = checked(dayLength * horizonDays);
@@ -34,33 +57,51 @@ public static class DemoSoak
         if (stopAfterDay.HasValue && end < time)
             throw new InvalidOperationException("Requested stop day precedes the current checkpoint");
         bool observingAfterDeath = false;
+        var resources = new DemoResourceRollup();
+        resources.Append(world.Ledger);
+        var meter = diagnostics ? new DemoSoakDiagnostics(seed, daysPerYear, time / dayLength) : null;
+        if (meter is not null)
+            Console.WriteLine("D11_PROFILE_START " + JsonSerializer.Serialize(new
+            {
+                Seed = seed, Level = level?.Name, StartDay = time / dayLength, Content = expectedContent,
+                LoadOrCreateMs = loadMs, InitializeMs = Stopwatch.GetElapsedTime(engineStarted).TotalMilliseconds,
+                CheckpointBytes = hasCheckpoint ? new FileInfo(checkpoint).Length : (long?)null,
+                Counters = engine.CaptureDemoSoakCounters()
+            }));
         Console.WriteLine($"D11_SOAK seed={seed} start={time} target={end} day_seconds={dayLength} days_per_year={daysPerYear} checkpoint_days={checkpointDays}");
         if (time > 0 && time % dayLength == 0)
         {
             long savedDay = time / dayLength;
             string savedReport = Path.Combine(root, $"day-{savedDay:D6}.json");
+            var sample = DemoDailySample.FromSnapshot(world);
+            string payload = SerializeDailyReport(seed, savedDay, time, sample, resources.Report(sample.Tick));
             if (File.Exists(savedReport))
             {
-                VerifyDailyReport(savedReport, SerializeDailyReport(seed, savedDay, time, world));
+                VerifyDailyReport(savedReport, payload);
             }
             else
             {
-                PublishDailyReport(savedReport, SerializeDailyReport(seed, savedDay, time, world));
+                PublishDailyReport(savedReport, payload);
                 Console.WriteLine($"D11_REPORT_RESTORED seed={seed} day={savedDay} world_seconds={time}");
             }
         }
         while (time < end && engine is not null)
         {
+            meter?.BeginDay(engine);
             long target = checked((time/dayLength+1)*dayLength);
             AdvanceResult progress;
             do
             {
+                var previousTiming = meter is null ? null : engine.LastDiagnostics;
                 progress = engine.AdvanceTo(target,autonomous:true);
+                meter?.Advanced(progress, ReferenceEquals(previousTiming, engine.LastDiagnostics) ? null : engine.LastDiagnostics);
                 if (progress.Reason == AdvanceStopReason.ControlRequired)
                 {
                     long stoppedAt = progress.WorldTime;
+                    previousTiming = meter is null ? null : engine.LastDiagnostics;
                     if (engine.ObserveWorldAfterNaturalDeath(target) is { } observed)
                     {
+                        meter?.Advanced(observed, ReferenceEquals(previousTiming, engine.LastDiagnostics) ? null : engine.LastDiagnostics);
                         if (!observingAfterDeath)
                             Console.WriteLine($"D11_OBSERVATION_AFTER_DEATH seed={seed} world_seconds={stoppedAt}");
                         observingAfterDeath = true;
@@ -73,13 +114,15 @@ public static class DemoSoak
                     throw new InvalidOperationException($"Unattended run stopped at {time}: {progress}");
                 time = progress.WorldTime;
             } while (progress.Reason != AdvanceStopReason.TargetReached);
+            meter?.AdvanceFinished();
             long day = time/dayLength;
             bool milestone = day % daysPerYear == 0 && day / daysPerYear is 1 or 10 or 50 or 100;
             bool needsCheckpoint = milestone || day % checkpointDays == 0 || time == end;
             var snapshot = needsCheckpoint ? engine.Snapshot() : null;
-            var sample = snapshot is null ? engine.CaptureDemoDailySample() : DemoDailySample.FromSnapshot(snapshot);
+            var sample = engine.CaptureDemoDailySample(resources.Cursor);
+            resources.Append(sample.Ledger);
             string report = Path.Combine(root, $"day-{day:D6}.json");
-            string payload = SerializeDailyReport(seed, day, time, sample);
+            string payload = SerializeDailyReport(seed, day, time, sample, resources.Report(sample.Tick));
             bool alreadyReported = File.Exists(report);
             if (alreadyReported)
             {
@@ -92,6 +135,8 @@ public static class DemoSoak
                     throw new InvalidDataException($"Replayed day differs from its published report: {report}", error);
                 }
             }
+            meter?.ReportFinished();
+            var counters = meter is null ? null : engine.CaptureDemoSoakCounters();
 
             if (snapshot is not null)
             {
@@ -101,8 +146,11 @@ public static class DemoSoak
                     milestone ? Path.Combine(root, $"year-{day / daysPerYear}.sqlite") : null);
                 if (time < end && verified is not null)
                     engine = new SimulationEngine(verified);
+                meter?.CheckpointFinished();
             }
             if (!alreadyReported) PublishDailyReport(report, payload);
+            if (meter is not null)
+                meter.Complete(day, counters!, payload, needsCheckpoint ? checkpoint : null);
             Console.WriteLine($"D11_DAY seed={seed} day={day} world_seconds={time}");
         }
         if (end < horizon)
@@ -164,19 +212,20 @@ public static class DemoSoak
     internal static string SerializeDailyReport(ulong seed, long day, long time, WorldState sample) =>
         SerializeDailyReport(seed, day, time, DemoDailySample.FromSnapshot(sample));
 
-    private static string SerializeDailyReport(ulong seed, long day, long time, DemoDailySample sample)
+    private static string SerializeDailyReport(ulong seed, long day, long time, DemoDailySample sample,
+        IEnumerable<DemoResourceAudit.ResourceTotals>? resources = null)
     {
         var summary = new
         {
             Seed=seed, Day=day, WorldSeconds=time, sample.Actors,
             sample.LivingResidents, sample.Settlements, sample.Ecology,
-            Resources=DemoResourceAudit.ResourceReport(sample),
+            Resources=resources ?? DemoResourceAudit.ResourceReport(sample),
             sample.LastTrades, sample.LastOrderBookFills, sample.Decisions
         };
         return JsonSerializer.Serialize(summary);
     }
 
-    private static void PublishDailyReport(string report, string payload)
+    internal static void PublishDailyReport(string report, string payload)
     {
         string staged = Path.Combine(Path.GetDirectoryName(report)!, $"d11-report-{Guid.NewGuid():N}.json");
         bool ownsStagingFile = false;
