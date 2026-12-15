@@ -15,15 +15,18 @@ public sealed record LifeObservation(CharacterState Actor,long Tick,DecisionSour
 }
 public static class LifeUtility
 {
+    private static bool NeedsTreatment(CharacterState patient) =>
+        patient.SeverelyInjured || patient.DemoInjuries?.Any(injury => injury.NeedsTreatment) == true;
+
     public static IEnumerable<ScoredAction> Evaluate(LifeObservation o)
     {
         var a=o.Actor;
         ScoredAction Offer(ActionKind kind,string target,string item,double score,string why)=>new(
             new($"life-ai:{a.Id}:{o.Tick}:{kind}:{item}",a.Id,target,item,1,0,o.Source,kind),score,why);
-        if(a.SeverelyInjured)yield return Offer(ActionKind.TreatSevereInjury,a.Id,"severe-injury",100,"自身重傷，優先評估醫術療程與材料");
+        if(NeedsTreatment(a))yield return Offer(ActionKind.TreatSevereInjury,a.Id,"severe-injury",100,"自身重傷，優先評估醫術療程與材料");
         foreach(var p in o.PresentPatients.Where(p=>p.Id==a.Id||!p.Hostile&&p.OrganizationId==a.OrganizationId))
         {
-            if(p.SeverelyInjured)yield return Offer(ActionKind.TreatSevereInjury,p.Id,"severe-injury",20*a.SocialWeight,"依同地可見重傷需求協助治療");
+            if(NeedsTreatment(p))yield return Offer(ActionKind.TreatSevereInjury,p.Id,"severe-injury",20*a.SocialWeight,"依同地可見重傷需求協助治療");
             else if(p.Health is >0 and <80)yield return Offer(ActionKind.MedicalTreatment,p.Id,"herb",(100-p.Health)*a.SocialWeight/5,"依同地可見缺血與社交偏好提供醫療");
         }
         if(a.Health is >0 and <70)

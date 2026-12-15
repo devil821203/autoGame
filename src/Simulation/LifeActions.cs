@@ -95,12 +95,15 @@ internal static class LifeActions
     internal static bool IsWork(ActionKind k) => k is ActionKind.MedicalTreatment or ActionKind.TreatSevereInjury or ActionKind.CraftLifeItem;
     internal static int Cost(WorldState w, ActionIntent i) => i.Kind switch {
         ActionKind.MedicalTreatment => w.LifeSystem!.Options.TreatmentTicks,
-        ActionKind.TreatSevereInjury => w.LifeSystem!.Options.SevereTreatmentTicks,
+        ActionKind.TreatSevereInjury => DemoInjuries.Grade(w, TreatmentFor(w, i))?.TreatmentTicks ?? w.LifeSystem!.Options.SevereTreatmentTicks,
         ActionKind.CraftLifeItem => w.LifeSystem!.Recipes.Single(r=>r.Id==i.ResourceId).Ticks,
         ActionKind.UseCombatMedicine => 0, _=>1 };
-    internal static Dictionary<string,long> Inputs(WorldState w,ActionIntent i) => i.Kind switch {
+    internal static DemoInjury? TreatmentFor(WorldState w, ActionIntent i) => i.Kind == ActionKind.TreatSevereInjury
+        ? DemoInjuries.NextTreatment(w.Characters.FirstOrDefault(actor => actor.Id == i.TargetId)) : null;
+    internal static Dictionary<string,long> Inputs(WorldState w,ActionIntent i) => Inputs(w, i, TreatmentFor(w, i));
+    internal static Dictionary<string,long> Inputs(WorldState w, ActionIntent i, DemoInjury? treatment) => i.Kind switch {
         ActionKind.MedicalTreatment => new() {{"herb",w.LifeSkillRules!.TreatmentHerbs}},
-        ActionKind.TreatSevereInjury => new() {{"herb",w.LifeSystem!.Options.SevereHerbs},{"ointment",w.LifeSystem.Options.SevereOintment}},
+        ActionKind.TreatSevereInjury => new() {{"herb",DemoInjuries.Grade(w, treatment)?.Herbs ?? w.LifeSystem!.Options.SevereHerbs},{"ointment",w.LifeSystem!.Options.SevereOintment}},
         _ => new(w.LifeSystem!.Recipes.Single(r=>r.Id==i.ResourceId).Inputs) };
     internal static string? Validate(WorldState w,ActionIntent i)
     {
@@ -137,7 +140,9 @@ internal static class LifeActions
             {
                 var patient=w.Characters.SingleOrDefault(c=>c.Id==i.TargetId);
                 if(patient is null||patient.RegionId!=a.RegionId||patient.DemoLocationId!=a.DemoLocationId||patient.HexPosition!=a.HexPosition||BoardBattleActions.Participant(w,patient.Id)||CombatActions.Active(w,patient.Id) is not null)return "Patient must be present and out of battle";
-                if(i.Kind==ActionKind.MedicalTreatment ? i.ResourceId!="herb"||patient.Health is <=0 or >=100 : i.ResourceId!="severe-injury"||!patient.SeverelyInjured)return "No applicable injury";
+                var treatment = DemoInjuries.NextTreatment(patient);
+                if(i.Kind==ActionKind.MedicalTreatment ? i.ResourceId!="herb"||patient.Health is <=0 or >=100 : i.ResourceId!="severe-injury"||!patient.SeverelyInjured && treatment is null)return "No applicable injury";
+                if (i.Kind == ActionKind.TreatSevereInjury && !DemoInjuries.Qualified(w, a, treatment)) return "醫術等級未達此傷勢的治療要求";
             }
             var inputs = Inputs(w, i);
             if (inputs.Keys.Any(item => EquipmentProtection.IsProtected(a, item))) return "製作材料含有已鎖定裝備";
@@ -187,10 +192,11 @@ internal static class LifeActions
         var life=w.LifeSystem!; int index=w.Characters.FindIndex(c=>c.Id==i.ActorId);var a=w.Characters[index];
         if(IsWork(i.Kind))
         {
-            var inputs=Inputs(w,i);foreach(var p in inputs)ReserveInput(w,i,p.Key,p.Value);
+            var treatment = TreatmentFor(w, i);
+            var inputs=Inputs(w,i,treatment);foreach(var p in inputs)ReserveInput(w,i,p.Key,p.Value);
             long? seconds=w.Time?.IndependentLifeEvents==true?checked(w.Time.DiscreteEvents!.WorldTime+Cost(w,i)*DiscreteTime.SecondsPerStep(w)):null;
             long due=seconds is {} exact?checked((exact+DiscreteTime.SecondsPerStep(w)-1)/DiscreteTime.SecondsPerStep(w)):checked(w.Clock.Tick+Cost(w,i));
-            life.Work.Add(new(i,due,inputs,DueAtSeconds:seconds));ActionExecutor.Emit(w,i.Id,"LifeWorkStarted",$"{a.Id}:{i.Kind}:{i.ResourceId}");return;
+            life.Work.Add(new(i,due,inputs,DueAtSeconds:seconds) { InjuryTreatment = treatment });ActionExecutor.Emit(w,i.Id,"LifeWorkStarted",$"{a.Id}:{i.Kind}:{i.ResourceId}");return;
         }
         if(i.Kind is ActionKind.UseMedicine or ActionKind.UseCombatMedicine)
         {
@@ -273,7 +279,11 @@ internal static class LifeActions
             bool workerAvailable = (a.Health > 0 || a.SeverelyInjured && i.Kind == ActionKind.TreatSevereInjury) &&
                 !BoardBattleActions.Participant(w, a.Id) && CombatActions.Active(w, a.Id) is null;
             bool valid=workerAvailable&&patient is not null&&(!medicine||patient.RegionId==a.RegionId&&patient.DemoLocationId==a.DemoLocationId&&patient.HexPosition==a.HexPosition&&!BoardBattleActions.Participant(w,patient.Id)&&
-                (i.Kind==ActionKind.TreatSevereInjury?patient.SeverelyInjured:patient.Health is >0 and <100));
+                (i.Kind==ActionKind.TreatSevereInjury
+                    ? task.InjuryTreatment is { } treatment
+                        ? patient.DemoInjuries?.Contains(treatment) == true && DemoInjuries.Qualified(w, a, treatment)
+                        : patient.SeverelyInjured
+                    : patient.Health is >0 and <100));
             var recipe=medicine?null:life.Recipes.Single(r=>r.Id==i.ResourceId);
             valid &= recipe?.Slot is not null||recipe is null||InventoryCapacity.CanReceive(w,a.Id,recipe.Output,1);
             valid &= PaidLifeServices.ValidCompletion(w, task);
@@ -283,7 +293,7 @@ internal static class LifeActions
                 if(medicine)
                 {
                     int n=w.Characters.FindIndex(c=>c.Id==patient!.Id);int heal=i.Kind==ActionKind.TreatSevereInjury?life.Options.SevereHealing:LifeSkillCalculator.TreatmentHealing(a,patient!,w.LifeSkillRules!);
-                    w.Characters[n]=patient! with {Health=Math.Min(100,patient!.Health+heal),SeverelyInjured=i.Kind==ActionKind.TreatSevereInjury?false:patient.SeverelyInjured};
+                    w.Characters[n]=DemoInjuries.Treat(w, patient!, task.InjuryTreatment, i.Id) with {Health=Math.Min(100,patient!.Health+heal),SeverelyInjured=i.Kind==ActionKind.TreatSevereInjury?false:patient.SeverelyInjured};
                     Gain(w,a.Id,LifeSkillKind.Medicine);ActionExecutor.Emit(w,i.Id,"MedicalTreatmentCompleted",$"{a.Id}->{patient.Id}:{heal}:severe:{w.Characters[n].SeverelyInjured}");
                 }
                 else

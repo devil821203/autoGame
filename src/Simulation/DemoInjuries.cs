@@ -50,8 +50,30 @@ internal static class DemoInjuries
         }
     }
 
-    internal static bool NeedsRest(CharacterState actor) =>
-        actor.DemoInjuries?.Any(injury => injury.Severity <= DemoInjurySeverity.Moderate) == true;
+    internal static DemoInjury? NextTreatment(CharacterState? actor) =>
+        actor?.DemoInjuries?.Where(injury => injury.NeedsTreatment)
+            .OrderByDescending(injury => injury.Severity).ThenBy(injury => injury.Kind).FirstOrDefault();
+
+    internal static DemoInjuryRule? Grade(WorldState world, DemoInjury? injury) =>
+        injury is null ? null : world.LifeSystem?.InjuryRules?.Grades.SingleOrDefault(grade => grade.Severity == injury.Severity);
+
+    internal static bool Qualified(WorldState world, CharacterState provider, DemoInjury? injury) =>
+        injury is null || Grade(world, injury) is { } grade && world.LifeSkillRules is { } skills && provider.LifeSkills is { } progress &&
+            LifeSkillCalculator.Level(progress, LifeSkillKind.Medicine, skills) >= grade.MinimumMedicineLevel;
+
+    internal static bool ValidTreatment(WorldState world, bool severe, DemoInjury? injury) =>
+        injury is null || severe && injury.NeedsTreatment && Enum.IsDefined(injury.Kind) &&
+            !string.IsNullOrWhiteSpace(injury.BattleId) && injury.AppliedAtTick >= 0 && injury.AppliedAtTick <= world.Clock.Tick &&
+            Grade(world, injury) is { } grade && injury.RemainingRestTicks == grade.RestTicks;
+
+    internal static CharacterState Treat(WorldState world, CharacterState patient, DemoInjury? wound, string actionId)
+    {
+        if (wound is null) return patient;
+        ActionExecutor.Emit(world, actionId, "DemoInjuryTreated", TreatmentDetail(patient.Id, wound));
+        return patient with { DemoInjuries = patient.DemoInjuries!.Select(injury => injury == wound ? injury with { Treated = true } : injury).ToArray() };
+    }
+
+    internal static bool NeedsRest(CharacterState actor) => actor.DemoInjuries?.Any(injury => !injury.NeedsTreatment) == true;
 
     internal static CharacterState Rest(WorldState world, CharacterState actor)
     {
@@ -59,7 +81,7 @@ internal static class DemoInjuries
         var remaining = new List<DemoInjury>();
         foreach (var wound in actor.DemoInjuries!)
         {
-            if (wound.Severity > DemoInjurySeverity.Moderate)
+            if (wound.NeedsTreatment)
                 remaining.Add(wound);
             else if (wound.RemainingRestTicks > 1)
                 remaining.Add(wound with { RemainingRestTicks = wound.RemainingRestTicks - 1 });
@@ -78,6 +100,7 @@ internal static class DemoInjuries
                 pair.Value is null || pair.Value.Any(item => !Enum.IsDefined(item.Key) || item.Value is <= 0 or > 100))))
             throw new InvalidDataException("Invalid board injury damage totals.");
         ILookup<(string ActionId, string Detail, long Tick), WorldEvent>? recorded = null;
+        ILookup<string, WorldEvent>? treatments = null;
         foreach (var actor in world.Characters)
         {
             if (actor.DemoInjuries is not { Count: > 0 } injuries) continue;
@@ -92,9 +115,16 @@ internal static class DemoInjuries
                     injury.RemainingRestTicks < 1 || injury.RemainingRestTicks > grade.RestTicks ||
                     recorded[(injury.BattleId, Detail(actor.Id, injury.Kind, injury.Severity), injury.AppliedAtTick)].Count() != 1)
                     throw new InvalidDataException("Invalid Demo injury grade, remaining recovery or battle source.");
+                if (!injury.Treated) continue;
+                treatments ??= world.Events.Where(item => item.Kind == "DemoInjuryTreated").ToLookup(item => item.Detail, StringComparer.Ordinal);
+                if (injury.Severity <= DemoInjurySeverity.Moderate ||
+                    treatments[TreatmentDetail(actor.Id, injury)].Count(item => item.Tick >= injury.AppliedAtTick && item.Tick <= world.Clock.Tick) != 1)
+                    throw new InvalidDataException("Treated Demo injury requires one matching treatment event.");
             }
         }
     }
 
     private static string Detail(string actor, DemoInjuryKind kind, DemoInjurySeverity grade) => $"{actor}:{kind}:{grade}";
+    private static string TreatmentDetail(string actor, DemoInjury injury) =>
+        FormattableString.Invariant($"{Detail(actor, injury.Kind, injury.Severity)}:{injury.AppliedAtTick}:{injury.BattleId}");
 }

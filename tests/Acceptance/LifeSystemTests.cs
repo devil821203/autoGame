@@ -11,6 +11,63 @@ internal static class LifeSystemTests
     static void Begin(SimulationEngine e,ActionIntent i){e.Submit(i);var r=e.Step(false);Check(r.Single(x=>x.IntentId==i.Id).Accepted,"Rejected "+i.Kind+": "+r.Single(x=>x.IntentId==i.Id).Reason);}
     static void Stock(WorldState w,string owner,string item,long qty)=>w.Ledger.Add(new(w.NextSequence++,0,"test-stock:"+w.NextSequence,"$genesis",owner,item,qty,"Genesis"));
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("QT-D01 severe commission reserves graded inputs and survives save, payment and recovery", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Graded medical contract", 73419, role, config);
+            string clientId = world.ControlledCharacterId;
+            int clientIndex = world.Characters.FindIndex(actor => actor.Id == clientId);
+            int providerIndex = world.Characters.FindIndex(actor => actor.TestProfession == TestProfession.Physician);
+            var physician = world.Characters[providerIndex];
+            var grade = world.LifeSystem!.InjuryRules!.Grades.Single(item => item.Severity == DemoInjurySeverity.Critical);
+            var wound = new DemoInjury(DemoInjuryKind.Meridians, grade.Severity, 0, "medical-fixture-battle", grade.RestTicks);
+            world.Characters[clientIndex] = world.Characters[clientIndex] with
+            {
+                RegionId = physician.RegionId, DemoLocationId = physician.DemoLocationId,
+                HexPosition = physician.HexPosition, DemoInjuries = [wound]
+            };
+            world.Characters[providerIndex] = physician with { LifeSkills = physician.LifeSkills! with { MedicineExperience = 0 } };
+            world.Events.Add(new(world.NextSequence++, 0, wound.BattleId, "DemoInjuryRecorded", $"{clientId}:{wound.Kind}:{wound.Severity}"));
+            Stock(world, clientId, "spirit-stone", 1000);
+            Stock(world, physician.Id, "herb", 20);
+            Stock(world, physician.Id, "ointment", 4);
+            const ServiceMaterialSource source = ServiceMaterialSource.Provider;
+            long fee = PaidLifeServices.Quote(world, "severe-injury", source, clientId);
+            var request = new ActionIntent("critical-care", clientId, physician.Id, "severe-injury", 1, 0,
+                DecisionSource.Player, ActionKind.RequestLifeService, LimitPrice: fee, ServiceMaterials: source);
+            Check(fee > PaidLifeServices.Quote(world, "severe-injury", source) &&
+                ActionValidator.Validate(world, request)?.Contains("醫術") == true, "Critical wound did not require graded materials and skill");
+            world.Characters[providerIndex] = physician with
+            {
+                LifeSkills = physician.LifeSkills! with { MedicineExperience = grade.MinimumMedicineLevel * world.LifeSkillRules!.ExperiencePerLevel }
+            };
+            var engine = new SimulationEngine(world);
+            engine.Submit(request);
+            engine.AdvanceTo(0);
+            var active = WorldCodec.Clone(engine.Snapshot());
+            var job = active.LifeSystem!.Work.Single(item => item.Intent.Id == request.Id);
+            Check(job.InjuryTreatment == wound && job.Service?.InjuryTreatment == wound && job.Inputs["herb"] == grade.Herbs &&
+                job.DueTick == grade.TreatmentTicks,
+                $"Commission lost the agreed injury, materials or treatment time: {job.InjuryTreatment}, {job.Service?.InjuryTreatment}, {job.Inputs["herb"]}, {job.DueTick}, {job.DueAtSeconds}");
+            engine = new(active);
+            engine.AdvanceTo(job.DueAtSeconds ?? job.DueTick * DiscreteTime.SecondsPerStep(active));
+            var finished = WorldCodec.Clone(engine.Snapshot());
+            var receipt = finished.PaidServiceReceipts.Single(item => item.ActionId == request.Id);
+            Check(receipt.Success && receipt.Contract.Fee == fee && finished.Characters[clientIndex].Health == 100 &&
+                finished.Characters[clientIndex].DemoInjuries?.Single() is { Treated: true } treated &&
+                treated.RemainingRestTicks == grade.RestTicks && finished.Events.Count(item => item.ActionId == request.Id && item.Kind == "DemoInjuryTreated") == 1,
+                "Successful treatment did not settle once and leave the prescribed recovery period");
+            engine = new(finished);
+            var rest = engine.ExecutePlayerActivity(I("critical-rest", ActionKind.Rest, "stamina", clientId, clientId));
+            Check(rest.Accepted, rest.Reason);
+            for (int tick = 0; tick < grade.RestTicks && engine.Snapshot().Characters[clientIndex].DemoInjuries is not null; tick++)
+                engine.Step(false);
+            var recovered = WorldCodec.Clone(engine.Snapshot());
+            Check(recovered.Characters[clientIndex].DemoInjuries is null &&
+                recovered.Events.Count(item => item.ActionId == wound.BattleId && item.Kind == "DemoInjuryRecovered") == 1,
+                "Actual rest did not clear the treated critical wound exactly once");
+        }),
         ("QT-D01 a mortal can restore depleted spirit with actual medicine without unlocking true Qi", () =>
         {
             var config = GameConfiguration.Find();

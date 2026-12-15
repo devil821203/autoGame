@@ -28,7 +28,7 @@ public partial class PaidServicePanel : VBoxContainer
         var source = materials.Selected == 0 ? ServiceMaterialSource.Client : ServiceMaterialSource.Provider;
         string service = serviceIds[services.Selected];
         return new($"ui-service:{w.NextSequence}", w.ControlledCharacterId, providerIds[providers.Selected], service, 1, 0, DecisionSource.Player,
-            ActionKind.RequestLifeService, LimitPrice: PaidLifeServices.Quote(w, service, source), ServiceMaterials: source);
+            ActionKind.RequestLifeService, LimitPrice: PaidLifeServices.Quote(w, service, source, w.ControlledCharacterId), ServiceMaterials: source);
     }
     public void Request()
     {

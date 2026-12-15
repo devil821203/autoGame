@@ -10,13 +10,16 @@ public static class PaidLifeServices
         i.ResourceId is "medical" or "severe-injury" ? i.ActorId : i.TargetId,
         i.ResourceId == "medical" ? "herb" : i.ResourceId, 1, 0, DecisionSource.Npc,
         i.ResourceId == "medical" ? ActionKind.MedicalTreatment : i.ResourceId == "severe-injury" ? ActionKind.TreatSevereInjury : ActionKind.CraftLifeItem);
-    public static long Quote(WorldState w, string service, ServiceMaterialSource source)
+    public static long Quote(WorldState w, string service, ServiceMaterialSource source, string? patientId = null) =>
+        QuoteForTreatment(w, service, source, service == "severe-injury" && patientId is not null
+            ? DemoInjuries.NextTreatment(w.Characters.FirstOrDefault(actor => actor.Id == patientId)) : null);
+    internal static long QuoteForTreatment(WorldState w, string service, ServiceMaterialSource source, DemoInjury? treatment)
     {
         var r = w.PaidServiceRules ?? throw new InvalidOperationException("Paid services unavailable");
         if (!Enum.IsDefined(source) || !r.LaborFees.TryGetValue(service, out long fee)) throw new ArgumentException("Unknown service or material source");
         var fake = new ActionIntent("quote", "client", "provider", service, 1, 0, DecisionSource.Player);
         if (source == ServiceMaterialSource.Provider)
-            foreach (var input in LifeActions.Inputs(w, ProviderIntent(fake))) fee = checked(fee + checked(input.Value * r.MaterialPrices[input.Key]));
+            foreach (var input in LifeActions.Inputs(w, ProviderIntent(fake), treatment)) fee = checked(fee + checked(input.Value * r.MaterialPrices[input.Key]));
         return fee;
     }
     public static bool Matches(TestProfession profession, string service) => profession switch {
@@ -25,8 +28,8 @@ public static class PaidLifeServices
         TestProfession.Smith => service is "iron-sword" or "leather-armor", _ => false };
     internal static bool Present(CharacterState a, CharacterState b) => a.RegionId == b.RegionId && a.DemoLocationId == b.DemoLocationId && a.HexPosition == b.HexPosition;
     internal static bool Need(WorldState w, CharacterState a, string service) => service switch {
-        "medical" => !a.SeverelyInjured && a.Health is > 0 and < 100,
-        "severe-injury" => a.SeverelyInjured,
+        "medical" => !a.SeverelyInjured && DemoInjuries.NextTreatment(a) is null && a.Health is > 0 and < 100,
+        "severe-injury" => a.SeverelyInjured || DemoInjuries.NextTreatment(a) is not null,
         "ointment" or "bleeding-powder" => Inventory.Balance(w, a.Id, service) < w.SpecialistRules!.MedicineStockTarget,
         "iron-sword" => a.EquippedWeaponId is null && a.CraftedWeaponId is null && !w.LifeSystem!.Equipment.Any(g => g.Slot == "weapon" && Inventory.Balance(w, a.Id, g.Id) > 0),
         "leather-armor" => a.EquippedArmorId is null && !w.LifeSystem!.Equipment.Any(g => g.Slot == "armor" && Inventory.Balance(w, a.Id, g.Id) > 0), _ => false };
@@ -44,11 +47,13 @@ public static class PaidLifeServices
         if (Busy(w, provider.Id) || w.LifeSystem.Work.Any(t => t.Service?.ClientId == client.Id) || CombatActions.Active(w, provider.Id) is not null ||
             BoardBattleActions.Participant(w, provider.Id)) return "Service provider/client busy";
         var job = ProviderIntent(i);
+        var treatment = LifeActions.TreatmentFor(w, job);
+        if (!DemoInjuries.Qualified(w, provider, treatment)) return "醫術等級未達此傷勢的治療要求";
         if (StaminaActions.Validate(w, job) is not null) return "Service provider must rest";
         int cost = LifeActions.Cost(w, job);
         if (w.Time is not null && TimeActions.Budget(w, provider.Id).Remaining < cost) return "Service provider lacks AP";
         long price;
-        try { price = Quote(w, i.ResourceId, source); } catch (Exception e) when (e is KeyNotFoundException or OverflowException or ArgumentException) { return "Invalid service price"; }
+        try { price = QuoteForTreatment(w, i.ResourceId, source, treatment); } catch (Exception e) when (e is KeyNotFoundException or OverflowException or ArgumentException) { return "Invalid service price"; }
         if (i.LimitPrice is null || price > i.LimitPrice || Inventory.Balance(w, client.Id, "spirit-stone") < price) return "Insufficient service funds or quote exceeds limit";
         var owner = source == ServiceMaterialSource.Client ? client : provider;
         var inputs = LifeActions.Inputs(w, job);
@@ -59,7 +64,9 @@ public static class PaidLifeServices
     }
     internal static void Start(WorldState w, ActionIntent i)
     {
-        var source = i.ServiceMaterials!.Value; var job = ProviderIntent(i); long price = Quote(w, i.ResourceId, source);
+        var source = i.ServiceMaterials!.Value; var job = ProviderIntent(i);
+        var treatment = LifeActions.TreatmentFor(w, job);
+        long price = QuoteForTreatment(w, i.ResourceId, source, treatment);
         var feeIntent=i with { ResourceId = "spirit-stone", Quantity = price };
         if(w.Time?.ActionRuntime is not null)ReservationService.Reserve(w,feeIntent,"fee:"+i.Id,i.ActorId,Account(i.Id),"ServiceFeeReserved");
         else ActionExecutor.Transfer(w, feeIntent, i.ActorId, Account(i.Id), "ServiceFeeReserved");
@@ -68,7 +75,11 @@ public static class PaidLifeServices
         if (w.Time is not null) TimeActions.Spend(w, "service-work:" + i.Id, i.TargetId, LifeActions.Cost(w, job));
         LifeActions.Execute(w, job);
         int n = w.LifeSystem!.Work.FindIndex(t => t.Intent.Id == i.Id); var client = w.Characters.Single(c => c.Id == i.ActorId);
-        w.LifeSystem.Work[n] = w.LifeSystem.Work[n] with { Service = new(i.ActorId, i.TargetId, source, i.ResourceId, price, w.Clock.Tick, client.DemoLocationId, client.HexPosition) };
+        w.LifeSystem.Work[n] = w.LifeSystem.Work[n] with
+        {
+            Service = new(i.ActorId, i.TargetId, source, i.ResourceId, price, w.Clock.Tick, client.DemoLocationId, client.HexPosition)
+                { InjuryTreatment = treatment }
+        };
         ActionExecutor.Emit(w, i.Id, "PaidServiceStarted", $"{i.ActorId}:{i.TargetId}:{i.ResourceId}:{source}:保留{price}錢財");
     }
     internal static bool ValidCompletion(WorldState w, LifeWork task)
@@ -111,7 +122,9 @@ public static class PaidLifeServices
         foreach (var materials in Enum.GetValues<ServiceMaterialSource>())
         {
             if (a.TestProfession is TestProfession.Physician or TestProfession.Pharmacist or TestProfession.Smith && service is not ("medical" or "severe-injury")) continue;
-            long quote = Quote(w, service, materials);
+            var treatment = service == "severe-injury" ? DemoInjuries.NextTreatment(a) : null;
+            if (!DemoInjuries.Qualified(w, provider, treatment)) continue;
+            long quote = QuoteForTreatment(w, service, materials, treatment);
             var i = new ActionIntent($"service:{a.Id}:{w.Clock.Tick}:{provider.Id}:{service}:{materials}", a.Id, provider.Id, service, 1, 0, source,
                 ActionKind.RequestLifeService, LimitPrice: quote, ServiceMaterials: materials);
             double score = service is "medical" or "severe-injury" ? rules.MedicalUtility + (100 - a.Health) : specialist.SupplyUtility;

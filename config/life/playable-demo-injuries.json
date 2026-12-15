@@ -2,8 +2,8 @@
   "Grades": [
     { "Severity": "Minor", "Name": "輕傷", "MinimumDamage": 6, "RestTicks": 2, "MinimumMedicineLevel": 0, "Herbs": 1, "PenaltyPercent": 3 },
     { "Severity": "Moderate", "Name": "中傷", "MinimumDamage": 15, "RestTicks": 5, "MinimumMedicineLevel": 0, "Herbs": 2, "PenaltyPercent": 6 },
-    { "Severity": "Serious", "Name": "重傷", "MinimumDamage": 30, "RestTicks": 10, "MinimumMedicineLevel": 1, "Herbs": 3, "PenaltyPercent": 12 },
-    { "Severity": "Severe", "Name": "極重傷", "MinimumDamage": 50, "RestTicks": 18, "MinimumMedicineLevel": 2, "Herbs": 4, "PenaltyPercent": 20 },
-    { "Severity": "Critical", "Name": "危殆", "MinimumDamage": 70, "RestTicks": 30, "MinimumMedicineLevel": 3, "Herbs": 5, "PenaltyPercent": 30 }
+    { "Severity": "Serious", "Name": "重傷", "MinimumDamage": 30, "RestTicks": 10, "MinimumMedicineLevel": 1, "Herbs": 3, "PenaltyPercent": 12, "TreatmentTicks": 5 },
+    { "Severity": "Severe", "Name": "極重傷", "MinimumDamage": 50, "RestTicks": 18, "MinimumMedicineLevel": 2, "Herbs": 4, "PenaltyPercent": 20, "TreatmentTicks": 6 },
+    { "Severity": "Critical", "Name": "危殆", "MinimumDamage": 70, "RestTicks": 30, "MinimumMedicineLevel": 3, "Herbs": 5, "PenaltyPercent": 30, "TreatmentTicks": 7 }
   ]
 }

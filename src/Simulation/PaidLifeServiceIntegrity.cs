@@ -25,11 +25,12 @@ internal static class PaidLifeServiceIntegrity
         }
         bool Valid(PaidServiceContract c) => Enum.IsDefined(c.MaterialSource) && c.ClientId != c.ProviderId && c.StartedTick >= 0 && c.StartedTick <= w.Clock.Tick &&
             w.Characters.Any(a => a.Id == c.ClientId) && w.Characters.Any(a => a.Id == c.ProviderId && PaidLifeServices.Matches(a.TestProfession, c.ServiceId)) &&
-            c.Fee == PaidLifeServices.Quote(w, c.ServiceId, c.MaterialSource);
+            DemoInjuries.ValidTreatment(w, c.ServiceId == "severe-injury", c.InjuryTreatment) &&
+            c.Fee == PaidLifeServices.QuoteForTreatment(w, c.ServiceId, c.MaterialSource, c.InjuryTreatment);
         foreach (var task in w.LifeSystem.Work.Where(t => t.Service is not null))
         {
             var c = task.Service!;
-            if (!Valid(c) || task.Intent.ActorId != c.ProviderId || Inventory.Balance(w, PaidLifeServices.Account(task.Intent.Id), "spirit-stone") != c.Fee ||
+            if (!Valid(c) || task.InjuryTreatment != c.InjuryTreatment || task.Intent.ActorId != c.ProviderId || Inventory.Balance(w, PaidLifeServices.Account(task.Intent.Id), "spirit-stone") != c.Fee ||
                 w.PaidServiceReceipts.Any(r => r.ActionId == task.Intent.Id)) throw new InvalidDataException("Invalid active paid service reservation");
         }
         if (w.PaidServiceReceipts.Select(r => r.ActionId).Distinct().Count() != w.PaidServiceReceipts.Count) throw new InvalidDataException("Duplicate paid service settlement");

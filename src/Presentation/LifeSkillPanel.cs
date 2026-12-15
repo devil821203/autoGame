@@ -136,7 +136,7 @@ public partial class LifeSkillPanel : VBoxContainer
             {
                 string location = injury.Kind switch { DemoInjuryKind.Body => "體魄", DemoInjuryKind.Meridians => "經脈", _ => "心神" };
                 var grade = injuryRules.Grades.Single(rule => rule.Severity == injury.Severity);
-                string recovery = injury.Severity <= DemoInjurySeverity.Moderate ? $"休養剩 {injury.RemainingRestTicks} 刻" : "需治療";
+                string recovery = injury.NeedsTreatment ? "需治療" : $"休養剩 {injury.RemainingRestTicks} 刻";
                 return $"{location} {grade.Name}（{recovery}）";
             }));
         Bind(patients,patientIds,new[]{a}.Concat(w.Characters.Where(c=>c.Id!=a.Id&&c.RegionId==a.RegionId&&c.DemoLocationId==a.DemoLocationId&&c.HexPosition==a.HexPosition)).Select(c=>(c.Id,c.Name)));

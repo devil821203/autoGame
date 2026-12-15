@@ -70,7 +70,8 @@ internal static class LifeSystemIntegrity
             .ToHashSet(StringComparer.Ordinal);
         processed.IntersectWith(w.ProcessedIntentIds);
         if(s.Work.Select(t=>t.Intent.Id).Distinct().Count()!=s.Work.Count||s.Work.Select(t=>t.Intent.ActorId).Distinct().Count()!=s.Work.Count||s.Work.Any(t=>(t.DueAtSeconds is {} deadline?deadline<w.Time!.DiscreteEvents!.WorldTime:t.DueTick<=w.Clock.Tick)||!processed.Contains(t.Intent.Id)||!w.Characters.Any(a=>a.Id==t.Intent.ActorId)||!LifeActions.IsWork(t.Intent.Kind)||
-            !t.Inputs.OrderBy(p=>p.Key).SequenceEqual(LifeActions.Inputs(w,t.Intent).OrderBy(p=>p.Key))||t.Inputs.Any(p=>Inventory.Balance(w,ActionExecutor.Escrow(t.Intent.Id),p.Key)!=p.Value)))throw new InvalidDataException("Invalid life work reservation");
+            !DemoInjuries.ValidTreatment(w, t.Intent.Kind == ActionKind.TreatSevereInjury, t.InjuryTreatment) ||
+            !t.Inputs.OrderBy(p=>p.Key).SequenceEqual(LifeActions.Inputs(w,t.Intent,t.InjuryTreatment).OrderBy(p=>p.Key))||t.Inputs.Any(p=>Inventory.Balance(w,ActionExecutor.Escrow(t.Intent.Id),p.Key)!=p.Value)))throw new InvalidDataException("Invalid life work reservation");
         if (s.Receipts.Count > 0)
         {
             var production = w.Ledger.Where(entry => entry.From == "$life-production")

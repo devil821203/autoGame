@@ -64,7 +64,14 @@ internal static class AutonomousDecisions
                 var rest = new ActionIntent("ap-rest:" + actor.Id + ":" + w.Clock.Tick, actor.Id, actor.Id, "stamina", 1, 0, source, ActionKind.Rest, "AP不足，休息回復行動能力");
                 if (QueuePriority(rest, "Recover action points")) { evaluated++; continue; }
             }
-            bool canRequestHealing = actor.Health is > 0 and < 100 && !actor.SeverelyInjured &&
+            bool gradedTreatment = DemoInjuries.NextTreatment(actor) is not null;
+            if (gradedTreatment && PaidLifeServices.Evaluate(w, actor, source, localActors)
+                .Any(c => c.Intent.ResourceId == "severe-injury" && QueuePriority(c.Intent, c.Reason, c.Score)))
+            {
+                evaluated++;
+                continue;
+            }
+            bool canRequestHealing = actor.Health is > 0 and < 100 && !actor.SeverelyInjured && !gradedTreatment &&
                 PaidLifeServices.Evaluate(w, actor, source, localActors).Any(c => c.Intent.ResourceId == "medical" && ValidateCandidate(c.Intent) is null);
             if (w.HexMap?.Regional?.Frontier is not null && !canRequestHealing && !actor.SeverelyInjured &&
                 actor.Health is > 0 and < 70 && (Inventory.Balance(w, actor.Id, "ointment") > 0 ||
