@@ -81,7 +81,7 @@ internal static class SettlementDemographics
     internal static bool HasIdleWorker(SettlementState settlement) =>
         settlement.WorkingPopulation > settlement.Buildings.Sum(building => building.EmployeeCount);
 
-    internal static bool IsWorkingAge(SettlementAgeRules rules, int age) =>
+    internal static bool IsWorkingAge(SettlementAgeRules rules, long age) =>
         age >= rules.WorkingAge && age < rules.RetirementAge;
 
     internal static void RemoveIdleWorker(SettlementState settlement, SettlementAgeRules rules, int age)

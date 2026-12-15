@@ -24,6 +24,8 @@ internal static class LifeDecisions
             SpiritCapacity = life.SpiritTonic is not null && a.MortalCultivation?.DemoLife?.SpiritEnergy is not null
                 ? LifeActions.ResourceCapacity(w, a, DemoAttribute.SpiritEnergy) : 0
         });
+        if (DemoAttachedVillages.AvailableResidence(w, a, source) is { } residence)
+            choices = choices.Append(new(residence, a.Caution * (100 - a.Stamina!.Current) / 10, "現地附屬村落有可用住所與床位"));
         if (plot is null || cropRules is null) return choices;
         bool harvest = crop is not null;
         var kind = harvest ? ActionKind.HarvestDemoCrop : ActionKind.PlantDemoCrop;

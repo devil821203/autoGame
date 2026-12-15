@@ -25,6 +25,12 @@ internal static class SocialActions
             if (offer is null || offer.ToId != a.Id || offer.FromId != b.Id || offer.Status != SocialOfferStatus.Pending ||
                 (w.Time?.IndependentSocialExpiryEvents==true?offer.ExpiresAtSeconds<=w.Time.DiscreteEvents!.WorldTime:offer.ExpiresTick <= w.Clock.Tick)) return "Social offer unavailable";
             if (i.Kind == ActionKind.DeclineSocialOffer) return null;
+            if (offer.AttachedRecruitment is { } origin)
+            {
+                var village = DemoAttachedVillages.RecruitmentVillage(w, a, offer.OrganizationId);
+                if (village?.BuildingId != origin.VillageId) return "附屬村落招募對象已不在原住所。";
+                if (DemoAttachedVillages.ValidateRecruitment(w, village, b, a, opening: false) is { } attachedError) return attachedError;
+            }
             return offer.Kind == SocialOfferKind.NonAggression ? NonAggressionPacts.ValidateSigners(w, b, a, offer.NonAggression)
                 : Qualifications(w, b, a, offer.Kind, offer.OrganizationId);
         }
@@ -40,6 +46,8 @@ internal static class SocialActions
         if (w.SocialOffers.Any(o => o.FromId == a.Id && o.ToId == b.Id && o.Kind == kind && o.Status == SocialOfferStatus.Pending)) return "Duplicate pending social offer";
         if (kind == SocialOfferKind.NonAggression) return NonAggressionPacts.ValidateSigners(w, a, b);
         string? organization = kind is SocialOfferKind.Recruitment or SocialOfferKind.Succession ? w.Organizations.FirstOrDefault(o => o.LeaderId == a.Id)?.Id : null;
+        if (kind == SocialOfferKind.Recruitment && DemoAttachedVillages.RecruitmentVillage(w, b, organization) is { } attached &&
+            DemoAttachedVillages.ValidateRecruitment(w, attached, a, b, opening: true) is { } error) return error;
         return Qualifications(w, a, b, kind, organization);
     }
 
@@ -89,6 +97,9 @@ internal static class SocialActions
                 var recipient = w.Characters.Single(actor => actor.Id == i.TargetId);
                 offer = offer with { NonAggression = new(w.Characters[index].OrganizationId!, recipient.OrganizationId!, NonAggressionPacts.Duration(w)) };
             }
+            if (kind == SocialOfferKind.Recruitment &&
+                DemoAttachedVillages.RecruitmentVillage(w, w.Characters.Single(actor => actor.Id == i.TargetId), org) is { } village)
+                offer = offer with { AttachedRecruitment = new(village.BuildingId, w.Clock.Tick, DemoAttachedVillages.RecruitmentWindow(w, w.Clock.Tick)) };
             w.SocialOffers.Add(offer);
         }
         else if (i.Kind is ActionKind.AcceptSocialOffer or ActionKind.DeclineSocialOffer)

@@ -503,7 +503,8 @@ public partial class HexMapPanel : VBoxContainer
         if (map.DemoAttachedVillages is { } housing && DemoAttachedVillages.LocalVillage(w, actor) is { } village &&
             village.Position == tile.Coord)
         {
-            details.Text += $"\n附屬村落床位 {DemoAttachedVillages.Residents(w, village)}／{housing.Rules.PopulationCapacity}";
+            details.Text += $"\n附屬村落床位 {DemoAttachedVillages.Residents(w, village)}／{housing.Rules.PopulationCapacity}" +
+                $"｜本期招募餘額 {DemoAttachedVillages.RecruitmentSlots(w, village)}";
             var intent = ResidenceIntent(w, actor, village);
             villageResidence.Visible = true;
             villageResidence.Text = intent.Quantity == 0 ? "退還床位" : "入住附屬村落";

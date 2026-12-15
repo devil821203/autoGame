@@ -10,7 +10,12 @@ public static class DemoAttachedVillages
 
     public static DemoAttachedVillage? LocalVillage(WorldState world, CharacterState actor) =>
         world.HexMap?.DemoAttachedVillages?.Villages.FirstOrDefault(village => village.Position == actor.HexPosition &&
-            (village.ParentOrganizationId == actor.OrganizationId || actor.Stamina?.HomeLocationId == village.ResidenceId()));
+            (CanLiveAt(world, actor, village) || actor.Stamina?.HomeLocationId == village.ResidenceId()));
+
+    private static bool CanLiveAt(WorldState world, CharacterState actor, DemoAttachedVillage village) =>
+        village.ParentOrganizationId == actor.OrganizationId || actor.OrganizationId is null &&
+        actor.MonsterKind == MonsterKind.None && world.OrganizationPolicies.Any(policy =>
+            policy.OrganizationId == village.ParentOrganizationId && policy.OpenApplications && actor.Reputation >= policy.MinimumReputation);
 
     public static int Residents(WorldState world, DemoAttachedVillage village)
     {
@@ -27,10 +32,52 @@ public static class DemoAttachedVillages
             return "須親自抵達可居住的附屬村落。";
         bool movingOut = intent.Quantity == 0;
         if (movingOut) return stamina.HomeLocationId == village.ResidenceId() ? null : "此處無本人住所。";
-        if (actor.OrganizationId != village.ParentOrganizationId || stamina.HomeLocationId == village.ResidenceId() ||
+        if (!CanLiveAt(world, actor, village) || stamina.HomeLocationId == village.ResidenceId() ||
             Residents(world, village) >= state.Rules.PopulationCapacity)
-            return "僅可入住己方仍有空床位的附屬村落。";
+            return "附屬村落未開放入住、床位已滿，或本人已入住。";
         return null;
+    }
+
+    internal static DemoAttachedVillage? RecruitmentVillage(WorldState world, CharacterState candidate, string? organization) =>
+        candidate.Stamina?.HomeLocationId is { } home && IsAttachedHome(home)
+            ? world.HexMap?.DemoAttachedVillages?.Villages.SingleOrDefault(village =>
+                village.ParentOrganizationId == organization && village.ResidenceId() == home)
+            : null;
+
+    internal static string? ValidateRecruitment(WorldState world, DemoAttachedVillage village, CharacterState leader,
+        CharacterState candidate, bool opening)
+    {
+        if (leader.HexPosition != village.Position || candidate.HexPosition != village.Position ||
+            candidate.Stamina?.HomeLocationId != village.ResidenceId() || !CanLiveAt(world, candidate, village) ||
+            world.DemoVillageRecruitment is null || world.Time is null ||
+            world.SettlementDailyEconomy?.Ages is not { } ageRules || DemoBreakthroughActions.Life(world, candidate) is not { } life ||
+            !SettlementDemographics.IsWorkingAge(ageRules, life.Age))
+            return "須由首領親赴附屬村落，邀請符合資格且已入住的凡人。";
+        long window = RecruitmentWindow(world, world.Clock.Tick);
+        if (opening && RecruitmentSlots(world, village, window) <= 0)
+            return "當期附屬村落招募名額已用畢。";
+        return null;
+    }
+
+    internal static long RecruitmentWindow(WorldState world, long tick) =>
+        tick / ((long)world.DemoVillageRecruitment!.Rules.DaysPerWindow * world.Time!.Rules.TicksPerDay);
+
+    public static int RecruitmentSlots(WorldState world, DemoAttachedVillage village) =>
+        world.DemoVillageRecruitment is not null && world.Time is not null
+            ? RecruitmentSlots(world, village, RecruitmentWindow(world, world.Clock.Tick)) : 0;
+
+    private static int RecruitmentSlots(WorldState world, DemoAttachedVillage village, long window) =>
+        Math.Max(0, (world.HexMap?.DemoAttachedVillages?.Rules.RecruitmentSlotsPerPeriod ?? 0) -
+            world.SocialOffers.Count(offer => offer.AttachedRecruitment is { } period &&
+                period.VillageId == village.BuildingId && period.Window == window));
+
+    internal static ActionIntent? AvailableResidence(WorldState world, CharacterState actor, DecisionSource source)
+    {
+        if (world.StaminaRules is not { } stamina || actor.Stamina is not { HomeLocationId: null, Resting: false } current ||
+            current.Current > stamina.FatigueThreshold || LocalVillage(world, actor) is not { } village) return null;
+        var intent = new ActionIntent($"attached-housing:{actor.Id}:{world.Clock.Tick}", actor.Id, village.BuildingId,
+            "housing", 1, 0, source, ActionKind.ChangeAttachedResidence);
+        return ValidateResidence(world, intent, actor) is null ? intent : null;
     }
 
     internal static void ChangeResidence(WorldState world, ActionIntent intent)
@@ -77,7 +124,8 @@ public static class DemoAttachedVillages
         var residents = world.Characters.Where(actor => IsAttachedHome(actor.Stamina?.HomeLocationId)).ToArray();
         if (map.DemoAttachedVillages is not { } state)
         {
-            if (definition is not null || residents.Length > 0) throw new InvalidDataException("An attached village building or residence has no rules.");
+            if (definition is not null || residents.Length > 0 || world.SocialOffers.Any(offer => offer.AttachedRecruitment is not null))
+                throw new InvalidDataException("An attached village building, residence or recruitment offer has no rules.");
             return;
         }
         ValidateRules(state.Rules);
@@ -100,6 +148,16 @@ public static class DemoAttachedVillages
         }
         if (state.Villages.Count != completed.Count())
             throw new InvalidDataException("An attached village lacks its completed building.");
+        var offers = world.SocialOffers.Where(offer => offer.AttachedRecruitment is not null).ToArray();
+        if (offers.Any(offer => offer.AttachedRecruitment is { } origin &&
+                (world.DemoVillageRecruitment is null || world.Time is null || offer.Kind != SocialOfferKind.Recruitment ||
+                 origin.OfferedAtTick < 0 || origin.OfferedAtTick > world.Clock.Tick ||
+                 origin.OfferedAtTick >= offer.ExpiresTick || origin.Window != RecruitmentWindow(world, origin.OfferedAtTick) ||
+                 !state.Villages.Any(village => village.BuildingId == origin.VillageId && village.ParentOrganizationId == offer.OrganizationId &&
+                     village.CompletedAtTick <= origin.OfferedAtTick) || !world.ProcessedIntentIds.Contains(offer.Id))) ||
+            offers.GroupBy(offer => (offer.AttachedRecruitment!.VillageId, offer.AttachedRecruitment.Window))
+                .Any(group => group.Count() > state.Rules.RecruitmentSlotsPerPeriod))
+            throw new InvalidDataException("Invalid attached village recruitment or period quota.");
         if (state.Villages.Count == 0 && residents.Length == 0) return;
         var homes = state.Villages.ToDictionary(village => village.ResidenceId(), StringComparer.Ordinal);
         var changes = new Dictionary<string, ResidenceChange>(StringComparer.Ordinal);

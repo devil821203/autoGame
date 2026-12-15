@@ -82,8 +82,11 @@ public sealed record SocialOffer(string Id, string FromId, string ToId, SocialOf
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public NonAggressionTerms? NonAggression { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public AttachedRecruitmentOffer? AttachedRecruitment { get; init; }
 }
 
 public sealed record NonAggressionTerms(string ProposerOrganizationId, string RecipientOrganizationId,
     long DurationSeconds, string? AcceptanceId = null, long? SignedAt = null, long? EndsAt = null);
+public sealed record AttachedRecruitmentOffer(string VillageId, long OfferedAtTick, long Window);
 

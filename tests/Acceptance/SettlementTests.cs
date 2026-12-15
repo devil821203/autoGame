@@ -79,6 +79,7 @@ internal static class SettlementTests
                 if (needed > 0) world.Ledger.Add(new(world.NextSequence++, 0, "attached-village-test-funds",
                     "$genesis", owner, item, needed, "Genesis"));
             }
+            world.Ledger.Add(new(world.NextSequence++, 0, "attached-work-funds", "$genesis", owner, "spirit-stone", 200, "Genesis"));
             var layout = map.LocalSites!.Single(item => item.SiteId == parent.Id);
             var planner = new LocalConstruction(world, layout);
             var blueprint = (from cell in layout.Walkable from entry in layout.Walkable
@@ -131,6 +132,90 @@ internal static class SettlementTests
             var leaving = engine.ExecutePlayerActivity(housing with { Id = "leave-attached-village", Quantity = 0 });
             Check(leaving.Accepted && DemoAttachedVillages.Residents(engine.Snapshot(), attached) == 0,
                 "Leaving did not release the same physical bed: " + leaving.Reason);
+            var open = engine.Snapshot();
+            int policyIndex = open.OrganizationPolicies.FindIndex(policy => policy.OrganizationId == owner);
+            var policy = new OrganizationPolicy(owner, OpenApplications: true);
+            if (policyIndex < 0) open.OrganizationPolicies.Add(policy);
+            else open.OrganizationPolicies[policyIndex] = policy;
+            int applicantIndex = open.Characters.FindIndex(actor => actor.Id != player.Id && actor.OrganizationId is null &&
+                actor.RegionId == open.Characters[leaderIndex].RegionId && !actor.Hostile && actor.Health > 0 &&
+                actor.MonsterKind == MonsterKind.None && DemoBreakthroughActions.Life(open, actor) is { Age: >= 18 and < 60 } &&
+                TimeActions.Budget(open, actor.Id).BusyThroughTick <= open.Clock.Tick &&
+                !open.Pending.Any(item => item.Intent.ActorId == actor.Id) && !open.Scheduled.Any(item => item.Intent.ActorId == actor.Id) &&
+                !open.LifeSystem!.Work.Any(item => item.Intent.ActorId == actor.Id || item.Service?.ClientId == actor.Id));
+            Check(applicantIndex >= 0, "No available working-age applicant in the existing local population");
+            var applicant = open.Characters[applicantIndex] with
+            {
+                HexPosition = attached.Position, DemoLocationId = RegionGeometry.LocalPlace(open.HexMap!, attached.Position),
+                Stamina = open.Characters[applicantIndex].Stamina! with { Current = open.StaminaRules!.FatigueThreshold }
+            };
+            open.Characters[applicantIndex] = applicant;
+            Check(LifeDecisions.Evaluate(open, applicant, DecisionSource.Npc)
+                    .Any(choice => choice.Intent.Kind == ActionKind.ChangeAttachedResidence && choice.Intent.TargetId == attached.BuildingId),
+                "An eligible tired visitor at an open village did not consider the actual bed");
+            var moveIn = housing with { Id = "unaffiliated-resident", ActorId = applicant.Id, Source = DecisionSource.Npc };
+            string? moveError = ActionValidator.Validate(open, moveIn);
+            Check(moveError is null, "An eligible resident could not start housing: " + moveError);
+            void Submit(SimulationEngine simulation, ActionIntent intent)
+            {
+                simulation.Submit(intent);
+                for (int step = 0; step < 8; step++)
+                {
+                    var snapshot = simulation.Snapshot();
+                    if (snapshot.Time!.ActionRuntime!.Actions.GetValueOrDefault(intent.Id) is { } action && ActionLifecycle.Terminal(action.Phase))
+                        break;
+                    simulation.Step(false);
+                }
+            }
+            engine = new(open);
+            Submit(engine, moveIn);
+            var movedIn = engine.Snapshot();
+            Check(movedIn.Characters[applicantIndex].Stamina?.HomeLocationId == attached.ResidenceId(),
+                "An eligible person could not choose a bed at the open village: " + string.Join(" / ",
+                    movedIn.Events.Where(item => item.ActionId == moveIn.Id).Select(item => item.Detail)));
+            var invite = new ActionIntent("attached-invitation", player.Id, applicant.Id, "social", 1, 0,
+                DecisionSource.Player, ActionKind.InviteRecruit);
+            Submit(engine, invite);
+            var offered = WorldCodec.Clone(engine.Snapshot());
+            Check(offered.SocialOffers.Single(offer => offer.Id == invite.Id).AttachedRecruitment?.VillageId == attached.BuildingId,
+                "The normal social offer had no attached settlement provenance");
+            var reply = new ActionIntent("attached-accept", applicant.Id, player.Id, "social", 1, 0,
+                DecisionSource.Npc, ActionKind.AcceptSocialOffer, SocialOfferId: invite.Id);
+            var accepted = new SimulationEngine(offered);
+            Submit(accepted, reply);
+            var roster = WorldCodec.Clone(accepted.Snapshot());
+            Check(roster.SocialOffers.Single(offer => offer.Id == invite.Id).Status == SocialOfferStatus.Accepted &&
+                roster.Characters[applicantIndex].OrganizationId == owner && roster.Characters.Count == offered.Characters.Count &&
+                roster.Settlements.Sum(town => town.Population) == offered.Settlements.Sum(town => town.Population),
+                "The resident's voluntary recruitment spawned or deducted a second person");
+            var worksite = roster.HexMap!.Tiles.First(tile => tile.LocalOrganizationId == owner && HexNavigation.Passable(tile) &&
+                !roster.HexMap.Buildings.Any(building => building.Coord == tile.Coord));
+            var project = roster.HexMap.BuildingDefinitions.Single(item => item.Id == "sect-herbs");
+            var local = roster.HexMap.LocalSites!.Single(item => item.SiteId == parent.Id);
+            var builder = new LocalConstruction(roster, local);
+            var order = (from cell in local.Walkable from entry in local.Walkable
+                select new LocalBlueprint("attached-resident-paid-work", project.Id, worksite.Coord, entry, [cell]))
+                .First(choice => builder.Preview(roster, choice) is null);
+            foreach (int worker in new[] { leaderIndex, applicantIndex })
+                roster.Characters[worker] = roster.Characters[worker] with
+                {
+                    HexPosition = parent.Anchor, DemoLocationId = RegionGeometry.LocalPlace(roster.HexMap, parent.Anchor)
+                };
+            var hire = new SimulationEngine(roster);
+            Check(hire.PublishConstructionOffer(parent.Id, player.Id, new(order, 100)), "The organization could not post paid work for its resident member");
+            var work = new ActionIntent(order.Id, applicant.Id, worksite.Coord.ToString(), "spirit-stone", project.Cost, 0,
+                DecisionSource.Npc, ActionKind.ConstructBuilding, MissionId: project.Id, OrganizationId: owner);
+            hire.Submit(work);
+            hire.AdvanceTo(hire.WorldTimeSeconds!.Value + DiscreteTime.SecondsPerStep(roster) * roster.Time!.Rules.TicksPerDay);
+            var paid = WorldCodec.Clone(hire.Snapshot());
+            Check(paid.HexMap!.Buildings.SingleOrDefault(building => building.Id == order.Id)?.Status == BuildingStatus.Complete &&
+                paid.Ledger.Count(entry => entry.ActionId == order.Id && entry.To == applicant.Id && entry.Reason == "ConstructionWagePaid") == 1,
+                "An attached village recruit did not receive a real construction wage");
+            var declined = new SimulationEngine(offered);
+            Submit(declined, reply with { Id = "attached-decline", Kind = ActionKind.DeclineSocialOffer });
+            for (long step = 0; step <= offered.SocialRules!.CooldownTicks; step++) declined.Step(false);
+            Check(ActionValidator.Validate(declined.Snapshot(), invite with { Id = "repeat-attached-invitation" })
+                ?.Contains("名額", StringComparison.Ordinal) == true, "A refused invitation did not consume the same period quota");
         }),
         ("QT-F04 frontier caravan reserves real cargo and coins and settles or returns exactly once after loading", () =>
         {
