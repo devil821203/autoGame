@@ -2,5 +2,6 @@
   "MaximumScore": 100,
   "PerOrderFill": 1,
   "PerCompletedService": 1,
-  "PerMissionDelivery": 1
+  "PerMissionDelivery": 1,
+  "PerBoardVictory": 2
 }

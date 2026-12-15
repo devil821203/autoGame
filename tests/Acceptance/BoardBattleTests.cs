@@ -10,6 +10,44 @@ internal static class BoardBattleTests
             ActionKind.BoardTurn, BoardTurn: new(w.BoardBattle.Id, w.BoardBattle.Round + 1, move, target));
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("QT-G02 an actual board victory grants local martial reputation just once", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("區域武力聲望", 73419, role, config);
+            var den = world.HexMap!.NodeHistory!.Single(node => node.Kind == HexWorldNodeKind.MonsterDen);
+            string player = world.ControlledCharacterId;
+            int playerIndex = world.Characters.FindIndex(actor => actor.Id == player);
+            int wolfIndex = world.Characters.FindIndex(actor => actor.MonsterKind == MonsterKind.Wolf);
+            string wolf = world.Characters[wolfIndex].Id;
+            string region = world.Characters[playerIndex].RegionId;
+            world.Characters[playerIndex] = world.Characters[playerIndex] with { HexPosition = den.Anchor, DemoLocationId = "dungeon" };
+            world.CombatRules = world.CombatRules! with { DemoChannels = world.CombatRules.DemoChannels! with { Hit = null } };
+            var engine = new SimulationEngine(world);
+            const string battleId = "martial-reputation-battle";
+            engine.Submit(new(battleId, player, wolf, "combat", 1, 0, DecisionSource.Player, ActionKind.Engage));
+            engine.AdvanceTo(0);
+            var board = engine.Snapshot();
+            board.BoardBattle!.PlayerAutoCombat = false;
+            board.Characters[wolfIndex] = board.Characters[wolfIndex] with { Health = 1 };
+            var fighter = board.BoardBattle.Fighters.Single(item => item.ActorId == player);
+            int targetIndex = board.BoardBattle.Fighters.FindIndex(item => item.ActorId == wolf);
+            board.BoardBattle.Fighters[targetIndex] = board.BoardBattle.Fighters[targetIndex] with { Cell = fighter.Cell };
+            engine = new(board);
+            engine.Submit(Turn(board, "martial-victory-strike", target: wolf));
+            engine.Submit(Turn(board, "martial-victory-wolf-waits", actor: wolf, source: DecisionSource.Npc));
+            engine.Step(false);
+            var outcome = WorldCodec.Clone(engine.Snapshot());
+            int gain = outcome.HexMap!.DemoRegionalReputation!.Rules.PerBoardVictory;
+            Check(outcome.BoardBattle?.Winner == fighter.Side &&
+                DemoRegionalReputation.Score(outcome, player, region, RegionalReputationKind.Martial) == gain &&
+                DemoRegionalReputation.Score(outcome, player, outcome.HexMap.Regional!.Regions.First(place => place.Id != region).Id,
+                    RegionalReputationKind.Martial) == 0, "The regional victory did not credit the real winning participant once");
+            engine = new(outcome);
+            engine.Step(false);
+            Check(engine.Snapshot().HexMap!.DemoRegionalReputation!.Awards.Count(item => item.SourceId == battleId) == 1,
+                "A saved battle awarded martial reputation again");
+        }),
         ("QT-D01 actual battle damage leaves a persistent graded wound independent of health and foundation", () =>
         {
             var config = GameConfiguration.Find();

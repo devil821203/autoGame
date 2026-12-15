@@ -89,7 +89,8 @@ public partial class SocialPanel : VBoxContainer
         if (w.HexMap?.DemoRegionalReputation is not null)
         {
             int InRegion(RegionalReputationKind kind) => DemoRegionalReputation.Score(w, actor.Id, actor.RegionId, kind);
-            details.Text += $"\n\n本地聲望｜商業 {InRegion(RegionalReputationKind.Commercial)}｜專業 {InRegion(RegionalReputationKind.Professional)}｜社會 {InRegion(RegionalReputationKind.Social)}";
+            details.Text += $"\n\n本地聲望｜武力 {InRegion(RegionalReputationKind.Martial)}｜商業 {InRegion(RegionalReputationKind.Commercial)}" +
+                $"｜專業 {InRegion(RegionalReputationKind.Professional)}｜社會 {InRegion(RegionalReputationKind.Social)}";
         }
         if (nonAggression.Visible && actor.OrganizationId is { } own && w.Time?.DiscreteEvents is { } time)
         {

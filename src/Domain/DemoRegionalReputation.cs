@@ -5,6 +5,8 @@ public enum RegionalReputationKind { Martial, Commercial, Professional, Social, 
 public sealed record DemoRegionalReputationRules(int MaximumScore, int PerOrderFill, int PerCompletedService, int PerMissionDelivery)
 {
     public const string ConfigurationPath = "organizations/playable-demo-regional-reputation.json";
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int PerBoardVictory { get; init; }
 }
 
 public sealed record RegionalReputationAward(string SourceId, string OwnerId, string RegionId,
