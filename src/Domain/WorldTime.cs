@@ -19,6 +19,8 @@ public sealed record ActionDrivenRules(int IdleRetryTicks, int MaximumAdvanceSte
 public sealed record IdleDecisionWait(long LastTick, long RetryTick, int Health, string LocationId);
 public sealed class WorldTimeState
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SummarizeDecisionDetails { get; set; }
     public ContentManifest? Content { get; set; }
     public MarketOrderState? MarketOrders { get; set; }
     public PlayerControlState? PlayerControl { get; set; }

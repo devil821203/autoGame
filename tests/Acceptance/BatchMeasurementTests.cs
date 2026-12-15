@@ -49,8 +49,14 @@ internal static class BatchMeasurementTests
                 throw new Exception("A different soak level was allowed to take over the same run");
             }
             catch (InvalidDataException) { }
+            try
+            {
+                Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 2, compactDecisions: true);
+                throw new Exception("A different decision details mode was allowed to take over the same run");
+            }
+            catch (InvalidDataException) { }
             Check(Cultivation.Headless.DemoSoakAudit.VerifyResumeCheckpoint(root, seed).Day == 1,
-                "A rejected level changed the durable stop");
+                "A rejected configuration changed the durable stop");
             Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 2, diagnostics: true);
             Check(Cultivation.Headless.DemoSoakAudit.VerifyResumeCheckpoint(root, seed).Day == 2,
                 "The recorded level did not resume or the independent full-ledger report differs");

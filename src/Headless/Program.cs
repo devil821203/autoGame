@@ -94,15 +94,17 @@ try
     if (args.Length >= 4 && args[0] == "--demo-soak-level")
     {
         var flags = args[4..];
+        bool compactDecisions = flags.LastOrDefault() == "--compact-decisions";
+        if (compactDecisions) flags = flags[..^1];
         bool diagnostics = flags is ["--diagnostics"] or ["--stop-after-day", _, "--diagnostics"];
         int? limit = flags switch
         {
             [] or ["--diagnostics"] => null,
             ["--stop-after-day", var day] => int.Parse(day),
             ["--stop-after-day", var day, "--diagnostics"] => int.Parse(day),
-            _ => throw new ArgumentException("Expected [--stop-after-day <day>] [--diagnostics].")
+            _ => throw new ArgumentException("Expected [--stop-after-day <day>] [--diagnostics] [--compact-decisions].")
         };
-        DemoSoak.RunLevel(args[1], ulong.Parse(args[2]), args[3], limit, diagnostics);
+        DemoSoak.RunLevel(args[1], ulong.Parse(args[2]), args[3], limit, diagnostics, compactDecisions);
         return 0;
     }
     if (args.Length == 4 && args[0] == "--demo-soak")

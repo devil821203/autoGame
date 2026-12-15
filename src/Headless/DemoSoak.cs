@@ -10,18 +10,19 @@ namespace Cultivation.Headless;
 public static class DemoSoak
 {
     public static void Run(string output, ulong seed, int years, int checkpointDays = 1, int? stopAfterDay = null)
-        => Run(output, seed, years, checkpointDays, stopAfterDay, level: null, diagnostics: false);
+        => Run(output, seed, years, checkpointDays, stopAfterDay, level: null, diagnostics: false, compactDecisions: false);
 
-    public static void RunLevel(string output, ulong seed, string name, int? stopAfterDay = null, bool diagnostics = false)
+    public static void RunLevel(string output, ulong seed, string name, int? stopAfterDay = null, bool diagnostics = false,
+        bool compactDecisions = false)
     {
         var level = DemoSoakLevel.Parse(name);
         if (level.DayLimit is int maximum && stopAfterDay > maximum)
             throw new ArgumentOutOfRangeException(nameof(stopAfterDay));
-        Run(output, seed, level.Years, level.CheckpointDays, stopAfterDay ?? level.DayLimit, level, diagnostics);
+        Run(output, seed, level.Years, level.CheckpointDays, stopAfterDay ?? level.DayLimit, level, diagnostics, compactDecisions);
     }
 
     private static void Run(string output, ulong seed, int years, int checkpointDays, int? stopAfterDay,
-        DemoSoakLevel? level, bool diagnostics)
+        DemoSoakLevel? level, bool diagnostics, bool compactDecisions)
     {
         if (years is not (1 or 10 or 50 or 100)) throw new ArgumentOutOfRangeException(nameof(years));
         if (checkpointDays is < 1 or > 120) throw new ArgumentOutOfRangeException(nameof(checkpointDays));
@@ -34,12 +35,15 @@ public static class DemoSoak
         bool hasCheckpoint = File.Exists(checkpoint);
         if (level is null && File.Exists(Path.Combine(root, DemoSoakLevel.ManifestName)))
             throw new InvalidDataException("Use the same level to continue this soak.");
-        string? expectedContent = level?.VerifyManifest(root, seed, config, hasCheckpoint);
+        string? expectedContent = level?.VerifyManifest(root, seed, config, hasCheckpoint, compactDecisions);
         var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(role => role.Id == "wanderer");
         long loadStarted = diagnostics ? Stopwatch.GetTimestamp() : 0;
         var world = hasCheckpoint ? store.Load(checkpoint) : level?.Name is "L2" or "L3"
             ? PlayableDemoScenario.CreateSoakBaseline(seed, role, config)
             : PlayableDemoScenario.Create("長期觀察", seed, role, config);
+        if (!hasCheckpoint) world.Time!.SummarizeDecisionDetails = compactDecisions;
+        else if (world.Time?.SummarizeDecisionDetails != compactDecisions)
+            throw new InvalidDataException("Checkpoint decision details mode does not match the requested soak.");
         double loadMs = diagnostics ? Stopwatch.GetElapsedTime(loadStarted).TotalMilliseconds : 0;
         if (world.HexMap?.Regional?.Seed != seed || world.Characters.Single(a=>a.Id==world.ControlledCharacterId).DemoRole?.Id != role.Id)
             throw new InvalidDataException("Checkpoint does not belong to this Demo scenario");

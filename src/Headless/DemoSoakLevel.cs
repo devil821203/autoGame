@@ -23,7 +23,7 @@ public sealed record DemoSoakLevel(string Name, int Years, int CheckpointDays, i
 
     internal const string ManifestName = "d11-run.json";
 
-    internal string VerifyManifest(string root, ulong seed, GameConfiguration configuration, bool hasCheckpoint)
+    internal string VerifyManifest(string root, ulong seed, GameConfiguration configuration, bool hasCheckpoint, bool compactDecisions)
     {
         string content = ContentProfile.Fingerprint(configuration.CaptureContent());
         var assemblies = new[] { typeof(DemoSoak).Assembly, typeof(SimulationEngine).Assembly,
@@ -34,8 +34,8 @@ public sealed record DemoSoakLevel(string Name, int Years, int CheckpointDays, i
             using var bytes = File.OpenRead(assembly.Location);
             fingerprint.Add(assembly.GetName().Name!, Convert.ToHexString(SHA256.HashData(bytes)));
         }
-        var manifest = JsonSerializer.Serialize(new { Version = 1, Seed = seed, Level = this,
-            ContentFingerprint = content, Assemblies = fingerprint });
+        var manifest = JsonSerializer.Serialize(new { Version = 2, Seed = seed, Level = this,
+            ContentFingerprint = content, Assemblies = fingerprint, CompactDecisions = compactDecisions });
         string path = Path.Combine(root, ManifestName);
         if (File.Exists(path))
             DemoSoak.VerifyDailyReport(path, manifest);

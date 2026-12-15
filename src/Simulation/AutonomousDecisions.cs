@@ -305,7 +305,8 @@ internal static class AutonomousDecisions
             }
             if (QueueLocalProvision(choice.Intent)) continue;
             var plan = oldPlan ?? BuildPlan(observation, choice.Intent);
-            string details = w.Performance is { LogCandidateDetails: false } ? choice.Reason : string.Join("; ", checkedCandidates.Select(c => $"{c.Candidate.Intent.Kind}={c.Candidate.Score.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)}:{c.Candidate.Reason}:{c.Rejection ?? "feasible"}"));
+            bool summarize = w.Time?.SummarizeDecisionDetails == true || w.Performance is { LogCandidateDetails: false };
+            string details = summarize ? choice.Reason : string.Join("; ", checkedCandidates.Select(c => $"{c.Candidate.Intent.Kind}={c.Candidate.Score.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)}:{c.Candidate.Reason}:{c.Rejection ?? "feasible"}"));
             w.Pending.Add(new(w.NextSequence++, choice.Intent with { Plan = plan, DecisionDetail = source == DecisionSource.Player ? "玩家自動排程；" + details : details }));
 
             IEnumerable<ScoredAction> Ranked(IEnumerable<ScoredAction> options) => options
