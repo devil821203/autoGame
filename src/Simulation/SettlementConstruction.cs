@@ -37,22 +37,33 @@ internal static class SettlementConstruction
     internal static void Execute(WorldState w, SettlementState s, ActionIntent i)
     {
         var kind=Enum.Parse<SettlementBuildingKind>(i.ResourceId);
+        Build(w, s, kind, i.SettlementBuildPosition!.Value, i.OrganizationId!, i.Id);
+    }
+
+    internal static void BuildPublicHousing(WorldState world, SettlementState settlement, HexCoord anchor, string actionId) =>
+        Build(world, settlement, SettlementBuildingKind.Housing, anchor, settlement.OrganizationId, actionId);
+
+    private static void Build(WorldState w, SettlementState s, SettlementBuildingKind kind, HexCoord position,
+        string sponsor, string actionId)
+    {
         var cost=w.SettlementConstructionRules!.Single(r=>r.Kind==kind);
         foreach(var (item,amount) in new[] { ("spirit-stone",cost.Stones),("wood",cost.Wood) })
-            w.Ledger.Add(new(w.NextSequence++,w.Clock.Tick,i.Id,i.OrganizationId!,"consumed",item,amount,"SettlementConstruction"));
-        string buildingId="settlement-building:"+i.Id;
+            w.Ledger.Add(new(w.NextSequence++,w.Clock.Tick,actionId,sponsor,"consumed",item,amount,"SettlementConstruction"));
+        string buildingId="settlement-building:"+actionId;
         bool staffed=w.SettlementBuildingRules!.Single(r=>r.Kind==kind).RequiresEmployees;
-        s.Buildings.Add(new(buildingId,kind,i.SettlementBuildPosition!.Value,0,staffed ? w.SettlementRules!.EmployeeLimit : 0)
-            { PaidThroughTick=w.Clock.Tick,OwnerOrganizationId=w.SettlementOperationRules is null?null:i.OrganizationId,
+        s.Buildings.Add(new(buildingId,kind,position,0,staffed ? w.SettlementRules!.EmployeeLimit : 0)
+            { PaidThroughTick=w.Clock.Tick,OwnerOrganizationId=w.SettlementOperationRules is null?null:sponsor,
                 Level=w.SettlementOperationRules?.InitialBuildingLevel,
                 OreRemaining = kind == SettlementBuildingKind.Mine ? w.SettlementDailyEconomy?.Mines?.OrePerDeposit : null });
         if(kind==SettlementBuildingKind.Housing) s.PopulationCapacity=checked(s.PopulationCapacity+w.SettlementRules!.HousingCapacity);
-        long points=w.SettlementRules!.BuildingInfluence;
-        s.Influence[i.OrganizationId!]=checked(s.Influence.GetValueOrDefault(i.OrganizationId!)+points);
-        w.SettlementConstruction.Add(new(i.Id,s.Id,buildingId,i.OrganizationId!,w.Clock.Tick,kind,
-            i.SettlementBuildPosition.Value,cost.Stones,cost.Wood,points));
-        w.SettlementInfluence.Add(new(i.Id,s.Id,i.OrganizationId!,"building:"+buildingId,1,points));
-        EventDecisions.OrganizationChanged(w,i.OrganizationId!);
+        long points = sponsor == s.OrganizationId ? 0 : w.SettlementRules!.BuildingInfluence;
+        w.SettlementConstruction.Add(new(actionId,s.Id,buildingId,sponsor,w.Clock.Tick,kind,position,cost.Stones,cost.Wood,points));
+        if (sponsor != s.OrganizationId)
+        {
+            s.Influence[sponsor]=checked(s.Influence.GetValueOrDefault(sponsor)+points);
+            w.SettlementInfluence.Add(new(actionId,s.Id,sponsor,"building:"+buildingId,1,points));
+        }
+        EventDecisions.OrganizationChanged(w,sponsor);
         if(kind==SettlementBuildingKind.Housing)EventDecisions.SettlementPlanningChanged(w,s);
     }
 }
@@ -83,16 +94,19 @@ public static class SettlementConstructionIntegrity
             var s=w.Settlements.SingleOrDefault(s=>s.Id==r.SettlementId);
             var b=s?.Buildings.SingleOrDefault(b=>b.Id==r.BuildingId);
             var cost=rules.SingleOrDefault(c=>c.Kind==r.Kind);
+            bool publicHousing = w.SettlementRules.RankProgression is not null && s is not null && s.OrganizationId == r.SponsorId &&
+                r.Kind == SettlementBuildingKind.Housing && r.Id == SettlementRankProgression.HousingActionId(s.Id) &&
+                w.HexMap!.Sites.Single(site => site.Id == s.SiteId).Anchor == r.Position;
             if(s is null||b is null||cost is null||b.Kind!=r.Kind||b.Position!=r.Position||r.Tick<=0||r.Tick>w.Clock.Tick||
                 w.SettlementOperationRules is not null&&b.OwnerOrganizationId!=r.SponsorId||
-                r.Stones!=cost.Stones||r.Wood!=cost.Wood||r.Points!=w.SettlementRules.BuildingInfluence||
-                r.SponsorId==s.OrganizationId||!w.Organizations.Any(o=>o.Id==r.SponsorId)||
+                r.Stones!=cost.Stones||r.Wood!=cost.Wood||r.Points!=(publicHousing?0:w.SettlementRules.BuildingInfluence)||
+                !publicHousing&&r.SponsorId==s.OrganizationId||!w.Organizations.Any(o=>o.Id==r.SponsorId)||
                 w.Ledger.Count(e=>e.ActionId==r.Id&&e.Tick==r.Tick&&e.From==r.SponsorId&&e.To=="consumed"&&
                     e.ResourceId=="spirit-stone"&&e.Quantity==r.Stones&&e.Reason=="SettlementConstruction")!=1||
                 w.Ledger.Count(e=>e.ActionId==r.Id&&e.Tick==r.Tick&&e.From==r.SponsorId&&e.To=="consumed"&&
                     e.ResourceId=="wood"&&e.Quantity==r.Wood&&e.Reason=="SettlementConstruction")!=1||
                 w.SettlementInfluence.Count(d=>d.Id==r.Id&&d.SettlementId==s.Id&&d.OrganizationId==r.SponsorId&&
-                    d.ResourceId=="building:"+b.Id&&d.Quantity==1&&d.Points==r.Points)!=1)
+                    d.ResourceId=="building:"+b.Id&&d.Quantity==1&&d.Points==r.Points)!=(publicHousing?0:1))
                 throw new InvalidDataException("Invalid settlement construction source/ownership/influence");
         }
     }

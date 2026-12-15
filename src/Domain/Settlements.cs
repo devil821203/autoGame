@@ -40,6 +40,10 @@ public sealed class SettlementState
     public decimal Happiness { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public SettlementHappinessSample? LastHappiness { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SettlementRankObservation? RankObservation { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<SettlementRankUpgrade>? RankUpgrades { get; set; }
     public int Population { get; set; }
     public long GrowthProgress { get; set; }
     public int PopulationCapacity { get; set; }

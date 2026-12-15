@@ -46,7 +46,8 @@ internal static class SettlementActions
             return i.Quantity != 1 || i.ResourceId != "upgrade" || level is null ? "No upgrade available" :
                 s.Population < level.RequiredPopulation ? "Population requirement unmet" :
                 Inventory.Balance(w, s.OrganizationId, "spirit-stone") < level.Stones ||
-                Inventory.Balance(w, s.OrganizationId, "wood") < level.Wood ? "Insufficient settlement upgrade assets" : null;
+                Inventory.Balance(w, s.OrganizationId, "wood") < level.Wood ? "Insufficient settlement upgrade assets" :
+                SettlementRankProgression.Eligibility(w, s);
         }
         if (i.Kind == ActionKind.SupportSettlement)
         {
@@ -143,10 +144,7 @@ internal static class SettlementActions
         else if (i.Kind == ActionKind.UpgradeSettlement)
         {
             var level = r.Levels.Single(l => l.Level == s.Level + 1);
-            Move(w, i.Id, s.OrganizationId, "consumed", "spirit-stone", level.Stones, "SettlementUpgrade");
-            Move(w, i.Id, s.OrganizationId, "consumed", "wood", level.Wood, "SettlementUpgrade");
-            s.Level = level.Level; s.PopulationCapacity = checked(s.PopulationCapacity + r.HallCapacityPerLevel);
-            EventDecisions.SettlementPlanningChanged(w,s);
+            SettlementRankProgression.Upgrade(w, s, level, i.Id);
         }
         else if (i.Kind == ActionKind.SupportSettlement)
         {

@@ -240,7 +240,8 @@ public static class PlayableDemoScenario
         var rules = config.Read<SettlementRuntimeRules>("settlements/runtime.json");
         SettlementEconomyIntegrity.ValidateRules(rules);
         world.SettlementRules = rules with { BarterEnabled = config.Read<bool>("settlements/playable-demo-barter.json"),
-            ShopTax = config.Read<SettlementShopTaxRules>(SettlementShopTaxRules.ConfigurationPath) };
+            ShopTax = config.Read<SettlementShopTaxRules>(SettlementShopTaxRules.ConfigurationPath),
+            RankProgression = config.Read<DemoSettlementRankRules>(DemoSettlementRankRules.ConfigurationPath) };
         var daily = config.Read<SettlementDailyEconomyRules>("settlements/daily-economy.json");
         world.SettlementDailyEconomy = daily with
         {
@@ -256,6 +257,7 @@ public static class PlayableDemoScenario
             }
         };
         world.SettlementBuildingRules = SettlementIntegrity.ReadRules(config);
+        world.SettlementConstructionRules = config.Read<List<SettlementConstructionRule>>("settlements/construction.json");
         foreach (var item in config.Read<List<ItemDefinition>>("settlements/items.json"))
             if (!world.Items.Any(existing => existing.Id == item.Id)) world.Items.Add(item);
         world.SettlementMigrations = [];

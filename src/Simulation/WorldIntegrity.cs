@@ -62,6 +62,7 @@ public static class WorldIntegrity
         if (world.Organizations.Any(o => !Enum.IsDefined(o.Kind))) throw new InvalidDataException("Invalid or removed organization kind");
         SettlementIntegrity.Validate(world);
         SettlementEconomyIntegrity.Validate(world);
+        SettlementRankProgression.Validate(world, loadLedgerByAction);
         var settlementTaxActions = SettlementShopTaxes.Validate(world, loadLedgerByAction, processedIntents);
         SettlementOrganizationScenario.Validate(world);
         PopulationInvestmentActions.ValidateWorld(world, loadLedgerByAction, processedIntents);

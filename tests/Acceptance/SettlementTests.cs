@@ -26,6 +26,47 @@ internal static class SettlementTests
     }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("QT-E01 a supplied settlement constructs public housing before earning a rank without claiming land", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Village housing", 73419, role, config);
+            var map = world.HexMap!;
+            var town = world.Settlements.Single(place => place.Id == "settlement:willow");
+            Check(town.Territory.Any(cell => FreshWater.At(map, cell) != FreshWaterLevel.Scarce),
+                "The fixed village has no freshwater source in its existing territory");
+            var runtime = world.SettlementRules!;
+            var next = runtime.Levels.First() with { RequiredPopulation = town.Population };
+            world.SettlementRules = runtime with
+                { Levels = runtime.Levels.Select(level => level.Level == next.Level ? next : level).ToList() };
+            town.Happiness = 80;
+            foreach (string item in new[] { "food", "wood" })
+                world.Ledger.Add(new(world.NextSequence++, 0, "rank-test-stock", "$genesis", town.OrganizationId, item, 600, "Genesis"));
+            world.Ledger.Add(new(world.NextSequence++, 0, "rank-test-funds", "$genesis", town.ResidentsAccountId, "spirit-stone", 600, "Genesis"));
+            long day = DiscreteTime.SecondsPerStep(world) * (long)world.Time!.Rules.TicksPerDay;
+            var engine = new SimulationEngine(world);
+            engine.AdvanceTo(day);
+            var built = WorldCodec.Clone(engine.Snapshot());
+            var housed = built.Settlements.Single(place => place.Id == town.Id);
+            var building = housed.Buildings.Single(item => item.Kind == SettlementBuildingKind.Housing);
+            Check(housed.Level == town.Level && housed.PopulationCapacity == town.PopulationCapacity + runtime.HousingCapacity &&
+                built.SettlementConstruction.Single(row => row.BuildingId == building.Id) is { Points: 0 } housing &&
+                housing.SponsorId == town.OrganizationId && built.Ledger.Count(row => row.ActionId == housing.Id &&
+                    row.Reason == "SettlementConstruction") == 2,
+                "Public construction skipped its costs, generated influence or immediately upgraded");
+            engine = new SimulationEngine(built);
+            engine.AdvanceTo(day * runtime.RankProgression!.UpgradeDays);
+            var upgraded = WorldCodec.Clone(engine.Snapshot());
+            var current = upgraded.Settlements.Single(place => place.Id == town.Id);
+            Check(current.Level == next.Level && current.Territory.SequenceEqual(town.Territory) &&
+                current.PopulationCapacity == housed.PopulationCapacity + runtime.HallCapacityPerLevel &&
+                current.RankUpgrades!.Single() is { } transition && upgraded.Ledger.Count(row => row.ActionId == transition.ActionId &&
+                    row.Reason == "SettlementUpgrade") == 2 &&
+                upgraded.SettlementConstruction.Count(row => row.SettlementId == town.Id && row.Kind == SettlementBuildingKind.Housing) == 1,
+                "Rank conditions did not hold continuously, funds were duplicated, or land was granted by level");
+            current.RankUpgrades!.Clear();
+            Reject(upgraded);
+        }),
         ("QT-E01 settlement happiness changes funded birth progress while legacy growth uses the prior formula", () =>
         {
             var config = GameConfiguration.Find();

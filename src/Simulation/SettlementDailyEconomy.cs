@@ -49,6 +49,7 @@ public static class SettlementDailyEconomy
         SettlementPopulationGrowth.Advance(w,s);
         SettlementMaintenance.Advance(w, s);
         SettlementHappiness.Advance(w, s, foodCoverage);
+        SettlementRankProgression.Advance(w, s);
     }
 
     internal static void Validate(WorldState w, Func<ILookup<string, LedgerEntry>> loadLedgerByAction,

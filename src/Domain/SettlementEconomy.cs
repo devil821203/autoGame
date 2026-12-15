@@ -2,6 +2,18 @@ namespace Cultivation.Domain;
 
 public sealed record SettlementLevelRule(int Level, int RequiredPopulation, long Stones, long Wood);
 public sealed record SettlementShopPrice(string Item, long Buy, long Sell);
+public sealed record DemoSettlementRankRules(int UpgradeDays, decimal MinimumHappiness)
+{
+    public const string ConfigurationPath = "settlements/playable-demo-rank.json";
+
+    public void Validate()
+    {
+        if (UpgradeDays is < 1 or > 120 || MinimumHappiness is < 0 or > 100)
+            throw new InvalidDataException($"{ConfigurationPath}: invalid upgrade days or minimum happiness.");
+    }
+}
+public sealed record SettlementRankObservation(long LastDayTick, int EligibleDays);
+public sealed record SettlementRankUpgrade(string ActionId, long Tick, int Level);
 public sealed record SettlementBarterPayment(string Item, long Quantity);
 public sealed record SettlementShopTaxRules(int RateBasisPoints, int MaximumInfluenceReliefBasisPoints)
 {
@@ -27,6 +39,8 @@ public sealed record SettlementRuntimeRules(int InitialLevel, int InitialPopulat
     public bool BarterEnabled { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public SettlementShopTaxRules? ShopTax { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DemoSettlementRankRules? RankProgression { get; init; }
     public long DailyOutput(SettlementBuildingKind kind) => DailyOutputOverrides?.GetValueOrDefault(kind,DailyOutputPerEmployee) ?? DailyOutputPerEmployee;
 }
 public sealed record SettlementDemoLayout(string SiteId, HexCoord Forest, HexCoord Mountain);
