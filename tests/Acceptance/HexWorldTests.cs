@@ -2019,13 +2019,18 @@ internal static class HexWorldTests
             int index = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
             var actor = world.Characters[index];
             var region = map.Regional!.Regions.Single(item => item.Id == actor.RegionId);
-            var tile = map.Tiles.First(item => item.Forest && HexNavigation.Passable(item) && item.Settlement is null &&
+            var tile = map.Tiles.First(item => item.Forest && item.Terrain == HexTerrain.Plains && HexNavigation.Passable(item) && item.Settlement is null &&
                 item.PlaceId is null && RegionGeometry.At(map, item.Coord) == region);
             world.Characters[index] = actor with { HexPosition = tile.Coord, DemoLocationId = tile.Coord.ToString() };
             int before = DemoWildHuntingActions.Abundance(world, actor.Id, tile.Coord)!.Value;
             world.RandomState = Enumerable.Range(1, 1000).Select(value => (ulong)value).First(seed =>
                 (int)((ulong)new SeededRandom(seed).NextUInt32() * 100 >> 32) < before);
-            var hunt = new ActionIntent("s07-small-game", actor.Id, tile.Coord.ToString(), "food", 1, 0,
+            var huntRules = map.DemoWildHunting!.Rules;
+            var expectedDraw = new SeededRandom(world.RandomState);
+            _ = expectedDraw.NextUInt32();
+            string actionId = Enumerable.Range(0, 1000).Select(number => $"s07-small-game:{number}")
+                .First(id => DemoWildHuntingActions.RareHide(world, tile, huntRules, id, 1, caught: true).Bonus > 0);
+            var hunt = new ActionIntent(actionId, actor.Id, tile.Coord.ToString(), "food", 1, 0,
                 DecisionSource.Player, ActionKind.HuntSmallGame);
             var remote = region.Town;
             Check(DemoWildHuntingActions.Abundance(world, actor.Id, remote) is null &&
@@ -2055,6 +2060,13 @@ internal static class HexWorldTests
                     result.Time!.Charges.Any(charge => charge.ActionId == hunt.Id && charge.Cost == 1) &&
                     result.Characters.Single(item => item.Id == actor.Id).Stamina!.Current < actor.Stamina!.Current && reduced < before,
                     "Hunt failed to settle with the same draw, costs, reward and depletion after reload");
+                Check(receipt.RareHideRoll is { } rareRoll && rareRoll < huntRules.RareForestHide!.ChancePercent &&
+                    receipt.HideQuantity == huntRules.HideYield + huntRules.RareForestHide.ExtraHide &&
+                    result.Ledger.Count(entry => entry.ActionId == hunt.Id && entry.ResourceId == "beast-hide" &&
+                        entry.To == actor.Id && entry.Quantity == receipt.HideQuantity) == 1 &&
+                    result.Events.Count(entry => entry.ActionId == hunt.Id && entry.Kind == "WildHuntRareHide") == 1 &&
+                    result.RandomState == expectedDraw.State,
+                    "The rare forest reward changed the normal draw or was issued more than once");
                 resumed.Submit(hunt);
                 resumed.AdvanceTo(finish + DiscreteTime.SecondsPerStep(world));
                 Check(resumed.Snapshot().HexMap!.DemoWildHunting!.Hunts.Count == 1, "A replay duplicated the hunt");

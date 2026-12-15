@@ -1,4 +1,7 @@
 using Cultivation.Domain;
+using System.Buffers.Binary;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Cultivation.Simulation;
 
@@ -51,7 +54,7 @@ public static class DemoWildHuntingActions
             return "需在當前有小型獵物的野地狩獵。";
         var rules = world.HexMap!.DemoWildHunting!.Rules;
         var tile = world.HexMap.Tiles.Single(item => item.Coord == cell);
-        int hide = HideYield(rules, tile);
+        int hide = HideYield(rules, tile) + (RareHideEligible(rules, tile) ? rules.RareForestHide!.ExtraHide : 0);
         return InventoryCapacity.CanReceive(world, intent.ActorId, Resource, 1) &&
             (hide == 0 || InventoryCapacity.CanReceive(world, intent.ActorId, Hide, hide)) ? null : "行囊無法容納獵獲。";
     }
@@ -69,13 +72,15 @@ public static class DemoWildHuntingActions
         int roll = (int)((ulong)random.NextUInt32() * 100 >> 32);
         world.RandomState = random.State;
         bool caught = roll < abundance;
-        int hide = caught ? HideYield(state.Rules, tile) : 0;
+        var (rareRoll, bonus) = RareHide(world, tile, state.Rules, intent.Id, world.Clock.Tick, caught);
+        int hide = caught ? HideYield(state.Rules, tile) + bonus : 0;
         int depletion = caught ? state.Rules.HarvestDepletion : state.Rules.SearchDepletion;
         state.Hunts.Add(new(intent.Id, actor.Id, cell, world.Clock.Tick, capacity, abundance, roll,
-            Math.Max(0, abundance - depletion)) { HideQuantity = hide });
+            Math.Max(0, abundance - depletion)) { HideQuantity = hide, RareHideRoll = rareRoll });
         if (caught) ActionExecutor.Transfer(world, intent, Source, actor.Id, Reward);
         if (hide > 0) ActionExecutor.Transfer(world, intent with { ResourceId = Hide, Quantity = hide }, Source, actor.Id, Reward);
         ActionExecutor.Emit(world, intent.Id, caught ? "WildHuntCaught" : "WildHuntMissed", actor.Id);
+        if (bonus > 0) ActionExecutor.Emit(world, intent.Id, "WildHuntRareHide", $"{actor.Id}:{bonus}");
         if (!caught) DemoPredatorEncounters.AfterFailedHunt(world, intent, actor, tile);
     }
 
@@ -90,23 +95,44 @@ public static class DemoWildHuntingActions
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var tiles = map.Tiles.ToDictionary(tile => tile.Coord);
         var actors = world.Characters.Select(actor => actor.Id).ToHashSet(StringComparer.Ordinal);
-        var events = world.Events.Where(item => item.Kind is "WildHuntCaught" or "WildHuntMissed").ToLookup(item => item.ActionId);
+        var events = world.Events.Where(item => item.Kind is "WildHuntCaught" or "WildHuntMissed" or "WildHuntRareHide")
+            .ToLookup(item => item.ActionId);
         var rewards = world.Ledger.Where(item => item.From == Source).ToLookup(item => item.ActionId);
         foreach (var hunt in state.Hunts)
         {
             var last = bySite.GetValueOrDefault(hunt.Site);
-            if (!tiles.TryGetValue(hunt.Site, out var tile) || !IsHuntingGround(tile) || !actors.Contains(hunt.ActorId) ||
+            if (!tiles.TryGetValue(hunt.Site, out var tile) || !IsHuntingGround(tile))
+                throw new InvalidDataException("Invalid wild hunting ground.");
+            var (rareRoll, bonus) = RareHide(world, tile, state.Rules, hunt.ActionId, hunt.Tick, hunt.Caught);
+            var huntEvents = events[hunt.ActionId];
+            if (!actors.Contains(hunt.ActorId) ||
                 !ids.Add(hunt.ActionId) || !processedIntents.Contains(hunt.ActionId) || hunt.Tick < (last?.Tick ?? 0) ||
                 hunt.Tick > world.Clock.Tick || hunt.Roll is < 0 or >= 100 || !PossibleCapacity(tile, state.Rules, hunt.Capacity) ||
                 hunt.Before <= 0 || hunt.Before != Restored(time.Rules.TicksPerDay, state.Rules, hunt.Capacity, hunt.Tick, last) ||
                 hunt.After != Math.Max(0, hunt.Before - (hunt.Caught ? state.Rules.HarvestDepletion : state.Rules.SearchDepletion)) ||
-                events[hunt.ActionId].Count() != 1 || !events[hunt.ActionId].Any(item => item.Tick == hunt.Tick &&
+                huntEvents.Count() != (bonus > 0 ? 2 : 1) || !huntEvents.Any(item => item.Tick == hunt.Tick &&
                     item.Kind == (hunt.Caught ? "WildHuntCaught" : "WildHuntMissed") && item.Detail == hunt.ActorId) ||
-                hunt.HideQuantity != (hunt.Caught ? HideYield(state.Rules, tile) : 0) || !ValidRewards(hunt, rewards[hunt.ActionId]))
+                hunt.RareHideRoll != rareRoll || bonus > 0 && !huntEvents.Any(row => row.Kind == "WildHuntRareHide" &&
+                    row.Tick == hunt.Tick && row.Detail == $"{hunt.ActorId}:{bonus}") ||
+                hunt.HideQuantity != (hunt.Caught ? HideYield(state.Rules, tile) + bonus : 0) || !ValidRewards(hunt, rewards[hunt.ActionId]))
                 throw new InvalidDataException("Invalid wild hunting history or reward");
             bySite[hunt.Site] = hunt;
         }
-        if (rewards.Any(group => !ids.Contains(group.Key))) throw new InvalidDataException("Unbacked hunting reward");
+        if (rewards.Any(group => !ids.Contains(group.Key)) || events.Any(group => !ids.Contains(group.Key)))
+            throw new InvalidDataException("Unbacked hunting reward");
+    }
+
+    private static bool RareHideEligible(DemoWildHuntingRules rules, HexTile tile) =>
+        rules.RareForestHide is not null && tile.Forest && HideYield(rules, tile) > 0;
+
+    internal static (int? Roll, int Bonus) RareHide(WorldState world, HexTile tile, DemoWildHuntingRules rules,
+        string actionId, long tick, bool caught)
+    {
+        if (!caught || !RareHideEligible(rules, tile) || world.HexMap?.Regional is not { } regional) return (null, 0);
+        string key = FormattableString.Invariant($"demo-rare-hide:1:{regional.Seed}:{tile.Coord.Q}:{tile.Coord.R}:{tick}:{actionId}");
+        uint sample = BinaryPrimitives.ReadUInt32LittleEndian(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
+        int roll = (int)((ulong)sample * 100 >> 32);
+        return (roll, roll < rules.RareForestHide!.ChancePercent ? rules.RareForestHide.ExtraHide : 0);
     }
 
     private static bool ValidRewards(DemoWildHuntReceipt hunt, IEnumerable<LedgerEntry> rewards)

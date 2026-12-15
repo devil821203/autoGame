@@ -7,5 +7,6 @@
   "HarvestDepletion": 20,
   "SearchDepletion": 5,
   "HideYield": 1,
-  "MarketMinimumAbundance": 30
+  "MarketMinimumAbundance": 30,
+  "RareForestHide": { "ChancePercent": 5, "ExtraHide": 1 }
 }
