@@ -18,15 +18,22 @@ internal static class LifeActions
         life.ExceptionalOintment = new(setup.Item.Id, MedicineQuality.Exceptional, setup.HealthRestored, setup.MinimumPharmacyLevel);
     }
 
-    internal static void EnableTrueQiTonic(WorldState world, GameConfiguration configuration)
+    internal static void EnableRestorativeMedicines(WorldState world, GameConfiguration configuration)
     {
-        var setup = configuration.Read<TrueQiMedicineSetup>(TrueQiMedicineSetup.ConfigurationPath);
-        if (setup is not { Item: { } item, Recipe: { Slot: null, Skill: LifeSkillKind.Pharmacy } recipe, Amount: > 0 and <= 100 } ||
-            item.Id != recipe.Output || world.Items.Any(existing => existing.Id == item.Id))
-            throw new InvalidDataException($"{TrueQiMedicineSetup.ConfigurationPath}: invalid restorative medicine or recipe.");
-        world.LifeSystem!.TrueQiTonic = new(item.Id, setup.Amount, setup.MinimumPharmacyLevel);
-        world.LifeSystem.Recipes.Add(recipe);
-        world.Items.Add(item);
+        var life = world.LifeSystem!;
+        life.TrueQiTonic = Load(ResourceMedicineSetup.TrueQiPath);
+        life.SpiritTonic = Load(ResourceMedicineSetup.SpiritEnergyPath);
+
+        ResourceMedicine Load(string path)
+        {
+            var setup = configuration.Read<ResourceMedicineSetup>(path);
+            if (setup is not { Item: { } item, Recipe: { Slot: null, Skill: LifeSkillKind.Pharmacy } recipe, Amount: > 0 and <= 100 } ||
+                item.Id != recipe.Output || world.Items.Any(existing => existing.Id == item.Id))
+                throw new InvalidDataException($"{path}: invalid restorative medicine or recipe.");
+            life.Recipes.Add(recipe);
+            world.Items.Add(item);
+            return new(item.Id, setup.Amount, setup.MinimumPharmacyLevel);
+        }
     }
 
     internal static void EnableGradedOintments(WorldState world, GameConfiguration configuration)
@@ -67,12 +74,22 @@ internal static class LifeActions
             LifeSkillCalculator.Level(skills, LifeSkillKind.Pharmacy, world.LifeSkillRules!) >= minimum;
 
     private static int? RecipePharmacyLevel(WorldState world, LifeRecipe recipe) =>
-        world.LifeSystem?.TrueQiTonic is { } tonic && tonic.ItemId == recipe.Output ? tonic.MinimumPharmacyLevel :
+        world.LifeSystem?.Restorative(recipe.Output)?.Medicine.MinimumPharmacyLevel ??
             world.LifeSystem?.AlternateOintment(recipe.Output)?.MinimumPharmacyLevel;
 
-    internal static decimal TrueQiCapacity(WorldState world, CharacterState actor) =>
-        world.DemoAttributes?.Attributes.SingleOrDefault(rule => rule.Id == DemoAttribute.TrueQi) is { } capacity
-            ? decimal.Clamp(DemoAttributeCalculator.Value(world, actor, capacity).EffectiveValue, 0, long.MaxValue) : 0;
+    internal static decimal ResourceCapacity(WorldState world, CharacterState actor, DemoAttribute resource) =>
+        world.DemoAttributes?.Attributes.SingleOrDefault(rule => rule.Id == resource) is { } capacity
+            ? decimal.Clamp(DemoAttributeCalculator.Value(world, actor, capacity).EffectiveValue, 0,
+                resource == DemoAttribute.TrueQi ? long.MaxValue : 1_000_000) : 0;
+
+    internal static decimal? ResourceBalance(WorldState world, CharacterState actor, DemoAttribute resource)
+    {
+        if (actor.MortalCultivation is not { DemoLife: { } life } cultivation) return null;
+        if (resource == DemoAttribute.TrueQi)
+            return cultivation.Stage > CultivationStage.Mortal ? life.TrueQi : null;
+        if (world.DemoAttributes?.SpiritRestMultiplier is null) return null;
+        return life.SpiritEnergy ?? ResourceCapacity(world, actor, resource);
+    }
 
     internal static bool Handles(ActionKind k) => k is ActionKind.MedicalTreatment or ActionKind.TreatSevereInjury or ActionKind.CraftLifeItem or ActionKind.UseMedicine or ActionKind.UseCombatMedicine or ActionKind.EquipCraftedItem or ActionKind.UnequipCraftedItem;
     internal static bool IsWork(ActionKind k) => k is ActionKind.MedicalTreatment or ActionKind.TreatSevereInjury or ActionKind.CraftLifeItem;
@@ -127,12 +144,12 @@ internal static class LifeActions
             return inputs.Any(p=>Inventory.Balance(w,a.Id,p.Key)<p.Value)?"Missing life materials":null;
         }
         if(i.TargetId!=a.Id)return "Life item target must be self";
-        if (i.Kind == ActionKind.UseMedicine && life.TrueQiTonic is { } tonic && tonic.ItemId == i.ResourceId)
+        if (i.Kind == ActionKind.UseMedicine && life.Restorative(i.ResourceId) is { } restorative)
         {
-            if (a.MortalCultivation is not { Stage: > CultivationStage.Mortal, DemoLife.TrueQi: { } current })
-                return "首次突破並開啟真元後才可服用。";
-            return a.Health <= 0 || current >= TrueQiCapacity(w, a) || Inventory.Balance(w, a.Id, tonic.ItemId) == 0
-                ? "目前無可回復的真元或未持有回炁飲。" : null;
+            if (ResourceBalance(w, a, restorative.Resource) is not { } current)
+                return restorative.Resource == DemoAttribute.TrueQi ? "首次突破並開啟真元後才可服用。" : "此人物尚無可回復的神元。";
+            return a.Health <= 0 || current >= ResourceCapacity(w, a, restorative.Resource) || Inventory.Balance(w, a.Id, i.ResourceId) == 0
+                ? "目前資源已滿或未持有此藥物。" : null;
         }
         if(i.Kind==ActionKind.UseMedicine)
             return ImmediateMedicineHealing(w, i.ResourceId) is null && i.ResourceId != "bleeding-powder" ||
@@ -180,14 +197,17 @@ internal static class LifeActions
             ActionExecutor.Transfer(w,i,a.Id,"consumed","MedicineConsumed");
             if (ImmediateMedicineHealing(w, i.ResourceId) is int healing)
                 w.Characters[index] = a with { Health = Math.Min(100, a.Health + healing) };
-            else if (life.TrueQiTonic is { } tonic && tonic.ItemId == i.ResourceId)
+            else if (life.Restorative(i.ResourceId) is { } restorative)
             {
                 var cultivation = a.MortalCultivation!;
                 var state = cultivation.DemoLife!;
-                decimal current = state.TrueQi!.Value;
-                decimal next = Math.Min(TrueQiCapacity(w, a), current + tonic.Amount);
-                w.Characters[index] = a with { MortalCultivation = cultivation with { DemoLife = state with { TrueQi = next } } };
-                ActionExecutor.Emit(w, i.Id, "MedicineRestoredTrueQi", FormattableString.Invariant($"{a.Id}:{current}->{next}"));
+                decimal current = ResourceBalance(w, a, restorative.Resource)!.Value;
+                decimal next = Math.Min(ResourceCapacity(w, a, restorative.Resource), current + restorative.Medicine.Amount);
+                bool isQi = restorative.Resource == DemoAttribute.TrueQi;
+                var recovered = isQi ? state with { TrueQi = next } : state with { SpiritEnergy = next };
+                w.Characters[index] = a with { MortalCultivation = cultivation with { DemoLife = recovered } };
+                ActionExecutor.Emit(w, i.Id, isQi ? "MedicineRestoredTrueQi" : "MedicineRestoredSpiritEnergy",
+                    FormattableString.Invariant($"{a.Id}:{current}->{next}"));
             }
             else
             {

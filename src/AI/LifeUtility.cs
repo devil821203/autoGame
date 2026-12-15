@@ -8,8 +8,10 @@ public sealed record LifeObservation(CharacterState Actor,long Tick,DecisionSour
     SpecialMedicine? ExceptionalOintment = null)
 {
     public IReadOnlyList<SpecialMedicine>? GradedOintments { get; init; }
-    public TrueQiMedicine? TrueQiTonic { get; init; }
+    public ResourceMedicine? TrueQiTonic { get; init; }
     public decimal TrueQiCapacity { get; init; }
+    public ResourceMedicine? SpiritTonic { get; init; }
+    public decimal SpiritCapacity { get; init; }
 }
 public static class LifeUtility
 {
@@ -42,6 +44,10 @@ public static class LifeUtility
         if (o.TrueQiTonic is { } tonic && o.Stock.GetValueOrDefault(tonic.ItemId) > 0 &&
             a.MortalCultivation?.DemoLife?.TrueQi is { } current && o.TrueQiCapacity - current >= tonic.Amount)
             yield return Offer(ActionKind.UseMedicine, a.Id, tonic.ItemId, 10, "使用已持有的回炁飲補足真元");
+        bool NeedsSpiritMedicine(ResourceMedicine medicine) =>
+            a.MortalCultivation?.DemoLife?.SpiritEnergy is { } spirit && o.SpiritCapacity - spirit >= medicine.Amount;
+        if (o.SpiritTonic is { } spiritTonic && o.Stock.GetValueOrDefault(spiritTonic.ItemId) > 0 && NeedsSpiritMedicine(spiritTonic))
+            yield return Offer(ActionKind.UseMedicine, a.Id, spiritTonic.ItemId, 10, "使用已持有的養神飲補足神元");
         bool SlotAvailable(string equipmentSlot) =>
             (equipmentSlot != "two-handed-weapon" || EquipmentSlots.Equipped(a, EquipmentSlot.OffHand) is null) &&
             (equipmentSlot != "off-hand" || !o.OwnedEquipment.Any(gear => gear.Id == a.CraftedWeaponId && gear.Slot == "two-handed-weapon")) &&
@@ -53,8 +59,11 @@ public static class LifeUtility
         foreach(var r in o.Recipes)
         {
             bool graded = o.GradedOintments?.Any(grade => grade.ItemId == r.Output) == true;
-            if (o.TrueQiTonic?.ItemId == r.Output && a.MortalCultivation?.DemoLife?.TrueQi is null) continue;
-            if ((graded || o.TrueQiTonic?.ItemId == r.Output) &&
+            bool qiMedicine = o.TrueQiTonic?.ItemId == r.Output;
+            bool spiritMedicine = o.SpiritTonic?.ItemId == r.Output;
+            if (qiMedicine && a.MortalCultivation?.DemoLife?.TrueQi is null ||
+                spiritMedicine && !NeedsSpiritMedicine(o.SpiritTonic!)) continue;
+            if ((graded || qiMedicine || spiritMedicine) &&
                 o.Stock.GetValueOrDefault("ointment") < (o.Recipes.FirstOrDefault(recipe => recipe.Output == "ointment")?.DesiredStock ?? 2))
                 continue;
             bool need=r.Slot=="weapon"?a.EquippedWeaponId is null&&a.CraftedWeaponId is null&&!o.OwnedEquipment.Any(g=>g.Slot=="weapon"):

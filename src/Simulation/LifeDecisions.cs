@@ -13,8 +13,11 @@ internal static class LifeDecisions
         return LifeUtility.Evaluate(new(a,w.Clock.Tick,source,stock,present,life.Recipes,life.Equipment.Where(g=>Inventory.Balance(w,a.Id,g.Id)==1).ToArray(),
             life.ExceptionalOintment)
         {
-            GradedOintments = life.GradedOintments, TrueQiTonic = life.TrueQiTonic,
-            TrueQiCapacity = a.MortalCultivation?.DemoLife?.TrueQi is not null ? LifeActions.TrueQiCapacity(w, a) : 0
+            GradedOintments = life.GradedOintments, TrueQiTonic = life.TrueQiTonic, SpiritTonic = life.SpiritTonic,
+            TrueQiCapacity = life.TrueQiTonic is not null && a.MortalCultivation?.DemoLife?.TrueQi is not null
+                ? LifeActions.ResourceCapacity(w, a, DemoAttribute.TrueQi) : 0,
+            SpiritCapacity = life.SpiritTonic is not null && a.MortalCultivation?.DemoLife?.SpiritEnergy is not null
+                ? LifeActions.ResourceCapacity(w, a, DemoAttribute.SpiritEnergy) : 0
         });
     }
 }

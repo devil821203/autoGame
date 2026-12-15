@@ -4,10 +4,11 @@ public enum EquipmentQuality { Ordinary, Fine, Superior }
 public enum MedicineQuality { Crude = 1, Ordinary, Fine, Superior, Exceptional }
 public sealed record SpecialMedicine(string ItemId, MedicineQuality Quality, int HealthRestored, int MinimumPharmacyLevel);
 public sealed record SpecialMedicineSetup(ItemDefinition Item, LifeRecipe Recipe, int HealthRestored, int MinimumPharmacyLevel);
-public sealed record TrueQiMedicine(string ItemId, decimal Amount, int MinimumPharmacyLevel);
-public sealed record TrueQiMedicineSetup(ItemDefinition Item, LifeRecipe Recipe, decimal Amount, int MinimumPharmacyLevel)
+public sealed record ResourceMedicine(string ItemId, decimal Amount, int MinimumPharmacyLevel);
+public sealed record ResourceMedicineSetup(ItemDefinition Item, LifeRecipe Recipe, decimal Amount, int MinimumPharmacyLevel)
 {
-    public const string ConfigurationPath = "life/playable-demo-qi-tonic.json";
+    public const string TrueQiPath = "life/playable-demo-qi-tonic.json";
+    public const string SpiritEnergyPath = "life/playable-demo-spirit-tonic.json";
 }
 public sealed record GradedMedicineSetup(ItemDefinition Item, LifeRecipe Recipe, MedicineQuality Quality,
     decimal HealingMultiplier, int MinimumPharmacyLevel)
@@ -57,7 +58,9 @@ public sealed class LifeSystemState
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public SpecialMedicine[]? GradedOintments { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    public TrueQiMedicine? TrueQiTonic { get; set; }
+    public ResourceMedicine? TrueQiTonic { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ResourceMedicine? SpiritTonic { get; set; }
     public List<string> FinishedBattles { get; set; } = [];
     public LifeOptions Options { get; set; } = new();
     public List<LifeRecipe> Recipes { get; set; } = [];
@@ -66,6 +69,13 @@ public sealed class LifeSystemState
     public List<CraftedEquipment> Equipment { get; set; } = [];
     public List<MedicineEffect> Effects { get; set; } = [];
     public List<CombatMedicineUse> CombatUses { get; set; } = [];
+
+    public (ResourceMedicine Medicine, DemoAttribute Resource)? Restorative(string itemId)
+    {
+        if (TrueQiTonic is { } qi && qi.ItemId == itemId) return (qi, DemoAttribute.TrueQi);
+        if (SpiritTonic is { } spirit && spirit.ItemId == itemId) return (spirit, DemoAttribute.SpiritEnergy);
+        return null;
+    }
 
     public IEnumerable<SpecialMedicine> AlternateOintments()
     {

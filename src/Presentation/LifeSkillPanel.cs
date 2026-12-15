@@ -14,6 +14,7 @@ public partial class LifeSkillPanel : VBoxContainer
     private Button exceptionalOintment = null!;
     private Button useGradedOintment = null!;
     private Button qiTonic = null!;
+    private Button spiritTonic = null!;
     private Button equipmentLock = null!;
     private readonly List<string> patientIds=[],recipeIds=[],gearIds=[],ointmentIds=[];
     private readonly List<(Button Button,ActionKind Kind)> controls=[];
@@ -47,6 +48,12 @@ public partial class LifeSkillPanel : VBoxContainer
         qiTonic.Pressed += () =>
         {
             if (ReadWorld().LifeSystem?.TrueQiTonic is { } medicine) Command(ActionKind.UseMedicine, medicine.ItemId);
+        };
+        spiritTonic = new Button { Name = "UseSpiritTonic", Visible = false };
+        medicines.AddChild(spiritTonic);
+        spiritTonic.Pressed += () =>
+        {
+            if (ReadWorld().LifeSystem?.SpiritTonic is { } medicine) Command(ActionKind.UseMedicine, medicine.ItemId);
         };
         Add(medicines,"戰鬥使用止血散（取代本輪攻擊）",ActionKind.UseCombatMedicine);
         var gear=new HFlowContainer();AddChild(gear);equipment=new OptionButton();gear.AddChild(equipment);Add(gear,"穿戴",ActionKind.EquipCraftedItem);Add(gear,"卸下",ActionKind.UnequipCraftedItem);
@@ -88,16 +95,20 @@ public partial class LifeSkillPanel : VBoxContainer
     public void Refresh(WorldState w)
     {
         if(info is null)return;
-        if(w.LifeSystem is not {} life){info.Text="此情境尚未啟用生活技能，請建立生活技能測試。";foreach(var c in controls)c.Button.Disabled=true;exceptionalOintment.Hide();gradedOintments.Hide();useGradedOintment.Hide();qiTonic.Hide();equipmentLock.Hide();return;}
+        if(w.LifeSystem is not {} life){info.Text="此情境尚未啟用生活技能，請建立生活技能測試。";foreach(var c in controls)c.Button.Disabled=true;exceptionalOintment.Hide();gradedOintments.Hide();useGradedOintment.Hide();qiTonic.Hide();spiritTonic.Hide();equipmentLock.Hide();return;}
         var a=w.Characters.Single(c=>c.Id==w.ControlledCharacterId);var s=a.LifeSkills??new();var r=w.LifeSkillRules!;
-        qiTonic.Visible = life.TrueQiTonic is not null;
-        if (life.TrueQiTonic is { } tonic)
+        RefreshTonic(qiTonic, life.TrueQiTonic, "真元");
+        RefreshTonic(spiritTonic, life.SpiritTonic, "神元");
+
+        void RefreshTonic(Button button, ResourceMedicine? tonic, string resource)
         {
+            button.Visible = tonic is not null;
+            if (tonic is null) return;
             string name = w.Items.Single(item => item.Id == tonic.ItemId).Name;
-            qiTonic.Text = $"飲用{name}（{Inventory.Balance(w, a.Id, tonic.ItemId)}）";
+            button.Text = $"飲用{name}（{Inventory.Balance(w, a.Id, tonic.ItemId)}）";
             string? error = ActionValidator.Validate(w, Intent(w, ActionKind.UseMedicine, tonic.ItemId));
-            qiTonic.Disabled = error is not null;
-            qiTonic.TooltipText = error ?? $"在非戰鬥中最多回復 {tonic.Amount} 真元。";
+            button.Disabled = error is not null;
+            button.TooltipText = error ?? $"在非戰鬥中最多回復 {tonic.Amount} {resource}。";
         }
         gradedOintments.Visible = useGradedOintment.Visible = life.GradedOintments is { Length: > 0 };
         if (life.GradedOintments is { } grades)

@@ -11,6 +11,38 @@ internal static class LifeSystemTests
     static void Begin(SimulationEngine e,ActionIntent i){e.Submit(i);var r=e.Step(false);Check(r.Single(x=>x.IntentId==i.Id).Accepted,"Rejected "+i.Kind+": "+r.Single(x=>x.IntentId==i.Id).Reason);}
     static void Stock(WorldState w,string owner,string item,long qty)=>w.Ledger.Add(new(w.NextSequence++,0,"test-stock:"+w.NextSequence,"$genesis",owner,item,qty,"Genesis"));
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("QT-D01 a mortal can restore depleted spirit with actual medicine without unlocking true Qi", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "pharmacist");
+            var world = PlayableDemoScenario.Create("Spirit medicine", 73419, role, config);
+            var tonic = world.LifeSystem!.SpiritTonic!;
+            string player = world.ControlledCharacterId;
+            int index = world.Characters.FindIndex(person => person.Id == player);
+            var actor = world.Characters[index];
+            var development = actor.MortalCultivation!;
+            var rule = world.DemoAttributes!.Attributes.Single(stat => stat.Id == DemoAttribute.SpiritEnergy);
+            decimal cap = DemoAttributeCalculator.Value(world, actor, rule).EffectiveValue;
+            Stock(world, player, tonic.ItemId, 1);
+            var use = I("drink-spirit-medicine", ActionKind.UseMedicine, tonic.ItemId, player, player);
+            Check(ActionValidator.Validate(world, use) is not null && cap > 1,
+                "An unspent spirit reserve was treated as empty");
+            world.Characters[index] = actor with { Health = 90, MortalCultivation = development with
+                { DemoLife = development.DemoLife! with { SpiritEnergy = cap - 1 } } };
+            var legacy = WorldCodec.Clone(world);
+            legacy.LifeSystem!.SpiritTonic = null;
+            Check(ActionValidator.Validate(legacy, use) is not null, "An old world applied an unconfigured spirit medicine");
+            var engine = new SimulationEngine(world);
+            var result = engine.ExecutePlayerActivity(use);
+            Check(result.Accepted, result.Reason);
+            var saved = WorldCodec.Clone(engine.Snapshot());
+            Check(saved.Characters[index].Health == 90 &&
+                saved.Characters[index].MortalCultivation is { Stage: CultivationStage.Mortal, DemoLife: { TrueQi: null } spirit } &&
+                spirit.SpiritEnergy == cap && Inventory.Balance(saved, player, tonic.ItemId) == 0 &&
+                saved.Events.Count(entry => entry.ActionId == use.Id && entry.Kind == "MedicineRestoredSpiritEnergy") == 1 &&
+                !new SimulationEngine(saved).ExecutePlayerActivity(use).Accepted,
+                "Restoring spirit modified a different resource, exceeded the cap, or consumed the same item twice");
+        }),
         ("QT-D02 a crafted non-combat medicine restores unlocked true Qi without healing and survives both save formats", () =>
         {
             var config = GameConfiguration.Find();

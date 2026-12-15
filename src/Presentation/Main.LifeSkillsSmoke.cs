@@ -47,6 +47,27 @@ public partial class Main
             var healed = engine.Snapshot();
             if (healed.Characters[actorIndex].Health != 20 + grade.HealthRestored || Inventory.Balance(healed, actorId, grade.ItemId) != 0)
                 throw new InvalidOperationException("The selected grade did not consume one real dose and apply its effect.");
+            var pharmacist = healed.Characters[actorIndex];
+            var cultivation = pharmacist.MortalCultivation!;
+            var spirit = healed.LifeSystem!.SpiritTonic!;
+            var qi = healed.LifeSystem.TrueQiTonic!;
+            healed.Characters[actorIndex] = pharmacist with { MortalCultivation = cultivation with
+                { DemoLife = cultivation.DemoLife! with { SpiritEnergy = 0 } } };
+            foreach (string item in new[] { spirit.ItemId, qi.ItemId })
+                healed.Ledger.Add(new(healed.NextSequence++, 0, "restorative-ui-dose", "$genesis", actorId, item, 1, "Genesis"));
+            engine = new(healed);
+            Render();
+            var drinkSpirit = (Button)lifeSkills.FindChild("UseSpiritTonic", true, false);
+            var drinkQi = (Button)lifeSkills.FindChild("UseTrueQiTonic", true, false);
+            if (!drinkSpirit.Visible || drinkSpirit.Disabled || !drinkQi.Visible || !drinkQi.Disabled)
+                throw new InvalidOperationException("Medicine buttons do not reflect the mortal resource state.");
+            drinkSpirit.EmitSignal(BaseButton.SignalName.Pressed);
+            var refreshed = engine.Snapshot();
+            var reserve = refreshed.Characters[actorIndex].MortalCultivation!.DemoLife!;
+            if (reserve.SpiritEnergy is null or <= 0 || reserve.TrueQi is not null ||
+                Inventory.Balance(refreshed, actorId, spirit.ItemId) != 0 || Inventory.Balance(refreshed, actorId, qi.ItemId) != 1)
+                throw new InvalidOperationException("Spirit medicine UI did not consume the selected dose or changed true Qi.");
+            GD.Print("LIFE_RESOURCE_MEDICINES_PASS");
             GD.Print("LIFE_EQUIPMENT_PROTECTION_PASS");
             GD.Print("LIFE_MEDICINE_GRADES_PASS");
             GD.Print("LIFE_SKILLS_UI_SMOKE_PASS: scenario, severe treatment, pharmacy, smithing, quality equipment, equip, attributes, journal, save/load");GetTree().Quit();

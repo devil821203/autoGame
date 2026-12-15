@@ -1,0 +1,13 @@
+{
+  "Item": { "Id": "spirit-tonic", "Name": "養神飲", "Category": "藥物" },
+  "Recipe": {
+    "Id": "brew-spirit-tonic",
+    "Skill": "Pharmacy",
+    "Inputs": { "herb": 2 },
+    "Output": "spirit-tonic",
+    "Ticks": 3,
+    "RequiredLocation": "town"
+  },
+  "Amount": 4,
+  "MinimumPharmacyLevel": 1
+}
