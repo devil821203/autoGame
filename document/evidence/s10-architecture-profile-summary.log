@@ -112,3 +112,7 @@ G: 第 5160 日開寫前 68265762816 bytes，寫入期取樣 60944515072 bytes�
 候選 `SoakCheckpointPublication.Replace` 只在 Windows 檔案分享相關錯誤限時重試。既有存檔內容、SQLite wire format、檔案發布與回復流程照用。`dotnet build tests/Acceptance/Acceptance.csproj -c Release --no-restore -o <bin> /p:UseSharedCompilation=false -m:1` 零警告與錯誤。`dotnet <Acceptance.dll> --sqlite-only` 20/20，包含 NativeSqlite 交易開啟、保留新舊檔、關閉後發布的回歸。工作樹及純 Git 完整回歸續行。
 正常入口 `dotnet <Headless.dll> --demo-soak-level <root> 73420 L0 --stop-after-day <1|2>`，鎖住第 1 日檔。看到 `D11_CHECKPOINT_WAIT reason=destination-in-use` 時，已發布檔案雜湊未變、新日報尚未出現且暫存資料仍在。釋放讀取檔後，自然完成第 2 日，對照兩份日報與 SQLite 分段雜湊相同；分段 11722407 bytes／SHA-256 7DF3F66281CBFA5DF507F62769938185DB213E1430311A63DE71E851A392A563，`--demo-resume-audit` 成功，`CHECKPOINT_LOCKED_RETRY_CLI_PASS`。
 原始 `.tools/s10-architecture-audit/live-read-replacement/{Program.cs,build.log,probe.log}`、`.tools/s10-architecture-audit/checkpoint-publication-retry/{build,sqlite-only,locked-run,locked-run-error,plain-payload,retried-payload,retried-readback,cli-result}.log`。
+
+2026-12-15 17:54（台灣） 候選 384d22c 完整回歸，純 Git 766/766，保留既有工作樹 781/781，SQLite 專項 20/20，兩次建置 0 警告、0 錯誤。
+原始輸出 .tools/s10-architecture-audit/checkpoint-publication-retry/{pure-build,pure-full,overlay-full,sqlite-only}.log
+原版 73420 第 5280 日在 63.62 秒成功替換。與 73419 第 5400 日暫存寫入視窗實際重疊 12.41 秒。兩份原版長跑持續分別執行。
