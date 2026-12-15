@@ -163,6 +163,39 @@ internal static class SqlitePersistenceTests
         }
     }
 
+    private static void VerifySoakWaitsForCheckpointReader()
+    {
+        using var files = new Files();
+        string current = files.PathFor("d11-current.sqlite");
+        string staged = files.PathFor("staged.sqlite");
+        var store = new SqliteWorldStore();
+        var world = Fresh();
+        store.Save(current, world);
+        byte[] previous = File.ReadAllBytes(current);
+        var engine = new SimulationEngine(world);
+        engine.AdvanceTo(600, true);
+        var next = engine.Snapshot();
+        store.Save(staged, next);
+
+        using var waiting = new ManualResetEventSlim();
+        Task publish;
+        bool preservedWhileWaiting;
+        using (var reader = new NativeSqlite(current, true))
+        {
+            reader.Exec("PRAGMA query_only=ON; BEGIN;");
+            using var statement = reader.Prepare("SELECT id FROM snapshot;");
+            Check(statement.Row(), "Expected an active SQLite reader");
+            publish = Task.Run(() => SoakCheckpointPublication.Replace(staged, current, waiting.Set));
+            preservedWhileWaiting = waiting.Wait(TimeSpan.FromSeconds(10)) &&
+                File.Exists(staged) && previous.SequenceEqual(File.ReadAllBytes(current));
+        }
+
+        publish.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+        Check(preservedWhileWaiting, "Publication did not keep both snapshots while waiting for the reader");
+        Check(!File.Exists(staged) && WorldCodec.Digest(store.Load(current)) == WorldCodec.Digest(next),
+            "Publication did not install the validated checkpoint after releasing the reader");
+    }
+
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
         ("S01 segmented SQLite preserves the JSON payload and resumes live work", () =>
         {
@@ -291,6 +324,7 @@ internal static class SqlitePersistenceTests
             Check(File.ReadAllBytes(old).SequenceEqual(original), "Retry changed the legacy snapshot");
         }),
         ("D11 soak cleans blocked publications and recovers the committed daily report", VerifySoakPublicationRecovery),
+        ("D11 soak waits for an active SQLite reader before replacing the current checkpoint", VerifySoakWaitsForCheckpointReader),
         ("D11 SQLite validates ledger debits by sequence regardless of stored row order", () =>
         {
             using var files = new Files();

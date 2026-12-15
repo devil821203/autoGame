@@ -179,7 +179,8 @@ public static class DemoSoak
             // Verification loads another complete world. Keep only the digest of the detached snapshot.
             sample = null;
             var verified = milestone is null ? null : PublishMilestone(store, expectedDigest!, staged, milestone);
-            File.Move(staged, checkpoint, overwrite: true);
+            SoakCheckpointPublication.Replace(staged, checkpoint,
+                () => Console.WriteLine("D11_CHECKPOINT_WAIT reason=destination-in-use"));
             return verified;
         }
         finally
