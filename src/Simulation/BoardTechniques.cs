@@ -6,6 +6,40 @@ public sealed record BoardTechniqueChoice(string Id, string Name, int StaminaCos
 
 public static class BoardTechniques
 {
+    public static IEnumerable<MethodSkillDefinition> LearnedPhysical(WorldState world, CharacterState actor)
+    {
+        var learned = world.Methods?.Learners.GetValueOrDefault(actor.Id);
+        var configured = world.CombatRules?.DemoChannels?.PhysicalTechniques;
+        if (learned is null || configured is null) yield break;
+        foreach (string id in configured)
+            if (learned.ContainsKey(id) && FindSkill(world, id) is { } skill) yield return skill;
+    }
+
+    public static int Capacity(WorldState world, CharacterState actor)
+    {
+        var settings = world.CombatRules?.DemoChannels;
+        // The playable Demo changes the cultivation stage at breakthrough. Legacy
+        // scenarios without mortal progression keep their existing numeric realm.
+        int realm = actor.MortalCultivation is { } cultivation ? (int)cultivation.Stage : actor.Realm;
+        return settings?.PhysicalTechniqueSlotsByRealm is { } slots
+            ? slots[Math.Clamp(realm, 0, slots.Length - 1)]
+            : settings?.PhysicalTechniques?.Length ?? 0;
+    }
+
+    public static bool IsConfigured(CharacterState actor, string id) =>
+        actor.ConfiguredBoardTechniques?.Contains(id, StringComparer.Ordinal) ?? true;
+
+    public static bool CanReconfigure(WorldState world, string actorId) =>
+        !BoardBattleActions.Participant(world, actorId) && CombatActions.Active(world, actorId) is null;
+
+    internal static bool ValidLoadout(WorldState world, CharacterState actor, IReadOnlyList<string> skills)
+    {
+        if (world.CombatRules?.DemoChannels?.PhysicalTechniques is null || skills.Count > Capacity(world, actor))
+            return false;
+        var learned = LearnedPhysical(world, actor).Select(skill => skill.Id).ToHashSet(StringComparer.Ordinal);
+        return skills.Distinct(StringComparer.Ordinal).Count() == skills.Count && skills.All(learned.Contains);
+    }
+
     public static IEnumerable<BoardTechniqueChoice> Available(WorldState world, BoardBattle battle, CharacterState actor)
     {
         if (world.CombatRules?.DemoChannels?.PhysicalTechniques is not { } configured) yield break;
@@ -17,6 +51,7 @@ public static class BoardTechniques
     internal static MethodSkillDefinition? Technique(WorldState world, BoardBattle battle, CharacterState actor, string id, int round)
     {
         if (world.Methods?.Learners.GetValueOrDefault(actor.Id)?.ContainsKey(id) != true ||
+            !IsConfigured(actor, id) ||
             world.StaminaRules is null || actor.Stamina is not { Unconscious: false, Resting: false } stamina ||
             world.CombatRules?.DemoChannels?.PhysicalTechniques?.Contains(id, StringComparer.Ordinal) != true ||
             FindSkill(world, id) is not { } skill || stamina.Current < Cost(world, actor, skill) ||

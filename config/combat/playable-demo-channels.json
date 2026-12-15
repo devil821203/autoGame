@@ -6,6 +6,7 @@
   "EfficiencyReference": 10,
   "ChannelInitiative": true,
   "PhysicalTechniques": ["LiuxiSword"],
+  "PhysicalTechniqueSlotsByRealm": [1, 2],
   "EarthStep": {
     "TrueQiCost": 6,
     "Distance": 2,

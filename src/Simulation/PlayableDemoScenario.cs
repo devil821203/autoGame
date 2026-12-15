@@ -118,6 +118,7 @@ public static class PlayableDemoScenario
         {
             DemoRole = role,
             DemoAppearanceId = appearanceId,
+            ConfiguredBoardTechniques = [],
             Aspiration = role.Aspiration,
             TestProfession = role.Profession,
             Position = role.Position,

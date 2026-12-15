@@ -27,6 +27,29 @@ public partial class Main
                 DemoChannels = world.CombatRules.DemoChannels! with { Hit = null, Critical = null }
             };
             var simulator = new SimulationEngine(world);
+            if (simulator.SetPlayerBoardTechniques(player, [skill]) is null)
+                throw new InvalidOperationException("An unlearned technique accepted configuration");
+            if (!world.Methods!.Learners.TryGetValue(player, out var skills))
+                world.Methods.Learners.Add(player, skills = new(StringComparer.Ordinal));
+            skills.Add(skill, 1);
+            simulator = new SimulationEngine(world);
+            var loadoutPanel = new MortalCultivationPanel { ReadWorld = () => simulator.Snapshot() };
+            AddChild(loadoutPanel);
+            loadoutPanel.BoardTechniquesChanged += (actorId, selected) =>
+            {
+                if (simulator.SetPlayerBoardTechniques(actorId, selected) is { } error)
+                    throw new InvalidOperationException(error);
+            };
+            loadoutPanel.Refresh(simulator.Snapshot());
+            var list = loadoutPanel.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>()
+                .Single(box => Enumerable.Range(0, box.ItemCount).Any(n => box.GetItemText(n) == "柳溪劍法"));
+            int sword = Enumerable.Range(0, list.ItemCount).Single(n => list.GetItemText(n) == "柳溪劍法");
+            list.Select(sword);
+            list.EmitSignal(OptionButton.SignalName.ItemSelected, sword);
+            var equip = loadoutPanel.FindChildren("*", "Button", true, false).OfType<Button>().Single(b => b.Text == "配置招式");
+            if (!equip.Visible || equip.Disabled) throw new InvalidOperationException("The learned skill could not be selected");
+            equip.EmitSignal(Button.SignalName.Pressed);
+            loadoutPanel.QueueFree();
             var encounter = new ActionIntent(battleId, player, wolf.Id, "combat", 1, 0, DecisionSource.Player, ActionKind.Engage);
             simulator.Submit(encounter);
             simulator.AdvanceTo(simulator.WorldTimeSeconds!.Value);
@@ -38,13 +61,12 @@ public partial class Main
                 simulator.Step();
             };
             var battle = simulator.Snapshot();
-            panel.Refresh(battle);
             var action = (Button)panel.FindChild("UseBoardTechnique", true, false);
-            if (action.Visible) throw new InvalidOperationException("An unlearned technique appeared in the battle panel");
-            if (!battle.Methods!.Learners.TryGetValue(player, out var skills))
-                battle.Methods.Learners.Add(player, skills = new(StringComparer.Ordinal));
-            skills.Add(skill, 1);
-            simulator = new SimulationEngine(battle);
+            var withoutLoadout = WorldCodec.Clone(battle);
+            withoutLoadout.Characters[index] = withoutLoadout.Characters[index] with { ConfiguredBoardTechniques = [] };
+            panel.Refresh(withoutLoadout);
+            if (action.Visible || simulator.SetPlayerBoardTechniques(player, []) is null)
+                throw new InvalidOperationException("Combat allowed an unequipped technique or a mid-battle loadout change");
             panel.Refresh(battle);
             var choices = (OptionButton)panel.FindChild("BoardTechniqueChoices", true, false);
             if (!action.Visible || action.Disabled || !choices.GetItemText(0).Contains("柳溪劍法"))

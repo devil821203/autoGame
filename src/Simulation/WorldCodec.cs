@@ -154,6 +154,7 @@ public static class WorldCodec
         {
             AutonomousPriorities = actor.AutonomousPriorities?.ToArray(),
             AdditionalEquipment = actor.AdditionalEquipment is null ? null : new(actor.AdditionalEquipment),
+            ConfiguredBoardTechniques = actor.ConfiguredBoardTechniques?.ToArray(),
             CurrentAttributeModifiers=actor.CurrentAttributeModifiers?.ToDictionary(pair=>pair.Key,
                 pair=>pair.Value is null ? null! : new Dictionary<MortalAttribute,long>(pair.Value),StringComparer.Ordinal)!,
             MortalCultivation=cultivation is null ? null : cultivation with

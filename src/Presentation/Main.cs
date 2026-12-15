@@ -209,6 +209,11 @@ public partial class Main : Control
         };
         log = new RichTextLabel { Name = "事件與帳本", CustomMinimumSize = new Vector2(0, 300) }; tabs.AddChild(log);
         mortalCultivation = new MortalCultivationPanel { Name = "凡人修為", ShowActionDiagnostics = !playerView, ReadWorld = () => engine.Snapshot() }; tabs.AddChild(mortalCultivation);
+        mortalCultivation.BoardTechniquesChanged += (actorId, skills) =>
+        {
+            notice.Text = engine.SetPlayerBoardTechniques(actorId, skills) ?? "已更新招式配置";
+            Render();
+        };
         mortalCultivation.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "修練指令已排隊，推進Tick結算。"; };
         paidServices = new PaidServicePanel { Name = "有償服務", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(paidServices);
         paidServices.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "服務委託已排隊，請推進Tick結算；成功才付款交付。"; };

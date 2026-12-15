@@ -373,14 +373,45 @@ internal static class BoardBattleTests
                 .Single(item => item.Id == "wanderer");
             var world = PlayableDemoScenario.Create("柳溪劍法驗收", 73419, role);
             string playerId = world.ControlledCharacterId;
+            var novice = world.Characters.Single(actor => actor.Id == playerId);
+            var firstRealm = novice with
+            {
+                MortalCultivation = novice.MortalCultivation! with { Stage = CultivationStage.Cultivator }
+            };
+            Check(BoardTechniques.Capacity(world, novice) == 1 && BoardTechniques.Capacity(world, firstRealm) == 2,
+                "The loadout capacity is not tied to the actual Demo cultivation stage");
             world.Ledger.Add(new(world.NextSequence++, 0, "s08-technique-training-manual", "$genesis", playerId,
                 MethodTraining.ManualId(skill), 1, "Genesis"));
             var training = new SimulationEngine(world);
+            Check(training.SetPlayerBoardTechniques(playerId, [skill]) is not null, "An unlearned technique could be configured");
             var learn = training.ExecutePlayerActivity(new("s08-study-sword", playerId, playerId, "method:" + skill, 1, 0,
                 DecisionSource.Player, ActionKind.TrainMortalAttribute));
             Check(learn.Accepted, "The actual manual could not be studied");
             var learned = training.Snapshot();
             Check(learned.Methods!.Learners[playerId].ContainsKey(skill), "The training never learned the technique");
+            Check(!BoardTechniques.IsConfigured(learned.Characters.Single(actor => actor.Id == playerId), skill),
+                "Learning automatically filled the loadout");
+            Check(training.SetPlayerBoardTechniques(playerId, [skill, skill]) is not null &&
+                training.SetPlayerBoardTechniques(playerId, [skill]) is null &&
+                training.SetPlayerBoardTechniques(playerId, []) is null &&
+                training.Snapshot().Methods!.Learners[playerId].ContainsKey(skill) &&
+                training.SetPlayerBoardTechniques(playerId, [skill]) is null,
+                "The player could not configure and remove a known skill independently");
+            string loadoutPath = Path.Combine(Path.GetTempPath(), $"board-loadout-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = new SqliteWorldStore();
+                var configured = training.Snapshot();
+                store.Save(loadoutPath, configured);
+                learned = store.Load(loadoutPath);
+                Check(WorldCodec.Digest(learned) == WorldCodec.Digest(configured) &&
+                    learned.Characters.Single(actor => actor.Id == playerId).ConfiguredBoardTechniques?.SequenceEqual([skill]) == true,
+                    "SQLite did not preserve the configured technique separately from proficiency");
+            }
+            finally
+            {
+                if (File.Exists(loadoutPath)) File.Delete(loadoutPath);
+            }
             int index = learned.Characters.FindIndex(actor => actor.Id == playerId);
             int enemyIndex = learned.Characters.FindIndex(actor => actor.MonsterKind == MonsterKind.Wolf);
             var wolf = learned.Characters[enemyIndex] with { Health = 85 };
@@ -399,6 +430,13 @@ internal static class BoardBattleTests
             var battle = engine.Snapshot();
             var plain = Turn(battle, "s08-plain-sword", target: wolf.Id, actor: playerId);
             var strike = plain with { Id = "s08-cast-sword", BoardTurn = plain.BoardTurn! with { TechniqueId = skill } };
+            Check(engine.SetPlayerBoardTechniques(playerId, []) is not null, "A fighter changed their loadout during battle");
+            var noLoadout = WorldCodec.Clone(battle);
+            noLoadout.Characters[index] = noLoadout.Characters[index] with { ConfiguredBoardTechniques = [] };
+            Check(ActionValidator.Validate(noLoadout, strike) is not null &&
+                ActionValidator.Validate(noLoadout, plain) is null, "An unconfigured move affected the basic strike or was usable");
+            noLoadout.Characters[index] = noLoadout.Characters[index] with { ConfiguredBoardTechniques = null };
+            Check(ActionValidator.Validate(noLoadout, strike) is null, "An older save could no longer use known techniques");
             var unlearned = WorldCodec.Clone(battle);
             unlearned.Methods!.Learners[playerId].Remove(skill);
             Check(ActionValidator.Validate(unlearned, strike) is not null, "Holding a manual without learning qualified for the technique");

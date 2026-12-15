@@ -33,6 +33,9 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
 {
     public const string ConfigurationPath = "combat/playable-demo-channels.json";
 
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int[]? PhysicalTechniqueSlotsByRealm { get; init; }
+
     public void Validate()
     {
         if (SpiritDefenseScale is < 1 or > 1000 || SpellDefenseScale is < 1 or > 1000 ||
@@ -52,6 +55,9 @@ public sealed record DemoCombatChannelRules(int SpiritDefenseScale, int SpellDef
         if (PhysicalTechniques is { } techniques && (techniques.Length == 0 || techniques.Any(string.IsNullOrWhiteSpace) ||
             techniques.Distinct(StringComparer.Ordinal).Count() != techniques.Length))
             throw new InvalidDataException($"{ConfigurationPath}: invalid physical technique list");
+        if (PhysicalTechniqueSlotsByRealm is { } slots &&
+            (PhysicalTechniques is null || slots.Length != 2 || slots.Any(value => value is < 0 or > 100) || slots[0] > slots[1]))
+            throw new InvalidDataException($"{ConfigurationPath}: invalid physical technique slots by realm");
         if (EfficiencyReference is < 0 or > 1000)
             throw new InvalidDataException($"{ConfigurationPath}: invalid casting efficiency reference");
     }

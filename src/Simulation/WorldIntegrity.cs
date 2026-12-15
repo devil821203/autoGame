@@ -24,8 +24,12 @@ public static class WorldIntegrity
     {
         var characters = world.Characters.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var character in world.Characters)
+        {
             if (character.AutonomousPriorities is { } priorities)
                 AutonomousPriority.Validate(priorities);
+            if (character.ConfiguredBoardTechniques is { } skills && !BoardTechniques.ValidLoadout(world, character, skills))
+                throw new InvalidDataException("Invalid configured board techniques");
+        }
         var processedIntents = reuseAdvanceIndexes && world.ProcessedIntentIndex is { } intentIndex &&
             intentIndex.Count == world.ProcessedIntentIds.Count ? intentIndex : world.ProcessedIntentIds.ToHashSet(StringComparer.Ordinal);
         ILookup<string, LedgerEntry>? ledgerIndex = null;

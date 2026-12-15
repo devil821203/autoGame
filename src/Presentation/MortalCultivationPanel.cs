@@ -9,11 +9,14 @@ public partial class MortalCultivationPanel : VBoxContainer
     public Func<WorldState>? ReadWorld { get; set; }
     public bool ShowActionDiagnostics { get; init; } = true;
     public event Action<ActionIntent>? Requested;
+    public event Action<string, IReadOnlyList<string>>? BoardTechniquesChanged;
     private readonly OptionButton targets = new();
     private readonly SpinBox repetitions = new() { MinValue = 1, MaxValue = 1, Step = 1, Value = 1 };
     private readonly Label batchInfo = new();
     private readonly OptionButton methodSkills = new();
     private readonly Button methodTrain = new() { Text = "修練選定功法（主角）" };
+    private readonly Button techniqueToggle = new();
+    private readonly Label techniqueCapacity = new();
     private string[] skillIds = [];
     private readonly RichTextLabel details = new() { SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new(0, 280) };
     private readonly Button train = new() { Text = "修練選定屬性（主角）" };
@@ -36,13 +39,28 @@ public partial class MortalCultivationPanel : VBoxContainer
         foreach (var a in choices) targets.AddItem(AttributeName(a));
         row.AddChild(train); row.AddChild(meditate); AddChild(details);
         var methodRow = new HBoxContainer(); AddChild(methodRow); methodRow.AddChild(methodSkills); methodRow.AddChild(methodTrain);
-        methodSkills.ItemSelected += _ => UpdateMethodButton();
+        methodRow.AddChild(techniqueToggle); methodRow.AddChild(techniqueCapacity);
+        methodSkills.ItemSelected += _ =>
+        {
+            UpdateMethodButton();
+            if (ReadWorld?.Invoke() is { } world) UpdateTechniqueButton(world);
+        };
         methodTrain.Pressed += () => {
             if (ReadWorld?.Invoke() is not { } w || methodSkills.Selected < 0 || methodSkills.Selected >= skillIds.Length) return;
             var skill = w.Methods?.Catalog.Methods.SelectMany(m => m.Skills).SingleOrDefault(s => s.Id == skillIds[methodSkills.Selected]);
             if (skill is null) return;
             Requested?.Invoke(new($"method-player:{w.NextSequence}", w.ControlledCharacterId, w.ControlledCharacterId, "method:" + skill.Id, (long)repetitions.Value, 0,
                 DecisionSource.Player, skill.CultivationTarget is null ? ActionKind.TrainMortalAttribute : ActionKind.MeditateQi));
+        };
+        techniqueToggle.Pressed += () =>
+        {
+            if (ReadWorld?.Invoke() is not { } world || methodSkills.Selected < 0 || methodSkills.Selected >= skillIds.Length) return;
+            var actor = world.Characters.Single(a => a.Id == world.ControlledCharacterId);
+            string id = skillIds[methodSkills.Selected];
+            var selected = (actor.ConfiguredBoardTechniques ?? BoardTechniques.LearnedPhysical(world, actor)
+                .Select(skill => skill.Id).ToArray()).ToList();
+            if (!selected.Remove(id)) selected.Add(id);
+            BoardTechniquesChanged?.Invoke(actor.Id, selected);
         };
         train.Pressed += () => Request(false); meditate.Pressed += () => Request(true);
         AddChild(breakthrough);
@@ -129,6 +147,28 @@ public partial class MortalCultivationPanel : VBoxContainer
             if(methodSkills.GetItemText(n)!=label) methodSkills.SetItemText(n,label);
         }
         UpdateMethodButton();
+        UpdateTechniqueButton(w);
+    }
+
+    private void UpdateTechniqueButton(WorldState world)
+    {
+        techniqueCapacity.Visible = world.CombatRules?.DemoChannels?.PhysicalTechniques is not null;
+        techniqueToggle.Visible = false;
+        if (!techniqueCapacity.Visible) return;
+        var actor = world.Characters.Single(a => a.Id == world.ControlledCharacterId);
+        var learned = BoardTechniques.LearnedPhysical(world, actor).ToArray();
+        int equipped = actor.ConfiguredBoardTechniques?.Count ?? learned.Length;
+        int capacity = BoardTechniques.Capacity(world, actor);
+        techniqueCapacity.Text = $"招式 {equipped}/{capacity}";
+        if (methodSkills.Selected < 0 || methodSkills.Selected >= skillIds.Length ||
+            !learned.Any(skill => skill.Id == skillIds[methodSkills.Selected])) return;
+        bool configured = BoardTechniques.IsConfigured(actor, skillIds[methodSkills.Selected]);
+        techniqueToggle.Visible = true;
+        techniqueToggle.Text = configured ? "取消配置招式" : "配置招式";
+        bool fighting = !BoardTechniques.CanReconfigure(world, actor.Id);
+        techniqueToggle.Disabled = fighting || !configured && equipped >= capacity;
+        techniqueToggle.TooltipText = fighting ? "戰鬥期間無法變更技能配置" :
+            !configured && equipped >= capacity ? "招式格已滿" : "";
     }
     private void UpdateMethodButton() => methodTrain.Disabled = train.Disabled ||
         methodSkills.Selected < 0 || methodSkills.Selected >= skillIds.Length;

@@ -10,6 +10,25 @@ public sealed partial class SimulationEngine
         state.PlayerAutoSchedule=false;LastAdvance=new(state.Time!.DiscreteEvents!.WorldTime,0,0,AdvanceStopReason.ControlRequired,"請選擇有資格的角色；若無人可控，可讀檔或開新局");return true;
     }
     public bool RequiresControlSelection {get{lock(gate)return PlayerControl.NeedsSelection(state);}}
+    public string? SetPlayerBoardTechniques(string actorId, IReadOnlyList<string> techniques)
+    {
+        ArgumentNullException.ThrowIfNull(techniques);
+        var settings = techniques.ToArray();
+        lock (gate)
+        {
+            if (!PlayerControl.IsControlled(state, actorId) || PlayerControl.NeedsSelection(state))
+                return "目前無法替此角色配置技能";
+            if (!BoardTechniques.CanReconfigure(state, actorId))
+                return "戰鬥期間無法變更技能配置";
+            int index = state.Characters.FindIndex(actor => actor.Id == actorId);
+            var actor = state.Characters[index];
+            if (!BoardTechniques.ValidLoadout(state, actor, settings))
+                return "技能未習得、無法配置或超過技能格容量";
+            state.Characters[index] = actor with { ConfiguredBoardTechniques = settings };
+            return null;
+        }
+    }
+
     public void SetPlayerAutonomousPriorities(string actorId, IReadOnlyList<AutonomousPriority> priorities)
     {
         ArgumentNullException.ThrowIfNull(priorities);
