@@ -19,7 +19,20 @@ public partial class Main
         void Describe() => description.Text = settings.Scenarios[choice.Selected].Description;
         choice.ItemSelected += _ => Describe(); Describe();
         var autoPlayer = new CheckButton { Text = "主角自主排程（持續推進）" }; autonomousPlayerToggle = autoPlayer; row.AddChild(autoPlayer);
-        autoPlayer.Toggled += enabled => { try{engine.SetPlayerAutonomy(enabled);paused=!enabled;}catch(Exception e){paused=true;autoPlayer.SetPressedNoSignal(false);notice.Text=e.Message;} };
+        autoPlayer.Toggled += enabled =>
+        {
+            try
+            {
+                engine.SetPlayerAutonomy(enabled);
+                if (enabled) paused = false;
+            }
+            catch (Exception error)
+            {
+                autoPlayer.SetPressedNoSignal(engine.Snapshot().PlayerAutoSchedule);
+                notice.Text = error.Message;
+            }
+        };
+        var priorities = AddButton(row, "自主策略", OpenAutonomousPriorities);
         AddButton(row, "重新建立選定情境", () => RebuildCurrentScenario(settings.Scenarios[choice.Selected].Id));
         AddButton(row, "聚落管理／查詢", OpenSettlementManagement);
         AddButton(row, "R1秒制事件測試（重建）", CreateDiscreteEventWorld);
@@ -41,6 +54,7 @@ public partial class Main
             var playerControls = new HBoxContainer();
             panel.AddChild(playerControls);
             autoPlayer.Reparent(playerControls, false);
+            priorities.Reparent(playerControls, false);
             market.Reparent(playerControls, false);
             row.GetParent<Control>().GetParent<Control>().Hide();
             description.Hide();

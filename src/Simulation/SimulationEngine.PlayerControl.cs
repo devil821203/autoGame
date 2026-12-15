@@ -10,6 +10,21 @@ public sealed partial class SimulationEngine
         state.PlayerAutoSchedule=false;LastAdvance=new(state.Time!.DiscreteEvents!.WorldTime,0,0,AdvanceStopReason.ControlRequired,"請選擇有資格的角色；若無人可控，可讀檔或開新局");return true;
     }
     public bool RequiresControlSelection {get{lock(gate)return PlayerControl.NeedsSelection(state);}}
+    public void SetPlayerAutonomousPriorities(string actorId, IReadOnlyList<AutonomousPriority> priorities)
+    {
+        ArgumentNullException.ThrowIfNull(priorities);
+        var settings = priorities.ToArray();
+        AutonomousPriority.Validate(settings);
+        lock (gate)
+        {
+            if (!PlayerControl.IsControlled(state, actorId) || PlayerControl.NeedsSelection(state))
+                throw new InvalidOperationException("Only the current available player character can change these settings.");
+            int index = state.Characters.FindIndex(actor => actor.Id == actorId);
+            state.Characters[index] = state.Characters[index] with { AutonomousPriorities = settings };
+            if (state.PlayerAutoSchedule)
+                EventDecisions.Request(state, actorId, DecisionTrigger.PlayerAutonomy);
+        }
+    }
     public ActionResult SwitchControlledCharacter(string target,bool paused)
     {
         lock(gate){var before=state;state=WorldCodec.Clone(state);try{string? error=PlayerControl.Switch(state,target,paused);if(error is not null){state=before;return new("control-switch",false,error);}WorldIntegrity.Validate(state);return new("control-switch",true,"已切換角色；世界仍暫停，自主排程已關閉");}catch{state=before;throw;}}

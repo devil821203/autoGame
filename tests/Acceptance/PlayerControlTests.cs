@@ -1,4 +1,5 @@
 using Cultivation.Domain;
+using Cultivation.AI;
 using Cultivation.Simulation;
 using Cultivation.Persistence;
 using System.Text.Json;
@@ -6,10 +7,43 @@ using System.Text.Json.Nodes;
 
 internal static class PlayerControlTests
 {
+    private sealed class PriorityFixture : IActionPlanner
+    {
+        public IReadOnlyList<ScoredAction> Evaluate(LocalObservation observation) =>
+        [
+            new(Train("train-priority", observation.Actor.Id), 1, "training"),
+            new(new("trade-priority", observation.Actor.Id, "sect", "spirit-stone", 1, 0,
+                DecisionSource.Player), 50, "transfer")
+        ];
+    }
     private const string Other="npc:method-trainee";
     private static void Check(bool value,string message){if(!value)throw new Exception(message);}
     private static ActionIntent Train(string id,string actor="player",DecisionSource source=DecisionSource.Player,long count=1)=>new(id,actor,actor,"method:QingyunFist",count,0,source,ActionKind.TrainMortalAttribute);
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("QT-B01 player category levels and same-level order precede candidate utility", () =>
+        {
+            var engine = new SimulationEngine(PlayerControlScenario.Create());
+            string actor = engine.Snapshot().ControlledCharacterId;
+            ActionKind Choose(int trainingLevel, bool trainingEnabled, int trainingOrder, int tradeLevel, int tradeOrder)
+            {
+                var options = Enum.GetValues<AutonomousActionCategory>().Select((category, index) => category switch
+                {
+                    AutonomousActionCategory.Cultivation => new(category, trainingLevel, trainingOrder, trainingEnabled),
+                    AutonomousActionCategory.Trade => new(category, tradeLevel, tradeOrder),
+                    _ => new AutonomousPriority(category, 0, index + 3, false)
+                }).ToArray();
+                engine.SetPlayerAutonomousPriorities(actor, options);
+                var loaded = WorldCodec.Deserialize(WorldCodec.Serialize(engine.Snapshot()));
+                Check(loaded.Characters.Single(character => character.Id == actor).AutonomousPriorities!.SequenceEqual(options),
+                    "Saved priorities changed");
+                loaded.PlayerAutoSchedule = true;
+                AutonomousDecisions.Queue(loaded, new PriorityFixture(), requestedActors: [actor]);
+                return loaded.Pending.Single(intent => intent.Intent.ActorId == actor).Intent.Kind;
+            }
+            Check(Choose(4, true, 0, 0, 1) == ActionKind.TrainMortalAttribute, "Higher utility bypassed priority levels");
+            Check(Choose(2, true, 0, 2, 1) == ActionKind.TrainMortalAttribute, "Higher utility bypassed same-level order");
+            Check(Choose(4, false, 0, 0, 1) == ActionKind.Transfer, "Disabled action selected or level zero was excluded");
+        }),
         ("B06 existing declared actions map once to the Demo's fourteen autonomy categories", () =>
         {
             Check(Enum.GetValues<AutonomousActionCategory>().Length == 14, "Unexpected strategy category count");

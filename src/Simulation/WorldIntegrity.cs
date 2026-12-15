@@ -23,6 +23,9 @@ public static class WorldIntegrity
     private static void Validate(WorldState world, bool reuseAdvanceIndexes)
     {
         var characters = world.Characters.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var character in world.Characters)
+            if (character.AutonomousPriorities is { } priorities)
+                AutonomousPriority.Validate(priorities);
         var processedIntents = reuseAdvanceIndexes && world.ProcessedIntentIndex is { } intentIndex &&
             intentIndex.Count == world.ProcessedIntentIds.Count ? intentIndex : world.ProcessedIntentIds.ToHashSet(StringComparer.Ordinal);
         ILookup<string, LedgerEntry>? ledgerIndex = null;

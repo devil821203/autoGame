@@ -14,7 +14,10 @@ public sealed record LocalObservation(CharacterState Actor, long Tick, long Ston
     IReadOnlyList<RecruitmentContact>? RecruitmentContacts = null,
     IReadOnlyList<RecruitmentContact>? SuccessorContacts = null, DungeonRules? Dungeon = null, long WolfHides = 0, double DutyIncentive = 0,
     SectWorkObservation? SectWork = null, IReadOnlyList<AspirationDefinition>? Aspirations = null, ExpeditionObservation? Expedition = null, double GrowthMultiplier = 1);
-public sealed record ScoredAction(ActionIntent Intent, double Score, string Reason);
+public sealed record ScoredAction(ActionIntent Intent, double Score, string Reason)
+{
+    public AutonomousActionCategory? RoutePurpose { get; init; }
+}
 public interface IActionPlanner
 {
     IReadOnlyList<ScoredAction> Evaluate(LocalObservation observation);

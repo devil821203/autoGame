@@ -152,6 +152,7 @@ public static class WorldCodec
         var cultivation=actor.MortalCultivation;
         return actor with
         {
+            AutonomousPriorities = actor.AutonomousPriorities?.ToArray(),
             CurrentAttributeModifiers=actor.CurrentAttributeModifiers?.ToDictionary(pair=>pair.Key,
                 pair=>pair.Value is null ? null! : new Dictionary<MortalAttribute,long>(pair.Value),StringComparer.Ordinal)!,
             MortalCultivation=cultivation is null ? null : cultivation with

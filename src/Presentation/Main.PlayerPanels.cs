@@ -110,6 +110,7 @@ public partial class Main
                 throw new InvalidOperationException("Training diagnostic visibility differs from player permissions");
             GD.Print("TRAINING_VISIBILITY_PASS progress=public diagnostics=developer");
             VerifyHistoricalCombatScope();
+            VerifyAutonomousPrioritiesControls();
             GD.Print($"PLAYER_PANELS_PASS original={original} adjusted={adjusted} restored_offset={offset}");
             GetTree().Quit();
         }

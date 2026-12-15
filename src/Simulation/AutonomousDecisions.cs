@@ -81,6 +81,15 @@ internal static class AutonomousDecisions
             }
             evaluated++;
             AiLodScheduling.Mark(w, actor, controlled);
+            var priorities = actor.AutonomousPriorities?.ToDictionary(priority => priority.Category);
+            List<ScoredAction>? additionalCandidates = priorities is null ? null : [];
+            bool Offer(ScoredAction candidate)
+            {
+                if (additionalCandidates is null)
+                    return QueuePriority(candidate.Intent, candidate.Reason, candidate.Score);
+                additionalCandidates.Add(candidate);
+                return false;
+            }
             if (w.Plans.SingleOrDefault(plan => plan.ActorId == actor.Id && plan.ResumeTravelTarget is not null) is { } provision)
             {
                 var resume = DemoTravelMeals.Resume(w, actor, source, provision, TravelEstimator());
@@ -89,29 +98,42 @@ internal static class AutonomousDecisions
                 ActionExecutor.Emit(w, actor.Id, "PlanInvalidated", "補給行動後的路線需重新規劃。");
             }
             if(EquipmentRepairActions.Decide(w,actor,source) is {} repair){
-                QueuePriority(repair, "Repair damaged equipment");
-                continue;
+                Offer(new(repair, 0, "Repair damaged equipment"));
+                if (priorities is null) continue;
             }
-            var development = LocalConstruction.ChooseScheduledWork(w, actor) ?? ExternalMarketDecisions.Choose(w, actor) ??
-                OrganizationLaborDecisions.Choose(w,actor) ?? OrganizationDevelopmentDecisions.Choose(w, actor);
+            var development = priorities is null
+                ? LocalConstruction.ChooseScheduledWork(w, actor) ?? ExternalMarketDecisions.Choose(w, actor) ??
+                    OrganizationLaborDecisions.Choose(w, actor) ?? OrganizationDevelopmentDecisions.Choose(w, actor)
+                : null;
             if (development is not null)
             {
-                w.Plans.RemoveAll(p => p.ActorId == actor.Id);
-                QueuePriority(development, development.DecisionDetail ?? "Manage the actor's organization");
-                continue;
+                if (priorities is null) w.Plans.RemoveAll(p => p.ActorId == actor.Id);
+                Offer(new(development, 0, development.DecisionDetail ?? "Manage the actor's organization"));
+                if (priorities is null) continue;
             }
             if (w.Time?.MarketOrders?.Settings.Rules.DemoMarketSurveyBatches is not null &&
                 SectDuties.ConstructionDeliveries(w, actor, source)
                     .Where(candidate => candidate.Intent.Kind is ActionKind.AcceptMission or ActionKind.DeliverMission)
                     .Select(candidate => RouteCandidate(actor, candidate))
-                    .Any(candidate => QueuePriority(candidate.Intent, candidate.Reason, candidate.Score)))
+                    .Any(Offer))
                 continue;
-            if ((MarketOrderDecisions.LocalMaterialOrder(w,actor,source) ??
-                 MarketOrderDecisions.RestockHerbs(w,actor,source) ??
-                 DemoMarketTransport.Choose(w,actor,source) ??
-                 DemoMarketTransport.Survey(w,actor,source) ??
-                 DemoSmallGameDecisions.Choose(w, actor, source)) is { } materialOrder &&
-                QueuePriority(materialOrder,materialOrder.DecisionDetail!))
+            if (priorities is not null)
+            {
+                ActionIntent?[] options =
+                [
+                    LocalConstruction.ChooseScheduledWork(w, actor), ExternalMarketDecisions.Choose(w, actor),
+                    OrganizationLaborDecisions.Choose(w, actor), OrganizationDevelopmentDecisions.Choose(w, actor),
+                    MarketOrderDecisions.LocalMaterialOrder(w, actor, source), MarketOrderDecisions.RestockHerbs(w, actor, source),
+                    DemoMarketTransport.Choose(w, actor, source), DemoMarketTransport.Survey(w, actor, source),
+                    DemoSmallGameDecisions.Choose(w, actor, source)
+                ];
+                foreach (var option in options.OfType<ActionIntent>())
+                    Offer(new(option, 0, option.DecisionDetail ?? "Autonomous work"));
+            }
+            else if ((MarketOrderDecisions.LocalMaterialOrder(w, actor, source) ??
+                MarketOrderDecisions.RestockHerbs(w, actor, source) ?? DemoMarketTransport.Choose(w, actor, source) ??
+                DemoMarketTransport.Survey(w, actor, source) ?? DemoSmallGameDecisions.Choose(w, actor, source)) is { } materialOrder &&
+                Offer(new(materialOrder, 0, materialOrder.DecisionDetail!)))
             {
                 continue;
             }
@@ -134,12 +156,16 @@ internal static class AutonomousDecisions
                     }
                     choices=choices.Concat(services);
                     var work = choices.OrderByDescending(candidate => candidate.Score).ThenBy(candidate => candidate.Intent.Kind);
-                    if (work.Any(candidate => QueuePriority(candidate.Intent with { DecisionDetail = candidate.Reason },
-                            candidate.Reason, candidate.Score))) continue;
+                    if (work.Any(candidate => Offer(candidate with { Intent = candidate.Intent with { DecisionDetail = candidate.Reason } }))) continue;
                 }
                 var remote = AiLodScheduling.RemoteChoice(w, actor);
                 if (remote is not null)
-                    QueuePriority(remote.Intent with { Source = source, DecisionDetail = remote.Reason }, remote.Reason, remote.Score);
+                    Offer(remote with { Intent = remote.Intent with { Source = source, DecisionDetail = remote.Reason } });
+                if (additionalCandidates is not null)
+                {
+                    var selected = Ranked(additionalCandidates).FirstOrDefault(candidate => ValidateCandidate(candidate.Intent) is null);
+                    if (selected is not null) QueuePriority(selected.Intent, selected.Reason, selected.Score);
+                }
                 continue;
             }
             bool eventMode=w.Time?.EventDecisions is not null;
@@ -231,12 +257,18 @@ internal static class AutonomousDecisions
             if (w.DemoMapEnabled)
                 candidates = candidates.Select(candidate => RouteCandidate(actor, candidate))
                     .OrderByDescending(candidate => candidate.Score).ThenBy(candidate => candidate.Intent.Kind).ToArray();
-            var checkedCandidates = candidates.Select(c => (Candidate: c, Rejection: ValidateCandidate(c.Intent))).ToArray();
+            if (additionalCandidates is not null)
+                candidates = [.. additionalCandidates.Concat(candidates)];
+            var checkedCandidates = candidates.Select(c => (Candidate: c, Rejection:
+                priorities is not null && !Eligible(c) ? "Autonomous category disabled" : ValidateCandidate(c.Intent))).ToArray();
             var feasible = checkedCandidates.Where(c => c.Rejection is null).Select(c => c.Candidate);
+            if (priorities is not null) feasible = Ranked(feasible);
+            var preferred = priorities is null ? null : feasible.FirstOrDefault();
             var oldPlan = w.Plans.SingleOrDefault(p => p.ActorId == actor.Id);
             bool quotesChanged = w.MarketListings.Count > 0 && oldPlan is not null && (oldPlan.ObservedHerbPrice != herbQuote.BuyPrice || oldPlan.ObservedPillPrice != pillQuote.BuyPrice);
             var choice = oldPlan is not null && !quotesChanged && oldPlan.ExpiresTick > w.Clock.Tick && oldPlan.Steps.Count > 0 && actor.Health >= 50
                 ? feasible.FirstOrDefault(c => c.Intent.Kind == oldPlan.Steps[0] &&
+                    (priorities is null || preferred is not null && Category(c) == Category(preferred)) &&
                     c.Intent.MissionId == oldPlan.MissionId &&
                     (oldPlan.Goal != "Produce and sell" || c.Intent.Kind is not (ActionKind.Buy or ActionKind.Sell) || c.Intent.ResourceId == (c.Intent.Kind == ActionKind.Buy ? "herb" : "pill"))) : null;
             if (choice is null)
@@ -263,6 +295,17 @@ internal static class AutonomousDecisions
             var plan = oldPlan ?? BuildPlan(observation, choice.Intent);
             string details = w.Performance is { LogCandidateDetails: false } ? choice.Reason : string.Join("; ", checkedCandidates.Select(c => $"{c.Candidate.Intent.Kind}={c.Candidate.Score.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)}:{c.Candidate.Reason}:{c.Rejection ?? "feasible"}"));
             w.Pending.Add(new(w.NextSequence++, choice.Intent with { Plan = plan, DecisionDetail = source == DecisionSource.Player ? "玩家自動排程；" + details : details }));
+
+            IEnumerable<ScoredAction> Ranked(IEnumerable<ScoredAction> options) => options
+                .Where(Eligible)
+                .OrderByDescending(ForcedCare)
+                .ThenByDescending(candidate => priorities![Category(candidate)].Level)
+                .ThenBy(candidate => priorities![Category(candidate)].Order)
+                .ThenByDescending(candidate => candidate.Score)
+                .ThenBy(candidate => candidate.Intent.Id, StringComparer.Ordinal);
+            bool ForcedCare(ScoredAction candidate) =>
+                actor.SeverelyInjured && Category(candidate) == AutonomousActionCategory.Treatment;
+            bool Eligible(ScoredAction candidate) => ForcedCare(candidate) || priorities![Category(candidate)].Enabled;
         }
         ActionExecutor.Emit(w, "autonomy", "DecisionBudget", evaluated.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
@@ -288,9 +331,19 @@ internal static class AutonomousDecisions
                 long remaining = w.Missions.Single(mission => mission.Id == missionId).DeadlineTick - w.Clock.Tick;
                 if (remaining <= 2 || ticks >= remaining - 2) return candidate;
             }
-            return new(new(intent.Id, actor.Id, destination, "travel", 1, 0, intent.Source, ActionKind.Travel),
+            return new ScoredAction(new(intent.Id, actor.Id, destination, "travel", 1, 0, intent.Source, ActionKind.Travel),
                 candidate.Score / (1 + ticks / (double)w.Rules.PlanLifetimeTicks),
-                $"為{intent.Kind}前往{destination}，旅行{ticks} Tick；依計畫期限折算旅行成本，抵達後重評。{candidate.Reason}");
+                $"為{intent.Kind}前往{destination}，旅行{ticks} Tick；依計畫期限折算旅行成本，抵達後重評。{candidate.Reason}")
+                { RoutePurpose = Category(candidate) };
+        }
+
+        static AutonomousActionCategory Category(ScoredAction candidate)
+        {
+            if (candidate.RoutePurpose is { } routePurpose) return routePurpose;
+            var intent = candidate.Intent;
+            if (intent.Kind == ActionKind.RequestLifeService && intent.ResourceId is not ("medical" or "severe-injury"))
+                return AutonomousActionCategory.Crafting;
+            return AutonomousActionCategories.For(intent.Kind);
         }
 
         string? ValidateCandidate(ActionIntent intent) => ActionValidator.ValidateDecision(w, intent, byId, budgets);
