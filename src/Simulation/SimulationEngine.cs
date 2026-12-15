@@ -106,7 +106,7 @@ public sealed partial class SimulationEngine
                 }
                 work.ProcessedIntentIds.Add(intent.Id);
                 if (intent.DecisionDetail is not null) ActionExecutor.Emit(work, intent.Id, "Decision", intent.DecisionDetail);
-                var error = ActionValidator.Validate(work, intent);
+                var error = ActionValidator.ValidateQueued(work, queued);
                 if (error is null)
                 {
                     if (intent.Plan is not null)

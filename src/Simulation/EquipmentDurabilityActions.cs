@@ -90,7 +90,8 @@ internal static class EquipmentDurabilityActions
                 if(wear.Tick<0||wear.Tick>w.Clock.Tick||wear.Before!=previous||previous<=0||wear.After!=Math.Max(0,previous-r.LossPerBattle)||
                     !BattleExists(w,wear.BattleId,wear.ActorId)||wear.Trigger is not ("Attack" or "Damaged")||
                     wear.Trigger=="Damaged"&&w.LifeSystem?.Equipment.Any(g=>g.Id==id&&g.Slot=="armor")!=true||
-                    wear.Trigger=="Attack"&&!(d.LegacyWeapons.Any(g=>g.Id==id)||w.LifeSystem?.Equipment.Any(g=>g.Id==id&&g.Slot=="weapon")==true))
+                    wear.Trigger=="Attack"&&!(d.LegacyWeapons.Any(g=>g.Id==id)||w.LifeSystem?.Equipment.Any(g=>g.Id==id&&
+                        EquipmentSlots.Destinations(g.Slot).Contains(EquipmentSlot.MainHand))==true))
                     throw new InvalidDataException("Invalid durability battle wear history");
                 previous=wear.After;
             }

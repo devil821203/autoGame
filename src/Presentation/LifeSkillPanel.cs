@@ -8,9 +8,11 @@ public partial class LifeSkillPanel : VBoxContainer
 {
     public Func<WorldState> ReadWorld { get; set; } = null!;
     public event Action<ActionIntent>? Requested;
+    public event Action<string, string, bool>? EquipmentProtectionChanged;
     private Label info=null!,status=null!;
     private OptionButton patients=null!,recipes=null!,equipment=null!;
     private Button exceptionalOintment = null!;
+    private Button equipmentLock = null!;
     private readonly List<string> patientIds=[],recipeIds=[],gearIds=[];
     private readonly List<(Button Button,ActionKind Kind)> controls=[];
     public string DisplayText=>info.Text+"\n"+status.Text;
@@ -31,6 +33,16 @@ public partial class LifeSkillPanel : VBoxContainer
         };
         Add(medicines,"戰鬥使用止血散（取代本輪攻擊）",ActionKind.UseCombatMedicine);
         var gear=new HFlowContainer();AddChild(gear);equipment=new OptionButton();gear.AddChild(equipment);Add(gear,"穿戴",ActionKind.EquipCraftedItem);Add(gear,"卸下",ActionKind.UnequipCraftedItem);
+        equipmentLock = new Button { Name = "EquipmentProtection" };
+        gear.AddChild(equipmentLock);
+        equipmentLock.Pressed += () =>
+        {
+            if (equipment.Selected < 0 || equipment.Selected >= gearIds.Count) return;
+            var world = ReadWorld();
+            var actor = world.Characters.Single(item => item.Id == world.ControlledCharacterId);
+            string id = gearIds[equipment.Selected];
+            EquipmentProtectionChanged?.Invoke(actor.Id, id, !EquipmentProtection.IsProtected(actor, id));
+        };
         status=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart};AddChild(status);
         patients.ItemSelected+=_=>Refresh(ReadWorld());recipes.ItemSelected+=_=>Refresh(ReadWorld());equipment.ItemSelected+=_=>Refresh(ReadWorld());
     }
@@ -57,7 +69,7 @@ public partial class LifeSkillPanel : VBoxContainer
     public void Refresh(WorldState w)
     {
         if(info is null)return;
-        if(w.LifeSystem is not {} life){info.Text="此情境尚未啟用生活技能，請建立生活技能測試。";foreach(var c in controls)c.Button.Disabled=true;exceptionalOintment.Hide();return;}
+        if(w.LifeSystem is not {} life){info.Text="此情境尚未啟用生活技能，請建立生活技能測試。";foreach(var c in controls)c.Button.Disabled=true;exceptionalOintment.Hide();equipmentLock.Hide();return;}
         var a=w.Characters.Single(c=>c.Id==w.ControlledCharacterId);var s=a.LifeSkills??new();var r=w.LifeSkillRules!;
         exceptionalOintment.Visible = life.ExceptionalOintment is not null;
         if (life.ExceptionalOintment is { } medicine)
@@ -72,7 +84,12 @@ public partial class LifeSkillPanel : VBoxContainer
             string.Join("｜",new[]{"herb","ointment","bleeding-powder","iron-material","beast-hide"}.Select(id=>$"{w.Items.Single(i=>i.Id==id).Name} {Inventory.Balance(w,a.Id,id)}"));
         Bind(patients,patientIds,new[]{a}.Concat(w.Characters.Where(c=>c.Id!=a.Id&&c.RegionId==a.RegionId&&c.DemoLocationId==a.DemoLocationId&&c.HexPosition==a.HexPosition)).Select(c=>(c.Id,c.Name)));
         Bind(recipes,recipeIds,life.Recipes.Select(d=>(d.Id,$"{w.Items.Single(i=>i.Id==d.Output).Name}／{GameTimeDisplay.Duration(w,d.Ticks)}／{string.Join("、",d.Inputs.Select(p=>$"{p.Key}×{p.Value}"))}")));
-        Bind(equipment,gearIds,life.Equipment.Where(g=>Inventory.Balance(w,a.Id,g.Id)==1).Select(g=>(g.Id,$"{w.Items.Single(i=>i.Id==g.Id).Name} 攻+{g.Attack}防+{g.Defense}｜{EquipmentCondition.Description(w,g.Id)}")));
+        Bind(equipment,gearIds,life.Equipment.Where(g=>Inventory.Balance(w,a.Id,g.Id)==1).Select(g=>(g.Id,
+            $"{w.Items.Single(i=>i.Id==g.Id).Name} 攻+{g.Attack}防+{g.Defense}｜{EquipmentCondition.Description(w,g.Id)}" +
+            (EquipmentProtection.IsProtected(a, g.Id) ? "｜已鎖定" : ""))));
+        equipmentLock.Visible = equipment.Selected >= 0 && equipment.Selected < gearIds.Count;
+        equipmentLock.Text = equipmentLock.Visible && EquipmentProtection.IsProtected(a, gearIds[equipment.Selected])
+            ? "解除鎖定" : "鎖定裝備";
         foreach(var c in controls){string? error=ActionValidator.Validate(w,Intent(w,c.Kind));c.Button.Disabled=error is not null;c.Button.TooltipText=error??"可提交，材料與AP於開始時驗證";}
         status.Text="工作："+string.Join("；",life.Work.Where(t=>t.Intent.ActorId==a.Id).Select(t=>$"{t.Intent.Kind} 剩"+(t.DueAtSeconds is {} due?$"{Math.Max(0,due-w.Time!.DiscreteEvents!.WorldTime)}秒":GameTimeDisplay.Duration(w,t.DueTick-w.Clock.Tick))))+"\n藥效："+
             string.Join("；",life.Effects.Where(e=>e.ActorId==a.Id).Select(e=>$"下次回復{e.NextHealing(r)}，剩{e.Remaining}次（{(e.NextAtSeconds is {} next?$"下次還有{Math.Max(0,next-w.Time!.DiscreteEvents!.WorldTime)}秒":e.BattleId is null?GameTimeDisplay.Duration(w,1):"戰鬥輪末")}）"));

@@ -7,18 +7,22 @@ public static class ActionValidator
     public static string? Validate(WorldState world, ActionIntent intent)
         => ValidateCore(world, intent, true);
 
+    internal static string? ValidateQueued(WorldState world, QueuedIntent queued)
+        => ValidateCore(world, queued.Intent, true, autonomous: queued.PlayerAutonomy);
+
     internal static string? ValidateForTravel(WorldState world, ActionIntent intent)
         => ValidateCore(world, intent, false);
 
     internal static string? ValidateDecision(WorldState world, ActionIntent intent, IReadOnlyDictionary<string, CharacterState> actors,
         IReadOnlyDictionary<string, ActionPointBudget>? budgets)
-        => ValidateCore(world, intent, true, actors: actors, budgets: budgets);
+        => ValidateCore(world, intent, true, actors: actors, budgets: budgets, autonomous: true);
     // Called only by the resolver for an already-paid, accepted deferred activity.
     internal static string? ValidateAcceptedCompletion(WorldState world,ActionIntent intent)
         =>ValidateCore(world,intent,true,world.Time?.PlayerControl is null);
 
     private static string? ValidateCore(WorldState world, ActionIntent intent, bool checkLocation, bool checkControl = true,
-        IReadOnlyDictionary<string, CharacterState>? actors = null, IReadOnlyDictionary<string, ActionPointBudget>? budgets = null)
+        IReadOnlyDictionary<string, CharacterState>? actors = null, IReadOnlyDictionary<string, ActionPointBudget>? budgets = null,
+        bool autonomous = false)
     {
         if (string.IsNullOrWhiteSpace(intent.Id) || intent.Id.StartsWith("$", StringComparison.Ordinal)) return "Invalid intent ID";
         if(world.Time?.ActionRuntime is not null&&intent.Id.StartsWith("service-work:",StringComparison.Ordinal))return "R2 reserves service-work: IDs for provider AP charges";
@@ -42,6 +46,8 @@ public static class ActionValidator
         if (intent.ActorId is null) return "Unknown actor";
         var actor = actors is null ? world.Characters.SingleOrDefault(c => c.Id == intent.ActorId) : actors.GetValueOrDefault(intent.ActorId);
         if (actor is null) return "Unknown actor";
+        if (EquipmentProtection.Blocks(actor, intent, autonomous || intent.Source == DecisionSource.Npc))
+            return "裝備已鎖定，請手動解鎖後再更換或移轉。";
         if (DemoNaturalDeath.IsDead(actor)) return "角色已壽終，無法行動。";
         if(EquipmentRepairActions.Busy(world,intent.ActorId))return "Actor awaiting equipment repair";
         if(EquipmentRepairActions.Locked(world,intent.ResourceId))return "Equipment reserved for repair";

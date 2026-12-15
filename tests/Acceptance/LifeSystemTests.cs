@@ -109,6 +109,21 @@ internal static class LifeSystemTests
                 ActionValidator.Validate(restored, I("blocked-third", ActionKind.EquipCraftedItem, third)) is not null &&
                 ActionValidator.Validate(restored, I("blocked-transfer", ActionKind.Transfer, first, "npc:00")) is not null,
                 "Equipped items bypassed slot or custody conflicts");
+            var queuedUnequip = I("queued-before-protection", ActionKind.UnequipCraftedItem, first);
+            restored.Pending.Add(new(restored.NextSequence++, queuedUnequip) { PlayerAutonomy = true });
+            var guarded = new SimulationEngine(restored);
+            Check(guarded.SetPlayerEquipmentProtection("player", "unknown-equipment", true) is not null &&
+                guarded.SetPlayerEquipmentProtection("player", first, true) is null, "Equipment ownership did not guard lock changes");
+            guarded = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(guarded.Snapshot())));
+            Check(guarded.Step().Single(result => result.IntentId == queuedUnequip.Id) is { Accepted: false } &&
+                EquipmentProtection.IsProtected(guarded.Snapshot().Characters.Single(actor => actor.Id == "player"), first),
+                "A pending automatic unequip bypassed the persisted protection");
+            Begin(guarded, I("manually-unequip-protected-item", ActionKind.UnequipCraftedItem, first));
+            var handover = I("move-protected-gear", ActionKind.Transfer, first, "npc:00");
+            Check(ActionValidator.Validate(guarded.Snapshot(), handover) is not null, "Unequipped protected gear could leave custody");
+            Check(guarded.SetPlayerEquipmentProtection("player", first, false) is null, "Could not unlock owned equipment");
+            Begin(guarded, handover);
+            Check(Inventory.Balance(guarded.Snapshot(), "npc:00", first) == 1, "The unlocked gear could not be transferred once");
         }),
         ("S06 Demo iron refinement uses real ore and settles only once after restoring", () =>
         {

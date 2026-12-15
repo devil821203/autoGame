@@ -29,6 +29,10 @@ public static class WorldIntegrity
                 AutonomousPriority.Validate(priorities);
             if (character.InventoryGoals is { } goals)
                 InventoryGoal.Validate(goals, world.Items);
+            if (character.ProtectedEquipment is { } locked &&
+                (locked.Distinct(StringComparer.Ordinal).Count() != locked.Count ||
+                    locked.Any(id => !EquipmentProtection.IsOwnedInstance(world, character, id))))
+                throw new InvalidDataException("Invalid protected equipment ownership.");
             if (character.DemoRole?.PriorityFocus is { } focus)
                 AutonomousPriority.ValidateFocus(focus);
             if (character.ConfiguredBoardTechniques is { } skills && !BoardTechniques.ValidLoadout(world, character, skills))

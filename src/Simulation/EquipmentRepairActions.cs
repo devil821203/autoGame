@@ -7,7 +7,8 @@ public static class EquipmentRepairActions
     public static bool Busy(WorldState w,string actor)=>w.Time?.EquipmentRepair?.Work.Any(t=>t.Intent.ActorId==actor||t.Intent.TargetId==actor)==true;
     public static bool Locked(WorldState w,string equipment)=>w.Time?.EquipmentRepair?.Work.Any(t=>t.Intent.ResourceId==equipment)==true;
     private static bool Equipped(CharacterState c,string id)=>EquipmentSlots.Contains(c,id);
-    private static string Slot(WorldState w,string id)=>w.EquipmentDurability!.LegacyWeapons.Any(g=>g.Id==id)?"weapon":w.LifeSystem!.Equipment.Single(g=>g.Id==id).Slot;
+    private static bool Weapon(WorldState w, string id) => w.EquipmentDurability!.LegacyWeapons.Any(gear => gear.Id == id) ||
+        EquipmentSlots.Destinations(w.LifeSystem!.Equipment.Single(gear => gear.Id == id).Slot).Contains(EquipmentSlot.MainHand);
     private static bool Battle(WorldState w,string actor)=>BoardBattleActions.Participant(w,actor)||CombatActions.Active(w,actor) is not null;
     public static bool SameLocation(CharacterState owner, CharacterState worker) =>
         worker.RegionId == owner.RegionId && worker.DemoLocationId == owner.DemoLocationId && worker.HexPosition == owner.HexPosition;
@@ -28,13 +29,13 @@ public static class EquipmentRepairActions
         bool known=w.EquipmentDurability!.LegacyWeapons.Any(g=>g.Id==i.ResourceId)||w.LifeSystem!.Equipment.Any(g=>g.Id==i.ResourceId);
         if(!known||Inventory.Balance(w,owner.Id,i.ResourceId)!=1||Locked(w,i.ResourceId)||Equipped(owner,i.ResourceId))return "Own an unequipped, unlocked equipment instance first";
         if(EquipmentCondition.Remaining(w,i.ResourceId)>=w.EquipmentDurability.Rules.Maximum)return "Equipment already at maximum durability";
-        var r=repair.Rules;string material=Slot(w,i.ResourceId)=="weapon"?r.WeaponMaterial:r.ArmorMaterial;
+        var r=repair.Rules;string material=Weapon(w,i.ResourceId)?r.WeaponMaterial:r.ArmorMaterial;
         if(Inventory.Balance(w,owner.Id,material)<r.MaterialQuantity||worker.Id!=owner.Id&&Inventory.Balance(w,owner.Id,"spirit-stone")<r.ServiceFee)return "Missing repair material or fee";
         return null;
     }
     internal static void Start(WorldState w,ActionIntent i)
     {
-        var state=w.Time!.EquipmentRepair!;var r=state.Rules;string material=Slot(w,i.ResourceId)=="weapon"?r.WeaponMaterial:r.ArmorMaterial;
+        var state=w.Time!.EquipmentRepair!;var r=state.Rules;string material=Weapon(w,i.ResourceId)?r.WeaponMaterial:r.ArmorMaterial;
         string lease="repair-equipment:"+i.ResourceId;var runtime=w.Time.ActionRuntime!;
         if(!runtime.Capacities.ContainsKey(lease))ReservationService.DefineCapacity(w,lease,1);
         runtime.Capacities[lease].Leases.Add(i.Id,1);
@@ -75,6 +76,7 @@ public static class EquipmentRepairActions
         if(w.Time?.EquipmentRepair is null||Busy(w,actor.Id))return null;
         var ids=w.EquipmentDurability!.LegacyWeapons.Select(g=>g.Id).Concat(w.LifeSystem!.Equipment.Select(g=>g.Id));
         foreach(string id in ids.Where(id=>Inventory.Balance(w,actor.Id,id)==1&&EquipmentCondition.Remaining(w,id)<w.EquipmentDurability.Rules.Maximum).Order(StringComparer.Ordinal)){
+            if (Equipped(actor,id) && EquipmentProtection.IsProtected(actor,id)) continue;
             if(Equipped(actor,id))return new("repair-unequip:"+actor.Id+":"+w.Clock.Tick,actor.Id,actor.Id,actor.EquippedWeaponId==id?w.Advancement!.WeaponId:id,1,0,source,
                 actor.EquippedWeaponId==id?ActionKind.UnequipWeapon:ActionKind.UnequipCraftedItem,"修理前先卸下受損裝備");
             foreach(var provider in w.Characters.Where(c=>c.Id==actor.Id||c.TestProfession==TestProfession.Smith).OrderBy(c=>c.Id==actor.Id?0:1).ThenBy(c=>c.Id,StringComparer.Ordinal)){

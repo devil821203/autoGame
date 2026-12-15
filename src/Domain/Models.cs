@@ -10,6 +10,8 @@ public sealed record CharacterState(string Id, string Name)
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public SortedDictionary<EquipmentSlot, string>? AdditionalEquipment { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? ProtectedEquipment { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? ConfiguredBoardTechniques { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DemoStartingRole? DemoRole { get; init; }
@@ -99,7 +101,11 @@ public sealed record ActionIntent(string Id, string ActorId, string TargetId,
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public SettlementBarterPayment? BarterPayment { get; init; }
 }
-public sealed record QueuedIntent(long Sequence, ActionIntent Intent);
+public sealed record QueuedIntent(long Sequence, ActionIntent Intent)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PlayerAutonomy { get; init; }
+}
 public sealed record ScheduledTransfer(long Sequence, long DueTick, ActionIntent Intent,long? DueAtSeconds=null);
 public sealed record LedgerEntry(long Sequence, long Tick, string ActionId,
     string From, string To, string ResourceId, long Quantity, string Reason);

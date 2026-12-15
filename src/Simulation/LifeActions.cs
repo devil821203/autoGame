@@ -75,7 +75,9 @@ internal static class LifeActions
                 if(patient is null||patient.RegionId!=a.RegionId||patient.DemoLocationId!=a.DemoLocationId||patient.HexPosition!=a.HexPosition||BoardBattleActions.Participant(w,patient.Id)||CombatActions.Active(w,patient.Id) is not null)return "Patient must be present and out of battle";
                 if(i.Kind==ActionKind.MedicalTreatment ? i.ResourceId!="herb"||patient.Health is <=0 or >=100 : i.ResourceId!="severe-injury"||!patient.SeverelyInjured)return "No applicable injury";
             }
-            return Inputs(w,i).Any(p=>Inventory.Balance(w,a.Id,p.Key)<p.Value)?"Missing life materials":null;
+            var inputs = Inputs(w, i);
+            if (inputs.Keys.Any(item => EquipmentProtection.IsProtected(a, item))) return "製作材料含有已鎖定裝備";
+            return inputs.Any(p=>Inventory.Balance(w,a.Id,p.Key)<p.Value)?"Missing life materials":null;
         }
         if(i.TargetId!=a.Id)return "Life item target must be self";
         if(i.Kind==ActionKind.UseMedicine)

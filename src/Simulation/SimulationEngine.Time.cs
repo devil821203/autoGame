@@ -136,7 +136,7 @@ public sealed partial class SimulationEngine
             if (IntentDeduplication.Contains(w, i.Id)) { results.Add(new(i.Id, false, "Duplicate intent")); continue; }
             IntentDeduplication.Record(w, i.Id);
             bool frozen = w.BoardBattle is { Phase: BoardBattlePhase.Active } current && current.Fighters.Any(f => f.ActorId == w.ControlledCharacterId);
-            string? error = (combatOnly || frozen) && !TimeActions.IsBattleCommand(i.Kind) ? "World paused for player battle" : ActionValidator.Validate(w, i);
+            string? error = (combatOnly || frozen) && !TimeActions.IsBattleCommand(i.Kind) ? "World paused for player battle" : ActionValidator.ValidateQueued(w, queued);
             if (error is not null) { ActionExecutor.Emit(w, i.Id, "Rejected", error); results.Add(new(i.Id, false, error)); if(w.Characters.Any(a=>a.Id==i.ActorId))EventDecisions.Request(w,i.ActorId,DecisionTrigger.Interrupted); continue; }
             if (i.DecisionDetail is not null) ActionExecutor.Emit(w, i.Id, "Decision", i.DecisionDetail);
             if (i.Plan is not null) { w.Plans.RemoveAll(p => p.ActorId == i.ActorId); w.Plans.Add(i.Plan); }

@@ -310,7 +310,8 @@ internal static class AutonomousDecisions
             var plan = oldPlan ?? BuildPlan(observation, choice.Intent);
             bool summarize = w.Time?.SummarizeDecisionDetails == true || w.Performance is { LogCandidateDetails: false };
             string details = summarize ? choice.Reason : string.Join("; ", checkedCandidates.Select(c => $"{c.Candidate.Intent.Kind}={c.Candidate.Score.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)}:{c.Candidate.Reason}:{c.Rejection ?? "feasible"}"));
-            w.Pending.Add(new(w.NextSequence++, choice.Intent with { Plan = plan, DecisionDetail = source == DecisionSource.Player ? "玩家自動排程；" + details : details }));
+            w.Pending.Add(new(w.NextSequence++, choice.Intent with { Plan = plan, DecisionDetail = source == DecisionSource.Player ? "玩家自動排程；" + details : details })
+            { PlayerAutonomy = source == DecisionSource.Player });
 
             IEnumerable<ScoredAction> Ranked(IEnumerable<ScoredAction> options) => options
                 .Where(Eligible)
@@ -381,7 +382,7 @@ internal static class AutonomousDecisions
             EventDecisions.RecordPriorityCandidate(w, intent, reason, rejection, score);
             if (rejection is not null) return false;
             if (QueueLocalProvision(intent)) return true;
-            w.Pending.Add(new(w.NextSequence++, intent));
+            w.Pending.Add(new(w.NextSequence++, intent) { PlayerAutonomy = intent.Source == DecisionSource.Player });
             return true;
         }
 
@@ -393,7 +394,7 @@ internal static class AutonomousDecisions
             string? rejection = ValidateCandidate(purchase);
             EventDecisions.RecordPriorityCandidate(w, purchase, purchase.DecisionDetail!, rejection);
             if (rejection is not null) return false;
-            w.Pending.Add(new(w.NextSequence++, purchase));
+            w.Pending.Add(new(w.NextSequence++, purchase) { PlayerAutonomy = purchase.Source == DecisionSource.Player });
             return true;
         }
 

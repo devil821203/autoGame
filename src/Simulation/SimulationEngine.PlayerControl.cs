@@ -10,6 +10,27 @@ public sealed partial class SimulationEngine
         state.PlayerAutoSchedule=false;LastAdvance=new(state.Time!.DiscreteEvents!.WorldTime,0,0,AdvanceStopReason.ControlRequired,"請選擇有資格的角色；若無人可控，可讀檔或開新局");return true;
     }
     public bool RequiresControlSelection {get{lock(gate)return PlayerControl.NeedsSelection(state);}}
+    public string? SetPlayerEquipmentProtection(string actorId, string equipmentId, bool protect)
+    {
+        lock (gate)
+        {
+            if (!PlayerControl.IsControlled(state, actorId) || PlayerControl.NeedsSelection(state))
+                return "目前無法操作該角色的裝備鎖定";
+            int index = state.Characters.FindIndex(actor => actor.Id == actorId);
+            var actor = state.Characters[index];
+            if (!EquipmentProtection.IsOwnedInstance(state, actor, equipmentId))
+                return "只能鎖定或解鎖自己持有的裝備";
+            var locked = (actor.ProtectedEquipment ?? []).ToHashSet(StringComparer.Ordinal);
+            bool changed = protect ? locked.Add(equipmentId) : locked.Remove(equipmentId);
+            if (changed)
+                state.Characters[index] = actor with
+                {
+                    ProtectedEquipment = locked.Count == 0 ? null : locked.Order(StringComparer.Ordinal).ToArray()
+                };
+            return null;
+        }
+    }
+
     public string? SetPlayerBoardTechniques(string actorId, IReadOnlyList<string> techniques)
     {
         ArgumentNullException.ThrowIfNull(techniques);

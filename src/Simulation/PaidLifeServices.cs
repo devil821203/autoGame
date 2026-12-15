@@ -50,8 +50,10 @@ public static class PaidLifeServices
         long price;
         try { price = Quote(w, i.ResourceId, source); } catch (Exception e) when (e is KeyNotFoundException or OverflowException or ArgumentException) { return "Invalid service price"; }
         if (i.LimitPrice is null || price > i.LimitPrice || Inventory.Balance(w, client.Id, "spirit-stone") < price) return "Insufficient service funds or quote exceeds limit";
-        string owner = source == ServiceMaterialSource.Client ? client.Id : provider.Id;
-        if (LifeActions.Inputs(w, job).Any(p => Inventory.Balance(w, owner, p.Key) < p.Value)) return "Missing service materials";
+        var owner = source == ServiceMaterialSource.Client ? client : provider;
+        var inputs = LifeActions.Inputs(w, job);
+        if (inputs.Keys.Any(item => EquipmentProtection.IsProtected(owner, item))) return "委託材料含有已鎖定裝備";
+        if (inputs.Any(p => Inventory.Balance(w, owner.Id, p.Key) < p.Value)) return "Missing service materials";
         if (job.Kind == ActionKind.CraftLifeItem && !InventoryCapacity.CanReceive(w, client.Id, w.LifeSystem.Recipes.Single(r => r.Id == i.ResourceId).Output, 1)) return "Client inventory capacity exceeded";
         return null;
     }
