@@ -118,6 +118,11 @@ public static class MarketOrders
             market.Fills.Add(new(fillId,buy.Id,sell.Id,incoming.VenueId,incoming.ResourceId,quantity,price,Now(w)));
             if(buy.Remaining==0)Close(w,buy,MarketOrderPhase.Filled);if(sell.Remaining==0)Close(w,sell,MarketOrderPhase.Filled);
             ActionExecutor.Emit(w,fillId,"MarketFilled",$"{incoming.ResourceId}:{quantity}@{price}");
+            if (w.SocialRules?.RelationshipDetails is not null && buy.OwnerId == buy.ActorId && sell.OwnerId == sell.ActorId)
+            {
+                SocialActions.Adjust(w, buy.ActorId, sell.ActorId, 0, 0, 0, actionId: fillId);
+                SocialActions.Adjust(w, sell.ActorId, buy.ActorId, 0, 0, 0, actionId: fillId);
+            }
             EventDecisions.Request(w,buy.ActorId,DecisionTrigger.StateChanged);EventDecisions.Request(w,sell.ActorId,DecisionTrigger.StateChanged);
         }
     }

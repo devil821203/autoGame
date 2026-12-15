@@ -28,6 +28,31 @@ internal static class MarketOrderTests
     private static void Start(SimulationEngine e,ActionIntent i){Check(ActionValidator.Validate(e.Snapshot(),i) is null,"Invalid fixture: "+ActionValidator.Validate(e.Snapshot(),i));e.Submit(i);e.AdvanceTo(e.WorldTimeSeconds!.Value);Check(e.Snapshot().Time!.ActionRuntime!.Actions.ContainsKey(i.Id),"Command rejected");}
     private static void Finish(SimulationEngine e)=>e.AdvanceTo(e.WorldTimeSeconds!.Value+600);
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("G01 only actual personal market fills grow each counterparty's familiarity", () =>
+        {
+            var world = Fresh();
+            const string buyer = "player", seller = "npc:03", unrelated = "npc:06";
+            world.SocialRules = (world.SocialRules ?? new()) with { RelationshipDetails = new(2, 1) };
+            var engine = new SimulationEngine(world);
+            Start(engine, Post("familiarity-ask", seller, false, 6, 2)); Finish(engine);
+            Start(engine, Post("familiarity-nonmatching", unrelated, true, 4)); Finish(engine);
+            Check(engine.Snapshot().Relationships.Count == 0, "An unmatched order altered personal relationships");
+            Start(engine, Post("familiarity-buy", buyer, true, 7)); Finish(engine);
+            var first = engine.Snapshot();
+            var fill = first.Time!.MarketOrders!.Fills.Single();
+            var related = first.Relationships.Where(relation => relation.FromId is buyer or seller && relation.ToId is buyer or seller).ToArray();
+            Check(first.Relationships.Count == 2 && related.Select(r => r.FromId).Distinct().Count() == 2 && related.All(r =>
+                r.Familiarity == 2 && r.Affinity == 0 && r.Trust == 0 && r.Awe == 0 && r.Grudge == 0 &&
+                r.LastInteraction?.ActionId == fill.Id), "A real fill failed to update only its counterparties exactly once");
+            var restored = new SimulationEngine(WorldCodec.Clone(first));
+            restored.Submit(Post("familiarity-buy", buyer, true, 7));
+            restored.AdvanceTo(restored.WorldTimeSeconds!.Value);
+            Check(restored.Snapshot().Relationships.SequenceEqual(first.Relationships), "Resubmission duplicated familiarity");
+            Start(restored, Post("familiarity-buy-again", buyer, true, 7)); Finish(restored);
+            var second = restored.Snapshot();
+            Check(second.Time!.MarketOrders!.Fills.Count == 2 && second.Relationships.All(r => r.Familiarity == 4 &&
+                r.LastInteraction?.ActionId == second.Time.MarketOrders.Fills[^1].Id), "Separate partial fills did not keep separate interactions");
+        }),
         ("D11 market escrow index matches ledger after reservation, partial fill and refund",()=>{
             var w=new WorldState();
             const string order="$order:partial",item="spirit-stone";
