@@ -67,7 +67,8 @@ internal static class SettlementPopulationGrowth
         {
             var s=w.Settlements.SingleOrDefault(s=>s.Id==p.SettlementId);var daily=days[(p.SettlementId,p.Tick)].ToArray();
             if(s is null||daily.Length!=w.SettlementDailyEconomy.Consumption.Count||p.Tick<=0||p.Tick>w.Clock.Tick||p.Tick%w.Time!.Rules.TicksPerDay!=0||
-                p.PopulationBefore<0||p.Capacity<p.PopulationBefore||p.Capacity>s.PopulationCapacity||p.ProgressBefore<rules.MinimumValue||
+                p.PopulationBefore<0||p.Capacity<p.PopulationBefore||
+                p.Capacity>SettlementRankProgression.HistoricalCapacity(s,w.SettlementRules!)||p.ProgressBefore<rules.MinimumValue||
                 daily.Any(c=>c.Population!=p.PopulationBefore)||p.ConsumedGroups!=daily.Min(c=>c.Quantity)||
                 p.MinimumGroups!=checked(p.PopulationBefore*w.SettlementDailyEconomy.Consumption[0].UnitsPerResident)||
                 ((rules.Water is null) != (p.SettlementWater is null)) ||

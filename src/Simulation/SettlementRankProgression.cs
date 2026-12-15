@@ -5,6 +5,7 @@ namespace Cultivation.Simulation;
 internal static class SettlementRankProgression
 {
     private const string AutomaticPrefix = "settlement-rank:";
+    private const string DeclineEvent = "SettlementRankDecreased";
     internal static string HousingActionId(string settlementId) => "settlement-public-housing:" + settlementId;
 
     internal static string? Eligibility(WorldState world, SettlementState settlement)
@@ -36,17 +37,34 @@ internal static class SettlementRankProgression
         var next = world.SettlementRules.Levels.SingleOrDefault(level => level.Level == settlement.Level + 1);
         if (next is not null && settlement.Population >= next.RequiredPopulation)
             BuildPublicHousing(world, settlement);
-        int prior = settlement.RankObservation is { } previous &&
-            previous.LastDayTick == world.Clock.Tick - world.Time!.Rules.TicksPerDay ? previous.EligibleDays : 0;
+        var previous = settlement.RankObservation;
+        if (previous?.LastDayTick != world.Clock.Tick - world.Time!.Rules.TicksPerDay) previous = null;
         int eligible = next is not null && settlement.Population >= next.RequiredPopulation &&
             Inventory.Balance(world, settlement.OrganizationId, "spirit-stone") >= next.Stones &&
             Inventory.Balance(world, settlement.OrganizationId, "wood") >= next.Wood &&
-            Eligibility(world, settlement) is null ? prior + 1 : 0;
-        settlement.RankObservation = new(world.Clock.Tick, eligible);
-        if (next is null || eligible < rules.UpgradeDays) return;
-        string id = $"{AutomaticPrefix}{settlement.Id}:{world.Clock.Tick}";
-        Upgrade(world, settlement, next, id);
-        ActionExecutor.Emit(world, id, "SettlementRankIncreased", $"{settlement.Id}:{next.Level}");
+            Eligibility(world, settlement) is null ? (previous?.EligibleDays ?? 0) + 1 : 0;
+        var current = world.SettlementRules.Levels.SingleOrDefault(level => level.Level == settlement.Level);
+        int decline = rules.DeclineDays > 0 && current is not null && settlement.Population < current.RequiredPopulation &&
+            settlement.Happiness <= rules.MaximumDeclineHappiness &&
+            settlement.PopulationCapacity - world.SettlementRules.HallCapacityPerLevel >= settlement.Population
+            ? (previous?.DecliningDays ?? 0) + 1 : 0;
+        settlement.RankObservation = new(world.Clock.Tick, eligible) { DecliningDays = decline };
+        if (next is not null && eligible >= rules.UpgradeDays)
+        {
+            string id = $"{AutomaticPrefix}{settlement.Id}:{world.Clock.Tick}";
+            Upgrade(world, settlement, next, id);
+            ActionExecutor.Emit(world, id, "SettlementRankIncreased", $"{settlement.Id}:{next.Level}");
+        }
+        else if (decline > 0 && decline >= rules.DeclineDays)
+        {
+            string id = $"settlement-decline:{settlement.Id}:{world.Clock.Tick}";
+            settlement.Level--;
+            settlement.PopulationCapacity -= world.SettlementRules.HallCapacityPerLevel;
+            settlement.RankObservation = new(world.Clock.Tick, 0);
+            (settlement.RankDeclines ??= []).Add(new(id, world.Clock.Tick, settlement.Level));
+            ActionExecutor.Emit(world, id, DeclineEvent, settlement.Id);
+            EventDecisions.SettlementPlanningChanged(world, settlement);
+        }
     }
 
     private static void BuildPublicHousing(WorldState world, SettlementState settlement)
@@ -79,7 +97,7 @@ internal static class SettlementRankProgression
         {
             (settlement.RankUpgrades ??= []).Add(new(actionId, world.Clock.Tick, next.Level));
             if (settlement.RankObservation is { } observation)
-                settlement.RankObservation = observation with { EligibleDays = 0 };
+                settlement.RankObservation = observation with { EligibleDays = 0, DecliningDays = 0 };
         }
         EventDecisions.OrganizationChanged(world, settlement.OrganizationId);
         EventDecisions.SettlementPlanningChanged(world, settlement);
@@ -95,28 +113,42 @@ internal static class SettlementRankProgression
         {
             if (rules is null)
             {
-                if (town.RankObservation is not null || town.RankUpgrades is not null)
+                if (town.RankObservation is not null || town.RankUpgrades is not null || town.RankDeclines is not null)
                     throw new InvalidDataException("A village has rank progress without its rules.");
                 continue;
             }
             int dailyTicks = world.Time!.Rules.TicksPerDay;
             if (town.RankObservation is { } sample && (sample.LastDayTick <= 0 || sample.LastDayTick > world.Clock.Tick ||
-                sample.LastDayTick % dailyTicks != 0 || sample.EligibleDays < 0 || sample.EligibleDays >= rules.UpgradeDays))
+                sample.LastDayTick % dailyTicks != 0 || sample.EligibleDays < 0 || sample.EligibleDays >= rules.UpgradeDays ||
+                sample.DecliningDays < 0 || sample.DecliningDays > 0 && sample.DecliningDays >= rules.DeclineDays))
                 throw new InvalidDataException($"Invalid rank progress for {town.Id}.");
             int expected = runtime!.InitialLevel;
             long lastTick = -1;
-            foreach (var upgrade in town.RankUpgrades ?? [])
+            var transitions = (town.RankUpgrades ?? []).Select(row => (row.ActionId, row.Tick, row.Level, Step: 1))
+                .Concat((town.RankDeclines ?? []).Select(row => (row.ActionId, row.Tick, row.Level, Step: -1)))
+                .OrderBy(row => row.Tick).ThenBy(row => row.Level);
+            foreach (var change in transitions)
             {
-                var level = runtime.Levels.SingleOrDefault(item => item.Level == upgrade.Level);
-                if (level is null || upgrade.Level != ++expected || !ids.Add(upgrade.ActionId) ||
-                    upgrade.Tick < lastTick || upgrade.Tick < 0 || upgrade.Tick > world.Clock.Tick)
+                int from = expected;
+                expected += change.Step;
+                var level = runtime.Levels.SingleOrDefault(item => item.Level == Math.Max(from, expected));
+                if (level is null || change.Level != expected || expected < runtime.InitialLevel || !ids.Add(change.ActionId) ||
+                    change.Tick < lastTick || change.Tick < 0 || change.Tick > world.Clock.Tick)
                     throw new InvalidDataException($"Invalid rank transition for {town.Id}.");
-                lastTick = upgrade.Tick;
-                var payments = loadLedgerByAction()[upgrade.ActionId].ToArray();
+                lastTick = change.Tick;
+                var payments = loadLedgerByAction()[change.ActionId].ToArray();
+                if (change.Step < 0)
+                {
+                    if (rules.DeclineDays == 0 || change.Tick == 0 || change.Tick % dailyTicks != 0 || payments.Length != 0 ||
+                        world.Events.Count(item => item.ActionId == change.ActionId &&
+                            item.Kind == DeclineEvent && item.Tick == change.Tick && item.Detail == town.Id) != 1)
+                        throw new InvalidDataException($"Invalid rank decline for {town.Id}.");
+                    continue;
+                }
                 var expectedPayments = new[] { ("spirit-stone", level.Stones), ("wood", level.Wood) }.Where(row => row.Item2 > 0).ToArray();
                 if (payments.Length != expectedPayments.Length || expectedPayments.Any(pair =>
                     payments.Count(row => row.From == town.OrganizationId && row.To == "consumed" &&
-                        row.Reason == "SettlementUpgrade" && row.Tick == upgrade.Tick &&
+                        row.Reason == "SettlementUpgrade" && row.Tick == change.Tick &&
                         row.ResourceId == pair.Item1 && row.Quantity == pair.Item2) != 1))
                     throw new InvalidDataException($"Missing confirmed upgrade cost for {town.Id}.");
             }
@@ -124,4 +156,11 @@ internal static class SettlementRankProgression
                 throw new InvalidDataException($"Missing village rank history for {town.Id}.");
         }
     }
+
+    internal static int HighestLevel(SettlementState settlement) =>
+        settlement.RankDeclines is { Count: > 0 } && settlement.RankUpgrades is { Count: > 0 } history
+            ? Math.Max(settlement.Level, history.Max(change => change.Level)) : settlement.Level;
+
+    internal static long HistoricalCapacity(SettlementState settlement, SettlementRuntimeRules rules) =>
+        settlement.PopulationCapacity + (long)(HighestLevel(settlement) - settlement.Level) * rules.HallCapacityPerLevel;
 }

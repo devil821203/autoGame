@@ -44,6 +44,8 @@ public sealed class SettlementState
     public SettlementRankObservation? RankObservation { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public List<SettlementRankUpgrade>? RankUpgrades { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<SettlementRankDecline>? RankDeclines { get; set; }
     public int Population { get; set; }
     public long GrowthProgress { get; set; }
     public int PopulationCapacity { get; set; }

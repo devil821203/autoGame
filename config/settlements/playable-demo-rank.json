@@ -1,4 +1,6 @@
 {
   "UpgradeDays": 3,
-  "MinimumHappiness": 60
+  "MinimumHappiness": 60,
+  "DeclineDays": 15,
+  "MaximumDeclineHappiness": 45
 }

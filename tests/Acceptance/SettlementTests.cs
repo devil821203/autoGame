@@ -26,6 +26,45 @@ internal static class SettlementTests
     }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("QT-E01 sustained village decline preserves settled assets, residents and earlier receipts", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Village decline", 73419, role, config);
+            var town = world.Settlements.Single(place => place.Id == "settlement:willow");
+            var runtime = world.SettlementRules!;
+            var achieved = runtime.Levels.Single(level => level.Level == 2);
+            world.SettlementRules = runtime with { RankProgression = runtime.RankProgression! with { DeclineDays = 2 } };
+            town.Level = achieved.Level;
+            town.PopulationCapacity += runtime.HallCapacityPerLevel;
+            town.Happiness = 0;
+            const string originalUpgrade = "village-decline-prior-upgrade";
+            town.RankUpgrades = [new(originalUpgrade, 0, achieved.Level)];
+            world.Ledger.Add(new(world.NextSequence++, 0, "village-decline-stock", "$genesis", town.OrganizationId, "wood", achieved.Wood, "Genesis"));
+            world.Ledger.Add(new(world.NextSequence++, 0, "village-decline-property", "$genesis", town.OrganizationId, "mineral", 17, "Genesis"));
+            world.Ledger.Add(new(world.NextSequence++, 0, originalUpgrade, town.OrganizationId, "consumed", "wood", achieved.Wood, "SettlementUpgrade"));
+            world.Ledger.Add(new(world.NextSequence++, 0, originalUpgrade, town.OrganizationId, "consumed", "spirit-stone", achieved.Stones, "SettlementUpgrade"));
+            long day = DiscreteTime.SecondsPerStep(world) * (long)world.Time!.Rules.TicksPerDay;
+            var engine = new SimulationEngine(world);
+            engine.AdvanceTo(day);
+            var before = WorldCodec.Clone(engine.Snapshot());
+            var stressed = before.Settlements.Single(item => item.Id == town.Id);
+            Check(stressed.Level == achieved.Level && stressed.RankObservation?.DecliningDays == 1,
+                "A single bad day immediately reduced the village rank");
+            engine = new SimulationEngine(before);
+            engine.AdvanceTo(2 * day);
+            var saved = WorldCodec.Clone(engine.Snapshot());
+            var after = saved.Settlements.Single(item => item.Id == town.Id);
+            Check(after.Level == runtime.InitialLevel && after.Population == stressed.Population &&
+                after.PopulationCapacity == stressed.PopulationCapacity - runtime.HallCapacityPerLevel &&
+                after.Territory.SequenceEqual(stressed.Territory) &&
+                after.Buildings.Select(item => item.Id).SequenceEqual(stressed.Buildings.Select(item => item.Id)) &&
+                Inventory.Balance(saved, town.OrganizationId, "mineral") == 17 &&
+                saved.SettlementConsumption.Any(row => row.SettlementId == town.Id && row.SettlementLevel == achieved.Level) &&
+                after.RankDeclines?.Single().Level == runtime.InitialLevel &&
+                after.RankUpgrades?.Single().ActionId == originalUpgrade,
+                "The decline erased assets, evicted residents or invalidated earlier economic records");
+        }),
         ("QT-E01 a supplied settlement constructs public housing before earning a rank without claiming land", () =>
         {
             var config = GameConfiguration.Find();

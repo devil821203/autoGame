@@ -56,7 +56,8 @@ internal static class PopulationInvestmentActions
             long points=s?.OrganizationId==p.OwnerId?0:checked(r.ResourcesPerGroup.Values.Sum()*r.GroupsPerAttempt*w.SettlementRules.MaterialInfluence);
             if(s is null||p.Tick<=0||p.Tick>w.Clock.Tick||p.Sequence<=0||p.Sequence>=w.NextSequence||!processedIntents.Contains(p.Id)||
                 p.RandomBefore==0||p.RandomAfter!=random.State||p.Success!=win||p.AddedPopulation!=(win?r.PopulationPerSuccess:0)||
-                p.PopulationBefore<0||p.PopulationBefore>p.Capacity-r.PopulationPerSuccess||p.Capacity>s.PopulationCapacity||p.Influence!=points||
+                p.PopulationBefore<0||p.PopulationBefore>p.Capacity-r.PopulationPerSuccess||
+                p.Capacity>SettlementRankProgression.HistoricalCapacity(s,w.SettlementRules)||p.Influence!=points||
                 !w.Organizations.Any(o=>o.Id==p.OwnerId)||ledger[p.Id].Count()!=r.ResourcesPerGroup.Count||
                 r.ResourcesPerGroup.Any(cost=>ledger[p.Id].Count(e=>e.From==p.OwnerId&&e.To=="consumed"&&e.Tick==p.Tick&&e.ResourceId==cost.Key&&
                     e.Quantity==cost.Value*r.GroupsPerAttempt&&e.Reason=="PopulationInvestment")!=1))

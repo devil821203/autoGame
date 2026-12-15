@@ -5,15 +5,26 @@ public sealed record SettlementShopPrice(string Item, long Buy, long Sell);
 public sealed record DemoSettlementRankRules(int UpgradeDays, decimal MinimumHappiness)
 {
     public const string ConfigurationPath = "settlements/playable-demo-rank.json";
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int DeclineDays { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public decimal MaximumDeclineHappiness { get; init; }
 
     public void Validate()
     {
-        if (UpgradeDays is < 1 or > 120 || MinimumHappiness is < 0 or > 100)
-            throw new InvalidDataException($"{ConfigurationPath}: invalid upgrade days or minimum happiness.");
+        if (UpgradeDays is < 1 or > 120 || MinimumHappiness is < 0 or > 100 ||
+            DeclineDays is < 0 or > 120 || MaximumDeclineHappiness < 0 ||
+            DeclineDays > 0 && MaximumDeclineHappiness >= MinimumHappiness)
+            throw new InvalidDataException($"{ConfigurationPath}: invalid upgrade or decline duration or happiness.");
     }
 }
-public sealed record SettlementRankObservation(long LastDayTick, int EligibleDays);
+public sealed record SettlementRankObservation(long LastDayTick, int EligibleDays)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int DecliningDays { get; init; }
+}
 public sealed record SettlementRankUpgrade(string ActionId, long Tick, int Level);
+public sealed record SettlementRankDecline(string ActionId, long Tick, int Level);
 public sealed record SettlementBarterPayment(string Item, long Quantity);
 public sealed record SettlementShopTaxRules(int RateBasisPoints, int MaximumInfluenceReliefBasisPoints)
 {

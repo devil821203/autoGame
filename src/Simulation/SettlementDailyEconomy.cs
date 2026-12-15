@@ -81,7 +81,8 @@ public static class SettlementDailyEconomy
             var s = w.Settlements.SingleOrDefault(s => s.Id == r.SettlementId);
             var rule = rules.Consumption.SingleOrDefault(c => c.ResourceId == r.ResourceId);
             if (s is null || rule is null || r.Tick <= 0 || r.Tick > w.Clock.Tick || r.Tick % w.Time.Rules.TicksPerDay != 0 ||
-                r.Population < 0 || r.SettlementLevel < w.SettlementRules!.InitialLevel || r.SettlementLevel > s.Level || r.StockBefore < 0 ||
+                r.Population < 0 || r.SettlementLevel < w.SettlementRules!.InitialLevel ||
+                r.SettlementLevel > SettlementRankProgression.HighestLevel(s) || r.StockBefore < 0 ||
                 r.ReservedQuantity != Reserved(w, r.SettlementLevel, r.ResourceId) ||
                 r.Quantity != Math.Min(Math.Min(checked(r.Population * rule.MaximumUnits), Math.Max(0, r.StockBefore - r.ReservedQuantity)),
                     budget is null ? long.MaxValue : budget.GetValueOrDefault(r.Id,-rule.MoneyPerUnit) / rule.MoneyPerUnit) ||
