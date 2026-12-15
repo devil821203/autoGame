@@ -115,10 +115,50 @@ public partial class Main
             GD.Print("TRAINING_VISIBILITY_PASS progress=public diagnostics=developer");
             VerifyAutonomousPrioritiesControls();
             VerifyHistoricalCombatScope();
+            VerifyNonAggressionControls(tabContainer);
             GD.Print($"PLAYER_PANELS_PASS original={original} adjusted={adjusted} restored_offset={offset}");
             GetTree().Quit();
         }
         catch(Exception error){GD.PushError(error.ToString());GetTree().Quit(1);}
+    }
+
+    private void VerifyNonAggressionControls(TabContainer tabs)
+    {
+        var config = GameConfiguration.Find();
+        var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "sect-leader");
+        var world = PlayableDemoScenario.Create("互不侵犯介面驗收", 73419, role, config);
+        var player = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
+        int index = world.Characters.FindIndex(actor => actor.Id != player.Id && !actor.Hostile &&
+            actor.OrganizationId is null && actor.MonsterKind == MonsterKind.None);
+        const string nextOrganization = "neighboring-pact-ui";
+        var neighbor = world.Characters[index] with
+        {
+            OrganizationId = nextOrganization, Position = OrganizationPosition.Leader, RegionId = player.RegionId,
+            DemoLocationId = player.DemoLocationId, HexPosition = player.HexPosition
+        };
+        world.Characters[index] = neighbor;
+        world.Organizations.Add(new(nextOrganization, "湖畔同盟", neighbor.Id, player.RegionId));
+        engine = new(world);
+        tabs.CurrentTab = tabs.GetTabIdxFromControl(socialPanel);
+        Render();
+        socialPanel.SelectTarget(neighbor.Id);
+        socialPanel.Refresh(world);
+        var propose = (Button)socialPanel.FindChild("ProposeNonAggression", true, false);
+        if (!propose.IsVisibleInTree() || propose.Disabled || !propose.TooltipText.Contains("雙方同意"))
+            throw new InvalidOperationException("Authorized proposal control was not available.");
+        propose.EmitSignal(BaseButton.SignalName.Pressed);
+        long step = DiscreteTime.SecondsPerStep(world);
+        engine.AdvanceTo(step);
+        var pending = engine.Snapshot().SocialOffers.Single(offer => offer.Kind == SocialOfferKind.NonAggression);
+        if (pending.Status != SocialOfferStatus.Pending || pending.NonAggression?.EndsAt is not null)
+            throw new InvalidOperationException("The proposal bypassed recipient consent.");
+        engine.Submit(new("pact-ui-acceptance", neighbor.Id, player.Id, "social", 1, 0,
+            DecisionSource.Npc, ActionKind.AcceptSocialOffer, SocialOfferId: pending.Id));
+        engine.AdvanceTo(2 * step);
+        Render();
+        if (!socialPanel.DetailsText.Contains("互不侵犯｜湖畔同盟｜剩餘", StringComparison.Ordinal))
+            throw new InvalidOperationException("The real agreement was missing from the player's social panel.");
+        GD.Print("PLAYER_NON_AGGRESSION_PASS");
     }
 
     private void VerifyPlayerSocialScope(WorldState sample)

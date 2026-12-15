@@ -21,6 +21,7 @@ public partial class SocialPanel : VBoxContainer
         targets = new OptionButton(); AddChild(targets);
         var buttons = new HFlowContainer(); AddChild(buttons);
         nonAggression = Add(buttons, "提議互不侵犯", ActionKind.InviteNonAggression);
+        nonAggression.Name = "ProposeNonAggression";
         nonAggression.Hide();
         targets.ItemSelected += _ => Refresh(ReadWorld());
         Add(buttons, "邀請合作", ActionKind.InviteCooperation); Add(buttons, "邀請收徒", ActionKind.InviteApprentice); Add(buttons, "邀請加入宗門", ActionKind.InviteRecruit);
