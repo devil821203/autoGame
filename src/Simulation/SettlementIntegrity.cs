@@ -38,7 +38,7 @@ public static class SettlementIntegrity
             var site = w.HexMap.Sites.SingleOrDefault(site => site.Id == s.SiteId);
             if (string.IsNullOrWhiteSpace(s.Id) || !w.Organizations.Any(o => o.Id == s.OrganizationId) ||
                 site is null || site.Kind is not (SiteKind.Village or SiteKind.Town or SiteKind.City) ||
-                s.Level <= 0 || s.Population < 0 || s.PopulationCapacity < s.Population ||
+                s.Level <= 0 || s.AutonomousInfluence < 0 || s.Population < 0 || s.PopulationCapacity < s.Population ||
                 s.WorkingPopulation < 0 || s.WorkingPopulation > s.Population ||
                 s.Territory.Count == 0 || s.Territory.Distinct().Count() != s.Territory.Count ||
                 !s.Territory.Contains(site.Anchor) || s.Territory.Any(c => !tilesByPosition.Contains(c)))

@@ -182,7 +182,8 @@ public partial class SettlementPanel
             (w.SettlementDailyEconomy is null?"":$"升級保留：錢財 {SettlementDailyEconomy.Reserved(w,s,"spirit-stone")}、木材 {SettlementDailyEconomy.Reserved(w,s,"wood")}；每日人口消費上限："+
                 string.Join("、",w.SettlementDailyEconomy.Consumption.Select(c=>$"{ItemName(w,c.ResourceId)} {s.Population*c.UnitsPerResident}～{s.Population*c.MaximumUnits}份，每份換{c.MoneyPerUnit}錢財"))+"，盡量使用保留量以外庫存至上限。\n")+
             (w.SettlementDailyEconomy?.PopulationGrowth is not { } growth?"":$"人口增長值：{s.GrowthProgress}/{growth.Threshold}｜每完整糧食＋木材組相對最低需求增減{growth.PointsPerGroup}點；滿值增加{growth.PopulationPerThreshold}人，住房滿額保留進度。\n")+
-            "組織影響力："+(s.Influence.Count==0?"尚無":string.Join("、",s.Influence.Select(p=>$"{AccountName(w,p.Key)} {p.Value}")))+"\n"+
+            "聚落影響力："+string.Join("、",SettlementInfluenceShare.Read(s).Select(share =>
+                $"{(share.OrganizationId is { } id ? AccountName(w,id) : "村落自主")} {share.Fraction:P1}（{share.Points}）"))+"\n"+
             (w.SettlementDailyEconomy?.PopulationGrowth is null?"人口成長、幸福度效果、維護費及影響力用途尚未啟用。":
                 w.SettlementDailyEconomy.Maintenance is null?"人口成長已啟用；幸福度效果、維護費及影響力用途尚未啟用。":
                 "人口成長已啟用。設施維護需閒置勞力、木材及工資。");

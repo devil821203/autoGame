@@ -32,6 +32,8 @@ public sealed class SettlementState
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public List<SettlementMaintenanceReceipt>? Maintenance { get; set; }
     public Dictionary<string, long> Influence { get; set; } = [];
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public long AutonomousInfluence { get; set; }
     public int Level { get; set; }
     public decimal Happiness { get; set; }
     public int Population { get; set; }
@@ -40,6 +42,23 @@ public sealed class SettlementState
     public int WorkingPopulation { get; set; }
     public List<HexCoord> Territory { get; set; } = [];
     public List<SettlementBuilding> Buildings { get; set; } = [];
+}
+
+public readonly record struct SettlementInfluenceShare(string? OrganizationId, long Points, Int128 Total)
+{
+    public decimal Fraction => Total == 0 ? (OrganizationId is null ? 1 : 0) : Points / (decimal)Total;
+    public bool MeetsPolicyThreshold => OrganizationId is not null && Total > 0 && (Int128)Points * 5 >= Total * 4;
+    public bool MeetsControlThreshold => OrganizationId is not null && Total > 0 && Points == Total;
+
+    public static IEnumerable<SettlementInfluenceShare> Read(SettlementState settlement)
+    {
+        Int128 total = settlement.AutonomousInfluence;
+        foreach (long points in settlement.Influence.Values)
+            total += points;
+        yield return new(null, settlement.AutonomousInfluence, total);
+        foreach (var (organization, points) in settlement.Influence.OrderBy(entry => entry.Key, StringComparer.Ordinal))
+            yield return new(organization, points, total);
+    }
 }
 
 public static class SettlementPlacement

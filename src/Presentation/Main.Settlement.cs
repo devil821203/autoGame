@@ -53,6 +53,11 @@ public partial class Main
             w=engine.Snapshot();
             if(w.Settlements.Single().Influence.GetValueOrDefault("sect")!=w.SettlementRules!.MaterialInfluence)
                 throw new Exception("Support UI/influence failed");
+            string sectName = w.Organizations.Single(organization => organization.Id == "sect").Name;
+            if (!settlements.FindChildren("*", "Label", true, false).OfType<Label>().Any(label =>
+                label.Text.Contains("聚落影響力", StringComparison.Ordinal) &&
+                label.Text.Contains($"{sectName} {1m:P1}", StringComparison.Ordinal)))
+                throw new InvalidOperationException("Settlement influence share is missing from the overview");
             var cost=w.SettlementConstructionRules!.Single(r=>r.Kind==SettlementBuildingKind.Housing);
             long requiredWood=cost.Wood+w.OrganizationSiteRules!.ConstructionWood;
             while(SettlementDailyEconomy.Available(engine.Snapshot(),engine.Snapshot().Settlements.Single(),s.OrganizationId,"wood")<requiredWood)engine.Step();

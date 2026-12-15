@@ -26,6 +26,36 @@ internal static class SettlementTests
     }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("QT-E04 settlement influence uses exact local thresholds and persistent autonomy", () =>
+        {
+            var world = Create();
+            var original = world.Settlements.Single();
+            var old = WorldCodec.Deserialize(WorldCodec.Serialize(world)).Settlements.Single();
+            var defaultShare = SettlementInfluenceShare.Read(old).Single();
+            Check(defaultShare.Fraction == 1 && !defaultShare.MeetsPolicyThreshold && !defaultShare.MeetsControlThreshold,
+                "Uninitialized village lost its autonomy");
+
+            original.Influence["sect"] = 80;
+            original.AutonomousInfluence = 20;
+            var restored = WorldCodec.Deserialize(WorldCodec.Serialize(world));
+            var village = restored.Settlements.Single();
+            var shares = SettlementInfluenceShare.Read(village).ToArray();
+            var sect = shares.Single(share => share.OrganizationId == "sect");
+            Check(shares.Sum(share => share.Fraction) == 1 && sect.MeetsPolicyThreshold && !sect.MeetsControlThreshold,
+                "Exact 80 percent or persisted autonomy was lost");
+            village.AutonomousInfluence++;
+            Check(!SettlementInfluenceShare.Read(village).Single(share => share.OrganizationId == "sect").MeetsPolicyThreshold,
+                "Below 80 percent reached the policy threshold");
+            village.AutonomousInfluence = long.MaxValue;
+            village.Influence["sect"] = long.MaxValue;
+            Check(SettlementInfluenceShare.Read(village).All(share => share.Fraction == 0.5m),
+                "Settlement influence total overflowed");
+            village.AutonomousInfluence = 0;
+            Check(SettlementInfluenceShare.Read(village).Single(share => share.OrganizationId == "sect").MeetsControlThreshold,
+                "Sole contributor missed the 100 percent threshold");
+            village.AutonomousInfluence = -1;
+            Reject(restored);
+        }),
         ("Settlement rules load eight buildings and enforce resource terrain", () =>
         {
             var rules = SettlementIntegrity.ReadRules(GameConfiguration.Find());
