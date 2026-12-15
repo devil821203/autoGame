@@ -4,6 +4,7 @@ namespace Cultivation.Simulation;
 
 public static class OrganizationLaborActions
 {
+    private const int MinimumPayrollDays = 10;
     internal const string RecruitSource="$recruitment";
     public static bool Handles(ActionKind k)=>k is ActionKind.RecruitOrganizationLabor or ActionKind.RecruitOrganizationMember or ActionKind.SetOrganizationLabor;
     internal static void EnableFresh(WorldState w,GameConfiguration config)
@@ -38,8 +39,17 @@ public static class OrganizationLaborActions
         if(i.Kind==ActionKind.RecruitOrganizationMember&&w.Characters.Count(c=>c.OrganizationId==i.OrganizationId)>=OrganizationCapacity.MemberLimit(w,i.OrganizationId))return "Organization member capacity reached";
         if(i.Kind==ActionKind.RecruitOrganizationMember&&w.OrganizationPolicies.Any(p=>p.OrganizationId==i.OrganizationId&&w.Characters.Count(c=>c.OrganizationId==i.OrganizationId)>=p.MaximumMembers))return "Organization policy member capacity reached";
         long cost=i.Kind==ActionKind.RecruitOrganizationLabor?r.RecruitmentCost:w.MemberRecruitmentRules.Options.MemberCost;
-        return Inventory.Balance(w,i.OrganizationId,"spirit-stone")<cost?"Insufficient organization recruitment money":null;
+        long treasury = Inventory.Balance(w, i.OrganizationId, "spirit-stone");
+        if (treasury < cost) return "Insufficient organization recruitment money";
+        if (w.LaborAutonomy is { } policy && i.Kind == ActionKind.RecruitOrganizationLabor &&
+            !CanFundPayroll(treasury, cost, OrganizationCapacity.LaborCount(w, i.OrganizationId) + 1L,
+                r.DailySalary, policy.SalaryReserveDays))
+            return $"招募後須保留所有受僱勞工至少 {Math.Max(MinimumPayrollDays, policy.SalaryReserveDays)} 日的薪資";
+        return null;
     }
+
+    internal static bool CanFundPayroll(long treasury, long hiringCost, long hiredWorkers, long dailySalary, int days) =>
+        (Int128)treasury >= hiringCost + (Int128)hiredWorkers * dailySalary * Math.Max(MinimumPayrollDays, days);
     internal static void Execute(WorldState w,ActionIntent i)
     {
         string org=i.OrganizationId!;

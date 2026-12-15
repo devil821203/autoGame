@@ -13,8 +13,9 @@ internal static class OrganizationLaborDecisions
             !w.Organizations.Any(o=>o.Id==profile.Organization.Id&&o.LeaderId==actor.Id)||actor.Health<=0||actor.SeverelyInjured||CombatActions.Active(w,actor.Id) is not null)return null;
         string owner=profile.Organization.Id;long money=Inventory.Balance(w,owner,"spirit-stone");int count=OrganizationCapacity.LaborCount(w,owner);
         ActionKind? kind=null;var rules=w.OrganizationLaborRules!;
-        bool CanRecruit(long cost,int salaryCount)=>money>=policy.ReserveMoney&&money-policy.ReserveMoney>=cost&&
-            money-policy.ReserveMoney-cost>=checked(salaryCount*rules.DailySalary*auto.SalaryReserveDays)&&Inventory.Balance(w,owner,"wood")>=policy.ReserveWood;
+        bool CanRecruit(long cost,int salaryCount)=>money>=policy.ReserveMoney&&
+            OrganizationLaborActions.CanFundPayroll(money-policy.ReserveMoney,cost,salaryCount,rules.DailySalary,auto.SalaryReserveDays)&&
+            Inventory.Balance(w,owner,"wood")>=policy.ReserveWood;
         if(count<auto.TargetLaborers&&count<OrganizationCapacity.LaborLimit(w,owner)&&CanRecruit(rules.RecruitmentCost,count+1))kind=ActionKind.RecruitOrganizationLabor;
         else if(count>=auto.TargetLaborers&&w.Characters.Count(c=>c.OrganizationId==owner)<auto.TargetMembers&&
             w.Characters.Count(c=>c.OrganizationId==owner)<OrganizationCapacity.MemberLimit(w,owner)&&CanRecruit(w.MemberRecruitmentRules!.Options.MemberCost,count))kind=ActionKind.RecruitOrganizationMember;

@@ -277,6 +277,34 @@ internal static class OrganizationLaborTests
             w=Act(e,ActionKind.RecruitOrganizationLabor);Check(OrganizationCapacity.LaborCount(w,"sect")==1&&w.Characters.Count==actors&&w.Settlements.Single().Population==population,"Labor incorrectly created NPC or resident");
             Check(Inventory.Balance(w,"sect","spirit-stone")==cash-w.OrganizationLaborRules!.RecruitmentCost,"Labor recruitment cost missing");
         }),
+        ("QT-F03 hiring preserves ten days of combined payroll and honors a higher reserve", () =>
+        {
+            var engine = new SimulationEngine(Fixture());
+            Site(engine);
+            Build(engine, SettlementBuildingKind.Dormitory);
+            var hired = Act(engine, ActionKind.RecruitOrganizationLabor);
+            var policy = GameConfiguration.Find().Read<LaborAutonomyRules>("organizations/labor-autonomy.json");
+            var rules = hired.OrganizationLaborRules!;
+            long minimum = rules.RecruitmentCost + 2 * rules.DailySalary * 10;
+            long cash = Inventory.Balance(hired, "sect", "spirit-stone");
+            hired.LaborAutonomy = policy with { SalaryReserveDays = 10 };
+            hired.Ledger.Add(new(hired.NextSequence++, hired.Clock.Tick, "payroll-fixture-budget", "sect", "consumed",
+                "spirit-stone", cash - minimum, "TestFixtureDrain"));
+
+            var below = WorldCodec.Clone(hired);
+            below.Ledger.Add(new(below.NextSequence++, below.Clock.Tick, "payroll-fixture-one-short", "sect", "consumed",
+                "spirit-stone", 1, "TestFixtureDrain"));
+            Check(ActionValidator.Validate(below, Intent(below, ActionKind.RecruitOrganizationLabor)) is not null,
+                "A second hire spent part of the first worker's payroll");
+            var higher = WorldCodec.Clone(hired);
+            higher.LaborAutonomy = policy with { SalaryReserveDays = 11 };
+            Check(ActionValidator.Validate(higher, Intent(higher, ActionKind.RecruitOrganizationLabor)) is not null,
+                "A higher configured payroll reserve was ignored");
+            var funded = Act(new SimulationEngine(hired), ActionKind.RecruitOrganizationLabor);
+            Check(OrganizationCapacity.LaborCount(funded, "sect") == 2 &&
+                Inventory.Balance(funded, "sect", "spirit-stone") == 2 * rules.DailySalary * 10,
+                "Hiring did not retain the exact aggregate salary budget");
+        }),
         ("Labor replaces residents without duplicate wages and idle labor still receives daily salary",()=>{
             var e=new SimulationEngine(Fixture());Site(e);Build(e,SettlementBuildingKind.Dormitory);string farm=Build(e,SettlementBuildingKind.Farm);
             Act(e,ActionKind.RecruitOrganizationLabor);Act(e,ActionKind.RecruitOrganizationLabor);
