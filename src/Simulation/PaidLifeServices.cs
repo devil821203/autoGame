@@ -44,6 +44,7 @@ public static class PaidLifeServices
             !Matches(provider.TestProfession, i.ResourceId) || !Need(w, client, i.ResourceId) || i.ServiceMaterials is not { } source || !Enum.IsDefined(source) ||
             i.Quantity != 1 || i.DurationTicks != 0 || i.MissionId is not null || i.BoardTurn is not null || i.Plan is not null && i.Plan.Steps.Count != 1)
             return "Invalid service, provider, need or location";
+        if (DemoClinicActions.Validate(w, i, provider) is { } clinicError) return clinicError;
         if (Busy(w, provider.Id) || w.LifeSystem.Work.Any(t => t.Service?.ClientId == client.Id) || CombatActions.Active(w, provider.Id) is not null ||
             BoardBattleActions.Participant(w, provider.Id)) return "Service provider/client busy";
         var job = ProviderIntent(i);
@@ -67,6 +68,7 @@ public static class PaidLifeServices
         var source = i.ServiceMaterials!.Value; var job = ProviderIntent(i);
         var treatment = LifeActions.TreatmentFor(w, job);
         long price = QuoteForTreatment(w, i.ResourceId, source, treatment);
+        DemoClinicActions.Supply(w, i);
         var feeIntent=i with { ResourceId = "spirit-stone", Quantity = price };
         if(w.Time?.ActionRuntime is not null)ReservationService.Reserve(w,feeIntent,"fee:"+i.Id,i.ActorId,Account(i.Id),"ServiceFeeReserved");
         else ActionExecutor.Transfer(w, feeIntent, i.ActorId, Account(i.Id), "ServiceFeeReserved");
@@ -78,7 +80,7 @@ public static class PaidLifeServices
         w.LifeSystem.Work[n] = w.LifeSystem.Work[n] with
         {
             Service = new(i.ActorId, i.TargetId, source, i.ResourceId, price, w.Clock.Tick, client.DemoLocationId, client.HexPosition)
-                { InjuryTreatment = treatment }
+                { InjuryTreatment = treatment, ClinicId = i.ClinicId }
         };
         ActionExecutor.Emit(w, i.Id, "PaidServiceStarted", $"{i.ActorId}:{i.TargetId}:{i.ResourceId}:{source}:保留{price}錢財");
     }
@@ -86,6 +88,7 @@ public static class PaidLifeServices
     {
         if (task.Service is not { } c) return true;
         var client = w.Characters.Single(a => a.Id == c.ClientId); var provider = w.Characters.Single(a => a.Id == c.ProviderId);
+        if (c.ClinicId is { } clinic && DemoClinicActions.AtPhysician(w, provider)?.Id != clinic) return false;
         return !client.Hostile && !provider.Hostile && Present(client, provider) && client.DemoLocationId == c.LocationId && client.HexPosition == c.Position &&
             provider.Health > 0 && !provider.SeverelyInjured && (client.Health > 0 || c.ServiceId == "severe-injury") &&
             CombatActions.Active(w, client.Id) is null && CombatActions.Active(w, provider.Id) is null && !BoardBattleActions.Participant(w, client.Id) && !BoardBattleActions.Participant(w, provider.Id) && Need(w, client, c.ServiceId);
@@ -129,6 +132,11 @@ public static class PaidLifeServices
             long quote = QuoteForTreatment(w, service, materials, treatment);
             var i = new ActionIntent($"service:{a.Id}:{w.Clock.Tick}:{provider.Id}:{service}:{materials}", a.Id, provider.Id, service, 1, 0, source,
                 ActionKind.RequestLifeService, LimitPrice: quote, ServiceMaterials: materials);
+            if ((service is "medical" or "severe-injury") && DemoClinicActions.AtPhysician(w, provider) is { } clinic)
+            {
+                var atClinic = i with { ClinicId = clinic.Id };
+                if (DemoClinicActions.Validate(w, atClinic, provider) is null) i = atClinic;
+            }
             double score = service is "medical" or "severe-injury" ? rules.MedicalUtility + (100 - a.Health) : specialist.SupplyUtility;
             yield return new(i, score / (1 + quote / (double)Math.Max(1, Inventory.Balance(w, a.Id, "spirit-stone"))), "同地專職服務，需求／資金／材料經共用驗證；報價" + quote);
         }

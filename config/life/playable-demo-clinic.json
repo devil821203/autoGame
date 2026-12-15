@@ -1,0 +1,14 @@
+{
+  "Building": {
+    "Id": "organization-clinic",
+    "Name": "組織醫館",
+    "Kind": "Sect",
+    "Cost": 30,
+    "Ticks": 8,
+    "Service": "organization-clinic",
+    "Materials": { "wood": 4 }
+  },
+  "TreatmentSlots": 2,
+  "OperatingItem": "wood",
+  "OperatingUnits": 1
+}

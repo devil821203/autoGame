@@ -116,6 +116,8 @@ public sealed class HexMapState
     public DemoCropState? DemoCrops { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DemoRegionalReputationState? DemoRegionalReputation { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DemoClinicRules? DemoClinic { get; set; }
 }
 public sealed record HexJourney(string ActorId, string IntentId, string TargetId, List<HexCoord> Remaining)
 {
@@ -127,7 +129,7 @@ public sealed record BuildingDefinition(string Id, string Name, OrganizationKind
     Dictionary<string, long>? Materials = null)
 {
     public bool AllowsOrganization(OrganizationKind kind) =>
-        kind == Kind || (Service is DemoAttachedVillageRules.BuildingId or DemoCropRules.PlotId) && Enum.IsDefined(kind);
+        kind == Kind || (Service is DemoAttachedVillageRules.BuildingId or DemoCropRules.PlotId or DemoClinicRules.BuildingId) && Enum.IsDefined(kind);
 }
 public enum BuildingStatus { Constructing, Complete, Cancelled, Suspended }
 public sealed record HexBuilding(string Id, string DefinitionId, string OrganizationId, HexCoord Coord,

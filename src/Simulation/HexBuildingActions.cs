@@ -184,7 +184,8 @@ internal static class HexBuildingActions
                 d.Service is not ("grove" or "alchemy" or "mine") &&
                 !(d.Service == DemoSpiritGeneratorRules.BuildingId && d.Id == d.Service && map.DemoSpiritGenerator is not null) &&
                 !(d.Service == DemoAttachedVillageRules.BuildingId && d.Id == d.Service && map.DemoAttachedVillages is not null) &&
-                !(d.Service == DemoCropRules.PlotId && d.Id == d.Service && map.DemoCrops is not null)))
+                !(d.Service == DemoCropRules.PlotId && d.Id == d.Service && map.DemoCrops is not null) &&
+                !(d.Service == DemoClinicRules.BuildingId && d.Id == d.Service && map.DemoClinic is not null)))
             throw new InvalidDataException("Invalid building definitions");
         if (map.BuildingDefinitions.Any(d => d.Materials?.Any(m => m.Value <= 0 || m.Key == "spirit-stone" ||
             !w.Items.Any(item => item.Id == m.Key && item.Category == "material")) == true))

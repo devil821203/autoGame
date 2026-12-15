@@ -11,6 +11,89 @@ internal static class LifeSystemTests
     static void Begin(SimulationEngine e,ActionIntent i){e.Submit(i);var r=e.Step(false);Check(r.Single(x=>x.IntentId==i.Id).Accepted,"Rejected "+i.Kind+": "+r.Single(x=>x.IntentId==i.Id).Reason);}
     static void Stock(WorldState w,string owner,string item,long qty)=>w.Ledger.Add(new(w.NextSequence++,0,"test-stock:"+w.NextSequence,"$genesis",owner,item,qty,"Genesis"));
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("QT-D03 funded clinic admits a real physician, uses supplies and refunds interrupted patient contracts", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "sect-leader");
+            var world = PlayableDemoScenario.Create("Organization clinic", 73419, role, config);
+            var map = world.HexMap!;
+            var rules = map.DemoClinic!;
+            var parent = SceneSites.PlayerManagedSite(world)!;
+            string owner = parent.OrganizationId!;
+            string player = world.ControlledCharacterId;
+            int physicianIndex = world.Characters.FindIndex(actor => actor.TestProfession == TestProfession.Physician);
+            string physician = world.Characters[physicianIndex].Id;
+            Stock(world, owner, "wood", 10);
+            Stock(world, owner, "spirit-stone", 100);
+            Stock(world, physician, "herb", 10);
+            Stock(world, player, "spirit-stone", 100);
+            var ground = map.Tiles.First(tile => tile.LocalOrganizationId == owner && HexNavigation.Passable(tile) &&
+                !map.Buildings.Any(building => building.Coord == tile.Coord));
+            var layout = map.LocalSites!.Single(item => item.SiteId == parent.Id);
+            var planner = new LocalConstruction(world, layout);
+            var blueprint = (from cell in layout.Walkable from entry in layout.Walkable
+                select new LocalBlueprint("build-clinic", rules.Building.Id, ground.Coord, entry, [cell]))
+                .First(item => planner.Preview(world, item) is null);
+            var engine = new SimulationEngine(world);
+            Check(engine.PublishConstructionOffer(parent.Id, player, new(blueprint, 100)), "The clinic could not post paid construction");
+            var build = new ActionIntent(blueprint.Id, player, ground.Coord.ToString(), "spirit-stone", rules.Building.Cost,
+                0, DecisionSource.Player, ActionKind.ConstructBuilding, MissionId: rules.Building.Id, OrganizationId: owner);
+            engine.Submit(build);
+            engine.AdvanceTo(DiscreteTime.SecondsPerStep(world) * world.Time!.Rules.TicksPerDay);
+            var built = WorldCodec.Clone(engine.Snapshot());
+            var clinic = built.HexMap!.Buildings.Single(item => item.Id == build.Id);
+            Check(clinic.Status == BuildingStatus.Complete, "The clinic did not finish funded construction");
+            built.HexMap.DemoClinic = rules with { TreatmentSlots = 1 };
+            int patientIndex = built.Characters.FindIndex(actor => actor.Id == player);
+            var actor = built.Characters[patientIndex];
+            string location = RegionGeometry.LocalPlace(built.HexMap, clinic.Coord);
+            built.Characters[patientIndex] = actor with { HexPosition = clinic.Coord, DemoLocationId = location, Health = 65 };
+            var doctor = built.Characters[physicianIndex] with
+            {
+                RegionId = actor.RegionId, DemoLocationId = location, HexPosition = clinic.Coord,
+                OrganizationId = null, Position = OrganizationPosition.None
+            };
+            built.Characters[physicianIndex] = doctor;
+            const ServiceMaterialSource source = ServiceMaterialSource.Provider;
+            var request = new ActionIntent("clinic-treatment", player, physician, "medical", 1, 0, DecisionSource.Player,
+                ActionKind.RequestLifeService, LimitPrice: PaidLifeServices.Quote(built, "medical", source), ServiceMaterials: source)
+                { ClinicId = clinic.Id };
+            Check(ActionValidator.Validate(built, request)?.Contains("醫館", StringComparison.Ordinal) == true,
+                "A visiting physician operated a clinic without belonging to its organization");
+            doctor = doctor with { OrganizationId = owner, Position = OrganizationPosition.Member };
+            built.Characters[physicianIndex] = doctor;
+            var unfunded = WorldCodec.Clone(built);
+            unfunded.Ledger.Add(new(unfunded.NextSequence++, unfunded.Clock.Tick, "spend-last-clinic-supplies", owner,
+                "consumed", rules.OperatingItem, Inventory.Balance(unfunded, owner, rules.OperatingItem), "FixtureTransfer"));
+            Check(ActionValidator.Validate(unfunded, request)?.Contains("營運材料", StringComparison.Ordinal) == true,
+                "An unfunded medical building provided free treatment");
+            engine = new(built);
+            engine.Submit(request);
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value);
+            var admitted = WorldCodec.Clone(engine.Snapshot());
+            var work = admitted.LifeSystem!.Work.Single(item => item.Intent.Id == request.Id);
+            Check(work.Service?.ClinicId == clinic.Id && DemoClinicActions.InTreatment(admitted, clinic.Id) == 1 &&
+                DemoClinicActions.Validate(admitted, request, doctor)?.Contains("床位", StringComparison.Ordinal) == true &&
+                Inventory.Balance(admitted, owner, rules.OperatingItem) == Inventory.Balance(built, owner, rules.OperatingItem) - rules.OperatingUnits,
+                "The operating materials or one real clinic bed were not committed");
+            long due = work.DueAtSeconds ?? work.DueTick * DiscreteTime.SecondsPerStep(built);
+            engine = new(admitted);
+            engine.AdvanceTo(due);
+            var cured = WorldCodec.Clone(engine.Snapshot());
+            Check(cured.PaidServiceReceipts.Single(item => item.ActionId == request.Id).Success &&
+                cured.Characters[patientIndex].Health > 65 && DemoClinicActions.InTreatment(cured, clinic.Id) == 0,
+                "Successful treatment did not heal the patient or release the bed");
+            var offsite = admitted.HexMap!.Tiles.First(tile => tile.Coord.IsAdjacentTo(clinic.Coord) && HexNavigation.Passable(tile)).Coord;
+            admitted.Characters[physicianIndex] = doctor with { HexPosition = offsite, DemoLocationId = RegionGeometry.LocalPlace(admitted.HexMap, offsite) };
+            engine = new(admitted);
+            engine.AdvanceTo(due);
+            var interrupted = WorldCodec.Clone(engine.Snapshot());
+            Check(!interrupted.PaidServiceReceipts.Single(item => item.ActionId == request.Id).Success &&
+                DemoClinicActions.InTreatment(interrupted, clinic.Id) == 0 &&
+                Inventory.Balance(interrupted, player, "spirit-stone") == Inventory.Balance(built, player, "spirit-stone") &&
+                Inventory.Balance(interrupted, physician, "herb") == Inventory.Balance(built, physician, "herb"),
+                "Interrupted medical work did not release the bed and refund the agreed contract");
+        }),
         ("QT-D04 a paid farm plot consumes prepared seed and delivers just one mature harvest", () =>
         {
             var config = GameConfiguration.Find();

@@ -135,7 +135,7 @@ public partial class SiteScenePanel : VBoxContainer
         var map=world.HexMap!;
         var org=world.Organizations.Single(o=>o.Id==site.OrganizationId);
         var definitions = map.BuildingDefinitions.Where(definition => definition.AllowsOrganization(org.Kind))
-            .OrderBy(definition => definition.Id is DemoAttachedVillageRules.BuildingId or DemoCropRules.PlotId)
+            .OrderBy(definition => definition.Id is DemoAttachedVillageRules.BuildingId or DemoCropRules.PlotId or DemoClinicRules.BuildingId)
             .ThenBy(definition => definition.Id, StringComparer.Ordinal).ToArray();
         definitionIds=definitions.Select(d=>d.Id).ToArray();
         definitionChoice.Clear();

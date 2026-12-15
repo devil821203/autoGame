@@ -67,7 +67,7 @@ public static class ActionValidator
         if(world.Time?.MarketOrders?.Commands.Any(c=>c.Intent.ActorId==intent.ActorId)==true)return "Actor busy in market operation";
         if (world.LifeSystem?.Work.Any(t=>t.Intent.ActorId==intent.ActorId)==true) return "Actor busy in life work";
         if (world.LifeSystem?.Work.Any(t => t.Service?.ClientId == intent.ActorId) == true) return "Actor awaiting commissioned service";
-        if (intent.Kind != ActionKind.RequestLifeService && intent.ServiceMaterials is not null) return "Unexpected service payload";
+        if (intent.Kind != ActionKind.RequestLifeService && (intent.ServiceMaterials is not null || intent.ClinicId is not null)) return "Unexpected service payload";
         if (!world.AlchemyEnabled && (intent.Kind is ActionKind.Brew or ActionKind.SectBrew || intent.Kind == ActionKind.AcceptSectWork && intent.ResourceId == "pill")) return "Alchemy disabled in this test world";
         if (intent.BoardTurn is not null) return "Unexpected board order payload";
         if (BoardBattleActions.Participant(world, intent.ActorId)) return "Actor in board battle";

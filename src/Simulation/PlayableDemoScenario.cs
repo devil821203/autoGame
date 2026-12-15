@@ -114,6 +114,7 @@ public static class PlayableDemoScenario
         world.HexMap.BuildingDefinitions.Add(config.Read<BuildingDefinition>("buildings/playable-demo-quarry.json"));
         DemoAttachedVillages.EnableFresh(world, config);
         DemoCropActions.EnableFresh(world, config);
+        DemoClinicActions.EnableFresh(world, config);
         int playerIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
         var player = world.Characters[playerIndex];
         var organizationId = player.OrganizationId;

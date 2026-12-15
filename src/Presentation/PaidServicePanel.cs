@@ -11,24 +11,30 @@ public partial class PaidServicePanel : VBoxContainer
     private readonly OptionButton providers = new(), services = new(), materials = new();
     private readonly Label details = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart };
     private readonly Button submit = new() { Text = "確認報價並委託（主角）" };
+    private readonly CheckBox useClinic = new() { Text = "使用現地醫館", ButtonPressed = true, Visible = false };
     private string[] providerIds = [], serviceIds = [];
     public string DisplayText => details.Text;
     internal bool CanRequest => !submit.Disabled;
     public override void _Ready()
     {
         AddChild(new Label { Text = "同地專職服務｜開始保留材料與費用，成功後付款交付；失敗／受襲全額退款" });
-        var row = new HFlowContainer(); AddChild(row); row.AddChild(providers); row.AddChild(services); row.AddChild(materials); row.AddChild(submit);
+        var row = new HFlowContainer(); AddChild(row); row.AddChild(providers); row.AddChild(services); row.AddChild(materials); row.AddChild(useClinic); row.AddChild(submit);
         materials.AddItem("我提供材料（只付手工費）"); materials.AddItem("師傅提供材料（材料費＋手工費）");
         AddChild(details); providers.ItemSelected += _ => Refresh(ReadWorld()); services.ItemSelected += _ => Refresh(ReadWorld()); materials.ItemSelected += _ => Refresh(ReadWorld());
         submit.Pressed += Request;
+        useClinic.Toggled += _ => Refresh(ReadWorld());
     }
     private ActionIntent? Intent(WorldState w)
     {
         if (providers.Selected < 0 || services.Selected < 0 || providers.Selected >= providerIds.Length || services.Selected >= serviceIds.Length || w.PaidServiceRules is null) return null;
         var source = materials.Selected == 0 ? ServiceMaterialSource.Client : ServiceMaterialSource.Provider;
         string service = serviceIds[services.Selected];
-        return new($"ui-service:{w.NextSequence}", w.ControlledCharacterId, providerIds[providers.Selected], service, 1, 0, DecisionSource.Player,
-            ActionKind.RequestLifeService, LimitPrice: PaidLifeServices.Quote(w, service, source, w.ControlledCharacterId), ServiceMaterials: source);
+        var provider = w.Characters.FirstOrDefault(actor => actor.Id == providerIds[providers.Selected]);
+        var clinic = provider is not null && useClinic.ButtonPressed && (service is "medical" or "severe-injury")
+            ? DemoClinicActions.AtPhysician(w, provider) : null;
+        return new ActionIntent($"ui-service:{w.NextSequence}", w.ControlledCharacterId, providerIds[providers.Selected], service, 1, 0, DecisionSource.Player,
+            ActionKind.RequestLifeService, LimitPrice: PaidLifeServices.Quote(w, service, source, w.ControlledCharacterId), ServiceMaterials: source)
+            { ClinicId = clinic?.Id };
     }
     public void Request()
     {
@@ -72,11 +78,16 @@ public partial class PaidServicePanel : VBoxContainer
             serviceIds = next;
         }
         var intent = Intent(w); string? error = intent is null ? "請到有專職師傅的地點並選擇服務" : ActionValidator.Validate(w, intent);
+        var clinic = present.FirstOrDefault(person => person.Id == id) is { } provider &&
+            SelectedId(services, serviceIds) is "medical" or "severe-injury" ? DemoClinicActions.AtPhysician(w, provider) : null;
+        useClinic.Visible = clinic is not null;
         submit.Disabled = error is not null;
         details.Text = intent is null ? (present.Length == 0
             ? "此處沒有可委託的專職師傅。六位專職在新建測試的青雲宗；舊存檔不自動新增。"
             : "請選擇師傅、服務及供料方式。") :
             $"總價 {intent.LimitPrice} 錢財｜手工費 {w.PaidServiceRules!.LaborFees[intent.ResourceId]}｜{(intent.ServiceMaterials == ServiceMaterialSource.Client ? "材料由你提供" : "報價已含材料費")}\n{error ?? "可以委託"}";
+        if (clinic is not null)
+            details.Text += $"\n醫館療程床位 {DemoClinicActions.InTreatment(w, clinic.Id)}／{w.HexMap!.DemoClinic!.TreatmentSlots}";
         foreach (var work in w.LifeSystem?.Work.Where(t => t.Service?.ClientId == a.Id) ?? []) details.Text += $"\n委託中：{work.Service!.ServiceId}，剩{GameTimeDisplay.Duration(w, work.DueTick - w.Clock.Tick)}";
     }
 
