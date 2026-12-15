@@ -28,6 +28,14 @@ internal static class LifeSystemIntegrity
             r.Inputs.Any(p=>p.Value<1||p.Value>1000000||!w.Items.Any(i=>i.Id==p.Key))||!w.Items.Any(i=>i.Id==r.Output)||r.Slot is { } slot && EquipmentSlots.Destinations(slot).Count == 0||r.Attack is <0 or >1000000||r.Defense is <0 or >1000000 ||
             r.DesiredStock is <1 or >1000000 || r.DesiredStock is not null && r.Slot is not null ||
             r.RequiredLocation is not (null or "town")))throw new InvalidDataException("Invalid life recipes");
+        if (s.Recipes.Any(recipe => recipe.EquipmentRequirements is { } requirements &&
+            (recipe.Slot is null || w.DemoAttributes is null || requirements.MinimumPhysique is < 0 or > 1000000 ||
+             !Enum.IsDefined(requirements.MinimumStage) || requirements.RequiresWithinCarryLimit && w.HexMap?.TravelLoadRules is null ||
+             requirements.LearnedSkillId is { } skill && WorldSkillMissing(skill))))
+            throw new InvalidDataException("Invalid crafted equipment use requirements.");
+
+        bool WorldSkillMissing(string skill) => w.Methods?.Catalog.Methods.SelectMany(method => method.Skills)
+            .Any(item => item.Id == skill) != true;
         if (s.ExceptionalOintment is { } medicine &&
             (medicine.Quality != MedicineQuality.Exceptional || medicine.HealthRestored is < 1 or > 100 ||
                 medicine.MinimumPharmacyLevel is < 1 or > 1000 ||

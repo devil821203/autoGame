@@ -659,3 +659,5 @@ Demo `organizations/playable-demo-member-welfare.json` 控制組織治理可實�
 `economy/playable-demo-continue-trade-after-savings.json` 僅為新 Demo 啟用。普通藥草行商即使已達存款目標，若有扣除自療保留後的餘量，可依既有有效報價寄售或攜貨到場。外區路徑必須本人已知且路糧充足。缺欄的舊存檔仍使用原規則。
 
 `life/playable-demo-graded-ointment.json` 控制粗製、精製與上品藥膏的材料、工期、製藥門檻、藥物 ID 及對普通藥膏的療效倍率。現行 Demo 候選倍率為 0.5／1.25／1.5。獨立的極品設定及普通藥膏保持原來源。新建世界保存計算後的效果，舊檔缺欄沿用既有藥物；階級只改本款回復量。
+
+`life/playable-demo-heavy-sword.json` 是 Demo 重鐵雙手劍的品項與配方。配置候選為4份鐵料、5刻、攻9防1、筋骨12、凡人可用且須習得柳溪劍法。經現有城鎮製作、庫存、格位與負重規則。新存檔保存選用條件，舊裝備配方缺欄仍適用舊規則。

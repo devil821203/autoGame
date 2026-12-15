@@ -37,13 +37,19 @@ public static class LifeUtility
                     yield return Offer(ActionKind.UseMedicine, a.Id, suitable.ItemId, missing / 3.0, "自用已持有且適合氣血缺口的藥膏");
             }
         }
+        bool SlotAvailable(string equipmentSlot) =>
+            (equipmentSlot != "two-handed-weapon" || EquipmentSlots.Equipped(a, EquipmentSlot.OffHand) is null) &&
+            (equipmentSlot != "off-hand" || !o.OwnedEquipment.Any(gear => gear.Id == a.CraftedWeaponId && gear.Slot == "two-handed-weapon")) &&
+            EquipmentSlots.Destinations(equipmentSlot).Any(slot => EquipmentSlots.Equipped(a, slot) is null);
+
         foreach(var g in o.OwnedEquipment)
-            if(g.Slot=="weapon"&&a.EquippedWeaponId is null&&a.CraftedWeaponId is null||g.Slot=="armor"&&a.EquippedArmorId is null)
+            if (!EquipmentSlots.Contains(a, g.Id) && SlotAvailable(g.Slot))
                 yield return Offer(ActionKind.EquipCraftedItem,a.Id,g.Id,8*a.CombatDrive,"穿用已持有裝備提升安全，不消耗新材料");
         foreach(var r in o.Recipes)
         {
             bool need=r.Slot=="weapon"?a.EquippedWeaponId is null&&a.CraftedWeaponId is null&&!o.OwnedEquipment.Any(g=>g.Slot=="weapon"):
                 r.Slot=="armor"?a.EquippedArmorId is null&&!o.OwnedEquipment.Any(g=>g.Slot=="armor"):
+                r.Slot is { } slot ? SlotAvailable(slot) && !o.OwnedEquipment.Any(g => g.Slot == slot) :
                 o.Stock.GetValueOrDefault(r.Output)<(r.DesiredStock ?? (r.Output=="ointment"?2:1));
             if(!need||r.Inputs.Any(p=>o.Stock.GetValueOrDefault(p.Key)<p.Value))continue;
             double benefit=r.Slot is not null?(4*a.CombatDrive+a.GrowthWeight):(2*a.Caution+a.GrowthWeight);

@@ -1,0 +1,20 @@
+{
+  "Item": { "Id": "heavy-iron-sword", "Name": "重鐵劍", "Category": "武器" },
+  "Recipe": {
+    "Id": "craft-heavy-iron-sword",
+    "Skill": "Smithing",
+    "Inputs": { "iron-material": 4 },
+    "Output": "heavy-iron-sword",
+    "Ticks": 5,
+    "Slot": "two-handed-weapon",
+    "Attack": 9,
+    "Defense": 1,
+    "RequiredLocation": "town",
+    "EquipmentRequirements": {
+      "MinimumPhysique": 12,
+      "MinimumStage": "Mortal",
+      "LearnedSkillId": "LiuxiSword",
+      "RequiresWithinCarryLimit": true
+    }
+  }
+}

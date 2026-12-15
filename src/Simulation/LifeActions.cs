@@ -36,6 +36,16 @@ internal static class LifeActions
         life.GradedOintments = definitions.OrderBy(item => item.Quality).ToArray();
     }
 
+    internal static void EnableHeavySword(WorldState world, GameConfiguration configuration)
+    {
+        var setup = configuration.Read<DemoEquipmentSetup>(DemoEquipmentSetup.HeavySwordPath);
+        if (setup is not { Item: { } item, Recipe: { Slot: "two-handed-weapon", EquipmentRequirements: not null } recipe } ||
+            item.Id != recipe.Output || world.Items.Any(existing => existing.Id == item.Id))
+            throw new InvalidDataException($"{DemoEquipmentSetup.HeavySwordPath}: invalid heavy sword item or recipe.");
+        world.Items.Add(item);
+        world.LifeSystem!.Recipes.Add(recipe);
+    }
+
     private static int? ImmediateMedicineHealing(WorldState world, string item) =>
         item == "ointment" ? world.LifeSkillRules!.OintmentHealing :
         world.LifeSystem!.AlternateOintment(item)?.HealthRestored;
@@ -106,9 +116,28 @@ internal static class LifeActions
         var gear=life.Equipment.SingleOrDefault(g=>g.Id==i.ResourceId);
         if(gear is null||Inventory.Balance(w,a.Id,gear.Id)!=1)return "Equipment not owned";
         if (i.Kind == ActionKind.EquipCraftedItem)
-            return EquipmentSlots.Contains(a, gear.Id) || FindEquipSlot(a, gear, life) is null
-                ? "This equipment is already in use or its slot is occupied" : null;
+        {
+            if (EquipmentSlots.Contains(a, gear.Id) || FindEquipSlot(a, gear, life) is null)
+                return "This equipment is already in use or its slot is occupied";
+            var definition = life.Recipes.Single(recipe => recipe.Id == gear.DefinitionId);
+            return CanUseEquipment(w, a, definition.EquipmentRequirements);
+        }
         return EquipmentSlots.Contains(a, gear.Id) ? null : "Equipment not equipped";
+    }
+
+    private static string? CanUseEquipment(WorldState world, CharacterState actor, EquipmentUseRequirements? requirements)
+    {
+        if (requirements is null) return null;
+        if (actor.MortalCultivation is not { } development || development.Stage < requirements.MinimumStage)
+            return $"境界未達裝備需求（{requirements.MinimumStage}）。";
+        if (requirements.MinimumPhysique > 0 && (world.DemoAttributes?.Attributes.SingleOrDefault(item => item.Id == DemoAttribute.Physique) is not { } physique ||
+            DemoAttributeCalculator.Value(world, actor, physique).EffectiveValue < requirements.MinimumPhysique))
+            return $"筋骨未達裝備需求（{requirements.MinimumPhysique}）。";
+        if (requirements.LearnedSkillId is { } skill && world.Methods?.Learners.GetValueOrDefault(actor.Id)?.ContainsKey(skill) != true)
+            return "尚未習得此裝備所需招式。";
+        if (requirements.RequiresWithinCarryLimit && DemoTravelLoad.For(world, actor) is not { Overloaded: false })
+            return "目前負重超出可裝備上限。";
+        return null;
     }
     internal static void Execute(WorldState w,ActionIntent i)
     {

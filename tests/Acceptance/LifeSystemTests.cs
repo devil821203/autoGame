@@ -11,6 +11,55 @@ internal static class LifeSystemTests
     static void Begin(SimulationEngine e,ActionIntent i){e.Submit(i);var r=e.Step(false);Check(r.Single(x=>x.IntentId==i.Id).Accepted,"Rejected "+i.Kind+": "+r.Single(x=>x.IntentId==i.Id).Reason);}
     static void Stock(WorldState w,string owner,string item,long qty)=>w.Ledger.Add(new(w.NextSequence++,0,"test-stock:"+w.NextSequence,"$genesis",owner,item,qty,"Genesis"));
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("QT-C04 a real Demo heavy sword checks physique, learned use and current load before equipping", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "smith");
+            var world = PlayableDemoScenario.Create("重劍裝備條件", 73419, role, config);
+            var setup = config.Read<DemoEquipmentSetup>(DemoEquipmentSetup.HeavySwordPath);
+            var requirement = setup.Recipe.EquipmentRequirements!;
+            string actor = world.ControlledCharacterId;
+            int index = world.Characters.FindIndex(item => item.Id == actor);
+            world.Characters[index] = world.Characters[index] with
+                { HexPosition = world.HexMap!.Regional!.Regions[0].Town, DemoLocationId = "town" };
+            foreach (var (material, quantity) in setup.Recipe.Inputs) Stock(world, actor, material, quantity);
+            const string craftId = "forge-qualified-heavy-sword";
+            var engine = new SimulationEngine(world);
+            var craft = engine.ExecutePlayerActivity(I(craftId, ActionKind.CraftLifeItem, setup.Recipe.Id, actor, actor));
+            Check(craft.Accepted, craft.Reason);
+            for (int step = 0; step < 8 && engine.Snapshot().LifeSystem!.Work.Any(work => work.Intent.Id == craftId); step++)
+                engine.Step();
+            var forged = engine.Snapshot();
+            string item = "gear:" + craftId;
+            Check(forged.LifeSystem!.Equipment.Any(gear => gear.Id == item && gear.Slot == "two-handed-weapon"),
+                "Qualified workshop did not produce a real weapon instance");
+            var equip = I("equip-qualified-heavy-sword", ActionKind.EquipCraftedItem, item, actor, actor);
+            Check(ActionValidator.Validate(forged, equip)?.Contains("筋骨", StringComparison.Ordinal) == true, "Weak actor passed the physique gate");
+            var person = forged.Characters[index];
+            var physique = forged.DemoAttributes!.Attributes.Single(stat => stat.Id == DemoAttribute.Physique);
+            var development = person.MortalCultivation!;
+            int levelsNeeded = (int)decimal.Ceiling((requirement.MinimumPhysique -
+                DemoAttributeCalculator.Value(forged, person, physique).EffectiveValue) / physique.BodyPerLevel);
+            long experience = Enumerable.Range(0, levelsNeeded).Sum(offset =>
+                MortalCultivationCalculator.Threshold(development.BodyLevel + offset, forged.MortalTrainingRules!));
+            forged.Characters[index] = person with { MortalCultivation = MortalCultivationCalculator.GainAttributeExperience(
+                development, MortalAttribute.Strength, experience, forged.MortalTrainingRules!) };
+            Check(ActionValidator.Validate(forged, equip)?.Contains("招式", StringComparison.Ordinal) == true, "Untrained actor passed the skill gate");
+            forged.Methods!.Learners[actor][requirement.LearnedSkillId!] = 0;
+            var highRealmOnly = WorldCodec.Clone(forged);
+            int recipeIndex = highRealmOnly.LifeSystem!.Recipes.FindIndex(recipe => recipe.Id == setup.Recipe.Id);
+            highRealmOnly.LifeSystem.Recipes[recipeIndex] = setup.Recipe with
+                { EquipmentRequirements = requirement with { MinimumStage = CultivationStage.Cultivator } };
+            Check(ActionValidator.Validate(highRealmOnly, equip)?.Contains("境界", StringComparison.Ordinal) == true,
+                "A mortal met an equipment requirement for the first realm");
+            var overweight = WorldCodec.Clone(forged);
+            Stock(overweight, actor, "wood", overweight.HexMap!.TravelLoadRules!.MaximumWeight + 1L);
+            Check(ActionValidator.Validate(overweight, equip)?.Contains("負重", StringComparison.Ordinal) == true, "An overloaded actor could wield the blade");
+            var restored = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(forged)));
+            var equipped = restored.ExecutePlayerActivity(equip);
+            Check(equipped.Accepted && EquipmentSlots.OffHandLocked(restored.Snapshot().Characters[index], restored.Snapshot().LifeSystem!),
+                "A qualified actor could not wield the configured two-handed blade: " + equipped.Reason);
+        }),
         ("QT-D02 graded ointment recipes produce independently consumed and persisted qualities", () =>
         {
             var config = GameConfiguration.Find();

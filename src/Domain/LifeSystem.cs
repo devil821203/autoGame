@@ -9,12 +9,22 @@ public sealed record GradedMedicineSetup(ItemDefinition Item, LifeRecipe Recipe,
 {
     public const string ConfigurationPath = "life/playable-demo-graded-ointment.json";
 }
+public sealed record DemoEquipmentSetup(ItemDefinition Item, LifeRecipe Recipe)
+{
+    public const string HeavySwordPath = "life/playable-demo-heavy-sword.json";
+}
+public sealed record EquipmentUseRequirements(int MinimumPhysique, CultivationStage MinimumStage,
+    string? LearnedSkillId, bool RequiresWithinCarryLimit);
 public sealed record LifeRecipe(string Id, LifeSkillKind Skill, Dictionary<string,long> Inputs, string Output,
     int Ticks, string? Slot = null, int Attack = 0, int Defense = 0,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     long? DesiredStock = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    string? RequiredLocation = null);
+    string? RequiredLocation = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public EquipmentUseRequirements? EquipmentRequirements { get; init; }
+}
 public sealed record LifeOptions(int TreatmentTicks = 2, int SevereTreatmentTicks = 5, int SevereHerbs = 3,
     int SevereOintment = 1, int SevereHealing = 20, int ExperiencePerCompletion = 10,
     double FineChance = .25, double SuperiorChance = .05, double QualityChancePerLevel = .03,
