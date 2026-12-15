@@ -686,3 +686,5 @@ economy/playable-demo-frontier-commerce.json 以分區群系配置開局幣60、
 - `life/playable-demo-injuries.json` 新列三級以上療程工時候選 5／6／7 刻，沿用各級醫術最低等級及藥材，完成後依該級休養時間；舊資料缺工時採原療程時數。
 - `organizations/playable-demo-village-recruitment.json` 的 `ExtraSlotsPerSettlementLevel` 為每級在第一級以上增量候選 2，仍受合格人口及影響力配額限制；已開視窗保留開設額度，降級限制新增。
 - `organizations/playable-demo-relationships.json` 的選填 `Decay` 設定每 15 日的五維向零變化，好感／信任／敬畏／仇恨各 1、熟悉 2，現有師徒的間隔為兩倍。缺配置或無日曆的快照維持既有分數。
+
+- `life/playable-demo-crops.json` 是 Demo 藥草田候選。平地、普通以上淡水、靈氣存量至少1，備種實耗藥草，播種耗1份種苗與3行動點，3日後收成3份藥草與耗2行動點。施工也須支付木材及錢財。設定快照保留至後續播種，既有存檔缺藥田規則時沿原行為。
