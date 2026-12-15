@@ -322,6 +322,7 @@ public static class DemoSoakAudit
             };
         }).ToArray();
         var hunting = world.HexMap?.DemoWildHunting;
+        var frontierTrade = world.HexMap?.Regional?.Frontier?.Commerce;
         var hideSupply = hunting?.Hunts.Where(hunt => hunt.ActionId.StartsWith("hide-hunt:", StringComparison.Ordinal))
             .GroupBy(hunt => hunt.Site).OrderBy(group => group.Key.Q).ThenBy(group => group.Key.R)
             .Select(group =>
@@ -349,6 +350,28 @@ public static class DemoSoakAudit
             {
                 MinimumAbundance = hunting.Rules.MarketMinimumAbundance ?? 1,
                 Sites = hideSupply
+            },
+            FrontierCommerce = frontierTrade is null ? null : new
+            {
+                frontierTrade.LastPeriod,
+                Points = frontierTrade.Points.Select(point => new
+                {
+                    point.AccountId, point.BiomeId,
+                    Published = point.PublishedAtSequence.HasValue,
+                    Money = Inventory.Balance(world, point.AccountId, "spirit-stone"),
+                    Stock = frontierTrade.Rules.Industries.Single(industry => industry.BiomeId == point.BiomeId)
+                        .Commodities.Select(item => new
+                        {
+                            item.ItemId, Available = Inventory.Balance(world, point.AccountId, item.ItemId)
+                        }).ToArray()
+                }).ToArray(),
+                Shipments = (frontierTrade.Caravans ?? []).GroupBy(caravan => (caravan.Import, caravan.Status, caravan.ReturnReason))
+                    .OrderBy(group => group.Key.Import).ThenBy(group => group.Key.Status).ThenBy(group => group.Key.ReturnReason)
+                    .Select(group => new
+                    {
+                        group.Key.Import, Status = group.Key.Status.ToString(), Reason = group.Key.ReturnReason?.ToString(),
+                        Count = group.Count(), Cargo = group.Sum(item => item.Quantity), Money = group.Sum(item => item.Money)
+                    }).ToArray()
             },
             FillCount = book.Fills.Count, FilledUnits = book.Fills.Sum(f => f.Quantity)
         });
