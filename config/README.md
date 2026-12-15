@@ -665,3 +665,9 @@ Demo `organizations/playable-demo-member-welfare.json` 控制組織治理可實�
 `settlements/playable-demo-shop-tax.json` 定義新 Demo 的獨立聚落商鋪購買稅。候選稅率10%與最高影響力減免50%，計算以萬分比、向下取整。買家付貨款與實際稅額，稅入村落財務帳戶。缺欄的舊存檔維持原行為。
 
 `world/playable-demo-wild-hunting.json` 的 `RareForestHide` 適用於會出獸皮的林地狩獵。Demo 候選為命中後獨立5%追加1份，同一行動一次入帳，不改原小獵物成功率、耗損或未命中遭遇；舊檔缺欄沒有這個額外結果。
+
+Demo 新局設定 life/playable-demo-qi-tonic.json 指定候選回炁飲，材料三份藥草、三刻、製藥一級及回復六點。首次突破、非戰鬥及有效上限由核心驗證。舊存檔缺欄維持原行為。
+
+organizations/playable-demo-nonaggression-days.json 設定組織首領雙方同意的期限，候選10日，合法1～120日。舊世界缺欄維持未啟用。
+
+settlements/playable-demo-shop-tax.json 的候選交易稅率與減免上限為1000及5000基點。TaxSales 開啟商鋪出售稅，由賣方實收款支付至村落帳戶。舊快照缺欄延續既有購買稅。
