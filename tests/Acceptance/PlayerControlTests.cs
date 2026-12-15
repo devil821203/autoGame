@@ -33,6 +33,41 @@ internal static class PlayerControlTests
     private static void Check(bool value,string message){if(!value)throw new Exception(message);}
     private static ActionIntent Train(string id,string actor="player",DecisionSource source=DecisionSource.Player,long count=1)=>new(id,actor,actor,"method:QingyunFist",count,0,source,ActionKind.TrainMortalAttribute);
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("QT-B04 an explicit action supersedes an unstarted routine choice and preserves the original strategy", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "merchant");
+            var world = PlayableDemoScenario.Create("玩家指定行動", 73419, role, config);
+            string player = world.ControlledCharacterId;
+            string recipient = world.Characters.First(actor => actor.Id != player && !actor.Hostile && actor.MonsterKind == MonsterKind.None).Id;
+            long cash = Inventory.Balance(world, player, "spirit-stone");
+            Check(cash > 0, "Fixture requires finite funds");
+            var abandoned = new ActionIntent("ordinary-before-direct", player, recipient, "spirit-stone", cash, 0, DecisionSource.Player);
+            world.Pending.Add(new(world.NextSequence++, abandoned) { PlayerAutonomy = true });
+            var paused = new SimulationEngine(world);
+            paused.SetPlayerAutonomy(false);
+            paused.AdvanceTo(DiscreteTime.SecondsPerStep(world));
+            Check(paused.Snapshot().Pending.All(queued => queued.Intent.Id != abandoned.Id) &&
+                !paused.Snapshot().Ledger.Any(row => row.ActionId == abandoned.Id), "Pausing let a queued routine choice use assets");
+            var engine = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(world)));
+            var priorities = AutonomousPriority.Preset().Select(priority => priority with { Enabled = false }).ToArray();
+            var goal = new InventoryGoal(InventoryGoalHorizon.Short, "herb", 1);
+            engine.SavePlayerStrategy(player, priorities, [goal]);
+            engine.SetPlayerAutonomy(true);
+            var order = abandoned with { Id = "first-directed-transfer", Quantity = 1 };
+            string before = WorldCodec.Digest(engine.Snapshot());
+            Check(!engine.ExecutePlayerActivity(order with { Quantity = cash + 1 }).Accepted &&
+                WorldCodec.Digest(engine.Snapshot()) == before, "An invalid explicit command discarded existing work or moved resources");
+            var result = engine.ExecutePlayerActivity(order);
+            Check(result.Accepted, result.ToString());
+            var final = engine.Snapshot();
+            var actor = final.Characters.Single(item => item.Id == player);
+            Check(final.Ledger.Count(row => row.ActionId == order.Id && row.To == recipient && row.Quantity == 1) == 1 &&
+                !final.Ledger.Any(row => row.ActionId == abandoned.Id) && !final.ProcessedIntentIds.Contains(abandoned.Id),
+                "Unstarted routine work used the directed action's assets");
+            Check(final.PlayerAutoSchedule && actor.AutonomousPriorities!.SequenceEqual(priorities) &&
+                actor.InventoryGoals!.SequenceEqual([goal]), "Directed activity rewrote the original strategy");
+        }),
         ("QT-B03 the first unmet inventory goal chooses only a feasible order in its ranked category", () =>
         {
             var world = PlayerControlScenario.Create();

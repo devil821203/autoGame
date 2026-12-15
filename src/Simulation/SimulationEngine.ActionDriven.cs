@@ -18,6 +18,8 @@ public sealed partial class SimulationEngine
         lock (gate) {
             if(enabled&&PlayerControl.NeedsSelection(state))throw new InvalidOperationException("請先選擇有資格的角色");
             state.PlayerAutoSchedule = enabled;
+            if (!enabled && state.DemoAttributes is not null)
+                DiscardRoutinePlayerChoices(state, state.ControlledCharacterId);
             if (enabled || state.Characters.Any(actor => AutonomousDecisions.RequiresManualPlayerCare(state, actor)))
                 EventDecisions.Request(state,state.ControlledCharacterId,DecisionTrigger.PlayerAutonomy);
             else if(state.Time?.EventDecisions is {} mode){mode.Ready.Remove(state.ControlledCharacterId);EventScheduler.Cancel(state.Time.DiscreteEvents!, EventDecisions.RetryKey(state.ControlledCharacterId));}
@@ -39,6 +41,8 @@ public sealed partial class SimulationEngine
             var original = WorldCodec.Clone(state);
             var previousDiagnostics = LastDiagnostics;
             try {
+                if (state.DemoAttributes is not null && !TimeActions.IsBattleCommand(intent.Kind))
+                    DiscardRoutinePlayerChoices(state, intent.ActorId);
                 Submit(intent);
                 bool preciseLife=!TimeActions.IsBattleCommand(intent.Kind)&&(PreciseScheduledAction(state,intent.Kind)||state.Time.IndependentLifeEvents&&(LifeActions.IsWork(intent.Kind)||intent.Kind==ActionKind.RequestLifeService));
                 IReadOnlyList<ActionResult> results;
@@ -60,6 +64,17 @@ public sealed partial class SimulationEngine
             } catch { state = original; LastDiagnostics = previousDiagnostics; throw; }
         }
     }
+
+    private static void DiscardRoutinePlayerChoices(WorldState world, string actorId) =>
+        world.Pending.RemoveAll(queued => queued.PlayerAutonomy && queued.Intent.ActorId == actorId &&
+            IsRoutinePlayerChoice(queued.Intent));
+
+    private static bool IsRoutinePlayerChoice(ActionIntent candidate) =>
+        AutonomousActionCategories.For(candidate.Kind) is not (AutonomousActionCategory.Survival or
+            AutonomousActionCategory.Treatment or AutonomousActionCategory.Rest) &&
+        candidate.ResourceId is not ("food" or "ointment" or "bleeding-powder") &&
+        candidate.Plan?.ResumeTravelTarget is null;
+
     private static bool PlayerActivityBusy(WorldState w)
     {
         string id = w.ControlledCharacterId;
