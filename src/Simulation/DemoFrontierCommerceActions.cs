@@ -56,17 +56,20 @@ internal static class DemoFrontierCommerceActions
         if (period <= commerce.LastPeriod || tick % interval != 0) return;
         foreach (var point in commerce.Points)
         {
-            if (point.PublishedAtSequence is not null) continue;
             string id = PeriodId(point, period);
-            foreach (var commodity in Industry(commerce.Rules, point).Commodities)
+            var industry = Industry(commerce.Rules, point);
+            if (point.PublishedAtSequence is null)
             {
-                long balance = Inventory.Balance(world, point.AccountId, commodity.ItemId);
-                long used = Math.Min(balance, commodity.Consumed);
-                long made = Math.Min(Math.Max(0, commodity.Capacity - (balance - used)), commodity.Produced);
-                Credit(world, id, point.AccountId, "consumed", commodity.ItemId, used, ConsumptionReason);
-                Credit(world, id, ProductionSource, point.AccountId, commodity.ItemId, made, ProductionReason);
+                foreach (var commodity in industry.Commodities)
+                {
+                    long balance = Inventory.Balance(world, point.AccountId, commodity.ItemId);
+                    long used = Math.Min(balance, commodity.Consumed);
+                    long made = Math.Min(Math.Max(0, commodity.Capacity - (balance - used)), commodity.Produced);
+                    Credit(world, id, point.AccountId, "consumed", commodity.ItemId, used, ConsumptionReason);
+                    Credit(world, id, ProductionSource, point.AccountId, commodity.ItemId, made, ProductionReason);
+                }
             }
-            DemoFrontierCaravans.TryDispatch(world, commerce, point, Industry(commerce.Rules, point), id);
+            DemoFrontierCaravans.TryDispatch(world, commerce, point, industry, id);
         }
         commerce.LastPeriod = period;
     }

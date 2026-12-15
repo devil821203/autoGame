@@ -365,11 +365,12 @@ public static class DemoSoakAudit
                             item.ItemId, Available = Inventory.Balance(world, point.AccountId, item.ItemId)
                         }).ToArray()
                 }).ToArray(),
-                Shipments = (frontierTrade.Caravans ?? []).GroupBy(caravan => (caravan.Import, caravan.Status, caravan.ReturnReason))
+                Shipments = (frontierTrade.Caravans ?? []).GroupBy(caravan =>
+                        (caravan.Import, caravan.Status, caravan.ReturnReason, Materialized: caravan.MaterializedDepot.HasValue))
                     .OrderBy(group => group.Key.Import).ThenBy(group => group.Key.Status).ThenBy(group => group.Key.ReturnReason)
                     .Select(group => new
                     {
-                        group.Key.Import, Status = group.Key.Status.ToString(), Reason = group.Key.ReturnReason?.ToString(),
+                        group.Key.Import, group.Key.Materialized, Status = group.Key.Status.ToString(), Reason = group.Key.ReturnReason?.ToString(),
                         Count = group.Count(), Cargo = group.Sum(item => item.Quantity), Money = group.Sum(item => item.Money)
                     }).ToArray()
             },

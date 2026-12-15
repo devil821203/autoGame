@@ -113,6 +113,22 @@ internal static class SettlementTests
                     saved.Ledger.Count(row => row.ActionId == caravan.Id) == 2 &&
                     caravan.ArrivalTick > caravan.DispatchTick, "Dispatch did not reserve separate goods and funds for a real route");
                 engine = new SimulationEngine(saved);
+                if (returnRisk == 0)
+                {
+                    var map = saved.HexMap!;
+                    var inward = caravan.Border.Neighbors().First(cell => cell.R == caravan.Border.R - 1 &&
+                        map.Tiles.Any(tile => tile.Coord == cell && HexNavigation.Passable(tile)));
+                    int playerIndex = saved.Characters.FindIndex(actor => actor.Id == saved.ControlledCharacterId);
+                    var player = saved.Characters[playerIndex];
+                    saved.Characters[playerIndex] = player with
+                        { HexPosition = inward, RegionId = RegionGeometry.At(map, inward)!.Id, DemoLocationId = RegionGeometry.LocalPlace(map, inward) };
+                    engine = new SimulationEngine(saved);
+                    var journey = engine.ExecutePlayerActivity(new("publish-during-caravan", player.Id, caravan.Border.ToString(),
+                        "travel", 1, 0, DecisionSource.Player, ActionKind.Travel));
+                    Check(journey.Accepted && engine.Snapshot().HexMap!.Regional!.Frontier!.Commerce!.Points
+                        .Single(item => item.AccountId == point.AccountId).PublishedAtSequence is not null,
+                        "The normal travel entry did not expose this frontier while its caravan was in transit");
+                }
                 Advance(engine, caravan.ArrivalTick * step);
                 var received = WorldCodec.Clone(engine.Snapshot());
                 var closed = received.HexMap!.Regional!.Frontier!.Commerce!.Caravans!.Single(item => item.Id == caravan.Id);
@@ -128,6 +144,17 @@ internal static class SettlementTests
                 Advance(engine, (caravan.ArrivalTick + world.Time.Rules.TicksPerDay) * step);
                 Check(engine.Snapshot().Ledger.Count(row => row.ActionId == caravan.Id) == 4,
                     "A completed caravan settled again after resuming");
+                if (delivered)
+                {
+                    Advance(engine, 2 * dispatchTime);
+                    var physical = WorldCodec.Clone(engine.Snapshot());
+                    var next = physical.HexMap!.Regional!.Frontier!.Commerce!.Caravans!
+                        .Single(item => item.TradingPointId == point.AccountId && item.Id != caravan.Id);
+                    Check(next.Status == FrontierCaravanStatus.InTransit && next.MaterializedDepot is not null &&
+                        physical.Ledger.All(row => row.To != point.AccountId || row.Tick != 2 * caravan.DispatchTick ||
+                            row.Reason != "FrontierCommodityProduced"),
+                        "Traffic did not continue over real tiles, or the materialized point reproduced abstract goods");
+                }
             }
         }),
         ("QT-F03 abstract frontier trade owns finite assets and publication stops abstract production", () =>

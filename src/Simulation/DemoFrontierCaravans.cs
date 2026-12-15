@@ -23,7 +23,7 @@ internal static class DemoFrontierCaravans
             var anchor = map.Sites.Single(site => site.Id == town.SiteId).Anchor;
             var (seller, buyer) = Parties(caravan, town);
             FrontierCaravanReturnReason? failure = null;
-            if (Route(map, caravan.Border, anchor) <= 0)
+            if (Route(map, caravan.MaterializedDepot ?? caravan.Border, anchor) <= 0)
                 failure = FrontierCaravanReturnReason.RouteUnavailable;
             else if (Roll(map.Regional!.Seed, caravan.Id + ":route") < rules.ReturnRiskPercent)
                 failure = FrontierCaravanReturnReason.TransitRisk;
@@ -92,11 +92,29 @@ internal static class DemoFrontierCaravans
         int size = map.Regional.Frontier!.Rules.ChunkSize;
         long firstColumn = (long)point.Address.Q * size;
         int lastRow = map.Regional.Rules.Height - 1;
-        var border = map.Tiles.Where(tile => tile.Coord.R == lastRow && tile.Coord.Q >= firstColumn &&
+        var borders = map.Tiles.Where(tile => tile.Coord.R == lastRow && tile.Coord.Q >= firstColumn &&
             tile.Coord.Q < firstColumn + size && HexNavigation.Passable(tile))
-            .MinBy(tile => (tile.Coord.DistanceTo(region.Town), tile.Coord.Q));
-        long route = border is null ? 0 : Route(map, border.Coord, region.Town);
-        if (border is null || route <= 0)
+            .OrderBy(tile => tile.Coord.DistanceTo(region.Town)).ThenBy(tile => tile.Coord.Q).ToArray();
+        HexCoord? depot = null;
+        HexTile? border = null;
+        long route = 0;
+        foreach (var candidateBorder in borders)
+        {
+            if (point.PublishedAtSequence is not null)
+            {
+                depot = candidateBorder.Coord.Neighbors().Where(cell => cell.R == lastRow + 1 && cell.Q >= firstColumn &&
+                        cell.Q < firstColumn + size && map.Tiles.Any(tile => tile.Coord == cell && HexNavigation.Passable(tile)))
+                    .Select(cell => (HexCoord?)cell).OrderBy(cell => cell!.Value.Q).FirstOrDefault();
+                if (depot is null) continue;
+            }
+            route = Route(map, depot ?? candidateBorder.Coord, region.Town);
+            if (route > 0)
+            {
+                border = candidateBorder;
+                break;
+            }
+        }
+        if (border is null)
         {
             ActionExecutor.Emit(world, id, "FrontierCaravanNoRoute", town.Id);
             return;
@@ -106,7 +124,8 @@ internal static class DemoFrontierCaravans
         long ticksPerDay = world.Time!.Rules.TicksPerDay;
         long arrival = checked(world.Clock.Tick + Math.Max(rules.MinimumTravelDays, 1 + (route - 1) / ticksPerDay) * ticksPerDay);
         var caravan = new DemoFrontierCaravan(id, point.AccountId, town.Id, candidate.Import, candidate.Item, candidate.Quantity,
-            checked(candidate.Quantity * candidate.Unit), world.Clock.Tick, arrival, border.Coord, route);
+            checked(candidate.Quantity * candidate.Unit), world.Clock.Tick, arrival, border.Coord, route)
+            { MaterializedDepot = depot };
         var (seller, buyer) = Parties(caravan, town);
         Move(world, id, seller, Escrow(id), caravan.ItemId, caravan.Quantity, Reserved);
         Move(world, id, buyer, Escrow(id), "spirit-stone", caravan.Money, Reserved);
@@ -168,6 +187,10 @@ internal static class DemoFrontierCaravans
                 site.Anchor != host.Town || world.Organizations.Single(owner => owner.Id == point.AccountId).RegionId != host.Id ||
                 caravan.Border.R != topology.Rules.Height - 1 ||
                 HexChunkAddress.FromCell(caravan.Border, size, size).ChunkQ != point.Address.Q ||
+                caravan.MaterializedDepot is { } depot && (point.PublishedAtSequence is null ||
+                    !caravan.Border.IsAdjacentTo(depot) || depot.R != topology.Rules.Height ||
+                    HexChunkAddress.FromCell(depot, size, size).ChunkQ != point.Address.Q ||
+                    !map.Tiles.Any(tile => tile.Coord == depot && HexNavigation.Passable(tile))) ||
                 !Enum.IsDefined(caravan.Status) || caravan.Quantity <= 0 ||
                 (caravan.Status == FrontierCaravanStatus.Returned) != caravan.ReturnReason.HasValue ||
                 caravan.ReturnReason is { } failure && !Enum.IsDefined(failure) ||
@@ -193,7 +216,9 @@ internal static class DemoFrontierCaravans
                 record.Length != (caravan.ClosedTick.HasValue ? 2 : 1) ||
                 record.Count(item => item.Tick == caravan.DispatchTick && item.Kind == "FrontierCaravanDeparted" && item.Detail == town.Id) != 1 ||
                 initial.Any(row => entries.Count(entry => entry.Reason == Reserved && entry.Tick == caravan.DispatchTick &&
-                    (point.PublishedAtSequence is null || entry.Sequence < point.PublishedAtSequence) &&
+                    (caravan.MaterializedDepot.HasValue
+                        ? entry.Sequence > point.PublishedAtSequence
+                        : point.PublishedAtSequence is null || entry.Sequence < point.PublishedAtSequence) &&
                     entry.From == row.Item1 && entry.To == reserved && entry.ResourceId == row.Item2 && entry.Quantity == row.Item3) != 1))
                 throw new InvalidDataException("Caravan has no matching goods and money reservations.");
             if (caravan.ClosedTick is { } when)

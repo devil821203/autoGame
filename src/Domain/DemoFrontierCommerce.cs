@@ -20,6 +20,8 @@ public sealed record DemoFrontierCaravan(string Id, string TradingPointId, strin
     long RouteTicks, FrontierCaravanStatus Status = FrontierCaravanStatus.InTransit)
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public HexCoord? MaterializedDepot { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public long? ClosedTick { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public FrontierCaravanReturnReason? ReturnReason { get; init; }
