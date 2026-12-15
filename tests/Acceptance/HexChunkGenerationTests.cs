@@ -17,6 +17,14 @@ internal static class HexChunkGenerationTests
             var oldTiles = map.Tiles.ToArray();
             ulong rng = world.RandomState;
             var probes = new[] { new HexCoord(0, 8), new HexCoord(0, 26), new HexCoord(0, 45) };
+            var firstTile = new HexCoord(-1, probes[0].R);
+            var firstChunk = HexChunkAddress.FromCell(firstTile, rules.ChunkSize, rules.ChunkSize);
+            var firstRegion = RegionalFrontierGeneration.DescribeChunk(topology, firstChunk.ChunkQ, firstChunk.ChunkR);
+            Check(firstRegion is not null && RegionGeometry.At(map, firstTile) is null &&
+                RegionalFrontierGeneration.PublishedBiome(map, firstTile) is null &&
+                RegionalFrontierGeneration.DescribeChunk(topology, 0, 0) is null &&
+                RegionalFrontierGeneration.DescribeChunk(topology, int.MaxValue, 0) is null,
+                "Logical frontier metadata leaked to the map or admitted an unsupported chunk");
             var restored = WorldCodec.Deserialize(WorldCodec.Serialize(world));
             foreach (var probe in probes) RegionalFrontierGeneration.Observe(map, probe);
             foreach (var probe in probes.Reverse()) RegionalFrontierGeneration.Observe(restored.HexMap!, probe);
@@ -30,10 +38,15 @@ internal static class HexChunkGenerationTests
                 return biome is not null &&
                     biome.Id == RegionalFrontierGeneration.PublishedBiome(restored.HexMap!, tile.Coord)?.Id;
             }), "A published terrain template did not reproduce after restoring the world");
-            var chosen = Enumerable.Range(-16, 32).Select(q => RegionalFrontierGeneration.ChooseBiome(topology, q, 0)!.Id).ToHashSet();
+            var chosen = Enumerable.Range(-32, 32).Select(q => RegionalFrontierGeneration.DescribeChunk(topology, q, 0)!.Biome!.Id).ToHashSet();
             Check(chosen.SetEquals(rules.Biomes!.Select(template => template.Id)) &&
                 RegionalFrontierGeneration.PublishedBiome(map, new HexCoord(-100, 8)) is null,
                 "Template selection omitted a known biome or exposed an unpublished cell");
+            var replay = RegionalFrontierGeneration.DescribeChunk(restored.HexMap.Regional!, firstChunk.ChunkQ, firstChunk.ChunkR);
+            Check(replay is not null && firstRegion!.Id == replay.Id && firstRegion.Seed == replay.Seed &&
+                topology.Frontier.Published[firstRegion.Id] == replay.HostingRegionId &&
+                RegionalFrontierGeneration.PublishedBiome(map, firstTile)?.Id == firstRegion.Biome?.Id,
+                "Publishing or restoring chose a different identity for an already planned area");
             Check(newCells.Where(tile => tile.Terrain == HexTerrain.Lake).All(tile =>
             {
                 var address = HexChunkAddress.FromCell(tile.Coord, rules.ChunkSize, rules.ChunkSize);

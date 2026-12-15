@@ -2,6 +2,8 @@ using Cultivation.Domain;
 
 namespace Cultivation.Simulation;
 
+internal sealed record FrontierRegionDescriptor(string Id, string HostingRegionId, ulong Seed, FrontierBiome? Biome);
+
 public static class RegionalFrontierGeneration
 {
     internal const string RulesPath = "world/playable-demo-frontier.json";
@@ -41,13 +43,8 @@ public static class RegionalFrontierGeneration
             if (parts.Length != 3 || parts[0] != "hex" || !int.TryParse(parts[1],out int q) ||
                 !int.TryParse(parts[2],out int r) || new HexCoord(q,r).ToString() != key)
                 throw new InvalidDataException("Invalid frontier chunk address");
-            long left = (long)q * rules.ChunkSize, top = (long)r * rules.ChunkSize;
-            long width = (long)topology.Rules.Regions.Length * topology.Rules.Width;
-            if (left < int.MinValue || top < int.MinValue || left + rules.ChunkSize - 1 > int.MaxValue ||
-                top + rules.ChunkSize - 1 > int.MaxValue ||
-                (left >= 0 && left < width && top >= 0 && top < topology.Rules.Height))
+            if (HostingBand(topology, rules.ChunkSize, q, r) is not { } band)
                 throw new InvalidDataException("Frontier chunk overlaps the initial world or exceeds supported coordinates");
-            int band = (int)(Math.Clamp(left,0,width-1) / topology.Rules.Width);
             if (regionId != topology.Rules.Regions[band].Id)
                 throw new InvalidDataException("Frontier chunk has the wrong geographic region");
         }
@@ -69,14 +66,15 @@ public static class RegionalFrontierGeneration
         if (discovered.Count == 0) return;
 
         var generator = new HexChunkGeneration(topology.Seed, topology.GeneratorVersion);
-        var templates = discovered.ToDictionary(chunk => chunk, chunk => ChooseBiome(topology, chunk.Q, chunk.R));
+        var regions = discovered.ToDictionary(chunk => chunk, chunk => DescribeChunk(topology, chunk.Q, chunk.R) ??
+            throw new InvalidDataException("Cannot publish an invalid frontier address."));
         var draft = generator.PrepareExpansion(map.Tiles, discovered, size, size, (cell, sample) =>
         {
             if (rules.NorthCoast is { } coast && IsOcean(cell, topology.Seed, size, coast))
                 return new HexTile(cell, HexTerrain.Ocean);
             int roll = (int)(sample % 100);
             var address = HexChunkAddress.FromCell(cell, size, size);
-            var biome = templates[(address.ChunkQ, address.ChunkR)];
+            var biome = regions[(address.ChunkQ, address.ChunkR)].Biome;
             int forestPercent = biome?.ForestPercent ?? rules.ForestPercent;
             int desertPercent = biome?.DesertPercent ?? rules.DesertPercent;
             bool forest = roll < forestPercent;
@@ -93,9 +91,8 @@ public static class RegionalFrontierGeneration
         });
         foreach (var chunk in discovered)
         {
-            // Geographic ownership and existing tile order stay stable across saves.
-            int band = Math.Clamp(chunk.Q * size, 0, topology.Regions.Count * topology.Rules.Width - 1) / topology.Rules.Width;
-            frontier.Published.Add(new HexCoord(chunk.Q, chunk.R).ToString(), topology.Regions[band].Id);
+            var region = regions[chunk];
+            frontier.Published.Add(region.Id, region.HostingRegionId);
             map.Tiles.AddRange(tilesByChunk[chunk]);
         }
     }
@@ -106,14 +103,29 @@ public static class RegionalFrontierGeneration
         int size = frontier.Rules.ChunkSize;
         var address = HexChunkAddress.FromCell(cell, size, size);
         return frontier.Published.ContainsKey(new HexCoord(address.ChunkQ, address.ChunkR).ToString())
-            ? ChooseBiome(topology, address.ChunkQ, address.ChunkR) : null;
+            ? DescribeChunk(topology, address.ChunkQ, address.ChunkR)?.Biome : null;
     }
 
-    internal static FrontierBiome? ChooseBiome(RegionalWorldState topology, int q, int r)
+    // Logical identity is available to simulation before publishing tiles. Player observations resolve only published IDs.
+    internal static FrontierRegionDescriptor? DescribeChunk(RegionalWorldState topology, int q, int r)
     {
-        if (topology.Frontier?.Rules.Biomes is not { Length: > 0 } biomes) return null;
+        if (topology.Frontier?.Rules is not { } rules || HostingBand(topology, rules.ChunkSize, q, r) is not { } band)
+            return null;
         var generator = new HexChunkGeneration(topology.Seed ^ BiomeSeedChannel, topology.GeneratorVersion);
-        return biomes[(int)(generator.SampleCell(new(q, r)) % (ulong)biomes.Length)];
+        var address = new HexCoord(q, r);
+        ulong seed = generator.SampleCell(address);
+        var biome = rules.Biomes is { Length: > 0 } biomes ? biomes[(int)(seed % (ulong)biomes.Length)] : null;
+        return new(address.ToString(), topology.Rules.Regions[band].Id, seed, biome);
+    }
+
+    private static int? HostingBand(RegionalWorldState topology, int size, int q, int r)
+    {
+        long left = (long)q * size, top = (long)r * size;
+        long width = (long)topology.Rules.Regions.Length * topology.Rules.Width;
+        if (left < int.MinValue || top < int.MinValue || left + size - 1 > int.MaxValue ||
+            top + size - 1 > int.MaxValue || (left >= 0 && left < width && top >= 0 && top < topology.Rules.Height))
+            return null;
+        return (int)(Math.Clamp(left, 0, width - 1) / topology.Rules.Width);
     }
 
     internal static bool IsOcean(HexCoord cell, ulong seed, int size, FrontierCoastRules coast)
