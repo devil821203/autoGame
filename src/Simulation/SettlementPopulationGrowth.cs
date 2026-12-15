@@ -10,10 +10,14 @@ internal static class SettlementPopulationGrowth
         long groups=Math.Min(value/r.Threshold,(capacity-population)/r.PopulationPerThreshold);
         return (checked((int)groups*r.PopulationPerThreshold),checked(value-groups*r.Threshold));
     }
-    private static long Delta(SettlementPopulationGrowthRules rules, long groups, long minimum, FreshWaterLevel? water)
+    private static long Delta(SettlementPopulationGrowthRules rules, long groups, long minimum, FreshWaterLevel? water,
+        decimal growthAdjustment, decimal? happiness)
     {
         long points = checked((groups - minimum) * rules.PointsPerGroup);
-        return points > 0 && rules.Water is { } limits && water is { } source ? limits.PositiveGrowth(points, source) : points;
+        if (points <= 0) return points;
+        if (rules.Water is { } limits && water is { } source) points = limits.PositiveGrowth(points, source);
+        return happiness is { } score
+            ? checked((long)decimal.Floor(points * (1 + (score - 50) / 50 * growthAdjustment))) : points;
     }
 
     internal static void Advance(WorldState w,SettlementState s)
@@ -25,14 +29,16 @@ internal static class SettlementPopulationGrowth
         long groups=daily.Min(c=>c.Quantity);
         long minimum=checked(s.Population*w.SettlementDailyEconomy.Consumption.Single(c=>c.ResourceId=="food").UnitsPerResident);
         FreshWaterLevel? water = r.Water is null ? null : FreshWater.At(w.HexMap!, w.HexMap!.Sites.Single(site => site.Id == s.SiteId).Anchor);
-        long delta = Delta(r, groups, minimum, water);
+        decimal adjustment = w.SettlementDailyEconomy.Happiness?.MaximumGrowthAdjustment ?? 0;
+        decimal? happiness = adjustment > 0 ? s.Happiness : null;
+        long delta = Delta(r, groups, minimum, water, adjustment, happiness);
         var result=Result(r,s.Population,s.PopulationCapacity,s.GrowthProgress,delta);
         int before=s.Population;
         int? workers=w.SettlementDailyEconomy.Ages?.HoursPerShift is null ? null : s.WorkingPopulation;
         int deaths=SettlementDemographics.AdvanceYear(w,s);
         w.SettlementPopulationGrowth.Add(new(id,s.Id,w.Clock.Tick,before,s.PopulationCapacity,s.GrowthProgress,groups,minimum,delta,
             result.Added,checked(s.Population+result.Added),result.Progress)
-        { NaturalDeaths = deaths, WorkingPopulationBefore = workers, SettlementWater = water });
+        { NaturalDeaths = deaths, WorkingPopulationBefore = workers, SettlementWater = water, HappinessAtOpening = happiness });
         SettlementDemographics.Add(w,s,result.Added,newborn:true);s.GrowthProgress=result.Progress;
         ActionExecutor.Emit(w,id,"SettlementPopulationGrowth",$"{s.Id}:groups={groups}:delta={delta}:progress={result.Progress}:added={result.Added}");
         if(result.Added>0)EventDecisions.SettlementPlanningChanged(w,s);
@@ -45,7 +51,8 @@ internal static class SettlementPopulationGrowth
             return;
         }
         rules.Water?.Validate();
-        decimal maximumPoints = long.MaxValue / Math.Max(1, rules.Water?.Abundant ?? 1) /
+        decimal adjustment = w.SettlementDailyEconomy.Happiness?.MaximumGrowthAdjustment ?? 0;
+        decimal maximumPoints = long.MaxValue / (1 + adjustment) / Math.Max(1, rules.Water?.Abundant ?? 1) /
             (int.MaxValue * w.SettlementDailyEconomy.Consumption.Max(rule => rule.MaximumUnits));
         if(rules.MinimumValue<0||rules.InitialValue<rules.MinimumValue||rules.Threshold<=rules.MinimumValue||rules.InitialValue>=rules.Threshold||
             rules.PointsPerGroup<=0||rules.PointsPerGroup>maximumPoints||rules.PopulationPerThreshold<=0||
@@ -65,7 +72,8 @@ internal static class SettlementPopulationGrowth
                 p.MinimumGroups!=checked(p.PopulationBefore*w.SettlementDailyEconomy.Consumption[0].UnitsPerResident)||
                 ((rules.Water is null) != (p.SettlementWater is null)) ||
                 p.SettlementWater is { } water && !Enum.IsDefined(water) ||
-                p.Delta != Delta(rules, p.ConsumedGroups, p.MinimumGroups, p.SettlementWater))
+                (adjustment > 0 ? p.HappinessAtOpening is null or < 0 or > 100 : p.HappinessAtOpening is not null) ||
+                p.Delta != Delta(rules, p.ConsumedGroups, p.MinimumGroups, p.SettlementWater, adjustment, p.HappinessAtOpening))
                 throw new InvalidDataException("Invalid settlement population consumption backing");
             var result=Result(rules,p.PopulationBefore,p.Capacity,p.ProgressBefore,p.Delta);
             if(p.AddedPopulation!=result.Added||p.NaturalDeaths<0||p.NaturalDeaths>p.PopulationBefore||

@@ -69,13 +69,16 @@ public sealed record SettlementHappinessRules(int Food, int Housing, int Safety,
     decimal MaximumDailyChange, decimal TargetHousingOccupancy, decimal ScarceFreshWater, decimal OrdinaryFreshWater)
 {
     public const string ConfigurationPath = "settlements/playable-demo-happiness.json";
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public decimal MaximumGrowthAdjustment { get; init; }
 
     public void Validate()
     {
         int[] weights = [Food, Housing, Safety, Wages, Medical, FreshWater];
         if (weights.Any(weight => weight is < 1 or > 100) || weights.Sum() != 100 ||
             MaximumDailyChange is <= 0 or > 100 || TargetHousingOccupancy is <= 0 or > 1 ||
-            ScarceFreshWater < 0 || ScarceFreshWater > OrdinaryFreshWater || OrdinaryFreshWater > 1)
+            ScarceFreshWater < 0 || ScarceFreshWater > OrdinaryFreshWater || OrdinaryFreshWater > 1 ||
+            MaximumGrowthAdjustment is < 0 or > 0.5m)
             throw new InvalidDataException($"{ConfigurationPath}: invalid weights, daily change or occupancy.");
     }
 }
@@ -111,4 +114,6 @@ public sealed record SettlementPopulationReceipt(string Id, string SettlementId,
     public int? WorkingPopulationBefore { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public FreshWaterLevel? SettlementWater { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? HappinessAtOpening { get; init; }
 }

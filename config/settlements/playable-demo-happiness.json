@@ -8,5 +8,6 @@
   "MaximumDailyChange": 5,
   "TargetHousingOccupancy": 0.8,
   "ScarceFreshWater": 0.25,
-  "OrdinaryFreshWater": 0.75
+  "OrdinaryFreshWater": 0.75,
+  "MaximumGrowthAdjustment": 0.25
 }

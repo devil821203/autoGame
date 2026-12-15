@@ -26,6 +26,34 @@ internal static class SettlementTests
     }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("QT-E01 settlement happiness changes funded birth progress while legacy growth uses the prior formula", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Population and happiness", 73419, role, config);
+            var town = world.Settlements.First();
+            town.Happiness = 90;
+            foreach (string item in new[] { "food", "wood" })
+                world.Ledger.Add(new(world.NextSequence++, 0, "birth-growth-stock", "$genesis", town.OrganizationId, item, 100, "Genesis"));
+            world.Ledger.Add(new(world.NextSequence++, 0, "birth-growth-funds", "$genesis", town.ResidentsAccountId, "spirit-stone", 100, "Genesis"));
+            var legacy = WorldCodec.Clone(world);
+            legacy.SettlementDailyEconomy = legacy.SettlementDailyEconomy! with
+                { Happiness = legacy.SettlementDailyEconomy.Happiness! with { MaximumGrowthAdjustment = 0 } };
+            long day = DiscreteTime.SecondsPerStep(world) * (long)world.Time!.Rules.TicksPerDay;
+            SettlementPopulationReceipt Advance(WorldState initial)
+            {
+                var engine = new SimulationEngine(initial);
+                engine.AdvanceTo(day);
+                return WorldCodec.Clone(engine.Snapshot()).SettlementPopulationGrowth.Single(row => row.SettlementId == town.Id);
+            }
+            var original = Advance(legacy);
+            var happy = Advance(world);
+            decimal factor = 1 + 0.8m * world.SettlementDailyEconomy!.Happiness!.MaximumGrowthAdjustment;
+            Check(original.HappinessAtOpening is null && original.Delta > 0 &&
+                happy.HappinessAtOpening == 90 && happy.ConsumedGroups == original.ConsumedGroups &&
+                happy.SettlementWater == original.SettlementWater && happy.Delta == decimal.Floor(original.Delta * factor) &&
+                happy.Delta > original.Delta, "The birth progression ignored happiness, overrode real supplies or changed older calculations");
+        }),
         ("QT-E01 daily settlement happiness uses real supplies and funded work and continues without resetting", () =>
         {
             var config = GameConfiguration.Find();
