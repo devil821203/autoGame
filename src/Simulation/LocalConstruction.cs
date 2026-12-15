@@ -49,6 +49,10 @@ public sealed class LocalConstruction
 
     internal string? Preview(WorldState world, LocalBlueprint blueprint, IEnumerable<LocalBlueprint> planned)
     {
+        if (blueprint.DefinitionId == DemoAttachedVillageRules.BuildingId && Status(world, blueprint.Id) is null &&
+            world.HexMap is { } map && map.Sites.SingleOrDefault(site => site.Id == siteId)?.OrganizationId is { } organization &&
+            DemoAttachedVillages.ValidatePlacement(map, organization, blueprint.Worksite) is { } placement)
+            return placement;
         var footprint = blueprint.Footprint.ToHashSet();
         if (string.IsNullOrWhiteSpace(blueprint.Id) || blueprints.ContainsKey(blueprint.Id) || footprint.Count == 0 ||
             footprint.Count != blueprint.Footprint.Count || !footprint.IsSubsetOf(walkable) ||

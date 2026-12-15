@@ -107,6 +107,7 @@ public static class PlayableDemoScenario
         LifeActions.EnableRestorativeMedicines(world, config);
         demoMarket.Settings.BasePrices.TryAdd("mineral", world.SettlementRules!.Prices.Single(price => price.Item == "mineral").Sell);
         world.HexMap.BuildingDefinitions.Add(config.Read<BuildingDefinition>("buildings/playable-demo-quarry.json"));
+        DemoAttachedVillages.EnableFresh(world, config);
         int playerIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
         var player = world.Characters[playerIndex];
         var organizationId = player.OrganizationId;

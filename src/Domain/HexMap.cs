@@ -58,7 +58,7 @@ public readonly record struct HexChunkAddress(int ChunkQ, int ChunkR, int LocalQ
 }
 public enum HexTerrain { Plains, Desert, Lake, Ocean }
 // Keep existing numeric IDs: removed country kind 0 is deliberately not reused.
-public enum OrganizationKind { Sect = 1, Gang = 2, Stronghold = 3 }
+public enum OrganizationKind { Sect = 1, Gang = 2, Stronghold = 3, MerchantGuild = 4, School = 5, Clan = 6 }
 public sealed record HexTile(HexCoord Coord, HexTerrain Terrain = HexTerrain.Plains, bool Mountain = false,
     bool Forest = false, string? Settlement = null, string? PlaceId = null,
     string? LocalOrganizationId = null);
@@ -110,6 +110,8 @@ public sealed class HexMapState
     public List<HexJourney> Journeys { get; set; } = [];
     public List<BuildingDefinition> BuildingDefinitions { get; set; } = [];
     public List<HexBuilding> Buildings { get; set; } = [];
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DemoAttachedVillageState? DemoAttachedVillages { get; set; }
 }
 public sealed record HexJourney(string ActorId, string IntentId, string TargetId, List<HexCoord> Remaining)
 {
@@ -118,7 +120,11 @@ public sealed record HexJourney(string ActorId, string IntentId, string TargetId
 }
 public sealed record BuildingDefinition(string Id, string Name, OrganizationKind Kind, long Cost, long Ticks, string? Service = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    Dictionary<string, long>? Materials = null);
+    Dictionary<string, long>? Materials = null)
+{
+    public bool AllowsOrganization(OrganizationKind kind) =>
+        kind == Kind || Service == DemoAttachedVillageRules.BuildingId && Enum.IsDefined(kind);
+}
 public enum BuildingStatus { Constructing, Complete, Cancelled, Suspended }
 public sealed record HexBuilding(string Id, string DefinitionId, string OrganizationId, HexCoord Coord,
     BuildingStatus Status, long DueTick = 0, string? IntentId = null);

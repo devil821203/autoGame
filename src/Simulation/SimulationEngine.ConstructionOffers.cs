@@ -72,7 +72,10 @@ public sealed partial class SimulationEngine
                     !ids.Add(blueprint.Id) || !reserved.Add(blueprint.Worksite) ||
                     map.Buildings.Any(b=>b.Coord==blueprint.Worksite && b.Status!=BuildingStatus.Cancelled) ||
                     !map.Tiles.Any(t=>t.Coord==blueprint.Worksite && t.LocalOrganizationId==organization && HexNavigation.Passable(t)) ||
-                    !map.BuildingDefinitions.Any(d=>d.Id==blueprint.DefinitionId && d.Kind==state.Organizations.First(o=>o.Id==organization).Kind) ||
+                    !map.BuildingDefinitions.Any(d => d.Id == blueprint.DefinitionId &&
+                        d.AllowsOrganization(state.Organizations.First(o => o.Id == organization).Kind)) ||
+                    blueprint.DefinitionId == DemoAttachedVillageRules.BuildingId &&
+                        DemoAttachedVillages.ValidatePlacement(map, organization, blueprint.Worksite) is not null ||
                     planner.Preview(state,blueprint,planned) is not null) return false;
                 planned.Add(blueprint);
                 batch.Add(new(siteId,offer with {Blueprint=blueprint}));

@@ -65,7 +65,7 @@ internal static class HexBuildingActions
                 ? null : "僅可取消尚未完工的己方建築，且組織須能收回退款";
         }
         var def = map.BuildingDefinitions.SingleOrDefault(d => d.Id == i.MissionId);
-        if (def is null || def.Kind != org.Kind || i.Quantity != def.Cost || HexNavigation.Resolve(map, i.TargetId) is not { } coord ||
+        if (def is null || !def.AllowsOrganization(org.Kind) || i.Quantity != def.Cost || HexNavigation.Resolve(map, i.TargetId) is not { } coord ||
             !map.Tiles.Any(t => t.Coord == coord && t.LocalOrganizationId == org.Id && HexNavigation.Passable(t)) ||
             map.Buildings.Any(b => b.Coord == coord && b.Status != BuildingStatus.Cancelled) ||
             map.ConstructionOffers is { } offers && offers.Any(o=>o.Offer.Blueprint.Worksite==coord) &&
@@ -74,6 +74,8 @@ internal static class HexBuildingActions
             Costs(def).Any(cost => Inventory.Balance(w, org.Id, cost.Resource) < cost.Amount) ||
             def.Materials is { Count: > 0 } && (w.Time?.ActionRuntime is null || !WorldPeriodEvents.Enabled(w) && !IsDemoOrder(w,i.Id)))
             return "建築類型、領地或槽位不符，或角色忙碌／組織建材不足";
+        if (def.Service == DemoAttachedVillageRules.BuildingId && DemoAttachedVillages.ValidatePlacement(map, org.Id, coord) is { } placement)
+            return placement;
         if (map.ConstructionOffers?.SingleOrDefault(o => o.Offer.Blueprint.Id == i.Id) is { } offer)
         {
             var blueprint = offer.Offer.Blueprint;
@@ -146,7 +148,8 @@ internal static class HexBuildingActions
     {
         var map = w.HexMap!; int index = map.Buildings.FindIndex(b => b.Id == i.Id); var b = map.Buildings[index];
         if (Tracked(w, i.Id)) ActionLifecycle.RequireRunning(w, i.Id);
-        if (!Owns(w, b))
+        if (!Owns(w, b) || b.DefinitionId == DemoAttachedVillageRules.BuildingId &&
+            DemoAttachedVillages.ValidatePlacement(map, b.OrganizationId, b.Coord) is not null)
         {
             map.Buildings[index] = b with { Status = BuildingStatus.Suspended };
             // Keep the reservation represented by a future task until cancellation.
@@ -167,6 +170,7 @@ internal static class HexBuildingActions
         else ActionExecutor.Transfer(w, i, ActionExecutor.Escrow(i.Id), "consumed", "BuildingConsumed");
         map.Buildings[index] = b with { Status = BuildingStatus.Complete,DueTick=w.Time?.IndependentScheduledEvents==true?w.Clock.Tick:b.DueTick };
         ActionExecutor.Emit(w, i.Id, "BuildingCompleted", b.DefinitionId);
+        DemoAttachedVillages.Complete(w, map.Buildings[index]);
         return true;
     }
     internal static void ValidateWorld(WorldState w)
@@ -175,8 +179,9 @@ internal static class HexBuildingActions
         if (map.BuildingDefinitions.Select(d => d.Id).Distinct().Count() != map.BuildingDefinitions.Count ||
             map.BuildingDefinitions.Any(d => string.IsNullOrWhiteSpace(d.Id) || string.IsNullOrWhiteSpace(d.Name) || !Enum.IsDefined(d.Kind) ||
                 d.Cost <= 0 || d.Ticks <= 0 || d.Ticks > 100000 ||
-                d.Service is not ("grove" or "alchemy" or "mine") && (d.Service != DemoSpiritGeneratorRules.BuildingId ||
-                    d.Id != DemoSpiritGeneratorRules.BuildingId || map.DemoSpiritGenerator is null)))
+                d.Service is not ("grove" or "alchemy" or "mine") &&
+                !(d.Service == DemoSpiritGeneratorRules.BuildingId && d.Id == d.Service && map.DemoSpiritGenerator is not null) &&
+                !(d.Service == DemoAttachedVillageRules.BuildingId && d.Id == d.Service && map.DemoAttachedVillages is not null)))
             throw new InvalidDataException("Invalid building definitions");
         if (map.BuildingDefinitions.Any(d => d.Materials?.Any(m => m.Value <= 0 || m.Key == "spirit-stone" ||
             !w.Items.Any(item => item.Id == m.Key && item.Category == "material")) == true))
@@ -187,7 +192,7 @@ internal static class HexBuildingActions
         foreach (var b in map.Buildings)
         {
             var d = map.BuildingDefinitions.SingleOrDefault(d => d.Id == b.DefinitionId);
-            if (d is null || !Enum.IsDefined(b.Status) || !w.Organizations.Any(o => o.Id == b.OrganizationId && o.Kind == d.Kind) ||
+            if (d is null || !Enum.IsDefined(b.Status) || !w.Organizations.Any(o => o.Id == b.OrganizationId && d.AllowsOrganization(o.Kind)) ||
                 !map.Tiles.Any(t => t.Coord == b.Coord && HexNavigation.Passable(t))) throw new InvalidDataException("Invalid hex building");
             if (b.IntentId is null)
             {
@@ -243,5 +248,6 @@ internal static class HexBuildingActions
         }
         if (w.Scheduled.Any(t => t.Intent.Kind == ActionKind.ConstructBuilding && !map.Buildings.Any(b => b.IntentId == t.Intent.Id && b.Status is BuildingStatus.Constructing or BuildingStatus.Suspended)))
             throw new InvalidDataException("Orphaned construction task");
+        DemoAttachedVillages.Validate(w);
     }
 }

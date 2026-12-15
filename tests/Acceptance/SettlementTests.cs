@@ -26,6 +26,49 @@ internal static class SettlementTests
     }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("QT-E02 an attached village uses real parent construction without creating an independent economy", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "sect-leader");
+            var world = PlayableDemoScenario.Create("Attached village", 73419, role, config);
+            var map = world.HexMap!;
+            var parent = SceneSites.PlayerManagedSite(world)!;
+            string owner = parent.OrganizationId!;
+            var definition = map.DemoAttachedVillages!.Rules.Building;
+            Check(Enum.GetValues<OrganizationKind>().Length == 6 && Enum.GetValues<OrganizationKind>().All(definition.AllowsOrganization),
+                "An approved organization category cannot build the dependent site");
+            var location = map.Tiles.First(tile => tile.LocalOrganizationId == owner && HexNavigation.Passable(tile) &&
+                tile.Coord.DistanceTo(parent.Anchor) <= HexTerritoryState.MaximumDistanceFromOriginalCenter &&
+                !map.Buildings.Any(building => building.Coord == tile.Coord));
+            foreach (var (item, quantity) in definition.Materials!.Prepend(new("spirit-stone", definition.Cost)))
+            {
+                long needed = quantity - Inventory.Balance(world, owner, item);
+                if (needed > 0) world.Ledger.Add(new(world.NextSequence++, 0, "attached-village-test-funds",
+                    "$genesis", owner, item, needed, "Genesis"));
+            }
+            var layout = map.LocalSites!.Single(item => item.SiteId == parent.Id);
+            var planner = new LocalConstruction(world, layout);
+            var blueprint = (from cell in layout.Walkable from entry in layout.Walkable
+                select new LocalBlueprint("construct-attached-village", definition.Id, location.Coord, entry, [cell]))
+                .First(choice => planner.Preview(world, choice) is null);
+            var player = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
+            var engine = new SimulationEngine(world);
+            Check(engine.PublishConstructionOffer(parent.Id, player.Id, new(blueprint, 100)), "The parent could not publish the paid village construction");
+            var build = new ActionIntent(blueprint.Id, player.Id, blueprint.Worksite.ToString(), "spirit-stone", definition.Cost,
+                0, DecisionSource.Player, ActionKind.ConstructBuilding, MissionId: definition.Id, OrganizationId: owner);
+            engine.Submit(build);
+            engine.AdvanceTo(DiscreteTime.SecondsPerStep(world) * world.Time!.Rules.TicksPerDay);
+            var saved = WorldCodec.Clone(engine.Snapshot());
+            var attached = saved.HexMap!.DemoAttachedVillages!.Villages.Single();
+            Check(attached.BuildingId == build.Id && attached.ParentOrganizationId == owner && attached.ParentSiteId == parent.Id &&
+                attached.Position == location.Coord &&
+                saved.Ledger.Count(row => row.ActionId == build.Id && row.Reason == "BuildingConsumed" && row.To == "consumed") == 2 &&
+                saved.Settlements.Select(item => item.Id).SequenceEqual(world.Settlements.Select(item => item.Id)) &&
+                saved.Organizations.Count == world.Organizations.Count,
+                "An attached village bypassed normal building payment, became an independent market or created a synthetic account");
+            saved.HexMap.DemoAttachedVillages.Villages.Clear();
+            Reject(saved);
+        }),
         ("QT-F04 frontier caravan reserves real cargo and coins and settles or returns exactly once after loading", () =>
         {
             var config = GameConfiguration.Find();

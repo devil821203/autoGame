@@ -7,14 +7,17 @@ internal static class CountryRemovalTests
 {
     private static void Check(bool ok,string message){if(!ok)throw new Exception(message);}
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
-        ("Fresh worlds contain only three organization kinds and six scene kinds without country territory",()=>{
+        ("E26 extends organizations to six approved kinds and still excludes country territory",()=>{
             var w=SettlementScenario.Create();
-            Check(Enum.GetValues<OrganizationKind>().Length==3&&Enum.GetValues<SiteKind>().Length==6,"Country enum remains");
+            Check(Enum.GetValues<OrganizationKind>().SequenceEqual([OrganizationKind.Sect, OrganizationKind.Gang,
+                OrganizationKind.Stronghold, OrganizationKind.MerchantGuild, OrganizationKind.School, OrganizationKind.Clan]) &&
+                Enum.GetValues<SiteKind>().Length == 6 && !Enum.IsDefined((OrganizationKind)0), "Unapproved organization or country enum");
             Check(w.Organizations.All(o=>(int)o.Kind!=0)&&w.HexMap!.Sites.All(s=>(int)s.Kind!=0),"Country instance remains");
             Check(w.HexMap!.Tiles.Any(t=>t.LocalOrganizationId=="sect")&&w.Settlements.Count==1,"Local organization or settlement lost");
             var json=JsonNode.Parse(WorldCodec.Serialize(w))!;
             Check(json["HexMap"]!["Tiles"]!.AsArray().All(t=>!t!.AsObject().ContainsKey("StateId")),"Country territory field remains");
-            Check((int)OrganizationKind.Sect==1&&(int)SiteKind.Village==4,"Existing non-country save IDs shifted");
+            Check((int)OrganizationKind.Sect == 1 && (int)OrganizationKind.Gang == 2 && (int)OrganizationKind.Stronghold == 3 &&
+                (int)SiteKind.Village == 4, "Existing non-country save IDs shifted");
         }),
         ("Old country saves are rejected without modifying their source while country-free saves still load",()=>{
             string directory=Path.Combine(Path.GetTempPath(),"country-removal-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(directory);

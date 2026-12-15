@@ -1,0 +1,13 @@
+{
+  "Building": {
+    "Id": "attached-village",
+    "Name": "附屬凡人村落",
+    "Kind": "Sect",
+    "Cost": 40,
+    "Ticks": 12,
+    "Service": "attached-village",
+    "Materials": { "wood": 10 }
+  },
+  "PopulationCapacity": 20,
+  "RecruitmentSlotsPerPeriod": 2
+}

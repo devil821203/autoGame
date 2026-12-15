@@ -1,0 +1,15 @@
+namespace Cultivation.Domain;
+
+public sealed record DemoAttachedVillageRules(BuildingDefinition Building, int PopulationCapacity, int RecruitmentSlotsPerPeriod)
+{
+    public const string ConfigurationPath = "settlements/playable-demo-attached-village.json";
+    public const string BuildingId = "attached-village";
+}
+public sealed record DemoAttachedVillage(string BuildingId, string ParentOrganizationId, string ParentSiteId,
+    HexCoord Position, long CompletedAtTick);
+
+public sealed class DemoAttachedVillageState
+{
+    public required DemoAttachedVillageRules Rules { get; init; }
+    public List<DemoAttachedVillage> Villages { get; init; } = [];
+}
