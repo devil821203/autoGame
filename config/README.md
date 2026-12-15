@@ -671,3 +671,7 @@ Demo 新局設定 life/playable-demo-qi-tonic.json 指定候選回炁飲，材�
 organizations/playable-demo-nonaggression-days.json 設定組織首領雙方同意的期限，候選10日，合法1～120日。舊世界缺欄維持未啟用。
 
 settlements/playable-demo-shop-tax.json 的候選交易稅率與減免上限為1000及5000基點。TaxSales 開啟商鋪出售稅，由賣方實收款支付至村落帳戶。舊快照缺欄延續既有購買稅。
+
+life/playable-demo-spirit-tonic.json 設定候選養神飲，兩份藥草、三刻、製藥一級及回復四點神元。僅現有神元缺額可飲用，沿用真的物品帳本與有效上限。舊快照缺養神飲欄位維持原行為。
+
+settlements/playable-demo-happiness.json 的糧食、住房、安全、薪資、醫療、淡水權重合計100。候選每日最多變動5分、住房目標占用0.8、淡水不足及普通依序為0.25、0.75。正向出生進度額外候選最大增減25%，零或缺欄沿用原出生公式；不改實際消費、年齡及死亡規則。
