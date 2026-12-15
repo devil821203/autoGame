@@ -6,7 +6,11 @@ public sealed record DemoAttachedVillageRules(BuildingDefinition Building, int P
     public const string BuildingId = "attached-village";
 }
 public sealed record DemoAttachedVillage(string BuildingId, string ParentOrganizationId, string ParentSiteId,
-    HexCoord Position, long CompletedAtTick);
+    HexCoord Position, long CompletedAtTick)
+{
+    public const string ResidencePrefix = "attached-home:";
+    public string ResidenceId() => ResidencePrefix + BuildingId;
+}
 
 public sealed class DemoAttachedVillageState
 {

@@ -43,7 +43,7 @@ public static class AutonomousActionCategories
             ActionKind.InviteSuccessor or ActionKind.SetSectStockReservation or ActionKind.SetSettlementEmployees or
             ActionKind.SupportSettlement or ActionKind.UpgradeSettlement or ActionKind.CreateOrganizationSite or
             ActionKind.UpgradeOrganizationSite or ActionKind.UpgradeSettlementBuilding or ActionKind.InvestSettlementPopulation or
-            ActionKind.RecruitOrganizationLabor or ActionKind.RecruitOrganizationMember or ActionKind.SetOrganizationLabor =>
+            ActionKind.RecruitOrganizationLabor or ActionKind.RecruitOrganizationMember or ActionKind.SetOrganizationLabor or ActionKind.ChangeAttachedResidence =>
             AutonomousActionCategory.Management,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unmapped autonomous action")
     };

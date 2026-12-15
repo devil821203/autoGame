@@ -1,9 +1,47 @@
 using Cultivation.Domain;
+using System.Text.Json;
 
 namespace Cultivation.Simulation;
 
-internal static class DemoAttachedVillages
+public static class DemoAttachedVillages
 {
+    private const string ResidenceEvent = "AttachedVillageResidenceChanged";
+    private sealed record ResidenceChange(string ActorId, string? ResidenceId);
+
+    public static DemoAttachedVillage? LocalVillage(WorldState world, CharacterState actor) =>
+        world.HexMap?.DemoAttachedVillages?.Villages.FirstOrDefault(village => village.Position == actor.HexPosition &&
+            (village.ParentOrganizationId == actor.OrganizationId || actor.Stamina?.HomeLocationId == village.ResidenceId()));
+
+    public static int Residents(WorldState world, DemoAttachedVillage village)
+    {
+        string home = village.ResidenceId();
+        return world.Characters.Count(actor => !DemoNaturalDeath.IsDead(actor) && actor.Stamina?.HomeLocationId == home);
+    }
+
+    internal static string? ValidateResidence(WorldState world, ActionIntent intent, CharacterState actor)
+    {
+        if (world.HexMap?.DemoAttachedVillages is not { } state || LocalVillage(world, actor) is not { } village ||
+            actor.Stamina is not { } stamina || intent.TargetId != village.BuildingId ||
+            intent.ResourceId != "housing" || intent.Quantity is < 0 or > 1 || intent.MissionId is not null ||
+            intent.OrganizationId is not null || intent.DurationTicks != 0)
+            return "須親自抵達可居住的附屬村落。";
+        bool movingOut = intent.Quantity == 0;
+        if (movingOut) return stamina.HomeLocationId == village.ResidenceId() ? null : "此處無本人住所。";
+        if (actor.OrganizationId != village.ParentOrganizationId || stamina.HomeLocationId == village.ResidenceId() ||
+            Residents(world, village) >= state.Rules.PopulationCapacity)
+            return "僅可入住己方仍有空床位的附屬村落。";
+        return null;
+    }
+
+    internal static void ChangeResidence(WorldState world, ActionIntent intent)
+    {
+        int index = world.Characters.FindIndex(actor => actor.Id == intent.ActorId);
+        var actor = world.Characters[index];
+        string? home = intent.Quantity == 0 ? null : LocalVillage(world, actor)!.ResidenceId();
+        world.Characters[index] = actor with { Stamina = actor.Stamina! with { HomeLocationId = home, HasBed = home is not null } };
+        ActionExecutor.Emit(world, intent.Id, ResidenceEvent, JsonSerializer.Serialize(new ResidenceChange(actor.Id, home)));
+    }
+
     internal static void EnableFresh(WorldState world, GameConfiguration configuration)
     {
         var rules = configuration.Read<DemoAttachedVillageRules>(DemoAttachedVillageRules.ConfigurationPath);
@@ -36,9 +74,10 @@ internal static class DemoAttachedVillages
     {
         if (world.HexMap is not { } map) return;
         var definition = map.BuildingDefinitions.SingleOrDefault(item => item.Id == DemoAttachedVillageRules.BuildingId);
+        var residents = world.Characters.Where(actor => IsAttachedHome(actor.Stamina?.HomeLocationId)).ToArray();
         if (map.DemoAttachedVillages is not { } state)
         {
-            if (definition is not null) throw new InvalidDataException("An attached village building has no rules.");
+            if (definition is not null || residents.Length > 0) throw new InvalidDataException("An attached village building or residence has no rules.");
             return;
         }
         ValidateRules(state.Rules);
@@ -61,6 +100,34 @@ internal static class DemoAttachedVillages
         }
         if (state.Villages.Count != completed.Count())
             throw new InvalidDataException("An attached village lacks its completed building.");
+        if (state.Villages.Count == 0 && residents.Length == 0) return;
+        var homes = state.Villages.ToDictionary(village => village.ResidenceId(), StringComparer.Ordinal);
+        var changes = new Dictionary<string, ResidenceChange>(StringComparer.Ordinal);
+        foreach (var item in world.Events.Where(item => item.Kind == ResidenceEvent))
+        {
+            var change = ReadResidence(item.Detail);
+            if (change is null || item.Tick < 0 || item.Tick > world.Clock.Tick ||
+                !world.ProcessedIntentIds.Contains(item.ActionId) ||
+                !world.Characters.Any(actor => actor.Id == change.ActorId) ||
+                change.ResidenceId is { } home && !homes.ContainsKey(home))
+                throw new InvalidDataException("Invalid attached village residence event.");
+            changes[change.ActorId] = change;
+        }
+        if (residents.Any(actor => actor.Stamina is not { HasBed: true, HomeLocationId: { } home } || !homes.ContainsKey(home) ||
+                changes.GetValueOrDefault(actor.Id)?.ResidenceId != home) ||
+            changes.Values.Any(change => change.ResidenceId is not null && !residents.Any(actor =>
+                actor.Id == change.ActorId && actor.Stamina?.HomeLocationId == change.ResidenceId)) ||
+            residents.Where(actor => !DemoNaturalDeath.IsDead(actor)).GroupBy(actor => actor.Stamina!.HomeLocationId)
+                .Any(group => group.Count() > state.Rules.PopulationCapacity))
+            throw new InvalidDataException("Invalid attached village residence or housing capacity.");
+    }
+
+    private static bool IsAttachedHome(string? id) => id?.StartsWith(DemoAttachedVillage.ResidencePrefix, StringComparison.Ordinal) == true;
+
+    private static ResidenceChange? ReadResidence(string detail)
+    {
+        try { return JsonSerializer.Deserialize<ResidenceChange>(detail); }
+        catch (JsonException) { return null; }
     }
 
     private static bool CostsMatch(Dictionary<string, long>? first, Dictionary<string, long>? second)

@@ -99,8 +99,38 @@ internal static class SettlementTests
                 saved.Settlements.Select(item => item.Id).SequenceEqual(world.Settlements.Select(item => item.Id)) &&
                 saved.Organizations.Count == world.Organizations.Count,
                 "An attached village bypassed normal building payment, became an independent market or created a synthetic account");
-            saved.HexMap.DemoAttachedVillages.Villages.Clear();
-            Reject(saved);
+            var stripped = WorldCodec.Clone(saved);
+            stripped.HexMap!.DemoAttachedVillages!.Villages.Clear();
+            Reject(stripped);
+            saved.HexMap.DemoAttachedVillages = new()
+            {
+                Rules = saved.HexMap.DemoAttachedVillages.Rules with { PopulationCapacity = 1, RecruitmentSlotsPerPeriod = 1 },
+                Villages = [attached]
+            };
+            int leaderIndex = saved.Characters.FindIndex(actor => actor.Id == player.Id);
+            int memberIndex = saved.Characters.FindIndex(actor => actor.Id != player.Id && actor.OrganizationId == owner && actor.Health > 0);
+            foreach (int resident in new[] { leaderIndex, memberIndex })
+                saved.Characters[resident] = saved.Characters[resident] with
+                {
+                    HexPosition = attached.Position, DemoLocationId = RegionGeometry.LocalPlace(saved.HexMap, attached.Position)
+                };
+            var housing = new ActionIntent("move-to-attached-village", player.Id, attached.BuildingId, "housing", 1, 0,
+                DecisionSource.Player, ActionKind.ChangeAttachedResidence);
+            engine = new(saved);
+            var moved = engine.ExecutePlayerActivity(housing);
+            Check(moved.Accepted, moved.Reason);
+            var housed = WorldCodec.Clone(engine.Snapshot());
+            var member = housed.Characters[memberIndex];
+            Check(DemoAttachedVillages.Residents(housed, attached) == 1 &&
+                StaminaCalculator.InAttachedVillageBed(housed, housed.Characters[leaderIndex]) &&
+                ActionValidator.Validate(housed, housing with { Id = "another-tenant", ActorId = member.Id, Source = DecisionSource.Npc }) is not null &&
+                housed.Settlements.Sum(item => item.Population) == saved.Settlements.Sum(item => item.Population) &&
+                housed.Characters.Count == saved.Characters.Count,
+                "Housing duplicated a bed, NPC or independent resident");
+            engine = new(housed);
+            var leaving = engine.ExecutePlayerActivity(housing with { Id = "leave-attached-village", Quantity = 0 });
+            Check(leaving.Accepted && DemoAttachedVillages.Residents(engine.Snapshot(), attached) == 0,
+                "Leaving did not release the same physical bed: " + leaving.Reason);
         }),
         ("QT-F04 frontier caravan reserves real cargo and coins and settles or returns exactly once after loading", () =>
         {

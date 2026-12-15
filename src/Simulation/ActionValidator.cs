@@ -86,6 +86,7 @@ public static class ActionValidator
         if (intent.Kind == ActionKind.HuntSmallGame) return DemoWildHuntingActions.Validate(world, intent);
         if (intent.Kind == ActionKind.GatherWildFood) return DemoForageActions.Validate(world, intent);
         if (DemoCropActions.Handles(intent.Kind)) return DemoCropActions.Validate(world, intent, actor);
+        if (intent.Kind == ActionKind.ChangeAttachedResidence) return DemoAttachedVillages.ValidateResidence(world, intent, actor);
         if (intent.Kind == ActionKind.Rest) return null;
         if(MarketOrders.Handles(intent.Kind))return MarketOrders.Validate(world,intent);
         if (intent.Kind == ActionKind.Wait) return world.Time?.ActionDriven is null || intent.TargetId != intent.ActorId || intent.ResourceId != "time" ||

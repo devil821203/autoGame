@@ -41,8 +41,14 @@ public static class StaminaCalculator
     public static int Recovery(CharacterState actor, StaminaRules rules) => actor.Stamina!.Unconscious
         ? rules.UnconsciousRecovery : Environment(actor) switch
         { RestEnvironment.HomeBed => rules.HomeBedRecovery, RestEnvironment.Ordinary => rules.OrdinaryRecovery, _ => rules.OutdoorRecovery };
+    public static bool InAttachedVillageBed(WorldState world, CharacterState actor) =>
+        actor.Stamina is { HasBed: true, HomeLocationId: { } home } &&
+        home.StartsWith(DemoAttachedVillage.ResidencePrefix, StringComparison.Ordinal) &&
+        world.HexMap?.DemoAttachedVillages?.Villages.Any(village => village.Position == actor.HexPosition &&
+            village.ResidenceId() == home) == true;
     public static int Recovery(WorldState world, CharacterState actor, StaminaRules rules) =>
-        RecoveryRate(world, actor, DemoAttribute.StaminaRecovery, Recovery(actor, rules));
+        RecoveryRate(world, actor, DemoAttribute.StaminaRecovery,
+            !actor.Stamina!.Unconscious && InAttachedVillageBed(world, actor) ? rules.HomeBedRecovery : Recovery(actor, rules));
     public static int HealthRecovery(WorldState world, CharacterState actor, StaminaRules rules) =>
         RecoveryRate(world, actor, DemoAttribute.HealthRecovery, rules.HealthRecoveryPerTick);
     private static int RecoveryRate(WorldState world, CharacterState actor, DemoAttribute id, int baseline)

@@ -37,6 +37,7 @@ public partial class HexMapPanel : VBoxContainer
     private Button hunt = null!;
     private Button forage = null!;
     private Button cropWork = null!;
+    private Button villageResidence = null!;
     private Button spiritMine = null!;
     private Button enter = null!;
     private Button build = null!;
@@ -95,6 +96,8 @@ public partial class HexMapPanel : VBoxContainer
         forage = Add(row, "採集野生食物", GatherWildFood);
         cropWork = Add(row, "播種", WorkCrop);
         cropWork.Visible = false;
+        villageResidence = Add(row, "入住附屬村落", ChangeVillageResidence);
+        villageResidence.Visible = false;
         spiritMine = Add(row, "開採靈石", MineSpiritStone);
         spiritMine.Name = "MineSpiritDeposit";
         siteChoices = new OptionButton(); row.AddChild(siteChoices);
@@ -298,6 +301,19 @@ public partial class HexMapPanel : VBoxContainer
             OrganizationId = null
         };
 
+    private void ChangeVillageResidence()
+    {
+        var world = ReadWorld();
+        var actor = world.Characters.Single(person => person.Id == world.ControlledCharacterId);
+        if (DemoAttachedVillages.LocalVillage(world, actor) is not { } village || village.Position != Selection) return;
+        var intent = ResidenceIntent(world, actor, village);
+        if (ActionValidator.Validate(world, intent) is null) Requested?.Invoke(intent);
+    }
+
+    private static ActionIntent ResidenceIntent(WorldState world, CharacterState actor, DemoAttachedVillage village) =>
+        Intent(world, ActionKind.ChangeAttachedResidence, village.BuildingId,
+            actor.Stamina?.HomeLocationId == village.ResidenceId() ? 0 : 1) with { ResourceId = "housing", OrganizationId = null };
+
     private void MineSpiritStone()
     {
         var world = ReadWorld();
@@ -351,6 +367,7 @@ public partial class HexMapPanel : VBoxContainer
         hunt.Visible = false;
         forage.Visible = false;
         cropWork.Visible = false;
+        villageResidence.Visible = false;
         spiritMine.Visible = false;
         spiritLayer.Visible = map?.DemoSpiritField is not null;
         requireTravelRations.Visible = map is not null && w.Time?.TravelRations is not null;
@@ -482,6 +499,17 @@ public partial class HexMapPanel : VBoxContainer
             cropWork.TooltipText = error ?? "";
             if (cycle is { } active)
                 details.Text += active.MatureAt > w.Clock.Tick ? $"\n藥草成熟還需 {active.MatureAt - w.Clock.Tick} 刻" : "\n藥草可收成";
+        }
+        if (map.DemoAttachedVillages is { } housing && DemoAttachedVillages.LocalVillage(w, actor) is { } village &&
+            village.Position == tile.Coord)
+        {
+            details.Text += $"\n附屬村落床位 {DemoAttachedVillages.Residents(w, village)}／{housing.Rules.PopulationCapacity}";
+            var intent = ResidenceIntent(w, actor, village);
+            villageResidence.Visible = true;
+            villageResidence.Text = intent.Quantity == 0 ? "退還床位" : "入住附屬村落";
+            var error = ActionValidator.Validate(w, intent);
+            villageResidence.Disabled = error is not null;
+            villageResidence.TooltipText = error ?? "";
         }
         if (DemoSpiritDeposits.AtCurrentPosition(w, actor) is { } deposit && deposit.Cell == tile.Coord &&
             MarketOrders.SpiritStoneResource(w) is { } spiritStone)
