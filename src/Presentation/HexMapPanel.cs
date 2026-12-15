@@ -36,6 +36,7 @@ public partial class HexMapPanel : VBoxContainer
     private Button travel = null!;
     private Button hunt = null!;
     private Button forage = null!;
+    private Button cropWork = null!;
     private Button spiritMine = null!;
     private Button enter = null!;
     private Button build = null!;
@@ -92,6 +93,8 @@ public partial class HexMapPanel : VBoxContainer
         enter = Add(row, "舊版青雲宗操作場景", () => EnterSect?.Invoke());
         hunt = Add(row, "狩獵小型獵物", HuntSmallGame);
         forage = Add(row, "採集野生食物", GatherWildFood);
+        cropWork = Add(row, "播種", WorkCrop);
+        cropWork.Visible = false;
         spiritMine = Add(row, "開採靈石", MineSpiritStone);
         spiritMine.Name = "MineSpiritDeposit";
         siteChoices = new OptionButton(); row.AddChild(siteChoices);
@@ -275,6 +278,26 @@ public partial class HexMapPanel : VBoxContainer
     private static ActionIntent ForageIntent(WorldState world, HexCoord cell) =>
         Intent(world, ActionKind.GatherWildFood, cell.ToString()) with { ResourceId = "food", OrganizationId = null };
 
+    private void WorkCrop()
+    {
+        var world = ReadWorld();
+        var actor = world.Characters.Single(person => person.Id == world.ControlledCharacterId);
+        if (DemoCropActions.LocalPlot(world, actor) is { } plot && plot.Coord == Selection &&
+            world.HexMap?.DemoCrops is { } state)
+        {
+            var intent = CropIntent(world, plot, state.Rules, DemoCropActions.ActiveCrop(world, plot.Id) is not null);
+            if (ActionValidator.Validate(world, intent) is null) Requested?.Invoke(intent);
+        }
+    }
+
+    private static ActionIntent CropIntent(WorldState world, HexBuilding plot, DemoCropRules rules, bool harvest) =>
+        Intent(world, harvest ? ActionKind.HarvestDemoCrop : ActionKind.PlantDemoCrop, plot.Id) with
+        {
+            ResourceId = harvest ? rules.CropItem : rules.Seed.Id,
+            Quantity = harvest ? rules.Yield : rules.SeedCost,
+            OrganizationId = null
+        };
+
     private void MineSpiritStone()
     {
         var world = ReadWorld();
@@ -327,6 +350,7 @@ public partial class HexMapPanel : VBoxContainer
         var map = w.HexMap;
         hunt.Visible = false;
         forage.Visible = false;
+        cropWork.Visible = false;
         spiritMine.Visible = false;
         spiritLayer.Visible = map?.DemoSpiritField is not null;
         requireTravelRations.Visible = map is not null && w.Time?.TravelRations is not null;
@@ -447,6 +471,17 @@ public partial class HexMapPanel : VBoxContainer
             forage.Text = tile.Forest ? "採集野生食物" : "採集岸邊食物";
             forage.Visible = true;
             forage.Disabled = ActionValidator.Validate(w, ForageIntent(w, tile.Coord)) is not null;
+        }
+        if (map.DemoCrops is { } crops && DemoCropActions.LocalPlot(w, actor) is { } plot && plot.Coord == tile.Coord)
+        {
+            var cycle = DemoCropActions.ActiveCrop(w, plot.Id);
+            cropWork.Visible = true;
+            cropWork.Text = cycle is null ? "播種" : "收成";
+            var error = ActionValidator.Validate(w, CropIntent(w, plot, crops.Rules, cycle is not null));
+            cropWork.Disabled = error is not null;
+            cropWork.TooltipText = error ?? "";
+            if (cycle is { } active)
+                details.Text += active.MatureAt > w.Clock.Tick ? $"\n藥草成熟還需 {active.MatureAt - w.Clock.Tick} 刻" : "\n藥草可收成";
         }
         if (DemoSpiritDeposits.AtCurrentPosition(w, actor) is { } deposit && deposit.Cell == tile.Coord &&
             MarketOrders.SpiritStoneResource(w) is { } spiritStone)

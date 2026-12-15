@@ -11,6 +11,94 @@ internal static class LifeSystemTests
     static void Begin(SimulationEngine e,ActionIntent i){e.Submit(i);var r=e.Step(false);Check(r.Single(x=>x.IntentId==i.Id).Accepted,"Rejected "+i.Kind+": "+r.Single(x=>x.IntentId==i.Id).Reason);}
     static void Stock(WorldState w,string owner,string item,long qty)=>w.Ledger.Add(new(w.NextSequence++,0,"test-stock:"+w.NextSequence,"$genesis",owner,item,qty,"Genesis"));
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("QT-D04 a paid farm plot consumes prepared seed and delivers just one mature harvest", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "sect-leader");
+            var (world, site) = Enumerable.Range(73419, 12).Select(seed =>
+            {
+                var candidate = PlayableDemoScenario.Create("Medicinal crop", (ulong)seed, role, config);
+                var land = candidate.HexMap!;
+                var home = SceneSites.PlayerManagedSite(candidate)!;
+                var plot = land.Tiles.Where(tile => (tile.LocalOrganizationId is null || tile.LocalOrganizationId == home.OrganizationId) &&
+                        tile.Coord.DistanceTo(home.Anchor) <= HexTerritoryState.MaximumDistanceFromOriginalCenter && HexNavigation.Passable(tile) &&
+                        tile.PlaceId is null && tile.Settlement is null && !land.Sites.Any(item => item.Anchor == tile.Coord) &&
+                        !land.Buildings.Any(building => building.Coord == tile.Coord) && DemoCropActions.ValidateGround(candidate, tile.Coord) is null)
+                    .MinBy(tile => tile.Coord.DistanceTo(home.Anchor));
+                return (Candidate: candidate, Plot: plot);
+            }).First(item => item.Plot is not null);
+            var map = world.HexMap!;
+            var rules = map.DemoCrops!.Rules;
+            var parent = SceneSites.PlayerManagedSite(world)!;
+            string owner = parent.OrganizationId!;
+            string player = world.ControlledCharacterId;
+            int plotIndex = map.Tiles.FindIndex(tile => tile.Coord == site!.Coord);
+            map.Tiles[plotIndex] = site! with { LocalOrganizationId = owner };
+            Stock(world, owner, "wood", 10);
+            Stock(world, owner, "spirit-stone", 100);
+            Stock(world, player, "herb", 1);
+            var layout = map.LocalSites!.Single(item => item.SiteId == parent.Id);
+            var planner = new LocalConstruction(world, layout);
+            var blueprint = (from cell in layout.Walkable from entry in layout.Walkable
+                select new LocalBlueprint("build-medicinal-farm", rules.Plot.Id, site!.Coord, entry, [cell]))
+                .First(candidate => planner.Preview(world, candidate) is null);
+            var engine = new SimulationEngine(world);
+            var seed = engine.ExecutePlayerActivity(I("prepare-seed", ActionKind.CraftLifeItem, rules.SeedPreparation.Id, player, player));
+            Check(seed.Accepted, seed.Reason);
+            Check(Inventory.Balance(engine.Snapshot(), player, rules.Seed.Id) == 1, "Prepared seed was not produced by the life recipe");
+            Check(engine.PublishConstructionOffer(parent.Id, player, new(blueprint, 100)), "The parent could not publish paid farm work");
+            var build = new ActionIntent(blueprint.Id, player, blueprint.Worksite.ToString(), "spirit-stone", rules.Plot.Cost,
+                0, DecisionSource.Player, ActionKind.ConstructBuilding, MissionId: rules.Plot.Id, OrganizationId: owner);
+            engine.Submit(build);
+            long day = DiscreteTime.SecondsPerStep(world) * world.Time!.Rules.TicksPerDay;
+            engine.AdvanceTo(day);
+            var completed = WorldCodec.Clone(engine.Snapshot());
+            Check(completed.HexMap!.Buildings.Any(item => item.Id == build.Id && item.Status == BuildingStatus.Complete),
+                "Normal construction did not finish: " + string.Join(" / ", completed.Events.Where(item => item.ActionId == build.Id).Select(item => item.Detail)));
+            int playerIndex = completed.Characters.FindIndex(actor => actor.Id == player);
+            var actor = completed.Characters[playerIndex];
+            completed.Characters[playerIndex] = actor with
+            {
+                HexPosition = site!.Coord, DemoLocationId = RegionGeometry.LocalPlace(completed.HexMap, site.Coord)
+            };
+            var plant = I("plant-medicinal-crop", ActionKind.PlantDemoCrop, rules.Seed.Id, build.Id, player) with { Quantity = rules.SeedCost };
+            var harvest = I("harvest-medicinal-crop", ActionKind.HarvestDemoCrop, rules.CropItem, build.Id, player) with { Quantity = rules.Yield };
+            Check(ActionValidator.Validate(completed, harvest) is not null, "An empty plot could provide a harvest");
+            engine = new(completed);
+            var planting = engine.ExecutePlayerActivity(plant);
+            Check(planting.Accepted, planting.Reason);
+            var planted = WorldCodec.Clone(engine.Snapshot());
+            var cycle = planted.HexMap!.DemoCrops!.Cycles.Single();
+            Check(Inventory.Balance(planted, player, rules.Seed.Id) == 0 && planted.Ledger.Any(row => row.ActionId == plant.Id &&
+                row.To == "consumed" && row.Quantity == rules.SeedCost) &&
+                ActionValidator.Validate(planted, harvest) is not null, "Seeds were not spent or crops were instantly mature");
+            string savePath = Path.Combine(Path.GetTempPath(), $"demo-crop-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = WorldStores.ForPath(savePath);
+                store.Save(savePath, planted);
+                planted = store.Load(savePath);
+                Check(planted.HexMap!.DemoCrops!.Cycles.Single() == cycle, "SQLite changed the in-progress planting cycle");
+            }
+            finally
+            {
+                if (File.Exists(savePath)) File.Delete(savePath);
+            }
+            engine = new(planted);
+            long matureAt = cycle.MatureAt * DiscreteTime.SecondsPerStep(world);
+            for (int attempt = 0; attempt < 20 && engine.WorldTimeSeconds < matureAt; attempt++)
+                engine.AdvanceTo(matureAt);
+            var mature = engine.Snapshot();
+            Check(mature.Clock.Tick >= cycle.MatureAt, "The crop did not reach the saved maturity deadline");
+            var collected = engine.ExecutePlayerActivity(harvest);
+            Check(collected.Accepted, collected.Reason);
+            var saved = WorldCodec.Clone(engine.Snapshot());
+            Check(saved.HexMap!.DemoCrops!.Cycles.Single().HarvestId == harvest.Id &&
+                saved.Ledger.Count(row => row.ActionId == harvest.Id && row.To == player && row.Quantity == rules.Yield) == 1 &&
+                ActionValidator.Validate(saved, harvest with { Id = "duplicate-harvest" }) is not null &&
+                ActionValidator.Validate(saved, plant with { Id = "plant-without-seed" }) is not null,
+                "Harvest was duplicated or the next season regenerated its seeds");
+        }),
         ("QT-D01 severe commission reserves graded inputs and survives save, payment and recovery", () =>
         {
             var config = GameConfiguration.Find();

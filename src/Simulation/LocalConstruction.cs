@@ -53,6 +53,9 @@ public sealed class LocalConstruction
             world.HexMap is { } map && map.Sites.SingleOrDefault(site => site.Id == siteId)?.OrganizationId is { } organization &&
             DemoAttachedVillages.ValidatePlacement(map, organization, blueprint.Worksite) is { } placement)
             return placement;
+        if (blueprint.DefinitionId == DemoCropRules.PlotId && Status(world, blueprint.Id) is null &&
+            DemoCropActions.ValidateGround(world, blueprint.Worksite) is { } cropPlacement)
+            return cropPlacement;
         var footprint = blueprint.Footprint.ToHashSet();
         if (string.IsNullOrWhiteSpace(blueprint.Id) || blueprints.ContainsKey(blueprint.Id) || footprint.Count == 0 ||
             footprint.Count != blueprint.Footprint.Count || !footprint.IsSubsetOf(walkable) ||

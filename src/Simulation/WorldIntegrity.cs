@@ -65,6 +65,7 @@ public static class WorldIntegrity
         SettlementRankProgression.Validate(world, loadLedgerByAction);
         DemoFrontierCommerceActions.Validate(world, loadLedgerByAction);
         var settlementTaxActions = SettlementShopTaxes.Validate(world, loadLedgerByAction, processedIntents);
+        var cropActions = DemoCropActions.ValidateHistory(world, loadLedgerByAction, processedIntents);
         SettlementOrganizationScenario.Validate(world);
         PopulationInvestmentActions.ValidateWorld(world, loadLedgerByAction, processedIntents);
         OrganizationLaborIntegrity.Validate(world, loadLedgerByAction, processedIntents);
@@ -190,8 +191,11 @@ public static class WorldIntegrity
                 SettlementActions.ValidateBarterReceipt(world, ledgerByAction[entry.ActionId]);
             if (entry.Reason == SettlementShopTaxes.PaymentReason && !settlementTaxActions.Contains(entry.ActionId))
                 throw new InvalidDataException("Unbacked settlement purchase tax.");
+            if ((entry.From == DemoCropActions.HarvestSource || entry.Reason is DemoCropActions.PlantReason or DemoCropActions.HarvestReason) &&
+                !cropActions.Contains(entry.ActionId))
+                throw new InvalidDataException("Unbacked crop planting or harvest.");
             DemoFrontierCaravans.ValidateReservationEntries(world, entry);
-            if (!KnownAccount(entry.To) || (!KnownAccount(entry.From) && entry.From != "$genesis" && entry.From != "$alchemy" && entry.From != "$regeneration" && entry.From != "$dungeon" && entry.From != "$test-procurement" && entry.From != "$dungeon-herb" && entry.From != "$contribution" && entry.From != "$life-production" && entry.From != "$settlement-production" && entry.From != SettlementPopulationIncome.Source && entry.From != "$settlement-residents" && entry.From != "$external-market" && entry.From != "$recruitment" && entry.From != "$equipment-instance" && entry.From != DemoWildHuntingActions.Source && entry.From != DemoForageActions.Source && entry.From != DemoSpiritGenerators.Source && entry.From != DemoFrontierCommerceActions.ProductionSource))
+            if (!KnownAccount(entry.To) || (!KnownAccount(entry.From) && entry.From != "$genesis" && entry.From != "$alchemy" && entry.From != "$regeneration" && entry.From != "$dungeon" && entry.From != "$test-procurement" && entry.From != "$dungeon-herb" && entry.From != "$contribution" && entry.From != "$life-production" && entry.From != "$settlement-production" && entry.From != SettlementPopulationIncome.Source && entry.From != "$settlement-residents" && entry.From != "$external-market" && entry.From != "$recruitment" && entry.From != "$equipment-instance" && entry.From != DemoWildHuntingActions.Source && entry.From != DemoForageActions.Source && entry.From != DemoSpiritGenerators.Source && entry.From != DemoFrontierCommerceActions.ProductionSource && entry.From != DemoCropActions.HarvestSource))
                 throw new InvalidDataException("Unknown ledger account.");
             if (entry.From == DemoFrontierCommerceActions.ProductionSource ||
                 entry.Reason is DemoFrontierCommerceActions.ProductionReason or DemoFrontierCommerceActions.ConsumptionReason)
@@ -241,7 +245,7 @@ public static class WorldIntegrity
                     entry.ActionId != entry.To + ":opening")
                     throw new InvalidDataException("Unbacked frontier trade opening assets.");
             }
-            else if (entry.From is SettlementPopulationIncome.Source or DemoFrontierCommerceActions.ProductionSource)
+            else if (entry.From is SettlementPopulationIncome.Source or DemoFrontierCommerceActions.ProductionSource or DemoCropActions.HarvestSource)
             {
                 // Period, recipient and amount are validated against each source's own rules.
             }

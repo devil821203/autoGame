@@ -1,0 +1,27 @@
+{
+  "Plot": {
+    "Id": "medicinal-plot",
+    "Name": "藥草田",
+    "Kind": "Sect",
+    "Cost": 15,
+    "Ticks": 6,
+    "Service": "medicinal-plot",
+    "Materials": { "wood": 2 }
+  },
+  "Seed": { "Id": "medicinal-seed", "Name": "藥草種苗", "Category": "原料" },
+  "SeedPreparation": {
+    "Id": "prepare-medicinal-seed",
+    "Skill": "Pharmacy",
+    "Inputs": { "herb": 1 },
+    "Output": "medicinal-seed",
+    "Ticks": 2
+  },
+  "CropItem": "herb",
+  "GrowthDays": 3,
+  "PlantActionPoints": 3,
+  "HarvestActionPoints": 2,
+  "SeedCost": 1,
+  "Yield": 3,
+  "MinimumWater": "Ordinary",
+  "MinimumSpirit": 1
+}

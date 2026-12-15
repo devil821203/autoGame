@@ -76,6 +76,8 @@ internal static class HexBuildingActions
             return "建築類型、領地或槽位不符，或角色忙碌／組織建材不足";
         if (def.Service == DemoAttachedVillageRules.BuildingId && DemoAttachedVillages.ValidatePlacement(map, org.Id, coord) is { } placement)
             return placement;
+        if (def.Service == DemoCropRules.PlotId && DemoCropActions.ValidateGround(w, coord) is { } cropPlacement)
+            return cropPlacement;
         if (map.ConstructionOffers?.SingleOrDefault(o => o.Offer.Blueprint.Id == i.Id) is { } offer)
         {
             var blueprint = offer.Offer.Blueprint;
@@ -181,7 +183,8 @@ internal static class HexBuildingActions
                 d.Cost <= 0 || d.Ticks <= 0 || d.Ticks > 100000 ||
                 d.Service is not ("grove" or "alchemy" or "mine") &&
                 !(d.Service == DemoSpiritGeneratorRules.BuildingId && d.Id == d.Service && map.DemoSpiritGenerator is not null) &&
-                !(d.Service == DemoAttachedVillageRules.BuildingId && d.Id == d.Service && map.DemoAttachedVillages is not null)))
+                !(d.Service == DemoAttachedVillageRules.BuildingId && d.Id == d.Service && map.DemoAttachedVillages is not null) &&
+                !(d.Service == DemoCropRules.PlotId && d.Id == d.Service && map.DemoCrops is not null)))
             throw new InvalidDataException("Invalid building definitions");
         if (map.BuildingDefinitions.Any(d => d.Materials?.Any(m => m.Value <= 0 || m.Key == "spirit-stone" ||
             !w.Items.Any(item => item.Id == m.Key && item.Category == "material")) == true))
