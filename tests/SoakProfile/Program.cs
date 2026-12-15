@@ -13,7 +13,12 @@ if (args is ["--snapshot-capacity", var snapshotPath])
 }
 if (args is ["--snapshot-action", var historyPath, var actionId])
 {
-    SnapshotAction.Run(historyPath, actionId);
+    SnapshotAction.Run(historyPath, [actionId], single: true);
+    return;
+}
+if (args is ["--snapshot-actions", var batchPath, .. var actionIds] && actionIds.Length > 0)
+{
+    SnapshotAction.Run(batchPath, actionIds, single: false);
     return;
 }
 if (args is ["--compare-ledger", var prefix, var later])
@@ -63,7 +68,7 @@ if (args is ["--observe-npc-mortality", var checkpoint, ..] && args.Length is 2 
     return;
 }
 if (args.Length != 2)
-    throw new ArgumentException("Use <checkpoint.sqlite> <new-output-directory>, --snapshot-capacity <checkpoint.sqlite>, --snapshot-action <checkpoint.sqlite> <action-id>, --compare-ledger <prefix.sqlite> <later.sqlite>, --compare-worlds <reference.sqlite> <candidate.sqlite>, --compare-decision-details <detailed.sqlite> <compact.sqlite>, or --observe-npc-mortality <checkpoint.sqlite> [actor-id].");
+    throw new ArgumentException("Use <checkpoint.sqlite> <new-output-directory>, --snapshot-capacity <checkpoint.sqlite>, --snapshot-action <checkpoint.sqlite> <action-id>, --snapshot-actions <checkpoint.sqlite> <action-id> [action-id...], --compare-ledger <prefix.sqlite> <later.sqlite>, --compare-worlds <reference.sqlite> <candidate.sqlite>, --compare-decision-details <detailed.sqlite> <compact.sqlite>, or --observe-npc-mortality <checkpoint.sqlite> [actor-id].");
 string input = Path.GetFullPath(args[0]);
 string output = Path.GetFullPath(args[1]);
 if (Directory.Exists(output)) throw new IOException("Choose a new output directory.");
