@@ -32,9 +32,10 @@ public static class DemoWildHuntingActions
 
         var lastByCell = new Dictionary<HexCoord, DemoWildHuntReceipt>();
         foreach (var receipt in state.Hunts) lastByCell[receipt.Site] = receipt;
+        var tiles = map.Tiles.ToDictionary(tile => tile.Coord);
         return map.Tiles.Where(IsHuntingGround).Select(tile =>
             {
-                int capacity = Capacity(map, tile, state.Rules);
+                int capacity = Capacity(tile, state.Rules, FreshWater.At(map, tile.Coord, tiles));
                 var last = lastByCell.GetValueOrDefault(tile.Coord);
                 int amount = Restored(time.Rules.TicksPerDay, state.Rules, capacity, world.Clock.Tick, last);
                 return (RegionId: RegionGeometry.At(map, tile.Coord)?.Id, Capacity: capacity, Amount: amount, Last: last);
@@ -156,8 +157,10 @@ public static class DemoWildHuntingActions
     private static bool IsHuntingGround(HexTile tile) => HexNavigation.Passable(tile) && tile.Settlement is null && tile.PlaceId is null;
 
     private static int Capacity(HexMapState map, HexTile tile, DemoWildHuntingRules rules) =>
-        Math.Min(100, TerrainCapacity(tile, rules) +
-            (FreshWater.At(map, tile.Coord) != FreshWaterLevel.Scarce ? rules.FreshWaterBonus : 0));
+        Capacity(tile, rules, FreshWater.At(map, tile.Coord));
+
+    private static int Capacity(HexTile tile, DemoWildHuntingRules rules, FreshWaterLevel water) =>
+        Math.Min(100, TerrainCapacity(tile, rules) + (water != FreshWaterLevel.Scarce ? rules.FreshWaterBonus : 0));
 
     private static bool PossibleCapacity(HexTile tile, DemoWildHuntingRules rules, int capacity)
     {
