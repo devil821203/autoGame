@@ -94,6 +94,8 @@ internal static class AutonomousDecisions
             evaluated++;
             AiLodScheduling.Mark(w, actor, controlled);
             var priorities = actor.AutonomousPriorities?.ToDictionary(priority => priority.Category);
+            string? inventoryTarget = actor.InventoryGoals?.OrderBy(goal => goal.Horizon)
+                .FirstOrDefault(goal => Inventory.Balance(w, actor.Id, goal.ResourceId) < goal.Quantity)?.ResourceId;
             List<ScoredAction>? additionalCandidates = priorities is null ? null : [];
             bool Offer(ScoredAction candidate)
             {
@@ -281,6 +283,7 @@ internal static class AutonomousDecisions
             var choice = oldPlan is not null && !quotesChanged && oldPlan.ExpiresTick > w.Clock.Tick && oldPlan.Steps.Count > 0 && actor.Health >= 50
                 ? feasible.FirstOrDefault(c => c.Intent.Kind == oldPlan.Steps[0] &&
                     (priorities is null || preferred is not null && Category(c) == Category(preferred)) &&
+                    (preferred is null || !AdvancesGoal(preferred) || AdvancesGoal(c)) &&
                     c.Intent.MissionId == oldPlan.MissionId &&
                     (oldPlan.Goal != "Produce and sell" || c.Intent.Kind is not (ActionKind.Buy or ActionKind.Sell) || c.Intent.ResourceId == (c.Intent.Kind == ActionKind.Buy ? "herb" : "pill"))) : null;
             if (choice is null)
@@ -314,11 +317,14 @@ internal static class AutonomousDecisions
                 .OrderByDescending(ForcedCare)
                 .ThenByDescending(candidate => priorities![Category(candidate)].Level)
                 .ThenBy(candidate => priorities![Category(candidate)].Order)
+                .ThenByDescending(AdvancesGoal)
                 .ThenByDescending(candidate => candidate.Score)
                 .ThenBy(candidate => candidate.Intent.Id, StringComparer.Ordinal);
             bool ForcedCare(ScoredAction candidate) =>
                 actor.SeverelyInjured && Category(candidate) == AutonomousActionCategory.Treatment;
             bool Eligible(ScoredAction candidate) => ForcedCare(candidate) || priorities![Category(candidate)].Enabled;
+            bool AdvancesGoal(ScoredAction candidate) => inventoryTarget is not null &&
+                (candidate.RouteYield ?? InventoryYield(candidate.Intent)) == inventoryTarget;
         }
         ActionExecutor.Emit(w, "autonomy", "DecisionBudget", evaluated.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
@@ -347,8 +353,16 @@ internal static class AutonomousDecisions
             return new ScoredAction(new(intent.Id, actor.Id, destination, "travel", 1, 0, intent.Source, ActionKind.Travel),
                 candidate.Score / (1 + ticks / (double)w.Rules.PlanLifetimeTicks),
                 $"為{intent.Kind}前往{destination}，旅行{ticks} Tick；依計畫期限折算旅行成本，抵達後重評。{candidate.Reason}")
-                { RoutePurpose = Category(candidate) };
+                { RoutePurpose = Category(candidate), RouteYield = InventoryYield(intent) };
         }
+
+        string? InventoryYield(ActionIntent intent) => intent.Kind switch
+        {
+            ActionKind.Buy or ActionKind.PlaceMarketBuy or ActionKind.ExternalMarketBuy or ActionKind.SettlementBuy or
+                ActionKind.Gather or ActionKind.GatherWildFood or ActionKind.HuntSmallGame => intent.ResourceId,
+            ActionKind.CraftLifeItem => w.LifeSystem?.Recipes.FirstOrDefault(recipe => recipe.Id == intent.ResourceId && recipe.Slot is null)?.Output,
+            _ => null
+        };
 
         static AutonomousActionCategory Category(ScoredAction candidate)
         {

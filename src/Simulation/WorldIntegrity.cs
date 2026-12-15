@@ -27,6 +27,8 @@ public static class WorldIntegrity
         {
             if (character.AutonomousPriorities is { } priorities)
                 AutonomousPriority.Validate(priorities);
+            if (character.InventoryGoals is { } goals)
+                InventoryGoal.Validate(goals, world.Items);
             if (character.DemoRole?.PriorityFocus is { } focus)
                 AutonomousPriority.ValidateFocus(focus);
             if (character.ConfiguredBoardTechniques is { } skills && !BoardTechniques.ValidLoadout(world, character, skills))

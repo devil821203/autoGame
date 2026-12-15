@@ -35,7 +35,8 @@ public partial class Main
     {
         OpenAutonomousPriorities();
         var window = autonomousPrioritiesWindow!;
-        var levels = window.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>().ToArray();
+        var levels = window.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>()
+            .Where(control => control.Name.ToString().StartsWith("AutonomyLevel", StringComparison.Ordinal)).ToArray();
         var switches = window.FindChildren("*", "CheckButton", true, false).OfType<CheckButton>().ToArray();
         var buttons = window.FindChildren("*", "Button", true, false).OfType<Button>().ToArray();
         var handles = window.FindChildren("*", "Label", true, false).OfType<PriorityDragHandle>().ToArray();
@@ -62,12 +63,16 @@ public partial class Main
         var presetButtons = autonomousPrioritiesWindow!.FindChildren("*", "Button", true, false).OfType<Button>().ToArray();
         string beforePreset = WorldCodec.Digest(engine.Snapshot());
         presetButtons.Single(button => button.Text == role.Name + "範本").EmitSignal(BaseButton.SignalName.Pressed);
+        var inventoryGoal = (OptionButton)autonomousPrioritiesWindow.FindChild("InventoryGoalShort", true, false);
+        inventoryGoal.Select(Enumerable.Range(1, inventoryGoal.ItemCount - 1)
+            .Single(index => inventoryGoal.GetItemMetadata(index).AsString() == "herb"));
         if (WorldCodec.Digest(engine.Snapshot()) != beforePreset)
             throw new InvalidOperationException("Selecting a role preset applied it before saving.");
         presetButtons.Single(button => button.Text == "儲存策略").EmitSignal(BaseButton.SignalName.Pressed);
-        var saved = engine.Snapshot().Characters.Single(item => item.Id == actor.Id).AutonomousPriorities;
-        if (saved?.OrderBy(item => item.Order).SequenceEqual(AutonomousPriority.Preset(focus)) != true)
-            throw new InvalidOperationException("The visible role preset did not survive saving.");
+        var saved = engine.Snapshot().Characters.Single(item => item.Id == actor.Id);
+        if (saved.AutonomousPriorities?.OrderBy(item => item.Order).SequenceEqual(AutonomousPriority.Preset(focus)) != true ||
+            saved.InventoryGoals?.SingleOrDefault() is not { Horizon: InventoryGoalHorizon.Short, ResourceId: "herb", Quantity: 1 })
+            throw new InvalidOperationException("The visible role preset or inventory goal did not survive saving.");
         GD.Print("PLAYER_AUTONOMY_PRIORITIES_PASS");
     }
 
@@ -93,6 +98,7 @@ public partial class Main
         form.AddChild(new Label { Text = "4 級最高，0 級仍可執行。同級依畫面由上到下排序。" });
         var presets = new HBoxContainer();
         form.AddChild(presets);
+        var goalOptions = AddInventoryGoals(form, world, actor);
         var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         form.AddChild(scroll);
         var list = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -102,7 +108,7 @@ public partial class Main
         {
             var row = new HBoxContainer();
             list.AddChild(row);
-            var level = new OptionButton { TooltipText = "自主優先級" };
+            var level = new OptionButton { Name = "AutonomyLevel" + priority.Category, TooltipText = "自主優先級" };
             for (int number = 0; number <= 4; number++) level.AddItem($"{number} 級");
             level.Select(priority.Level);
             row.AddChild(new PriorityDragHandle
@@ -138,7 +144,10 @@ public partial class Main
                     throw new InvalidOperationException("世界已切換，請重新開啟策略。");
                 var settings = entries.Select(entry => new AutonomousPriority(entry.Category, entry.Level.Selected,
                     entry.Row.GetIndex(), entry.Enabled.ButtonPressed)).ToArray();
-                currentEngine.SetPlayerAutonomousPriorities(actor.Id, settings);
+                var goals = goalOptions.Where(option => option.Items.Selected > 0)
+                    .Select(option => new InventoryGoal(option.Horizon,
+                        option.Items.GetItemMetadata(option.Items.Selected).AsString(), (long)option.Quantity.Value)).ToArray();
+                currentEngine.SavePlayerStrategy(actor.Id, settings, goals);
                 notice.Text = "已儲存主角自主策略。";
                 Close();
             }
@@ -174,5 +183,50 @@ public partial class Main
             window.Hide();
             window.QueueFree();
         }
+    }
+
+    private static List<(InventoryGoalHorizon Horizon, OptionButton Items, SpinBox Quantity)> AddInventoryGoals(
+        VBoxContainer form, WorldState world, CharacterState actor)
+    {
+        var fold = new FoldableContainer { Title = "庫存目標", Folded = true };
+        form.AddChild(fold);
+        var list = new VBoxContainer();
+        fold.AddChild(list);
+        var known = world.Time?.MarketOrders?.Knowledge.GetValueOrDefault(actor.Id)?.Values
+            .Select(fact => fact.ResourceId).ToHashSet(StringComparer.Ordinal) ?? [];
+        (ItemDefinition Item, long Held)[] options;
+        Inventory.BeginFrame(world);
+        try
+        {
+            options = world.Items.Select(item => (Item: item, Held: Inventory.Balance(world, actor.Id, item.Id)))
+                .Where(option => known.Contains(option.Item.Id) || option.Held > 0 ||
+                    actor.InventoryGoals?.Any(goal => goal.ResourceId == option.Item.Id) == true).ToArray();
+        }
+        finally { Inventory.EndFrame(world); }
+        var controls = new List<(InventoryGoalHorizon, OptionButton, SpinBox)>();
+        foreach (var horizon in Enum.GetValues<InventoryGoalHorizon>())
+        {
+            var goal = actor.InventoryGoals?.SingleOrDefault(item => item.Horizon == horizon);
+            var row = new HBoxContainer();
+            list.AddChild(row);
+            row.AddChild(new Label { Text = horizon switch
+            {
+                InventoryGoalHorizon.Short => "短期", InventoryGoalHorizon.Medium => "中期", _ => "長期"
+            } });
+            var resources = new OptionButton { Name = "InventoryGoal" + horizon, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            row.AddChild(resources);
+            resources.AddItem("未設定");
+            foreach (var (item, held) in options)
+            {
+                resources.AddItem($"{item.Name}（持有 {held}）");
+                int index = resources.ItemCount - 1;
+                resources.SetItemMetadata(index, item.Id);
+                if (item.Id == goal?.ResourceId) resources.Select(index);
+            }
+            var quantity = new SpinBox { MinValue = 1, MaxValue = InventoryGoal.MaximumQuantity, Value = goal?.Quantity ?? 1 };
+            row.AddChild(quantity);
+            controls.Add((horizon, resources, quantity));
+        }
+        return controls;
     }
 }

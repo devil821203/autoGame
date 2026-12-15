@@ -7,6 +7,19 @@ using System.Text.Json.Nodes;
 
 internal static class PlayerControlTests
 {
+    private sealed class InventoryGoalPlanner : IActionPlanner
+    {
+        public IReadOnlyList<ScoredAction> Evaluate(LocalObservation observation) =>
+        [
+            Buy("herb", 100),
+            Buy("ointment", 1)
+        ];
+
+        private static ScoredAction Buy(string resource, int score) => new(
+            new("objective:" + resource, "player", "market", resource, 1, 0, DecisionSource.Player,
+                ActionKind.PlaceMarketBuy, LimitPrice: 10), score, "fixture local order");
+    }
+
     private sealed class PriorityFixture : IActionPlanner
     {
         public IReadOnlyList<ScoredAction> Evaluate(LocalObservation observation) =>
@@ -20,6 +33,42 @@ internal static class PlayerControlTests
     private static void Check(bool value,string message){if(!value)throw new Exception(message);}
     private static ActionIntent Train(string id,string actor="player",DecisionSource source=DecisionSource.Player,long count=1)=>new(id,actor,actor,"method:QingyunFist",count,0,source,ActionKind.TrainMortalAttribute);
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("QT-B03 the first unmet inventory goal chooses only a feasible order in its ranked category", () =>
+        {
+            var world = PlayerControlScenario.Create();
+            var map = world.HexMap!;
+            int playerIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var player = world.Characters[playerIndex];
+            world.Characters[playerIndex] = player with { HexPosition = map.Regional!.Regions[0].Town, DemoLocationId = "town" };
+            world.Ledger.Add(new(world.NextSequence++, 0, "objective-funds", "$genesis", player.Id, "spirit-stone", 10000, "Genesis"));
+            var priorities = AutonomousPriority.Preset().Select(priority => priority with
+                { Enabled = priority.Category == AutonomousActionCategory.Trade }).ToArray();
+            long ointmentTarget = Inventory.Balance(world, player.Id, "ointment") + 1;
+            long herbTarget = Inventory.Balance(world, player.Id, "herb") + 1;
+            var engine = new SimulationEngine(world);
+            engine.SavePlayerStrategy(player.Id, priorities, [
+                new(InventoryGoalHorizon.Medium, "herb", herbTarget),
+                new(InventoryGoalHorizon.Short, "ointment", ointmentTarget)
+            ]);
+            var persisted = WorldCodec.Deserialize(WorldCodec.Serialize(engine.Snapshot()));
+            Check(persisted.Characters[playerIndex].InventoryGoals?.First().Horizon == InventoryGoalHorizon.Short,
+                "Saved inventory goals lost their horizon order");
+            string Choose(WorldState snapshot)
+            {
+                snapshot.PlayerAutoSchedule = true;
+                AutonomousDecisions.Queue(snapshot, new InventoryGoalPlanner(), requestedActors: [player.Id]);
+                return snapshot.Pending.Single(intent => intent.Intent.ActorId == player.Id).Intent.ResourceId;
+            }
+            Check(Choose(WorldCodec.Clone(persisted)) == "ointment", "A higher same-category utility displaced the short-term goal");
+            persisted.Ledger.Add(new(persisted.NextSequence++, 0, "objective-completed", "$genesis", player.Id, "ointment", 1, "Genesis"));
+            Check(Choose(persisted) == "herb", "The full short-term goal continued to outrank an unmet medium-term goal");
+            try
+            {
+                engine.SavePlayerStrategy(player.Id, priorities, [new(InventoryGoalHorizon.Short, "missing-item", 1)]);
+                throw new Exception("Unknown goal item was accepted");
+            }
+            catch (InvalidDataException) { }
+        }),
         ("QT-B01 all eight Demo role presets remain drafts until applied to the controlled actor", () =>
         {
             var config = GameConfiguration.Find();

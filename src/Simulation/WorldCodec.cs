@@ -153,6 +153,7 @@ public static class WorldCodec
         return actor with
         {
             AutonomousPriorities = actor.AutonomousPriorities?.ToArray(),
+            InventoryGoals = actor.InventoryGoals?.ToArray(),
             AdditionalEquipment = actor.AdditionalEquipment is null ? null : new(actor.AdditionalEquipment),
             ConfiguredBoardTechniques = actor.ConfiguredBoardTechniques?.ToArray(),
             CurrentAttributeModifiers=actor.CurrentAttributeModifiers?.ToDictionary(pair=>pair.Key,

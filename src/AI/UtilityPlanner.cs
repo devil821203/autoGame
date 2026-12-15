@@ -17,6 +17,7 @@ public sealed record LocalObservation(CharacterState Actor, long Tick, long Ston
 public sealed record ScoredAction(ActionIntent Intent, double Score, string Reason)
 {
     public AutonomousActionCategory? RoutePurpose { get; init; }
+    public string? RouteYield { get; init; }
 }
 public interface IActionPlanner
 {

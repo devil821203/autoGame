@@ -30,16 +30,22 @@ public sealed partial class SimulationEngine
     }
 
     public void SetPlayerAutonomousPriorities(string actorId, IReadOnlyList<AutonomousPriority> priorities)
+        => SavePlayerStrategy(actorId, priorities, goals: null);
+
+    public void SavePlayerStrategy(string actorId, IReadOnlyList<AutonomousPriority> priorities, IReadOnlyList<InventoryGoal>? goals)
     {
         ArgumentNullException.ThrowIfNull(priorities);
         var settings = priorities.ToArray();
         AutonomousPriority.Validate(settings);
+        var targets = goals?.OrderBy(goal => goal?.Horizon).ToArray();
         lock (gate)
         {
             if (!PlayerControl.IsControlled(state, actorId) || PlayerControl.NeedsSelection(state))
                 throw new InvalidOperationException("Only the current available player character can change these settings.");
+            if (targets is not null) InventoryGoal.Validate(targets, state.Items);
             int index = state.Characters.FindIndex(actor => actor.Id == actorId);
-            state.Characters[index] = state.Characters[index] with { AutonomousPriorities = settings };
+            var actor = state.Characters[index];
+            state.Characters[index] = actor with { AutonomousPriorities = settings, InventoryGoals = targets ?? actor.InventoryGoals };
             if (state.PlayerAutoSchedule)
                 EventDecisions.Request(state, actorId, DecisionTrigger.PlayerAutonomy);
         }
