@@ -27,7 +27,10 @@ public partial class SocialPanel : VBoxContainer
         Add(buttons, "邀請合作", ActionKind.InviteCooperation); Add(buttons, "邀請收徒", ActionKind.InviteApprentice); Add(buttons, "邀請加入宗門", ActionKind.InviteRecruit);
         Add(buttons, "援助1藥材", ActionKind.AssistPartner); Add(buttons, "向師父學習", ActionKind.StudyWithMentor);
         incoming = new OptionButton(); AddChild(incoming);
-        var replies = new HBoxContainer(); AddChild(replies); Add(replies, "接受發給玩家的邀請", ActionKind.AcceptSocialOffer); Add(replies, "拒絕發給玩家的邀請", ActionKind.DeclineSocialOffer);
+        var replies = new HBoxContainer();
+        AddChild(replies);
+        Add(replies, "接受發給玩家的邀請", ActionKind.AcceptSocialOffer).Name = "AcceptSocialOffer";
+        Add(replies, "拒絕發給玩家的邀請", ActionKind.DeclineSocialOffer);
         details = new RichTextLabel { CustomMinimumSize = new Vector2(0, 280), SizeFlagsVertical = SizeFlags.ExpandFill }; AddChild(details);
     }
     private Button Add(Container row, string text, ActionKind kind)

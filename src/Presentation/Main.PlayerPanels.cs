@@ -148,13 +148,22 @@ public partial class Main
             throw new InvalidOperationException("Authorized proposal control was not available.");
         propose.EmitSignal(BaseButton.SignalName.Pressed);
         long step = DiscreteTime.SecondsPerStep(world);
-        engine.AdvanceTo(step);
         var pending = engine.Snapshot().SocialOffers.Single(offer => offer.Kind == SocialOfferKind.NonAggression);
         if (pending.Status != SocialOfferStatus.Pending || pending.NonAggression?.EndsAt is not null)
             throw new InvalidOperationException("The proposal bypassed recipient consent.");
-        engine.Submit(new("pact-ui-acceptance", neighbor.Id, player.Id, "social", 1, 0,
-            DecisionSource.Npc, ActionKind.AcceptSocialOffer, SocialOfferId: pending.Id));
-        engine.AdvanceTo(2 * step);
+
+        // Use a second world so the first recipient's independent movements cannot replace the consent fixture.
+        engine = new(world);
+        engine.Submit(new("pact-ui-incoming", neighbor.Id, player.Id, "social", 1, 0,
+            DecisionSource.Npc, ActionKind.InviteNonAggression));
+        engine.AdvanceTo(step);
+        Render();
+        var accept = (Button)socialPanel.FindChild("AcceptSocialOffer", true, false);
+        if (!accept.IsVisibleInTree()) throw new InvalidOperationException("The recipient reply control is not visible.");
+        accept.EmitSignal(BaseButton.SignalName.Pressed);
+        var signed = engine.Snapshot();
+        if (!NonAggressionPacts.Active(signed, player.OrganizationId, neighbor.OrganizationId))
+            throw new InvalidOperationException($"The player reply did not settle: {notice.Text}");
         Render();
         if (!socialPanel.DetailsText.Contains("互不侵犯｜湖畔同盟｜剩餘", StringComparison.Ordinal))
             throw new InvalidOperationException("The real agreement was missing from the player's social panel.");
