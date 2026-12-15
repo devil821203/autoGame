@@ -245,6 +245,23 @@ internal static class SettlementTests
             world.Ledger.Add(new(world.NextSequence++, 0, "village-decline-property", "$genesis", town.OrganizationId, "mineral", 17, "Genesis"));
             world.Ledger.Add(new(world.NextSequence++, 0, originalUpgrade, town.OrganizationId, "consumed", "wood", achieved.Wood, "SettlementUpgrade"));
             world.Ledger.Add(new(world.NextSequence++, 0, originalUpgrade, town.OrganizationId, "consumed", "spirit-stone", achieved.Stones, "SettlementUpgrade"));
+            var player = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
+            int playerIndex = world.Characters.FindIndex(actor => actor.Id == player.Id);
+            var anchor = world.HexMap!.Sites.Single(site => site.Id == town.SiteId).Anchor;
+            world.Characters[playerIndex] = player with
+            {
+                HexPosition = anchor, DemoLocationId = RegionGeometry.LocalPlace(world.HexMap, anchor),
+                RegionId = RegionGeometry.At(world.HexMap, anchor)!.Id
+            };
+            for (int index = 0; index < town.Buildings.Count; index++)
+                town.Buildings[index] = town.Buildings[index] with { EmployeeCount = 0 };
+            world.DemoVillageRecruitment = new()
+            {
+                Rules = world.DemoVillageRecruitment!.Rules with { IdleWorkersPerSlot = 1, MaximumSlots = 1 }
+            };
+            var openingSlots = DemoVillageRecruitment.LocalSlots(world, player.Id, town);
+            Check(openingSlots == (0, 3),
+                $"The second settlement level did not raise the shared recruitment cap: {openingSlots}, {town.WorkingPopulation}");
             long day = DiscreteTime.SecondsPerStep(world) * (long)world.Time!.Rules.TicksPerDay;
             var engine = new SimulationEngine(world);
             engine.AdvanceTo(day);
@@ -263,7 +280,8 @@ internal static class SettlementTests
                 Inventory.Balance(saved, town.OrganizationId, "mineral") == 17 &&
                 saved.SettlementConsumption.Any(row => row.SettlementId == town.Id && row.SettlementLevel == achieved.Level) &&
                 after.RankDeclines?.Single().Level == runtime.InitialLevel &&
-                after.RankUpgrades?.Single().ActionId == originalUpgrade,
+                after.RankUpgrades?.Single().ActionId == originalUpgrade &&
+                DemoVillageRecruitment.LocalSlots(saved, player.Id, after) == (0, 1),
                 "The decline erased assets, evicted residents or invalidated earlier economic records");
         }),
         ("QT-E01 a supplied settlement constructs public housing before earning a rank without claiming land", () =>

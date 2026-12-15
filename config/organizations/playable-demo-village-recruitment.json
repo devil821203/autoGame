@@ -2,6 +2,7 @@
   "DaysPerWindow": 30,
   "IdleWorkersPerSlot": 8,
   "MaximumSlots": 5,
+  "ExtraSlotsPerSettlementLevel": 2,
   "BaseConsentPercent": 65,
   "ActionPoints": 2,
   "MemberCost": 30,

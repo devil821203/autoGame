@@ -47,8 +47,8 @@ public static class DemoVillageRecruitment
         var latest = state.Attempts.LastOrDefault(attempt => attempt.SettlementId == settlement.Id &&
             attempt.Window == Window(world, world.Clock.Tick));
         return latest is null
-            ? (0, Slots(state.Rules, Idle(settlement)))
-            : (latest.Slot + 1, latest.SlotsAtOpening);
+            ? (0, Slots(state.Rules, Idle(settlement), settlement.Level))
+            : (latest.Slot + 1, Math.Min(latest.SlotsAtOpening, Capacity(state.Rules, settlement.Level)));
     }
 
     public static int? LocalAvailableSlots(WorldState world, string actorId, SettlementState settlement)
@@ -57,7 +57,8 @@ public static class DemoVillageRecruitment
             !IsPresent(world, actorId, settlement) ||
             world.Organizations.SingleOrDefault(organization => organization.LeaderId == actorId) is not { } owner)
             return null;
-        return EffectiveQuota(world, settlement).Available(owner.Id);
+        var slots = LocalSlots(world, actorId, settlement)!.Value;
+        return Math.Max(0, Math.Min(slots.Total - slots.Used, EffectiveQuota(world, settlement).Available(owner.Id)));
     }
 
     internal static bool KnowsExhaustedSlots(WorldState world, CharacterState actor, SettlementState settlement)
@@ -101,11 +102,12 @@ public static class DemoVillageRecruitment
         int reputation = (int)Math.Clamp(recruiter.Reputation, -20, 20);
         var (age, roll) = Candidate(world, settlement, ages, window, slot);
         var attempt = new DemoVillageRecruitmentAttempt(intent.Id, settlement.Id, intent.OrganizationId!, recruiter.Id,
-            world.Clock.Tick, world.NextSequence, window, slot, Slots(rules, opening), opening, age,
+            world.Clock.Tick, world.NextSequence, window, slot, latest?.SlotsAtOpening ?? Slots(rules, opening, settlement.Level), opening, age,
             reputation, Consent(rules, reputation), roll, settlement.Population,
             world.SettlementPopulationGrowth.Any(row => row.SettlementId == settlement.Id && row.Tick == world.Clock.Tick))
         {
-            OpeningInfluence = rules.AllocateByInfluence && slot == 0 ? ReadInfluence(settlement) : null
+            OpeningInfluence = rules.AllocateByInfluence && slot == 0 ? ReadInfluence(settlement) : null,
+            OpeningSettlementLevel = rules.ExtraSlotsPerSettlementLevel > 0 && slot == 0 ? settlement.Level : null
         };
         world.DemoVillageRecruitment.Attempts.Add(attempt);
         if (attempt.Accepted)
@@ -133,7 +135,7 @@ public static class DemoVillageRecruitment
             return;
         }
 
-        var towns = world.Settlements.Select(settlement => settlement.Id).ToHashSet(StringComparer.Ordinal);
+        var towns = world.Settlements.ToDictionary(settlement => settlement.Id, StringComparer.Ordinal);
         var expectedActions = state.Attempts.Select(attempt => attempt.Id).ToHashSet(StringComparer.Ordinal);
         var processed = world.ProcessedIntentIds.Where(expectedActions.Contains).ToHashSet(StringComparer.Ordinal);
         var joined = world.MemberRecruitments.ToDictionary(receipt => receipt.Id, StringComparer.Ordinal);
@@ -145,6 +147,11 @@ public static class DemoVillageRecruitment
             int slot = 0;
             var first = window.First();
             int opening = first.IdleWorkersAtOpening;
+            if (!towns.TryGetValue(first.SettlementId, out var town) ||
+                (state.Rules.ExtraSlotsPerSettlementLevel == 0 ? first.OpeningSettlementLevel is not null
+                    : first.OpeningSettlementLevel is not { } level || !RankPlausible(world, town, level, first.Tick)))
+                throw new InvalidDataException("Invalid settlement level opening the village recruitment window.");
+            int openingSlots = Slots(state.Rules, opening, first.OpeningSettlementLevel ?? 1);
             VillageRecruitmentQuota? quota = null;
             if (state.Rules.AllocateByInfluence)
             {
@@ -154,14 +161,15 @@ public static class DemoVillageRecruitment
                     shares.Any(share => share.Points < 0 || share.OrganizationId is { } ownerId &&
                         !world.Organizations.Any(org => org.Id == ownerId)))
                     throw new InvalidDataException("Invalid opening recruitment influence.");
-                quota = new(Slots(state.Rules, opening), shares);
+                quota = new(openingSlots, shares);
             }
             foreach (var row in window)
             {
                 var random = CandidateRandom(world, row.SettlementId, row.Window, row.Slot);
-                if (opening <= 0 || row.IdleWorkersAtOpening != opening || row.SlotsAtOpening != Slots(state.Rules, opening) ||
+                if (opening <= 0 || row.IdleWorkersAtOpening != opening || row.SlotsAtOpening != openingSlots ||
+                    row.Slot != 0 && row.OpeningSettlementLevel is not null ||
                     (row.Slot != 0 || quota is null) && row.OpeningInfluence is not null || quota?.TryUse(row.OrganizationId) == false ||
-                    !attempts.Add(row.Id) || !processed.Contains(row.Id) || !towns.Contains(row.SettlementId) ||
+                    !attempts.Add(row.Id) || !processed.Contains(row.Id) ||
                     !world.Characters.Any(actor => actor.Id == row.RecruiterId) || !world.Organizations.Any(org => org.Id == row.OrganizationId) ||
                     row.Tick < 0 || row.Tick > world.Clock.Tick || row.Window != Window(world, row.Tick) ||
                     row.Slot != slot++ || row.Slot >= row.SlotsAtOpening || !SettlementDemographics.IsWorkingAge(ages, row.Age) ||
@@ -190,7 +198,7 @@ public static class DemoVillageRecruitment
         long window = Window(world, world.Clock.Tick);
         var attempts = state.Attempts.Where(row => row.SettlementId == settlement.Id && row.Window == window).ToArray();
         var opening = attempts.FirstOrDefault();
-        var quota = new VillageRecruitmentQuota(opening?.SlotsAtOpening ?? Slots(state.Rules, Idle(settlement)),
+        var quota = new VillageRecruitmentQuota(opening?.SlotsAtOpening ?? Slots(state.Rules, Idle(settlement), settlement.Level),
             opening?.OpeningInfluence ?? ReadInfluence(settlement));
         foreach (var row in attempts)
             if (!quota.TryUse(row.OrganizationId)) throw new InvalidDataException("Recruitment exceeded the opening influence quota.");
@@ -205,8 +213,23 @@ public static class DemoVillageRecruitment
     private static int Idle(SettlementState settlement) =>
         Math.Max(0, settlement.WorkingPopulation - settlement.Buildings.Sum(building => building.EmployeeCount));
 
-    private static int Slots(DemoVillageRecruitmentRules rules, int idle) =>
-        (int)Math.Clamp(((long)idle + rules.IdleWorkersPerSlot - 1) / rules.IdleWorkersPerSlot, 0, rules.MaximumSlots);
+    private static int Slots(DemoVillageRecruitmentRules rules, int idle, int level) =>
+        (int)Math.Clamp(((long)idle + rules.IdleWorkersPerSlot - 1) / rules.IdleWorkersPerSlot, 0, Capacity(rules, level));
+
+    private static int Capacity(DemoVillageRecruitmentRules rules, int level) =>
+        (int)Math.Min(100, rules.MaximumSlots + (long)rules.ExtraSlotsPerSettlementLevel * Math.Max(0, level - 1));
+
+    private static bool RankPlausible(WorldState world, SettlementState town, int level, long tick)
+    {
+        if (world.SettlementRules is not { } settlementRules ||
+            level != settlementRules.InitialLevel && !settlementRules.Levels.Any(rule => rule.Level == level))
+            return false;
+        if (settlementRules.RankProgression is null) return level <= town.Level;
+        var upgrades = town.RankUpgrades ?? [];
+        var declines = town.RankDeclines ?? [];
+        int before = settlementRules.InitialLevel + upgrades.Count(change => change.Tick < tick) - declines.Count(change => change.Tick < tick);
+        return level >= before - declines.Count(change => change.Tick == tick) && level <= before + upgrades.Count(change => change.Tick == tick);
+    }
 
     private static int Consent(DemoVillageRecruitmentRules rules, int reputation) =>
         Math.Clamp(rules.BaseConsentPercent + reputation, 5, 95);

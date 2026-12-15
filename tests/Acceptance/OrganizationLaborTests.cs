@@ -146,6 +146,7 @@ internal static class OrganizationLaborTests
                 string.Join(", ", usedCommon.Events.Where(item => item.ActionId == visitingOrder.Id).Select(item => item.Detail)));
             var savedAttempt = usedCommon.DemoVillageRecruitment!.Attempts.Single();
             Check(savedAttempt.OrganizationId == rival && savedAttempt.OpeningInfluence?.Length == 2 &&
+                savedAttempt.OpeningSettlementLevel == weightedVillage.Level &&
                 DemoVillageRecruitment.LocalAvailableSlots(usedCommon, visitingLeader.Id, usedVillage) == 0 &&
                 DemoVillageRecruitment.LocalAvailableSlots(usedCommon, player.Id, usedVillage) == 2 &&
                 OrganizationLaborActions.Validate(usedCommon, alternate)?.Contains("招募配額", StringComparison.Ordinal) == true,

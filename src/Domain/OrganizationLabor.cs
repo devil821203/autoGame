@@ -22,10 +22,14 @@ public sealed record DemoVillageRecruitmentRules(int DaysPerWindow, int IdleWork
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool AllocateByInfluence { get; init; }
 
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int ExtraSlotsPerSettlementLevel { get; init; }
+
     public void Validate()
     {
         if (DaysPerWindow is < 1 or > 120 || IdleWorkersPerSlot is < 1 or > 1000 || MaximumSlots is < 1 or > 100 ||
             BaseConsentPercent is < 1 or > 99 || ActionPoints is < 1 or > 30 || MemberCost <= 0 ||
+            ExtraSlotsPerSettlementLevel is < 0 or > 10 ||
             NpcPlanning is { } plan && (plan.TargetMembers is < 1 or > 100 || plan.TreasuryReserve < 0))
             throw new InvalidDataException($"{ConfigurationPath}: invalid recruitment window, capacity, willingness or action points");
         if (Assessment is { } assessment && (assessment.AgeBandYears is < 2 or > 50 ||
@@ -49,6 +53,9 @@ public sealed record DemoVillageRecruitmentAttempt(string Id, string SettlementI
     public bool Accepted => Roll < ConsentPercent;
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public RecruitmentInfluence[]? OpeningInfluence { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? OpeningSettlementLevel { get; init; }
 }
 
 public sealed class DemoVillageRecruitmentState
