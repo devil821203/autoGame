@@ -35,10 +35,14 @@ internal static class LifeSystemTests
             world.Characters[index] = atWorkshop with { LifeSkills = new() };
             Check(ActionValidator.Validate(world, craft)?.Contains("製藥 Lv.", StringComparison.Ordinal) == true,
                 "An unqualified worker could make exceptional medicine");
+            Check(DemoMarketTransport.MaterialRequirements(world, world.Characters[index], world.LifeSystem)["herb"] < required,
+                "A novice reserved finite supplies for an unqualified recipe");
             world.Characters[index] = atWorkshop with
             {
                 LifeSkills = new(PharmacyExperience: medicine.MinimumPharmacyLevel * world.LifeSkillRules!.ExperiencePerLevel)
             };
+            Check(DemoMarketTransport.MaterialRequirements(world, world.Characters[index], world.LifeSystem)["herb"] == required,
+                "A qualified pharmacist did not recognize the recipe's material requirement");
             long herbsBefore = Inventory.Balance(world, actor, "herb");
             long ordinaryBefore = Inventory.Balance(world, actor, "ointment");
             var engine = new SimulationEngine(world);

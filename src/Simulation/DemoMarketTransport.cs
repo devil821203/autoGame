@@ -163,7 +163,7 @@ internal static class DemoMarketTransport
             };
 
         var skill = ProductionSkill(actor);
-        return life.Recipes.Where(recipe => recipe.Skill == skill).SelectMany(recipe => recipe.Inputs)
+        return life.Recipes.Where(recipe => recipe.Skill == skill && LifeActions.MeetsRecipeSkill(world, actor, recipe)).SelectMany(recipe => recipe.Inputs)
             .GroupBy(pair => pair.Key, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Max(pair => pair.Value), StringComparer.Ordinal);
     }

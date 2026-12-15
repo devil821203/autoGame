@@ -22,6 +22,11 @@ internal static class LifeActions
         item == "ointment" ? world.LifeSkillRules!.OintmentHealing :
         world.LifeSystem!.ExceptionalOintment is { } special && special.ItemId == item ? special.HealthRestored : null;
 
+    internal static bool MeetsRecipeSkill(WorldState world, CharacterState actor, LifeRecipe recipe) =>
+        world.LifeSystem?.ExceptionalOintment is not { } medicine || medicine.ItemId != recipe.Output ||
+        actor.LifeSkills is { } skills &&
+            LifeSkillCalculator.Level(skills, LifeSkillKind.Pharmacy, world.LifeSkillRules!) >= medicine.MinimumPharmacyLevel;
+
     internal static bool Handles(ActionKind k) => k is ActionKind.MedicalTreatment or ActionKind.TreatSevereInjury or ActionKind.CraftLifeItem or ActionKind.UseMedicine or ActionKind.UseCombatMedicine or ActionKind.EquipCraftedItem or ActionKind.UnequipCraftedItem;
     internal static bool IsWork(ActionKind k) => k is ActionKind.MedicalTreatment or ActionKind.TreatSevereInjury or ActionKind.CraftLifeItem;
     internal static int Cost(WorldState w, ActionIntent i) => i.Kind switch {
@@ -57,9 +62,8 @@ internal static class LifeActions
             {
                 if(i.TargetId!=a.Id||!life.Recipes.Any(r=>r.Id==i.ResourceId))return "Unknown life recipe";
                 var r=life.Recipes.Single(r=>r.Id==i.ResourceId);
-                if (life.ExceptionalOintment is { } medicine && medicine.ItemId == r.Output &&
-                    LifeSkillCalculator.Level(a.LifeSkills, LifeSkillKind.Pharmacy, w.LifeSkillRules) < medicine.MinimumPharmacyLevel)
-                    return $"製作極品藥膏需要製藥 Lv.{medicine.MinimumPharmacyLevel}";
+                if (!MeetsRecipeSkill(w, a, r))
+                    return $"製作極品藥膏需要製藥 Lv.{life.ExceptionalOintment!.MinimumPharmacyLevel}";
                 if (r.RequiredLocation is { } location && (w.HexMap is not { } map ||
                     a.DemoLocationId != location || RegionGeometry.Resolve(map, a, location) != HexNavigation.Position(map, a)))
                     return "製作需抵達配方指定的工作地點";

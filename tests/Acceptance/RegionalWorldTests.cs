@@ -352,7 +352,8 @@ internal static class RegionalWorldTests
             var buyer=locals[0];
             var seller=locals[1];
             long price=w.Time!.MarketOrders!.Settings.BasePrices["herb"];
-            long need=w.LifeSystem!.Recipes.Where(r=>r.Skill==LifeSkillKind.Pharmacy).Max(r=>r.Inputs.GetValueOrDefault("herb"));
+            long need=w.LifeSystem!.Recipes.Where(r=>r.Skill==LifeSkillKind.Pharmacy && LifeActions.MeetsRecipeSkill(w,buyer,r))
+                .Max(r=>r.Inputs.GetValueOrDefault("herb"));
             Check(buyer.TestProfession==TestProfession.Pharmacist && Inventory.Balance(w,buyer.Id,"herb")==0 &&
                 Inventory.Balance(w,buyer.Id,"spirit-stone")>=need*price && Inventory.Balance(w,seller.Id,"herb")>=need,
                 "The starting town has no funded pharmacist and local supplier");
