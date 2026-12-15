@@ -113,8 +113,8 @@ public partial class Main
                 !MortalCultivationPanel.Describe(active, active.Characters.Single(actor => actor.Id == player)).Contains(studyId))
                 throw new InvalidOperationException("Training diagnostic visibility differs from player permissions");
             GD.Print("TRAINING_VISIBILITY_PASS progress=public diagnostics=developer");
-            VerifyHistoricalCombatScope();
             VerifyAutonomousPrioritiesControls();
+            VerifyHistoricalCombatScope();
             GD.Print($"PLAYER_PANELS_PASS original={original} adjusted={adjusted} restored_offset={offset}");
             GetTree().Quit();
         }
