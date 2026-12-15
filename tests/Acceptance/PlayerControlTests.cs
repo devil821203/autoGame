@@ -20,6 +20,34 @@ internal static class PlayerControlTests
     private static void Check(bool value,string message){if(!value)throw new Exception(message);}
     private static ActionIntent Train(string id,string actor="player",DecisionSource source=DecisionSource.Player,long count=1)=>new(id,actor,actor,"method:QingyunFist",count,0,source,ActionKind.TrainMortalAttribute);
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("QT-B02 disabling Demo autonomy keeps world time and legal emergency care running", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "merchant");
+            var world = PlayableDemoScenario.Create("急症觀察", 73419, role, config);
+            var physician = world.Characters.First(character => character.TestProfession == TestProfession.Physician);
+            int index = world.Characters.FindIndex(character => character.Id == world.ControlledCharacterId);
+            var player = world.Characters[index] with
+            {
+                Health = 0, SeverelyInjured = true, RegionId = physician.RegionId,
+                DemoLocationId = physician.DemoLocationId, HexPosition = physician.HexPosition
+            };
+            world.Characters[index] = player;
+            world.Ledger.Add(new(world.NextSequence++, 0, "fixture-care", "$genesis", player.Id, "spirit-stone", 1000, "Genesis"));
+            world.Ledger.Add(new(world.NextSequence++, 0, "fixture-care-material", "$genesis", player.Id, "bleeding-powder", 1, "Genesis"));
+            var engine = new SimulationEngine(world);
+            engine.SetPlayerAutonomy(false);
+            Check(!engine.WaitsForPlayerAction && !engine.Snapshot().PlayerAutoSchedule,
+                "Disabling general autonomy stopped the Demo clock");
+            long next = engine.WorldTimeSeconds!.Value + DiscreteTime.SecondsPerStep(world);
+            engine.AdvanceTo(next, autonomous: false);
+            var result = engine.Snapshot();
+            Check(engine.WorldTimeSeconds == next && result.Events.Any(item => item.Kind == "PaidServiceStarted" &&
+                item.Detail.StartsWith(player.Id + ":", StringComparison.Ordinal) &&
+                item.Detail.Contains(":severe-injury:", StringComparison.Ordinal)),
+                "The ordinary clock or authorized severe treatment failed with general autonomy off");
+            Check(!result.PlayerAutoSchedule, "Emergency care enabled general autonomy");
+        }),
         ("QT-B01 player category levels and same-level order precede candidate utility", () =>
         {
             var engine = new SimulationEngine(PlayerControlScenario.Create());

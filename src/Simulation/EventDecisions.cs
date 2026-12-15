@@ -135,7 +135,9 @@ public static class EventDecisions
 
         internal long? NextDrainAt(CharacterState actor)
         {
-            if (PlayerControl.IsControlled(world, actor.Id) ? !world.PlayerAutoSchedule : !autonomous) return null;
+            if (PlayerControl.IsControlled(world, actor.Id)
+                ? !world.PlayerAutoSchedule && !AutonomousDecisions.RequiresManualPlayerCare(world, actor)
+                : !autonomous) return null;
             if (battleDelay || busy.Contains(actor.Id) || actor.Stamina?.Resting == true) return null;
             var mode = time.EventDecisions!;
             long now = time.DiscreteEvents!.WorldTime, step = DiscreteTime.SecondsPerStep(world);
@@ -150,7 +152,8 @@ public static class EventDecisions
 
     internal static void Drain(WorldState w,IActionPlanner planner,EventScheduler queue,bool autonomous)
     {
-        if(w.Time?.EventDecisions is not {} mode||mode.Ready.Count==0||!autonomous&&!w.PlayerAutoSchedule)return;
+        if (w.Time?.EventDecisions is not { } mode || mode.Ready.Count == 0 ||
+            !autonomous && !w.PlayerAutoSchedule && !w.Characters.Any(actor => AutonomousDecisions.RequiresManualPlayerCare(w, actor))) return;
         long now=w.Time.DiscreteEvents!.WorldTime, step=DiscreteTime.SecondsPerStep(w);
         // A retry may precede the compatibility event at the same second; wait for its projection.
         if(now/step!=w.Clock.Tick)return;

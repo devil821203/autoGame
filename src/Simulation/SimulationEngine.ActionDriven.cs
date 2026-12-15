@@ -4,14 +4,22 @@ namespace Cultivation.Simulation;
 
 public sealed partial class SimulationEngine
 {
-    public bool WaitsForPlayerAction { get { lock (gate) return state.Time?.ActionDriven is not null && !state.PlayerAutoSchedule; } }
+    public bool WaitsForPlayerAction
+    {
+        get
+        {
+            lock (gate)
+                return state.DemoAttributes is null && state.Time?.ActionDriven is not null && !state.PlayerAutoSchedule;
+        }
+    }
     public bool ActionDrivenTimeEnabled { get { lock (gate) return state.Time?.ActionDriven is not null; } }
     public void SetPlayerAutonomy(bool enabled)
     {
         lock (gate) {
             if(enabled&&PlayerControl.NeedsSelection(state))throw new InvalidOperationException("請先選擇有資格的角色");
             state.PlayerAutoSchedule = enabled;
-            if(enabled)EventDecisions.Request(state,state.ControlledCharacterId,DecisionTrigger.PlayerAutonomy);
+            if (enabled || state.Characters.Any(actor => AutonomousDecisions.RequiresManualPlayerCare(state, actor)))
+                EventDecisions.Request(state,state.ControlledCharacterId,DecisionTrigger.PlayerAutonomy);
             else if(state.Time?.EventDecisions is {} mode){mode.Ready.Remove(state.ControlledCharacterId);EventScheduler.Cancel(state.Time.DiscreteEvents!, EventDecisions.RetryKey(state.ControlledCharacterId));}
         }
     }

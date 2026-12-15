@@ -5,13 +5,17 @@ namespace Cultivation.Simulation;
 
 internal static class AutonomousDecisions
 {
+    internal static bool RequiresManualPlayerCare(WorldState world, CharacterState actor) =>
+        world.DemoAttributes is not null && actor.SeverelyInjured && !DemoNaturalDeath.IsDead(actor) &&
+        PlayerControl.IsControlled(world, actor.Id);
+
     internal static void Queue(WorldState w, IActionPlanner planner, bool playerOnly = false, IReadOnlyList<string>? requestedActors = null,
         IReadOnlyDictionary<string, CharacterState>? charactersById = null, IReadOnlyDictionary<string, ActionPointBudget>? budgets = null)
     {
         var spatial = new WorldSpatialIndex(w, charactersById);
         IEnumerable<CharacterState> sourceActors=requestedActors is null?w.Characters:requestedActors.Select(id=>spatial.ById[id]);
         bool regionalDecisions=w.Performance is not null || w.HexMap?.Regional?.Frontier is not null;
-        var actors = sourceActors.Where(c => (PlayerControl.IsControlled(w,c.Id) ? w.PlayerAutoSchedule : !playerOnly) && !(w.BoardBattle is { Phase: BoardBattlePhase.Active } activeBoard && activeBoard.Fighters.Any(f => f.ActorId == c.Id)) && (c.RegionId == "valley" || regionalDecisions) && c.MonsterKind == MonsterKind.None).ToArray();
+        var actors = sourceActors.Where(c => (PlayerControl.IsControlled(w,c.Id) ? w.PlayerAutoSchedule || RequiresManualPlayerCare(w, c) : !playerOnly) && !(w.BoardBattle is { Phase: BoardBattlePhase.Active } activeBoard && activeBoard.Fighters.Any(f => f.ActorId == c.Id)) && (c.RegionId == "valley" || regionalDecisions) && c.MonsterKind == MonsterKind.None).ToArray();
         // R3 owns FIFO ordering; the legacy cursor must not reorder accepted requests.
         var ordered = requestedActors is not null
             ? actors
@@ -48,6 +52,14 @@ internal static class AutonomousDecisions
                 requestedActors is null && !AiLodScheduling.Due(w, actor, controlled, stamps!, latestNotifications!)) continue;
             if (actor.Stamina is { Resting: true } || w.Time?.ApRestingActors.Contains(actor.Id) == true || w.LifeSystem?.Work.Any(t => t.Intent.ActorId == actor.Id || t.Service?.ClientId == actor.Id) == true) continue;
             EventDecisions.RecordEvaluation(w, actor.Id);
+            if (source == DecisionSource.Player && !w.PlayerAutoSchedule)
+            {
+                evaluated++;
+                foreach (var care in PaidLifeServices.Evaluate(w, actor, source, localActors))
+                    if (care.Intent.ResourceId == "severe-injury" && QueuePriority(care.Intent, care.Reason, care.Score))
+                        break;
+                continue;
+            }
             if (TimeActions.NeedsApRest(w, actor.Id, budgets) && TimeActions.Budget(w, actor.Id, budgets).Remaining == 0) {
                 var rest = new ActionIntent("ap-rest:" + actor.Id + ":" + w.Clock.Tick, actor.Id, actor.Id, "stamina", 1, 0, source, ActionKind.Rest, "AP不足，休息回復行動能力");
                 if (QueuePriority(rest, "Recover action points")) { evaluated++; continue; }

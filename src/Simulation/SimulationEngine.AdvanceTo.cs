@@ -155,7 +155,9 @@ public sealed partial class SimulationEngine
 
         var events = state.Time!.DiscreteEvents!;
         var decisions = state.Time.EventDecisions;
-        if (decisions is null || decisions.Ready.Count == 0 || (!autonomous && !state.PlayerAutoSchedule)) return;
+        if (decisions is null || decisions.Ready.Count == 0 ||
+            !autonomous && !state.PlayerAutoSchedule &&
+            !state.Characters.Any(actor => AutonomousDecisions.RequiresManualPlayerCare(state, actor))) return;
         var pending=events.Pending.SingleOrDefault(e=>e.CorrelationId=="$decision-drain"&&e.Version==events.Versions[e.CorrelationId]);
         long now = events.WorldTime;
         long earliest = decisions.BudgetTick == state.Clock.Tick && decisions.BudgetUsed >= state.Rules.DecisionBudget
