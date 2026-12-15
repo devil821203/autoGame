@@ -10,6 +10,30 @@ internal static class SocialTests
     private static void Steps(SimulationEngine e, int n) { for (int i = 0; i < n; i++) e.Step(); }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("QT-G01 a voluntary apprenticeship records distinct familiarity and awe once", () =>
+        {
+            var world = SocialScenario.Create();
+            var settings = GameConfiguration.Find().Read<DemoRelationshipRules>(DemoRelationshipRules.ConfigurationPath);
+            world.SocialRules = world.SocialRules! with { RelationshipDetails = settings };
+            var engine = new SimulationEngine(world);
+            engine.Submit(Act("demo-mentor-offer", "player", "npc:00", ActionKind.InviteApprentice));
+            Check(engine.Step().Single().Accepted && engine.Snapshot().Relationships.Count == 0, "The offer created a relationship without consent");
+            var accept = Act("demo-mentor-consent", "npc:00", "player", ActionKind.AcceptSocialOffer, "demo-mentor-offer");
+            engine.Submit(accept);
+            Check(engine.Step().Single().Accepted, "The student could not accept a qualified mentor");
+            var settled = engine.Snapshot();
+            var student = settled.Relationships.Single(edge => edge.FromId == "npc:00");
+            var mentor = settled.Relationships.Single(edge => edge.FromId == "player");
+            Check(student.Affinity == world.SocialRules.AffinityGain && student.Trust == world.SocialRules.TrustGain &&
+                student.Familiarity == settings.FamiliarityPerInteraction && student.Awe == settings.RespectForMentor &&
+                mentor.Awe == 0 && student.Grudge == 0 && student.LastInteraction is { } interaction && interaction.ActionId == accept.Id &&
+                settled.Events.Any(item => item.ActionId == accept.Id && item.Tick == interaction.Tick),
+                "The interpersonal values were conflated or lost their source");
+            var resumed = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(settled)));
+            resumed.Submit(accept);
+            Check(!resumed.Step().Single().Accepted && resumed.Snapshot().Relationships.SequenceEqual(settled.Relationships),
+                "Replaying a resolved acceptance changed the sparse state");
+        }),
         ("Trusted lesson quote matches validation payment and save continuation", () =>
         {
             var w = SocialScenario.Create();

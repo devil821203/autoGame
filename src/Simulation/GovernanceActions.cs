@@ -53,7 +53,7 @@ internal static class GovernanceActions
         {
             bool money = i.ResourceId == "spirit-stone";
             ActionExecutor.Transfer(w, i, i.OrganizationId!, i.TargetId, money ? "OrganizationReward" : "OrganizationWelfare");
-            if (money) SocialActions.Adjust(w, i.TargetId, i.ActorId, 2, 2, 0);
+            if (money) SocialActions.Adjust(w, i.TargetId, i.ActorId, 2, 2, 0, actionId: i.Id);
         }
         else
         {
@@ -67,7 +67,7 @@ internal static class GovernanceActions
                 ActionKind.PromoteMember => a with { Position = OrganizationPosition.Elder },
                 _ => a with { Position = OrganizationPosition.Member }
             };
-            if (i.Kind == ActionKind.ExpelMember) SocialActions.Adjust(w, i.TargetId, i.ActorId, -5, -5, 5);
+            if (i.Kind == ActionKind.ExpelMember) SocialActions.Adjust(w, i.TargetId, i.ActorId, -5, -5, 5, actionId: i.Id);
             if (i.Kind is ActionKind.LeaveOrganization or ActionKind.ExpelMember) SectFacilityActions.ClearMembership(w, a.Id, i.Id);
             EventDecisions.Request(w,a.Id,DecisionTrigger.StateChanged);
             if(self&&w.Organizations.Single(o=>o.Id==i.TargetId).LeaderId is {} leader)

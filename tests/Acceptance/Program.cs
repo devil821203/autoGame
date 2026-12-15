@@ -671,6 +671,7 @@ if (args.Contains("--r301-only")) allTests=EventDecisionTests.Cases.Concat(R301N
 if (args.Contains("--r301-new-only")) allTests=R301NotificationTests.Cases.ToArray();
 if (args.Contains("--hex-geometry-only")) allTests = HexWorldTests.Cases.Concat(RegionalWorldTests.Cases).ToArray();
 if (args.Contains("--board-battle-only")) allTests = BoardBattleTests.Cases.ToArray();
+if (args.Contains("--social-only")) allTests = SocialTests.Cases.ToArray();
 if (!args.Any(a => a.EndsWith("-only", StringComparison.Ordinal))) allTests = allTests.Concat(HexChunkGenerationTests.Cases).ToArray();
 if (args.Contains("--hex-chunks-only")) allTests = HexChunkGenerationTests.Cases.Concat(RegionalWorldTests.Cases).ToArray();
 if (!args.Any(a => a.EndsWith("-only", StringComparison.Ordinal))) allTests = allTests.Concat(HexEnvironmentTests.Cases).ToArray();

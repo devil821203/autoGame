@@ -33,7 +33,8 @@ public static class PlayableDemoScenario
                 throw new InvalidDataException($"world/playable-demo-regions.json: HomeSiteOverrides places '{settlementCenters[i].Id}' too close to another settlement");
         world.SocialRules = world.SocialRules! with
         {
-            MemberWelfareItems = config.Read<string[]>("organizations/playable-demo-member-welfare.json")
+            MemberWelfareItems = config.Read<string[]>("organizations/playable-demo-member-welfare.json"),
+            RelationshipDetails = config.Read<DemoRelationshipRules>(DemoRelationshipRules.ConfigurationPath)
         };
         world.DemoAttributes = config.Read<DemoAttributeRules>(DemoAttributeRules.ConfigurationPath);
         world.MindsetRules = world.MindsetRules! with

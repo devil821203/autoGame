@@ -89,8 +89,10 @@ internal static class SocialActions
                     w.Characters[formerIndex] = w.Characters[formerIndex] with { Position = OrganizationPosition.Member };
                     w.Characters[index] = w.Characters[index] with { Position = OrganizationPosition.Leader };
                 }
-                Adjust(w, i.ActorId, i.TargetId, rules.AffinityGain, rules.TrustGain, 0, offer.Kind == SocialOfferKind.Cooperation);
-                Adjust(w, i.TargetId, i.ActorId, rules.AffinityGain, rules.TrustGain, 0, offer.Kind == SocialOfferKind.Cooperation);
+                Adjust(w, i.ActorId, i.TargetId, rules.AffinityGain, rules.TrustGain, 0, offer.Kind == SocialOfferKind.Cooperation,
+                    i.Id, respectMentor: offer.Kind == SocialOfferKind.Apprenticeship);
+                Adjust(w, i.TargetId, i.ActorId, rules.AffinityGain, rules.TrustGain, 0, offer.Kind == SocialOfferKind.Cooperation,
+                    i.Id);
             }
         }
         else
@@ -103,7 +105,9 @@ internal static class SocialActions
                 var teacher = w.Characters.Single(c => c.Id == i.TargetId); var student = w.Characters[index];
                 w.Characters[index] = student with { MethodId = teacher.MethodId, MethodExperience = Math.Min(teacher.MethodExperience, CharacterDevelopment.GainExperience(student.MethodExperience, StaminaCalculator.Growth(w, student, rules.LessonExperience))) };
             }
-            Adjust(w, i.TargetId, i.ActorId, rules.AffinityGain, rules.TrustGain, 0);
+            Adjust(w, i.TargetId, i.ActorId, rules.AffinityGain, rules.TrustGain, 0, actionId: i.Id);
+            if (lesson && w.SocialRules?.RelationshipDetails is not null)
+                Adjust(w, i.ActorId, i.TargetId, 0, 0, 0, actionId: i.Id, respectMentor: true);
         }
         ActionExecutor.Emit(w, i.Id, "Social", $"{i.ActorId}:{i.Kind}:{i.TargetId}");
         // Only the direct participants know about this private interaction.
@@ -111,12 +115,28 @@ internal static class SocialActions
         EventDecisions.Request(w, i.TargetId, DecisionTrigger.KnownNotification);
     }
 
-    internal static void Adjust(WorldState w, string from, string to, int affinity, int trust, int grudge, bool cooperating = false)
+    internal static void Adjust(WorldState w, string from, string to, int affinity, int trust, int grudge, bool cooperating = false,
+        string? actionId = null, bool respectMentor = false)
     {
         if (w.SocialRules is null || from == to) return;
         var old = Relation(w, from, to);
+        if (actionId is not null && old.LastInteraction?.ActionId == actionId) return;
+        var updated = old with
+        {
+            Affinity = Math.Clamp(old.Affinity + affinity, -100, 100),
+            Trust = Math.Clamp(old.Trust + trust, -100, 100),
+            Grudge = Math.Clamp(old.Grudge + grudge, 0, 100),
+            Cooperating = old.Cooperating || cooperating
+        };
+        if (actionId is not null && w.SocialRules.RelationshipDetails is { } details)
+            updated = updated with
+            {
+                Familiarity = Math.Min(100, updated.Familiarity + details.FamiliarityPerInteraction),
+                Awe = Math.Min(100, updated.Awe + (respectMentor ? details.RespectForMentor : 0)),
+                LastInteraction = new(actionId, w.Clock.Tick)
+            };
         w.Relationships.RemoveAll(r => r.FromId == from && r.ToId == to);
-        w.Relationships.Add(old with { Affinity = Math.Clamp(old.Affinity + affinity, -100, 100), Trust = Math.Clamp(old.Trust + trust, -100, 100), Grudge = Math.Clamp(old.Grudge + grudge, 0, 100), Cooperating = old.Cooperating || cooperating });
+        w.Relationships.Add(updated);
     }
     internal static void Expire(WorldState w,string? offerId=null)
     {
