@@ -41,6 +41,90 @@ internal static class MarketOrderTests
             Check(Inventory.Balance(w,order,item)==0 && Inventory.Balance(w,"buyer",item)==9 &&
                 Inventory.Balance(w,"seller",item)==6 && Inventory.Balance(w,"$genesis",item)==-15,"Indexed refund or issuance mismatch");
         }),
+        ("D04 purchased manual unlocks training only after study and restores mid-lesson",()=>{
+            var role=GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r=>r.Id=="merchant");
+            var world=PlayableDemoScenario.Create("購書",73419,role);
+            var region=world.HexMap!.Regional!.Regions[0];
+            string manual=MethodTraining.ManualId("LiuxiSword"),seller="npc:03",player=world.ControlledCharacterId;
+            world.Characters=world.Characters.Select(a=>a.Id==player||a.Id==seller ?
+                a with {RegionId=region.Id,HexPosition=region.Town,DemoLocationId="town"} : a).ToList();
+            string den=world.HexMap.NodeHistory!.Single(n=>n.Kind==HexWorldNodeKind.MonsterDen).Id;
+            world.Ledger.Add(new(world.NextSequence++,0,"seller-fixture",den,seller,manual,1,"FixtureTransfer"));
+            var study=new ActionIntent("read-purchased-manual",player,player,"method:LiuxiSword",1,0,DecisionSource.Player,ActionKind.TrainMortalAttribute);
+            Check(ActionValidator.Validate(world,study) is not null && MarketOrders.Reference(world,region.MarketOwner,manual)==0,"Unowned book or untraded quote");
+            var engine=new SimulationEngine(world);
+            Start(engine,Post("manual-sell",seller,false,2) with {ResourceId=manual});Finish(engine);
+            Start(engine,Post("manual-buy",player,true,3) with {ResourceId=manual});Finish(engine);
+            var bought=engine.Snapshot();
+            Check(Inventory.Balance(bought,player,manual)==1 && Inventory.Balance(bought,seller,manual)==0 &&
+                Inventory.Balance(bought,seller,"spirit-stone")==Inventory.Balance(world,seller,"spirit-stone")+2 &&
+                MarketOrders.Reference(bought,region.MarketOwner,manual)==2,"Manual sale not settled");
+            Start(engine,study);
+            var pending=engine.Snapshot();
+            Check(!pending.Methods!.Learners[player].ContainsKey("LiuxiSword"),"Study granted skill early");
+            long due=pending.MortalTrainingWork.Single(t=>t.Intent.Id==study.Id).DueAtSeconds!.Value;
+            string path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".sqlite");
+            try
+            {
+                var store=new SqliteWorldStore();store.Save(path,pending);
+                var restored=new SimulationEngine(store.Load(path));
+                restored.AdvanceTo(due);engine.AdvanceTo(due);
+                var trained=restored.Snapshot();
+                Check(trained.Methods!.Learners[player]["LiuxiSword"]>0 && trained.Events.Count(e=>e.Kind=="MethodLearnedFromManual" && e.ActionId==study.Id)==1 &&
+                    WorldCodec.Digest(trained)==WorldCodec.Digest(engine.Snapshot()),"Saved first study duplicated or diverged");
+                var lost=WorldCodec.Clone(pending);
+                lost.Ledger.Add(new(lost.NextSequence++,lost.Clock.Tick,"lost-book",player,seller,manual,1,"FixtureTransfer"));
+                var interrupted=new SimulationEngine(lost);interrupted.AdvanceTo(due);
+                Check(!interrupted.Snapshot().Methods!.Learners[player].ContainsKey("LiuxiSword"),"Missing manual awarded first study");
+            }
+            finally {if(File.Exists(path)) File.Delete(path);}
+        }),
+        ("D03 spirit stone exchange uses actual local orders, preserves escrow and has no pre-trade rate",()=>{
+            var role=GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(r=>r.Id=="merchant");
+            var world=PlayableDemoScenario.Create("試市",73419,role);
+            string crystal=MarketOrders.SpiritStoneResource(world)!;
+            var region=world.HexMap!.Regional!.Regions[0];
+            string buyer=world.Characters.First(a=>a.Id!=world.ControlledCharacterId && !a.Hostile &&
+                a.MonsterKind==MonsterKind.None && Inventory.Balance(world,a.Id,"spirit-stone")>=8).Id;
+            world.Characters=world.Characters.Select(a=>a.Id==world.ControlledCharacterId||a.Id==buyer
+                ? a with { RegionId=region.Id, HexPosition=region.Town, DemoLocationId="town" } : a).ToList();
+            Check(MarketOrders.Observe(world,world.ControlledCharacterId,region.MarketOwner,crystal)?.ReferencePrice==0,"Untraded currency has a rate");
+            var engine=new SimulationEngine(world);
+            Start(engine,Post("crystal-ask",world.ControlledCharacterId,false,6) with { ResourceId=crystal }); Finish(engine);
+            Start(engine,Post("crystal-bid",buyer,true,8) with { ResourceId=crystal }); Finish(engine);
+            var result=engine.Snapshot();
+            Check(Inventory.Balance(result,buyer,crystal)==Inventory.Balance(world,buyer,crystal)+1 &&
+                Inventory.Balance(result,buyer,"spirit-stone")==Inventory.Balance(world,buyer,"spirit-stone")-6,"Exchange paid wrong assets");
+            Check(MarketOrders.Reference(result,region.MarketOwner,crystal)==6 &&
+                MarketOrders.Reference(result,world.HexMap.Regional.Regions[1].MarketOwner,crystal)==0,"Regional rate leaked");
+            string path=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".sqlite");
+            try {var store=new SqliteWorldStore();store.Save(path,result);
+                Check(WorldCodec.Digest(store.Load(path))==WorldCodec.Digest(result),"Currency exchange did not survive save");
+            } finally {if(File.Exists(path))File.Delete(path);}
+        }),
+        ("D02 personal trade intelligence survives restore and expires only for the trading parties",()=>{
+            var fresh = Fresh();
+            PlayerControl.EnableFresh(fresh);
+            var engine = new SimulationEngine(fresh);
+            Start(engine,Post("known-ask","npc:03",false,6)); Finish(engine);
+            Start(engine,Post("known-bid","player",true,7)); Finish(engine);
+            var original = engine.Snapshot().ControlledCharacterId;
+            var other = fresh.Time!.PlayerControl!.Rules.InitialCharacters.First(id => id != original && id != "npc:03");
+            Check(engine.SwitchControlledCharacter(other,true).Accepted &&
+                !MarketOrders.RecentPersonalFills(engine.Snapshot(),other,"herb").Any(),"Switch disclosed another actor's fill");
+            Check(engine.SwitchControlledCharacter(original,true).Accepted,"Could not return to original actor");
+            var world = WorldCodec.Clone(engine.Snapshot());
+            var own = MarketOrders.RecentPersonalFills(world,"player","herb").Single();
+            Check(own.UnitPrice==6 && MarketOrders.RecentPersonalFills(world,"npc:03","herb").Single()==own &&
+                !MarketOrders.RecentPersonalFills(world,"npc:06","herb").Any() &&
+                !MarketOrders.RecentPersonalFills(world,"player","ore").Any(),"Trade receipt leaked or lost attribution");
+            long expiry = own.AtSeconds + world.Rules.MemoryTicks*DiscreteTime.SecondsPerStep(world);
+            world.Time!.DiscreteEvents!.WorldTime=expiry-1;
+            Check(MarketOrders.RecentPersonalFills(world,"player","herb").Any(),"Knowledge expired early");
+            world.Time.DiscreteEvents.WorldTime=expiry;
+            Check(!MarketOrders.RecentPersonalFills(world,"player","herb").Any() && world.Time.MarketOrders!.Fills.Count==1,
+                "Expiration altered transaction history or retained stale intelligence");
+        }),
         ("R5 NPC candidate routes through local order submission and settles against a player bid", () =>
         {
             var world = Fresh();
