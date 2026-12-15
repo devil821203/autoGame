@@ -72,6 +72,7 @@ public static class WorldIntegrity
         EquipmentDurabilityActions.Validate(world, loadLedgerByAction, processedIntents);
         EquipmentRepairIntegrity.Validate(world);
         DemoInjuries.Validate(world);
+        DemoRegionalReputation.Validate(world);
         ScheduledEventIntegrity.Validate(world);
         RecoveryEvents.Validate(world);
         ResourceEvents.Validate(world);

@@ -104,6 +104,8 @@ public static class PaidLifeServices
         if(w.Time?.ActionRuntime is not null)ReservationService.Settle(w,"fee:"+task.Intent.Id,c.Fee,success,success?c.ProviderId:c.ClientId,success?"PaidServicePayment":"ServiceFeeRefunded");
         else ActionExecutor.Transfer(w, task.Intent with { ResourceId = "spirit-stone", Quantity = c.Fee }, Account(task.Intent.Id), success ? c.ProviderId : c.ClientId, success ? "PaidServicePayment" : "ServiceFeeRefunded");
         w.PaidServiceReceipts.Add(new(task.Intent.Id, c, success, w.Clock.Tick, output));
+        if (success && w.HexMap?.DemoRegionalReputation is not null && DemoRegionalReputation.ServiceRegion(w, c) is { } region)
+            DemoRegionalReputation.Record(w, task.Intent.Id, c.ProviderId, region, RegionalReputationKind.Professional);
         ActionExecutor.Emit(w, task.Intent.Id, success ? "PaidServiceCompleted" : "PaidServiceRefunded", $"{c.ClientId}:{c.ProviderId}:{c.ServiceId}:{c.Fee}錢財");
         if (w.Plans.RemoveAll(plan => plan.ActorId == c.ClientId &&
             plan.Steps is [ActionKind.RequestLifeService]) > 0 && !success)

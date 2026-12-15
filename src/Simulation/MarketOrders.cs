@@ -118,6 +118,12 @@ public static class MarketOrders
             market.Fills.Add(new(fillId,buy.Id,sell.Id,incoming.VenueId,incoming.ResourceId,quantity,price,Now(w)));
             if(buy.Remaining==0)Close(w,buy,MarketOrderPhase.Filled);if(sell.Remaining==0)Close(w,sell,MarketOrderPhase.Filled);
             ActionExecutor.Emit(w,fillId,"MarketFilled",$"{incoming.ResourceId}:{quantity}@{price}");
+            if (w.HexMap?.DemoRegionalReputation is not null)
+            {
+                string region = market.Settings.Rules.Venues.Single(venue => venue.Id == incoming.VenueId).RegionId;
+                DemoRegionalReputation.Record(w, fillId, buy.OwnerId, region, RegionalReputationKind.Commercial);
+                DemoRegionalReputation.Record(w, fillId, sell.OwnerId, region, RegionalReputationKind.Commercial);
+            }
             if (w.SocialRules?.RelationshipDetails is not null && buy.OwnerId == buy.ActorId && sell.OwnerId == sell.ActorId)
             {
                 SocialActions.Adjust(w, buy.ActorId, sell.ActorId, 0, 0, 0, actionId: fillId, kind: RelationshipInteractionKind.Trade);

@@ -79,6 +79,7 @@ internal static class MissionActions
         ActionExecutor.Transfer(w, i with { Quantity = quantity }, i.ActorId, mission.OrganizationId, "MissionDelivery");
         ActionExecutor.Transfer(w, i with { Quantity = payment, ResourceId = "spirit-stone" }, Account(mission.Id), i.ActorId, "MissionPayment");
         w.Deliveries.Add(new(i.Id, mission.Id, w.Clock.Tick, i.ActorId, quantity, payment));
+        DemoRegionalReputation.Record(w, i.Id, i.ActorId, mission.RegionId, RegionalReputationKind.Social);
         var leader = w.Organizations.Single(o => o.Id == mission.OrganizationId).LeaderId;
         if (leader is not null) SocialActions.Adjust(w, leader, i.ActorId, 1, 1, 0, actionId: i.Id, kind: RelationshipInteractionKind.Mission);
         if (w.SocialRules is { } social)

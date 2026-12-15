@@ -43,6 +43,10 @@ public static class PlayableDemoScenario
             DemoDynamics = config.Read<DemoMindsetDynamics>(DemoMindsetDynamics.ConfigurationPath)
         };
         var topology = world.HexMap!.Regional!;
+        world.HexMap.DemoRegionalReputation = new()
+        {
+            Rules = config.Read<DemoRegionalReputationRules>(DemoRegionalReputationRules.ConfigurationPath)
+        };
         string curveName = config.Read<string>(DemoExperienceCurve.SelectionPath);
         var curves = config.Read<DemoExperienceCurve[]>(DemoExperienceCurve.ConfigurationPath);
         var curve = curves.Where(candidate => candidate.Name == curveName).ToArray();

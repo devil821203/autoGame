@@ -114,6 +114,8 @@ public sealed class HexMapState
     public DemoAttachedVillageState? DemoAttachedVillages { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DemoCropState? DemoCrops { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DemoRegionalReputationState? DemoRegionalReputation { get; set; }
 }
 public sealed record HexJourney(string ActorId, string IntentId, string TargetId, List<HexCoord> Remaining)
 {

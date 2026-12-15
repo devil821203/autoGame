@@ -151,6 +151,17 @@ internal static class LifeSystemTests
                 finished.Characters[clientIndex].DemoInjuries?.Single() is { Treated: true } treated &&
                 treated.RemainingRestTicks == grade.RestTicks && finished.Events.Count(item => item.ActionId == request.Id && item.Kind == "DemoInjuryTreated") == 1,
                 "Successful treatment did not settle once and leave the prescribed recovery period");
+            Check(DemoRegionalReputation.Score(finished, physician.Id, physician.RegionId, RegionalReputationKind.Professional) == 1 &&
+                DemoRegionalReputation.Score(finished, physician.Id, finished.HexMap!.Regional!.Regions.First(place => place.Id != physician.RegionId).Id,
+                    RegionalReputationKind.Professional) == 0 &&
+                DemoRegionalReputation.Score(finished, clientId, physician.RegionId, RegionalReputationKind.Professional) == 0,
+                "A completed service granted reputation to a remote region or to the customer");
+            var damaged = WorldCodec.Clone(finished);
+            damaged.HexMap!.DemoRegionalReputation!.Awards.RemoveAll(award => award.SourceId == request.Id);
+            bool rejected = false;
+            try { WorldIntegrity.Validate(damaged); }
+            catch (InvalidDataException error) when (error.Message.Contains("regional reputation", StringComparison.Ordinal)) { rejected = true; }
+            Check(rejected, "A saved qualifying payment could lose its regional reputation award");
             engine = new(finished);
             var rest = engine.ExecutePlayerActivity(I("critical-rest", ActionKind.Rest, "stamina", clientId, clientId));
             Check(rest.Accepted, rest.Reason);

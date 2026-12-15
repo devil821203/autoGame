@@ -86,6 +86,11 @@ public partial class SocialPanel : VBoxContainer
             (actor.MentorId is null ? "無師父" : SocialPricing.Lesson(w.SocialRules, w.Relationships.FirstOrDefault(r => r.FromId == actor.MentorId && r.ToId == actor.Id) is { } relation
                 ? SocialRelationshipValues.Current(w, relation, mentorship: true).Trust : 0).ToString()) +
             $"；互動冷卻 {w.SocialRules.CooldownTicks} Tick。任免、政策及獎勵請至「組織治理」。";
+        if (w.HexMap?.DemoRegionalReputation is not null)
+        {
+            int InRegion(RegionalReputationKind kind) => DemoRegionalReputation.Score(w, actor.Id, actor.RegionId, kind);
+            details.Text += $"\n\n本地聲望｜商業 {InRegion(RegionalReputationKind.Commercial)}｜專業 {InRegion(RegionalReputationKind.Professional)}｜社會 {InRegion(RegionalReputationKind.Social)}";
+        }
         if (nonAggression.Visible && actor.OrganizationId is { } own && w.Time?.DiscreteEvents is { } time)
         {
             var pacts = w.SocialOffers.Select(offer => offer.NonAggression).OfType<NonAggressionTerms>()

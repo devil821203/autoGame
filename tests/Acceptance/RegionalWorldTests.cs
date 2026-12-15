@@ -216,9 +216,16 @@ internal static class RegionalWorldTests
                 engine.AdvanceTo(hour*3600L,autonomous:true);
                 var snapshot=engine.Snapshot();
                 var market=snapshot.Time!.MarketOrders!;
-                if(market.Fills.Any(f=>f.VenueId==region.MarketOwner && f.ResourceId=="ointment" &&
+                var fill = market.Fills.FirstOrDefault(f=>f.VenueId==region.MarketOwner && f.ResourceId=="ointment" &&
                     market.Orders[f.BuyOrderId].OwnerId==doctor.Id && market.Orders[f.SellOrderId].OwnerId==pharmacist.Id &&
-                    f.UnitPrice==price && f.Quantity==1)) return;
+                    f.UnitPrice==price && f.Quantity==1);
+                if (fill is null) continue;
+                var commercial = snapshot.HexMap!.DemoRegionalReputation!.Awards.Where(award => award.SourceId == fill.Id).ToArray();
+                Check(commercial.Length == 2 && commercial.All(award => award.RegionId == region.Id &&
+                        award.Kind == RegionalReputationKind.Commercial) &&
+                    commercial.Select(award => award.OwnerId).ToHashSet(StringComparer.Ordinal).SetEquals([doctor.Id, pharmacist.Id]),
+                    "An actual regional fill did not credit just its local trading parties");
+                return;
             }
             throw new Exception("No local doctor and pharmacist settled the finished ointment order");
         }),
