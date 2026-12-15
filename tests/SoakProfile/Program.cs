@@ -16,8 +16,39 @@ if (args is ["--compare-worlds", var reference, var candidate])
     WorldComparison.Run(reference, candidate);
     return;
 }
+if (args is ["--observe-npc-mortality", var checkpoint, ..] && args.Length is 2 or 3)
+{
+    var savedWorld = new SqliteWorldStore().Load(checkpoint);
+    var actors = savedWorld.Characters.Where(actor =>
+        actor.Id != savedWorld.ControlledCharacterId && actor.MonsterKind == MonsterKind.None).ToArray();
+    var events = savedWorld.Events.Where(item => item.Kind == "NaturalDeath").ToLookup(item => item.Detail);
+    var traces = savedWorld.Time?.EventDecisions?.Traces;
+    var inspected = args.Length == 3 ? actors.Single(actor => actor.Id == args[2]) : null;
+    var deaths = actors.Where(actor => actor.MortalCultivation?.DemoLife?.NaturalDeathAtTick is not null).Select(actor =>
+    {
+        long tick = actor.MortalCultivation!.DemoLife!.NaturalDeathAtTick!.Value;
+        return new
+        {
+            actor.Id, Tick = tick, actor.Health, Events = events[actor.Id].ToArray(),
+            LastDecisionAtSeconds = traces?.GetValueOrDefault(actor.Id)?.AtSeconds
+        };
+    }).ToArray();
+    Console.WriteLine(JsonSerializer.Serialize(new
+    {
+        Seed = savedWorld.HexMap?.Regional?.Seed, WorldSeconds = savedWorld.Time?.DiscreteEvents?.WorldTime,
+        NamedNpcs = actors.Length, NamedNpcsWithLifeSpan = actors.Count(actor => actor.MortalCultivation?.DemoLife is not null),
+        CohortNaturalDeaths = savedWorld.SettlementPopulationGrowth.Sum(receipt => (long)receipt.NaturalDeaths),
+        InspectedNpc = inspected is null ? null : new
+        {
+            inspected.Id, inspected.Health, NaturalDeathAtTick = inspected.MortalCultivation?.DemoLife?.NaturalDeathAtTick,
+            LastDecisionAtSeconds = traces?.GetValueOrDefault(inspected.Id)?.AtSeconds
+        },
+        NamedNpcNaturalDeaths = deaths
+    }));
+    return;
+}
 if (args.Length != 2)
-    throw new ArgumentException("Use <checkpoint.sqlite> <new-output-directory>, --compare-ledger <prefix.sqlite> <later.sqlite>, or --compare-worlds <reference.sqlite> <candidate.sqlite>.");
+    throw new ArgumentException("Use <checkpoint.sqlite> <new-output-directory>, --compare-ledger <prefix.sqlite> <later.sqlite>, --compare-worlds <reference.sqlite> <candidate.sqlite>, or --observe-npc-mortality <checkpoint.sqlite> [actor-id].");
 string input = Path.GetFullPath(args[0]);
 string output = Path.GetFullPath(args[1]);
 if (Directory.Exists(output)) throw new IOException("Choose a new output directory.");
