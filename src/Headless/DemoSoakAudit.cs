@@ -65,6 +65,32 @@ public static class DemoSoakAudit
         long FirstPrice, long LatestPrice, long MinimumClosingPrice, long MaximumClosingPrice, int TradingDays);
     private sealed record LegacyResourceFlow(string Item, Dictionary<string, long> Sources,
         Dictionary<string, long> Destinations);
+    private sealed record PeriodStock(string Item, long Available, long Reserved, long Circulating);
+    private sealed record PeriodReport(string Period, int FirstDay, int LastDay, bool Complete, long Decisions,
+        int DaysWithOrderFills, int DaysWithPositiveEcologyGroup, int ClosingResidents, int ClosingPopulation,
+        PeriodStock[] ClosingResources);
+
+    private sealed class PeriodWindow(string period, int days)
+    {
+        private int firstDay = 1, tradingDays, ecologyDays;
+        private long decisions;
+        internal List<PeriodReport> Reports { get; } = [];
+
+        internal void Append(int day, int lastDay, long evaluationDelta, bool traded, bool ecology, int residents,
+            int population, IEnumerable<DemoResourceAudit.ResourceTotals> resources)
+        {
+            decisions += evaluationDelta;
+            if (traded) tradingDays++;
+            if (ecology) ecologyDays++;
+            bool complete = day % days == 0;
+            if (!complete && day != lastDay) return;
+            Reports.Add(new(period, firstDay, day, complete, decisions, tradingDays, ecologyDays, residents,
+                population, resources.Select(row => new PeriodStock(row.Item, row.Available, row.Reserved, row.Circulating)).ToArray()));
+            firstDay = day + 1;
+            decisions = 0;
+            tradingDays = ecologyDays = 0;
+        }
+    }
 
     private static SortedDictionary<string, LegacyResourceFlow> ReadLegacyFlows(JsonElement row,
         IReadOnlyDictionary<string, LegacyResourceFlow> previous, string path)
@@ -300,7 +326,16 @@ public static class DemoSoakAudit
             FillCount = book.Fills.Count, FilledUnits = book.Fills.Sum(f => f.Quantity)
         });
     }
-    public static void Run(string output, ulong seed, int days, bool allowLegacyReports = false)
+    public static void Run(string output, ulong seed, int days, bool allowLegacyReports = false) =>
+        Run(output, seed, days, allowLegacyReports, null);
+
+    public static void PeriodReports(string output, ulong seed, int days, int daysPerYear)
+    {
+        if (daysPerYear < 1) throw new ArgumentOutOfRangeException(nameof(daysPerYear));
+        Run(output, seed, days, allowLegacyReports: false, daysPerYear);
+    }
+
+    private static void Run(string output, ulong seed, int days, bool allowLegacyReports, int? periodYear)
     {
         if (days < 1) throw new ArgumentOutOfRangeException(nameof(days));
         string root = Path.Combine(output, $"seed-{seed}");
@@ -317,6 +352,7 @@ public static class DemoSoakAudit
         var previousFills = new Dictionary<(string Venue, string Resource), MarketFill>();
         var previousResources = new SortedDictionary<string, DemoResourceAudit.ResourceTotals>(StringComparer.Ordinal);
         var legacyFlows = new SortedDictionary<string, LegacyResourceFlow>(StringComparer.Ordinal);
+        PeriodWindow[]? periods = periodYear is int yearDays ? [new("30-day", 30), new("year", yearDays)] : null;
         for (int day = 1; day <= days; day++)
         {
             string path = Path.Combine(root, $"day-{day:D6}.json");
@@ -330,6 +366,7 @@ public static class DemoSoakAudit
             previousSeconds = seconds;
             long decisions = row.GetProperty("Decisions").GetInt64();
             if (decisions < previousDecisions) throw new InvalidDataException($"Decision count decreased: {path}");
+            long evaluationDelta = decisions - previousDecisions;
             if (decisions == previousDecisions) daysWithoutDecisions++;
             previousDecisions = decisions;
             bool hasResidents = row.TryGetProperty("LivingResidents", out var residentCount);
@@ -454,6 +491,10 @@ public static class DemoSoakAudit
             foreach (var item in previousResources.Keys)
                 if (!resources.ContainsKey(item)) throw new InvalidDataException($"Resource disappeared: {item}: {path}");
             previousResources = resources;
+            if (periods is not null)
+                foreach (var period in periods)
+                    period.Append(day, days, evaluationDelta, tradedToday, hasPositivePopulation, residents, population,
+                        resources.Values);
         }
         var summary = new {
             Seed=seed, Days=days, WorldSeconds=previousSeconds, Decisions=previousDecisions, DaysWithoutDecisions=daysWithoutDecisions,
@@ -471,7 +512,9 @@ public static class DemoSoakAudit
         };
         if (daysWithoutStockBreakdown == 0)
         {
-            Console.WriteLine(JsonSerializer.Serialize(summary));
+            Console.WriteLine(periods is null
+                ? JsonSerializer.Serialize(summary)
+                : JsonSerializer.Serialize(new { Summary = summary, Periods = periods.SelectMany(period => period.Reports) }));
             return;
         }
         var partial = JsonSerializer.SerializeToNode(summary)!.AsObject();

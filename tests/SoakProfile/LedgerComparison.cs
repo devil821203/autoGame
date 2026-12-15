@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Cultivation.Domain;
 using Cultivation.Headless;
 using Cultivation.Persistence;
 using Cultivation.Simulation;
@@ -49,6 +50,7 @@ internal static class LedgerComparison
             PrefixRows = prefix.Ledger.Count,
             FinalRows = later.Ledger.Count,
             AddedRows = later.Ledger.Count - prefix.Ledger.Count,
+            CompletedNpcActions = CompletedNpcActions(later) - CompletedNpcActions(prefix),
             SameReport = true,
             ReportSha256 = ContentProfile.Hash(expected),
             Samples = samples,
@@ -76,5 +78,13 @@ internal static class LedgerComparison
                 throw new InvalidDataException($"Resource report changed using {method}.");
             if (timed) samples.Add(new(method, elapsed, allocatedBytes));
         }
+    }
+
+    private static int CompletedNpcActions(WorldState world)
+    {
+        var npcs = world.Characters.Where(actor => actor.Id != world.ControlledCharacterId &&
+            actor.MonsterKind == MonsterKind.None).Select(actor => actor.Id).ToHashSet(StringComparer.Ordinal);
+        return world.Time!.ActionRuntime!.Actions.Values.Count(action =>
+            action.Phase == ActionPhase.Completed && npcs.Contains(action.ActorId));
     }
 }

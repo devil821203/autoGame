@@ -11,8 +11,13 @@ if (args is ["--compare-ledger", var prefix, var later])
     LedgerComparison.Run(prefix, later);
     return;
 }
+if (args is ["--compare-worlds", var reference, var candidate])
+{
+    WorldComparison.Run(reference, candidate);
+    return;
+}
 if (args.Length != 2)
-    throw new ArgumentException("Usage: SoakProfile <checkpoint.sqlite> <new-output-directory> or --compare-ledger <prefix.sqlite> <later.sqlite>");
+    throw new ArgumentException("Use <checkpoint.sqlite> <new-output-directory>, --compare-ledger <prefix.sqlite> <later.sqlite>, or --compare-worlds <reference.sqlite> <candidate.sqlite>.");
 string input = Path.GetFullPath(args[0]);
 string output = Path.GetFullPath(args[1]);
 if (Directory.Exists(output)) throw new IOException("Choose a new output directory.");

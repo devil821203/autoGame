@@ -368,6 +368,21 @@ internal static class BatchMeasurementTests
                 File.WriteAllText(Path.Combine(reports, $"day-{day:D6}.json"), report.ToJsonString());
             }
             Cultivation.Headless.DemoSoakAudit.Run(temp.FullName, seed, 3);
+            var originalOutput = Console.Out;
+            using var periodOutput = new StringWriter();
+            try
+            {
+                Console.SetOut(periodOutput);
+                Cultivation.Headless.DemoSoakAudit.PeriodReports(temp.FullName, seed, 3, daysPerYear: 2);
+            }
+            finally { Console.SetOut(originalOutput); }
+            var periods = JsonNode.Parse(periodOutput.ToString())!["Periods"]!.AsArray();
+            var annual = periods.Where(period => period!["Period"]!.GetValue<string>() == "year").ToArray();
+            Check(annual.Length == 2 && annual[0]!["Complete"]!.GetValue<bool>() &&
+                annual[0]!["Decisions"]!.GetValue<long>() == 2 &&
+                annual[1]!["FirstDay"]!.GetValue<int>() == 3 && !annual[1]!["Complete"]!.GetValue<bool>() &&
+                annual[1]!["Decisions"]!.GetValue<long>() == 1,
+                "Periodic reporting duplicated decisions or marked a partial year complete");
 
             string middle = Path.Combine(reports, "day-000002.json");
             string valid = File.ReadAllText(middle);

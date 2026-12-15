@@ -76,6 +76,11 @@ try
         DemoSoakAudit.Run(auditDirectory, ulong.Parse(auditSeed), int.Parse(auditDays), allowLegacyReports: args[0] == "--demo-soak-audit-legacy");
         return 0;
     }
+    if (args is ["--demo-soak-periods", var periodDirectory, var periodSeed, var coveredDays, var calendarYearDays])
+    {
+        DemoSoakAudit.PeriodReports(periodDirectory, ulong.Parse(periodSeed), int.Parse(coveredDays), int.Parse(calendarYearDays));
+        return 0;
+    }
     if (args.Length >= 4 && args[0] == "--demo-soak-level")
     {
         var flags = args[4..];
