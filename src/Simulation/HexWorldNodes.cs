@@ -46,6 +46,10 @@ public sealed class HexWorldNodes
             !map.Tiles.Any(t => t.Coord == site.Anchor && t.LocalOrganizationId == owner && HexNavigation.Passable(t)) ||
             map.Sites.Any(s => s.Id == site.Id || s.Anchor == site.Anchor && s.OrganizationId is not null))
             return false;
+        // This command creates a standalone site. Settlement facilities use OrganizationSiteActions.
+        if (world.DemoAttributes is not null &&
+            !SceneSites.AllowsIndependentCenter(site.Anchor, map.Sites.Select(existing => existing.Anchor)))
+            return false;
         var node = new HexWorldNode(site.Id, HexWorldNodeKind.OrganizationSite, site.Anchor,
             site.Id, owner, world.Clock.Tick, eventId);
         var draft = WorldCodec.Clone(world);

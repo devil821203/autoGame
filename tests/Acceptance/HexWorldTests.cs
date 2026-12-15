@@ -24,6 +24,47 @@ internal static class HexWorldTests
             ActionKind.ConstructBuilding, MissionId: w.HexMap.BuildingDefinitions[0].Id, OrganizationId: "sect");
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("QT-F01 standalone centers reject distance two and allow distance three before other checks", () =>
+        {
+            HexCoord[] existing = [new(-1, 0), new(6, 0)];
+            Check(!SceneSites.AllowsIndependentCenter(new(1, 0), existing) &&
+                !SceneSites.AllowsIndependentCenter(new(4, 0), existing) &&
+                SceneSites.AllowsIndependentCenter(new(2, 0), existing),
+                "Placement did not check neighboring centers across the origin and region boundary");
+        }),
+        ("QT-F01 playable standalone site establishment shares the distance guard and preserves rejection state", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+            var baseline = PlayableDemoScenario.Create("據點距離", 73419, role, config);
+            foreach (int distance in new[] { 2, 3 })
+            {
+                var world = WorldCodec.Clone(baseline);
+                var map = world.HexMap!;
+                var org = world.Organizations.Single(item => item.Id == "sect");
+                var layout = map.Sites.First(site => site.OrganizationId == org.Id);
+                var centers = map.Sites.Select(site => site.Anchor).ToArray();
+                var cell = map.Tiles.First(tile =>
+                    tile.PlaceId is null && tile.Settlement is null && tile.LocalOrganizationId is null &&
+                    HexNavigation.Passable(tile) && RegionGeometry.At(map, tile.Coord)?.Id == org.RegionId &&
+                    !world.Settlements.Any(settlement => settlement.Territory.Contains(tile.Coord)) &&
+                    !map.Buildings.Any(building => building.Coord == tile.Coord) &&
+                    centers.Min(center => center.DistanceTo(tile.Coord)) == distance);
+                map.Tiles[map.Tiles.IndexOf(cell)] = cell with { LocalOrganizationId = org.Id };
+                int leaderIndex = world.Characters.FindIndex(actor => actor.Id == org.LeaderId);
+                var leader = world.Characters[leaderIndex] with
+                {
+                    HexPosition = cell.Coord, DemoLocationId = cell.Coord.ToString()
+                };
+                world.Characters[leaderIndex] = leader;
+                var engine = new SimulationEngine(world);
+                string before = WorldCodec.Digest(engine.Snapshot());
+                var site = layout with { Id = "fixture-standalone", Anchor = cell.Coord };
+                bool placed = engine.EstablishHexSite(site, "fixture-establishment", leader.Id);
+                Check(placed == (distance == 3), $"Unexpected result for standalone distance {distance}");
+                if (!placed) Check(WorldCodec.Digest(engine.Snapshot()) == before, "Rejected site changed the world");
+            }
+        }),
         ("F47 generated regional settlements keep three hexes across region borders", () =>
         {
             foreach (ulong seed in Enumerable.Range(1, 32).Select(value => (ulong)value))

@@ -7,8 +7,6 @@ namespace Cultivation.Simulation;
 
 public static class RegionalWorldScenario
 {
-    internal const int MinimumSettlementCenterDistance = 3;
-
     private static ulong Stream(ulong seed,string id)
     {
         ulong value=BinaryPrimitives.ReadUInt64LittleEndian(SHA256.HashData(Encoding.UTF8.GetBytes($"r6a:1:{seed}:{id}")));
@@ -75,7 +73,7 @@ public static class RegionalWorldScenario
         var existingCenters = sites.Where(site => site.Kind is SiteKind.Village or SiteKind.Town or SiteKind.City)
             .Select(site => site.Anchor).ToArray();
         foreach (var cell in slots)
-            if (existingCenters.All(center => center.DistanceTo(cell) >= MinimumSettlementCenterDistance))
+            if (SceneSites.AllowsIndependentCenter(cell, existingCenters))
                 return cell;
         throw new InvalidDataException($"world/regions-demo.json: no valid settlement center for region '{regionId}'");
     }

@@ -8,6 +8,11 @@ public sealed record SceneSite(string Id, string Name, SiteKind Kind, HexCoord A
 
 public static class SceneSites
 {
+    public const int MinimumIndependentCenterDistance = 3;
+
+    public static bool AllowsIndependentCenter(HexCoord center, IEnumerable<HexCoord> existingCenters) =>
+        existingCenters.All(existing => existing.DistanceTo(center) >= MinimumIndependentCenterDistance);
+
     public static IEnumerable<SceneSite> At(WorldState w, HexCoord coord) => w.HexMap?.Sites.Where(s => s.Anchor == coord) ?? [];
     public static bool IsAt(HexMapState map, CharacterState actor, HexCoord anchor) =>
         (map.Regional is null ? actor.RegionId == "valley" : RegionGeometry.At(map,anchor)?.Id == actor.RegionId) &&

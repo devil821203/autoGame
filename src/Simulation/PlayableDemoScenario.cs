@@ -27,8 +27,8 @@ public static class PlayableDemoScenario
         var settlementCenters = world.HexMap!.Sites
             .Where(site => site.Kind is SiteKind.Village or SiteKind.Town or SiteKind.City).ToArray();
         for (int i = 0; i < settlementCenters.Length; i++)
-            if (settlementCenters.Take(i).Any(other =>
-                other.Anchor.DistanceTo(settlementCenters[i].Anchor) < RegionalWorldScenario.MinimumSettlementCenterDistance))
+            if (!SceneSites.AllowsIndependentCenter(settlementCenters[i].Anchor,
+                settlementCenters.Take(i).Select(other => other.Anchor)))
                 throw new InvalidDataException($"world/playable-demo-regions.json: HomeSiteOverrides places '{settlementCenters[i].Id}' too close to another settlement");
         world.SocialRules = world.SocialRules! with
         {
