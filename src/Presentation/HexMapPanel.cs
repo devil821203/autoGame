@@ -38,6 +38,11 @@ public partial class HexMapPanel : VBoxContainer
     private Button forage = null!;
     private Button cropWork = null!;
     private Button villageResidence = null!;
+    private HFlowContainer homeStorageRow = null!;
+    private OptionButton homeStorageItem = null!;
+    private SpinBox homeStorageQuantity = null!;
+    private Button homeStore = null!, homeTake = null!;
+    private string[] storageItemIds = [];
     private Button spiritMine = null!;
     private Button enter = null!;
     private Button build = null!;
@@ -98,6 +103,16 @@ public partial class HexMapPanel : VBoxContainer
         cropWork.Visible = false;
         villageResidence = Add(row, "入住附屬村落", ChangeVillageResidence);
         villageResidence.Visible = false;
+        homeStorageRow = new HFlowContainer { Visible = false };
+        AddChild(homeStorageRow);
+        homeStorageItem = new OptionButton();
+        homeStorageQuantity = new SpinBox { MinValue = 1, MaxValue = 40, Value = 1, Step = 1 };
+        homeStorageRow.AddChild(homeStorageItem);
+        homeStorageRow.AddChild(homeStorageQuantity);
+        homeStore = Add(homeStorageRow, "存放物品", () => ChangeHomeStorage(withdraw: false));
+        homeTake = Add(homeStorageRow, "領回物品", () => ChangeHomeStorage(withdraw: true));
+        homeStorageItem.ItemSelected += _ => Refresh(ReadWorld());
+        homeStorageQuantity.ValueChanged += _ => Refresh(ReadWorld());
         spiritMine = Add(row, "開採靈石", MineSpiritStone);
         spiritMine.Name = "MineSpiritDeposit";
         siteChoices = new OptionButton(); row.AddChild(siteChoices);
@@ -314,6 +329,50 @@ public partial class HexMapPanel : VBoxContainer
         Intent(world, ActionKind.ChangeAttachedResidence, village.BuildingId,
             actor.Stamina?.HomeLocationId == village.ResidenceId() ? 0 : 1) with { ResourceId = "housing", OrganizationId = null };
 
+    private ActionIntent? HomeStorageIntent(WorldState world, DemoAttachedVillage village, bool withdraw)
+    {
+        int index = homeStorageItem.Selected;
+        if (index < 0 || index >= storageItemIds.Length) return null;
+        return Intent(world, withdraw ? ActionKind.TakeFromHome : ActionKind.StoreAtHome, village.BuildingId,
+            (long)homeStorageQuantity.Value) with { ResourceId = storageItemIds[index], OrganizationId = null };
+    }
+
+    private void ChangeHomeStorage(bool withdraw)
+    {
+        var world = ReadWorld();
+        var actor = world.Characters.Single(person => person.Id == world.ControlledCharacterId);
+        if (DemoHomeStorage.LocalStorage(world, actor) is not { } village || village.Position != Selection ||
+            HomeStorageIntent(world, village, withdraw) is not { } intent) return;
+        if (ActionValidator.Validate(world, intent) is null) Requested?.Invoke(intent);
+    }
+
+    private void RefreshHomeStorage(WorldState world, CharacterState actor, HexCoord cell)
+    {
+        if (world.HexMap?.DemoAttachedVillages is not { } housing || DemoHomeStorage.LocalStorage(world, actor) is not { } village ||
+            village.Position != cell) return;
+        var items = DemoHomeStorage.ItemsAt(world, actor.Id, village.BuildingId).ToArray();
+        int previous = homeStorageItem.Selected;
+        string? selectedId = previous >= 0 && previous < storageItemIds.Length ? storageItemIds[previous] : null;
+        storageItemIds = items.Select(row => row.Item.Id).ToArray();
+        homeStorageItem.Clear();
+        foreach (var item in items)
+            homeStorageItem.AddItem($"{item.Item.Name}｜持有 {item.Carried}｜寄存 {item.Stored}");
+        int next = selectedId is null ? -1 : Array.IndexOf(storageItemIds, selectedId);
+        homeStorageItem.Select(next >= 0 ? next : items.Length > 0 ? 0 : -1);
+        if (homeStorageQuantity.Value > housing.Rules.PrivateStorageCapacity)
+            homeStorageQuantity.SetValueNoSignal(housing.Rules.PrivateStorageCapacity);
+        homeStorageQuantity.MaxValue = housing.Rules.PrivateStorageCapacity;
+        homeStorageRow.Visible = true;
+        foreach (var (button, withdraw) in new[] { (homeStore, false), (homeTake, true) })
+        {
+            string? error = HomeStorageIntent(world, village, withdraw) is { } intent
+                ? ActionValidator.Validate(world, intent) : "請選擇物品。";
+            button.Disabled = error is not null;
+            button.TooltipText = error ?? "";
+        }
+        details.Text += $"\n私人寄存 {DemoHomeStorage.Stored(world, actor.Id, village.BuildingId)}／{housing.Rules.PrivateStorageCapacity}";
+    }
+
     private void MineSpiritStone()
     {
         var world = ReadWorld();
@@ -368,6 +427,7 @@ public partial class HexMapPanel : VBoxContainer
         forage.Visible = false;
         cropWork.Visible = false;
         villageResidence.Visible = false;
+        homeStorageRow.Visible = false;
         spiritMine.Visible = false;
         spiritLayer.Visible = map?.DemoSpiritField is not null;
         requireTravelRations.Visible = map is not null && w.Time?.TravelRations is not null;
@@ -512,6 +572,7 @@ public partial class HexMapPanel : VBoxContainer
             villageResidence.Disabled = error is not null;
             villageResidence.TooltipText = error ?? "";
         }
+        RefreshHomeStorage(w, actor, tile.Coord);
         if (DemoSpiritDeposits.AtCurrentPosition(w, actor) is { } deposit && deposit.Cell == tile.Coord &&
             MarketOrders.SpiritStoneResource(w) is { } spiritStone)
         {

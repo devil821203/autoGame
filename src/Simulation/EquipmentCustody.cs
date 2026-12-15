@@ -10,7 +10,7 @@ internal static class EquipmentCustody
     internal static long Total(WorldState world, string resourceId)
     {
         long held = checked(world.Characters.Sum(c => Inventory.Balance(world, c.Id, resourceId))
-            + world.Organizations.Sum(o => Inventory.Balance(world, o.Id, resourceId)));
+            + world.Organizations.Sum(o => Inventory.Balance(world, o.Id, resourceId)) + DemoHomeStorage.EquipmentHeld(world, resourceId));
         var runtime = world.Time?.ActionRuntime;
         if (runtime is null) return held;
 

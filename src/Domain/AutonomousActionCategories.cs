@@ -27,7 +27,7 @@ public static class AutonomousActionCategories
         ActionKind.Transfer or ActionKind.Buy or ActionKind.Sell or ActionKind.BuyContribution or
             ActionKind.RedeemContribution or ActionKind.SettlementBuy or ActionKind.SettlementSell or
             ActionKind.ExternalMarketBuy or ActionKind.ExternalMarketSell or ActionKind.PlaceMarketBuy or
-            ActionKind.PlaceMarketSell or ActionKind.CancelMarketOrder or ActionKind.SettlementBarter =>
+            ActionKind.PlaceMarketSell or ActionKind.CancelMarketOrder or ActionKind.SettlementBarter or ActionKind.StoreAtHome or ActionKind.TakeFromHome =>
             AutonomousActionCategory.Trade,
         ActionKind.EquipWeapon or ActionKind.UnequipWeapon or ActionKind.EquipCraftedItem or
             ActionKind.UnequipCraftedItem or ActionKind.Engage or ActionKind.Retreat or ActionKind.PowerStrike or

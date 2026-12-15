@@ -4,6 +4,8 @@ public sealed record DemoAttachedVillageRules(BuildingDefinition Building, int P
 {
     public const string ConfigurationPath = "settlements/playable-demo-attached-village.json";
     public const string BuildingId = "attached-village";
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int PrivateStorageCapacity { get; init; }
 }
 public sealed record DemoAttachedVillage(string BuildingId, string ParentOrganizationId, string ParentSiteId,
     HexCoord Position, long CompletedAtTick)

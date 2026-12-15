@@ -180,8 +180,9 @@ public static class WorldIntegrity
         var villageRecruitmentIds = villageRecruitment && world.MemberRecruitments.Count > 0
             ? world.MemberRecruitments.Select(receipt => receipt.Id).ToHashSet(StringComparer.Ordinal) : null;
         bool KnownAccount(string owner) => ownerSet.Contains(owner) || owner.StartsWith("$escrow:", StringComparison.Ordinal) ||
-            orderAndMissionAccounts.Contains(owner);
+            orderAndMissionAccounts.Contains(owner) || PrivateHomeStorage.IsAccount(owner);
         HashSet<(string, string, bool)>? frontierPostings = null;
+        DemoHomeStorage.PostingAudit? homeStorage = null;
         foreach (var entry in ledgerInSequence)
         {
             bool exactResourceBoundary = world.Time?.IndependentResourceEvents == true && entry.From == "$regeneration" &&
@@ -200,6 +201,9 @@ public static class WorldIntegrity
                 !cropActions.Contains(entry.ActionId))
                 throw new InvalidDataException("Unbacked crop planting or harvest.");
             DemoFrontierCaravans.ValidateReservationEntries(world, entry);
+            if (PrivateHomeStorage.IsAccount(entry.From) || PrivateHomeStorage.IsAccount(entry.To) ||
+                entry.Reason is DemoHomeStorage.DepositReason or DemoHomeStorage.WithdrawalReason)
+                (homeStorage ??= new(world, processedIntents)).Validate(entry);
             if (!KnownAccount(entry.To) || (!KnownAccount(entry.From) && entry.From != "$genesis" && entry.From != "$alchemy" && entry.From != "$regeneration" && entry.From != "$dungeon" && entry.From != "$test-procurement" && entry.From != "$dungeon-herb" && entry.From != "$contribution" && entry.From != "$life-production" && entry.From != "$settlement-production" && entry.From != SettlementPopulationIncome.Source && entry.From != "$settlement-residents" && entry.From != "$external-market" && entry.From != "$recruitment" && entry.From != "$equipment-instance" && entry.From != DemoWildHuntingActions.Source && entry.From != DemoForageActions.Source && entry.From != DemoSpiritGenerators.Source && entry.From != DemoFrontierCommerceActions.ProductionSource && entry.From != DemoCropActions.HarvestSource))
                 throw new InvalidDataException("Unknown ledger account.");
             if (entry.From == DemoFrontierCommerceActions.ProductionSource ||

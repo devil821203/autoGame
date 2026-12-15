@@ -9,5 +9,6 @@
     "Materials": { "wood": 10 }
   },
   "PopulationCapacity": 20,
-  "RecruitmentSlotsPerPeriod": 2
+  "RecruitmentSlotsPerPeriod": 2,
+  "PrivateStorageCapacity": 40
 }

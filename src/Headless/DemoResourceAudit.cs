@@ -6,7 +6,11 @@ namespace Cultivation.Headless;
 public static class DemoResourceAudit
 {
     public sealed record ResourceTotals(string Item, Dictionary<string,long> Sources,
-        Dictionary<string,long> Consumed, long Available, long Reserved, long Circulating);
+        Dictionary<string,long> Consumed, long Available, long Reserved, long Circulating)
+    {
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public long InPrivateStorage { get; init; }
+    }
 
     public static IEnumerable<ResourceTotals> ResourceReport(WorldState world) => ResourceReport(world, world.Clock.Tick);
 
@@ -42,19 +46,20 @@ public static class DemoResourceAudit
         Dictionary<string, long> consumed, IEnumerable<KeyValuePair<string, long>> balances)
     {
         if (sources.Keys.Any(id => !id.StartsWith('$') || id.StartsWith("$order:", StringComparison.Ordinal) ||
-            id.StartsWith("$escrow:", StringComparison.Ordinal) || id.StartsWith("$mission:", StringComparison.Ordinal)))
+            id.StartsWith("$escrow:", StringComparison.Ordinal) || id.StartsWith("$mission:", StringComparison.Ordinal) || PrivateHomeStorage.IsAccount(id)))
             throw new InvalidDataException($"Unfunded transfer in {resource} ledger");
-        long available = 0, reserved = 0;
+        long available = 0, reserved = 0, stored = 0;
         foreach (var (owner, balance) in balances)
         {
             if (balance < 0) throw new InvalidDataException($"Resource conservation failed for {resource} at tick {tick}");
-            if (owner.StartsWith('$')) reserved = checked(reserved + balance);
+            if (PrivateHomeStorage.IsAccount(owner)) stored = checked(stored + balance);
+            else if (owner.StartsWith('$')) reserved = checked(reserved + balance);
             else if (owner != "consumed") available = checked(available + balance);
         }
         long circulating = checked(sources.Values.Sum() - consumed.Values.Sum());
-        if (circulating != checked(available + reserved))
+        if (circulating != checked(available + reserved + stored))
             throw new InvalidDataException($"Resource conservation failed for {resource} at tick {tick}");
-        return new(resource, sources, consumed, available, reserved, circulating);
+        return new(resource, sources, consumed, available, reserved, circulating) { InPrivateStorage = stored };
     }
 
     private static void Add(Dictionary<string, long> totals, string account, long quantity) =>

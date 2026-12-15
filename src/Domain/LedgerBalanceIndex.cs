@@ -8,7 +8,7 @@ internal sealed class LedgerBalanceIndex(List<LedgerEntry> ledger)
     private int cursor;
     internal static bool Supports(string owner) => !owner.StartsWith('$') ||
         owner.StartsWith("$escrow:",StringComparison.Ordinal) || owner.StartsWith("$mission:",StringComparison.Ordinal) ||
-        owner.StartsWith("$order:",StringComparison.Ordinal);
+        owner.StartsWith("$order:",StringComparison.Ordinal) || PrivateHomeStorage.IsAccount(owner);
 
     internal long Balance(List<LedgerEntry> rows, string owner, string item)
     {

@@ -188,6 +188,12 @@ public static class DemoAttachedVillages
         catch (JsonException) { return null; }
     }
 
+    internal static ILookup<string, (long Sequence, string? Home)> ResidenceHistory(WorldState world) =>
+        world.Events.Where(item => item.Kind == ResidenceEvent)
+            .Select(item => (item.Sequence, Change: ReadResidence(item.Detail)))
+            .Where(item => item.Change is not null).OrderBy(item => item.Sequence)
+            .ToLookup(item => item.Change!.ActorId, item => (item.Sequence, item.Change!.ResidenceId), StringComparer.Ordinal);
+
     private static bool CostsMatch(Dictionary<string, long>? first, Dictionary<string, long>? second)
         => first is not null && second is not null && first.Count == second.Count && first.All(row => second.GetValueOrDefault(row.Key) == row.Value);
 
@@ -200,7 +206,8 @@ public static class DemoAttachedVillages
     {
         if (rules is not { Building: { Id: DemoAttachedVillageRules.BuildingId, Service: DemoAttachedVillageRules.BuildingId,
                 Cost: > 0, Ticks: > 0, Materials.Count: > 0 }, PopulationCapacity: > 0 and <= 1000,
-                RecruitmentSlotsPerPeriod: > 0 and <= 100 } || rules.RecruitmentSlotsPerPeriod > rules.PopulationCapacity)
+                RecruitmentSlotsPerPeriod: > 0 and <= 100, PrivateStorageCapacity: >= 0 and <= 1000 } ||
+                rules.RecruitmentSlotsPerPeriod > rules.PopulationCapacity)
             throw new InvalidDataException($"{DemoAttachedVillageRules.ConfigurationPath}: invalid building, housing or recruitment.");
     }
 }

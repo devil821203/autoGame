@@ -80,6 +80,8 @@ internal static class SettlementTests
                     "$genesis", owner, item, needed, "Genesis"));
             }
             world.Ledger.Add(new(world.NextSequence++, 0, "attached-work-funds", "$genesis", owner, "spirit-stone", 200, "Genesis"));
+            world.Ledger.Add(new(world.NextSequence++, 0, "attached-storage-test-stock", "$genesis", world.ControlledCharacterId,
+                "herb", 45, "Genesis"));
             var layout = map.LocalSites!.Single(item => item.SiteId == parent.Id);
             var planner = new LocalConstruction(world, layout);
             var blueprint = (from cell in layout.Walkable from entry in layout.Walkable
@@ -128,10 +130,34 @@ internal static class SettlementTests
                 housed.Settlements.Sum(item => item.Population) == saved.Settlements.Sum(item => item.Population) &&
                 housed.Characters.Count == saved.Characters.Count,
                 "Housing duplicated a bed, NPC or independent resident");
+            var store = housing with { Id = "store-private-herbs", Kind = ActionKind.StoreAtHome, ResourceId = "herb", Quantity = 2 };
+            var notAtHome = WorldCodec.Clone(housed);
+            notAtHome.Characters[leaderIndex] = notAtHome.Characters[leaderIndex] with
+            {
+                HexPosition = attached.Position.Neighbors().First()
+            };
+            Check(ActionValidator.Validate(notAtHome, store) is not null &&
+                ActionValidator.Validate(housed, store with { Quantity = 41 }) is not null,
+                "Private storage allowed remote deposits or overfilled capacity");
+            long carriedHerbs = Inventory.Balance(housed, player.Id, "herb");
+            engine = new(housed);
+            var deposit = engine.ExecutePlayerActivity(store);
+            Check(deposit.Accepted, deposit.Reason);
+            housed = WorldCodec.Clone(engine.Snapshot());
+            Check(DemoHomeStorage.Stored(housed, player.Id, attached.BuildingId) == 2 &&
+                Inventory.Balance(housed, player.Id, "herb") == carriedHerbs - 2 &&
+                Cultivation.Headless.DemoResourceAudit.ResourceReport(housed).Single(item => item.Item == "herb").InPrivateStorage == 2 &&
+                ActionValidator.Validate(housed, store with { Id = "visitor-takes-private-stock",
+                    Kind = ActionKind.TakeFromHome, ActorId = member.Id, Source = DecisionSource.Npc }) is not null,
+                "Stored stock was double-counted, or a second character could take it");
             engine = new(housed);
             var leaving = engine.ExecutePlayerActivity(housing with { Id = "leave-attached-village", Quantity = 0 });
             Check(leaving.Accepted && DemoAttachedVillages.Residents(engine.Snapshot(), attached) == 0,
                 "Leaving did not release the same physical bed: " + leaving.Reason);
+            var returned = engine.ExecutePlayerActivity(store with { Id = "recover-private-herbs", Kind = ActionKind.TakeFromHome });
+            Check(returned.Accepted && DemoHomeStorage.Stored(engine.Snapshot(), player.Id, attached.BuildingId) == 0 &&
+                Inventory.Balance(engine.Snapshot(), player.Id, "herb") == carriedHerbs,
+                "Leaving the residence erased assets or prevented the rightful owner from recovering them: " + returned.Reason);
             var open = engine.Snapshot();
             int policyIndex = open.OrganizationPolicies.FindIndex(policy => policy.OrganizationId == owner);
             var policy = new OrganizationPolicy(owner, OpenApplications: true);
