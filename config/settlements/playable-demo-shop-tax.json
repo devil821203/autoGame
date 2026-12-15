@@ -1,4 +1,5 @@
 {
   "RateBasisPoints": 1000,
-  "MaximumInfluenceReliefBasisPoints": 5000
+  "MaximumInfluenceReliefBasisPoints": 5000,
+  "TaxSales": true
 }

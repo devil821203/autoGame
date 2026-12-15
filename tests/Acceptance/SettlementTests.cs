@@ -26,6 +26,48 @@ internal static class SettlementTests
     }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("QT-F03 village sales tax moves actual proceeds to the village without changing old purchase-only snapshots", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "sect-leader");
+            var world = PlayableDemoScenario.Create("Village sales tax", 73419, role, config);
+            var map = world.HexMap!;
+            var townHex = map.Regional!.Regions[0].Town;
+            var town = world.Settlements.Single(place => map.Sites.Any(site => site.Id == place.SiteId && site.Anchor == townHex));
+            int actorIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var actor = world.Characters[actorIndex];
+            world.Characters[actorIndex] = actor with { HexPosition = townHex, DemoLocationId = "town" };
+            const int quantity = 20;
+            world.Ledger.Add(new(world.NextSequence++, 0, "sale-tax-test-stock", "$genesis", actor.Id, "wood", quantity, "Genesis"));
+            var offer = new ActionIntent("taxed-sale", actor.Id, town.Id, "wood", quantity, 0, DecisionSource.Player, ActionKind.SettlementSell);
+            long gross = quantity * world.SettlementRules!.Prices.Single(item => item.Item == "wood").Buy;
+            long expectedTax = gross / 10;
+            Check(expectedTax > 0 && SettlementShopTaxes.TradeQuote(world, offer) == (gross, expectedTax),
+                "A sale did not use the shop's buying price or published local rate");
+            var legacy = WorldCodec.Clone(world);
+            legacy.SettlementRules = legacy.SettlementRules! with { ShopTax = legacy.SettlementRules.ShopTax! with { TaxSales = false } };
+            Check(SettlementShopTaxes.TradeQuote(WorldCodec.Clone(legacy), offer) is null,
+                "A purchase-only snapshot began charging for sales");
+            long sellerCash = Inventory.Balance(world, actor.Id, "spirit-stone");
+            long villageCash = Inventory.Balance(world, town.OrganizationId, "spirit-stone");
+            var engine = new SimulationEngine(world);
+            var accepted = engine.ExecutePlayerActivity(offer);
+            Check(accepted.Accepted, accepted.Reason);
+            for (int step = 0; step < 8 && !engine.Snapshot().Ledger.Any(row => row.ActionId == offer.Id && row.Reason == SettlementShopTaxes.PaymentReason); step++)
+                engine.Step();
+            var saved = WorldCodec.Clone(engine.Snapshot());
+            var savedTown = saved.Settlements.Single(item => item.Id == town.Id);
+            var receipt = savedTown.ShopTaxReceipts!.Single(item => item.ActionId == offer.Id);
+            Check(receipt.SellerId == actor.Id && receipt.BuyerId == town.OrganizationId && receipt.Tax == expectedTax &&
+                Inventory.Balance(saved, actor.Id, "spirit-stone") == sellerCash + gross - expectedTax &&
+                Inventory.Balance(saved, town.OrganizationId, "spirit-stone") == villageCash - gross + expectedTax &&
+                saved.Ledger.Count(row => row.ActionId == offer.Id && row.From == actor.Id && row.To == town.OrganizationId &&
+                    row.Reason == SettlementShopTaxes.PaymentReason && row.Quantity == expectedTax) == 1,
+                "The sale changed total cash or remitted tax from the wrong account");
+            Check(!new SimulationEngine(saved).ExecutePlayerActivity(offer).Accepted, "The saved sale settled twice");
+            savedTown.ShopTaxReceipts!.Clear();
+            Reject(saved);
+        }),
         ("QT-F03 village purchase tax is paid by the actual buyer and preserves limited local influence relief", () =>
         {
             var config = GameConfiguration.Find();

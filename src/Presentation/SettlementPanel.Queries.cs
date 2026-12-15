@@ -274,8 +274,10 @@ public partial class SettlementPanel
         foreach(var pair in actionButtons){
             var intent=CreateIntent(w,s,pair.Key);var error=ActionValidator.Validate(w,intent);
             pair.Value.Disabled=error is not null;
-            pair.Value.TooltipText = error is not null ? Explain(error) : SettlementShopTaxes.PurchaseQuote(w, intent) is { } quote
-                ? $"商品 {quote.Subtotal}｜村落交易稅 {quote.Tax}｜合計 {quote.Subtotal + quote.Tax} 錢財。"
+            pair.Value.TooltipText = error is not null ? Explain(error) : SettlementShopTaxes.TradeQuote(w, intent) is { } quote
+                ? intent.Kind == ActionKind.SettlementBuy
+                    ? $"商品 {quote.Subtotal}｜村落交易稅 {quote.Tax}｜合計 {quote.Subtotal + quote.Tax} 錢財。"
+                    : $"商品 {quote.Subtotal}｜村落交易稅 {quote.Tax}｜實收 {quote.Subtotal - quote.Tax} 錢財。"
                 : "可執行；送出後推進Tick結算。";
         }
     }

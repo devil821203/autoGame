@@ -73,12 +73,15 @@ internal static class SettlementActions
         var seller = buy ? shopOwner : actor.Id;
         var buyer = buy ? actor.Id : shopOwner;
         long subtotal = i.Quantity * unit;
-        long tax = SettlementShopTaxes.PurchaseQuote(w, i)?.Tax ?? 0;
-        if (subtotal > long.MaxValue - tax) return "Trade quantity overflow";
-        if (tax > 0 && !InventoryCapacity.CanReceive(w, s.OrganizationId, "spirit-stone", tax + (seller == s.OrganizationId ? subtotal : 0)))
+        long tax = SettlementShopTaxes.TradeQuote(w, i)?.Tax ?? 0;
+        if (buy && subtotal > long.MaxValue - tax) return "Trade quantity overflow";
+        if (tax > 0 && (buy || shopOwner != s.OrganizationId) &&
+            !InventoryCapacity.CanReceive(w, s.OrganizationId, "spirit-stone", tax + (buy && shopOwner == s.OrganizationId ? subtotal : 0)))
             return "Settlement treasury capacity exceeded";
+        if (!buy && tax > 0 && !InventoryCapacity.CanReceive(w, seller, "spirit-stone", subtotal))
+            return "Seller currency capacity exceeded";
         return SettlementDailyEconomy.Available(w,s,seller,i.ResourceId) < i.Quantity ? "Insufficient shop or seller stock" :
-            SettlementDailyEconomy.Available(w,s,buyer,"spirit-stone") < subtotal + tax ? "Insufficient buyer funds" : null;
+            SettlementDailyEconomy.Available(w,s,buyer,"spirit-stone") < subtotal + (buy ? tax : 0) ? "Insufficient buyer funds" : null;
     }
 
     private static string? ValidateBarter(WorldState w, SettlementState s, ActionIntent intent, SettlementShopPrice requested, string shop)
@@ -172,8 +175,9 @@ internal static class SettlementActions
             long subtotal = checked(i.Quantity * (buy ? price.Sell : price.Buy));
             Move(w, i.Id, seller, buyer, i.ResourceId, i.Quantity, "SettlementShopGoods");
             Move(w, i.Id, buyer, seller, "spirit-stone", subtotal, "SettlementShopPayment");
-            if (buy && SettlementShopTaxes.Record(w, s, w.Characters.Single(actor => actor.Id == buyer), shopOwner, i.Id, subtotal) is { Tax: > 0 } receipt)
-                Move(w, i.Id, buyer, s.OrganizationId, "spirit-stone", receipt.Tax, SettlementShopTaxes.PaymentReason);
+            if (SettlementShopTaxes.Record(w, s, w.Characters.Single(actor => actor.Id == i.ActorId), shopOwner,
+                i.Id, subtotal, isSale: !buy) is { Tax: > 0 } receipt)
+                Move(w, i.Id, i.ActorId, s.OrganizationId, "spirit-stone", receipt.Tax, SettlementShopTaxes.PaymentReason);
         }
         ActionExecutor.Emit(w, i.Id, "SettlementActionCompleted", $"{s.Id}:{i.Kind}:{i.ResourceId}:{i.Quantity}");
     }

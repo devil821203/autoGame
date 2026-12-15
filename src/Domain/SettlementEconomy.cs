@@ -6,9 +6,15 @@ public sealed record SettlementBarterPayment(string Item, long Quantity);
 public sealed record SettlementShopTaxRules(int RateBasisPoints, int MaximumInfluenceReliefBasisPoints)
 {
     public const string ConfigurationPath = "settlements/playable-demo-shop-tax.json";
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool TaxSales { get; init; }
 }
 public sealed record SettlementShopTaxReceipt(string ActionId, string BuyerId, string ShopOwnerId, long Tick,
-    long Subtotal, long Tax, long Influence, Int128 TotalInfluence);
+    long Subtotal, long Tax, long Influence, Int128 TotalInfluence)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? SellerId { get; init; }
+}
 public sealed record SettlementRuntimeRules(int InitialLevel, int InitialPopulation, decimal InitialHappiness,
     decimal MinimumHappiness, decimal MaximumHappiness, long InitialStones, int HallCapacity,
     int HousingCapacity, int HallCapacityPerLevel, int EmployeeLimit, long DailyWage,
