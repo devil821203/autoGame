@@ -22,6 +22,43 @@ internal static class EquipmentRepairTests
                 slots.Count(slot => EquipmentSlots.Equipped(crafted, slot) is not null) == 2,
                 "Crafted weapon or armor was omitted or duplicated");
         }),
+        ("QT-C04 two-handed weapons use the audited weapon wear and iron repair path", () =>
+        {
+            var world = EquipmentRepairScenario.Create();
+            world.PlayerAutoSchedule = false;
+            int recipeIndex = world.LifeSystem!.Recipes.FindIndex(recipe => recipe.Id == "iron-sword");
+            var recipe = world.LifeSystem.Recipes[recipeIndex];
+            world.LifeSystem.Recipes[recipeIndex] = recipe with { Slot = "two-handed-weapon" };
+            foreach (var (material, quantity) in recipe.Inputs)
+                world.Ledger.Add(new(world.NextSequence++, 0, "two-handed-test-stock", "$genesis", "player", material, quantity, "Genesis"));
+            var engine = new SimulationEngine(world);
+            const string craftId = "forge-repair-two-handed", gear = "gear:" + craftId;
+            Perform(craftId, ActionKind.CraftLifeItem, recipe.Id);
+            Perform("equip-repair-two-handed", ActionKind.EquipCraftedItem, gear);
+
+            var worn = engine.Snapshot();
+            const string fixtureBattle = "two-handed-wear-fixture";
+            string defender = worn.Characters.First(actor => actor.Id != "player" && actor.MonsterKind == MonsterKind.None).Id;
+            worn.EquipmentDurability!.BattleParticipants.Add(fixtureBattle, ["player", defender]);
+            EquipmentDurabilityActions.CombatHit(worn, fixtureBattle, "player", defender, 1);
+            WorldIntegrity.Validate(worn);
+            int expected = worn.EquipmentDurability.Rules.Maximum - worn.EquipmentDurability.Rules.LossPerBattle;
+            Check(EquipmentCondition.Remaining(worn, gear) == expected, "Two-handed attack missed a durability charge");
+
+            engine = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(worn)));
+            Perform("unequip-repair-two-handed", ActionKind.UnequipCraftedItem, gear);
+            Perform("repair-two-handed", ActionKind.RepairEquipment, gear);
+            var repaired = engine.Snapshot();
+            Check(repaired.Time!.EquipmentRepair!.Receipts.Single(receipt => receipt.ActionId == "repair-two-handed") is
+                { Completed: true, Material: "iron-material" } && EquipmentCondition.Remaining(repaired, gear) > expected,
+                "Two-handed equipment used armor materials or missed repair settlement");
+
+            void Perform(string id, ActionKind kind, string resource)
+            {
+                var result = engine.ExecutePlayerActivity(new(id, "player", "player", resource, 1, 0, DecisionSource.Player, kind));
+                Check(result.Accepted, result.Reason);
+            }
+        }),
         ("R8 self repair reserves material and equipment until exact completion",()=>{
             var w=EquipmentRepairScenario.Create();string gear=Gear(w);long material=Inventory.Balance(w,"player","iron-material");var e=new SimulationEngine(w);
             e.Submit(Repair(w));e.AdvanceTo(0);var started=e.Snapshot();
