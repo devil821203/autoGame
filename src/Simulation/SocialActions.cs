@@ -4,7 +4,9 @@ namespace Cultivation.Simulation;
 
 internal static class SocialActions
 {
-    internal static bool Handles(ActionKind kind) => kind is ActionKind.InviteCooperation or ActionKind.InviteApprentice or ActionKind.InviteRecruit or ActionKind.InviteSuccessor or ActionKind.AcceptSocialOffer or ActionKind.DeclineSocialOffer or ActionKind.AssistPartner or ActionKind.StudyWithMentor;
+    private static bool IsInvitation(ActionKind kind) => kind is ActionKind.InviteCooperation or ActionKind.InviteApprentice or
+        ActionKind.InviteRecruit or ActionKind.InviteSuccessor or ActionKind.InviteNonAggression;
+    internal static bool Handles(ActionKind kind) => IsInvitation(kind) || kind is ActionKind.AcceptSocialOffer or ActionKind.DeclineSocialOffer or ActionKind.AssistPartner or ActionKind.StudyWithMentor;
     internal static RelationshipState Relation(WorldState w, string from, string to) => w.Relationships.SingleOrDefault(r => r.FromId == from && r.ToId == to) ?? new(from, to);
     internal static string? Validate(WorldState w, ActionIntent i)
     {
@@ -21,7 +23,9 @@ internal static class SocialActions
             var offer = w.SocialOffers.SingleOrDefault(o => o.Id == i.SocialOfferId);
             if (offer is null || offer.ToId != a.Id || offer.FromId != b.Id || offer.Status != SocialOfferStatus.Pending ||
                 (w.Time?.IndependentSocialExpiryEvents==true?offer.ExpiresAtSeconds<=w.Time.DiscreteEvents!.WorldTime:offer.ExpiresTick <= w.Clock.Tick)) return "Social offer unavailable";
-            return i.Kind == ActionKind.DeclineSocialOffer ? null : Qualifications(w, b, a, offer.Kind, offer.OrganizationId);
+            if (i.Kind == ActionKind.DeclineSocialOffer) return null;
+            return offer.Kind == SocialOfferKind.NonAggression ? NonAggressionPacts.ValidateSigners(w, b, a, offer.NonAggression)
+                : Qualifications(w, b, a, offer.Kind, offer.OrganizationId);
         }
         if (i.Kind == ActionKind.AssistPartner)
             return Relation(w, a.Id, b.Id).Cooperating && Inventory.Balance(w, a.Id, "herb") > 0 && InventoryCapacity.CanReceive(w, b.Id, "herb", 1) ? null : "No cooperation or aid inventory";
@@ -33,11 +37,19 @@ internal static class SocialActions
         }
         var kind = OfferKind(i.Kind);
         if (w.SocialOffers.Any(o => o.FromId == a.Id && o.ToId == b.Id && o.Kind == kind && o.Status == SocialOfferStatus.Pending)) return "Duplicate pending social offer";
+        if (kind == SocialOfferKind.NonAggression) return NonAggressionPacts.ValidateSigners(w, a, b);
         string? organization = kind is SocialOfferKind.Recruitment or SocialOfferKind.Succession ? w.Organizations.FirstOrDefault(o => o.LeaderId == a.Id)?.Id : null;
         return Qualifications(w, a, b, kind, organization);
     }
 
-    private static SocialOfferKind OfferKind(ActionKind kind) => kind switch { ActionKind.InviteApprentice => SocialOfferKind.Apprenticeship, ActionKind.InviteRecruit => SocialOfferKind.Recruitment, ActionKind.InviteSuccessor => SocialOfferKind.Succession, _ => SocialOfferKind.Cooperation };
+    private static SocialOfferKind OfferKind(ActionKind kind) => kind switch
+    {
+        ActionKind.InviteApprentice => SocialOfferKind.Apprenticeship,
+        ActionKind.InviteRecruit => SocialOfferKind.Recruitment,
+        ActionKind.InviteSuccessor => SocialOfferKind.Succession,
+        ActionKind.InviteNonAggression => SocialOfferKind.NonAggression,
+        _ => SocialOfferKind.Cooperation
+    };
     private static string? Qualifications(WorldState w, CharacterState from, CharacterState to, SocialOfferKind kind, string? organization)
     {
         if (kind == SocialOfferKind.Cooperation) return Relation(w, from.Id, to.Id).Cooperating ? "Already cooperating" : null;
@@ -64,13 +76,19 @@ internal static class SocialActions
         var rules = w.SocialRules!;
         int index = w.Characters.FindIndex(c => c.Id == i.ActorId);
         w.Characters[index] = w.Characters[index] with { SocialCooldownUntil = checked(w.Clock.Tick + rules.CooldownTicks) };
-        if (i.Kind is ActionKind.InviteCooperation or ActionKind.InviteApprentice or ActionKind.InviteRecruit or ActionKind.InviteSuccessor)
+        if (IsInvitation(i.Kind))
         {
             var kind = OfferKind(i.Kind);
             string? org = kind is SocialOfferKind.Recruitment or SocialOfferKind.Succession ? w.Organizations.First(o => o.LeaderId == i.ActorId).Id : null;
             long? due=w.Time?.IndependentSocialExpiryEvents==true?checked(w.Time.DiscreteEvents!.WorldTime+rules.OfferLifetimeTicks*DiscreteTime.SecondsPerStep(w)):null;
             long expiryTick=due is {} seconds?seconds/DiscreteTime.SecondsPerStep(w)+(seconds%DiscreteTime.SecondsPerStep(w)==0?0:1):checked(w.Clock.Tick+rules.OfferLifetimeTicks);
-            w.SocialOffers.Add(new(i.Id, i.ActorId, i.TargetId, kind, expiryTick, org,ExpiresAtSeconds:due));
+            var offer = new SocialOffer(i.Id, i.ActorId, i.TargetId, kind, expiryTick, org, ExpiresAtSeconds: due);
+            if (kind == SocialOfferKind.NonAggression)
+            {
+                var recipient = w.Characters.Single(actor => actor.Id == i.TargetId);
+                offer = offer with { NonAggression = new(w.Characters[index].OrganizationId!, recipient.OrganizationId!, NonAggressionPacts.Duration(w)) };
+            }
+            w.SocialOffers.Add(offer);
         }
         else if (i.Kind is ActionKind.AcceptSocialOffer or ActionKind.DeclineSocialOffer)
         {
@@ -79,6 +97,15 @@ internal static class SocialActions
             w.SocialOffers[offerIndex] = offer with { Status = accept ? SocialOfferStatus.Accepted : SocialOfferStatus.Declined };
             if (accept)
             {
+                if (offer.NonAggression is { } terms)
+                {
+                    long signedAt = w.Time!.DiscreteEvents!.WorldTime;
+                    w.SocialOffers[offerIndex] = w.SocialOffers[offerIndex] with
+                    {
+                        NonAggression = terms with { AcceptanceId = i.Id, SignedAt = signedAt, EndsAt = checked(signedAt + terms.DurationSeconds) }
+                    };
+                    ActionExecutor.Emit(w, i.Id, "NonAggressionSigned", offer.Id);
+                }
                 if (offer.Kind == SocialOfferKind.Recruitment) w.Characters[index] = w.Characters[index] with { OrganizationId = offer.OrganizationId, Position = OrganizationPosition.Member };
                 if (offer.Kind == SocialOfferKind.Apprenticeship) w.Characters[index] = w.Characters[index] with { MentorId = offer.FromId };
                 if (offer.Kind == SocialOfferKind.Succession)
@@ -95,6 +122,7 @@ internal static class SocialActions
                     SocialOfferKind.Apprenticeship => RelationshipInteractionKind.Apprenticeship,
                     SocialOfferKind.Recruitment => RelationshipInteractionKind.Recruitment,
                     SocialOfferKind.Succession => RelationshipInteractionKind.Succession,
+                    SocialOfferKind.NonAggression => RelationshipInteractionKind.NonAggression,
                     _ => throw new InvalidOperationException("Unknown accepted social offer")
                 };
                 Adjust(w, i.ActorId, i.TargetId, rules.AffinityGain, rules.TrustGain, 0, offer.Kind == SocialOfferKind.Cooperation,

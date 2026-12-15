@@ -10,6 +10,60 @@ internal static class SocialTests
     private static void Steps(SimulationEngine e, int n) { for (int i = 0; i < n; i++) e.Step(); }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("QT-G04 local authorized leaders sign a lasting non-aggression agreement which expires at its world deadline", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "sect-leader");
+            var world = PlayableDemoScenario.Create("互不侵犯驗收", 73419, role, config);
+            var player = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
+            const string neighboringOrganization = "neighboring-pact-test";
+            int index = world.Characters.FindIndex(actor => actor.Id != player.Id && !actor.Hostile && actor.OrganizationId is null &&
+                actor.MonsterKind == MonsterKind.None);
+            var neighbor = world.Characters[index] with { OrganizationId = neighboringOrganization, Position = OrganizationPosition.Leader,
+                RegionId = player.RegionId, DemoLocationId = player.DemoLocationId, HexPosition = player.HexPosition };
+            world.Characters[index] = neighbor;
+            world.Organizations.Add(new(neighboringOrganization, "鄰方組織", neighbor.Id, RegionId: player.RegionId));
+            var offer = Act("pact-proposal", player.Id, neighbor.Id, ActionKind.InviteNonAggression);
+            var engine = new SimulationEngine(world);
+            engine.Submit(offer);
+            long step = DiscreteTime.SecondsPerStep(world);
+            engine.AdvanceTo(step);
+            var pending = engine.Snapshot();
+            Check(pending.SocialOffers.Single(item => item.Id == offer.Id) is { Status: SocialOfferStatus.Pending, NonAggression.SignedAt: null } &&
+                !NonAggressionPacts.Active(pending, player.OrganizationId, neighbor.OrganizationId), "An invitation immediately became a binding pact");
+
+            var response = Act("pact-acceptance", neighbor.Id, player.Id, ActionKind.AcceptSocialOffer, offer.Id);
+            var declining = new SimulationEngine(pending);
+            declining.Submit(response with { Id = "pact-declined", Kind = ActionKind.DeclineSocialOffer });
+            declining.AdvanceTo(2 * step);
+            Check(declining.Snapshot().SocialOffers.Single(item => item.Id == offer.Id).Status == SocialOfferStatus.Declined &&
+                !NonAggressionPacts.Active(declining.Snapshot(), player.OrganizationId, neighbor.OrganizationId),
+                "A declined proposal restricted combat");
+            var unauthorized = WorldCodec.Clone(pending);
+            unauthorized.Characters[index] = neighbor with { Position = OrganizationPosition.Member };
+            Check(ActionValidator.Validate(unauthorized, response)?.Contains("現任首領", StringComparison.Ordinal) == true,
+                "A representative with stale authority could sign for their organization");
+            engine.Submit(response);
+            engine.AdvanceTo(2 * step);
+            var signed = WorldCodec.Deserialize(WorldCodec.Serialize(engine.Snapshot()));
+            var terms = signed.SocialOffers.Single(item => item.Id == offer.Id).NonAggression!;
+            Check(terms.AcceptanceId == response.Id && terms.EndsAt - terms.SignedAt == NonAggressionPacts.Duration(signed) &&
+                NonAggressionPacts.Active(signed, neighbor.OrganizationId, player.OrganizationId), "Both signatures were not recorded across readback");
+            var repeated = new SimulationEngine(signed);
+            repeated.Submit(response);
+            repeated.AdvanceTo(3 * step);
+            Check(repeated.Snapshot().Events.Count(item => item.Kind == "NonAggressionSigned" && item.ActionId == response.Id) == 1,
+                "A repeated acceptance granted a second agreement");
+            signed.Characters[index] = signed.Characters[index] with { Hostile = true };
+            var engage = new ActionIntent("pact-battle", neighbor.Id, player.Id, "combat", 1, 0, DecisionSource.Npc, ActionKind.Engage);
+            Check(ActionValidator.Validate(signed, engage)?.Contains("互不侵犯", StringComparison.Ordinal) == true,
+                "The actual combat command bypassed a valid agreement");
+            var resumed = new SimulationEngine(signed);
+            var end = terms.EndsAt!.Value;
+            resumed.AdvanceTo(end);
+            Check(resumed.WorldTimeSeconds == end && !NonAggressionPacts.Active(resumed.Snapshot(), player.OrganizationId, neighbor.OrganizationId) &&
+                ActionValidator.Validate(resumed.Snapshot(), engage) is null, "An expired treaty blocked a normal action");
+        }),
         ("QT-G01 a voluntary apprenticeship records distinct familiarity and awe once", () =>
         {
             var world = SocialScenario.Create();

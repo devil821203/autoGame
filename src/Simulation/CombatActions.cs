@@ -19,6 +19,7 @@ internal static class CombatActions
         {
             var target = w.Characters.SingleOrDefault(c => c.Id == i.TargetId);
             if (target is null || target.Id == actor.Id || target.RegionId != actor.RegionId || (!target.Hostile && !actor.Hostile)) return "No visible hostile target";
+            if (NonAggressionPacts.Active(w, actor.OrganizationId, target.OrganizationId)) return "雙方組織的互不侵犯協議仍然有效。";
             if (w.DemoMapEnabled && target.DemoLocationId != actor.DemoLocationId) return "Combat target at another location";
             if (actor.SeverelyInjured || target.SeverelyInjured) return "Severe injury requires medical treatment before combat";
             if (i.ResourceId != "combat" || actor.Health < rules.MinimumEngageHealth || target.Health < rules.MinimumEngageHealth) return "Health insufficient for engagement";

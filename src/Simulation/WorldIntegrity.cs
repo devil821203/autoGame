@@ -352,6 +352,7 @@ public static class WorldIntegrity
         AdvancementIntegrity.Validate(world);
         CombatIntegrity.Validate(world);
         SocialIntegrity.Validate(world);
+        NonAggressionPacts.ValidateHistory(world, processedIntents);
     }
 
     private static void ValidateSequences(WorldState world)

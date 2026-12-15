@@ -34,7 +34,7 @@ public static class AutonomousActionCategories
             ActionKind.AcceptHunt or ActionKind.BoardTurn or ActionKind.SetBoardAutoCombat or
             ActionKind.SetBoardAutoRetreat => AutonomousActionCategory.Combat,
         ActionKind.Travel or ActionKind.ExploreDungeon => AutonomousActionCategory.Exploration,
-        ActionKind.InviteCooperation or ActionKind.InviteApprentice or ActionKind.InviteRecruit or
+        ActionKind.InviteCooperation or ActionKind.InviteApprentice or ActionKind.InviteRecruit or ActionKind.InviteNonAggression or
             ActionKind.AcceptSocialOffer or ActionKind.DeclineSocialOffer or ActionKind.AssistPartner or
             ActionKind.ApplyToOrganization or ActionKind.LeaveOrganization or ActionKind.InviteParty or
             ActionKind.AcceptParty or ActionKind.DeclineParty or ActionKind.LeaveParty => AutonomousActionCategory.Social,

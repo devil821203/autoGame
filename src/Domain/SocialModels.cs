@@ -8,6 +8,8 @@ public sealed record SocialRules(long OfferLifetimeTicks = 30, long CooldownTick
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DemoRelationshipRules? RelationshipDetails { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? NonAggressionDays { get; init; }
 }
 
 public sealed record DemoRelationshipRules(int FamiliarityPerInteraction, int RespectForMentor)
@@ -35,13 +37,20 @@ public sealed record RelationshipState(string FromId, string ToId, int Affinity 
     public RelationshipInteraction? LastInteraction { get; init; }
 }
 
-public enum RelationshipInteractionKind { Cooperation, Apprenticeship, Recruitment, Succession, Assistance, Lesson, Trade, Mission, Reward, Expulsion, Attack }
+public enum RelationshipInteractionKind { Cooperation, Apprenticeship, Recruitment, Succession, Assistance, Lesson, Trade, Mission, Reward, Expulsion, Attack, NonAggression }
 
 public sealed record RelationshipInteraction(string ActionId, long Tick,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     RelationshipInteractionKind? Kind = null);
-public enum SocialOfferKind { Cooperation, Apprenticeship, Recruitment, Succession }
+public enum SocialOfferKind { Cooperation, Apprenticeship, Recruitment, Succession, NonAggression }
 public enum SocialOfferStatus { Pending, Accepted, Declined, Expired }
 public sealed record SocialOffer(string Id, string FromId, string ToId, SocialOfferKind Kind,
-    long ExpiresTick, string? OrganizationId = null, SocialOfferStatus Status = SocialOfferStatus.Pending, long? ExpiresAtSeconds = null);
+    long ExpiresTick, string? OrganizationId = null, SocialOfferStatus Status = SocialOfferStatus.Pending, long? ExpiresAtSeconds = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public NonAggressionTerms? NonAggression { get; init; }
+}
+
+public sealed record NonAggressionTerms(string ProposerOrganizationId, string RecipientOrganizationId,
+    long DurationSeconds, string? AcceptanceId = null, long? SignedAt = null, long? EndsAt = null);
 

@@ -23,6 +23,7 @@ internal static class TimeActions
         if (MortalTrainingActions.Handles(i.Kind)) return checked((MethodTraining.IsMethod(i) ? w.Methods?.Catalog.TrainingRules.ActionPointCost ?? 0 : w.MortalActionRules?.ActionPoints ?? 0) * checked((int)i.Quantity));
         if (LifeActions.Handles(i.Kind) && w.LifeSystem is not null) return LifeActions.Cost(w, i);
         if (i.Kind == ActionKind.Engage) return time.Rules.BattleActionPoints;
+        if (i.Kind == ActionKind.InviteNonAggression) return time.Costs.GetValueOrDefault(ActionKind.InviteCooperation, 1);
         if (i.DurationTicks > 0) return checked((int)i.DurationTicks);
         if (i.Kind == ActionKind.Travel) return checked((int)HexNavigation.Duration(w, w.Characters.Single(c => c.Id == i.ActorId), i.TargetId));
         return time.Costs.GetValueOrDefault(i.Kind, 1);
