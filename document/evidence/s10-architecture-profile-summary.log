@@ -26,3 +26,4 @@ matched-year-workload [{"Label":"matched-config-preflight","Exit":0,"ElapsedMs":
 long-period {"Seed":73419,"Days":3840,"ElapsedMs":13647.349900000001,"Months":128,"Years":32,"DecisionTotal":6635532,"MarketLastDay":257,"LatestYearDecision":207360,"OutputBytes":1537698}
 long-period {"Seed":73420,"Days":3600,"ElapsedMs":14227.9066,"Months":120,"Years":30,"DecisionTotal":6220812,"MarketLastDay":277,"LatestYearDecision":207360,"OutputBytes":1426127}
 原始 `.tools/s10-architecture-audit/later-periods-{73419,73420}.log`、`later-periods-summary.jsonl`。原版執行程序、存檔和正式年檔策略沿用。
+2026-12-15 09:35 Asia/Taipei，針對 D11／T24 追加相同首年檔後三日分項探針，最終世界摘要 6707308A724D53B43447E483D6EBEA00B2B4ED96D0EB3E0E75A3B534ED81B609 與基準相同。NPC 決策段 5432 次呼叫、2155.3236 ms、713535712 bytes 配置；JSON 寫入至 flush 844.1365 ms、524752 bytes 配置。計時重疊的區段不合計，單次程序在原長測並行的同工作站完成。原始 `.tools/s10-architecture-audit/phase-extra.log` 與隔離探針 `.tools/s10-architecture-audit/phase/pure`。
