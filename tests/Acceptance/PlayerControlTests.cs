@@ -10,6 +10,24 @@ internal static class PlayerControlTests
     private static void Check(bool value,string message){if(!value)throw new Exception(message);}
     private static ActionIntent Train(string id,string actor="player",DecisionSource source=DecisionSource.Player,long count=1)=>new(id,actor,actor,"method:QingyunFist",count,0,source,ActionKind.TrainMortalAttribute);
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("B02 playable Demo preserves the same living controlled actor across save and switch requests", () =>
+        {
+            var configuration = GameConfiguration.Find();
+            var role = configuration.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("固定角色", 73419, role, configuration);
+            var loaded = WorldCodec.Deserialize(WorldCodec.Serialize(world));
+            var engine = new SimulationEngine(loaded);
+            string original = loaded.ControlledCharacterId;
+            string target = loaded.Characters.First(actor => actor.Id != original && actor.Health > 0 &&
+                !actor.Hostile && actor.MonsterKind == MonsterKind.None).Id;
+            string before = WorldCodec.Digest(engine.Snapshot());
+            Check(!engine.SwitchControlledCharacter(target, paused: true).Accepted &&
+                !engine.SwitchControlledCharacter(target, paused: false).Accepted,
+                "A living Demo player could switch to another actor");
+            Check(engine.Snapshot().ControlledCharacterId == original && WorldCodec.Digest(engine.Snapshot()) == before,
+                "Denied Demo switch changed world state");
+        }),
         ("R6b scenario grants existing characters without copying money or characters",()=>{
             var a=RegionalWorldScenario.Create();var b=PlayerControlScenario.Create();
             Check(a.Characters.Count==b.Characters.Count&&JsonSerializer.Serialize(a.Ledger)==JsonSerializer.Serialize(b.Ledger)&&a.RandomState==b.RandomState,"Grant created assets or characters");
