@@ -116,3 +116,8 @@ G: 第 5160 日開寫前 68265762816 bytes，寫入期取樣 60944515072 bytes�
 2026-12-15 17:54（台灣） 候選 384d22c 完整回歸，純 Git 766/766，保留既有工作樹 781/781，SQLite 專項 20/20，兩次建置 0 警告、0 錯誤。
 原始輸出 .tools/s10-architecture-audit/checkpoint-publication-retry/{pure-build,pure-full,overlay-full,sqlite-only}.log
 原版 73420 第 5280 日在 63.62 秒成功替換。與 73419 第 5400 日暫存寫入視窗實際重疊 12.41 秒。兩份原版長跑持續分別執行。
+
+2026-12-15 18:01（台灣） S10 原版同一次雙種子第 50 年磁碟尖峰與跨磁碟預驗證。
+G: AvailableFreeSpace 72,506,564,608 bytes。依第 5,280 日檔案與最近一期增量外推，73419 第 6000 日為 25,819,111,424、73420 25,752,150,016 bytes。按 73419 先發布、73420 上一檔至第 5880 日、次一里程碑兩完整副本並存，估計新增尖峰為 82,881,728,512 bytes，缺口約 10,375,163,904 bytes。模型是近期成長外推及實際 File.Copy 發布流程，未作為實測留存量。
+D: NTFS 預走原版 73420 第 120 日 529,543,168 bytes，跨磁碟單次複製 2.4001 秒，來源／目的 SHA-256 E180FFF1474ECADF52380973ED856BD2397B3FCC99731BD5D6E2126F0D948ECC。第 120 日完整存讀、第 121 日原版重播與完整存讀各 1/1，報告與原版 SHA-256 295DDAEC1899E02D09665E4DD70A727D7CD64EE3DDF306A3E1B38ACF3DF4BB07 一致。套件 151 檔 SHA-256 預檢全符。用程序範圍 RemoteSigned，仍遵循機器與使用者政策。第一次預檢將含中文檔名的清單以預設字集讀取而失敗，改為明確 UTF-8 後全通過。
+原始 .tools/s10-architecture-audit/alternate-volume/{pilot-before,pilot-replay,pilot-after,pilot-result,handoff-status,coordinator-output,coordinator-error}.log。排程 PID 23712。等待原版 73420 既定第 5520 日退出，再唯讀核對 G: 原檔及逐日證據，於 D: 以同版同設定繼續，需驗證實際移交與里程碑。
