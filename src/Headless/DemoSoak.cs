@@ -229,16 +229,18 @@ public static class DemoSoak
     internal static string SerializeDailyReport(ulong seed, long day, long time, WorldState sample) =>
         SerializeDailyReport(seed, day, time, DemoDailySample.FromSnapshot(sample));
 
+    private sealed record DailyReport(ulong Seed, long Day, long WorldSeconds, int Actors, int LivingResidents,
+        DemoDailySettlement[] Settlements, MonsterPopulation[]? Ecology, IEnumerable<DemoResourceAudit.ResourceTotals> Resources,
+        TradeReceipt[] LastTrades, MarketFill[]? LastOrderBookFills, long? Decisions,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        DemoDailyWildlife? Wildlife);
+
     private static string SerializeDailyReport(ulong seed, long day, long time, DemoDailySample sample,
         IEnumerable<DemoResourceAudit.ResourceTotals>? resources = null)
     {
-        var summary = new
-        {
-            Seed=seed, Day=day, WorldSeconds=time, sample.Actors,
-            sample.LivingResidents, sample.Settlements, sample.Ecology,
-            Resources=resources ?? DemoResourceAudit.ResourceReport(sample),
-            sample.LastTrades, sample.LastOrderBookFills, sample.Decisions
-        };
+        var summary = new DailyReport(seed, day, time, sample.Actors, sample.LivingResidents, sample.Settlements, sample.Ecology,
+            resources ?? DemoResourceAudit.ResourceReport(sample), sample.LastTrades, sample.LastOrderBookFills,
+            sample.Decisions, sample.Wildlife);
         return JsonSerializer.Serialize(summary);
     }
 

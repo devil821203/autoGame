@@ -10,6 +10,8 @@ public sealed record DemoWildHuntingRules(int Plains, int Desert, int ForestBonu
     public const string ConfigurationPath = "world/playable-demo-wild-hunting.json";
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DemoWildHuntRareHideRules? RareForestHide { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AuditRegionalCoverage { get; init; }
 
     public void Validate()
     {

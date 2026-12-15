@@ -371,6 +371,17 @@ internal static class BatchMeasurementTests
                 report["Day"] = day;
                 report["WorldSeconds"] = day * 86400;
                 report["Decisions"] = day;
+                if (day > 1)
+                {
+                    report["Wildlife"] = JsonNode.Parse("""
+                        {
+                          "SmallGame":[{"RegionId":"valley","HuntingCells":2,"CellsWithGame":1,
+                          "CellsBelowCapacity":1,"VisitedHuntingCells":1,"RecoveredHuntingCells":1}],
+                          "ActiveDens":1,"RankedWolves":1,"MaximumWolfRank":2
+                        }
+                        """);
+                    if (day == 3) report["Wildlife"]!["SmallGame"]![0]!["CellsWithGame"] = 0;
+                }
                 File.WriteAllText(Path.Combine(reports, $"day-{day:D6}.json"), report.ToJsonString());
             }
             Cultivation.Headless.DemoSoakAudit.Run(temp.FullName, seed, 3);
@@ -386,8 +397,11 @@ internal static class BatchMeasurementTests
             var annual = periods.Where(period => period!["Period"]!.GetValue<string>() == "year").ToArray();
             Check(annual.Length == 2 && annual[0]!["Complete"]!.GetValue<bool>() &&
                 annual[0]!["Decisions"]!.GetValue<long>() == 2 &&
+                annual[0]!["WildlifeReportedDays"]!.GetValue<int>() == 1 &&
+                annual[0]!["DaysWithSmallGame"]!.GetValue<int>() == 1 &&
+                annual[0]!["DaysWithPositiveEcologyGroup"]!.GetValue<int>() == 0 &&
                 annual[1]!["FirstDay"]!.GetValue<int>() == 3 && !annual[1]!["Complete"]!.GetValue<bool>() &&
-                annual[1]!["Decisions"]!.GetValue<long>() == 1,
+                annual[1]!["Decisions"]!.GetValue<long>() == 1 && annual[1]!["DaysWithSmallGame"]!.GetValue<int>() == 0,
                 "Periodic reporting duplicated decisions or marked a partial year complete");
 
             string middle = Path.Combine(reports, "day-000002.json");
@@ -400,6 +414,7 @@ internal static class BatchMeasurementTests
                 (row => row.AsObject().Remove("Ecology"), "Missing or invalid ecology array"),
                 (row => row["Ecology"] = null, "Missing or invalid ecology array"),
                 (row => row["Ecology"] = new JsonObject(), "Missing or invalid ecology array"),
+                (row => row["Wildlife"]!["SmallGame"]![0]!["CellsWithGame"] = 3, "Invalid daily wildlife summary"),
                 (row => row["LastOrderBookFills"] = null, "Invalid closing fills array"),
                 (row => row["LastOrderBookFills"] = new JsonObject(), "Invalid closing fills array"),
                 (row => row["Resources"]![0]!["Available"] = -1, "Resource conservation failed for herb"),

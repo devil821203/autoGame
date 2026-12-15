@@ -8,5 +8,6 @@
   "SearchDepletion": 5,
   "HideYield": 1,
   "MarketMinimumAbundance": 30,
-  "RareForestHide": { "ChancePercent": 5, "ExtraHide": 1 }
+  "RareForestHide": { "ChancePercent": 5, "ExtraHide": 1 },
+  "AuditRegionalCoverage": true
 }

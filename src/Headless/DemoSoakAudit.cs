@@ -68,28 +68,55 @@ public static class DemoSoakAudit
     private sealed record PeriodStock(string Item, long Available, long Reserved, long Circulating);
     private sealed record PeriodReport(string Period, int FirstDay, int LastDay, bool Complete, long Decisions,
         int DaysWithOrderFills, int DaysWithPositiveEcologyGroup, int ClosingResidents, int ClosingPopulation,
-        PeriodStock[] ClosingResources);
+        PeriodStock[] ClosingResources, int WildlifeReportedDays, int DaysWithSmallGame,
+        int? ClosingActiveDens, int? ClosingRankedWolves, int? MaximumWolfRank);
 
     private sealed class PeriodWindow(string period, int days)
     {
         private int firstDay = 1, tradingDays, ecologyDays;
+        private int wildlifeDays, smallGameDays;
+        private int? maximumWolfRank;
         private long decisions;
         internal List<PeriodReport> Reports { get; } = [];
 
         internal void Append(int day, int lastDay, long evaluationDelta, bool traded, bool ecology, int residents,
-            int population, IEnumerable<DemoResourceAudit.ResourceTotals> resources)
+            int population, IEnumerable<DemoResourceAudit.ResourceTotals> resources, DemoDailyWildlife? wildlife)
         {
             decisions += evaluationDelta;
             if (traded) tradingDays++;
             if (ecology) ecologyDays++;
+            if (wildlife is not null)
+            {
+                wildlifeDays++;
+                if (wildlife.SmallGame.Any(region => region.CellsWithGame > 0)) smallGameDays++;
+                maximumWolfRank = Math.Max(maximumWolfRank ?? 0, wildlife.MaximumWolfRank);
+            }
             bool complete = day % days == 0;
             if (!complete && day != lastDay) return;
             Reports.Add(new(period, firstDay, day, complete, decisions, tradingDays, ecologyDays, residents,
-                population, resources.Select(row => new PeriodStock(row.Item, row.Available, row.Reserved, row.Circulating)).ToArray()));
+                population, resources.Select(row => new PeriodStock(row.Item, row.Available, row.Reserved, row.Circulating)).ToArray(),
+                wildlifeDays, smallGameDays, wildlife?.ActiveDens, wildlife?.RankedWolves, maximumWolfRank));
             firstDay = day + 1;
             decisions = 0;
             tradingDays = ecologyDays = 0;
+            wildlifeDays = smallGameDays = 0;
+            maximumWolfRank = null;
         }
+    }
+
+    private static DemoDailyWildlife? ReadWildlife(JsonElement row, string path)
+    {
+        if (!row.TryGetProperty("Wildlife", out var property)) return null;
+        var wildlife = property.Deserialize<DemoDailyWildlife>();
+        if (wildlife is not { SmallGame: { } game, ActiveDens: >= 0, RankedWolves: >= 0, MaximumWolfRank: >= 0 and <= 30 } ||
+            (wildlife.RankedWolves == 0) != (wildlife.MaximumWolfRank == 0) ||
+            game.Any(region => region is null || region.HuntingCells <= 0 || region.CellsWithGame < 0 ||
+                region.CellsWithGame > region.HuntingCells || region.CellsBelowCapacity < 0 || region.CellsBelowCapacity > region.HuntingCells ||
+                region.VisitedHuntingCells < 0 || region.VisitedHuntingCells > region.HuntingCells ||
+                region.RecoveredHuntingCells < 0 || region.RecoveredHuntingCells > region.VisitedHuntingCells) ||
+            game.Select(region => region.RegionId).Distinct(StringComparer.Ordinal).Count() != game.Length)
+            throw new InvalidDataException($"Invalid daily wildlife summary: {path}");
+        return wildlife;
     }
 
     private static SortedDictionary<string, LegacyResourceFlow> ReadLegacyFlows(JsonElement row,
@@ -343,6 +370,7 @@ public static class DemoSoakAudit
         int minimumPopulation = int.MaxValue, maximumPopulation = 0;
         int minimumResidents = int.MaxValue, maximumResidents = 0;
         int daysWithoutDecisions = 0, daysWithoutEcologyGroups = 0;
+        int wildlifeReportedDays = 0, daysWithoutSmallGame = 0;
         int legacyDays = 0;
         int daysWithoutStockBreakdown = 0;
         int? firstOrderFillDay = null, firstMarketTradeDay = null;
@@ -403,6 +431,12 @@ public static class DemoSoakAudit
                 hasPositivePopulation |= count > 0;
             }
             if (!hasPositivePopulation) daysWithoutEcologyGroups++;
+            var wildlife = ReadWildlife(row, path);
+            if (wildlife is not null)
+            {
+                wildlifeReportedDays++;
+                if (wildlife.SmallGame.All(region => region.CellsWithGame == 0)) daysWithoutSmallGame++;
+            }
             if (row.GetProperty("LastTrades").GetArrayLength() > 0) firstMarketTradeDay ??= day;
             if (!legacy && orderBookFills.ValueKind != JsonValueKind.Array)
                 throw new InvalidDataException($"Invalid closing fills array: {path}");
@@ -494,13 +528,15 @@ public static class DemoSoakAudit
             if (periods is not null)
                 foreach (var period in periods)
                     period.Append(day, days, evaluationDelta, tradedToday, hasPositivePopulation, residents, population,
-                        resources.Values);
+                        resources.Values, wildlife);
         }
         var summary = new {
             Seed=seed, Days=days, WorldSeconds=previousSeconds, Decisions=previousDecisions, DaysWithoutDecisions=daysWithoutDecisions,
             LivingResidents=legacyDays == 0 ? new { Minimum=minimumResidents, Maximum=maximumResidents } : null,
             SettlementPopulation=new { Minimum=minimumPopulation, Maximum=maximumPopulation },
             DaysWithoutPositiveEcologyGroup=daysWithoutEcologyGroups, FirstMarketTradeDay=firstMarketTradeDay,
+            WildlifeReportedDays=wildlifeReportedDays,
+            DaysWithoutSmallGame=wildlifeReportedDays == 0 ? (int?)null : daysWithoutSmallGame,
             FirstOrderFillDay=legacyDays == 0 ? firstOrderFillDay : null,
             LastOrderFillDay=legacyDays == 0 ? lastOrderFillDay : null,
             DaysWithOrderFills=legacyDays == 0 ? (int?)daysWithOrderFills : null,

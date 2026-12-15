@@ -3,6 +3,7 @@ using Cultivation.Domain;
 namespace Cultivation.Simulation;
 
 public sealed record DemoDailySettlement(string Id, int Population, int WorkingPopulation);
+public sealed record DemoDailyWildlife(SmallGameCoverage[] SmallGame, int ActiveDens, int RankedWolves, int MaximumWolfRank);
 public sealed record DemoSoakCounters(int LivingNpcs, int LedgerRows, int HistoryEvents, int PendingEvents,
     int ConsumedEventIds, int CompletedActions, long Decisions);
 
@@ -11,6 +12,8 @@ public sealed record DemoDailySample(long Tick, int Actors, int LivingResidents,
     MonsterPopulation[]? Ecology, TradeReceipt[] LastTrades, MarketFill[]? LastOrderBookFills, long? Decisions,
     List<LedgerEntry> Ledger)
 {
+    public DemoDailyWildlife? Wildlife { get; init; }
+
     public static DemoDailySample FromSnapshot(WorldState snapshot) => Capture(snapshot, snapshot.Ledger);
 
     internal static DemoDailySample Capture(WorldState world, List<LedgerEntry> ledger) => new(
@@ -25,7 +28,25 @@ public sealed record DemoDailySample(long Tick, int Actors, int LivingResidents,
         world.Time?.MarketOrders?.Fills.GroupBy(fill => (fill.VenueId, fill.ResourceId))
             .Select(group => group.Last()).ToArray(),
         world.Time?.EventDecisions?.Evaluations,
-        ledger);
+        ledger)
+    {
+        Wildlife = world.HexMap?.DemoWildHunting?.Rules.AuditRegionalCoverage == true
+            ? ReadWildlife(world) : null
+    };
+
+    private static DemoDailyWildlife ReadWildlife(WorldState world)
+    {
+        var map = world.HexMap!;
+        int dens = (map.NodeHistory ?? []).Count(node => node.Kind == HexWorldNodeKind.MonsterDen && node.ClosedAt is null);
+        int ranked = 0, maximum = 0;
+        foreach (var actor in world.Characters)
+        {
+            if (actor is not { MonsterKind: MonsterKind.Wolf, Health: > 0, DemoWolfRank: > 0 }) continue;
+            ranked++;
+            maximum = Math.Max(maximum, actor.DemoWolfRank);
+        }
+        return new(DemoWildHuntingActions.SummarizeForAudit(world), dens, ranked, maximum);
+    }
 }
 
 public sealed partial class SimulationEngine
