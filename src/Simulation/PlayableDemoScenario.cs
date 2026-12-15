@@ -105,6 +105,7 @@ public static class PlayableDemoScenario
         LifeActions.EnableGradedOintments(world, config);
         LifeActions.EnableHeavySword(world, config);
         LifeActions.EnableRestorativeMedicines(world, config);
+        DemoInjuries.EnableFresh(world, config);
         demoMarket.Settings.BasePrices.TryAdd("mineral", world.SettlementRules!.Prices.Single(price => price.Item == "mineral").Sell);
         world.HexMap.BuildingDefinitions.Add(config.Read<BuildingDefinition>("buildings/playable-demo-quarry.json"));
         DemoAttachedVillages.EnableFresh(world, config);

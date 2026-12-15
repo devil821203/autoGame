@@ -61,6 +61,8 @@ public sealed class LifeSystemState
     public ResourceMedicine? TrueQiTonic { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public ResourceMedicine? SpiritTonic { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DemoInjuryRules? InjuryRules { get; set; }
     public List<string> FinishedBattles { get; set; } = [];
     public LifeOptions Options { get; set; } = new();
     public List<LifeRecipe> Recipes { get; set; } = [];

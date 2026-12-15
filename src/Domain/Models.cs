@@ -21,6 +21,8 @@ public sealed record CharacterState(string Id, string Name)
     public MortalCultivationState? MortalCultivation { get; init; }
     public Dictionary<string, Dictionary<MortalAttribute, long>> CurrentAttributeModifiers { get; init; } = [];
     public bool SeverelyInjured { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<DemoInjury>? DemoInjuries { get; init; }
     public string? CraftedWeaponId { get; init; }
     public string? EquippedArmorId { get; init; }
     public int EquipmentAttackBonus { get; init; }

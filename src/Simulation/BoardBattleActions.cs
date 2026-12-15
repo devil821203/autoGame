@@ -268,6 +268,7 @@ internal static class BoardBattleActions
                     {
                         int index = w.Characters.FindIndex(c => c.Id == targetId);
                         w.Characters[index] = defender with { Health = Math.Max(0, defender.Health - damage) };
+                        DemoInjuries.RecordDamage(w, b, defender, order.Channel, damage);
                         EventDecisions.Request(w,targetId,DecisionTrigger.StateChanged);
                         if (order.Channel == BoardAttackChannel.Physical) EquipmentDurabilityActions.CombatHit(w,b.Id,id,targetId,damage);
                         if (technique is not null && damage > 0) BoardTechniques.Practice(w, b, id, technique);

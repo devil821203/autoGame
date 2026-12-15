@@ -10,6 +10,62 @@ internal static class BoardBattleTests
             ActionKind.BoardTurn, BoardTurn: new(w.BoardBattle.Id, w.BoardBattle.Round + 1, move, target));
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("QT-D01 actual battle damage leaves a persistent graded wound independent of health and foundation", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Graded wounds", 73419, role, config);
+            var den = world.HexMap!.NodeHistory!.Single(item => item.Kind == HexWorldNodeKind.MonsterDen);
+            string player = world.ControlledCharacterId;
+            int playerIndex = world.Characters.FindIndex(actor => actor.Id == player);
+            int wolfIndex = world.Characters.FindIndex(actor => actor.MonsterKind == MonsterKind.Wolf);
+            var wolf = world.Characters[wolfIndex] with { BaseAttack = 12 };
+            world.Characters[wolfIndex] = wolf;
+            world.Characters[playerIndex] = world.Characters[playerIndex] with { HexPosition = den.Anchor, DemoLocationId = "dungeon" };
+            world.CombatRules = world.CombatRules! with { DemoChannels = world.CombatRules.DemoChannels! with { Hit = null } };
+            var rules = world.LifeSystem!.InjuryRules!;
+            world.LifeSystem.InjuryRules = rules with
+            {
+                Grades = rules.Grades.Zip(new[] { 1, 50, 60, 80, 95 }).Select(pair => pair.First with { MinimumDamage = pair.Second }).ToArray()
+            };
+            world.Ledger.Add(new(world.NextSequence++, 0, "injury-treatment-dose", "$genesis", player, "ointment", 1, "Genesis"));
+            var engine = new SimulationEngine(world);
+            string battleId = "graded-wound-demo";
+            engine.Submit(new(battleId, player, wolf.Id, "combat", 1, 0, DecisionSource.Player, ActionKind.Engage));
+            engine.AdvanceTo(0);
+            var board = engine.Snapshot();
+            board.BoardRules = board.BoardRules! with { MaximumRounds = 1 };
+            board.BoardBattle!.PlayerAutoCombat = false;
+            engine = new(board);
+            engine.Submit(Turn(board, "graded-wound-wait"));
+            engine.Submit(Turn(board, "graded-wound-hit", target: player, actor: wolf.Id, source: DecisionSource.Npc));
+            engine.Step();
+            var wounded = WorldCodec.Clone(engine.Snapshot());
+            var injured = wounded.Characters[playerIndex];
+            var wound = injured.DemoInjuries!.Single();
+            var agility = wounded.DemoAttributes!.Attributes.Single(item => item.Id == DemoAttribute.Agility);
+            var effective = DemoAttributeCalculator.Value(wounded, injured, agility);
+            Check(injured.Health < 100 && wound is { Kind: DemoInjuryKind.Body, Severity: DemoInjurySeverity.Minor } &&
+                effective.EffectiveValue < effective.BaseValue &&
+                injured.MortalCultivation!.AttributeGrowth.SequenceEqual(world.Characters[playerIndex].MortalCultivation!.AttributeGrowth),
+                "The real hit did not produce a temporary wound independent of the foundation");
+            engine = new SimulationEngine(wounded);
+            long catchup = world.Time!.Rules.BattleActionPoints * DiscreteTime.SecondsPerStep(world);
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value + catchup);
+            var remedy = engine.ExecutePlayerActivity(new("heal-hp-only", player, player, "ointment", 1, 0,
+                DecisionSource.Player, ActionKind.UseMedicine));
+            Check(remedy.Accepted, remedy.Reason);
+            var healed = engine.Snapshot();
+            Check(healed.Characters[playerIndex].Health == 100 && healed.Characters[playerIndex].DemoInjuries?.Single() == wound,
+                "Ordinary healing changed the wound or treated it as health loss");
+            var rest = engine.ExecutePlayerActivity(new("rest-graded-wound", player, player, "stamina", 1, 0,
+                DecisionSource.Player, ActionKind.Rest));
+            Check(rest.Accepted, rest.Reason);
+            var recovered = engine.Snapshot();
+            Check(recovered.Characters[playerIndex].DemoInjuries is null &&
+                recovered.Events.Count(item => item.ActionId == battleId && item.Kind == "DemoInjuryRecovered") == 1,
+                "Real rest failed to clear the minor wound once");
+        }),
         ("S08 separate spirit and spell costs and shields replay during an actual battle", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

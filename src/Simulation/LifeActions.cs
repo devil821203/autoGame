@@ -363,6 +363,7 @@ internal static class LifeActions
         {
             int n=w.Characters.FindIndex(c=>c.Id==f.ActorId);if(w.Characters[n].Health==0)w.Characters[n]=w.Characters[n] with {SeverelyInjured=true};
         }
+        DemoInjuries.FinishBattle(w, b);
     }
     internal static void QueueCombatMedicine(WorldState w)
     {

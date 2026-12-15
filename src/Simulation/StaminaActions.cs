@@ -28,7 +28,8 @@ internal static class StaminaActions
         if (i.Kind == ActionKind.Rest)
             return i.TargetId != actor.Id || i.ResourceId != "stamina" || i.Quantity != 1 || i.DurationTicks != 0 || i.MissionId is not null ||
                 state.Resting || (state.Current == rules.Maximum && (rules.HealthRecoveryPerTick == 0 || actor.Health == 100) &&
-                    !TimeActions.NeedsApRest(w, actor.Id) && !DemoMindsetActions.NeedsRest(w, actor) && !NeedsCultivationRest(w, actor)) ||
+                    !TimeActions.NeedsApRest(w, actor.Id) && !DemoMindsetActions.NeedsRest(w, actor) &&
+                    !NeedsCultivationRest(w, actor) && !DemoInjuries.NeedsRest(actor)) ||
                 w.Scheduled.Any(t => t.Intent.ActorId == actor.Id)
                 ? "Cannot rest while busy, already resting or full" : null;
         if (state.Unconscious || state.Resting) return "Actor resting or unconscious";
@@ -114,7 +115,7 @@ internal static class StaminaActions
             bool unconscious = state.Unconscious && value <= rules.FatigueThreshold;
             int health = Math.Min(100, actor.Health + StaminaCalculator.HealthRecovery(w, actor, rules));
         DemoMindsetActions.Recover(w, n);
-        actor = w.Characters[n];
+        actor = DemoInjuries.Rest(w, w.Characters[n]);
             bool resting = rules.HealthRecoveryPerTick > 0 ? unconscious || value < rules.Maximum || health < 100
                 : state.Unconscious ? unconscious : value < rules.Maximum;
         resting |= TimeActions.NeedsApRest(w, actor.Id) || DemoMindsetActions.NeedsRest(w, actor);
@@ -134,6 +135,7 @@ internal static class StaminaActions
             ActionExecutor.Emit(w, "stamina:" + actor.Id, spirit.Next > spirit.Before ? "RestSpiritEnergyRecovered" : "RestSpiritEnergyClamped",
                 FormattableString.Invariant($"{actor.Id}:{spirit.Before}->{spirit.Next}"));
         }
+            resting |= DemoInjuries.NeedsRest(actor);
             w.Characters[n] = actor with { Health = health, Stamina = state with { Current = value, Unconscious = unconscious, Resting = resting } };
             if(!resting)EventDecisions.Request(w,actor.Id,DecisionTrigger.RestCompleted);
             if (health != actor.Health) ActionExecutor.Emit(w, "stamina:" + actor.Id, "RestHealthRecovered", $"{actor.Id}:{actor.Health}->{health}");

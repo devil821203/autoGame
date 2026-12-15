@@ -50,6 +50,8 @@ public sealed class BoardBattle
     public List<BoardTechniqueUse>? TechniqueUses { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public List<BoardWeaknessObservation>? WeaknessObservations { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, Dictionary<DemoInjuryKind, int>>? InjuryDamage { get; set; }
 }
 public sealed record BoardBattleRules(int MaximumRounds = 100);
 public sealed record BoardScenarioSettings(List<BoardFighter> Fighters);

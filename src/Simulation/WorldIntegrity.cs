@@ -70,6 +70,7 @@ public static class WorldIntegrity
         OrganizationLaborIntegrity.Validate(world, loadLedgerByAction, processedIntents);
         EquipmentDurabilityActions.Validate(world, loadLedgerByAction, processedIntents);
         EquipmentRepairIntegrity.Validate(world);
+        DemoInjuries.Validate(world);
         ScheduledEventIntegrity.Validate(world);
         RecoveryEvents.Validate(world);
         ResourceEvents.Validate(world);

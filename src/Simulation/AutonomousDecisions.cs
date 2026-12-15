@@ -86,7 +86,7 @@ internal static class AutonomousDecisions
             if (w.StaminaRules is { } stamina && !actor.SeverelyInjured &&
                 (actor.Stamina!.Current < StaminaCalculator.Cost(w, actor, ActionKind.Travel, stamina) ||
                     stamina.HealthRecoveryPerTick > 0 && actor.Health is > 0 and < 100 && !canRequestHealing ||
-                    StaminaActions.NeedsCultivationRest(w, actor)) && CombatActions.Active(w, actor.Id) is null)
+                    StaminaActions.NeedsCultivationRest(w, actor) || DemoInjuries.NeedsRest(actor)) && CombatActions.Active(w, actor.Id) is null)
             {
                 var rest = new ActionIntent("rest:" + actor.Id + ":" + w.Clock.Tick, actor.Id, actor.Id, "stamina", 1, 0, source, ActionKind.Rest, "體力不足或受傷，先休息回復" );
                 QueuePriority(rest, "Recover stamina or health");

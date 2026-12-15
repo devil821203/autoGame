@@ -131,6 +131,14 @@ public partial class LifeSkillPanel : VBoxContainer
         }
         info.Text=$"煉丹：{(w.AlchemyEnabled?"啟用":"停用")}｜{a.Name}｜生命{a.Health}｜重傷{(a.SeverelyInjured?"是":"否")}｜醫術Lv.{LifeSkillCalculator.Level(s,LifeSkillKind.Medicine,r)}／製藥Lv.{LifeSkillCalculator.Level(s,LifeSkillKind.Pharmacy,r)}／鍛造Lv.{LifeSkillCalculator.Level(s,LifeSkillKind.Smithing,r)}\n"+
             string.Join("｜",new[]{"herb","ointment","bleeding-powder","iron-material","beast-hide"}.Select(id=>$"{w.Items.Single(i=>i.Id==id).Name} {Inventory.Balance(w,a.Id,id)}"));
+        if (a.DemoInjuries is { Count: > 0 } injuries && life.InjuryRules is { } injuryRules)
+            info.Text += "\n" + string.Join("｜", injuries.Select(injury =>
+            {
+                string location = injury.Kind switch { DemoInjuryKind.Body => "體魄", DemoInjuryKind.Meridians => "經脈", _ => "心神" };
+                var grade = injuryRules.Grades.Single(rule => rule.Severity == injury.Severity);
+                string recovery = injury.Severity <= DemoInjurySeverity.Moderate ? $"休養剩 {injury.RemainingRestTicks} 刻" : "需治療";
+                return $"{location} {grade.Name}（{recovery}）";
+            }));
         Bind(patients,patientIds,new[]{a}.Concat(w.Characters.Where(c=>c.Id!=a.Id&&c.RegionId==a.RegionId&&c.DemoLocationId==a.DemoLocationId&&c.HexPosition==a.HexPosition)).Select(c=>(c.Id,c.Name)));
         Bind(recipes,recipeIds,life.Recipes.Select(d=>(d.Id,$"{w.Items.Single(i=>i.Id==d.Output).Name}／{GameTimeDisplay.Duration(w,d.Ticks)}／{string.Join("、",d.Inputs.Select(p=>$"{p.Key}×{p.Value}"))}")));
         Bind(equipment,gearIds,life.Equipment.Where(g=>Inventory.Balance(w,a.Id,g.Id)==1).Select(g=>(g.Id,
