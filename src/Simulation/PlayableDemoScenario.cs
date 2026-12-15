@@ -21,6 +21,12 @@ public static class PlayableDemoScenario
     {
         var rules = config.Read<RegionalGenerationRules>("world/playable-demo-regions.json");
         var world = RegionalWorldScenario.Create(name, seed, config, rules, enableTestProcurement:false);
+        var settlementCenters = world.HexMap!.Sites
+            .Where(site => site.Kind is SiteKind.Village or SiteKind.Town or SiteKind.City).ToArray();
+        for (int i = 0; i < settlementCenters.Length; i++)
+            if (settlementCenters.Take(i).Any(other =>
+                other.Anchor.DistanceTo(settlementCenters[i].Anchor) < RegionalWorldScenario.MinimumSettlementCenterDistance))
+                throw new InvalidDataException($"world/playable-demo-regions.json: HomeSiteOverrides places '{settlementCenters[i].Id}' too close to another settlement");
         world.SocialRules = world.SocialRules! with
         {
             MemberWelfareItems = config.Read<string[]>("organizations/playable-demo-member-welfare.json")

@@ -8,5 +8,8 @@
     { "Id": "sunset", "Name": "落霞境" },
     { "Id": "river", "Name": "清河谷" }
   ],
-  "HomeSiteOverrides": { "settlement:wangchuan": { "Q": 6, "R": 6 } }
+  "HomeSiteOverrides": {
+    "settlement:willow": { "Q": 1, "R": 6 },
+    "settlement:wangchuan": { "Q": 6, "R": 6 }
+  }
 }

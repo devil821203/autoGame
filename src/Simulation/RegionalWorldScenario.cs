@@ -7,6 +7,8 @@ namespace Cultivation.Simulation;
 
 public static class RegionalWorldScenario
 {
+    internal const int MinimumSettlementCenterDistance = 3;
+
     private static ulong Stream(ulong seed,string id)
     {
         ulong value=BinaryPrimitives.ReadUInt64LittleEndian(SHA256.HashData(Encoding.UTF8.GetBytes($"r6a:1:{seed}:{id}")));
@@ -29,8 +31,8 @@ public static class RegionalWorldScenario
             var label=rules.Regions[index];var origin=new HexCoord(index*rules.Width,0);var random=new SeededRandom(Stream(t.Seed,label.Id));
             var slots=(from r in Enumerable.Range(0,rules.Height) from q in Enumerable.Range(0,rules.Width) select new HexCoord(origin.Q+q,r)).ToList();
             for(int n=slots.Count-1;n>0;n--){int other=(int)(random.NextUInt32()%(uint)(n+1));(slots[n],slots[other])=(slots[other],slots[n]);}
-            HexCoord town=index==0?homePlaces.Single(p=>p.PlaceId=="town").Coord:slots[0];
-            HexCoord resource=index==0?homePlaces.Single(p=>p.PlaceId=="grove").Coord:slots[1];
+            HexCoord town=index==0?homePlaces.Single(p=>p.PlaceId=="town").Coord:ChooseSettlementCenter(slots,map.Sites,label.Id);
+            HexCoord resource=index==0?homePlaces.Single(p=>p.PlaceId=="grove").Coord:slots.First(cell=>cell!=town);
             var region=new WorldRegion(label.Id,label.Name,origin,rules.Width,rules.Height,town,resource,index==0?"market":"region:"+label.Id+":market",index==0?"grove":"region:"+label.Id+":grove");t.Regions.Add(region);
             var protectedCoords=index==0?homePlaces.Select(p=>p.Coord).Concat(homeSites.Select(s=>s.Anchor)).Concat(map.Buildings.Select(b=>b.Coord)).ToHashSet():new HashSet<HexCoord>{town,resource};
             if(protectedCoords.Any(c=>c.Q<origin.Q||c.Q>=origin.Q+rules.Width||c.R<0||c.R>=rules.Height))throw new InvalidDataException("world/regions-demo.json: existing site does not fit region; provide HomeSiteOverrides");
@@ -68,6 +70,16 @@ public static class RegionalWorldScenario
         w.Time!.MarketOrders!.Settings=w.Time.MarketOrders.Settings with {Rules=w.Time.MarketOrders.Settings.Rules with {Venues=t.Regions.Select(r=>new MarketVenue(r.MarketOwner,r.Id,"town")).ToArray()}};
         WorldIntegrity.Validate(w);return w;
     }
+    private static HexCoord ChooseSettlementCenter(IEnumerable<HexCoord> slots, IEnumerable<SceneSite> sites, string regionId)
+    {
+        var existingCenters = sites.Where(site => site.Kind is SiteKind.Village or SiteKind.Town or SiteKind.City)
+            .Select(site => site.Anchor).ToArray();
+        foreach (var cell in slots)
+            if (existingCenters.All(center => center.DistanceTo(cell) >= MinimumSettlementCenterDistance))
+                return cell;
+        throw new InvalidDataException($"world/regions-demo.json: no valid settlement center for region '{regionId}'");
+    }
+
     private static void Carve(HexMapState map,HexCoord from,HexCoord to)
     {
         void Clear(HexCoord at){int index=map.Tiles.FindIndex(p=>p.Coord==at);var tile=map.Tiles[index];map.Tiles[index]=tile with {Mountain=false,Terrain=HexTerrain.Plains,Forest=map.Regional!.Regions.Any(r=>r.Resource==at)};}

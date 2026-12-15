@@ -24,6 +24,35 @@ internal static class HexWorldTests
             ActionKind.ConstructBuilding, MissionId: w.HexMap.BuildingDefinitions[0].Id, OrganizationId: "sect");
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("F47 generated regional settlements keep three hexes across region borders", () =>
+        {
+            foreach (ulong seed in Enumerable.Range(1, 32).Select(value => (ulong)value))
+            {
+                var map = RegionalWorldScenario.Create(seed: seed).HexMap!;
+                var settlements = map.Sites.Where(site => site.Kind is SiteKind.Village or SiteKind.Town or SiteKind.City)
+                    .ToArray();
+                foreach (var generated in settlements.Where(site => site.Id.StartsWith("region:", StringComparison.Ordinal)))
+                {
+                    Check(settlements.Where(site => site.Id != generated.Id)
+                        .All(site => site.Anchor.DistanceTo(generated.Anchor) >= 3),
+                        $"Seed {seed} placed {generated.Id} too close to another settlement");
+                    Check(map.Tiles.Any(tile => tile.Coord == generated.Anchor && HexNavigation.Passable(tile)),
+                        $"Seed {seed} placed {generated.Id} on impassable terrain");
+                }
+            }
+        }),
+        ("F47 a new playable world keeps fixed settlement centers three hexes apart", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "wanderer");
+            var map = PlayableDemoScenario.Create("Settlement spacing", 73419, role, config).HexMap!;
+            var settlements = map.Sites.Where(site => site.Kind is SiteKind.Village or SiteKind.Town or SiteKind.City)
+                .ToArray();
+            for (int index = 0; index < settlements.Length; index++)
+                Check(settlements.Take(index).All(site => site.Anchor.DistanceTo(settlements[index].Anchor) >= 3),
+                    $"Playable settlement {settlements[index].Id} is too close to another settlement");
+        }),
         ("S06 a local spirit vein deposit has a finite independently audited reserve", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
