@@ -7,3 +7,7 @@ CLI 真實雙種子精確讀回 2/2，無存檔案例拒絕 1/1。專項測試�
 初次隔離建置漏套了 CLI hunk，修正後發現區域識別字與既有名稱衝突，已改正；新增測試開始時未清理自己建立的資料夾，已補到原有逐檔清理。先前 73420 第 2160 日的輔助 PowerShell 將參數放在自動變數 `$args` 而誤啟預設示例，已以新指令及成功標記重新驗證。
 原始 `.tools/s10-portable-resume-audit/{final-pure-*,final-overlay-*,verified-*}.log`、`.tools/s10-resume-2319-verification` 及 `.tools/s02-meditation-mindset/post-ten-status.log`。第 6000／12000 日仍待正常推進。
 舊設定對照 73420 已用同一 CLI 核對第 2880 日，原基準 2dffa49 於 23:40 續跑第 3000 日。原始 `.tools/s10-legacy-resume-2319/status.log`。
+
+2026-12-15 11:55（台灣）。原版執行組件 `.tools/s10-portable-resume-audit/final-pure` 與經年度對照的 `.tools/s10-architecture-audit/reserve-matched-bin/config` 組成 `document/evidence/S10-Headless-4f2079f-Windows-x64.zip`。檔案長度 992520，SHA-256 8A105CDDE55A1FF372DFF7923B6CBF5C73FFD6B84123E630B2551751F0AD4C4D。含 Headless 執行檔與 DLL、四個依賴組件、.NET 8 執行描述、設定、續跑說明及 SHA-256 清單；總檔案數 152、清單涵蓋 151，解壓後各檔雜湊全符。ZIP 僅放置程式、設定及操作資料。
+雙種子各以原版首年 SQLite 的隔離副本執行 `dotnet <extracted>/Headless.dll --demo-resume-audit <root> <seed>`；再執行 `--demo-soak <root> <seed> 100 --checkpoint-days 120 --stop-after-day 121`、`--demo-resume-audit <root> <seed>` 及 `--demo-segmented-payload-audit <sqlite>`。合計 8/8 命令通過，日 121 報告內容核對 2/2。73419 報告 SHA-256 D6894EE02E1ED087BF74D227DA892E40CFE1F209E1C568FB5B9299E9B4408FAD，73420 295DDAEC1899E02D09665E4DD70A727D7CD64EE3DDF306A3E1B38ACF3DF4BB07。
+原始 `.tools/s10-architecture-audit/portable-4f2079f-archive/{package-verify,73419-before,73419-replay,73419-after,73419-segments,73420-before,73420-replay,73420-after,73420-segments}.log`。本機隔離驗證，目標機仍需檢查 .NET 8 與容量。
