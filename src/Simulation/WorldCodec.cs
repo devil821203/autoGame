@@ -69,12 +69,26 @@ public static class WorldCodec
 
     internal static WorldState CloneForAdvance(WorldState world) => Clone(world, shareTerminalActions: true);
 
+    // A Demo day appends several thousand events. Leave bounded room in a large
+    // transaction copy so the first append does not reallocate the entire history.
+    private const int AdvanceEventReserve = 16 * 1024;
+
+    private static List<WorldEvent> CloneEvents(List<WorldEvent> events, bool willAdvance)
+    {
+        if (!willAdvance || events.Count < 4 * AdvanceEventReserve)
+            return new(events);
+        int capacity = events.Count + Math.Min(AdvanceEventReserve, Array.MaxLength - events.Count);
+        var copy = new List<WorldEvent>(capacity);
+        copy.AddRange(events);
+        return copy;
+    }
+
     private static WorldState Clone(WorldState world, bool shareTerminalActions)
     {
         // These lists hold immutable records or strings. Each snapshot owns its list.
         var clone = JsonSerializer.Deserialize<WorldState>(JsonSerializer.SerializeToUtf8Bytes(world,CloneOptions))
             ?? throw new InvalidDataException("Empty world.");
-        clone.Events = world.Events is null ? null! : new(world.Events);
+        clone.Events = world.Events is null ? null! : CloneEvents(world.Events, shareTerminalActions);
         WorldEventText.Share(world, clone);
         clone.Ledger = world.Ledger is null ? null! : new(world.Ledger);
         clone.ProcessedIntentIds = world.ProcessedIntentIds is null ? null! : new(world.ProcessedIntentIds);
