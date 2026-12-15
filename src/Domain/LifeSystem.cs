@@ -4,6 +4,11 @@ public enum EquipmentQuality { Ordinary, Fine, Superior }
 public enum MedicineQuality { Crude = 1, Ordinary, Fine, Superior, Exceptional }
 public sealed record SpecialMedicine(string ItemId, MedicineQuality Quality, int HealthRestored, int MinimumPharmacyLevel);
 public sealed record SpecialMedicineSetup(ItemDefinition Item, LifeRecipe Recipe, int HealthRestored, int MinimumPharmacyLevel);
+public sealed record TrueQiMedicine(string ItemId, decimal Amount, int MinimumPharmacyLevel);
+public sealed record TrueQiMedicineSetup(ItemDefinition Item, LifeRecipe Recipe, decimal Amount, int MinimumPharmacyLevel)
+{
+    public const string ConfigurationPath = "life/playable-demo-qi-tonic.json";
+}
 public sealed record GradedMedicineSetup(ItemDefinition Item, LifeRecipe Recipe, MedicineQuality Quality,
     decimal HealingMultiplier, int MinimumPharmacyLevel)
 {
@@ -51,6 +56,8 @@ public sealed class LifeSystemState
     public SpecialMedicine? ExceptionalOintment { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public SpecialMedicine[]? GradedOintments { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public TrueQiMedicine? TrueQiTonic { get; set; }
     public List<string> FinishedBattles { get; set; } = [];
     public LifeOptions Options { get; set; } = new();
     public List<LifeRecipe> Recipes { get; set; } = [];

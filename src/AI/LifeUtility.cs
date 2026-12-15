@@ -8,6 +8,8 @@ public sealed record LifeObservation(CharacterState Actor,long Tick,DecisionSour
     SpecialMedicine? ExceptionalOintment = null)
 {
     public IReadOnlyList<SpecialMedicine>? GradedOintments { get; init; }
+    public TrueQiMedicine? TrueQiTonic { get; init; }
+    public decimal TrueQiCapacity { get; init; }
 }
 public static class LifeUtility
 {
@@ -37,6 +39,9 @@ public static class LifeUtility
                     yield return Offer(ActionKind.UseMedicine, a.Id, suitable.ItemId, missing / 3.0, "自用已持有且適合氣血缺口的藥膏");
             }
         }
+        if (o.TrueQiTonic is { } tonic && o.Stock.GetValueOrDefault(tonic.ItemId) > 0 &&
+            a.MortalCultivation?.DemoLife?.TrueQi is { } current && o.TrueQiCapacity - current >= tonic.Amount)
+            yield return Offer(ActionKind.UseMedicine, a.Id, tonic.ItemId, 10, "使用已持有的回炁飲補足真元");
         bool SlotAvailable(string equipmentSlot) =>
             (equipmentSlot != "two-handed-weapon" || EquipmentSlots.Equipped(a, EquipmentSlot.OffHand) is null) &&
             (equipmentSlot != "off-hand" || !o.OwnedEquipment.Any(gear => gear.Id == a.CraftedWeaponId && gear.Slot == "two-handed-weapon")) &&
@@ -47,7 +52,9 @@ public static class LifeUtility
                 yield return Offer(ActionKind.EquipCraftedItem,a.Id,g.Id,8*a.CombatDrive,"穿用已持有裝備提升安全，不消耗新材料");
         foreach(var r in o.Recipes)
         {
-            if (o.GradedOintments?.Any(grade => grade.ItemId == r.Output) == true &&
+            bool graded = o.GradedOintments?.Any(grade => grade.ItemId == r.Output) == true;
+            if (o.TrueQiTonic?.ItemId == r.Output && a.MortalCultivation?.DemoLife?.TrueQi is null) continue;
+            if ((graded || o.TrueQiTonic?.ItemId == r.Output) &&
                 o.Stock.GetValueOrDefault("ointment") < (o.Recipes.FirstOrDefault(recipe => recipe.Output == "ointment")?.DesiredStock ?? 2))
                 continue;
             bool need=r.Slot=="weapon"?a.EquippedWeaponId is null&&a.CraftedWeaponId is null&&!o.OwnedEquipment.Any(g=>g.Slot=="weapon"):

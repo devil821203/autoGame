@@ -1,0 +1,13 @@
+{
+  "Item": { "Id": "qi-tonic", "Name": "回炁飲", "Category": "藥物" },
+  "Recipe": {
+    "Id": "brew-qi-tonic",
+    "Skill": "Pharmacy",
+    "Inputs": { "herb": 3 },
+    "Output": "qi-tonic",
+    "Ticks": 3,
+    "RequiredLocation": "town"
+  },
+  "Amount": 6,
+  "MinimumPharmacyLevel": 1
+}

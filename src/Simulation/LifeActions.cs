@@ -18,6 +18,17 @@ internal static class LifeActions
         life.ExceptionalOintment = new(setup.Item.Id, MedicineQuality.Exceptional, setup.HealthRestored, setup.MinimumPharmacyLevel);
     }
 
+    internal static void EnableTrueQiTonic(WorldState world, GameConfiguration configuration)
+    {
+        var setup = configuration.Read<TrueQiMedicineSetup>(TrueQiMedicineSetup.ConfigurationPath);
+        if (setup is not { Item: { } item, Recipe: { Slot: null, Skill: LifeSkillKind.Pharmacy } recipe, Amount: > 0 and <= 100 } ||
+            item.Id != recipe.Output || world.Items.Any(existing => existing.Id == item.Id))
+            throw new InvalidDataException($"{TrueQiMedicineSetup.ConfigurationPath}: invalid restorative medicine or recipe.");
+        world.LifeSystem!.TrueQiTonic = new(item.Id, setup.Amount, setup.MinimumPharmacyLevel);
+        world.LifeSystem.Recipes.Add(recipe);
+        world.Items.Add(item);
+    }
+
     internal static void EnableGradedOintments(WorldState world, GameConfiguration configuration)
     {
         var setups = configuration.Read<GradedMedicineSetup[]>(GradedMedicineSetup.ConfigurationPath);
@@ -51,9 +62,17 @@ internal static class LifeActions
         world.LifeSystem!.AlternateOintment(item)?.HealthRestored;
 
     internal static bool MeetsRecipeSkill(WorldState world, CharacterState actor, LifeRecipe recipe) =>
-        world.LifeSystem?.AlternateOintment(recipe.Output) is not { } medicine ||
+        RecipePharmacyLevel(world, recipe) is not { } minimum ||
         actor.LifeSkills is { } skills &&
-            LifeSkillCalculator.Level(skills, LifeSkillKind.Pharmacy, world.LifeSkillRules!) >= medicine.MinimumPharmacyLevel;
+            LifeSkillCalculator.Level(skills, LifeSkillKind.Pharmacy, world.LifeSkillRules!) >= minimum;
+
+    private static int? RecipePharmacyLevel(WorldState world, LifeRecipe recipe) =>
+        world.LifeSystem?.TrueQiTonic is { } tonic && tonic.ItemId == recipe.Output ? tonic.MinimumPharmacyLevel :
+            world.LifeSystem?.AlternateOintment(recipe.Output)?.MinimumPharmacyLevel;
+
+    internal static decimal TrueQiCapacity(WorldState world, CharacterState actor) =>
+        world.DemoAttributes?.Attributes.SingleOrDefault(rule => rule.Id == DemoAttribute.TrueQi) is { } capacity
+            ? decimal.Clamp(DemoAttributeCalculator.Value(world, actor, capacity).EffectiveValue, 0, long.MaxValue) : 0;
 
     internal static bool Handles(ActionKind k) => k is ActionKind.MedicalTreatment or ActionKind.TreatSevereInjury or ActionKind.CraftLifeItem or ActionKind.UseMedicine or ActionKind.UseCombatMedicine or ActionKind.EquipCraftedItem or ActionKind.UnequipCraftedItem;
     internal static bool IsWork(ActionKind k) => k is ActionKind.MedicalTreatment or ActionKind.TreatSevereInjury or ActionKind.CraftLifeItem;
@@ -91,7 +110,7 @@ internal static class LifeActions
                 if(i.TargetId!=a.Id||!life.Recipes.Any(r=>r.Id==i.ResourceId))return "Unknown life recipe";
                 var r=life.Recipes.Single(r=>r.Id==i.ResourceId);
                 if (!MeetsRecipeSkill(w, a, r))
-                    return $"此藥膏配方需要製藥 Lv.{life.AlternateOintment(r.Output)!.MinimumPharmacyLevel}";
+                    return $"此藥物配方需要製藥 Lv.{RecipePharmacyLevel(w, r)}";
                 if (r.RequiredLocation is { } location && (w.HexMap is not { } map ||
                     a.DemoLocationId != location || RegionGeometry.Resolve(map, a, location) != HexNavigation.Position(map, a)))
                     return "製作需抵達配方指定的工作地點";
@@ -108,6 +127,13 @@ internal static class LifeActions
             return inputs.Any(p=>Inventory.Balance(w,a.Id,p.Key)<p.Value)?"Missing life materials":null;
         }
         if(i.TargetId!=a.Id)return "Life item target must be self";
+        if (i.Kind == ActionKind.UseMedicine && life.TrueQiTonic is { } tonic && tonic.ItemId == i.ResourceId)
+        {
+            if (a.MortalCultivation is not { Stage: > CultivationStage.Mortal, DemoLife.TrueQi: { } current })
+                return "首次突破並開啟真元後才可服用。";
+            return a.Health <= 0 || current >= TrueQiCapacity(w, a) || Inventory.Balance(w, a.Id, tonic.ItemId) == 0
+                ? "目前無可回復的真元或未持有回炁飲。" : null;
+        }
         if(i.Kind==ActionKind.UseMedicine)
             return ImmediateMedicineHealing(w, i.ResourceId) is null && i.ResourceId != "bleeding-powder" ||
                 a.Health is <=0 or >=100 || Inventory.Balance(w,a.Id,i.ResourceId)<1 ||
@@ -154,6 +180,15 @@ internal static class LifeActions
             ActionExecutor.Transfer(w,i,a.Id,"consumed","MedicineConsumed");
             if (ImmediateMedicineHealing(w, i.ResourceId) is int healing)
                 w.Characters[index] = a with { Health = Math.Min(100, a.Health + healing) };
+            else if (life.TrueQiTonic is { } tonic && tonic.ItemId == i.ResourceId)
+            {
+                var cultivation = a.MortalCultivation!;
+                var state = cultivation.DemoLife!;
+                decimal current = state.TrueQi!.Value;
+                decimal next = Math.Min(TrueQiCapacity(w, a), current + tonic.Amount);
+                w.Characters[index] = a with { MortalCultivation = cultivation with { DemoLife = state with { TrueQi = next } } };
+                ActionExecutor.Emit(w, i.Id, "MedicineRestoredTrueQi", FormattableString.Invariant($"{a.Id}:{current}->{next}"));
+            }
             else
             {
                 int count=w.LifeSkillRules!.BleedingPowderRounds;
@@ -243,7 +278,8 @@ internal static class LifeActions
                         var quality=roll<superior?EquipmentQuality.Superior:roll<superior+fine?EquipmentQuality.Fine:EquipmentQuality.Ordinary;
                         double mult=quality==EquipmentQuality.Superior?life.Options.SuperiorMultiplier:quality==EquipmentQuality.Fine?life.Options.FineMultiplier:1;
                         output="gear:"+i.Id;life.Equipment.Add(new(output,recipe.Id,quality,recipe.Slot,(int)Math.Floor(recipe.Attack*mult),(int)Math.Floor(recipe.Defense*mult),i.Id));
-                        w.Items.Add(new(output,$"{quality switch {EquipmentQuality.Superior=>"優秀",EquipmentQuality.Fine=>"精良",_=>"普通"}}{w.Items.Single(it=>it.Id==recipe.Output).Name}",recipe.Slot=="weapon"?"武器":"防具"));
+                        w.Items.Add(new(output,$"{quality switch {EquipmentQuality.Superior=>"優秀",EquipmentQuality.Fine=>"精良",_=>"普通"}}{w.Items.Single(it=>it.Id==recipe.Output).Name}",
+                            EquipmentSlots.Destinations(recipe.Slot).Contains(EquipmentSlot.MainHand) ? "武器" : "防具"));
                     }
                     life.Receipts.Add(new(i.Id,a.Id,w.Clock.Tick,recipe.Id,output));
                     ActionExecutor.Transfer(w,i with {ResourceId=output},"$life-production",a.Id,"LifeProduced");Gain(w,a.Id,recipe.Skill);

@@ -51,6 +51,11 @@ internal static class LifeSystemIntegrity
              grades[0].HealthRestored >= w.LifeSkillRules!.OintmentHealing || grades[1].HealthRestored <= w.LifeSkillRules.OintmentHealing ||
              grades[2].HealthRestored <= grades[1].HealthRestored))
             throw new InvalidDataException($"{GradedMedicineSetup.ConfigurationPath}: invalid graded medicine definitions");
+        if (s.TrueQiTonic is { } tonic && (w.DemoAttributes is null || tonic.Amount is <= 0 or > 100 ||
+            tonic.MinimumPharmacyLevel is < 0 or > 1000 || s.AlternateOintment(tonic.ItemId) is not null ||
+            tonic.ItemId is "ointment" or "bleeding-powder" ||
+            s.Recipes.Count(recipe => recipe.Output == tonic.ItemId && recipe.Skill == LifeSkillKind.Pharmacy && recipe.Slot is null) != 1))
+            throw new InvalidDataException($"{TrueQiMedicineSetup.ConfigurationPath}: invalid true qi medicine.");
         var processed = s.Work.Select(work => work.Intent.Id).Concat(s.Receipts.Select(receipt => receipt.ActionId))
             .ToHashSet(StringComparer.Ordinal);
         processed.IntersectWith(w.ProcessedIntentIds);

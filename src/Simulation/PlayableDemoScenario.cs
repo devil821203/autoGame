@@ -103,6 +103,7 @@ public static class PlayableDemoScenario
         LifeActions.EnableExceptionalOintment(world, config);
         LifeActions.EnableGradedOintments(world, config);
         LifeActions.EnableHeavySword(world, config);
+        LifeActions.EnableTrueQiTonic(world, config);
         demoMarket.Settings.BasePrices.TryAdd("mineral", world.SettlementRules!.Prices.Single(price => price.Item == "mineral").Sell);
         world.HexMap.BuildingDefinitions.Add(config.Read<BuildingDefinition>("buildings/playable-demo-quarry.json"));
         int playerIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);

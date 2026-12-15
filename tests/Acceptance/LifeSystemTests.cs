@@ -11,6 +11,81 @@ internal static class LifeSystemTests
     static void Begin(SimulationEngine e,ActionIntent i){e.Submit(i);var r=e.Step(false);Check(r.Single(x=>x.IntentId==i.Id).Accepted,"Rejected "+i.Kind+": "+r.Single(x=>x.IntentId==i.Id).Reason);}
     static void Stock(WorldState w,string owner,string item,long qty)=>w.Ledger.Add(new(w.NextSequence++,0,"test-stock:"+w.NextSequence,"$genesis",owner,item,qty,"Genesis"));
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("QT-D02 a crafted non-combat medicine restores unlocked true Qi without healing and survives both save formats", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "pharmacist");
+            var world = PlayableDemoScenario.Create("True Qi medicine", 73419, role, config);
+            var life = world.LifeSystem!;
+            var tonic = life.TrueQiTonic!;
+            var recipe = life.Recipes.Single(item => item.Output == tonic.ItemId);
+            string player = world.ControlledCharacterId;
+            int index = world.Characters.FindIndex(person => person.Id == player);
+            world.Characters[index] = world.Characters[index] with
+            {
+                HexPosition = world.HexMap!.Regional!.Regions[0].Town, DemoLocationId = "town",
+                LifeSkills = new(PharmacyExperience: tonic.MinimumPharmacyLevel * world.LifeSkillRules!.ExperiencePerLevel)
+            };
+            foreach (var (item, amount) in recipe.Inputs) Stock(world, player, item, amount);
+            var engine = new SimulationEngine(world);
+            var craft = I("brew-true-qi-medicine", ActionKind.CraftLifeItem, recipe.Id, player, player);
+            var brewed = engine.ExecutePlayerActivity(craft);
+            Check(brewed.Accepted, brewed.Reason);
+            for (int step = 0; step < 8 && engine.Snapshot().LifeSystem!.Work.Any(work => work.Intent.Id == craft.Id); step++)
+                engine.Step();
+            world = engine.Snapshot();
+            var use = I("drink-true-qi-medicine", ActionKind.UseMedicine, tonic.ItemId, player, player);
+            Check(Inventory.Balance(world, player, tonic.ItemId) == 1 &&
+                ActionValidator.Validate(world, use) is not null,
+                "A mortal could consume the actual brewed tonic or workshop did not produce it");
+            var actor = world.Characters[index];
+            var development = actor.MortalCultivation!;
+            world.Characters[index] = actor with
+            {
+                Health = 90,
+                MortalCultivation = development with
+                {
+                    Stage = CultivationStage.Cultivator, Awakening = QiAwakeningStage.Awakened,
+                    QiInitiationExperience = world.MortalActionRules!.InitiationExperienceRequired,
+                    DemoLife = development.DemoLife! with
+                        { VitalityLimit = world.Time!.DemoLifeRules!.FirstRealmYears, TrueQi = 0 }
+                }
+            };
+            actor = world.Characters[index];
+            var firstRealm = actor.MortalCultivation!;
+            var capRule = world.DemoAttributes!.Attributes.Single(rule => rule.Id == DemoAttribute.TrueQi);
+            decimal cap = DemoAttributeCalculator.Value(world, actor, capRule).EffectiveValue;
+            Check(cap > 2, "The configured first realm does not supply a true Qi limit");
+            world.Characters[index] = actor with
+                { MortalCultivation = firstRealm with { DemoLife = firstRealm.DemoLife! with { TrueQi = cap - 2 } } };
+            var legacy = WorldCodec.Clone(world);
+            legacy.LifeSystem!.TrueQiTonic = null;
+            Check(ActionValidator.Validate(legacy, use) is not null, "Old snapshots enabled an unseen recipe effect");
+            engine = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(world)));
+            var drank = engine.ExecutePlayerActivity(use);
+            Check(drank.Accepted, drank.Reason);
+            var restored = engine.Snapshot();
+            Check(restored.Characters[index].Health == 90 &&
+                restored.Characters[index].MortalCultivation!.DemoLife!.TrueQi == cap &&
+                Inventory.Balance(restored, player, tonic.ItemId) == 0 &&
+                restored.Ledger.Count(entry => entry.ActionId == use.Id && entry.Reason == "MedicineConsumed") == 1,
+                "Tonic exceeded the effective cap, healed the actor, or failed to settle the actual item exactly once");
+            string path = Path.Combine(Path.GetTempPath(), $"true-qi-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = new SqliteWorldStore();
+                store.Save(path, restored);
+                engine = new SimulationEngine(store.Load(path));
+                Check(!engine.ExecutePlayerActivity(use).Accepted &&
+                    engine.Snapshot().Events.Count(entry => entry.ActionId == use.Id && entry.Kind == "MedicineRestoredTrueQi") == 1,
+                    "SQLite reload repeated the consumed tonic or lost the recovery event");
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }),
         ("QT-C04 a real Demo heavy sword checks physique, learned use and current load before equipping", () =>
         {
             var config = GameConfiguration.Find();
