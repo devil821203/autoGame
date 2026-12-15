@@ -1,0 +1,12 @@
+{
+  "Food": 30,
+  "Housing": 20,
+  "Safety": 15,
+  "Wages": 15,
+  "Medical": 10,
+  "FreshWater": 10,
+  "MaximumDailyChange": 5,
+  "TargetHousingOccupancy": 0.8,
+  "ScarceFreshWater": 0.25,
+  "OrdinaryFreshWater": 0.75
+}

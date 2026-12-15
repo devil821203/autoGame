@@ -249,6 +249,7 @@ public static class PlayableDemoScenario
             FarmWater = config.Read<SettlementFarmWaterRules>(SettlementFarmWaterRules.ConfigurationPath),
             Mines = config.Read<SettlementMineRules>(SettlementMineRules.ConfigurationPath),
             Maintenance = config.Read<SettlementMaintenanceRules>(SettlementMaintenanceRules.ConfigurationPath),
+            Happiness = config.Read<SettlementHappinessRules>(SettlementHappinessRules.ConfigurationPath),
             PopulationGrowth = daily.PopulationGrowth! with
             {
                 Water = config.Read<SettlementPopulationWaterRules>(SettlementPopulationWaterRules.ConfigurationPath)

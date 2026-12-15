@@ -62,7 +62,25 @@ public sealed record SettlementDailyEconomyRules(List<SettlementResidentConsumpt
     public SettlementMineRules? Mines { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public SettlementMaintenanceRules? Maintenance { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SettlementHappinessRules? Happiness { get; init; }
 }
+public sealed record SettlementHappinessRules(int Food, int Housing, int Safety, int Wages, int Medical, int FreshWater,
+    decimal MaximumDailyChange, decimal TargetHousingOccupancy, decimal ScarceFreshWater, decimal OrdinaryFreshWater)
+{
+    public const string ConfigurationPath = "settlements/playable-demo-happiness.json";
+
+    public void Validate()
+    {
+        int[] weights = [Food, Housing, Safety, Wages, Medical, FreshWater];
+        if (weights.Any(weight => weight is < 1 or > 100) || weights.Sum() != 100 ||
+            MaximumDailyChange is <= 0 or > 100 || TargetHousingOccupancy is <= 0 or > 1 ||
+            ScarceFreshWater < 0 || ScarceFreshWater > OrdinaryFreshWater || OrdinaryFreshWater > 1)
+            throw new InvalidDataException($"{ConfigurationPath}: invalid weights, daily change or occupancy.");
+    }
+}
+public sealed record SettlementHappinessSample(long Tick, decimal Previous, decimal Food, decimal Housing,
+    decimal Safety, decimal Wages, decimal Medical, decimal FreshWater);
 public sealed record SettlementMineRules(long OrePerDeposit, int InitialWorkers)
 {
     public const string ConfigurationPath = "settlements/playable-demo-mines.json";

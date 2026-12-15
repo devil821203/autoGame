@@ -38,6 +38,8 @@ public sealed class SettlementState
     public long AutonomousInfluence { get; set; }
     public int Level { get; set; }
     public decimal Happiness { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SettlementHappinessSample? LastHappiness { get; set; }
     public int Population { get; set; }
     public long GrowthProgress { get; set; }
     public int PopulationCapacity { get; set; }

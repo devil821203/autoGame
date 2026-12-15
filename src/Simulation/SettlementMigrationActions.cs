@@ -44,7 +44,9 @@ internal static class SettlementMigrationActions
                 .Where(p=>p.Job is not null)
                 .Select(p=>(p.Town,p.Job,Distance:(travelEstimator ??= new(map))
                     .Estimate(anchors[origin.SiteId],anchors[p.Town.SiteId],occupied)))
-                .Where(p=>p.Distance<long.MaxValue).OrderBy(p=>p.Distance).ThenBy(p=>p.Town.Id,StringComparer.Ordinal);
+                .Where(p=>p.Distance<long.MaxValue)
+                .OrderByDescending(p => w.SettlementDailyEconomy.Happiness is null ? 0 : p.Town.Happiness)
+                .ThenBy(p=>p.Distance).ThenBy(p=>p.Town.Id,StringComparer.Ordinal);
             var choice=destinations.FirstOrDefault();
             if (choice.Town is not { } target || choice.Job is not { } job) continue;
             int age=origin.ResidentsByAge!.Keys.First(age=>SettlementDemographics.IsWorkingAge(rules,age));

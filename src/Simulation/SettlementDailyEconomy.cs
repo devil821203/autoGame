@@ -24,6 +24,7 @@ public static class SettlementDailyEconomy
     {
         if (w.SettlementDailyEconomy is not { } rules) return;
         SettlementPopulationIncome.Advance(w,s);
+        decimal foodCoverage = 0;
         foreach (var rule in rules.Consumption)
         {
             string id = $"settlement-consumption:{s.Id}:{w.Clock.Tick}:{rule.ResourceId}";
@@ -34,6 +35,8 @@ public static class SettlementDailyEconomy
             bool funded = UsesResidentFunds(w);
             if (funded) amount = Math.Min(amount, Inventory.Balance(w,s.ResidentsAccountId,"spirit-stone") / rule.MoneyPerUnit);
             long income = checked(amount * rule.MoneyPerUnit);
+            if (rule.ResourceId == "food")
+                foodCoverage = s.Population == 0 ? 1 : Math.Min(1, amount / ((decimal)s.Population * rule.UnitsPerResident));
             if (amount > 0)
             {
                 w.Ledger.Add(new(w.NextSequence++, w.Clock.Tick, id, s.OrganizationId, "consumed", rule.ResourceId, amount, "SettlementDailyConsumption"));
@@ -45,12 +48,14 @@ public static class SettlementDailyEconomy
         }
         SettlementPopulationGrowth.Advance(w,s);
         SettlementMaintenance.Advance(w, s);
+        SettlementHappiness.Advance(w, s, foodCoverage);
     }
 
     internal static void Validate(WorldState w, Func<ILookup<string, LedgerEntry>> loadLedgerByAction,
         IEnumerable<LedgerEntry> ledgerInSequence)
     {
         SettlementMaintenance.Validate(w);
+        SettlementHappiness.Validate(w);
         if (w.SettlementDailyEconomy is not { } rules)
         {
             if (w.SettlementConsumption.Count > 0) throw new InvalidDataException("Settlement consumption receipts without rules");

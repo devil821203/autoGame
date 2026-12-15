@@ -26,6 +26,44 @@ internal static class SettlementTests
     }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("QT-E01 daily settlement happiness uses real supplies and funded work and continues without resetting", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Settlement happiness", 73419, role, config);
+            var town = world.Settlements.First();
+            var rules = world.SettlementDailyEconomy!.Happiness!;
+            long seconds = DiscreteTime.SecondsPerStep(world) * (long)world.Time!.Rules.TicksPerDay;
+            var engine = new SimulationEngine(world);
+            engine.AdvanceTo(seconds);
+            var first = WorldCodec.Clone(engine.Snapshot());
+            var observed = first.Settlements.Single(place => place.Id == town.Id);
+            var sample = observed.LastHappiness!;
+            var food = first.SettlementConsumption.Single(row => row.SettlementId == town.Id && row.Tick == sample.Tick &&
+                row.ResourceId == "food");
+            long ration = first.SettlementDailyEconomy!.Consumption.Single(rule => rule.ResourceId == "food").UnitsPerResident;
+            int paidWorkers = first.SettlementDays.Where(row => row.SettlementId == town.Id && row.Tick == sample.Tick &&
+                row.Wages > 0).Sum(row => row.Employees);
+            Check(sample.Tick == world.Time.Rules.TicksPerDay && sample.Previous == town.Happiness &&
+                sample.Food == Math.Min(1, food.Quantity / ((decimal)food.Population * ration)) &&
+                sample.Wages == Math.Min(1, paidWorkers / (decimal)observed.WorkingPopulation) &&
+                Math.Abs(observed.Happiness - sample.Previous) <= rules.MaximumDailyChange && observed.Happiness != sample.Previous,
+                "The daily quality-of-life update ignored actual resident supplies, payroll, or the configured limit");
+            var legacy = WorldCodec.Clone(world);
+            legacy.SettlementDailyEconomy = legacy.SettlementDailyEconomy! with { Happiness = null };
+            var historical = new SimulationEngine(legacy);
+            historical.AdvanceTo(seconds);
+            Check(historical.Snapshot().Settlements.All(place => place.LastHappiness is null),
+                "An older stored world acquired a new happiness rule");
+            var resumed = new SimulationEngine(first);
+            resumed.AdvanceTo(seconds * 2);
+            var second = resumed.Snapshot();
+            var continued = second.Settlements.Single(place => place.Id == town.Id);
+            Check(continued.LastHappiness is { } next && next.Tick == 2 * sample.Tick && next.Previous == observed.Happiness,
+                "A full day after loading did not continue from the previous actual happiness");
+            continued.Happiness = continued.Happiness == 0 ? 1 : 0;
+            Reject(second);
+        }),
         ("QT-F03 village sales tax moves actual proceeds to the village without changing old purchase-only snapshots", () =>
         {
             var config = GameConfiguration.Find();
