@@ -6,6 +6,11 @@ using Cultivation.Headless;
 using Cultivation.Persistence;
 using Cultivation.Simulation;
 
+if (args is ["--snapshot-capacity", var snapshotPath])
+{
+    SnapshotCapacity.Run(snapshotPath);
+    return;
+}
 if (args is ["--compare-ledger", var prefix, var later])
 {
     LedgerComparison.Run(prefix, later);
@@ -48,7 +53,7 @@ if (args is ["--observe-npc-mortality", var checkpoint, ..] && args.Length is 2 
     return;
 }
 if (args.Length != 2)
-    throw new ArgumentException("Use <checkpoint.sqlite> <new-output-directory>, --compare-ledger <prefix.sqlite> <later.sqlite>, --compare-worlds <reference.sqlite> <candidate.sqlite>, or --observe-npc-mortality <checkpoint.sqlite> [actor-id].");
+    throw new ArgumentException("Use <checkpoint.sqlite> <new-output-directory>, --snapshot-capacity <checkpoint.sqlite>, --compare-ledger <prefix.sqlite> <later.sqlite>, --compare-worlds <reference.sqlite> <candidate.sqlite>, or --observe-npc-mortality <checkpoint.sqlite> [actor-id].");
 string input = Path.GetFullPath(args[0]);
 string output = Path.GetFullPath(args[1]);
 if (Directory.Exists(output)) throw new IOException("Choose a new output directory.");

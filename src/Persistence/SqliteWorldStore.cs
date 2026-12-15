@@ -79,6 +79,9 @@ public sealed class SqliteWorldStore:IWorldStore
     }
 
     public static (long PayloadBytes, string Sha256) VerifySegmentedPayload(string path)
+        => InspectSegmentedPayload(path, payload => payload.CopyTo(Stream.Null));
+
+    internal static (long PayloadBytes, string Sha256) InspectSegmentedPayload(string path, Action<Stream> inspect)
     {
         using var db = OpenReadTransaction(path, out string format);
         if (format != "2") throw new InvalidDataException("Expected a segmented SQLite snapshot.");
@@ -88,7 +91,11 @@ public sealed class SqliteWorldStore:IWorldStore
         long size = ReadSegmentedSize(db, row);
         using (var segments = db.Prepare("SELECT sequence, data FROM snapshot_segments ORDER BY sequence;"))
         using (var payload = new SqliteSnapshotSegments.Reader(segments, size, hash))
-            payload.CopyTo(Stream.Null);
+        {
+            inspect(payload);
+            if (payload.ReadByte() != -1)
+                throw new InvalidDataException("Segmented payload inspection did not consume the complete snapshot.");
+        }
         db.Exec("COMMIT;");
         return (size, hash);
     }
