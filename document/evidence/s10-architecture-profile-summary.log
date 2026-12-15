@@ -73,3 +73,8 @@ paired-write {"Parallel":false,"WallMs":3624.9235,"SeedWriteMs":[1845.7585,1779.
 2026-12-15 11:25（台灣）：隔離純 Git `826ca3c` 再驗，取 `Directory.Build.props`, `config`, `src/{Domain,AI,Simulation,Persistence,Headless}`, `tests/Acceptance`。`dotnet build tests/Acceptance/Acceptance.csproj -c Release -o <pure-bin> /p:UseSharedCompilation=false -m:1` 零警告及錯誤，`dotnet <pure-bin/Acceptance.dll>` 765/765，失敗 0。
 續作版本拒絕專項 1/1。隔離副本保留 Seed 73419 原第 7 日 SQLite 及 JSON，僅測試用 manifest 的 Headless SHA 欄位置為 64 個 0。正常 `--demo-soak-level <case> 73419 L0 --diagnostics` 以 `Checkpoint report mismatch for Assemblies` 退出 1。測前後 manifest、SQLite、日報 SHA-256 各相同；三者分別為 143D247A5DFAC94449F71F707535975E79F99CEE0C50793CF1856149870AA143、05A2AB463BBB9DDA0A4786D1937AB4FA751EF4E6D83171B91D957EF865D2E391、7B2E34C8853540FA548B8DA57097E6BC143B4AC34D5B44F631E7C16D422CDC06。
 原始 `.tools/s10-architecture-audit/diagnostic-tail/{pure-build,pure-full,mismatched-assembly,mismatched-assembly-verify}.log`。
+
+2026-12-15 11:59（台灣）原版 73419／73420 已驗第 4440／4200 日。範圍限定各自已驗停點及既有年檔。透過 Get-ChildItem -Filter day-*.json，依檔名日序取截至停點，Measure-Object Length 加總邏輯位元組，GetCompressedFileSizeW 記 NTFS 壓縮大小。各種子當時的目錄為 .tools/s02-meditation-mindset/new-profile/seed-<seed>。
+73419 4440 日報 80640258／36665565 bytes，SQLite 邏輯／壓縮：現行 19170099200／5987143680、首年 531103744／531103744、十年 5257666560／1687162880。日報佔合計 0.3221%。
+73420 4200 日報 75569012／34654061 bytes，SQLite 邏輯／壓縮：現行 18261331968／5686206464、首年 529543168／529543168、十年 5259694080／1679368192。日報佔合計 0.3132%。
+依上一年度增量 514486272／504107008 bytes 線性外推。各種子 50 年單檔 25858420736／25822937088 bytes，100 年單檔 51582734336／51028287488 bytes。含首年、十年及五十年年檔、百年年檔與百年現行檔合計 134812659712／133668749312 bytes，總計 268481409024 bytes（預估邏輯容量，未計暫存、日報、其他輸出）。
