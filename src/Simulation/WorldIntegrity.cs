@@ -27,6 +27,8 @@ public static class WorldIntegrity
         {
             if (character.AutonomousPriorities is { } priorities)
                 AutonomousPriority.Validate(priorities);
+            if (character.DemoRole?.PriorityFocus is { } focus)
+                AutonomousPriority.ValidateFocus(focus);
             if (character.ConfiguredBoardTechniques is { } skills && !BoardTechniques.ValidLoadout(world, character, skills))
                 throw new InvalidDataException("Invalid configured board techniques");
         }

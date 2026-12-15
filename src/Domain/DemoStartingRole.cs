@@ -8,6 +8,9 @@ public sealed record DemoStartingRole(string Id, string Name, string FirstGoal,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     string? PlayerGoal = null)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public AutonomousActionCategory[]? PriorityFocus { get; init; }
+
     [System.Text.Json.Serialization.JsonIgnore]
     public string ActiveGoal => PlayerGoal ?? FirstGoal;
 }

@@ -22,6 +22,7 @@ public static class PlayableDemoScenario
     private static WorldState CreateWorld(string name, ulong? seed, DemoStartingRole role, GameConfiguration config,
         int? performanceResidents, string? appearanceId)
     {
+        if (role.PriorityFocus is { } focus) AutonomousPriority.ValidateFocus(focus);
         var rules = config.Read<RegionalGenerationRules>("world/playable-demo-regions.json");
         var world = RegionalWorldScenario.Create(name, seed, config, rules, enableTestProcurement:false);
         var settlementCenters = world.HexMap!.Sites

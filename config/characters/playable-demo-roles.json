@@ -1,6 +1,7 @@
 [
     {
         "Id":  "mortal",
+        "PriorityFocus": ["Work", "Cultivation"],
         "Name":  "普通凡人",
         "FirstGoal":  "從村鎮工作取得收入，再開啟凡人修練。",
         "Stock":  {
@@ -9,6 +10,7 @@
     },
     {
         "Id":  "wanderer",
+        "PriorityFocus": ["Exploration", "Learning", "Cultivation"],
         "Name":  "散修",
         "FirstGoal":  "在地圖查看已知地區，規劃探索與取得功法的路線。",
         "Stock":  {
@@ -18,6 +20,7 @@
     },
     {
         "Id":  "disciple",
+        "PriorityFocus": ["Work", "Learning", "Cultivation"],
         "Name":  "宗門弟子",
         "FirstGoal":  "查看宗門任務公告，挑選符合自身能力的差事。",
         "Stock":  {
@@ -27,12 +30,14 @@
     },
     {
         "Id":  "sect-leader",
+        "PriorityFocus": ["Management", "Work", "Social"],
         "Name":  "小型宗門掌門",
         "FirstGoal":  "查看宗門用地與現有資產，規劃建設及招募。",
         "Position":  "Leader"
     },
     {
         "Id":  "merchant",
+        "PriorityFocus": ["Trade", "Exploration"],
         "Name":  "商人",
         "FirstGoal":  "比較已知市場的商品與路程，規劃第一次跨區交易。",
         "Stock":  {
@@ -43,6 +48,7 @@
     },
     {
         "Id":  "physician",
+        "PriorityFocus": ["Treatment", "Work"],
         "Name":  "醫師",
         "FirstGoal":  "查看可用醫療服務與傷勢，了解治療的條件及成本。",
         "Stock":  {
@@ -52,6 +58,7 @@
     },
     {
         "Id":  "pharmacist",
+        "PriorityFocus": ["Crafting", "Gathering", "Trade"],
         "Name":  "藥師",
         "FirstGoal":  "查看製藥配方與材料來源，規劃第一次製作。",
         "Stock":  {
@@ -61,6 +68,7 @@
     },
     {
         "Id":  "smith",
+        "PriorityFocus": ["Crafting", "Work", "Trade"],
         "Name":  "鍛造師",
         "FirstGoal":  "查看裝備耐久、製作配方與修理材料。",
         "Stock":  {

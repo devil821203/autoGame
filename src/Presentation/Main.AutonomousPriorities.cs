@@ -55,6 +55,19 @@ public partial class Main
         if (settings?.Single(priority => priority.Category == AutonomousActionCategory.Survival) is not
             { Level: 4, Order: 1, Enabled: false })
             throw new InvalidOperationException("Autonomous priority edits did not survive the normal UI and save data.");
+        var actor = world.Characters.Single(item => item.Id == world.ControlledCharacterId);
+        if (actor.DemoRole is not { PriorityFocus: { Length: > 0 } focus } role)
+            throw new InvalidOperationException("The Demo role has no strategy preset.");
+        OpenAutonomousPriorities();
+        var presetButtons = autonomousPrioritiesWindow!.FindChildren("*", "Button", true, false).OfType<Button>().ToArray();
+        string beforePreset = WorldCodec.Digest(engine.Snapshot());
+        presetButtons.Single(button => button.Text == role.Name + "範本").EmitSignal(BaseButton.SignalName.Pressed);
+        if (WorldCodec.Digest(engine.Snapshot()) != beforePreset)
+            throw new InvalidOperationException("Selecting a role preset applied it before saving.");
+        presetButtons.Single(button => button.Text == "儲存策略").EmitSignal(BaseButton.SignalName.Pressed);
+        var saved = engine.Snapshot().Characters.Single(item => item.Id == actor.Id).AutonomousPriorities;
+        if (saved?.OrderBy(item => item.Order).SequenceEqual(AutonomousPriority.Preset(focus)) != true)
+            throw new InvalidOperationException("The visible role preset did not survive saving.");
         GD.Print("PLAYER_AUTONOMY_PRIORITIES_PASS");
     }
 
@@ -69,8 +82,7 @@ public partial class Main
         var currentEngine = engine;
         var world = currentEngine.Snapshot();
         var actor = world.Characters.Single(item => item.Id == world.ControlledCharacterId);
-        var priorities = actor.AutonomousPriorities ?? Enum.GetValues<AutonomousActionCategory>()
-            .Select((category, index) => new AutonomousPriority(category, 2, index)).ToArray();
+        var priorities = actor.AutonomousPriorities ?? AutonomousPriority.Preset();
         var window = new Window { Title = $"{actor.Name}的自主策略", Transient = true, Exclusive = true };
         autonomousPrioritiesWindow = window;
         AddChild(window);
@@ -79,6 +91,8 @@ public partial class Main
         window.AddChild(form);
         form.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         form.AddChild(new Label { Text = "4 級最高，0 級仍可執行。同級依畫面由上到下排序。" });
+        var presets = new HBoxContainer();
+        form.AddChild(presets);
         var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         form.AddChild(scroll);
         var list = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -110,6 +124,9 @@ public partial class Main
 
         var feedback = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         form.AddChild(feedback);
+        AddButton(presets, "均衡範本", () => ApplyPreset(AutonomousPriority.Preset()));
+        if (actor.DemoRole is { PriorityFocus: { Length: > 0 } focus } role)
+            AddButton(presets, role.Name + "範本", () => ApplyPreset(AutonomousPriority.Preset(focus)));
         var buttons = new HBoxContainer();
         form.AddChild(buttons);
         AddButton(buttons, "取消", Close);
@@ -129,6 +146,18 @@ public partial class Main
         });
         window.PopupCentered(new Vector2I(500, 550));
 
+        void ApplyPreset(AutonomousPriority[] preset)
+        {
+            foreach (var priority in preset)
+            {
+                var entry = entries.Single(item => item.Category == priority.Category);
+                entry.Level.Select(priority.Level);
+                entry.Enabled.ButtonPressed = priority.Enabled;
+                list.MoveChild(entry.Row, priority.Order);
+            }
+            feedback.Text = "已載入範本，可調整後儲存。";
+        }
+
         void Move(Control row, int offset)
         {
             int index = row.GetIndex();
@@ -142,6 +171,7 @@ public partial class Main
         void Close()
         {
             autonomousPrioritiesWindow = null;
+            window.Hide();
             window.QueueFree();
         }
     }

@@ -163,7 +163,11 @@ public static class WorldCodec
                 AttributeGrowth=cultivation.AttributeGrowth is null ? null! : new(cultivation.AttributeGrowth),
                 BaseAttributes=cultivation.BaseAttributes is null ? null! : new(cultivation.BaseAttributes)
             },
-            DemoRole=actor.DemoRole is { Stock: { } stock } role ? role with { Stock=new(stock,StringComparer.Ordinal) } : actor.DemoRole
+            DemoRole = actor.DemoRole is { } role ? role with
+            {
+                Stock = role.Stock is null ? null : new(role.Stock, StringComparer.Ordinal),
+                PriorityFocus = role.PriorityFocus?.ToArray()
+            } : null
         };
     }
     private static readonly JsonSerializerOptions DigestOptions = CreateDigestOptions();

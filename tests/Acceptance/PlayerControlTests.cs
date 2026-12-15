@@ -20,6 +20,40 @@ internal static class PlayerControlTests
     private static void Check(bool value,string message){if(!value)throw new Exception(message);}
     private static ActionIntent Train(string id,string actor="player",DecisionSource source=DecisionSource.Player,long count=1)=>new(id,actor,actor,"method:QingyunFist",count,0,source,ActionKind.TrainMortalAttribute);
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("QT-B01 all eight Demo role presets remain drafts until applied to the controlled actor", () =>
+        {
+            var config = GameConfiguration.Find();
+            var roles = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath);
+            Check(roles.Length == 8 && roles.All(role => role.PriorityFocus?.Length > 0), "Role presets are missing");
+            foreach (var role in roles)
+            {
+                var preset = AutonomousPriority.Preset(role.PriorityFocus);
+                AutonomousPriority.Validate(preset);
+                Check(preset.Where(priority => priority.Level == 3).Select(priority => priority.Category)
+                    .SequenceEqual(role.PriorityFocus!), "Role preference order or level changed");
+            }
+            var merchant = roles.Single(role => role.Id == "merchant");
+            var world = PlayableDemoScenario.Create("Strategy presets", 73419, merchant, config);
+            var engine = new SimulationEngine(world);
+            string actorId = world.ControlledCharacterId;
+            var captured = engine.Snapshot().Characters.Single(actor => actor.Id == actorId);
+            Check(captured.AutonomousPriorities is null, "Role preset took effect without applying it");
+            captured.DemoRole!.PriorityFocus![0] = AutonomousActionCategory.Management;
+            var loadedPreset = engine.Snapshot().Characters.Single(actor => actor.Id == actorId).DemoRole!.PriorityFocus;
+            Check(loadedPreset![0] == AutonomousActionCategory.Trade, "A snapshot mutated the engine's preset");
+            var priorities = AutonomousPriority.Preset(loadedPreset);
+            engine.SetPlayerAutonomousPriorities(actorId, priorities);
+            var loaded = WorldCodec.Deserialize(WorldCodec.Serialize(engine.Snapshot()));
+            Check(loaded.Characters.Single(actor => actor.Id == actorId).AutonomousPriorities!.SequenceEqual(priorities) &&
+                !loaded.Characters.Any(actor => actor.Id != actorId && actor.AutonomousPriorities is not null),
+                "Applying the preset modified another actor or did not persist");
+            try
+            {
+                _ = AutonomousPriority.Preset([AutonomousActionCategory.Trade, AutonomousActionCategory.Trade]);
+                throw new Exception("A repeated role preference was accepted");
+            }
+            catch (InvalidDataException) { }
+        }),
         ("QT-B02 disabling Demo autonomy keeps world time and legal emergency care running", () =>
         {
             var config = GameConfiguration.Find();
