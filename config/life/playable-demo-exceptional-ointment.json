@@ -6,7 +6,8 @@
     "Inputs": { "herb": 5 },
     "Output": "exceptional-ointment",
     "Ticks": 3,
-    "RequiredLocation": "town"
+    "RequiredLocation": "town",
+    "Outcome": { "SuccessPercent": 90, "SuccessPercentPerSkillLevel": 2, "FailureMaterialLossPercent": 50 }
   },
   "HealthRestored": 80,
   "MinimumPharmacyLevel": 1

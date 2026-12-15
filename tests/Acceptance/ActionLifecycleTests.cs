@@ -22,6 +22,55 @@ internal static class ActionLifecycleTests
     private static ActionIntent Service(WorldState w,ServiceMaterialSource source)=>new("medical","player",w.Characters.Single(a=>a.TestProfession==TestProfession.Physician).Id,"medical",1,0,
         DecisionSource.Player,ActionKind.RequestLifeService,LimitPrice:PaidLifeServices.Quote(w,"medical",source),ServiceMaterials:source);
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("QT-D03 failed production uses recipe loss for self-work and honors complete commission refunds", () =>
+        {
+            foreach (bool commissioned in new[] { false, true })
+            {
+                var world = World();
+                var provider = world.Characters.Single(actor => actor.TestProfession == TestProfession.Pharmacist);
+                int playerIndex = world.Characters.FindIndex(actor => actor.Id == "player");
+                world.Characters[playerIndex] = world.Characters[playerIndex] with
+                {
+                    RegionId = provider.RegionId, DemoLocationId = provider.DemoLocationId, HexPosition = provider.HexPosition
+                };
+                const string item = "ointment";
+                world.Ledger.RemoveAll(entry => entry.To == "player" && entry.ResourceId == item);
+                int recipeIndex = world.LifeSystem!.Recipes.FindIndex(recipe => recipe.Id == item);
+                world.LifeSystem.Recipes[recipeIndex] = world.LifeSystem.Recipes[recipeIndex] with { Outcome = new(0, 0, 50) };
+                var recipe = world.LifeSystem.Recipes[recipeIndex];
+                foreach (var (resource, quantity) in recipe.Inputs)
+                    world.Ledger.Add(new(world.NextSequence++, 0, "failure-stock", "$genesis", "player", resource, quantity, "Genesis"));
+                var intent = commissioned
+                    ? new ActionIntent("failed-commission", "player", provider.Id, item, 1, 0, DecisionSource.Player,
+                        ActionKind.RequestLifeService, LimitPrice: PaidLifeServices.Quote(world, item, ServiceMaterialSource.Client),
+                        ServiceMaterials: ServiceMaterialSource.Client)
+                    : new ActionIntent("failed-self-work", "player", "player", item, 1, 0, DecisionSource.Player, ActionKind.CraftLifeItem);
+                var initialStock = recipe.Inputs.Keys.ToDictionary(resource => resource, resource => Inventory.Balance(world, "player", resource));
+                long initialMoney = Inventory.Balance(world, "player", "spirit-stone");
+                var engine = new SimulationEngine(world);
+                engine.Submit(intent);
+                engine.AdvanceTo(0);
+                var pending = WorldCodec.Clone(engine.Snapshot());
+                long deadline = pending.Time!.ActionRuntime!.Actions[intent.Id].DueAt;
+                engine = new(pending);
+                engine.AdvanceTo(deadline);
+                var failed = WorldCodec.Clone(engine.Snapshot());
+                Check(failed.Time!.ActionRuntime!.Actions[intent.Id].Phase == ActionPhase.Failed &&
+                    !failed.LifeSystem!.Receipts.Any(receipt => receipt.ActionId == intent.Id) &&
+                    failed.Events.Count(row => row.ActionId == intent.Id && row.Kind == "LifeCraftFailed") == 1 &&
+                    failed.Time.ActionRuntime.Reservations.Values.Where(reservation => reservation.ActionId == intent.Id)
+                        .All(reservation => reservation.Remaining == 0) && Inventory.Balance(failed, "player", "spirit-stone") == initialMoney,
+                    "Failed work produced output, charged the customer or stranded an escrow");
+                foreach (var (resource, quantity) in recipe.Inputs)
+                {
+                    long expectedLoss = commissioned ? 0 : (quantity * 50 + 99) / 100;
+                    Check(Inventory.Balance(failed, "player", resource) == initialStock[resource] - expectedLoss,
+                        "Failed work charged a different material quantity than its contractual rule");
+                }
+                Check(!commissioned || failed.PaidServiceReceipts.Single(receipt => receipt.ActionId == intent.Id).Success == false,
+                    "A failed commission did not preserve its unsuccessful receipt");
+            }
+        }),
         ("R5 market event integrity requires one current entry with matching due time and owner", () =>
         {
             var engine = new SimulationEngine(MarketOrderTests.Fresh());

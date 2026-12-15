@@ -33,6 +33,9 @@ internal static class LifeSystemIntegrity
              !Enum.IsDefined(requirements.MinimumStage) || requirements.RequiresWithinCarryLimit && w.HexMap?.TravelLoadRules is null ||
              requirements.LearnedSkillId is { } skill && WorldSkillMissing(skill))))
             throw new InvalidDataException("Invalid crafted equipment use requirements.");
+        if (s.Recipes.Any(recipe => recipe.Outcome is { } outcome && (outcome.SuccessPercent is < 0 or > 100 ||
+            outcome.SuccessPercentPerSkillLevel is < 0 or > 100 || outcome.FailureMaterialLossPercent is < 0 or > 100)))
+            throw new InvalidDataException("Invalid life recipe success or failure rules.");
 
         bool WorldSkillMissing(string skill) => w.Methods?.Catalog.Methods.SelectMany(method => method.Skills)
             .Any(item => item.Id == skill) != true;

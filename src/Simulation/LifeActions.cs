@@ -287,7 +287,25 @@ internal static class LifeActions
             var recipe=medicine?null:life.Recipes.Single(r=>r.Id==i.ResourceId);
             valid &= recipe?.Slot is not null||recipe is null||InventoryCapacity.CanReceive(w,a.Id,recipe.Output,1);
             valid &= PaidLifeServices.ValidCompletion(w, task);
-            foreach(var p in task.Inputs)SettleInput(w,i,p.Key,p.Value,valid);
+            bool productionFailed = false;
+            if (valid && recipe?.Outcome is { } outcome)
+            {
+                long level = Math.Min(100, LifeSkillCalculator.Level(a.LifeSkills ?? new(), recipe.Skill, w.LifeSkillRules!));
+                long chance = Math.Min(100, outcome.SuccessPercent + level * outcome.SuccessPercentPerSkillLevel);
+                int roll = RecipeRoll(w, i);
+                productionFailed = roll >= chance;
+                ActionExecutor.Emit(w, i.Id, "LifeCraftRoll",
+                    FormattableString.Invariant($"{recipe.Id}|{roll}|{chance}"));
+                valid = !productionFailed;
+            }
+            int lossPercent = valid ? 100 : productionFailed && task.Service is null ? recipe!.Outcome!.FailureMaterialLossPercent : 0;
+            foreach (var input in task.Inputs)
+            {
+                long spent = (input.Value * lossPercent + 99) / 100;
+                if (spent > 0) SettleInput(w, i, input.Key, spent, true);
+                long returned = input.Value - spent;
+                if (returned > 0) SettleInput(w, i, input.Key, returned, false);
+            }
             if(valid)
             {
                 if(medicine)
@@ -317,16 +335,28 @@ internal static class LifeActions
                 }
                 DemoMindsetActions.CompleteWork(w, w.Characters.FindIndex(actor => actor.Id == a.Id), i.Id);
             }
+            else if (productionFailed) ActionExecutor.Emit(w, i.Id, "LifeCraftFailed",
+                task.Service is null ? $"製作失敗，原料依配方損耗 {lossPercent}%。" : "受託製作失敗，退還材料及服務費。");
             else ActionExecutor.Emit(w,i.Id,"LifeWorkCancelled","Work eligibility or output capacity changed; materials refunded, AP retained");
             PaidLifeServices.Settle(w, task, valid);
             life.Work.Remove(task);
             if(valid)ActionLifecycle.Checkpoint(w,i.Id);
-            ActionLifecycle.Finish(w,i.Id,valid?ActionPhase.Completed:ActionPhase.Failed,valid?"生活工作完成":"資格改變，依既有政策全退材料／服務費");
+            ActionLifecycle.Finish(w,i.Id,valid?ActionPhase.Completed:ActionPhase.Failed,valid?"生活工作完成":
+                productionFailed ? (task.Service is null ? "製作失敗，依配方結算損耗" : "製作失敗，退還材料及服務費") :
+                "資格改變，依既有政策全退材料／服務費");
             // The commission settles the client's plan; the provider only performed its work.
             if (task.Service is not null) StaminaActions.Complete(w, i);
             else done.Add((i, valid));
         }
         return done;
+    }
+
+    private static int RecipeRoll(WorldState world, ActionIntent intent)
+    {
+        ulong seed = world.HexMap?.Regional?.Seed ?? world.RandomState;
+        byte[] key = System.Text.Encoding.UTF8.GetBytes(FormattableString.Invariant($"{seed}:life-recipe:{intent.ActorId}:{intent.Id}"));
+        byte[] digest = System.Security.Cryptography.SHA256.HashData(key);
+        return (int)((ulong)System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(digest) * 100 >> 32);
     }
     internal static void CancelWork(WorldState w, LifeWork task)
     {
