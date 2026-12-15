@@ -681,3 +681,8 @@ settlements/playable-demo-rank.json 的新 Demo 候選是升級條件連續三�
 world/playable-demo-wild-hunting.json 的 AuditRegionalCoverage 啟用獨立日報中的小型獵物分區覆蓋、巢穴、靈狼數及最高階；是新局診斷快照，不改原獵物資源或獵獲機率。
 
 economy/playable-demo-frontier-commerce.json 以分區群系配置開局幣60、庫存及十日產需，已公開時停止抽象產出並保留原帳戶。Caravans 候選運量最多8、每名聚落居民預備2份、至少一日、入貨溢價25%、出貨折扣20%、途中退回機率8%。資產雙方先預留，規則寫入新局，舊快照缺欄時仍沒有這些商隊。
+
+### 調整02 Demo 分級醫療、聚落招募及關係值
+- `life/playable-demo-injuries.json` 新列三級以上療程工時候選 5／6／7 刻，沿用各級醫術最低等級及藥材，完成後依該級休養時間；舊資料缺工時採原療程時數。
+- `organizations/playable-demo-village-recruitment.json` 的 `ExtraSlotsPerSettlementLevel` 為每級在第一級以上增量候選 2，仍受合格人口及影響力配額限制；已開視窗保留開設額度，降級限制新增。
+- `organizations/playable-demo-relationships.json` 的選填 `Decay` 設定每 15 日的五維向零變化，好感／信任／敬畏／仇恨各 1、熟悉 2，現有師徒的間隔為兩倍。缺配置或無日曆的快照維持既有分數。
