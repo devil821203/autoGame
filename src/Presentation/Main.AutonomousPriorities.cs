@@ -8,6 +8,29 @@ public partial class Main
 {
     private Window? autonomousPrioritiesWindow;
 
+    private partial class PriorityDragHandle : Label
+    {
+        internal Control Row { get; set; } = null!;
+        internal OptionButton Level { get; set; } = null!;
+
+        public override Variant _GetDragData(Vector2 atPosition)
+        {
+            SetDragPreview(new Label { Text = Text });
+            return Variant.From(this);
+        }
+
+        public override bool _CanDropData(Vector2 atPosition, Variant data) =>
+            data.VariantType == Variant.Type.Object && data.AsGodotObject() is PriorityDragHandle source &&
+            source != this && source.Row.GetParent() == Row.GetParent() && source.Level.Selected == Level.Selected;
+
+        public override void _DropData(Vector2 atPosition, Variant data)
+        {
+            if (!_CanDropData(atPosition, data)) return;
+            var source = (PriorityDragHandle)data.AsGodotObject();
+            Row.GetParent().MoveChild(source.Row, Row.GetIndex());
+        }
+    }
+
     private void VerifyAutonomousPrioritiesControls()
     {
         OpenAutonomousPriorities();
@@ -15,11 +38,17 @@ public partial class Main
         var levels = window.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>().ToArray();
         var switches = window.FindChildren("*", "CheckButton", true, false).OfType<CheckButton>().ToArray();
         var buttons = window.FindChildren("*", "Button", true, false).OfType<Button>().ToArray();
-        if (levels.Length != 14 || switches.Length != 14)
+        var handles = window.FindChildren("*", "Label", true, false).OfType<PriorityDragHandle>().ToArray();
+        if (levels.Length != 14 || switches.Length != 14 || handles.Length != 14)
             throw new InvalidOperationException("Autonomous strategy controls are incomplete.");
+        var drag = Variant.From(handles[0]);
+        if (!handles[1]._CanDropData(Vector2.Zero, drag))
+            throw new InvalidOperationException("Same-level strategy drag was rejected.");
+        handles[1]._DropData(Vector2.Zero, drag);
         levels[0].Select(4);
         switches[0].ButtonPressed = false;
-        buttons.First(button => button.Text == "下移").EmitSignal(BaseButton.SignalName.Pressed);
+        if (handles[1]._CanDropData(Vector2.Zero, drag))
+            throw new InvalidOperationException("Different-level strategy drag was accepted.");
         buttons.Single(button => button.Text == "儲存策略").EmitSignal(BaseButton.SignalName.Pressed);
         var world = WorldCodec.Deserialize(WorldCodec.Serialize(engine.Snapshot()));
         var settings = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId).AutonomousPriorities;
@@ -59,10 +88,18 @@ public partial class Main
         {
             var row = new HBoxContainer();
             list.AddChild(row);
-            row.AddChild(new Label { Text = AutonomousCategoryName(priority.Category), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
             var level = new OptionButton { TooltipText = "自主優先級" };
             for (int number = 0; number <= 4; number++) level.AddItem($"{number} 級");
             level.Select(priority.Level);
+            row.AddChild(new PriorityDragHandle
+            {
+                Text = AutonomousCategoryName(priority.Category),
+                TooltipText = "拖曳調整同級次序",
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                MouseFilter = Control.MouseFilterEnum.Stop,
+                Row = row,
+                Level = level
+            });
             row.AddChild(level);
             var enabled = new CheckButton { Text = "啟用", ButtonPressed = priority.Enabled };
             row.AddChild(enabled);
@@ -92,8 +129,15 @@ public partial class Main
         });
         window.PopupCentered(new Vector2I(500, 550));
 
-        void Move(Control row, int offset) =>
-            list.MoveChild(row, Math.Clamp(row.GetIndex() + offset, 0, list.GetChildCount() - 1));
+        void Move(Control row, int offset)
+        {
+            int index = row.GetIndex();
+            int level = entries.Single(entry => entry.Row == row).Level.Selected;
+            var peers = entries.Where(entry => entry.Level.Selected == level).Select(entry => entry.Row.GetIndex());
+            int target = offset < 0 ? peers.Where(peer => peer < index).DefaultIfEmpty(index).Max()
+                : peers.Where(peer => peer > index).DefaultIfEmpty(index).Min();
+            if (target != index) list.MoveChild(row, target);
+        }
 
         void Close()
         {
