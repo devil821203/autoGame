@@ -71,6 +71,16 @@ try
         Console.WriteLine($"D11_SEGMENTED_PAYLOAD_AUDIT_PASS bytes={payload.PayloadBytes} sha256={payload.Sha256}");
         return 0;
     }
+    if (args is ["--demo-archive-snapshot", var archiveSource, var archiveDestination])
+    {
+        Console.WriteLine($"D11_ARCHIVE_PASS sha256={SoakSnapshotArchive.Create(archiveSource, archiveDestination)}");
+        return 0;
+    }
+    if (args is ["--demo-restore-snapshot", var restoreSource, var restoreDestination])
+    {
+        Console.WriteLine($"D11_RESTORE_PASS sha256={SoakSnapshotArchive.Restore(restoreSource, restoreDestination)}");
+        return 0;
+    }
     if (args is ["--demo-soak-audit" or "--demo-soak-audit-legacy", var auditDirectory, var auditSeed, var auditDays])
     {
         DemoSoakAudit.Run(auditDirectory, ulong.Parse(auditSeed), int.Parse(auditDays), allowLegacyReports: args[0] == "--demo-soak-audit-legacy");
