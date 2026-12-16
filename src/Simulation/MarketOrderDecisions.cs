@@ -18,9 +18,16 @@ internal static class MarketOrderDecisions
         var previous=market.Fills.LastOrDefault(fill=>fill.ResourceId=="herb" && fill.VenueId==region.MarketOwner &&
             market.Orders[fill.SellOrderId].OwnerId==actor.Id);
         var observed = market.Knowledge.GetValueOrDefault(actor.Id)?.GetValueOrDefault(region.MarketOwner + ":herb");
-        if (previous is null && (market.Settings.Rules.DemoSurplusBidRatio is null || actor.OrganizationId is not null ||
-            actor.Aspiration != Aspiration.Wealth || source != DecisionSource.Npc || actor.Health < 50))
-            return null;
+        var rules = market.Settings.Rules;
+        bool eligibleSupplier = rules.DemoSurplusBidRatio.HasValue && actor.OrganizationId is null &&
+            actor.Aspiration == Aspiration.Wealth && source == DecisionSource.Npc && actor.Health >= 50;
+        if (previous is null && !eligibleSupplier) return null;
+        bool savingsMet = Inventory.Balance(w, actor.Id, "spirit-stone") >= actor.DesiredStones;
+        bool voluntarySupply = savingsMet && eligibleSupplier &&
+            rules.DemoContinueTradeAfterSavings && rules.DemoOrdinaryHerbHaul;
+        long reserve = voluntarySupply && actor.Health < 80 && actor.LifeSkills is not null
+            ? w.LifeSkillRules?.TreatmentHerbs ?? 0
+            : 0;
         long herbs=Inventory.Balance(w,actor.Id,"herb");
         ActionIntent Travel(HexCoord destination,string reason)=>new($"herb-trip:{actor.Id}:{w.NextSequence}",
             actor.Id,destination.ToString(),"travel",1,0,source,ActionKind.Travel,reason);
@@ -29,19 +36,21 @@ internal static class MarketOrderDecisions
         if(position==region.Resource)
         {
             if (previous is null && observed is null) return null;
-            bool quoteStillUseful = previous is not null || observed!.ExpiresAt > MarketOrders.Now(w) &&
-                FairHerbQuote(observed, market.Settings.Rules.DemoSurplusBidRatio!.Value);
-            if (quoteStillUseful && herbs < (previous?.Quantity ?? 1) && ActionValidator.Validate(w, gather) is null) return gather;
+            bool quoteStillUseful = !voluntarySupply && previous is not null ||
+                observed is not null && observed.ExpiresAt > MarketOrders.Now(w) &&
+                rules.DemoSurplusBidRatio is { } ratio && FairHerbQuote(observed, ratio);
+            long target = voluntarySupply ? reserve + 1 : previous?.Quantity ?? 1;
+            if (quoteStillUseful && herbs < target && ActionValidator.Validate(w, gather) is null) return gather;
             if (herbs > 0) return Travel(region.Town, "攜帶已採的藥材返回市集");
             return !quoteStillUseful || Inventory.Balance(w, region.ResourceOwner, "herb") == 0
                 ? Travel(region.Town, !quoteStillUseful ? "所見買單已失效，返回市集" : "本區藥材已耗盡，返回市集")
                 : null;
         }
-        if(actor.DemoLocationId!="town" || herbs!=0 || Inventory.Balance(w,actor.Id,"spirit-stone")>=actor.DesiredStones ||
+        if(actor.DemoLocationId!="town" || herbs>reserve || savingsMet && !voluntarySupply ||
             !market.Orders.Values.Any(o=>o.VenueId==region.MarketOwner && o.Side==MarketOrderSide.Buy &&
                 o.ResourceId=="herb" && o.Phase==MarketOrderPhase.Open && o.ExpiresAt>MarketOrders.Now(w) && o.OwnerId!=actor.Id))
             return null;
-        if (previous is null && !CanStartHerbSupply(w, market, actor, region)) return null;
+        if ((previous is null || voluntarySupply) && !CanStartHerbSupply(w, market, actor, region)) return null;
         return ActionValidator.ValidateForTravel(w, gather) is null
             ? Travel(region.Resource, "已在本地市集看見藥草需求，前往本區藥地補貨")
             : null;

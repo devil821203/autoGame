@@ -729,6 +729,18 @@ internal static class HexWorldTests
             engine.AdvanceTo(MarketOrders.Duration(world));
             var local = engine.Snapshot();
             Check(local.Time!.MarketOrders!.Fills.Count == 0, "Fixture must begin without an herb trade");
+            var fundedSeller = seller with { DesiredStones = Inventory.Balance(local, seller.Id, "spirit-stone") };
+            var legacy = WorldCodec.Clone(local);
+            legacy.Characters[supplier] = fundedSeller;
+            var legacyMarket = legacy.Time!.MarketOrders!;
+            legacyMarket.Settings = legacyMarket.Settings with
+            {
+                Rules = legacyMarket.Settings.Rules with { DemoContinueTradeAfterSavings = false }
+            };
+            Check(MarketOrderDecisions.RestockHerbs(legacy, fundedSeller, DecisionSource.Npc) is null,
+                "A legacy save must retain its original savings rule");
+            seller = fundedSeller;
+            local.Characters[supplier] = seller;
             var trip = MarketOrderDecisions.RestockHerbs(local, seller, DecisionSource.Npc);
             Check(trip is { Kind: ActionKind.Travel } && trip.TargetId == region.Resource.ToString() &&
                 local.Time.MarketOrders.Knowledge[seller.Id].ContainsKey(region.MarketOwner + ":herb"),
