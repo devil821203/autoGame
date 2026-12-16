@@ -112,7 +112,7 @@ try
         DemoSoakAudit.PeriodReports(periodDirectory, ulong.Parse(periodSeed), int.Parse(coveredDays), int.Parse(calendarYearDays));
         return 0;
     }
-    if (args.Length >= 4 && args[0] == "--demo-soak-level")
+    if (args.Length >= 4 && (args[0] is "--demo-soak-level" or "--demo-soak-resume-identity"))
     {
         var flags = args[4..];
         int? cadenceOverride = flags is ["--checkpoint-days", var explicitCadence, ..] ? int.Parse(explicitCadence) : null;
@@ -129,6 +129,20 @@ try
             ["--stop-after-day", var day, "--diagnostics"] => int.Parse(day),
             _ => throw new ArgumentException("Expected [--checkpoint-days <1-120>] [--stop-after-day <day>] [--diagnostics] [--compact-decisions] [--compress-checkpoints].")
         };
+        if (args[0] == "--demo-soak-resume-identity")
+        {
+            if (limit is not null || diagnostics)
+                throw new ArgumentException("Identity audit accepts only the original level, cadence and storage flags.");
+            ulong identitySeed = ulong.Parse(args[2]);
+            string root = Path.Combine(Path.GetFullPath(args[1]), $"seed-{identitySeed}");
+            string checkpoint = Path.Combine(root, "d11-current.sqlite");
+            if (!File.Exists(checkpoint)) throw new FileNotFoundException("The active soak checkpoint is missing.", checkpoint);
+            var level = DemoSoakLevel.ForRun(args[3], cadenceOverride, compressCheckpoints);
+            level.VerifyManifest(root, identitySeed, GameConfiguration.Find(), hasCheckpoint: true,
+                compactDecisions: compactDecisions, existingOnly: true);
+            Console.WriteLine($"D11_RESUME_IDENTITY_PASS seed={identitySeed} level={level.Name}");
+            return 0;
+        }
         using var stop = new CancellationTokenSource();
         ConsoleCancelEventHandler stopAtCheckpoint = (_, signal) =>
         {

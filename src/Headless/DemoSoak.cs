@@ -17,8 +17,7 @@ public static class DemoSoak
         bool compactDecisions = false, int? checkpointDays = null, CancellationToken cancellationToken = default,
         bool compressCheckpoints = false)
     {
-        var level = DemoSoakLevel.Parse(name) with { CompressCheckpoints = compressCheckpoints };
-        if (checkpointDays is int cadence) level = level with { CheckpointDays = cadence };
+        var level = DemoSoakLevel.ForRun(name, checkpointDays, compressCheckpoints);
         if (level.DayLimit is int maximum && stopAfterDay > maximum)
             throw new ArgumentOutOfRangeException(nameof(stopAfterDay));
         Run(output, seed, level.Years, level.CheckpointDays, stopAfterDay ?? level.DayLimit, level, diagnostics,
@@ -207,9 +206,10 @@ public static class DemoSoak
         }
     }
 
-    internal static void VerifyDailyReport(string path, string expectedJson)
+    internal static void VerifyDailyReport(string path, string expectedJson, bool identifyManifestFields = false)
     {
         var expected = JsonNode.Parse(expectedJson)!.AsObject();
+        string category = identifyManifestFields ? "Soak resume manifest" : "Checkpoint report";
         using var stream = File.OpenRead(path);
         try
         {
@@ -219,13 +219,18 @@ public static class DemoSoak
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var property in document.RootElement.EnumerateObject())
             {
-                if (!seen.Add(property.Name) || !expected.TryGetPropertyValue(property.Name, out var value) ||
-                    !JsonNode.DeepEquals(value, JsonNode.Parse(property.Value.GetRawText())))
-                    throw new InvalidDataException($"Checkpoint report mismatch for {property.Name}: {path}");
+                if (!seen.Add(property.Name) || !expected.TryGetPropertyValue(property.Name, out var value))
+                    throw new InvalidDataException($"{category} mismatch for {property.Name}: {path}");
+                var actual = JsonNode.Parse(property.Value.GetRawText());
+                if (!JsonNode.DeepEquals(value, actual))
+                {
+                    string field = identifyManifestFields ? FindDifferentField(value, actual, property.Name) : property.Name;
+                    throw new InvalidDataException($"{category} mismatch for {field}: {path}");
+                }
             }
             foreach (string property in expected.Select(entry => entry.Key))
                 if (!seen.Contains(property))
-                    throw new InvalidDataException($"Checkpoint report missing {property}: {path}");
+                    throw new InvalidDataException($"{category} missing {property}: {path}");
         }
         catch (JsonException error)
         {
@@ -236,6 +241,19 @@ public static class DemoSoak
             // JsonNode materializes nested objects when comparing them and rejects duplicate keys.
             throw new InvalidDataException($"Invalid daily report property: {path}", error);
         }
+    }
+
+    private static string FindDifferentField(JsonNode? expected, JsonNode? actual, string path)
+    {
+        if (expected is not JsonObject expectedObject || actual is not JsonObject actualObject) return path;
+        foreach (string field in expectedObject.Select(entry => entry.Key).Union(actualObject.Select(entry => entry.Key)))
+        {
+            string child = path + "." + field;
+            if (!expectedObject.TryGetPropertyValue(field, out var before) || !actualObject.TryGetPropertyValue(field, out var after))
+                return child;
+            if (!JsonNode.DeepEquals(before, after)) return FindDifferentField(before, after, child);
+        }
+        return path;
     }
 
     internal static string SerializeDailyReport(ulong seed, long day, long time, WorldState sample) =>

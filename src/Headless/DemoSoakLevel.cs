@@ -26,7 +26,15 @@ public sealed record DemoSoakLevel(string Name, int Years, int CheckpointDays, i
 
     internal const string ManifestName = "d11-run.json";
 
-    internal string VerifyManifest(string root, ulong seed, GameConfiguration configuration, bool hasCheckpoint, bool compactDecisions)
+    internal static DemoSoakLevel ForRun(string name, int? checkpointDays, bool compression)
+    {
+        if (checkpointDays is < 1 or > 120) throw new ArgumentOutOfRangeException(nameof(checkpointDays));
+        var level = Parse(name);
+        return level with { CheckpointDays = checkpointDays ?? level.CheckpointDays, CompressCheckpoints = compression };
+    }
+
+    internal string VerifyManifest(string root, ulong seed, GameConfiguration configuration, bool hasCheckpoint, bool compactDecisions,
+        bool existingOnly = false)
     {
         string content = ContentProfile.Fingerprint(configuration.CaptureContent());
         var assemblies = new[] { typeof(DemoSoak).Assembly, typeof(SimulationEngine).Assembly,
@@ -41,9 +49,10 @@ public sealed record DemoSoakLevel(string Name, int Years, int CheckpointDays, i
             ContentFingerprint = content, Assemblies = fingerprint, CompactDecisions = compactDecisions });
         string path = Path.Combine(root, ManifestName);
         if (File.Exists(path))
-            DemoSoak.VerifyDailyReport(path, manifest);
+            DemoSoak.VerifyDailyReport(path, manifest, identifyManifestFields: true);
         else
         {
+            if (existingOnly) throw new FileNotFoundException("The original soak manifest is required.", path);
             if (hasCheckpoint || Directory.EnumerateFiles(root, "day-*.json").Any())
                 throw new InvalidDataException("Existing legacy soak data needs its original command or a new level directory.");
             DemoSoak.PublishDailyReport(path, manifest);

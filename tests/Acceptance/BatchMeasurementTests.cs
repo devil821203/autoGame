@@ -90,13 +90,38 @@ internal static class BatchMeasurementTests
                 Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 2, checkpointDays: 1);
                 throw new Exception("A different checkpoint cadence was allowed to take over the same run");
             }
-            catch (InvalidDataException) { }
+            catch (InvalidDataException error)
+            {
+                Check(error.Message.Contains("Level.CheckpointDays", StringComparison.Ordinal), "The mismatched cadence was not identified.");
+            }
             try
             {
                 Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 2, checkpointDays: 2, compressCheckpoints: true);
                 throw new Exception("A different checkpoint codec was allowed to take over the same run");
             }
-            catch (InvalidDataException) { }
+            catch (InvalidDataException error)
+            {
+                Check(error.Message.Contains("Level.CompressCheckpoints", StringComparison.Ordinal), "The mismatched storage option was not identified.");
+            }
+            var level = Cultivation.Headless.DemoSoakLevel.ForRun("L0", 2, compression: false);
+            string manifestPath = Path.Combine(seedDirectory, Cultivation.Headless.DemoSoakLevel.ManifestName);
+            string manifest = File.ReadAllText(manifestPath);
+            var tampered = JsonNode.Parse(manifest)!;
+            tampered["Assemblies"]!["Simulation"] = "different-build";
+            string wrongAssembly = tampered.ToJsonString();
+            File.WriteAllText(manifestPath, wrongAssembly);
+            try
+            {
+                level.VerifyManifest(seedDirectory, seed, GameConfiguration.Find(), true, false, existingOnly: true);
+                throw new Exception("A different binary was allowed to take over the same run");
+            }
+            catch (InvalidDataException error)
+            {
+                Check(error.Message.Contains("Assemblies.Simulation", StringComparison.Ordinal) &&
+                    File.ReadAllText(manifestPath) == wrongAssembly, "The identity audit did not identify the assembly or rewrote the manifest.");
+            }
+            File.WriteAllText(manifestPath, manifest);
+            level.VerifyManifest(seedDirectory, seed, GameConfiguration.Find(), true, false, existingOnly: true);
             Check(Cultivation.Headless.DemoSoakAudit.VerifyResumeCheckpoint(root, seed).Day == 1,
                 "A rejected configuration changed the durable stop");
             Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 2, diagnostics: true, checkpointDays: 2);
