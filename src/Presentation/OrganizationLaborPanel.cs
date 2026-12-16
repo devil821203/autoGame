@@ -32,7 +32,7 @@ public partial class OrganizationLaborPanel : VBoxContainer
         places.ItemSelected+=_=>RefreshControls();owners.ItemSelected+=_=>RefreshControls();buildings.ItemSelected+=_=>RefreshControls();workers.ValueChanged+=_=>RefreshControls();
     }
     private void Add(HBoxContainer row,string name,ActionKind kind)
-    {var b=new Button(){Text=name};commands[kind]=b;row.AddChild(b);b.Pressed+=()=>Command(kind);}
+    {var b=new Button(){Name="OrganizationLabor"+kind,Text=name};commands[kind]=b;row.AddChild(b);b.Pressed+=()=>Command(kind);}
     private void RefreshControls(){if(!rendering&&ReadWorld?.Invoke() is { } w)Refresh(w);}
     public void ChooseOrganization(string id){int n=ownerIds.IndexOf(id);if(n<0)throw new ArgumentException("Unknown organization");owners.Select(n);RefreshControls();}
     public void ChooseBuilding(string id,int count){int n=buildingIds.IndexOf(id);if(n<0)throw new ArgumentException("Unknown building");buildings.Select(n);workers.Value=count;RefreshControls();}
@@ -67,15 +67,21 @@ public partial class OrganizationLaborPanel : VBoxContainer
             var s=w.Settlements.SingleOrDefault(s=>s.Id==placeIds.ElementAtOrDefault(places.Selected));
             string? owner=ownerIds.ElementAtOrDefault(owners.Selected);
             Options(buildings,buildingIds,s?.Buildings.Where(b=>b.OwnerOrganizationId==owner&&(w.SettlementRules!.Outputs.ContainsKey(b.Kind)||b.Kind is SettlementBuildingKind.Dormitory or SettlementBuildingKind.SeniorDormitory))
-                .Select(b=>(b.Id,$"{b.Kind} Lv.{b.Level}｜居民{b.EmployeeCount}＋雜役{b.LaborCount}/{b.EmployeeLimit}"))??[]);
+                .Select(b=>(b.Id,$"{SettlementPanel.BuildingName(b.Kind)}{(b.Level is { } level ? $" Lv.{level}" : "")}" +
+                    $"｜居民{b.EmployeeCount}＋雜役{b.LaborCount}/{b.EmployeeLimit}"))??[]);
             bool villageRecruitment = w.DemoVillageRecruitment is not null;
-            assignments.Visible = dormitoryHint.Visible = !villageRecruitment;
+            bool villageLabor = w.OrganizationLaborRules?.RecruitFromDemographics == true;
+            assignments.Visible = dormitoryHint.Visible = !villageRecruitment || villageLabor;
+            commands[ActionKind.UpgradeSettlementBuilding].Visible = w.SettlementOperationRules is not null;
             commands[ActionKind.InvestSettlementPopulation].Visible = !villageRecruitment;
-            commands[ActionKind.RecruitOrganizationLabor].Visible = !villageRecruitment;
+            commands[ActionKind.RecruitOrganizationLabor].Visible = !villageRecruitment || villageLabor;
+            commands[ActionKind.RecruitOrganizationLabor].Text = villageLabor ? "僱用一名閒置居民" : "招攬一名雜役";
             commands[ActionKind.RecruitOrganizationMember].Text = villageRecruitment ? "邀請當地成員" : "招攬一名成員";
             if (villageRecruitment)
             {
-                overview.Text = "組織首領可在親自到訪的聚落邀請有意願的居民。";
+                overview.Text = villageLabor
+                    ? "組織首領可在當地邀請成員，也可用已出資的宿舍僱用閒置居民。"
+                    : "組織首領可在親自到訪的聚落邀請有意願的居民。";
                 if (s is not null && owner is not null &&
                     DemoVillageRecruitment.LocalSlots(w, w.ControlledCharacterId, s) is { } slots)
                 {
@@ -89,6 +95,12 @@ public partial class OrganizationLaborPanel : VBoxContainer
                         row.SettlementId == s.Id && row.OrganizationId == owner && row.RecruiterId == w.ControlledCharacterId);
                     if (last is not null)
                         overview.Text += last.Accepted ? "\n最近一次邀請已接受" : "\n最近一次邀請已婉拒";
+                    if (villageLabor)
+                    {
+                        var rules = w.OrganizationLaborRules!;
+                        overview.Text += $"\n已聘雜役 {OrganizationCapacity.LaborCount(w, owner)}/{OrganizationCapacity.LaborLimit(w, owner)}" +
+                            $"｜已派工 {OrganizationCapacity.Assigned(w, owner)}｜每人每日工資 {rules.DailySalary} 錢財";
+                    }
                 }
             }
             else if(w.OrganizationLaborRules is not { } r||w.MemberRecruitmentRules is null||s is null||owner is null)

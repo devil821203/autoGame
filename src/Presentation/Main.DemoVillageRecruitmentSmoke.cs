@@ -49,6 +49,12 @@ public partial class Main
             if (invite.Disabled || !panel.DetailsText.Contains("0/1") || !panel.DetailsText.Contains("候選年齡") ||
                 !panel.DetailsText.Contains("本組織可用名額 1"))
                 throw new InvalidOperationException("A present leader could not invite a qualified resident");
+            var hire = (Button)panel.FindChild("OrganizationLaborRecruitOrganizationLabor", true, false);
+            var assign = (Button)panel.FindChild("OrganizationLaborSetOrganizationLabor", true, false);
+            if (!hire.Visible || !hire.Disabled || !assign.IsVisibleInTree() || !assign.Disabled ||
+                !panel.DetailsText.Contains("每人每日工資", StringComparison.Ordinal))
+                throw new InvalidOperationException("The normal player interface hid labor controls or ignored a missing workplace.");
+            GD.Print("DEMO_VILLAGE_LABOR_CONTROLS_PASS");
             invite.EmitSignal(Button.SignalName.Pressed);
             var after = simulation.Snapshot();
             panel.Refresh(after);

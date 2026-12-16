@@ -34,6 +34,8 @@ public static class OrganizationLaborActions
         {
             var b=s.Buildings.SingleOrDefault(b=>b.Id==i.ResourceId&&b.OwnerOrganizationId==i.OrganizationId&&w.SettlementRules!.Outputs.ContainsKey(b.Kind));
             if(b is null||i.Quantity<0||i.Quantity>int.MaxValue||i.Quantity+b.EmployeeCount>b.EmployeeLimit)return "Invalid organization labor assignment";
+            if (r.RecruitFromDemographics && i.Quantity > b.LaborCount &&
+                (b.OreRemaining == 0 || !SettlementMaintenance.IsUsable(w, b))) return "設施目前無法安排新增工作";
             return OrganizationCapacity.Assigned(w,i.OrganizationId)-b.LaborCount+i.Quantity>OrganizationCapacity.LaborCount(w,i.OrganizationId)?"Not enough unassigned organization labor":null;
         }
         if(i.Quantity!=1||i.ResourceId!="recruit")return "Recruit one person per order";

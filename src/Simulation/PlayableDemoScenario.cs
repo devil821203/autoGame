@@ -273,6 +273,7 @@ public static class PlayableDemoScenario
         world.SettlementBuildingRules = SettlementIntegrity.ReadRules(config);
         world.SettlementConstructionRules = config.Read<List<SettlementConstructionRule>>("settlements/construction.json");
         world.OrganizationSiteRules = config.Read<OrganizationSiteRules>("settlements/organization-sites.json");
+        world.SettlementTaxRules = config.Read<SettlementTaxRules>("settlements/taxes.json");
         foreach (var item in config.Read<List<ItemDefinition>>("settlements/items.json"))
             if (!world.Items.Any(existing => existing.Id == item.Id)) world.Items.Add(item);
         world.SettlementMigrations = [];

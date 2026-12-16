@@ -8,7 +8,9 @@ public static class SettlementOperationsIntegrity
     {
         if(w.SettlementOperationRules is not { } r)
         {
-            if(w.SettlementTaxRules is not null||w.SettlementBuildingUpgrades.Count>0)throw new InvalidDataException("Settlement operations rules missing");
+            bool demographicLabor = w.OrganizationLaborRules?.RecruitFromDemographics == true;
+            if((demographicLabor ? w.SettlementTaxRules?.ProductionRate is <0 or >1 : w.SettlementTaxRules is not null) ||
+                w.SettlementBuildingUpgrades.Count>0)throw new InvalidDataException("Settlement operations rules missing or invalid demographic production tax");
             return;
         }
         if(r.InitialBuildingLevel<=0||r.EmployeesPerLevel<=0||r.UpgradeStones<=0||r.UpgradeWood<=0||w.SettlementRules is null||

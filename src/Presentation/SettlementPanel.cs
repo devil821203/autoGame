@@ -34,7 +34,7 @@ public partial class SettlementPanel : VBoxContainer
     }
     private static void ButtonOn(HBoxContainer row, string text, Action command)
     { var b = new Button { Text = text }; row.AddChild(b); b.Pressed += () => command(); }
-    private static string BuildingName(SettlementBuildingKind kind) => kind switch
+    internal static string BuildingName(SettlementBuildingKind kind) => kind switch
     {
         SettlementBuildingKind.TownHall => "城鎮大廳", SettlementBuildingKind.Housing => "民居",
         SettlementBuildingKind.Farm => "農田", SettlementBuildingKind.Forestry => "林場",

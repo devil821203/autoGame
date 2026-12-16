@@ -5,7 +5,8 @@ namespace Cultivation.Simulation;
 public static class SettlementOperations
 {
     public static string Owner(WorldState w,SettlementState s,SettlementBuilding b)=>
-        w.SettlementOperationRules is null?s.OrganizationId:b.OwnerOrganizationId??s.OrganizationId;
+        w.SettlementOperationRules is not null || w.OrganizationLaborRules?.RecruitFromDemographics == true
+            ? b.OwnerOrganizationId ?? s.OrganizationId : s.OrganizationId;
     public static bool Automatic(WorldState w,SettlementState s,SettlementBuilding b)=>
         w.SettlementOperationRules is not null&&Owner(w,s,b)==s.OrganizationId;
     public static int EmployeeLimit(WorldState w,SettlementBuilding b)=>w.SettlementOperationRules is not { } r?

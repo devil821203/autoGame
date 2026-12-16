@@ -69,7 +69,8 @@ internal static class SettlementConstruction
         string buildingId="settlement-building:"+actionId;
         bool staffed=w.SettlementBuildingRules!.Single(r=>r.Kind==kind).RequiresEmployees;
         bool recordsOwner = w.SettlementOperationRules is not null ||
-            kind == SettlementBuildingKind.Dormitory && w.OrganizationLaborRules?.RecruitFromDemographics == true;
+            sponsor != s.OrganizationId && w.OrganizationLaborRules?.RecruitFromDemographics == true &&
+            (kind == SettlementBuildingKind.Dormitory || w.SettlementTaxRules is not null);
         s.Buildings.Add(new(buildingId,kind,position,0,staffed ? w.SettlementRules!.EmployeeLimit : 0)
             { PaidThroughTick=w.Clock.Tick,OwnerOrganizationId=recordsOwner?sponsor:null,
                 Level=w.SettlementOperationRules?.InitialBuildingLevel,
@@ -124,7 +125,8 @@ public static class SettlementConstructionIntegrity
             bool publicWork = publicHousing || publicClinic;
             if(s is null||b is null||cost is null||b.Kind!=r.Kind||b.Position!=r.Position||r.Tick<=0||r.Tick>w.Clock.Tick||
                 (w.SettlementOperationRules is not null ||
-                    r.Kind == SettlementBuildingKind.Dormitory && w.OrganizationLaborRules?.RecruitFromDemographics == true) &&
+                    r.SponsorId != s.OrganizationId && w.OrganizationLaborRules?.RecruitFromDemographics == true &&
+                    (r.Kind == SettlementBuildingKind.Dormitory || w.SettlementTaxRules is not null)) &&
                     b.OwnerOrganizationId!=r.SponsorId||
                 r.Stones!=cost.Stones||r.Wood!=cost.Wood||r.Points!=(publicWork?0:w.SettlementRules.BuildingInfluence)||
                 !publicWork&&r.SponsorId==s.OrganizationId||!w.Organizations.Any(o=>o.Id==r.SponsorId)||

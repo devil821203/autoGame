@@ -296,7 +296,8 @@ public static class WorldIntegrity
             }
             else if (entry.From == "$settlement-production")
             {
-                if(world.SettlementOperationRules is not null)
+                if(world.SettlementOperationRules is not null ||
+                    demographicLabor && settlementDays[entry.ActionId].Any(receipt => receipt.OwnerId is not null))
                 {
                     var receipt=settlementDays[entry.ActionId].SingleOrDefault();
                     var settlement=world.Settlements.SingleOrDefault(s=>s.Id==receipt?.SettlementId);

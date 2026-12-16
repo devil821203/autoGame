@@ -20,7 +20,8 @@ internal static class SettlementActions
         if (!SceneSites.IsAt(w.HexMap,actor,anchor))
             return "Must arrive at settlement";
         bool manager = w.Organizations.Any(o => o.Id == s.OrganizationId && o.LeaderId == actor.Id);
-        if ((i.Kind==ActionKind.UpgradeSettlement||i.Kind==ActionKind.SetSettlementEmployees&&w.SettlementOperationRules is null) && !manager)
+        bool ownedBuildings = w.SettlementOperationRules is not null || w.SettlementTaxRules is not null;
+        if ((i.Kind==ActionKind.UpgradeSettlement||i.Kind==ActionKind.SetSettlementEmployees&&!ownedBuildings) && !manager)
             return "Settlement management permission required";
         if (i.Kind == ActionKind.BuildSettlement) return SettlementConstruction.Validate(w, s, i);
         if (OrganizationSiteActions.Handles(i.Kind)) return OrganizationSiteActions.Validate(w,s,i);
@@ -30,7 +31,7 @@ internal static class SettlementActions
         {
             var b = s.Buildings.SingleOrDefault(b => b.Id == i.ResourceId);
             if(b is not null&&SettlementOperations.Automatic(w,s,b))return "Public building operates automatically without employees";
-            if(b is not null&&w.SettlementOperationRules is not null&&!w.Organizations.Any(o=>o.Id==SettlementOperations.Owner(w,s,b)&&o.LeaderId==actor.Id))return "Building owner permission required";
+            if(b is not null&&ownedBuildings&&!w.Organizations.Any(o=>o.Id==SettlementOperations.Owner(w,s,b)&&o.LeaderId==actor.Id))return "Building owner permission required";
             if (b is null || !w.SettlementBuildingRules!.Single(d => d.Kind == b.Kind).RequiresEmployees ||
                 b.Kind is SettlementBuildingKind.Smithy or SettlementBuildingKind.Pharmacy || b.OreRemaining == 0 && i.Quantity > 0)
                 return "Building operation not enabled";
@@ -193,22 +194,27 @@ internal static class SettlementActions
             if (s.LastPayrollTick >= w.Clock.Tick) continue;
             foreach (var b in s.Buildings.OrderBy(b => b.Id, StringComparer.Ordinal))
             {
-                if (b.EmployeeCount == 0 || b.Kind is SettlementBuildingKind.Smithy or SettlementBuildingKind.Pharmacy ||
+                string owner = SettlementOperations.Owner(w, s, b);
+                bool organizationWork = owner != s.OrganizationId;
+                int laborers = organizationWork && b.LaborCount > 0 && OrganizationLaborActions.PaidToday(w, owner) ? b.LaborCount : 0;
+                int employees = checked(b.EmployeeCount + laborers);
+                if (employees == 0 || b.Kind is SettlementBuildingKind.Smithy or SettlementBuildingKind.Pharmacy ||
                     b.OreRemaining == 0 || !SettlementMaintenance.IsUsable(w, b)) continue;
                 if (w.Clock.Tick - b.PaidThroughTick < w.Time.Rules.TicksPerDay) continue;
                 int index = s.Buildings.FindIndex(item => item.Id == b.Id);
                 s.Buildings[index] = b with { PaidThroughTick = w.Clock.Tick };
                 string id = $"settlement-day:{s.Id}:{b.Id}:{w.Clock.Tick}";
                 long wages = checked(b.EmployeeCount * r.DailyWage);
-                if (Inventory.Balance(w, s.OrganizationId, "spirit-stone") < wages)
-                { ActionExecutor.Emit(w, id, "SettlementStopped", "Insufficient wages: " + b.Id); EventDecisions.OrganizationChanged(w,s.OrganizationId); continue; }
-                Move(w, id, s.OrganizationId, s.ResidentsAccountId, "spirit-stone", wages, "SettlementWages");
+                if (Inventory.Balance(w, owner, "spirit-stone") < wages)
+                { ActionExecutor.Emit(w, id, "SettlementStopped", "Insufficient wages: " + b.Id); EventDecisions.OrganizationChanged(w,owner); continue; }
+                if (wages > 0) Move(w, id, owner, s.ResidentsAccountId, "spirit-stone", wages, "SettlementWages");
                 string? output = r.Outputs.GetValueOrDefault(b.Kind);
-                long quantity = output is null ? 0 : checked(b.EmployeeCount * r.DailyOutput(b.Kind));
+                long quantity = output is null ? 0 : checked(employees * r.DailyOutput(b.Kind));
                 if (b.OreRemaining is long ore)
                 {
                     quantity = Math.Min(quantity, ore);
                     s.Buildings[index] = s.Buildings[index] with { OreRemaining = ore - quantity,
+                        LaborCount = quantity == ore ? 0 : b.LaborCount,
                         EmployeeCount = quantity == ore ? 0 : b.EmployeeCount };
                     if (quantity == ore) EventDecisions.SettlementPlanningChanged(w, s);
                 }
@@ -219,10 +225,25 @@ internal static class SettlementActions
                     water = FreshWater.At(w.HexMap!, b.Position);
                     quantity = farmRules.Yield(quantity, water.Value);
                 }
-                Move(w, id, "$settlement-production", s.OrganizationId, output ?? "", quantity, "SettlementProduced");
-                w.SettlementDays.Add(new(id, s.Id, b.Id, w.Clock.Tick, b.EmployeeCount, wages, output, quantity)
-                    { WorkerHours = (long?)shift * b.EmployeeCount, FarmWater = water, OreBefore = b.OreRemaining });
-                ActionExecutor.Emit(w, id, "SettlementDayCompleted", $"{b.Id}:wages={wages}:{output}={quantity}");
+                long tax = 0;
+                decimal remainder = 0;
+                if (organizationWork && output is not null)
+                {
+                    decimal exact = quantity * w.SettlementTaxRules!.ProductionRate + b.TaxRemainder;
+                    tax = (long)decimal.Floor(exact);
+                    remainder = exact - tax;
+                    s.Buildings[index] = s.Buildings[index] with { TaxRemainder = remainder };
+                }
+                long net = quantity - tax;
+                Move(w, id, "$settlement-production", owner, output ?? "", net, "SettlementProduced");
+                if (tax > 0) Move(w, id, "$settlement-production", s.OrganizationId, output!, tax, "SettlementProductionTax");
+                w.SettlementDays.Add(new(id, s.Id, b.Id, w.Clock.Tick, employees, wages, output, net)
+                {
+                    WorkerHours = (long?)shift * b.EmployeeCount, FarmWater = water, OreBefore = b.OreRemaining,
+                    OwnerId = organizationWork ? owner : null, Laborers = laborers,
+                    GrossQuantity = organizationWork ? quantity : 0, TaxQuantity = tax, TaxRemainder = remainder
+                });
+                ActionExecutor.Emit(w, id, "SettlementDayCompleted", $"{b.Id}:wages={wages}:{output}={net}");
             }
             if (w.Clock.Tick % w.Time.Rules.TicksPerDay == 0) SettlementDailyEconomy.Advance(w,s);
             s.LastPayrollTick = w.Clock.Tick;

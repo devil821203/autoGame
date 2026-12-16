@@ -68,6 +68,12 @@ internal static class OrganizationLaborTests
                 town.Territory.Contains(tile.Coord) &&
                 SettlementPlacement.Allows(definition, tile));
             Execute(Order(ActionKind.BuildSettlement, "Dormitory", position: plot.Coord));
+            var forestry = world.SettlementBuildingRules!.Single(rule => rule.Kind == SettlementBuildingKind.Forestry);
+            var forest = map.Tiles.First(tile => (tile.LocalOrganizationId is null || tile.LocalOrganizationId == town.OrganizationId) &&
+                town.Territory.Contains(tile.Coord) && SettlementPlacement.Allows(forestry, tile));
+            var buildForestry = Order(ActionKind.BuildSettlement, "Forestry", position: forest.Coord);
+            Execute(buildForestry);
+            string workplace = "settlement-building:" + buildForestry.Id;
 
             var before = engine.Snapshot();
             var beforeTown = before.Settlements.Single(settlement => settlement.Id == town.Id);
@@ -97,6 +103,10 @@ internal static class OrganizationLaborTests
                 after.Characters.Count == before.Characters.Count && payroll.Count == 1 &&
                 Inventory.Balance(after, payroll.PayrollAccountId, "spirit-stone") == source.HouseholdMoney,
                 "Real hiring did not transfer exactly one idle adult and their household funds");
+            Check(ActionValidator.Validate(after, Order(ActionKind.SetOrganizationLabor, workplace, 2)) is not null,
+                "One hired villager passed a two-person assignment");
+            Execute(Order(ActionKind.SetOrganizationLabor, workplace));
+            after = engine.Snapshot();
 
             string path = Path.Combine(Path.GetTempPath(), $"demo-labor-source-{Guid.NewGuid():N}.sqlite");
             try
@@ -105,12 +115,31 @@ internal static class OrganizationLaborTests
                 store.Save(path, after);
                 engine = new SimulationEngine(store.Load(path));
                 long day = after.Time!.Rules.TicksPerDay * DiscreteTime.SecondsPerStep(after);
-                engine.AdvanceTo(day);
+                engine.AdvanceTo(3 * day);
                 var paid = engine.Snapshot();
-                Check(paid.LaborPayroll.Single(item => item.OrganizationId == organization) is { Count: 1, Paid: true } &&
+                var wages = paid.LaborPayroll.Where(row => row.OrganizationId == organization).ToArray();
+                Check(wages.Length == 3 && wages.All(item => item is { Count: 1, Paid: true }) &&
                     Inventory.Balance(paid, payroll.PayrollAccountId, "spirit-stone") ==
-                    hired.Source!.HouseholdMoney + after.OrganizationLaborRules!.DailySalary,
+                    hired.Source!.HouseholdMoney + after.OrganizationLaborRules!.DailySalary * 3,
                     "Reloaded household worker was not paid exactly once");
+                var receipts = paid.SettlementDays.Where(row => row.BuildingId == workplace).ToArray();
+                Check(receipts.Length == 2 && receipts.All(row => row.Laborers == 1 && row.OwnerId == organization &&
+                    row.Employees == 1 && row.WorkerHours == 0 && row.Wages == 0 && row.Output == "wood" &&
+                    row.Quantity + row.TaxQuantity == row.GrossQuantity) &&
+                    receipts.Sum(row => row.TaxQuantity) == (long)decimal.Floor(receipts.Sum(row => row.GrossQuantity) *
+                        paid.SettlementTaxRules!.ProductionRate),
+                    "The verified paid worker did not produce or settle a deterministic resource tax: " +
+                    string.Join(", ", receipts.Select(row => $"{row.Tick}:{row.Employees}/{row.Laborers}:{row.GrossQuantity}/{row.TaxQuantity}")));
+                var unfunded = store.Load(path);
+                long cash = Inventory.Balance(unfunded, organization, "spirit-stone");
+                unfunded.Ledger.Add(new(unfunded.NextSequence++, unfunded.Clock.Tick, "fixture-stop-worker-payroll",
+                    organization, "consumed", "spirit-stone", cash, "FixtureTransfer"));
+                var stopped = new SimulationEngine(unfunded);
+                stopped.AdvanceTo(3 * day);
+                var unpaid = stopped.Snapshot();
+                Check(unpaid.LaborPayroll.Any(row => row.OrganizationId == organization && !row.Paid) &&
+                    !unpaid.SettlementDays.Any(row => row.BuildingId == workplace),
+                    "An unpaid worker produced resources or village tax.");
                 paid.LaborRecruitments[0] = hired with { Source = null };
                 bool rejected = false;
                 try { WorldIntegrity.Validate(paid); }
@@ -188,6 +217,7 @@ internal static class OrganizationLaborTests
             legacy.DemoVillageRecruitment = null;
             legacy.MemberRecruitmentRules = null;
             legacy.OrganizationLaborRules = null;
+            legacy.SettlementTaxRules = null;
             Check(ActionValidator.Validate(new SimulationEngine(legacy).Snapshot(), invite) is not null,
                 "An older Demo began using new village recruitment rules");
 

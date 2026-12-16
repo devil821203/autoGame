@@ -64,13 +64,16 @@ public static class SettlementEconomyIntegrity
             w.SettlementDays.Select(d => (d.SettlementId,d.BuildingId,d.Tick)).Distinct().Count() != w.SettlementDays.Count ||
             w.SettlementInfluence.Select(d => d.Id).Distinct().Count() != w.SettlementInfluence.Count)
             throw new InvalidDataException("Duplicate settlement receipt");
-        var ledgerByAction=w.Ledger.Where(e=>e.Reason is "SettlementWages" or "SettlementProduced" or "SettlementSupport").ToLookup(e=>e.ActionId);
+        var ledgerByAction=w.Ledger.Where(e=>e.Reason is "SettlementWages" or "SettlementProduced" or "SettlementSupport" or
+            "SettlementProductionTax").ToLookup(e=>e.ActionId);
         var shift=w.SettlementDailyEconomy?.Ages?.HoursPerShift;
         var hoursByDay=new Dictionary<(string,long),long>();
         var deposits = new Dictionary<(string Settlement, string Building), (long Remaining, long Tick)>();
+        var remainders = new Dictionary<(string Settlement, string Building), decimal>();
         foreach (var d in w.SettlementDays)
         {
-            if(d.WorkerHours != (long?)shift*d.Employees || shift.HasValue && d.Tick%w.Time.Rules.TicksPerDay!=0)
+            int households = d.Employees - d.Laborers;
+            if(d.WorkerHours != (long?)shift*households || shift.HasValue && d.Tick%w.Time.Rules.TicksPerDay!=0)
                 throw new InvalidDataException("Invalid paid shift duration or day");
             if(d.WorkerHours is long hours)
                 hoursByDay[(d.SettlementId,d.Tick)]=checked(hoursByDay.GetValueOrDefault((d.SettlementId,d.Tick))+hours);
@@ -78,9 +81,13 @@ public static class SettlementEconomyIntegrity
             var s = w.Settlements.SingleOrDefault(s => s.Id == d.SettlementId);
             var b = s?.Buildings.SingleOrDefault(b => b.Id == d.BuildingId);
             if (s is null || b is null || d.Employees <= 0 || d.Employees > r.EmployeeLimit ||
-                d.Tick <= 0 || d.Tick > w.Clock.Tick || d.Wages != checked(d.Employees * r.DailyWage) ||
+                d.Laborers < 0 || households < 0 || d.Tick <= 0 || d.Tick > w.Clock.Tick || d.Wages != checked(households * r.DailyWage) ||
                 d.Output != r.Outputs.GetValueOrDefault(b.Kind))
                 throw new InvalidDataException("Invalid settlement payroll/production receipt");
+            string owner = SettlementOperations.Owner(w, s, b);
+            bool organizationWork = owner != s.OrganizationId;
+            if (d.OwnerId != (organizationWork ? owner : null) || !organizationWork && d.Laborers != 0)
+                throw new InvalidDataException("Invalid organization production owner or staffing");
             var farmRules = b.Kind == SettlementBuildingKind.Farm && d.Output is not null ? w.SettlementDailyEconomy?.FarmWater : null;
             if ((farmRules is null) != (d.FarmWater is null))
                 throw new InvalidDataException("Missing or unexpected freshwater for farm production");
@@ -96,13 +103,29 @@ public static class SettlementEconomyIntegrity
                 expected = Math.Min(expected, ore);
                 deposits[key] = (ore - expected, d.Tick);
             }
-            if (d.Quantity != expected ||
-                ledgerByAction[d.Id].Count(e => e.Tick == d.Tick && e.From == s.OrganizationId &&
-                    e.To == s.ResidentsAccountId && e.ResourceId == "spirit-stone" && e.Quantity == d.Wages && e.Reason == "SettlementWages") != 1 ||
-                (d.Quantity > 0 && ledgerByAction[d.Id].Count(e => e.From == "$settlement-production" &&
-                    e.To == s.OrganizationId && e.Tick == d.Tick && e.ResourceId == d.Output && e.Quantity == d.Quantity && e.Reason == "SettlementProduced") != 1))
+            var buildingKey = (s.Id, b.Id);
+            decimal exactTax = organizationWork && d.Output is not null
+                ? expected * w.SettlementTaxRules!.ProductionRate + remainders.GetValueOrDefault(buildingKey) : 0;
+            long tax = (long)decimal.Floor(exactTax);
+            decimal remainder = exactTax - tax;
+            if (organizationWork) remainders[buildingKey] = remainder;
+            var postings = ledgerByAction[d.Id];
+            if (d.Quantity != expected - tax || d.GrossQuantity != (organizationWork ? expected : 0) ||
+                d.TaxQuantity != tax || d.TaxRemainder != remainder ||
+                postings.Count() != (d.Wages > 0 ? 1 : 0) + (d.Quantity > 0 ? 1 : 0) + (tax > 0 ? 1 : 0) ||
+                (d.Wages > 0 && postings.Count(e => e.Tick == d.Tick && e.From == owner &&
+                    e.To == s.ResidentsAccountId && e.ResourceId == "spirit-stone" && e.Quantity == d.Wages && e.Reason == "SettlementWages") != 1) ||
+                (d.Quantity > 0 && postings.Count(e => e.From == "$settlement-production" &&
+                    e.To == owner && e.Tick == d.Tick && e.ResourceId == d.Output && e.Quantity == d.Quantity && e.Reason == "SettlementProduced") != 1) ||
+                (tax > 0 && postings.Count(e => e.From == "$settlement-production" && e.To == s.OrganizationId &&
+                    e.Tick == d.Tick && e.ResourceId == d.Output && e.Quantity == tax && e.Reason == "SettlementProductionTax") != 1))
                 throw new InvalidDataException("Invalid settlement payroll/production receipt");
         }
+        if (w.OrganizationLaborRules?.RecruitFromDemographics == true)
+            foreach (var settlement in w.Settlements)
+                foreach (var building in settlement.Buildings)
+                    if (building.TaxRemainder != remainders.GetValueOrDefault((settlement.Id, building.Id)))
+                        throw new InvalidDataException("Organization production tax remainder differs from settlement receipts.");
         if (mineRules is not null)
             foreach (var s in w.Settlements)
                 foreach (var mine in s.Buildings.Where(building => building.OreRemaining.HasValue))
