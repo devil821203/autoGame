@@ -2053,11 +2053,24 @@ internal static class HexWorldTests
             var region = map.Regional!.Regions.Single(item => item.Id == actor.RegionId);
             var tile = map.Tiles.First(item => item.Forest && item.Terrain == HexTerrain.Plains && HexNavigation.Passable(item) && item.Settlement is null &&
                 item.PlaceId is null && RegionGeometry.At(map, item.Coord) == region);
-            world.Characters[index] = actor with { HexPosition = tile.Coord, DemoLocationId = tile.Coord.ToString() };
+            var cultivation = actor.MortalCultivation!;
+            var attributes = new Dictionary<MortalAttribute, int>(cultivation.BaseAttributes) { [MortalAttribute.Sensitivity] = 30 };
+            actor = actor with { HexPosition = tile.Coord, DemoLocationId = tile.Coord.ToString(),
+                MortalCultivation = cultivation with { BaseAttributes = attributes } };
+            world.Characters[index] = actor;
             int before = DemoWildHuntingActions.Abundance(world, actor.Id, tile.Coord)!.Value;
-            world.RandomState = Enumerable.Range(1, 1000).Select(value => (ulong)value).First(seed =>
-                (int)((ulong)new SeededRandom(seed).NextUInt32() * 100 >> 32) < before);
             var huntRules = map.DemoWildHunting!.Rules;
+            var perception = world.DemoAttributes!.Attributes.Single(item => item.Id == DemoAttribute.Senses);
+            decimal effective = DemoAttributeCalculator.Value(world, actor, perception).EffectiveValue;
+            int chance = huntRules.Senses!.Chance(before, effective);
+            Check(chance > before, "The test needs an observable senses advantage");
+            var fixtureSeeds = new SeededRandom(73419);
+            world.RandomState = Enumerable.Range(0, 1000)
+                .Select(_ => ((ulong)fixtureSeeds.NextUInt32() << 32) | fixtureSeeds.NextUInt32()).First(seed =>
+            {
+                int roll = (int)((ulong)new SeededRandom(seed).NextUInt32() * 100 >> 32);
+                return roll >= before && roll < chance;
+            });
             var expectedDraw = new SeededRandom(world.RandomState);
             _ = expectedDraw.NextUInt32();
             string actionId = Enumerable.Range(0, 1000).Select(number => $"s07-small-game:{number}")
@@ -2071,6 +2084,12 @@ internal static class HexWorldTests
             var existing = WorldCodec.Clone(world);
             existing.HexMap!.DemoWildHunting = null;
             Check(ActionValidator.Validate(existing, hunt) is not null, "A legacy snapshot unexpectedly enabled hunting");
+            existing.HexMap.DemoWildHunting = new() { Rules = huntRules with { Senses = null } };
+            var oldEngine = new SimulationEngine(existing);
+            oldEngine.Submit(hunt);
+            oldEngine.AdvanceTo(DiscreteTime.SecondsPerStep(existing));
+            Check(oldEngine.Snapshot().HexMap!.DemoWildHunting!.Hunts.Single() is { Caught: false, Attempt: null },
+                "A legacy hunting snapshot changed its unmodified abundance chance");
 
             var engine = new SimulationEngine(world);
             engine.Submit(hunt);
@@ -2087,6 +2106,14 @@ internal static class HexWorldTests
                 var result = resumed.Snapshot();
                 var receipt = result.HexMap!.DemoWildHunting!.Hunts.Single();
                 int reduced = DemoWildHuntingActions.Abundance(result, actor.Id, tile.Coord)!.Value;
+                Check(receipt.Attempt == new DemoWildHuntAttempt(effective, chance, world.RandomState, expectedDraw.State),
+                    "The held senses and exact seeded roll inputs did not survive reload");
+                var fabricated = WorldCodec.Clone(result);
+                fabricated.HexMap!.DemoWildHunting!.Hunts[0] = receipt with
+                {
+                    Attempt = receipt.Attempt! with { RandomAfter = expectedDraw.State ^ 1 }
+                };
+                Reject(fabricated);
                 Check(WorldCodec.Digest(result) == WorldCodec.Digest(engine.Snapshot()) && receipt.Caught &&
                     result.Ledger.Count(entry => entry.ActionId == hunt.Id && entry.ResourceId == "food" && entry.To == actor.Id) == 1 &&
                     result.Time!.Charges.Any(charge => charge.ActionId == hunt.Id && charge.Cost == 1) &&

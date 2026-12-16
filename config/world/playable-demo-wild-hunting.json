@@ -9,5 +9,6 @@
   "HideYield": 1,
   "MarketMinimumAbundance": 30,
   "RareForestHide": { "ChancePercent": 5, "ExtraHide": 1 },
+  "Senses": { "Reference": 10, "PointsPerChancePercent": 2, "MaximumChanceBonus": 10 },
   "AuditRegionalCoverage": true
 }

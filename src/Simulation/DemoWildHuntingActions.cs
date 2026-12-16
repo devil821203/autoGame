@@ -69,15 +69,23 @@ public static class DemoWildHuntingActions
         var tile = map.Tiles.Single(tile => tile.Coord == cell);
         int capacity = Capacity(map, tile, state.Rules);
         int abundance = Abundance(world, actor.Id, cell)!.Value;
-        var random = new SeededRandom(world.RandomState);
-        int roll = (int)((ulong)random.NextUInt32() * 100 >> 32);
+        ulong randomBefore = world.RandomState;
+        var random = new SeededRandom(randomBefore);
+        int roll = Roll(random);
         world.RandomState = random.State;
-        bool caught = roll < abundance;
+        DemoWildHuntAttempt? attempt = null;
+        if (state.Rules.Senses is { } senses)
+        {
+            var attribute = world.DemoAttributes?.Attributes.SingleOrDefault(item => item.Id == DemoAttribute.Senses);
+            decimal effective = attribute is null ? senses.Reference : DemoAttributeCalculator.Value(world, actor, attribute).EffectiveValue;
+            attempt = new(effective, senses.Chance(abundance, effective), randomBefore, random.State);
+        }
+        bool caught = roll < (attempt?.Chance ?? abundance);
         var (rareRoll, bonus) = RareHide(world, tile, state.Rules, intent.Id, world.Clock.Tick, caught);
         int hide = caught ? HideYield(state.Rules, tile) + bonus : 0;
         int depletion = caught ? state.Rules.HarvestDepletion : state.Rules.SearchDepletion;
         state.Hunts.Add(new(intent.Id, actor.Id, cell, world.Clock.Tick, capacity, abundance, roll,
-            Math.Max(0, abundance - depletion)) { HideQuantity = hide, RareHideRoll = rareRoll });
+            Math.Max(0, abundance - depletion)) { HideQuantity = hide, RareHideRoll = rareRoll, Attempt = attempt });
         if (caught) ActionExecutor.Transfer(world, intent, Source, actor.Id, Reward);
         if (hide > 0) ActionExecutor.Transfer(world, intent with { ResourceId = Hide, Quantity = hide }, Source, actor.Id, Reward);
         ActionExecutor.Emit(world, intent.Id, caught ? "WildHuntCaught" : "WildHuntMissed", actor.Id);
@@ -108,7 +116,8 @@ public static class DemoWildHuntingActions
             var huntEvents = events[hunt.ActionId];
             if (!actors.Contains(hunt.ActorId) ||
                 !ids.Add(hunt.ActionId) || !processedIntents.Contains(hunt.ActionId) || hunt.Tick < (last?.Tick ?? 0) ||
-                hunt.Tick > world.Clock.Tick || hunt.Roll is < 0 or >= 100 || !PossibleCapacity(tile, state.Rules, hunt.Capacity) ||
+                hunt.Tick > world.Clock.Tick || hunt.Roll is < 0 or >= 100 || !ValidAttempt(hunt, state.Rules) ||
+                !PossibleCapacity(tile, state.Rules, hunt.Capacity) ||
                 hunt.Before <= 0 || hunt.Before != Restored(time.Rules.TicksPerDay, state.Rules, hunt.Capacity, hunt.Tick, last) ||
                 hunt.After != Math.Max(0, hunt.Before - (hunt.Caught ? state.Rules.HarvestDepletion : state.Rules.SearchDepletion)) ||
                 huntEvents.Count() != (bonus > 0 ? 2 : 1) || !huntEvents.Any(item => item.Tick == hunt.Tick &&
@@ -121,6 +130,17 @@ public static class DemoWildHuntingActions
         }
         if (rewards.Any(group => !ids.Contains(group.Key)) || events.Any(group => !ids.Contains(group.Key)))
             throw new InvalidDataException("Unbacked hunting reward");
+    }
+
+    private static int Roll(SeededRandom random) => (int)((ulong)random.NextUInt32() * 100 >> 32);
+
+    private static bool ValidAttempt(DemoWildHuntReceipt hunt, DemoWildHuntingRules rules)
+    {
+        if (rules.Senses is not { } senses) return hunt.Attempt is null;
+        if (hunt.Attempt is not { EffectiveSenses: >= 0 } attempt ||
+            attempt.Chance != senses.Chance(hunt.Before, attempt.EffectiveSenses)) return false;
+        var random = new SeededRandom(attempt.RandomBefore);
+        return Roll(random) == hunt.Roll && random.State == attempt.RandomAfter;
     }
 
     private static bool RareHideEligible(DemoWildHuntingRules rules, HexTile tile) =>
