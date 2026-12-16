@@ -8,7 +8,7 @@ public partial class Main
 {
     private void AddPlayerPanels(Container parent,TabContainer tabs)
     {
-        var split=new VSplitContainer {CustomMinimumSize=new Vector2(0,560),SizeFlagsVertical=SizeFlags.ExpandFill};
+        var split=new VSplitContainer {CustomMinimumSize=new Vector2(0,normalGame ? 420 : 560),SizeFlagsVertical=SizeFlags.ExpandFill};
         parent.AddChild(split);
         var details=new FoldableContainer {Title="角色近況"};
         split.AddChild(details);

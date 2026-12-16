@@ -499,7 +499,22 @@ public partial class HexMapPanel : VBoxContainer
         var b = w.HexMap?.Buildings.FirstOrDefault(b => b.Coord == Selection && b.Status is BuildingStatus.Constructing or BuildingStatus.Suspended);
         if (b is not null) Requested?.Invoke(Intent(w, ActionKind.CancelBuilding, b.Id));
     }
+    public bool ObservationOnly { get; init; }
+
     public void Refresh(WorldState w)
+    {
+        RefreshMap(w);
+        if (!ObservationOnly) return;
+        foreach (Control action in new Control[]
+        {
+            travel, enter, hunt, forage, cropWork, villageResidence, openPrivateClinic, homeStorageRow,
+            spiritMine, siteChoices, siteEnter, siteEstablish, siteClose, foundingRow, transferRecipient,
+            transferOffer, transferAccept, transferDecline, definitions, build, cancel, requireTravelRations
+        })
+            action.Hide();
+    }
+
+    private void RefreshMap(WorldState w)
     {
         var map = w.HexMap;
         hunt.Visible = false;

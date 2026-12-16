@@ -13,6 +13,7 @@ public partial class Main
     private HBoxContainer playableDemoGuide = null!;
     private Label playableDemoGoal = null!;
     private Button playableDemoGuideButton = null!;
+    private Button? resumeGameButton;
 
     private void AddPlayableDemoGuide(Container parent)
     {
@@ -31,7 +32,7 @@ public partial class Main
     private void RefreshPlayableDemoGuide(WorldState world)
     {
         var role = world.Characters.FirstOrDefault(actor => actor.Id == world.ControlledCharacterId)?.DemoRole;
-        playableDemoGuide.Visible = role is not null;
+        playableDemoGuide.Visible = !normalGame && role is not null;
         if (role is null) return;
         string text = $"{role.Name}｜{role.ActiveGoal}";
         if (role.Id == "physician")
@@ -207,6 +208,11 @@ public partial class Main
             PlayerGoal = string.IsNullOrWhiteSpace(playerGoal.Text) ? null : playerGoal.Text.Trim()
         };
         var fixedWorld = AddButton(form, "新建固定世界", () => StartPlayableDemo(characterName.Text, null, SelectedRole(), SelectedAppearance()));
+        if (normalGame)
+        {
+            resumeGameButton = AddButton(form, "繼續目前遊戲", () => menu.Hide());
+            resumeGameButton.Hide();
+        }
         var customWorld = AddButton(form, "新建自訂世界", () =>
         {
             if (ulong.TryParse(seed.Text, NumberStyles.None, CultureInfo.InvariantCulture, out ulong value))
@@ -226,6 +232,8 @@ public partial class Main
         if (smoke)
             Callable.From(() => PlayableDemoSmoke(characterName, seed, rolePicker, appearancePicker, portrait, playerGoal,
                 roles, fixedWorld, customWorld)).CallDeferred();
+        if (OS.GetCmdlineUserArgs().Contains("--normal-game-smoke"))
+            Callable.From(() => VerifyNormalGame(fixedWorld)).CallDeferred();
     }
 
     private void StartPlayableDemo(string characterName, ulong? seed, DemoStartingRole role, string? appearanceId = null)
@@ -240,10 +248,11 @@ public partial class Main
         {
             var world = PlayableDemoScenario.Create(characterName.Trim(), seed, role, appearanceId: appearanceId);
             var replacement = new SimulationEngine(world);
+            if (normalGame) replacement.SetPlayerAutonomy(true);
             pump = new(replacement, TimeSpan.FromMilliseconds(250), autonomous: true);
             engine = replacement;
             hexMap.Canvas.ResetAvatarPosition();
-            paused = true;
+            paused = !normalGame;
             lastSave = null;
             developer.ResetHistory();
             actors.Clear();
@@ -309,7 +318,7 @@ public partial class Main
 
     private void OpenPlayableDemoFirstGoal(DemoStartingRole role)
     {
-        Control destination = role.Id switch
+        Control destination = normalGame ? hexMap : role.Id switch
         {
             "mortal" => mortalCultivation,
             "disciple" => missionPanel,

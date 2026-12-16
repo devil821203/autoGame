@@ -8,7 +8,8 @@ namespace Cultivation.Presentation;
 
 public partial class Main : Control
 {
-    private SimulationEngine engine = new(TestScenarioCatalog.CreateDefault());
+    private SimulationEngine engine = null!;
+    private bool normalGame;
     private TickPump pump = null!;
     private CharacterJournalWindow characterJournal = null!;
     private readonly List<Button> pillActions = [];
@@ -63,17 +64,25 @@ public partial class Main : Control
             return;
         }
         var launchOptions = OS.GetCmdlineUserArgs();
-        bool playerView = !launchOptions.Contains("--developer-mode") &&
-            (OS.HasFeature("playable_demo") || launchOptions.Contains("--playable-demo") ||
-             launchOptions.Contains("--playable-demo-smoke"));
-        if (OS.HasFeature("playable_demo") || launchOptions.Contains("--playable-demo") || launchOptions.Contains("--playable-demo-smoke"))
+        bool sandbox = launchOptions.Contains("--developer-mode");
+        bool automation = launchOptions.Any(option => option.EndsWith("-smoke", StringComparison.Ordinal) ||
+            option.StartsWith("--e2e-", StringComparison.Ordinal) || option.StartsWith("--save-restart-", StringComparison.Ordinal) ||
+            option == "--demo-performance");
+        normalGame = !sandbox && (!automation || launchOptions.Contains("--normal-game-smoke"));
+        bool openDemo = normalGame || (!sandbox && (OS.HasFeature("playable_demo") ||
+            launchOptions.Contains("--playable-demo") || launchOptions.Contains("--playable-demo-smoke")));
+        bool playerView = openDemo;
+        engine = normalGame ? CreateInitialGame() : new(TestScenarioCatalog.CreateDefault());
+        if (openDemo)
         {
             demoSound=new DemoSoundscape();
             AddChild(demoSound);
         }
         pump = new(engine, TimeSpan.FromMilliseconds(250), autonomous: true);
-        var scroll = new ScrollContainer(); AddChild(scroll); scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var scroll = new ScrollContainer { HorizontalScrollMode = normalGame ? ScrollContainer.ScrollMode.Disabled : ScrollContainer.ScrollMode.Auto };
+        AddChild(scroll); scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var panel = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        if (normalGame) panel.SizeFlagsVertical = SizeFlags.ExpandFill;
         scroll.AddChild(panel);
         panel.AddChild(new Label { Text = playerView ? "自主修仙世界" : "自主修仙世界｜模擬與開發者觀察" });
         var settingsButton=new DisplaySettingsButton { SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
@@ -96,11 +105,13 @@ public partial class Main : Control
         AddButton(buttons, "角色紀錄視窗", () => { ObserveCharacter(); characterJournal.PopupCentered(); });
         AddButton(buttons, "暫停／繼續", TogglePause);
         waitOneButton = AddButton(buttons, "等待／前進一步", () => StepTicks(1));
-        AddButton(buttons, "另存新檔", Save);
-        AddButton(buttons, "另存SQLite新檔", SaveSqlite);
+        AddButton(buttons, "另存新檔", Save).Visible = !normalGame;
+        AddButton(buttons, normalGame ? "儲存進度" : "另存SQLite新檔", SaveSqlite);
         newSave = new Button { Text = "開新存檔（重設初始值）", TooltipText = "依config重建目前情境並儲存新檔；目前未儲存進度會重設，既有存檔保留。" };
         buttons.AddChild(newSave); newSave.Pressed += () => StartNewSave();
-        AddButton(buttons, "讀取本次存檔", Load);
+        newSave.Visible = !normalGame;
+        AddButton(buttons, "讀取本次存檔", Load).Visible = !normalGame;
+        if (normalGame) AddButton(buttons, "返回主選單", ConfirmReturnToGameMenu);
         AddButton(buttons, "選取存檔…", () => { savePicker.CurrentDir = ProjectSettings.GlobalizePath("user://saves"); savePicker.PopupCentered(new Vector2I(800, 500)); });
         savePicker = new FileDialog { Visible = false, FileMode = FileDialog.FileModeEnum.OpenFile, Access = FileDialog.AccessEnum.Filesystem, Filters = new[] { "*.json ; JSON世界存檔", "*.sqlite ; SQLite世界存檔", "*.db ; SQLite世界存檔" }, Title = "選取世界存檔" };
         AddChild(savePicker);
@@ -118,6 +129,7 @@ public partial class Main : Control
             Render();
         };
         waitTenButton = AddButton(buttons, "等待／前進十步", () => StepTicks(10));
+        waitOneButton.Visible = waitTenButton.Visible = !normalGame;
         rate = new OptionButton();
         foreach (string text in new[] { "1 倍速", "2 倍速", "4 倍速" }) rate.AddItem(text);
         rate.ItemSelected += index => { speed = index switch { 1 => 2, 2 => 4, _ => 1 }; Render(); };
@@ -130,6 +142,7 @@ public partial class Main : Control
         actorDetails = new Label();
         if (!playerView) panel.AddChild(actorDetails);
         var actions = AddButtonGroup(panel, "玩家行動");
+        actions.GetParent<Control>().GetParent<Control>().Visible = !normalGame;
         AddButton(actions, "轉移 10 錢財", SubmitPlayer);
         AddButton(actions, "玩家採藥", () => SubmitAction(ActionKind.Gather, "grove", "herb"));
         AddButton(actions, "購買回復藥物", () => SubmitAction(ActionKind.Buy, "market", engine.Snapshot().RecoveryResourceId));
@@ -139,7 +152,8 @@ public partial class Main : Control
         AddButton(actions, "玩家裝備武器", () => SubmitAction(ActionKind.EquipWeapon, "player", engine.Snapshot().Advancement?.WeaponId ?? "iron-sword"));
         AddButton(actions, "玩家卸下武器", () => SubmitAction(ActionKind.UnequipWeapon, "player", engine.Snapshot().Advancement?.WeaponId ?? "iron-sword"));
         AddButton(actions, "探索打怪副本", () => SubmitAction(ActionKind.ExploreDungeon, "dungeon", "combat"));
-        CreateCurrentScenarioControls(panel, playerView);
+        if (normalGame) AddGameStrategyControls(buttons);
+        else CreateCurrentScenarioControls(panel, playerView);
         var showHistory = new CheckButton { Text = "顯示歷史／專項情境" }; panel.AddChild(showHistory);
         var scenarios = AddButtonGroup(panel, "歷史／專項情境（重建目前世界，請先存檔）");
         var historyFrame = scenarios.GetParent().GetParent() as Control;
@@ -165,7 +179,7 @@ public partial class Main : Control
         AddButton(scenarios, "階段5 效能情境（100 NPC）", CreatePerformanceWorld);
         var tabs = new TabContainer { CustomMinimumSize = new Vector2(0, playerView ? 320 : 440), SizeFlagsVertical = SizeFlags.ExpandFill };
         if (playerView) AddPlayerPanels(panel,tabs); else panel.AddChild(tabs);
-        hexMap = new HexMapPanel { Name = "六角世界", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(hexMap);
+        hexMap = new HexMapPanel { Name = "六角世界", ObservationOnly = normalGame, ReadWorld = () => engine.Snapshot() }; tabs.AddChild(hexMap);
         hexMap.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "六角地圖指令已排隊，請推進 Tick 查看結果。"; };
         hexMap.EnterSect += () => tabs.CurrentTab = tabs.GetTabIdxFromControl(sectScene);
         siteScene = new SiteScenePanel { Name = "獨立場景", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(siteScene);
@@ -288,6 +302,7 @@ public partial class Main : Control
         governancePanel = new GovernancePanel { Name = "組織治理", PlayerKnowledgeOnly = playerView, ReadWorld = () => engine.Snapshot() }; tabs.AddChild(governancePanel);
         governancePanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "治理指令已排隊，推進 Tick 查看結果。"; };
         socialPanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "已排隊：" + intent.Kind + "；推進 Tick 後查看社交結果，NPC 不會被強制接受。"; };
+        if (normalGame) ConfigureGameTabs(tabs);
         Render();
         if (launchOptions.Contains("--journal-visibility-smoke"))
         {
@@ -390,7 +405,7 @@ public partial class Main : Control
         if (OS.GetCmdlineUserArgs().Contains("--expedition-smoke")) ExpeditionSmokeTest();
         if (OS.GetCmdlineUserArgs().Contains("--performance-smoke")) PerformanceSmokeTest();
         var args = OS.GetCmdlineUserArgs();
-        if (OS.HasFeature("playable_demo") || args.Contains("--playable-demo") || args.Contains("--playable-demo-smoke"))
+        if (openDemo)
             OpenPlayableDemo(args.Contains("--playable-demo-smoke"));
         if (args.Contains("--world-toolbar-smoke"))
             Callable.From(() => VerifyWorldToolbar(buttons, settingsButton)).CallDeferred();
@@ -1312,6 +1327,7 @@ public partial class Main : Control
             TimeSpan elapsed = step == 0 ? TimeSpan.FromSeconds(delta * speed) : TimeSpan.Zero;
             if (pump.Advance(elapsed, maxSteps: 1) == 0) break;
             observed = engine.Snapshot();
+            if (normalGame) QueueGameCombatStrategy(observed);
             ObserveCharacter(observed);
             if (PauseOnEventStop()) break;
         }
@@ -1324,7 +1340,12 @@ public partial class Main : Control
             paused = true;
             notice.Text = "請選擇合格角色；無可控角色時可讀檔或開新局。";
         }
-        else paused = !paused;
+        else
+        {
+            if (normalGame && paused && !engine.Snapshot().PlayerAutoSchedule)
+                engine.SetPlayerAutonomy(true);
+            paused = !paused;
+        }
 
         hexMap.Canvas.SetWorldPaused(paused);
         Render();
@@ -1585,7 +1606,11 @@ public partial class Main : Control
     {
         try
         {
-            var restored = new SimulationEngine(WorldStores.ForPath(path).Load(path));
+            var world = WorldStores.ForPath(path).Load(path);
+            if (normalGame && (world.Time?.ActionDriven is null ||
+                !world.Characters.Any(actor => actor.Id == world.ControlledCharacterId && actor.DemoRole is not null)))
+                throw new InvalidOperationException("此世界需在開發者沙盒中讀取。請選擇從正常遊戲建立的存檔。");
+            var restored = new SimulationEngine(world);
             engine = restored;
             hexMap.Canvas.ResetAvatarPosition();
             pump = new(engine, TimeSpan.FromMilliseconds(250), autonomous: true);
@@ -1641,6 +1666,7 @@ public partial class Main : Control
     private DemoSoundscape? demoSound;
     private void SubmitTracked(ActionIntent intent)
     {
+        if (normalGame) return;
         demoSound?.Operate();
         var world = engine.Snapshot();
         hexMap.Canvas.ClearSettledWork();
@@ -1710,8 +1736,11 @@ public partial class Main : Control
         demoMap.QueueRedraw();
         if (journal.IsVisibleInTree()) journal.Refresh(snapshot);
         if(engine.RequiresControlSelection)paused=true;
-        RefreshPlayerControlControls(snapshot);
-        RefreshRepair(snapshot);
+        if (!normalGame)
+        {
+            RefreshPlayerControlControls(snapshot);
+            RefreshRepair(snapshot);
+        }
         if (marketOrderWindow?.Visible == true) RefreshMarketOrderWindow(snapshot);
         autonomousPlayerToggle?.SetPressedNoSignal(snapshot.PlayerAutoSchedule);
         waitOneButton.Text = "等待" + GameTimeDisplay.Duration(snapshot, 1);
@@ -1791,6 +1820,11 @@ public partial class Main : Control
                 $"{funds}｜藥材 {Inventory.Balance(snapshot,actor.Id,"herb")}｜聲望 {actor.Reputation}";
             if (actor.DemoRole is { } role) actorDetails.Text += $"\n目前目標：{role.ActiveGoal}";
             actorDetails.Text += PlayerAutonomousStatus(snapshot);
+            if (normalGame)
+            {
+                actorDetails.Text += GameActivity(snapshot, actor.Id);
+                RefreshGameObservations(snapshot, actor);
+            }
             return;
         }
         var needs = CharacterDevelopment.Needs(actor, Inventory.Balance(snapshot, actor.Id, "spirit-stone"), Inventory.Balance(snapshot, actor.Id, "herb"), Inventory.Balance(snapshot, actor.Id, "pill"), snapshot.Rules);
