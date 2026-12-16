@@ -1600,6 +1600,12 @@ internal static class HexWorldTests
             retainedDelivery.Characters[index] = retainedCarrier;
             Check(DemoMarketTransport.Choose(retainedDelivery, retainedCarrier, DecisionSource.Npc) is null,
                 "A remembered bid dispatched stock reserved for later use");
+            var unsurveyed = WorldCodec.Clone(noBid);
+            unsurveyed.Characters[index] = retainedCarrier;
+            Check(inquiry!.DecisionDetail!.Contains($"（{item}）", StringComparison.Ordinal) &&
+                DemoMarketTransport.Survey(unsurveyed, retainedCarrier, DecisionSource.Npc)?.DecisionDetail?
+                    .Contains($"（{item}）", StringComparison.Ordinal) != true,
+                "A market survey used a resource whose entire stock was reserved.");
             var shipment = new SimulationEngine(delivery);
             shipment.Submit(trip!);
             long arrivedAt = checked(MarketOrders.Now(delivery) +

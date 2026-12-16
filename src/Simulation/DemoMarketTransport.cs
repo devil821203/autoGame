@@ -187,8 +187,10 @@ internal static class DemoMarketTransport
             DiscreteTime.SecondsPerStep(world));
         foreach (var (resource, batch) in materials.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
-            if (batch <= 0 || !market.Settings.BasePrices.ContainsKey(resource) ||
-                Inventory.Balance(world, actor.Id, resource) / batch <= minimum) continue;
+            if (batch <= 0 || !market.Settings.BasePrices.ContainsKey(resource)) continue;
+            long reserve = Math.Max(batch, InventoryGoal.MinimumHeld(actor, resource));
+            long surplus = Inventory.Balance(world, actor.Id, resource) - reserve;
+            if (surplus / batch < minimum) continue;
             if (facts?.TryGetValue(venue.Id + ":" + resource, out var prior) == true && now - prior.ObservedAt < quotePeriod)
                 continue;
             yield return resource;
