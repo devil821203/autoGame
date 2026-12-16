@@ -391,6 +391,48 @@ internal static class BatchMeasurementTests
         }
     }
 
+    private static void VerifySoakCheckpointRetention()
+    {
+        const ulong seed = 73419;
+        string root = Directory.CreateTempSubdirectory("d11-retention-").FullName;
+        string directory = Path.Combine(root, $"seed-{seed}");
+        string retained = Path.Combine(directory, "d11-retained");
+        try
+        {
+            Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 3, checkpointDays: 1, retainedCheckpoints: 3);
+            string initial = Directory.EnumerateFiles(retained, "day-000001-*.sqlite").Single();
+            string second = Directory.EnumerateFiles(retained, "day-000002-*.sqlite").Single();
+            string unrelated = Path.Combine(retained, $"day-000001-{Guid.NewGuid():N}");
+            const string foreignProof = "{\"Version\":1,\"Day\":1,\"ManifestSha256\":\"another-run\",\"CheckpointSha256\":\"unrelated\"}";
+            File.WriteAllText(unrelated + ".proof.json", foreignProof);
+            File.WriteAllText(unrelated + ".sqlite", "foreign checkpoint");
+
+            Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 4, checkpointDays: 1, retainedCheckpoints: 3);
+            string third = Directory.EnumerateFiles(retained, "day-000003-*.sqlite").Single();
+            Check(Cultivation.Headless.DemoSoakAudit.VerifyResumeCheckpoint(root, seed).Day == 4 &&
+                !File.Exists(initial) && File.ReadAllText(unrelated + ".proof.json") == foreignProof &&
+                File.ReadAllText(unrelated + ".sqlite") == "foreign checkpoint" &&
+                Directory.EnumerateFiles(directory, "day-*.json").Count() == 4,
+                "Rotation must retain the verified recent checkpoints and remove only superseded copies it owns");
+            Cultivation.Headless.DemoSoakAudit.CheckpointReport(second, Path.Combine(directory, "day-000002.json"));
+            Cultivation.Headless.DemoSoakAudit.CheckpointReport(third, Path.Combine(directory, "day-000003.json"));
+        }
+        finally
+        {
+            if (Directory.Exists(retained))
+            {
+                foreach (string file in Directory.EnumerateFiles(retained)) File.Delete(file);
+                Directory.Delete(retained);
+            }
+            if (Directory.Exists(directory))
+            {
+                foreach (string file in Directory.EnumerateFiles(directory)) File.Delete(file);
+                Directory.Delete(directory);
+            }
+            Directory.Delete(root);
+        }
+    }
+
     private static void VerifySmallGameCoverage()
     {
         var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
@@ -764,6 +806,7 @@ internal static class BatchMeasurementTests
         Clean(node);return node.ToJsonString();
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new(string,Action)[]{
+        ("D11 checkpoint rotation verifies retained copies and protects unrelated history", VerifySoakCheckpointRetention),
         ("D11 output budget pauses at a verified boundary and permits continuation with a new budget", VerifySoakBudgetPause),
         ("D11 read-only L0 checkpoint replays preserve the source and produce the same world", () =>
         {

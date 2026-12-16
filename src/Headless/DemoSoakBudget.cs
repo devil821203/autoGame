@@ -21,7 +21,7 @@ internal sealed class DemoSoakBudgetMonitor
         if (limits.OutputBytes is not null)
         {
             fileLengths = new(StringComparer.Ordinal);
-            foreach (string path in Directory.EnumerateFiles(directory)) Published(path);
+            Refresh(directory);
         }
         Console.WriteLine("D11_BUDGET_START " + JsonSerializer.Serialize(new
         {
@@ -36,6 +36,17 @@ internal sealed class DemoSoakBudgetMonitor
         long length = new FileInfo(path).Length;
         outputBytes = checked(outputBytes - fileLengths.GetValueOrDefault(path) + length);
         fileLengths[path] = length;
+    }
+
+    internal void Refresh(string directory)
+    {
+        if (fileLengths is null) return;
+        fileLengths.Clear();
+        outputBytes = 0;
+        foreach (string path in Directory.EnumerateFiles(directory)) Published(path);
+        string retained = Path.Combine(directory, SoakCheckpointHistory.DirectoryName);
+        if (Directory.Exists(retained) && (File.GetAttributes(retained) & FileAttributes.ReparsePoint) == 0)
+            foreach (string path in Directory.EnumerateFiles(retained)) Published(path);
     }
 
     internal bool ShouldPause(long day, int nextReportBytes = 0)

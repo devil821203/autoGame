@@ -17,20 +17,22 @@ public static class DemoSoak
 
     public static void RunLevel(string output, ulong seed, string name, int? stopAfterDay = null, bool diagnostics = false,
         bool compactDecisions = false, int? checkpointDays = null, CancellationToken cancellationToken = default,
-        bool compressCheckpoints = false, DemoSoakBudget? budget = null)
+        bool compressCheckpoints = false, DemoSoakBudget? budget = null, int retainedCheckpoints = 1)
     {
         var level = DemoSoakLevel.ForRun(name, checkpointDays, compressCheckpoints);
         if (level.DayLimit is int maximum && stopAfterDay > maximum)
             throw new ArgumentOutOfRangeException(nameof(stopAfterDay));
         Run(output, seed, level.Years, level.CheckpointDays, stopAfterDay ?? level.DayLimit, level, diagnostics,
-            compactDecisions, cancellationToken, budget);
+            compactDecisions, cancellationToken, budget, retainedCheckpoints);
     }
 
     private static void Run(string output, ulong seed, int years, int checkpointDays, int? stopAfterDay,
-        DemoSoakLevel? level, bool diagnostics, bool compactDecisions, CancellationToken cancellationToken, DemoSoakBudget? budget = null)
+        DemoSoakLevel? level, bool diagnostics, bool compactDecisions, CancellationToken cancellationToken,
+        DemoSoakBudget? budget = null, int retainedCheckpoints = 1)
     {
         if (years is not (1 or 10 or 50 or 100)) throw new ArgumentOutOfRangeException(nameof(years));
         if (checkpointDays is < 1 or > 120) throw new ArgumentOutOfRangeException(nameof(checkpointDays));
+        if (retainedCheckpoints is < 1 or > 3) throw new ArgumentOutOfRangeException(nameof(retainedCheckpoints));
         if (budget?.OutputBytes <= 0 || budget?.WallTime <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(budget));
         string root = Path.Combine(Path.GetFullPath(output), $"seed-{seed}");
         Directory.CreateDirectory(root);
@@ -44,6 +46,7 @@ public static class DemoSoak
             throw new InvalidDataException("Use the same level to continue this soak.");
         string? expectedContent = level?.VerifyManifest(root, seed, config, hasCheckpoint, compactDecisions);
         if (level is not null) budgetMonitor?.Published(Path.Combine(root, DemoSoakLevel.ManifestName));
+        var checkpointHistory = retainedCheckpoints > 1 ? new SoakCheckpointHistory(root, retainedCheckpoints) : null;
         var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(role => role.Id == "wanderer");
         long loadStarted = diagnostics ? Stopwatch.GetTimestamp() : 0;
         var world = hasCheckpoint ? store.Load(checkpoint) : level?.Name is "L2" or "L3"
@@ -161,10 +164,19 @@ public static class DemoSoak
                 // Release the live state before verifying a milestone by deserializing the entire world.
                 if (milestone || time == end || pauseAtBoundary) engine = null;
                 string? milestonePath = milestone ? Path.Combine(root, $"year-{day / daysPerYear}.sqlite") : null;
-                var verified = PublishCheckpoint(store, ref snapshot, checkpoint, milestonePath, level?.CompressCheckpoints == true);
+                var verified = PublishCheckpoint(store, ref snapshot, checkpoint, milestonePath, level?.CompressCheckpoints == true,
+                    checkpointHistory, checkpointDay);
                 checkpointDay = day;
-                budgetMonitor?.Published(checkpoint);
-                if (milestonePath is not null) budgetMonitor?.Published(milestonePath);
+                if (checkpointHistory is null)
+                {
+                    budgetMonitor?.Published(checkpoint);
+                    if (milestonePath is not null) budgetMonitor?.Published(milestonePath);
+                }
+                else
+                {
+                    checkpointHistory.Trim(day);
+                    budgetMonitor?.Refresh(root);
+                }
                 if (time < end && !pauseAtBoundary && verified is not null)
                     engine = new SimulationEngine(verified, captureEventTimings: diagnostics);
                 meter?.CheckpointFinished(checkpointStarted);
@@ -193,7 +205,7 @@ public static class DemoSoak
         (level?.Name == "L3" || day / daysPerYear is 1 or 10 or 50 or 100);
 
     private static WorldState? PublishCheckpoint(SqliteWorldStore store, ref WorldState? sample, string checkpoint,
-        string? milestone, bool compress)
+        string? milestone, bool compress, SoakCheckpointHistory? history, long previousDay)
     {
         if (sample is null) throw new ArgumentNullException(nameof(sample));
         string staged = Path.Combine(Path.GetDirectoryName(checkpoint)!, $"d11-{Guid.NewGuid():N}.sqlite");
@@ -205,6 +217,7 @@ public static class DemoSoak
             // Verification loads another complete world. Keep only the digest of the detached snapshot.
             sample = null;
             var verified = milestone is null ? null : PublishMilestone(store, expectedDigest!, staged, milestone);
+            history?.KeepPrevious(checkpoint, previousDay, staged, verified is not null);
             SoakCheckpointPublication.Replace(staged, checkpoint,
                 () => Console.WriteLine("D11_CHECKPOINT_WAIT reason=destination-in-use"));
             return verified;
