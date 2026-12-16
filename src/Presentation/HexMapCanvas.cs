@@ -9,6 +9,9 @@ public partial class HexMapCanvas : Control
     private readonly Font drawFont = PresentationFonts.Create();
     private Texture2D? wolfIcon;
     private readonly Dictionary<HexCoord, bool> monsterMarkers = [];
+    private readonly HashSet<HexCoord> cityMarkers = [];
+    private readonly HashSet<HexCoord> regionalResourceMarkers = [];
+    private ILookup<HexCoord, HexBuilding>? buildingMarkers;
     public event Action<HexCoord>? Selected;
     private WorldState? world;
     private Dictionary<HexCoord, HexTile> tilesByCell = [];
@@ -273,6 +276,16 @@ public partial class HexMapCanvas : Control
             freshWaterLevels.Clear();
         }
         monsterMarkers.Clear();
+        cityMarkers.Clear();
+        regionalResourceMarkers.Clear();
+        if (map is not null)
+        {
+            foreach (var site in map.Sites)
+                if (site.Kind == SiteKind.City) cityMarkers.Add(site.Anchor);
+            if (map.Regional is { } topology)
+                foreach (var region in topology.Regions) regionalResourceMarkers.Add(region.Resource);
+        }
+        buildingMarkers = map?.Buildings.Where(building => building.Status != BuildingStatus.Cancelled).ToLookup(building => building.Coord);
         if (snapshot.HexMap?.Ecology is { } ecology)
         {
             foreach (var group in ecology.Populations)
@@ -498,9 +511,9 @@ public partial class HexMapCanvas : Control
             }
             string icon = !ShowTerrain ? "" : tile.Terrain == HexTerrain.Ocean ? "海" : tile.Mountain ? "山" : tile.Terrain == HexTerrain.Lake ? "水" : tile.Forest ? "林" : "";
             if (tile.Settlement is not null) icon = tile.PlaceId == "sect" ? "宗" : tile.PlaceId == "town" ? "鎮" : "村";
-            if (map.Sites.Any(s => s.Anchor == tile.Coord && s.Kind == SiteKind.City)) icon = "城";
+            if (cityMarkers.Contains(tile.Coord)) icon = "城";
             if (tile.PlaceId is "alchemy" or "dungeon") icon = tile.PlaceId == "alchemy" ? "丹" : "險";
-            if (ShowResources && (tile.PlaceId == "grove" || map.Regional?.Regions.Any(r => r.Resource == tile.Coord) == true))
+            if (ShowResources && (tile.PlaceId == "grove" || regionalResourceMarkers.Contains(tile.Coord)))
                 icon = "藥";
             if (icon.Length > 0) Text(p + new Vector2(-8, 5), icon, Colors.White);
             if (ShowFreshWater)
@@ -517,7 +530,7 @@ public partial class HexMapCanvas : Control
                 DrawCircle(badge, 5 * zoom, new Color("263937"));
                 DrawCircle(badge, 3 * zoom, badgeColor);
             }
-            foreach (var b in map.Buildings.Where(b => b.Coord == tile.Coord && b.Status != BuildingStatus.Cancelled))
+            foreach (var b in buildingMarkers![tile.Coord])
                 DrawRect(new(p + new Vector2(7, -17) * zoom, new Vector2(9, 9) * zoom), b.Status == BuildingStatus.Complete ? Colors.White : Colors.Yellow);
         }
         if (ShowMonsters)
