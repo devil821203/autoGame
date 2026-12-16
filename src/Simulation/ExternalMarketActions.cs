@@ -22,7 +22,8 @@ public static class ExternalMarketActions
     }
     public static bool Handles(ActionKind k)=>k is ActionKind.ExternalMarketBuy or ActionKind.ExternalMarketSell;
     public static string Owner(ActionIntent i)=>i.OrganizationId??i.ActorId;
-    public static string? Validate(WorldState w,ActionIntent i, CharacterState? personalReserves = null)
+    public static string? Validate(WorldState w, ActionIntent i) => Validate(w, i, personalReserves: null);
+    internal static string? Validate(WorldState w,ActionIntent i, CharacterState? personalReserves)
     {
         if(w.ExternalMarket is not { } market||i.TargetId!=market.Rules.SettlementId||i.Quantity<=0||i.DurationTicks!=0||i.MissionId is not null)return "External market unavailable or invalid order";
         var actor=w.Characters.Single(c=>c.Id==i.ActorId);
