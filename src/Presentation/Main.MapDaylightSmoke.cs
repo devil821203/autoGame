@@ -50,7 +50,7 @@ public partial class Main
             await VerifyMapAvatarPause(canvas, sample, at);
             VerifyMapAvatarCatchup(canvas, sample, at);
             await VerifyMapAvatarFallback(viewport, canvas, sample);
-            VerifyMapWaistPart(canvas, sample);
+            await VerifyMapAccessoryLayers(viewport, canvas, sample);
             foreach (string appearance in new[] { "wanderer_male", "wanderer_female" })
             {
                 var activitySample = WorldCodec.Clone(sample);
@@ -386,7 +386,7 @@ public partial class Main
         catch(Exception error){ GD.PushError(error.ToString()); GetTree().Quit(1); }
     }
 
-    private static void VerifyMapWaistPart(HexMapCanvas canvas, WorldState sample)
+    private async Task VerifyMapAccessoryLayers(SubViewport viewport, HexMapCanvas canvas, WorldState sample)
     {
         const string variant = "wanderer_male_herbalist_pouch";
         if (DemoAppearanceCatalog.BaseId(variant) != "wanderer_male" ||
@@ -416,6 +416,43 @@ public partial class Main
         if (canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar").HasNode("WaistPart"))
             throw new InvalidOperationException("A plain base character retained a stale waist part.");
         GD.Print("MAP_WAIST_PART_PASS directions=4 occlusion=true saved_variant=true");
+
+        const string travelOutfit = "wanderer_female_bamboo_hat_and_pouch";
+        if (DemoAppearanceCatalog.BaseId(travelOutfit) != "wanderer_female")
+            throw new InvalidOperationException("The two-slot outfit lost its base appearance.");
+        world.Characters[index] = world.Characters[index] with { DemoAppearanceId = travelOutfit };
+        world = WorldCodec.Deserialize(WorldCodec.Serialize(world));
+        before = WorldCodec.Digest(world);
+        canvas.Refresh(world, null);
+        avatar = canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
+        part = avatar.GetNode<Sprite2D>("WaistPart");
+        var hat = avatar.GetNode<Sprite2D>("HeadPart");
+        crops.Clear();
+        foreach (Vector2 direction in poses)
+        {
+            avatar.Call("update_motion", direction * 100, false);
+            if (!hat.Visible || !part.Visible || hat.Texture is not AtlasTexture atlas || !crops.Add(atlas.Region) ||
+                hat.ZIndex <= part.ZIndex || hat.Position.Y >= part.Position.Y)
+                throw new InvalidOperationException("Head and waist layers did not draw independently in four directions.");
+        }
+        avatar.Call("update_motion", Vector2.Down * 100, false);
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        using (var image = viewport.GetTexture().GetImage())
+        {
+            string path = ProjectSettings.GlobalizePath("user://bamboo-hat-and-pouch.png");
+            if (image.SavePng(path) != Error.Ok) throw new IOException("Unable to save the accessory layer screenshot.");
+            GD.Print("MAP_ACCESSORY_CAPTURE " + path);
+        }
+        avatar.Call("update_activity", "gather", false);
+        if (hat.Visible || part.Visible || WorldCodec.Digest(world) != before)
+            throw new InvalidOperationException("The accessory layers leaked into a full-body activity or changed game state.");
+        world.Characters[index] = world.Characters[index] with { DemoAppearanceId = "wanderer_female_bamboo_hat" };
+        canvas.Refresh(world, null);
+        avatar = canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
+        if (!avatar.HasNode("HeadPart") || avatar.HasNode("WaistPart"))
+            throw new InvalidOperationException("The shared waist part was retained when changing to a head-only appearance.");
+        canvas.Refresh(sample, null);
+        GD.Print("MAP_ACCESSORY_LAYERS_PASS directions=4 slots=2 saved_variant=true");
     }
 
     private void VerifyShoreForageMapEntry(WorldState sample)

@@ -41,10 +41,26 @@
     }
   ],
   "accessory_variants": [
-    { "id": "wanderer_male_herbalist_pouch", "name": "行者・男・藥囊", "base": "wanderer_male", "part": "herbalist_sash_pouch_v01" },
-    { "id": "wanderer_female_herbalist_pouch", "name": "行者・女・藥囊", "base": "wanderer_female", "part": "herbalist_sash_pouch_v01" }
+    { "id": "wanderer_male_herbalist_pouch", "name": "行者・男・藥囊", "base": "wanderer_male", "parts": ["herbalist_sash_pouch_v01"] },
+    { "id": "wanderer_female_herbalist_pouch", "name": "行者・女・藥囊", "base": "wanderer_female", "parts": ["herbalist_sash_pouch_v01"] },
+    { "id": "wanderer_male_bamboo_hat", "name": "行者・男・竹笠", "base": "wanderer_male", "parts": ["traveler_bamboo_hat_v01"] },
+    { "id": "wanderer_female_bamboo_hat", "name": "行者・女・竹笠", "base": "wanderer_female", "parts": ["traveler_bamboo_hat_v01"] },
+    { "id": "wanderer_male_bamboo_hat_and_pouch", "name": "行者・男・竹笠與藥囊", "base": "wanderer_male", "parts": ["traveler_bamboo_hat_v01", "herbalist_sash_pouch_v01"] },
+    { "id": "wanderer_female_bamboo_hat_and_pouch", "name": "行者・女・竹笠與藥囊", "base": "wanderer_female", "parts": ["traveler_bamboo_hat_v01", "herbalist_sash_pouch_v01"] }
   ],
   "parts": {
+    "traveler_bamboo_hat_v01": {
+      "slot": "head",
+      "status": "placeholder",
+      "atlas": "res://assets/characters/parts/traveler_bamboo_hat_four_way_placeholder_v01.png",
+      "height": 26,
+      "directions": {
+        "down": { "rect": [73, 210, 466, 253], "anchor": [0, -79] },
+        "up": { "rect": [714, 842, 473, 255], "anchor": [0, -81] },
+        "left": { "rect": [738, 213, 447, 248], "anchor": [2, -81] },
+        "right": { "rect": [78, 842, 436, 243], "anchor": [-2, -81] }
+      }
+    },
     "herbalist_sash_pouch_v01": {
       "slot": "waist",
       "status": "placeholder",
