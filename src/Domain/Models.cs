@@ -108,6 +108,8 @@ public sealed record ActionIntent(string Id, string ActorId, string TargetId,
     public SettlementBarterPayment? BarterPayment { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? ClinicId { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public EquipmentSwap? EquipmentSwap { get; init; }
 }
 public sealed record QueuedIntent(long Sequence, ActionIntent Intent)
 {

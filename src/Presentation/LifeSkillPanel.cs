@@ -17,6 +17,9 @@ public partial class LifeSkillPanel : VBoxContainer
     private Button qiTonic = null!;
     private Button spiritTonic = null!;
     private Button equipmentLock = null!;
+    private OptionButton replacementSlots = null!;
+    private Button replaceEquipment = null!;
+    private readonly List<(string Item, EquipmentSwap Swap)> equipmentReplacements = [];
     private FoldableContainer shortcutFold = null!;
     private VBoxContainer shortcutRows = null!;
     private readonly List<(OptionButton Pick, Button Use, List<string> ItemIds)> shortcuts = [];
@@ -75,6 +78,18 @@ public partial class LifeSkillPanel : VBoxContainer
             string id = gearIds[equipment.Selected];
             EquipmentProtectionChanged?.Invoke(actor.Id, id, !EquipmentProtection.IsProtected(actor, id));
         };
+        replacementSlots = new OptionButton { Name = "EquipmentReplacementSlots", Visible = false };
+        replaceEquipment = new Button { Name = "ReplaceEquipment", Text = "確認更換", Visible = false };
+        gear.AddChild(replacementSlots);
+        gear.AddChild(replaceEquipment);
+        replacementSlots.ItemSelected += _ => RefreshReplacementButton(ReadWorld());
+        replaceEquipment.Pressed += () =>
+        {
+            int selection = replacementSlots.Selected;
+            if (selection < 0 || selection >= equipmentReplacements.Count) return;
+            var (item, swap) = equipmentReplacements[selection];
+            Requested?.Invoke(Intent(ReadWorld(), ActionKind.EquipCraftedItem, item) with { EquipmentSwap = swap });
+        };
         status=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart};AddChild(status);
         patients.ItemSelected+=_=>Refresh(ReadWorld());recipes.ItemSelected+=_=>Refresh(ReadWorld());equipment.ItemSelected+=_=>Refresh(ReadWorld());
     }
@@ -103,7 +118,7 @@ public partial class LifeSkillPanel : VBoxContainer
     public void Refresh(WorldState w)
     {
         if(info is null)return;
-        if(w.LifeSystem is not {} life){info.Text="此情境尚未啟用生活技能，請建立生活技能測試。";foreach(var c in controls)c.Button.Disabled=true;exceptionalOintment.Hide();gradedOintments.Hide();useGradedOintment.Hide();qiTonic.Hide();spiritTonic.Hide();equipmentLock.Hide();shortcutFold.Hide();return;}
+        if(w.LifeSystem is not {} life){info.Text="此情境尚未啟用生活技能，請建立生活技能測試。";foreach(var c in controls)c.Button.Disabled=true;exceptionalOintment.Hide();gradedOintments.Hide();useGradedOintment.Hide();qiTonic.Hide();spiritTonic.Hide();equipmentLock.Hide();replacementSlots.Hide();replaceEquipment.Hide();shortcutFold.Hide();return;}
         var a=w.Characters.Single(c=>c.Id==w.ControlledCharacterId);var s=a.LifeSkills??new();var r=w.LifeSkillRules!;
         RefreshTonic(qiTonic, life.TrueQiTonic, "真元");
         RefreshTonic(spiritTonic, life.SpiritTonic, "神元");
@@ -157,8 +172,52 @@ public partial class LifeSkillPanel : VBoxContainer
         equipmentLock.Text = equipmentLock.Visible && EquipmentProtection.IsProtected(a, gearIds[equipment.Selected])
             ? "解除鎖定" : "鎖定裝備";
         foreach(var c in controls){string? error=ActionValidator.Validate(w,Intent(w,c.Kind));c.Button.Disabled=error is not null;c.Button.TooltipText=error??"可提交，材料與AP於開始時驗證";}
+        RefreshEquipmentReplacements(w, life, a);
         status.Text="工作："+string.Join("；",life.Work.Where(t=>t.Intent.ActorId==a.Id).Select(t=>$"{t.Intent.Kind} 剩"+(t.DueAtSeconds is {} due?$"{Math.Max(0,due-w.Time!.DiscreteEvents!.WorldTime)}秒":GameTimeDisplay.Duration(w,t.DueTick-w.Clock.Tick))))+"\n藥效："+
             string.Join("；",life.Effects.Where(e=>e.ActorId==a.Id).Select(e=>$"下次回復{e.NextHealing(r)}，剩{e.Remaining}次（{(e.NextAtSeconds is {} next?$"下次還有{Math.Max(0,next-w.Time!.DiscreteEvents!.WorldTime)}秒":e.BattleId is null?GameTimeDisplay.Duration(w,1):"戰鬥輪末")}）"));
+    }
+
+    private void RefreshEquipmentReplacements(WorldState world, LifeSystemState life, CharacterState actor)
+    {
+        int previous = replacementSlots.Selected;
+        equipmentReplacements.Clear();
+        replacementSlots.Clear();
+        string item = Intent(world, ActionKind.EquipCraftedItem).ResourceId;
+        if (life.EnableEquipmentSwap && !EquipmentSlots.Contains(actor, item) &&
+            life.Equipment.SingleOrDefault(gear => gear.Id == item) is { } gear)
+        {
+            string? linked = EquipmentSlots.ConflictingHand(actor, gear, life) is { } hand ? EquipmentSlots.Equipped(actor, hand) : null;
+            foreach (var slot in EquipmentSlots.Destinations(gear.Slot))
+            {
+                string? current = EquipmentSlots.Equipped(actor, slot);
+                if (current is null && linked is null) continue;
+                equipmentReplacements.Add((item, new(slot, current, linked)));
+                string removed = string.Join("、", new[] { current, linked }.OfType<string>()
+                    .Select(id => world.Items.Single(definition => definition.Id == id).Name));
+                replacementSlots.AddItem($"{SlotName(slot)}｜卸下 {removed}");
+            }
+        }
+        replacementSlots.Visible = replaceEquipment.Visible = equipmentReplacements.Count != 0;
+        if (equipmentReplacements.Count == 0) return;
+        replacementSlots.Select(Math.Clamp(previous, 0, equipmentReplacements.Count - 1));
+        RefreshReplacementButton(world);
+
+        static string SlotName(EquipmentSlot slot) => slot switch
+        {
+            EquipmentSlot.Head => "頭部", EquipmentSlot.UpperBody => "上身", EquipmentSlot.LowerBody => "下身",
+            EquipmentSlot.Footwear => "鞋履", EquipmentSlot.MainHand => "主手", EquipmentSlot.OffHand => "副手",
+            EquipmentSlot.AccessoryOne => "飾品 1", EquipmentSlot.AccessoryTwo => "飾品 2", _ => slot.ToString()
+        };
+    }
+
+    private void RefreshReplacementButton(WorldState world)
+    {
+        int selection = replacementSlots.Selected;
+        if (selection < 0 || selection >= equipmentReplacements.Count) return;
+        var (item, swap) = equipmentReplacements[selection];
+        string? error = ActionValidator.Validate(world, Intent(world, ActionKind.EquipCraftedItem, item) with { EquipmentSwap = swap });
+        replaceEquipment.Disabled = error is not null;
+        replaceEquipment.TooltipText = error ?? "更換後，卸下的裝備仍會留在背包。";
     }
 
     private void RefreshMedicineShortcuts(WorldState world, LifeSystemState life, CharacterState actor)

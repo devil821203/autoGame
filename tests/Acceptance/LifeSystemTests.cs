@@ -715,6 +715,7 @@ internal static class LifeSystemTests
         ("QT-C04 ordinary equipment fills compatible slots and enforces two-handed conflicts", () =>
         {
             var world = World();
+            world.LifeSystem!.EnableEquipmentSwap = true;
             var baseRecipe = world.LifeSystem!.Recipes.Single(recipe => recipe.Id == "iron-sword");
             foreach (string material in baseRecipe.Inputs.Keys) Stock(world, "player", material, 100);
             foreach (string slot in new[] { "two-handed-weapon", "off-hand", "accessory" })
@@ -734,6 +735,37 @@ internal static class LifeSystemTests
             Begin(engine, I("equip-secondary", ActionKind.EquipCraftedItem, offHand));
             Check(ActionValidator.Validate(engine.Snapshot(), I("blocked-two", ActionKind.EquipCraftedItem, twoHanded)) is not null,
                 "Two-handed equipment displaced the off-hand item");
+            Begin(engine, I("craft-swap-main", ActionKind.CraftLifeItem, "iron-sword"));
+            Steps(engine, baseRecipe.Ticks);
+            const string mainHand = "gear:craft-swap-main";
+            var branch = new SimulationEngine(engine.Snapshot());
+            Begin(branch, I("equip-original-main", ActionKind.EquipCraftedItem, mainHand));
+            var replacing = I("swap-main-and-offhand", ActionKind.EquipCraftedItem, twoHanded) with
+            {
+                EquipmentSwap = new(EquipmentSlot.MainHand, mainHand, offHand)
+            };
+            var beforeSwap = branch.Snapshot();
+            var legacy = WorldCodec.Clone(beforeSwap);
+            legacy.LifeSystem!.EnableEquipmentSwap = false;
+            Check(ActionValidator.Validate(legacy, replacing) is not null &&
+                ActionValidator.Validate(beforeSwap, replacing with
+                {
+                    EquipmentSwap = replacing.EquipmentSwap! with { ExpectedOtherHand = null }
+                }) is not null, "The swap accepted a stale hand slot or ignored the old rule set");
+            beforeSwap.Pending.Add(new(beforeSwap.NextSequence++, replacing) { PlayerAutonomy = true });
+            var auto = new SimulationEngine(beforeSwap);
+            Check(auto.Step().Single(result => result.IntentId == replacing.Id).Accepted == false,
+                "The automatic planner could displace an explicitly selected item");
+            Begin(branch, replacing);
+            var swapped = WorldCodec.Deserialize(WorldCodec.Serialize(branch.Snapshot()));
+            WorldIntegrity.Validate(swapped);
+            var wearer = swapped.Characters.Single(actor => actor.Id == "player");
+            Check(EquipmentSlots.Equipped(wearer, EquipmentSlot.MainHand) == twoHanded &&
+                EquipmentSlots.OffHandLocked(wearer, swapped.LifeSystem!) &&
+                EquipmentSlots.Equipped(wearer, EquipmentSlot.OffHand) is null &&
+                new[] { mainHand, offHand, twoHanded }.All(id => Inventory.Balance(swapped, "player", id) == 1) &&
+                !swapped.Ledger.Any(entry => entry.ActionId == replacing.Id),
+                "Atomic replacement lost, duplicated or transferred displaced personal equipment");
             Begin(engine, I("remove-secondary", ActionKind.UnequipCraftedItem, offHand));
             Begin(engine, I("equip-two", ActionKind.EquipCraftedItem, twoHanded));
             Begin(engine, I("equip-first", ActionKind.EquipCraftedItem, first));

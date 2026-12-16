@@ -8,7 +8,7 @@ public partial class Main
     {
         try
         {
-            CreateLifeSkillWorld();var w=engine.Snapshot();w.PlayerAutoSchedule=false;engine=new(w);Render();
+            CreateLifeSkillWorld();var w=engine.Snapshot();w.PlayerAutoSchedule=false;w.LifeSystem!.EnableEquipmentSwap=true;engine=new(w);Render();
             if(w.LifeSystem is null||!lifeSkills.DisplayText.Contains("製藥Lv.0"))throw new InvalidOperationException("Life scenario missing");
             long initialOintment=Inventory.Balance(w,"player","ointment");
             lifeSkills.SelectRecipe("ointment");lifeSkills.Command(ActionKind.CraftLifeItem);for(int n=0;n<3;n++)engine.Step();Render();
@@ -28,6 +28,26 @@ public partial class Main
             characterAttributes.PopupCentered();
             if(WorldCodec.Digest(engine.Snapshot())!=digest||!characterAttributes.DisplayText.Contains("製藥：Lv.0｜熟練 10")||!characterJournal.DisplayText.Contains("開始觀察"))throw new InvalidOperationException("Life save or attributes failed");
             characterAttributes.Hide();
+            lifeSkills.SelectRecipe("iron-sword");
+            lifeSkills.Command(ActionKind.CraftLifeItem);
+            for (int n = 0; n < 4; n++) engine.Step();
+            Render();
+            var spare = engine.Snapshot().LifeSystem!.Equipment.Single(item => item.Id != gear.Id);
+            lifeSkills.SelectEquipment(spare.Id);
+            Render();
+            var slots = (OptionButton)lifeSkills.FindChild("EquipmentReplacementSlots", true, false);
+            var replace = (Button)lifeSkills.FindChild("ReplaceEquipment", true, false);
+            if (!slots.Visible || slots.ItemCount != 1 || !slots.GetItemText(0).Contains("主手") || !replace.Visible || replace.Disabled)
+                throw new InvalidOperationException("Equipment replacement controls did not name the occupied hand.");
+            replace.EmitSignal(BaseButton.SignalName.Pressed);
+            engine.Step();
+            Render();
+            var replaced = engine.Snapshot();
+            if (replaced.Characters.Single(item => item.Id == "player").CraftedWeaponId != spare.Id ||
+                Inventory.Balance(replaced, "player", gear.Id) != 1 || Inventory.Balance(replaced, "player", spare.Id) != 1 ||
+                !EquipmentProtection.IsProtected(replaced.Characters.Single(item => item.Id == "player"), gear.Id))
+                throw new InvalidOperationException("The confirmed equipment swap changed custody or removed the prior protection.");
+            GD.Print("LIFE_EQUIPMENT_SWAP_PASS");
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "pharmacist");
             var demo = PlayableDemoScenario.Create("藥膏介面驗收", 73419, role);
             int actorIndex = demo.Characters.FindIndex(actor => actor.Id == demo.ControlledCharacterId);

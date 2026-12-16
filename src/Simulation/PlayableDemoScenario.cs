@@ -117,6 +117,7 @@ public static class PlayableDemoScenario
         if (medicineSlots is < 1 or > LifeSystemState.MaximumMedicineShortcutSlots)
             throw new InvalidDataException($"{LifeSystemState.MedicineShortcutConfiguration}: invalid medicine shortcut capacity");
         world.LifeSystem.MedicineShortcutSlots = medicineSlots;
+        world.LifeSystem.EnableEquipmentSwap = true;
         DemoInjuries.EnableFresh(world, config);
         demoMarket.Settings.BasePrices.TryAdd("mineral", world.SettlementRules!.Prices.Single(price => price.Item == "mineral").Sell);
         world.HexMap.BuildingDefinitions.Add(config.Read<BuildingDefinition>("buildings/playable-demo-quarry.json"));

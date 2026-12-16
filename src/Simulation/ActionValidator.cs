@@ -43,6 +43,9 @@ public static class ActionValidator
         if (intent.Kind != ActionKind.SettlementBarter && intent.BarterPayment is not null)
             return "Unexpected barter payment";
         if (intent.Kind != ActionKind.BuildSettlement && intent.SettlementBuildPosition is not null) return "Unexpected settlement build position";
+        if (intent.EquipmentSwap is not null &&
+            (intent.Kind != ActionKind.EquipCraftedItem || intent.Source != DecisionSource.Player || autonomous))
+            return "須由本人明確指定更換的裝備格。";
         if (intent.ActorId is null) return "Unknown actor";
         var actor = actors is null ? world.Characters.SingleOrDefault(c => c.Id == intent.ActorId) : actors.GetValueOrDefault(intent.ActorId);
         if (actor is null) return "Unknown actor";

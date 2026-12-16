@@ -165,8 +165,10 @@ internal static class LifeActions
         if(gear is null||Inventory.Balance(w,a.Id,gear.Id)!=1)return "Equipment not owned";
         if (i.Kind == ActionKind.EquipCraftedItem)
         {
-            if (EquipmentSlots.Contains(a, gear.Id) || FindEquipSlot(a, gear, life) is null)
+            if (EquipmentSlots.Contains(a, gear.Id) || i.EquipmentSwap is null && FindEquipSlot(a, gear, life) is null)
                 return "This equipment is already in use or its slot is occupied";
+            if (i.EquipmentSwap is { } swap && !ValidEquipmentSwap(a, gear, life, swap))
+                return "指定格位、雙手占用或原裝備已變更，請重新確認。";
             var definition = life.Recipes.Single(recipe => recipe.Id == gear.DefinitionId);
             return CanUseEquipment(w, a, definition.EquipmentRequirements);
         }
@@ -228,15 +230,29 @@ internal static class LifeActions
             ActionExecutor.Emit(w,i.Id,"MedicineUsed",$"{a.Id}:{i.ResourceId}");return;
         }
         var g=life.Equipment.Single(g=>g.Id==i.ResourceId);bool equip=i.Kind==ActionKind.EquipCraftedItem;
-        var slot = equip ? FindEquipSlot(a, g, life)!.Value :
+        var slot = equip ? i.EquipmentSwap?.Destination ?? FindEquipSlot(a, g, life)!.Value :
             EquipmentSlots.Destinations(g.Slot).Single(candidate => EquipmentSlots.Equipped(a, candidate) == g.Id);
-        w.Characters[index] = slot switch
-        {
-            EquipmentSlot.MainHand => a with { CraftedWeaponId = equip ? g.Id : null },
-            EquipmentSlot.UpperBody => a with { EquippedArmorId = equip ? g.Id : null },
-            _ => a with { AdditionalEquipment = UpdateAdditionalEquipment(a, slot, equip ? g.Id : null) }
-        };
+        if (i.EquipmentSwap is not null && EquipmentSlots.ConflictingHand(a, g, life) is { } hand)
+            a = SetEquipment(a, hand, null);
+        w.Characters[index] = SetEquipment(a, slot, equip ? g.Id : null);
         RecomputeEquipment(w,a.Id);ActionExecutor.Emit(w,i.Id,"LifeEquipmentChanged",$"{a.Id}:{i.Kind}:{g.Id}");
+    }
+
+    private static CharacterState SetEquipment(CharacterState actor, EquipmentSlot slot, string? id) =>
+        slot switch
+        {
+            EquipmentSlot.MainHand => actor with { CraftedWeaponId = id, EquippedWeaponId = null },
+            EquipmentSlot.UpperBody => actor with { EquippedArmorId = id },
+            _ => actor with { AdditionalEquipment = UpdateAdditionalEquipment(actor, slot, id) }
+        };
+
+    private static bool ValidEquipmentSwap(CharacterState actor, CraftedEquipment gear, LifeSystemState life, EquipmentSwap swap)
+    {
+        if (!life.EnableEquipmentSwap || !EquipmentSlots.Destinations(gear.Slot).Contains(swap.Destination))
+            return false;
+        string? other = EquipmentSlots.ConflictingHand(actor, gear, life) is { } hand ? EquipmentSlots.Equipped(actor, hand) : null;
+        return (swap.ExpectedItem is not null || swap.ExpectedOtherHand is not null) &&
+            swap.ExpectedItem == EquipmentSlots.Equipped(actor, swap.Destination) && swap.ExpectedOtherHand == other;
     }
     private static EquipmentSlot? FindEquipSlot(CharacterState actor, CraftedEquipment gear, LifeSystemState life)
     {
@@ -253,7 +269,7 @@ internal static class LifeActions
     {
         SortedDictionary<EquipmentSlot, string> items = actor.AdditionalEquipment is { } existing ? new(existing) : [];
         if (id is null) items.Remove(slot);
-        else items.Add(slot, id);
+        else items[slot] = id;
         return items.Count == 0 ? null : items;
     }
     internal static void RecomputeEquipment(WorldState w,string id)
