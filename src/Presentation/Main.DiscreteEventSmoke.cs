@@ -36,9 +36,12 @@ public partial class Main
             if (!paused || engine.WorldTimeSeconds != 1020) throw new Exception("Frame pump ignored important stop");
             if (observed is null || WorldCodec.Digest(observed) != WorldCodec.Digest(engine.Snapshot()))
                 throw new InvalidOperationException("Presentation did not receive the exact last observed simulation snapshot.");
+            string characterHistory = characterJournal.DisplayText;
             Render(visiblePanelsOnly: true, observed: observed);
             if (!status.Text.Contains("事件時間 1020秒") || WorldCodec.Digest(observed) != WorldCodec.Digest(engine.Snapshot()))
                 throw new InvalidOperationException("Reusing the frame snapshot hid the blocking event or changed the world.");
+            if (characterJournal.DisplayText != characterHistory)
+                throw new InvalidOperationException("Reusing the frame snapshot changed the already observed character history.");
             GD.Print("DISCRETE_EVENTS_UI_SMOKE_PASS: second clock, exact blocker, real batch, snapshot resume");
             GetTree().Quit();
         }

@@ -1697,16 +1697,16 @@ public partial class Main : Control
     private void Render(bool visiblePanelsOnly, WorldState? observed = null)
     {
         ulong start = renderSamples is null ? 0 : Time.GetTicksUsec();
-        RefreshWorldPanels(visiblePanelsOnly, observed ?? RenderSnapshot());
+        RefreshWorldPanels(visiblePanelsOnly, observed ?? RenderSnapshot(), characterAlreadyObserved: observed is not null);
         if (renderSamples is { } samples) samples.Add((Time.GetTicksUsec() - start) / 1000d);
     }
 
-    private void RefreshWorldPanels(bool visiblePanelsOnly, WorldState snapshot)
+    private void RefreshWorldPanels(bool visiblePanelsOnly, WorldState snapshot, bool characterAlreadyObserved)
     {
         demoSound?.Observe(snapshot,engine);
         Inventory.BeginFrame(snapshot);
         RefreshPlayableDemoGuide(snapshot);
-        ObserveCharacter(snapshot);
+        if (!characterAlreadyObserved) ObserveCharacter(snapshot);
         demoMap.QueueRedraw();
         if (journal.IsVisibleInTree()) journal.Refresh(snapshot);
         if(engine.RequiresControlSelection)paused=true;
