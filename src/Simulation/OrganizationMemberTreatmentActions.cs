@@ -10,7 +10,8 @@ internal static class OrganizationMemberTreatmentActions
             { Health: > 0, Hostile: false, Position: OrganizationPosition.Member, Aspiration: Aspiration.Wealth,
                 OrganizationId: { } organization, MemberExperience: { } experience } ||
             world.SocialRules?.MemberTreatment?.VoluntaryExit is not { } limits ||
-            experience.OrganizationId != organization || experience.Loyalty > limits.MaximumLoyalty ||
+            experience.OrganizationId != organization ||
+            (world.DemoCreeds?.Recognition(world, actor)?.EffectiveLoyalty ?? experience.Loyalty) > limits.MaximumLoyalty ||
             experience.Satisfaction > limits.MaximumSatisfaction ||
             Inventory.Balance(world, actor.Id, "spirit-stone") < actor.DesiredStones ||
             Inventory.Balance(world, actor.Id, "contribution") > 0 ||

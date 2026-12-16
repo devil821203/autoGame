@@ -63,10 +63,15 @@ internal static class GovernanceActions
                 creedChanged = !prior.OrderBy(id => id, StringComparer.Ordinal).SequenceEqual(selected);
                 if (creedChanged)
                 {
+                    var members = w.Characters.Where(actor => actor.OrganizationId == organization.Id).ToArray();
+                    var previousRecognition = members.Select(actor => w.DemoCreeds?.Recognition(w, actor)).ToArray();
                     w.Organizations[ownerIndex] = organization with { CreedIds = selected.Length == 0 ? null : selected };
+                    var currentRecognition = members.Select(actor => w.DemoCreeds?.Recognition(w, actor)).ToArray();
                     ActionExecutor.Emit(w, i.Id, "OrganizationCreedsChanged", System.Text.Json.JsonSerializer.Serialize(new
                     {
-                        Organization = organization.Id, Previous = prior, Selected = selected
+                        Organization = organization.Id, Previous = prior, Selected = selected,
+                        RecognizingMembersBefore = previousRecognition.Count(entry => entry is not null),
+                        RecognizingMembersAfter = currentRecognition.Count(entry => entry is not null)
                     }));
                 }
             }

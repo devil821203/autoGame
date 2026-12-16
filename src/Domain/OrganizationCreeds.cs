@@ -3,7 +3,13 @@ namespace Cultivation.Domain;
 public enum OrganizationCreedEffectScope { SameFamilyMember }
 
 public sealed record OrganizationCreedEffect(OrganizationCreedEffectScope Scope, string StackingGroup,
-    int AffinityGainUnits, int MaximumAbsoluteEffect);
+    int AffinityGainUnits, int MaximumAbsoluteEffect)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int LoyaltyBenefitUnits { get; init; }
+}
+
+public sealed record OrganizationCreedRecognition(int EffectiveLoyalty, string[] CreedNames);
 
 public sealed record OrganizationCreedDefinition(string Id, string Name, string Description, int Version,
     OrganizationKind[] Templates, int CapacityCost, string? ExclusiveGroup, long MinimumReputation,
@@ -24,7 +30,8 @@ public sealed record OrganizationCreedCatalog(Dictionary<OrganizationKind, int> 
                 definition.Templates.Any(kind => !Capacity.TryGetValue(kind, out int limit) || limit < definition.CapacityCost) ||
                 definition.Effects is not { Length: > 0 } || definition.Effects.Any(effect => effect is null ||
                     !Enum.IsDefined(effect.Scope) || string.IsNullOrWhiteSpace(effect.StackingGroup) ||
-                    effect.AffinityGainUnits is < -100 or 0 or > 100 || effect.MaximumAbsoluteEffect is < 1 or > 100 ||
+                    effect.AffinityGainUnits is < -100 or > 100 || effect.LoyaltyBenefitUnits is < -100 or > 100 ||
+                    effect.AffinityGainUnits == 0 && effect.LoyaltyBenefitUnits == 0 || effect.MaximumAbsoluteEffect is < 1 or > 100 ||
                     effect.Scope == OrganizationCreedEffectScope.SameFamilyMember && definition.Templates.Any(kind => kind != OrganizationKind.Clan))) ||
             Definitions.Select(definition => definition.Id).Distinct(StringComparer.Ordinal).Count() != Definitions.Length)
             throw new InvalidDataException($"{ConfigurationPath}: invalid creed ID, template, capacity or effect.");
@@ -73,5 +80,30 @@ public sealed record OrganizationCreedCatalog(Dictionary<OrganizationKind, int> 
             affinity += Math.Clamp(amount, -maximum, maximum);
         }
         return relationship with { Affinity = (int)Math.Clamp(affinity, -100, 100) };
+    }
+
+    public OrganizationCreedRecognition? Recognition(WorldState world, CharacterState actor)
+    {
+        if (actor.OrganizationId is not { } owner ||
+            actor.Position is not (OrganizationPosition.Leader or OrganizationPosition.Elder or OrganizationPosition.Member) ||
+            world.SocialRules?.MemberTreatment is not { } treatment ||
+            world.Organizations.SingleOrDefault(organization => organization.Id == owner) is not
+                { ClanIdentity: { } family, CreedIds.Count: > 0 } organization ||
+            world.ClanPeople?.Any(person => person.CharacterId == actor.Id && person.FamilyId == family.FamilyId) != true)
+            return null;
+
+        var effects = Definitions.Where(definition => organization.CreedIds!.Contains(definition.Id, StringComparer.Ordinal))
+            .SelectMany(definition => definition.Effects.Where(effect => effect.Scope == OrganizationCreedEffectScope.SameFamilyMember &&
+                effect.LoyaltyBenefitUnits != 0).Select(effect => (definition.Name, Effect: effect))).ToArray();
+        if (effects.Length == 0) return null;
+
+        long loyalty = actor.MemberExperience?.Loyalty ?? treatment.StartingLoyalty;
+        foreach (var group in effects.GroupBy(entry => entry.Effect.StackingGroup, StringComparer.Ordinal))
+        {
+            long delta = group.Sum(entry => (long)entry.Effect.LoyaltyBenefitUnits * treatment.BenefitLoyalty);
+            int cap = group.Min(entry => entry.Effect.MaximumAbsoluteEffect);
+            loyalty += Math.Clamp(delta, -cap, cap);
+        }
+        return new((int)Math.Clamp(loyalty, 0, 100), effects.Select(entry => entry.Name).Distinct(StringComparer.Ordinal).ToArray());
     }
 }

@@ -123,6 +123,8 @@ public partial class CharacterAttributesWindow : Window
         }
         // New persisted character fields remain visible even before their translated labels are added.
         foreach(var p in properties.Where(p=>!displayed.Contains(p.Name))) lines.Add($"{p.Name}：{Value(p.GetValue(a))}");
+        if (w.DemoCreeds?.Recognition(w, a) is { } recognition)
+            lines.Add($"信條認同：{string.Join("、", recognition.CreedNames)}｜有效忠誠 {recognition.EffectiveLoyalty}/100");
         var stats=CharacterProgression.Stats(a,w.Advancement); var growth=CharacterGrowthCalculator.Modifiers(w,a);
         lines.Add("\n【目前生效數值（共用核心計算）】");
         lines.Add($"攻擊：{stats.Attack}｜防禦：{stats.Defense}｜狀態：{(a.SeverelyInjured?"重傷":Value(stats.Condition))}");

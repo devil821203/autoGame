@@ -4,8 +4,8 @@
     {
       "Id": "bloodline-tradition",
       "Name": "血脈傳承",
-      "Description": "與本族親屬相處時，有效好感增加一份既有互動好感值。",
-      "Version": 1,
+      "Description": "與本族親屬相處時，有效好感增加一份既有互動好感值；本族在職成員認同此信條時，有效忠誠增加一份既有福利忠誠值。",
+      "Version": 2,
       "Templates": ["Clan"],
       "CapacityCost": 1,
       "ExclusiveGroup": "clan-tradition",
@@ -15,6 +15,7 @@
           "Scope": "SameFamilyMember",
           "StackingGroup": "clan-affinity",
           "AffinityGainUnits": 1,
+          "LoyaltyBenefitUnits": 1,
           "MaximumAbsoluteEffect": 100
         }
       ]

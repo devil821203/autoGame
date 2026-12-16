@@ -325,6 +325,25 @@ internal static class HexWorldTests
             var relation = joined.Relationships.Single(row => row.FromId == founder && row.ToId == locals[1].Id);
             var normal = SocialRelationshipValues.Current(joined, relation);
             var effective = SocialRelationshipValues.Effective(joined, relation);
+            var member = joined.Characters.Single(actor => actor.Id == locals[1].Id);
+            var treatment = joined.SocialRules!.MemberTreatment!;
+            int baseLoyalty = member.MemberExperience?.Loyalty ?? treatment.StartingLoyalty;
+            var recognition = joined.DemoCreeds!.Recognition(joined, member);
+            Check(recognition is not null && recognition.EffectiveLoyalty == Math.Clamp(baseLoyalty + treatment.BenefitLoyalty, 0, 100) &&
+                recognition.CreedNames.SequenceEqual([firstCreed.Name]) &&
+                joined.DemoCreeds.Recognition(joined, joined.Characters.Single(actor => actor.Id == locals[0].Id)) is null &&
+                joined.DemoCreeds.Recognition(joined, member)?.EffectiveLoyalty == recognition.EffectiveLoyalty,
+                "Fixed creed recognition did not preserve loyalty or respect family membership.");
+            var priorCreed = WorldCodec.Clone(joined);
+            priorCreed.DemoCreeds = priorCreed.DemoCreeds! with
+            {
+                Definitions = [firstCreed with { Version = 1,
+                    Effects = firstCreed.Effects.Select(effect => effect with { LoyaltyBenefitUnits = 0 }).ToArray() }]
+            };
+            priorCreed = WorldCodec.Clone(priorCreed);
+            WorldIntegrity.Validate(priorCreed);
+            Check(priorCreed.DemoCreeds!.Recognition(priorCreed, member) is null,
+                "An older serialized creed gained a new loyalty effect.");
             Check(effective.Affinity == Math.Clamp(normal.Affinity + joined.SocialRules!.AffinityGain, -100, 100) &&
                 SocialRelationshipValues.Effective(joined, relation) == effective &&
                 SocialRelationshipValues.Effective(joined, new(founder, locals[0].Id)).Affinity == 0 &&
@@ -345,7 +364,9 @@ internal static class HexWorldTests
             var changed = engine.Snapshot();
             Check(changed.Organizations.Single(org => org.Id == organization.Id).CreedIds is null &&
                 changed.Events.Count(entry => entry.ActionId == removeCreed.Id && entry.Kind == "OrganizationCreedsChanged") == 1 &&
-                SocialRelationshipValues.Effective(changed, relation) == SocialRelationshipValues.Current(changed, relation),
+                SocialRelationshipValues.Effective(changed, relation) == SocialRelationshipValues.Current(changed, relation) &&
+                changed.DemoCreeds!.Recognition(changed, member) is null &&
+                changed.Characters.Single(actor => actor.Id == member.Id).MemberExperience == member.MemberExperience,
                 "Authorized removal failed to record its event and recompute the effective relationship");
             joined.ClanPeople!.RemoveAll(person => person.Id == parent);
             try { WorldIntegrity.Validate(joined); throw new Exception("A lost abstract parent was silently accepted."); }
