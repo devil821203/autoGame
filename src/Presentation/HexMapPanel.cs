@@ -12,6 +12,7 @@ public partial class HexMapPanel : VBoxContainer
     public event Action? EnterSect;
     public event Action<string>? EnterSite;
     public event Action<HexCoord>? EstablishSiteRequested;
+    public event Action<HexCoord, OrganizationKind, string>? OrganizationFoundingRequested;
     public event Action<string>? CloseSiteRequested;
     public event Action<HexCoord, string>? TransferOffered;
     public event Action<HexCoord, bool>? TransferResponded;
@@ -22,6 +23,11 @@ public partial class HexMapPanel : VBoxContainer
     private Button siteEnter = null!;
     private Button siteEstablish = null!;
     private Button siteClose = null!;
+    private HFlowContainer foundingRow = null!;
+    private LineEdit foundingName = null!;
+    private OptionButton foundingType = null!;
+    private Button foundOrganization = null!;
+    private readonly (OrganizationKind Kind, string Name)[] foundingTypes = DemoOrganizationFounding.Choices.ToArray();
     private List<string> siteIds = [];
     private OptionButton regions=null!;
     private List<string> regionIds=[];
@@ -123,6 +129,22 @@ public partial class HexMapPanel : VBoxContainer
         siteEnter = Add(row, "進入選取場景", EnterSelectedSite);
         siteEstablish = Add(row, "建立組織據點", EstablishSelectedSite);
         siteClose = Add(row, "關閉選取據點", CloseSelectedSite);
+        foundingRow = new HFlowContainer { Visible = false };
+        AddChild(foundingRow);
+        foundingType = new OptionButton { Name = "FoundingOrganizationType" };
+        foreach (var option in foundingTypes) foundingType.AddItem(option.Name);
+        foundingName = new LineEdit { Name = "FoundingOrganizationName", PlaceholderText = "組織名稱", MaxLength = 32 };
+        foundingName.CustomMinimumSize = new(140, 0);
+        foundingRow.AddChild(foundingType);
+        foundingRow.AddChild(foundingName);
+        foundOrganization = Add(foundingRow, "創立獨立組織", () =>
+        {
+            if (Selection is { } cell && foundingType.Selected >= 0)
+                OrganizationFoundingRequested?.Invoke(cell, foundingTypes[foundingType.Selected].Kind, foundingName.Text);
+        });
+        foundOrganization.Name = "FoundIndependentOrganization";
+        foundingType.ItemSelected += _ => RefreshFounding(ReadWorld());
+        foundingName.TextChanged += _ => RefreshFounding(ReadWorld());
         transferRecipient = new OptionButton(); transferRow.AddChild(transferRecipient);
         transferOffer = Add(transferRow, "提出移交", () => {
             if (Selection is { } cell && transferRecipient.Selected is var index && index >= 0 && index < transferIds.Length)
@@ -139,6 +161,16 @@ public partial class HexMapPanel : VBoxContainer
     private static Button Add(Container row, string text, Action action)
     { var button = new Button { Text = text }; row.AddChild(button); button.Pressed += action; return button; }
     public void Select(HexCoord coord) { Selection = coord; Refresh(ReadWorld()); }
+
+    private void RefreshFounding(WorldState world)
+    {
+        foundingRow.Visible = Selection is { } cell && DemoOrganizationFounding.CanOffer(world, cell);
+        if (!foundingRow.Visible || Selection is not { } position || foundingType.Selected < 0) return;
+        string? error = DemoOrganizationFounding.Validate(world, world.ControlledCharacterId, position,
+            foundingTypes[foundingType.Selected].Kind, foundingName.Text);
+        foundOrganization.Disabled = error is not null;
+        foundOrganization.TooltipText = error ?? "由本人支付建舵費用，僅取得當前一格作為起始據點。";
+    }
     private void Respond(bool accept)
     {
         if (Selection is { } cell && CanInspect(ReadWorld(), cell)) TransferResponded?.Invoke(cell, accept);
@@ -445,6 +477,7 @@ public partial class HexMapPanel : VBoxContainer
         openPrivateClinic.Visible = false;
         homeStorageRow.Visible = false;
         spiritMine.Visible = false;
+        foundingRow.Visible = false;
         spiritLayer.Visible = map?.DemoSpiritField is not null;
         requireTravelRations.Visible = map is not null && w.Time?.TravelRations is not null;
         knowledgeBox.Visible = !w.Characters.Any(actor => actor.DemoRole is not null);
@@ -523,6 +556,7 @@ public partial class HexMapPanel : VBoxContainer
         siteEnter.Disabled = siteChoices.Selected < 0 || !SceneSites.CanEnter(w, sites[siteChoices.Selected]);
         siteEstablish.Disabled = !MayEstablish(w, tile.Coord);
         siteClose.Disabled = siteChoices.Selected < 0 || !MayClose(w, sites[siteChoices.Selected]);
+        RefreshFounding(w);
         string TerrainName(HexTerrain terrain) => terrain switch { HexTerrain.Lake => "湖泊", HexTerrain.Ocean => "海洋", HexTerrain.Desert => "沙漠", _ => "平原" };
         string StatusName(BuildingStatus status) => status switch { BuildingStatus.Constructing => "施工中", BuildingStatus.Complete => "已完工", BuildingStatus.Suspended => "停工", _ => "已取消" };
         string Org(string? id) => id is null ? "無" : w.Organizations.Single(o => o.Id == id).Name;

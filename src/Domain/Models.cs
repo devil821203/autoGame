@@ -96,7 +96,13 @@ public sealed record EconomyRules(long HerbPrice = 4, long PillPrice = 15,
     double MaximumSkillBonus = 0.2, int HealingPerPill = 40,
     long MemoryTicks = 20, long PlanLifetimeTicks = 30, int DecisionBudget = 12,
     long GatheringExperiencePerSpeedLevel = 10, double GrowthUtilityMultiplier = 1, bool KeepGrowthPill = false);
-public sealed record OrganizationState(string Id, string Name, string? LeaderId = null, string RegionId = "valley", OrganizationKind Kind = OrganizationKind.Sect);
+public sealed record OrganizationState(string Id, string Name, string? LeaderId = null, string RegionId = "valley", OrganizationKind Kind = OrganizationKind.Sect)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public OrganizationFoundingReceipt? Founding { get; init; }
+}
+
+public sealed record OrganizationFoundingReceipt(string ActionId, string FounderId, string SiteId, HexCoord Position, long Tick);
 public readonly record struct SimulationTick(long Value);
 public sealed record GameClock(long Tick, int SimulatedSecondsPerTick);
 public sealed record ActionIntent(string Id, string ActorId, string TargetId,

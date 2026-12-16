@@ -33,10 +33,54 @@ public partial class Main
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (WorldCodec.Digest(engine.Snapshot()) != digest) throw new InvalidOperationException("Drawing advanced simulation");
             await VerifyVisibleTravelRisk();
+            VerifyIndependentOrganizationFounding(tabs);
             GD.Print("HEX_WORLD_UI_SMOKE_PASS: map, tile selection, travel, internal scene, construction/refund, save/load, draw without Tick advancement");
             GetTree().Quit();
         }
         catch (Exception error) { GD.PrintErr("HEX_WORLD_UI_SMOKE_FAIL: " + error); GetTree().Quit(1); }
+    }
+
+    private void VerifyIndependentOrganizationFounding(TabContainer tabs)
+    {
+        var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+            .Single(item => item.Id == "wanderer");
+        var world = PlayableDemoScenario.Create("獨立創立視窗驗收", 73419, role);
+        var map = world.HexMap!;
+        string founder = world.ControlledCharacterId;
+        int index = world.Characters.FindIndex(actor => actor.Id == founder);
+        var local = map.Regional!.Regions[0];
+        var cell = map.Tiles.First(tile => tile.PlaceId is null && tile.Settlement is null &&
+            tile.LocalOrganizationId is null && HexNavigation.Passable(tile) && RegionGeometry.At(map, tile.Coord)?.Id == local.Id &&
+            !world.Settlements.Any(settlement => settlement.Territory.Contains(tile.Coord)) &&
+            !map.Buildings.Any(item => item.Coord == tile.Coord) &&
+            SceneSites.AllowsIndependentCenter(tile.Coord, map.Sites.Select(site => site.Anchor))).Coord;
+        var costs = world.OrganizationSiteRules!;
+        world.Characters[index] = world.Characters[index] with { HexPosition = cell, RegionId = local.Id, DemoLocationId = cell.ToString() };
+        world.Ledger.Add(new(world.NextSequence++, 0, "ui-founding-money", "$genesis", founder, "spirit-stone", costs.ConstructionStones, "Genesis"));
+        world.Ledger.Add(new(world.NextSequence++, 0, "ui-founding-wood", "$genesis", founder, "wood", costs.ConstructionWood, "Genesis"));
+        engine = new(world);
+        tabs.CurrentTab = tabs.GetTabIdxFromControl(hexMap);
+        hexMap.Select(cell);
+        var type = (OptionButton)hexMap.FindChild("FoundingOrganizationType", true, false);
+        var name = (LineEdit)hexMap.FindChild("FoundingOrganizationName", true, false);
+        var submit = (Button)hexMap.FindChild("FoundIndependentOrganization", true, false);
+        int merchants = Enumerable.Range(0, type.ItemCount).Single(choice => type.GetItemText(choice) == "商會");
+        type.Select(merchants);
+        type.EmitSignal(OptionButton.SignalName.ItemSelected, merchants);
+        if (!submit.IsVisibleInTree() || !submit.Disabled)
+            throw new InvalidOperationException("A valid home cell did not expose founding with a name requirement.");
+        name.Text = "青溪商會";
+        name.EmitSignal(LineEdit.SignalName.TextChanged, name.Text);
+        if (submit.Disabled) throw new InvalidOperationException("The funded independent guild could not be founded.");
+        submit.EmitSignal(Button.SignalName.Pressed);
+        var created = engine.Snapshot();
+        var organization = created.Organizations.Single(item => item.Founding is not null);
+        if (organization.Kind != OrganizationKind.MerchantGuild || organization.LeaderId != founder ||
+            SceneSites.PlayerManagedSite(created)?.Anchor != cell || submit.IsVisibleInTree() ||
+            Inventory.Balance(created, founder, "spirit-stone") != Inventory.Balance(world, founder, "spirit-stone") - costs.ConstructionStones ||
+            Inventory.Balance(created, founder, "wood") != Inventory.Balance(world, founder, "wood") - costs.ConstructionWood)
+            throw new InvalidOperationException("The map foundation did not establish the chosen guild or disable repeat founding.");
+        GD.Print("HEX_FOUND_INDEPENDENT_PASS kind=MerchantGuild real_site=true paid=true");
     }
 
     private async Task VerifyVisibleTravelRisk()

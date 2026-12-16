@@ -180,6 +180,11 @@ public partial class Main : Control
             if (siteScene.Enter(id)) tabs.CurrentTab = tabs.GetTabIdxFromControl(siteScene);
         };
         hexMap.EstablishSiteRequested += EstablishSelectedHexSite;
+        hexMap.OrganizationFoundingRequested += (position, kind, name) =>
+        {
+            notice.Text = engine.FoundIndependentOrganization(position, kind, name) ?? "已建立獨立組織。";
+            Render();
+        };
         hexMap.CloseSiteRequested += CloseSelectedHexSite;
         hexMap.TransferOffered += (cell, recipient) => { notice.Text = engine.OfferHexTransfer(cell, recipient) ?? "已提出移交，等待對方確認。"; Render(); };
         hexMap.TransferResponded += (cell, accepted) => { notice.Text = engine.RespondToHexTransfer(cell, accepted) ?? (accepted ? "領地已移交。" : "領地移交已拒絕。"); Render(); };

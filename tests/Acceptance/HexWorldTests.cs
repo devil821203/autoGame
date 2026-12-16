@@ -101,6 +101,83 @@ internal static class HexWorldTests
                 if (!placed) Check(WorldCodec.Digest(engine.Snapshot()) == before, "Rejected site changed the world");
             }
         }),
+        ("QT-E02 independent founding uses real payment, the founder's land and each supported template", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("創立組織驗收", 73419, role, config);
+            var map = world.HexMap!;
+            string founder = world.ControlledCharacterId;
+            int index = world.Characters.FindIndex(actor => actor.Id == founder);
+            var actor = world.Characters[index];
+            var local = map.Regional!.Regions[0];
+            HexCoord Cell(int distance) => map.Tiles.First(tile => tile.PlaceId is null && tile.Settlement is null &&
+                tile.LocalOrganizationId is null && HexNavigation.Passable(tile) &&
+                RegionGeometry.At(map, tile.Coord)?.Id == local.Id &&
+                !world.Settlements.Any(settlement => settlement.Territory.Contains(tile.Coord)) &&
+                !map.Buildings.Any(item => item.Coord == tile.Coord) &&
+                map.Sites.Min(site => site.Anchor.DistanceTo(tile.Coord)) == distance).Coord;
+            var legal = Cell(3);
+            var tooNear = Cell(2);
+            world.Characters[index] = actor with { HexPosition = legal, RegionId = local.Id, DemoLocationId = legal.ToString() };
+            var costs = world.OrganizationSiteRules!;
+            world.Ledger.Add(new(world.NextSequence++, 0, "test-founding-money", "$genesis", founder, "spirit-stone", costs.ConstructionStones, "Genesis"));
+            world.Ledger.Add(new(world.NextSequence++, 0, "test-founding-wood", "$genesis", founder, "wood", costs.ConstructionWood, "Genesis"));
+            var blocked = new SimulationEngine(world);
+            string before = WorldCodec.Digest(blocked.Snapshot());
+            Check(blocked.FoundIndependentOrganization(legal, OrganizationKind.Sect, "無突破宗門") is not null &&
+                blocked.FoundIndependentOrganization(legal, OrganizationKind.Clan, "無譜系世家") is not null &&
+                blocked.FoundIndependentOrganization(legal, OrganizationKind.Gang, " ") is not null &&
+                WorldCodec.Digest(blocked.Snapshot()) == before, "A rejected foundation changed land, authority or resources");
+            var neighbor = WorldCodec.Clone(world);
+            neighbor.Characters[index] = neighbor.Characters[index] with { HexPosition = tooNear, DemoLocationId = tooNear.ToString() };
+            Check(new SimulationEngine(neighbor).FoundIndependentOrganization(tooNear, OrganizationKind.Gang, "太鄰近") is not null,
+                "Founding bypassed the independent center distance");
+            foreach (var kind in new[] { OrganizationKind.Gang, OrganizationKind.Stronghold, OrganizationKind.MerchantGuild, OrganizationKind.School })
+            {
+                var engine = new SimulationEngine(world);
+                string? error = engine.FoundIndependentOrganization(legal, kind, "合法總舵");
+                Check(error is null, error ?? "");
+                var founded = WorldCodec.Deserialize(WorldCodec.Serialize(engine.Snapshot()));
+                WorldIntegrity.Validate(founded);
+                var leader = founded.Characters[index];
+                var organization = founded.Organizations.Single(item => item.Id == leader.OrganizationId);
+                var receipt = organization.Founding!;
+                var site = founded.HexMap!.Sites.Single(item => item.Id == receipt.SiteId);
+                Check(leader.Position == OrganizationPosition.Leader && organization.Kind == kind &&
+                    SceneSites.OrganizationType(site.Kind) == kind && site.Anchor == legal &&
+                    founded.HexMap.Tiles.Count(tile => tile.LocalOrganizationId == organization.Id) == 1 &&
+                    founded.Settlements.Count == world.Settlements.Count &&
+                    Inventory.Balance(founded, founder, "spirit-stone") == Inventory.Balance(world, founder, "spirit-stone") - costs.ConstructionStones &&
+                    Inventory.Balance(founded, founder, "wood") == Inventory.Balance(world, founder, "wood") - costs.ConstructionWood &&
+                    engine.FoundIndependentOrganization(legal, kind, "重複成立") is not null,
+                    "Founding did not pay exactly once or changed other land, institutions or eligibility");
+            }
+            var cultivation = world.Characters[index].MortalCultivation!;
+            world.Characters[index] = world.Characters[index] with
+            {
+                MortalCultivation = cultivation with
+                {
+                    Awakening = QiAwakeningStage.Awakened,
+                    QiInitiationExperience = world.MortalActionRules!.InitiationExperienceRequired
+                }
+            };
+            world.Time!.DemoLifeRules = world.Time.DemoLifeRules! with { BaseChance = 1, MaximumChance = 1 };
+            var breakthrough = new SimulationEngine(world);
+            var request = DemoBreakthroughActions.Intent(world, "foundation-first-breakthrough");
+            breakthrough.Submit(request);
+            breakthrough.AdvanceTo(0);
+            var queue = breakthrough.Snapshot().Time!.Deferred.Single(item => item.Intent.Id == request.Id);
+            breakthrough.AdvanceTo(queue.DueAtSeconds ?? queue.DueTick * DiscreteTime.SecondsPerStep(world));
+            Check(breakthrough.Snapshot().Characters[index].MortalCultivation!.Stage == CultivationStage.Cultivator &&
+                breakthrough.FoundIndependentOrganization(legal, OrganizationKind.Sect, "初立宗門") is null,
+                "A completed actual breakthrough did not enable legal sect founding.");
+            var unbacked = breakthrough.Snapshot();
+            int organizationIndex = unbacked.Organizations.FindIndex(item => item.Founding is not null);
+            unbacked.Organizations[organizationIndex] = unbacked.Organizations[organizationIndex] with { Founding = null };
+            try { WorldIntegrity.Validate(unbacked); throw new Exception("Founding accepted a payment without its receipt."); }
+            catch (InvalidDataException) { }
+        }),
         ("F47 generated regional settlements keep three hexes across region borders", () =>
         {
             foreach (ulong seed in Enumerable.Range(1, 32).Select(value => (ulong)value))

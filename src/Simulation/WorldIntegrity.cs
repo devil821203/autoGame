@@ -45,6 +45,7 @@ public static class WorldIntegrity
             entry => entry.ActionId ?? throw new InvalidDataException("Missing ledger action ID."),
             StringComparer.Ordinal);
         Func<ILookup<string, LedgerEntry>> loadLedgerByAction = GetLedgerByAction;
+        var foundingActions = DemoOrganizationFounding.ValidateHistory(world, loadLedgerByAction);
         var ledgerInSequence = LedgerInSequenceOrder(world.Ledger);
         DiscreteTime.Validate(world, characters);
         WorldPeriodEvents.Validate(world);
@@ -197,6 +198,8 @@ public static class WorldIntegrity
                 SettlementActions.ValidateBarterReceipt(world, ledgerByAction[entry.ActionId]);
             if (entry.Reason == SettlementShopTaxes.PaymentReason && !settlementTaxActions.Contains(entry.ActionId))
                 throw new InvalidDataException("Unbacked settlement purchase tax.");
+            if (entry.Reason == DemoOrganizationFounding.Fee && !foundingActions.Contains(entry.ActionId))
+                throw new InvalidDataException("An organization payment lacks its founding receipt.");
             if (entry.Reason == DemoClinicActions.OperatingReason &&
                 world.LifeSystem?.Work.Any(work => work.Intent.Id == entry.ActionId && work.Service?.ClinicId is not null) != true &&
                 !world.PaidServiceReceipts.Any(receipt => receipt.ActionId == entry.ActionId && receipt.Contract.ClinicId is not null))

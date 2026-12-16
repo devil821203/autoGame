@@ -110,13 +110,13 @@ internal static class HexIntegrity
         if (map.Sites.Select(s => s.Id).Distinct().Count() != map.Sites.Count) throw new InvalidDataException("Duplicate scene site");
         foreach (var site in map.Sites)
         {
-            bool organization = site.Kind is SiteKind.Sect or SiteKind.Gang or SiteKind.Stronghold;
+            var organization = SceneSites.OrganizationType(site.Kind);
             if (string.IsNullOrWhiteSpace(site.Id) || string.IsNullOrWhiteSpace(site.Name) || string.IsNullOrWhiteSpace(site.MainBuilding) ||
                 !Enum.IsDefined(site.Kind) || site.MainLevel is < 1 or > 100 || !map.Tiles.Any(t => t.Coord == site.Anchor && HexNavigation.Passable(t)) ||
                 site.Slots.Count > 24 || site.Slots.Select(s => s.Id).Distinct().Count() != site.Slots.Count ||
                 site.Slots.Any(s => string.IsNullOrWhiteSpace(s.Id) || s.RequiredLevel is < 1 or > 100) ||
-                organization && !w.Organizations.Any(o => o.Id == site.OrganizationId && (int)o.Kind == (int)site.Kind) ||
-                !organization && (site.OrganizationId is not null || !map.Tiles.Any(t => t.Coord == site.Anchor && t.Settlement is not null)))
+                organization is { } kind && !w.Organizations.Any(o => o.Id == site.OrganizationId && o.Kind == kind) ||
+                organization is null && (site.OrganizationId is not null || !map.Tiles.Any(t => t.Coord == site.Anchor && t.Settlement is not null)))
                 throw new InvalidDataException("Invalid scene site or slots");
         }
     }

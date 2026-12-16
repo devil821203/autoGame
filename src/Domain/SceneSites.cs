@@ -1,6 +1,6 @@
 namespace Cultivation.Domain;
 
-public enum SiteKind { Sect = 1, Gang = 2, Stronghold = 3, Village = 4, Town = 5, City = 6 }
+public enum SiteKind { Sect = 1, Gang = 2, Stronghold = 3, Village = 4, Town = 5, City = 6, MerchantGuild = 7, School = 8 }
 public sealed record SiteSlot(string Id, int RequiredLevel);
 // Persistent scene identity and layout metadata. No duplicate inventories or residents.
 public sealed record SceneSite(string Id, string Name, SiteKind Kind, HexCoord Anchor,
@@ -9,6 +9,16 @@ public sealed record SceneSite(string Id, string Name, SiteKind Kind, HexCoord A
 public static class SceneSites
 {
     public const int MinimumIndependentCenterDistance = 3;
+
+    public static OrganizationKind? OrganizationType(SiteKind site) => site switch
+    {
+        SiteKind.Sect => OrganizationKind.Sect,
+        SiteKind.Gang => OrganizationKind.Gang,
+        SiteKind.Stronghold => OrganizationKind.Stronghold,
+        SiteKind.MerchantGuild => OrganizationKind.MerchantGuild,
+        SiteKind.School => OrganizationKind.School,
+        _ => null
+    };
 
     public static bool AllowsIndependentCenter(HexCoord center, IEnumerable<HexCoord> existingCenters) =>
         existingCenters.All(existing => existing.DistanceTo(center) >= MinimumIndependentCenterDistance);
