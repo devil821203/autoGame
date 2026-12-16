@@ -127,7 +127,7 @@ public static class ActionValidator
         if (intent.MissionId is not null)
         {
             var mission = world.Missions.SingleOrDefault(m => m.Id == intent.MissionId);
-            if (mission is null || mission.Status != MissionStatus.Active || mission.DeadlineTick <= world.Clock.Tick || !mission.Participants.Contains(intent.ActorId)) return "Mission plan unavailable";
+            if (mission is null || mission.Status != MissionStatus.Active || mission.DeadlineTick <= world.Clock.Tick || !mission.IsAcceptedBy(intent.ActorId)) return "Mission plan unavailable";
             long duration = ProductionActions.Duration(world, intent.Kind);
             if (duration >= mission.DeadlineTick - world.Clock.Tick - 1) return "Mission plan cannot finish before deadline";
         }

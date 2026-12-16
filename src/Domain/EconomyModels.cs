@@ -10,7 +10,13 @@ public enum MissionStatus { Active, Completed, Cancelled, Expired }
 public sealed record MissionOffer(string Id, long Quantity, long UnitPrice, long DeadlineTick, long MaximumBudget);
 public sealed record MissionState(string Id, string OrganizationId, string RegionId, string ResourceId,
     long Required, long UnitPrice, long DeadlineTick, long ReservedBudget, long Delivered,
-    MissionStatus Status, List<string> Participants, bool MembersOnly = false);
+    MissionStatus Status, List<string> Participants, bool MembersOnly = false)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? WithdrawnParticipants { get; init; }
+
+    public bool IsAcceptedBy(string actorId) => Participants.Contains(actorId) && WithdrawnParticipants?.Contains(actorId) != true;
+}
 public sealed record DeliveryReceipt(string ActionId, string MissionId, long Tick, string ActorId, long Quantity, long Payment);
 
 public static class MarketPricing

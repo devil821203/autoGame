@@ -142,7 +142,7 @@ public partial class MissionPanel : VBoxContainer
         }
         RefreshResponses(w, visible);
         details.Text = visible.Length == 0 ? "尚無任務。發布後推進 Tick，才能完成預算保留。" : string.Join("\n\n", visible.Select(m =>
-            $"{m.Id}｜{m.Status}｜交付 {m.Delivered}/{m.Required}｜接單 {m.Participants.Count} 人\n" +
+            $"{m.Id}｜{m.Status}｜交付 {m.Delivered}/{m.Required}｜接單 {m.Participants.Count(m.IsAcceptedBy)} 人\n" +
             $"單價 {m.UnitPrice}" + (!PlayerKnowledgeOnly || viewer is not null && ActorKnowledge.CanInspectMissionBudget(w, viewer, m) ? $"｜已付款 {m.Delivered * m.UnitPrice}｜保留款 {Inventory.Balance(w, "$mission:" + m.Id, "spirit-stone")}｜預算 {m.ReservedBudget}" : "") + "\n" +
             $"截止 Tick {m.DeadlineTick}｜剩餘 {Math.Max(0, m.DeadlineTick - w.Clock.Tick)} Tick"));
     }

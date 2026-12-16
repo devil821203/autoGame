@@ -104,7 +104,11 @@ internal static class GovernanceActions
             };
             if (i.Kind == ActionKind.ExpelMember)
                 SocialActions.Adjust(w, i.TargetId, i.ActorId, -5, -5, 5, actionId: i.Id, kind: RelationshipInteractionKind.Expulsion);
-            if (i.Kind is ActionKind.LeaveOrganization or ActionKind.ExpelMember) SectFacilityActions.ClearMembership(w, a.Id, i.Id);
+            if (i.Kind is ActionKind.LeaveOrganization or ActionKind.ExpelMember)
+            {
+                SectFacilityActions.ClearMembership(w, a.Id, i.Id);
+                MissionActions.WithdrawMembershipMissions(w, a.Id, a.OrganizationId!, i.Id);
+            }
             EventDecisions.Request(w,a.Id,DecisionTrigger.StateChanged);
             if(self&&w.Organizations.Single(o=>o.Id==i.TargetId).LeaderId is {} leader)
                 EventDecisions.Request(w,leader,DecisionTrigger.KnownNotification);

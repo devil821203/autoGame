@@ -28,7 +28,9 @@ internal static class EconomyIntegrity
         {
             if (string.IsNullOrWhiteSpace(mission.Id) || mission.Id.StartsWith('$') || !w.Organizations.Any(o => o.Id == mission.OrganizationId && o.RegionId == mission.RegionId) ||
                 mission.Required <= 0 || mission.UnitPrice <= 0 || mission.Delivered < 0 || mission.Delivered > mission.Required || mission.DeadlineTick <= 0 || !Enum.IsDefined(mission.Status) ||
-                mission.Participants.Distinct().Count() != mission.Participants.Count || mission.Participants.Any(p => !w.Characters.Any(c => c.Id == p)))
+                mission.Participants.Distinct().Count() != mission.Participants.Count || mission.Participants.Any(p => !w.Characters.Any(c => c.Id == p)) ||
+                mission.WithdrawnParticipants is { } withdrawn && (!mission.MembersOnly || withdrawn.Count == 0 ||
+                    withdrawn.Distinct(StringComparer.Ordinal).Count() != withdrawn.Count || withdrawn.Any(id => !mission.Participants.Contains(id))))
                 throw new InvalidDataException("Invalid mission.");
             if (checked(mission.Required * mission.UnitPrice) != mission.ReservedBudget ||
                 (mission.Status == MissionStatus.Active && (mission.DeadlineTick <= w.Clock.Tick || mission.Delivered == mission.Required)) ||

@@ -41,8 +41,8 @@ internal static class MissionActions
         if (i.Kind == ActionKind.CancelMission) return GovernanceActions.CanManageMissions(w, actor, organization) ? null : "Only authorized organization officers may cancel";
         if (mission.MembersOnly && actor.OrganizationId != organization.Id) return "Mission requires membership";
         if (w.Scheduled.Any(t => t.Intent.ActorId == actor.Id)) return "Actor busy";
-        if (i.Kind == ActionKind.AcceptMission) return mission.Participants.Contains(actor.Id) ? "Already accepted" : null;
-        if (!mission.Participants.Contains(actor.Id)) return "Mission not accepted";
+        if (i.Kind == ActionKind.AcceptMission) return mission.IsAcceptedBy(actor.Id) ? "Already accepted" : null;
+        if (!mission.IsAcceptedBy(actor.Id)) return "Mission not accepted";
         long quantity = Math.Min(i.Quantity, mission.Required - mission.Delivered);
         if (quantity <= 0 || Inventory.Balance(w, actor.Id, mission.ResourceId) < quantity) return "Insufficient mission goods";
         long payment = checked(quantity * mission.UnitPrice);
@@ -69,7 +69,12 @@ internal static class MissionActions
         var mission = w.Missions[index];
         if (i.Kind == ActionKind.AcceptMission)
         {
-            w.Missions[index] = mission with { Participants = mission.Participants.Append(i.ActorId).ToList() };
+            var withdrawals = mission.WithdrawnParticipants?.Where(actorId => actorId != i.ActorId).ToArray();
+            w.Missions[index] = mission with
+            {
+                Participants = mission.Participants.Contains(i.ActorId) ? mission.Participants : [.. mission.Participants, i.ActorId],
+                WithdrawnParticipants = withdrawals is { Length: > 0 } ? withdrawals : null
+            };
             ActionExecutor.Emit(w, i.Id, "MissionAccepted", $"{i.ActorId}:{mission.Id}");
             return;
         }
@@ -100,6 +105,20 @@ internal static class MissionActions
         Notify(w,w.Missions[index]);
     }
 
+    internal static void WithdrawMembershipMissions(WorldState world, string actorId, string organizationId, string actionId)
+    {
+        for (int index = 0; index < world.Missions.Count; index++)
+        {
+            var mission = world.Missions[index];
+            if (mission.OrganizationId != organizationId || mission.Status != MissionStatus.Active ||
+                !mission.MembersOnly || !mission.IsAcceptedBy(actorId)) continue;
+            world.Missions[index] = mission with { WithdrawnParticipants = [.. mission.WithdrawnParticipants ?? [], actorId] };
+            world.Plans.RemoveAll(plan => plan.ActorId == actorId && plan.MissionId == mission.Id);
+            ActionExecutor.Emit(world, actionId, "MissionMembershipWithdrawn", $"{actorId}:{mission.Id}");
+            Notify(world, world.Missions[index]);
+        }
+    }
+
     internal static void Expire(WorldState w,string? missionId=null)
     {
         foreach (var mission in w.Missions.Where(m => m.Status == MissionStatus.Active && (missionId is null||m.Id==missionId) &&
@@ -120,9 +139,9 @@ internal static class MissionActions
     private static void Notify(WorldState w,MissionState mission)
     {
         if(w.Time?.EventDecisions is null)return;
-        var participants=mission.Participants.ToHashSet(StringComparer.Ordinal);
+        var participants=mission.Participants.Where(mission.IsAcceptedBy).ToHashSet(StringComparer.Ordinal);
         // Local public board visibility matches the current observation rules.
-        // Prior participants know their own contract even after moving or leaving the organization.
+        // Active participants can learn about their own contract even while away from the board.
         foreach(var actor in w.Characters.Where(a=>a.MonsterKind==MonsterKind.None&&a.Health>0&&
             (participants.Contains(a.Id)||ActorKnowledge.CanSeeMission(a,mission)))
             .OrderBy(a=>a.Id,StringComparer.Ordinal))

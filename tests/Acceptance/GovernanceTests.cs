@@ -1,6 +1,7 @@
 ﻿using Cultivation.Domain;
 using Cultivation.Simulation;
 using Cultivation.AI;
+using Cultivation.Persistence;
 
 internal static class GovernanceTests
 {
@@ -493,6 +494,50 @@ internal static class GovernanceTests
             Run(e, Act("leave", "npc:04", "sect", ActionKind.LeaveOrganization));
             Check(e.Snapshot().Missions.Single().MembersOnly, "Policy retroactively changed mission");
             Check(!Run(e, accept with { Id = "delivery", Kind = ActionKind.DeliverMission }), "Former member delivered");
+        }),
+        ("QT-G02 rejoining requires renewing a members-only mission while earlier delivery and escrow remain intact", () =>
+        {
+            var world = Create().Snapshot();
+            const string member = "npc:04", organization = "sect", mission = "membership-contract";
+            world.Ledger.Add(new(world.NextSequence++, 0, "previously-owned-medicine", "$genesis", member, "pill", 2, "Genesis"));
+            var engine = new SimulationEngine(world);
+            Check(Run(engine, Act("contract-policy", "player", organization, ActionKind.SetOrganizationPolicy) with
+            {
+                Policy = new(organization, true, MissionsMembersOnly: true)
+            }), "Could not publish a private contract policy.");
+            Check(Run(engine, new("contract-publish", "player", organization, "pill", 1, 0, DecisionSource.Player,
+                ActionKind.PublishMission, Offer: new(mission, 2, 1, 100, 2))), "Could not fund the contract.");
+            Check(Run(engine, Act("contract-join", member, organization, ActionKind.ApplyToOrganization)), "Member did not join.");
+            var accept = new ActionIntent("contract-accept", member, organization, "pill", 1, 0, DecisionSource.Npc,
+                ActionKind.AcceptMission, MissionId: mission);
+            Check(Run(engine, accept) && Run(engine, accept with { Id = "contract-first-delivery", Kind = ActionKind.DeliverMission }),
+                "Member did not partially fulfill the contract.");
+            Check(Run(engine, Act("contract-exit", member, organization, ActionKind.LeaveOrganization)), "Member could not leave.");
+            string path = Path.Combine(Path.GetTempPath(), $"demo-private-mission-{Guid.NewGuid():N}.json");
+            var store = new JsonWorldStore();
+            WorldState departed;
+            try
+            {
+                store.Save(path, engine.Snapshot());
+                departed = store.Load(path);
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+            long balance = Inventory.Balance(departed, member, "spirit-stone");
+            Check(Inventory.Balance(departed, MissionActions.Account(mission), "spirit-stone") == 1 &&
+                departed.Deliveries.Count == 1, "Leaving changed a fulfilled delivery or the shared reserve.");
+            engine = new(departed);
+            Check(Run(engine, Act("contract-rejoin", member, organization, ActionKind.ApplyToOrganization)), "Member could not rejoin.");
+            Check(!Run(engine, accept with { Id = "contract-stale-delivery", Kind = ActionKind.DeliverMission }) &&
+                Inventory.Balance(engine.Snapshot(), member, "spirit-stone") == balance,
+                "Rejoining silently restored the previous member-only acceptance.");
+            Check(Run(engine, accept with { Id = "contract-renewal" }) &&
+                Run(engine, accept with { Id = "contract-final-delivery", Kind = ActionKind.DeliverMission }),
+                "The returning member could not explicitly renew and fulfill the contract.");
+            var completed = engine.Snapshot();
+            Check(completed.Deliveries.Count == 2 && completed.Missions.Single().Status == MissionStatus.Completed &&
+                Inventory.Balance(completed, member, "spirit-stone") == balance + 1 &&
+                Inventory.Balance(completed, MissionActions.Account(mission), "spirit-stone") == 0,
+                "The renewed delivery changed an earlier receipt or paid twice.");
         }),
         ("Organization reward uses unreserved funds and deduplicates", () =>
         {

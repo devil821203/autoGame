@@ -202,7 +202,7 @@ internal static class DemoMarketTransport
             (DuringWorkShift(world) || world.Characters.Any(patient => patient.Id != actor.Id && !patient.Hostile &&
                 (patient.SeverelyInjured || patient.Health is > 0 and < 80) && PaidLifeServices.Present(actor, patient)))) ||
         world.Missions.Any(mission => mission.Status == MissionStatus.Active &&
-            mission.DeadlineTick > world.Clock.Tick && mission.Participants.Contains(actor.Id)) ||
+            mission.DeadlineTick > world.Clock.Tick && mission.IsAcceptedBy(actor.Id)) ||
         SectDuties.ConstructionDeliveries(world, actor, source)
             .Any(delivery => ActionValidator.ValidateForTravel(world, delivery.Intent) is null);
 

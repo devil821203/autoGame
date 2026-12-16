@@ -17,7 +17,7 @@ internal static class OrganizationMemberTreatmentActions
             Inventory.Balance(world, actor.Id, "contribution") > 0 ||
             world.SectWorkAssignments.Any(work => work.ActorId == actor.Id) ||
             world.Missions.Any(mission => mission.OrganizationId == organization && mission.MembersOnly &&
-                mission.Status == MissionStatus.Active && mission.Participants.Contains(actor.Id)) ||
+                mission.Status == MissionStatus.Active && mission.IsAcceptedBy(actor.Id)) ||
             world.Time?.MarketOrders?.Settings.Rules.Venues.Any(venue => MarketOrders.IsAtVenue(world, actor, venue)) != true)
             return null;
         var order = new ActionIntent($"voluntary-exit:{actor.Id}:{world.NextSequence}", actor.Id, organization, "organization",

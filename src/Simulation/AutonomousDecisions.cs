@@ -235,7 +235,7 @@ internal static class AutonomousDecisions
                 w.Memories.Count(m => m.ActorId == actor.Id && m.Kind == ActionKind.Brew && !m.Success),
                 w.Memories.Where(m => m.ActorId == actor.Id).ToArray(),
                 w.Missions.Where(m => ActorKnowledge.CanSeeMission(actor, m) && m.Status == MissionStatus.Active && m.DeadlineTick > w.Clock.Tick + 1)
-                    .Select(m => new MissionObservation(m.Id, m.OrganizationId, m.ResourceId, m.Required - m.Delivered, m.UnitPrice, m.DeadlineTick, m.Participants.Contains(actor.Id), $"board:{m.OrganizationId}:{m.RegionId}", w.Clock.Tick, MissionRelationship(m))).ToArray(),
+                    .Select(m => new MissionObservation(m.Id, m.OrganizationId, m.ResourceId, m.Required - m.Delivered, m.UnitPrice, m.DeadlineTick, m.IsAcceptedBy(actor.Id), $"board:{m.OrganizationId}:{m.RegionId}", w.Clock.Tick, MissionRelationship(m))).ToArray(),
                 herbQuote.SellPrice, pillQuote.SellPrice, w.MarketListings.Count > 0,
                 w.Advancement, w.Advancement is null ? 0 : EquipmentDurabilityActions.LegacyStock(w,actor.Id,w.Advancement.WeaponId), w.CombatRules,
                 (w.DemoMapEnabled ? localActors : spatial.ByRegion[actor.RegionId]).Where(c => c.Id != actor.Id && c.Hostile && c.Health >= (w.CombatRules?.MinimumEngageHealth ?? 30)).Take(3).Select(Observe).ToArray(), battleObservation,

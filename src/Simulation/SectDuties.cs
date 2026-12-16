@@ -148,7 +148,7 @@ internal static class SectDuties
                 }
                 continue;
             }
-            bool accepted=mission.Participants.Contains(actor.Id);
+            bool accepted=mission.IsAcceptedBy(actor.Id);
             var action=accepted ? ActionKind.DeliverMission : ActionKind.AcceptMission;
             string reason=$"施工缺料，攜帶 {quantity} 份 {mission.ResourceId} 可交付，單價 {mission.UnitPrice}。";
             yield return new(new($"ai:{actor.Id}:{w.Clock.Tick}",actor.Id,mission.OrganizationId,mission.ResourceId,
