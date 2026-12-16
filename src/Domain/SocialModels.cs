@@ -18,6 +18,9 @@ public sealed record DemoRelationshipRules(int FamiliarityPerInteraction, int Re
 
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public RelationshipDecayRules? Decay { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LearnFromPaidServices { get; init; }
 }
 
 public sealed record RelationshipDecayRules(int DaysPerInterval, int Affinity, int Trust, int Familiarity, int Awe, int Grudge,
@@ -70,7 +73,7 @@ public sealed record RelationshipState(string FromId, string ToId, int Affinity 
     public RelationshipInteraction? LastInteraction { get; init; }
 }
 
-public enum RelationshipInteractionKind { Cooperation, Apprenticeship, Recruitment, Succession, Assistance, Lesson, Trade, Mission, Reward, Expulsion, Attack, NonAggression }
+public enum RelationshipInteractionKind { Cooperation, Apprenticeship, Recruitment, Succession, Assistance, Lesson, Trade, Mission, Reward, Expulsion, Attack, NonAggression, PaidService }
 
 public sealed record RelationshipInteraction(string ActionId, long Tick,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

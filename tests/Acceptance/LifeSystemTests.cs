@@ -351,6 +351,25 @@ internal static class LifeSystemTests
                 finished.Characters[clientIndex].DemoInjuries?.Single() is { Treated: true } treated &&
                 treated.RemainingRestTicks == grade.RestTicks && finished.Events.Count(item => item.ActionId == request.Id && item.Kind == "DemoInjuryTreated") == 1,
                 "Successful treatment did not settle once and leave the prescribed recovery period");
+            var counterparties = finished.Relationships.Where(relation =>
+                (relation.FromId, relation.ToId) == (clientId, physician.Id) ||
+                (relation.FromId, relation.ToId) == (physician.Id, clientId)).ToArray();
+            Check(counterparties.Length == 2 && counterparties.All(relation => relation.Familiarity == 1 &&
+                relation.LastInteraction is { Kind: RelationshipInteractionKind.PaidService } details &&
+                details.ActionId == request.Id && details.Tick == receipt.Tick),
+                "A completed paid service must be known once by each direct participant");
+            var invented = WorldCodec.Clone(finished);
+            int relationship = invented.Relationships.FindIndex(item => item.FromId == clientId && item.ToId == physician.Id);
+            var original = invented.Relationships[relationship];
+            invented.Relationships[relationship] = original with
+            {
+                LastInteraction = original.LastInteraction! with { ActionId = "imaginary-service" }
+            };
+            bool rejectedRelationship = false;
+            try { WorldIntegrity.Validate(invented); }
+            catch (InvalidDataException error) when (error.Message.Contains("Relationship service interaction", StringComparison.Ordinal))
+            { rejectedRelationship = true; }
+            Check(rejectedRelationship, "A paid relationship could be linked to an invented service");
             Check(DemoRegionalReputation.Score(finished, physician.Id, physician.RegionId, RegionalReputationKind.Professional) == 1 &&
                 DemoRegionalReputation.Score(finished, physician.Id, finished.HexMap!.Regional!.Regions.First(place => place.Id != physician.RegionId).Id,
                     RegionalReputationKind.Professional) == 0 &&

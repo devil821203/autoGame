@@ -1,6 +1,7 @@
 {
   "FamiliarityPerInteraction": 1,
   "RespectForMentor": 2,
+  "LearnFromPaidServices": true,
   "Decay": {
     "DaysPerInterval": 15,
     "Affinity": 1,

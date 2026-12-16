@@ -109,6 +109,13 @@ public static class PaidLifeServices
         w.PaidServiceReceipts.Add(new(task.Intent.Id, c, success, w.Clock.Tick, output));
         if (success && w.HexMap?.DemoRegionalReputation is not null && DemoRegionalReputation.ServiceRegion(w, c) is { } region)
             DemoRegionalReputation.Record(w, task.Intent.Id, c.ProviderId, region, RegionalReputationKind.Professional);
+        if (success && w.SocialRules?.RelationshipDetails?.LearnFromPaidServices == true)
+        {
+            SocialActions.Adjust(w, c.ClientId, c.ProviderId, 0, 0, 0, actionId: task.Intent.Id,
+                kind: RelationshipInteractionKind.PaidService);
+            SocialActions.Adjust(w, c.ProviderId, c.ClientId, 0, 0, 0, actionId: task.Intent.Id,
+                kind: RelationshipInteractionKind.PaidService);
+        }
         ActionExecutor.Emit(w, task.Intent.Id, success ? "PaidServiceCompleted" : "PaidServiceRefunded", $"{c.ClientId}:{c.ProviderId}:{c.ServiceId}:{c.Fee}錢財");
         if (w.Plans.RemoveAll(plan => plan.ActorId == c.ClientId &&
             plan.Steps is [ActionKind.RequestLifeService]) > 0 && !success)

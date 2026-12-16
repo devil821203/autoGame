@@ -36,6 +36,17 @@ internal static class SocialIntegrity
                     interaction.Tick > w.Clock.Tick || interaction.Kind is { } kind && !Enum.IsDefined(kind)
                 : relation.Familiarity != 0 || relation.Awe != 0)))
             throw new InvalidDataException("Invalid detailed relationship interaction.");
+        var paidRelationships = w.Relationships.Where(relation => relation.LastInteraction?.Kind == RelationshipInteractionKind.PaidService).ToArray();
+        if (paidRelationships.Length > 0)
+        {
+            var completed = w.PaidServiceReceipts.Where(receipt => receipt.Success)
+                .ToLookup(receipt => receipt.ActionId, StringComparer.Ordinal);
+            if (r.RelationshipDetails?.LearnFromPaidServices != true || paidRelationships.Any(relation =>
+                !completed[relation.LastInteraction!.ActionId].Any(receipt => receipt.Tick == relation.LastInteraction.Tick &&
+                    ((receipt.Contract.ClientId, receipt.Contract.ProviderId) == (relation.FromId, relation.ToId) ||
+                     (receipt.Contract.ProviderId, receipt.Contract.ClientId) == (relation.FromId, relation.ToId)))))
+                throw new InvalidDataException("Relationship service interaction does not match a completed paid service.");
+        }
         if (w.SocialOffers.Select(s => s.Id).Distinct().Count() != w.SocialOffers.Count || w.SocialOffers.Any(s => !actors.ContainsKey(s.FromId) || !actors.ContainsKey(s.ToId) || s.FromId == s.ToId || !Enum.IsDefined(s.Kind) || !Enum.IsDefined(s.Status) || s.ExpiresTick <= 0 ||
             s.Status == SocialOfferStatus.Pending && (w.Time?.IndependentSocialExpiryEvents==true?s.ExpiresAtSeconds<w.Time.DiscreteEvents!.WorldTime:s.ExpiresTick <= w.Clock.Tick) || s.Kind is SocialOfferKind.Recruitment or SocialOfferKind.Succession && !w.Organizations.Any(o => o.Id == s.OrganizationId))) throw new InvalidDataException("Invalid social offer.");
         foreach (var actor in w.Characters)
