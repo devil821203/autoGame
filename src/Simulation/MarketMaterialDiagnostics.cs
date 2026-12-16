@@ -13,6 +13,11 @@ public static class MarketMaterialDiagnostics
         string? VenueId, int Health, bool SeverelyInjured, bool Hostile, long SpendableMoney,
         MoneyFlow[] MoneyFlows, Material[] Materials, ActionIntent? ImmediateMarketAction);
 
+    public sealed record CommissionRejection(string Reason, int Quotes);
+    public sealed record CommissionService(string Service, int ProspectiveClients, int ValidClients,
+        CommissionRejection[] RejectedQuotes, int SettledServices, int RefundedServices, long MoneyReceived);
+    public sealed record SmithCommissionDemand(string SmithId, string RegionId, int LocalResidents, CommissionService[] Services);
+
     public static IEnumerable<Specialist> Inspect(WorldState world, bool includeControlled = false)
     {
         if (world.Time is not { MarketOrders: { } market, DiscreteEvents: { } time } || world.LifeSystem is not { } life) yield break;
@@ -48,6 +53,40 @@ public static class MarketMaterialDiagnostics
                 actor.Health, actor.SeverelyInjured, actor.Hostile, money, flows, materials,
                 actor.Id == world.ControlledCharacterId ? null : MarketOrderDecisions.LocalMaterialOrder(world, actor, DecisionSource.Npc, observe: false));
         }
+    }
+
+    public static SmithCommissionDemand[]? InspectSmithCommissions(WorldState world)
+    {
+        if (world.PaidServiceRules is not { } rules) return null;
+        var nearbyClients = world.Characters.Where(actor => actor.Id != world.ControlledCharacterId &&
+            actor.MonsterKind == MonsterKind.None && !actor.Hostile && actor.Health > 0)
+            .ToLookup(actor => (actor.RegionId, actor.DemoLocationId, actor.HexPosition));
+        var receipts = world.PaidServiceReceipts.ToLookup(receipt => (receipt.Contract.ProviderId, receipt.Contract.ServiceId));
+        string[] services = rules.LaborFees.Keys.Where(service => PaidLifeServices.Matches(TestProfession.Smith, service))
+            .OrderBy(service => service, StringComparer.Ordinal).ToArray();
+        return world.Characters.Where(actor => actor.TestProfession == TestProfession.Smith && !actor.Hostile &&
+                actor.Health > 0 && actor.Id != world.ControlledCharacterId)
+            .OrderBy(actor => actor.Id, StringComparer.Ordinal).Select(smith =>
+            {
+                var clients = nearbyClients[(smith.RegionId, smith.DemoLocationId, smith.HexPosition)];
+                var requests = clients.SelectMany(client => PaidLifeServices.Evaluate(world, client, DecisionSource.Npc, [smith]))
+                    .Select(choice => (choice.Intent, Rejection: ActionValidator.Validate(world, choice.Intent)))
+                    .ToLookup(entry => entry.Intent.ResourceId, StringComparer.Ordinal);
+                var outcomes = services.Select(service =>
+                {
+                    var interested = requests[service];
+                    var actual = receipts[(smith.Id, service)];
+                    var rejected = interested.Where(entry => entry.Rejection is not null)
+                        .GroupBy(entry => entry.Rejection!, StringComparer.Ordinal).OrderBy(group => group.Key, StringComparer.Ordinal)
+                        .Select(group => new CommissionRejection(group.Key, group.Count())).ToArray();
+                    return new CommissionService(service,
+                        interested.Select(entry => entry.Intent.ActorId).Distinct(StringComparer.Ordinal).Count(),
+                        interested.Where(entry => entry.Rejection is null).Select(entry => entry.Intent.ActorId)
+                            .Distinct(StringComparer.Ordinal).Count(), rejected, actual.Count(receipt => receipt.Success),
+                        actual.Count(receipt => !receipt.Success), actual.Where(receipt => receipt.Success).Sum(receipt => receipt.Contract.Fee));
+                }).ToArray();
+                return new SmithCommissionDemand(smith.Id, smith.RegionId, clients.Count(client => client.Id != smith.Id), outcomes);
+            }).ToArray();
     }
 
     private static void Record(Dictionary<string, MoneyFlow> flows, LedgerEntry entry, bool credit)

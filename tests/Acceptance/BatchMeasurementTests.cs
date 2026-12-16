@@ -558,6 +558,11 @@ internal static class BatchMeasurementTests
         var local = world.Characters.Where(actor => actor.Health > 0 && !actor.Hostile &&
             MarketOrders.IsAtVenue(world, actor, venue)).ToArray();
         Check(local.Any(actor => actor.Id == world.ControlledCharacterId), "Fixture needs the player in the audited market");
+        var smith = local.First(actor => actor.TestProfession == TestProfession.Smith);
+        var customer = local.First(actor => actor.Id != world.ControlledCharacterId && actor.TestProfession == TestProfession.None &&
+            PaidLifeServices.Present(actor, smith) && PaidLifeServices.Need(world, actor, "iron-sword"));
+        foreach (string item in new[] { "spirit-stone", "iron-material" })
+            world.Ledger.Add(new(world.NextSequence++, 0, "smith-demand-fixture", "$genesis", customer.Id, item, 100, "Genesis"));
         string original = WorldCodec.Digest(world);
         var demand = MarketMaterialDiagnostics.Inspect(world).ToArray();
         Check(demand.Any(specialist => specialist.Profession == "Smith" &&
@@ -592,6 +597,12 @@ internal static class BatchMeasurementTests
                 "Empty order book concealed current specialist material demand");
             Check(result["SpecialistMaterialDemand"]!.AsArray().All(row => row?["MoneyFlows"] is JsonArray),
                 "The SQLite market audit omitted the currency flow evidence.");
+            var smithReport = result["SmithCommissionDemand"]!.AsArray().Single(row => (string?)row!["SmithId"] == smith.Id)!;
+            var sword = smithReport["Services"]!.AsArray().Single(row => (string?)row!["Service"] == "iron-sword")!;
+            Check((int?)smithReport["LocalResidents"] == world.Characters.Count(actor => actor.Id != world.ControlledCharacterId &&
+                    actor.Id != smith.Id && !actor.Hostile && actor.Health > 0 && actor.MonsterKind == MonsterKind.None && PaidLifeServices.Present(actor, smith)) &&
+                (int?)sword["ProspectiveClients"] > 0 && (int?)sword["ValidClients"] > 0 && (int?)sword["SettledServices"] == 0 &&
+                (long?)sword["MoneyReceived"] == 0, "The audit missed a feasible local customer or counted intent as a paid commission");
             string crystal = MarketOrders.SpiritStoneResource(world)!;
             Check(result["TradeCurrency"]?["ResourceId"]?.GetValue<string>() == "spirit-stone" &&
                 result["TradeCurrency"]?["Name"]?.GetValue<string>() == "錢財" &&

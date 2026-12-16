@@ -436,6 +436,7 @@ public static class DemoSoakAudit
                 ResourceId = spiritStone, Name = world.Items.Single(item => item.Id == spiritStone).Name
             },
             Orders = orders, Providers = providers, StockByMarket = stockByMarket, MarketCoverage = marketCoverage,
+            SmithCommissionDemand = MarketMaterialDiagnostics.InspectSmithCommissions(world),
             ActiveBids = activeBids,
             SpecialistMaterialDemand = specialists.Where(specialist => specialist.ActorId != world.ControlledCharacterId).Select(specialist => new
             {
@@ -482,6 +483,7 @@ public static class DemoSoakAudit
             FillCount = book.Fills.Count, FilledUnits = book.Fills.Sum(f => f.Quantity)
         });
     }
+
     public static void Run(string output, ulong seed, int days, bool allowLegacyReports = false) =>
         Run(output, seed, days, allowLegacyReports, null);
 
