@@ -63,7 +63,7 @@ public static class LifeUtility
                 yield return Offer(ActionKind.EquipCraftedItem,a.Id,g.Id,8*a.CombatDrive,"穿用已持有裝備提升安全，不消耗新材料");
         foreach(var r in o.Recipes)
         {
-            if (r.Id == o.UnavailableRecipeId) continue;
+            if (r.ManualOnly || r.Id == o.UnavailableRecipeId) continue;
             bool graded = o.GradedOintments?.Any(grade => grade.ItemId == r.Output) == true;
             bool qiMedicine = o.TrueQiTonic?.ItemId == r.Output;
             bool spiritMedicine = o.SpiritTonic?.ItemId == r.Output;

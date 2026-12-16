@@ -24,6 +24,11 @@ public partial class LifeSkillPanel : VBoxContainer
     private VBoxContainer shortcutRows = null!;
     private readonly List<(OptionButton Pick, Button Use, List<string> ItemIds)> shortcuts = [];
     private readonly List<string> patientIds=[],recipeIds=[],gearIds=[],ointmentIds=[];
+    private readonly List<string> pouchItemIds = [];
+    private HFlowContainer pouchControls = null!;
+    private Label pouchCapacity = null!;
+    private OptionButton pouchItems = null!;
+    private Button pouchDeposit = null!, pouchWithdrawal = null!;
     private readonly List<(Button Button,ActionKind Kind)> controls=[];
     public string DisplayText=>info.Text+"\n"+status.Text;
     public override void _Ready()
@@ -33,6 +38,19 @@ public partial class LifeSkillPanel : VBoxContainer
         var medical=new HFlowContainer();AddChild(medical);patients=new OptionButton();medical.AddChild(patients);
         Add(medical,"藥草治療",ActionKind.MedicalTreatment);Add(medical,"重傷療程",ActionKind.TreatSevereInjury);
         var production=new HFlowContainer();AddChild(production);recipes=new OptionButton();production.AddChild(recipes);Add(production,"製作選中配方",ActionKind.CraftLifeItem);
+        pouchControls = new HFlowContainer { Name = "StoragePouch", Visible = false };
+        AddChild(pouchControls);
+        pouchCapacity = new Label();
+        pouchItems = new OptionButton { Name = "PouchItems" };
+        pouchDeposit = new Button { Name = "PouchDeposit", Text = "放入儲物袋" };
+        pouchWithdrawal = new Button { Name = "PouchWithdrawal", Text = "取出物品" };
+        pouchControls.AddChild(pouchCapacity);
+        pouchControls.AddChild(pouchItems);
+        pouchControls.AddChild(pouchDeposit);
+        pouchControls.AddChild(pouchWithdrawal);
+        pouchItems.ItemSelected += _ => RefreshPouch(ReadWorld());
+        pouchDeposit.Pressed += () => MovePouchItem(ActionKind.StoreInPouch);
+        pouchWithdrawal.Pressed += () => MovePouchItem(ActionKind.TakeFromPouch);
         var medicines=new HFlowContainer();AddChild(medicines);Add(medicines,"使用藥膏（非戰鬥）",ActionKind.UseMedicine);
         var powder=new Button {Text="使用止血散（非戰鬥）"};medicines.AddChild(powder);powder.Pressed+=()=>Command(ActionKind.UseMedicine,"bleeding-powder");
         exceptionalOintment = new Button { Visible = false };
@@ -105,6 +123,35 @@ public partial class LifeSkillPanel : VBoxContainer
         return new("ui-life:"+w.NextSequence,w.ControlledCharacterId,target,resource,1,0,DecisionSource.Player,kind);
     }
     public void Command(ActionKind kind,string? item=null)=>Requested?.Invoke(Intent(ReadWorld(),kind,item));
+    private string? SelectedPouchItem() => pouchItems.Selected >= 0 && pouchItems.Selected < pouchItemIds.Count
+        ? pouchItemIds[pouchItems.Selected] : null;
+
+    private void MovePouchItem(ActionKind kind)
+    {
+        if (SelectedPouchItem() is { } item) Command(kind, item);
+    }
+
+    private void RefreshPouch(WorldState world)
+    {
+        string owner = world.ControlledCharacterId;
+        pouchControls.Visible = world.HexMap?.DemoStoragePouch is { } setup &&
+            Inventory.Balance(world, owner, setup.ItemId) > 0;
+        if (!pouchControls.Visible || world.HexMap?.DemoStoragePouch is not { } rules) return;
+        string account = DemoStoragePouchRules.Account(owner);
+        pouchCapacity.Text = $"儲物袋 {DemoStoragePouchActions.Stored(world, owner)}／{rules.Capacity}";
+        Bind(pouchItems, pouchItemIds, rules.AllowedItems.Select(item =>
+        {
+            long carried = Inventory.Balance(world, owner, item);
+            long stored = Inventory.Balance(world, account, item);
+            return (item, $"{world.Items.Single(definition => definition.Id == item).Name}｜身上 {carried}／袋內 {stored}");
+        }));
+        foreach (var (button, kind) in new[] { (pouchDeposit, ActionKind.StoreInPouch), (pouchWithdrawal, ActionKind.TakeFromPouch) })
+        {
+            string? error = SelectedPouchItem() is { } item ? ActionValidator.Validate(world, Intent(world, kind, item)) : "請選擇物品。";
+            button.Disabled = error is not null;
+            button.TooltipText = error ?? "每次移動一件物品，總負重維持原上限。";
+        }
+    }
     private string? SelectedOintment() => gradedOintments.Selected >= 0 && gradedOintments.Selected < ointmentIds.Count
         ? ointmentIds[gradedOintments.Selected] : null;
     public void SelectRecipe(string id){int n=recipeIds.IndexOf(id);if(n>=0)recipes.Select(n);}
@@ -118,8 +165,9 @@ public partial class LifeSkillPanel : VBoxContainer
     public void Refresh(WorldState w)
     {
         if(info is null)return;
-        if(w.LifeSystem is not {} life){info.Text="此情境尚未啟用生活技能，請建立生活技能測試。";foreach(var c in controls)c.Button.Disabled=true;exceptionalOintment.Hide();gradedOintments.Hide();useGradedOintment.Hide();qiTonic.Hide();spiritTonic.Hide();equipmentLock.Hide();replacementSlots.Hide();replaceEquipment.Hide();shortcutFold.Hide();return;}
+        if(w.LifeSystem is not {} life){info.Text="此情境尚未啟用生活技能，請建立生活技能測試。";foreach(var c in controls)c.Button.Disabled=true;exceptionalOintment.Hide();gradedOintments.Hide();useGradedOintment.Hide();qiTonic.Hide();spiritTonic.Hide();equipmentLock.Hide();replacementSlots.Hide();replaceEquipment.Hide();shortcutFold.Hide();pouchControls.Hide();return;}
         var a=w.Characters.Single(c=>c.Id==w.ControlledCharacterId);var s=a.LifeSkills??new();var r=w.LifeSkillRules!;
+        RefreshPouch(w);
         RefreshTonic(qiTonic, life.TrueQiTonic, "真元");
         RefreshTonic(spiritTonic, life.SpiritTonic, "神元");
         RefreshMedicineShortcuts(w, life, a);

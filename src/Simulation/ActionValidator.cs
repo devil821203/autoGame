@@ -51,6 +51,7 @@ public static class ActionValidator
         if (actor is null) return "Unknown actor";
         if (EquipmentProtection.Blocks(actor, intent, autonomous || intent.Source == DecisionSource.Npc))
             return "裝備已鎖定，請手動解鎖後再更換或移轉。";
+        if (DemoStoragePouchActions.BlocksOutbound(world, intent)) return "須先取出袋內物品，再移轉最後一個儲物袋。";
         if (DemoNaturalDeath.IsDead(actor)) return "角色已壽終，無法行動。";
         if(EquipmentRepairActions.Busy(world,intent.ActorId))return "Actor awaiting equipment repair";
         if(EquipmentRepairActions.Locked(world,intent.ResourceId))return "Equipment reserved for repair";
@@ -91,6 +92,7 @@ public static class ActionValidator
         if (DemoCropActions.Handles(intent.Kind)) return DemoCropActions.Validate(world, intent, actor);
         if (intent.Kind == ActionKind.ChangeAttachedResidence) return DemoAttachedVillages.ValidateResidence(world, intent, actor);
         if (DemoHomeStorage.Handles(intent.Kind)) return DemoHomeStorage.Validate(world, intent, actor);
+        if (DemoStoragePouchActions.Handles(intent.Kind)) return DemoStoragePouchActions.Validate(world, intent, actor);
         if (intent.Kind == ActionKind.OpenPrivateClinic) return DemoClinicActions.ValidateOpening(world, intent, actor);
         if (intent.Kind == ActionKind.Rest) return null;
         if(MarketOrders.Handles(intent.Kind))return MarketOrders.Validate(world,intent);

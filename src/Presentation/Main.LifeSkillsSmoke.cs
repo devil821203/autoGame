@@ -88,10 +88,54 @@ public partial class Main
                 Inventory.Balance(refreshed, actorId, spirit.ItemId) != 0 || Inventory.Balance(refreshed, actorId, qi.ItemId) != 1)
                 throw new InvalidOperationException("Spirit medicine UI did not consume the selected dose or changed true Qi.");
             GD.Print("LIFE_RESOURCE_MEDICINES_PASS");
+            VerifyStoragePouchUi();
             GD.Print("LIFE_EQUIPMENT_PROTECTION_PASS");
             GD.Print("LIFE_MEDICINE_GRADES_PASS");
             GD.Print("LIFE_SKILLS_UI_SMOKE_PASS: scenario, severe treatment, pharmacy, smithing, quality equipment, equip, attributes, journal, save/load");GetTree().Quit();
         }
         catch(Exception e){GD.PrintErr("LIFE_SKILLS_UI_SMOKE_FAIL: "+e);GetTree().Quit(1);}
+    }
+
+    private void VerifyStoragePouchUi()
+    {
+        var config = GameConfiguration.Find();
+        var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+        var demo = PlayableDemoScenario.Create("儲物袋介面驗收", 73419, role, config);
+        string actorId = demo.ControlledCharacterId;
+        int actorIndex = demo.Characters.FindIndex(actor => actor.Id == actorId);
+        demo.Characters[actorIndex] = demo.Characters[actorIndex] with
+        {
+            HexPosition = demo.HexMap!.Regional!.Regions[0].Town,
+            DemoLocationId = "town"
+        };
+        demo.Ledger.Add(new(demo.NextSequence++, 0, "pouch-ui-hide", "$genesis", actorId, "beast-hide", 1, "Genesis"));
+        demo.Ledger.Add(new(demo.NextSequence++, 0, "pouch-ui-wood", "$genesis", actorId, "wood", 1, "Genesis"));
+        engine = new(demo);
+        Render();
+        var row = (HFlowContainer)lifeSkills.FindChild("StoragePouch", true, false);
+        if (row.Visible) throw new InvalidOperationException("Pouch controls appeared without the physical item.");
+        var setup = config.Read<DemoStoragePouchSetup>(DemoStoragePouchSetup.ConfigurationPath);
+        lifeSkills.SelectRecipe(setup.Recipe.Id);
+        lifeSkills.Command(ActionKind.CraftLifeItem);
+        if (!row.Visible || Inventory.Balance(engine.Snapshot(), actorId, setup.Item.Id) != 1)
+            throw new InvalidOperationException("The real crafting action did not expose the pouch controls.");
+        var items = (OptionButton)lifeSkills.FindChild("PouchItems", true, false);
+        var deposit = (Button)lifeSkills.FindChild("PouchDeposit", true, false);
+        var withdraw = (Button)lifeSkills.FindChild("PouchWithdrawal", true, false);
+        int wood = Array.IndexOf(setup.Rules.AllowedItems, "wood");
+        items.Select(wood);
+        items.EmitSignal(OptionButton.SignalName.ItemSelected, wood);
+        if (deposit.Disabled || !withdraw.Disabled) throw new InvalidOperationException("Empty pouch controls did not reflect custody.");
+        deposit.EmitSignal(BaseButton.SignalName.Pressed);
+        if (withdraw.Disabled || DemoStoragePouchActions.Stored(engine.Snapshot(), actorId) != 1)
+            throw new InvalidOperationException("The pouch button did not record a real deposit.");
+        string digest = WorldCodec.Digest(engine.Snapshot());
+        Save(); Load(); Render();
+        if (!row.Visible || WorldCodec.Digest(engine.Snapshot()) != digest)
+            throw new InvalidOperationException("The pouch controls or deposit did not survive save/load.");
+        withdraw.EmitSignal(BaseButton.SignalName.Pressed);
+        if (DemoStoragePouchActions.Stored(engine.Snapshot(), actorId) != 0 || !withdraw.Disabled)
+            throw new InvalidOperationException("The pouch button did not record a real withdrawal.");
+        GD.Print("LIFE_STORAGE_POUCH_PASS");
     }
 }

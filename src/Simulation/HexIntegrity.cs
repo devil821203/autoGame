@@ -64,6 +64,7 @@ internal static class HexIntegrity
         DemoSpiritDeposits.Validate(w, tilesByCell);
         HexRiverGeneration.Validate(map, tilesByCell);
         map.TravelLoadRules?.Validate(w.Items);
+        map.DemoStoragePouch?.Validate(w.Items);
         DemoTravelMeals.Validate(w);
         if (map.Bridges is { } bridges)
         {

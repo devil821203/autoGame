@@ -107,6 +107,8 @@ public sealed class HexMapState
     public HexRiverNetwork? RiverNetwork { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DemoTravelLoadRules? TravelLoadRules { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DemoStoragePouchRules? DemoStoragePouch { get; set; }
     public List<HexJourney> Journeys { get; set; } = [];
     public List<BuildingDefinition> BuildingDefinitions { get; set; } = [];
     public List<HexBuilding> Buildings { get; set; } = [];

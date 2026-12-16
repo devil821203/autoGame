@@ -1,0 +1,19 @@
+{
+  "Item": { "Id": "travel-pouch", "Name": "行旅儲物袋", "Category": "container" },
+  "Recipe": {
+    "Id": "sew-travel-pouch",
+    "Skill": "Smithing",
+    "Inputs": { "beast-hide": 1 },
+    "Output": "travel-pouch",
+    "Ticks": 3,
+    "RequiredLocation": "town",
+    "ManualOnly": true
+  },
+  "Rules": {
+    "ItemId": "travel-pouch",
+    "Capacity": 12,
+    "EmptyWeight": 1,
+    "ActionPoints": 1,
+    "AllowedItems": ["food", "wood", "mineral", "iron-material", "herb", "beast-hide"]
+  }
+}

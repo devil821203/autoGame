@@ -32,6 +32,8 @@ public sealed record LifeRecipe(string Id, LifeSkillKind Skill, Dictionary<strin
     public EquipmentUseRequirements? EquipmentRequirements { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public LifeRecipeOutcome? Outcome { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ManualOnly { get; init; }
 }
 public sealed record LifeRecipeOutcome(int SuccessPercent, int SuccessPercentPerSkillLevel, int FailureMaterialLossPercent);
 public sealed record LifeOptions(int TreatmentTicks = 2, int SevereTreatmentTicks = 5, int SevereHerbs = 3,

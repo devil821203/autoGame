@@ -67,7 +67,9 @@ public static class DemoSoakAudit
         Dictionary<string, long> Destinations);
     private sealed record PeriodStock(string Item, long Available, long Reserved, long Circulating,
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-        long InPrivateStorage = 0);
+        long InPrivateStorage = 0,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        long InPouches = 0);
     private sealed record DaySpan(int FirstDay, int LastDay);
     private sealed record PeriodReport(string Period, int FirstDay, int LastDay, bool Complete, long Decisions,
         int DaysWithOrderFills, int DaysWithPositiveEcologyGroup, int ClosingResidents, int ClosingPopulation,
@@ -98,7 +100,7 @@ public static class DemoSoakAudit
             if (!complete && day != lastDay) return;
             Reports.Add(new(period, firstDay, day, complete, decisions, tradingDays, ecologyDays, residents,
                 population, resources.Select(row => new PeriodStock(row.Item, row.Available, row.Reserved, row.Circulating,
-                    row.InPrivateStorage)).ToArray(),
+                    row.InPrivateStorage, row.InPouches)).ToArray(),
                 wildlifeDays, smallGameDays, wildlife?.ActiveDens, wildlife?.RankedWolves, maximumWolfRank));
             firstDay = day + 1;
             decisions = 0;
@@ -609,9 +611,9 @@ public static class DemoSoakAudit
             var resources = new SortedDictionary<string, DemoResourceAudit.ResourceTotals>(StringComparer.Ordinal);
             foreach (var entry in reportedResources.Deserialize<DemoResourceAudit.ResourceTotals[]>()!)
             {
-                if (entry.Available < 0 || entry.Reserved < 0 || entry.Circulating < 0 || entry.InPrivateStorage < 0 ||
+                if (entry.Available < 0 || entry.Reserved < 0 || entry.Circulating < 0 || entry.InPrivateStorage < 0 || entry.InPouches < 0 ||
                     entry.Sources.Values.Any(value => value < 0) || entry.Consumed.Values.Any(value => value < 0) ||
-                    !missingStockBreakdown && entry.Circulating != checked(entry.Available + entry.Reserved + entry.InPrivateStorage) ||
+                    !missingStockBreakdown && entry.Circulating != checked(entry.Available + entry.Reserved + entry.InPrivateStorage + entry.InPouches) ||
                     entry.Circulating != checked(entry.Sources.Values.Sum() - entry.Consumed.Values.Sum()))
                     throw new InvalidDataException($"Resource conservation failed for {entry.Item}: {path}");
                 if (!resources.TryAdd(entry.Item, entry))

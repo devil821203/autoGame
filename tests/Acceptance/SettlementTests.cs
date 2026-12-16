@@ -76,6 +76,78 @@ internal static class SettlementTests
 
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("QT-F05 ordinary pouch carries one authoritative stock without reducing travel weight", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Storage pouch", 73419, role, config);
+            var map = world.HexMap!;
+            var setup = config.Read<DemoStoragePouchSetup>(DemoStoragePouchSetup.ConfigurationPath);
+            string player = world.ControlledCharacterId;
+            int index = world.Characters.FindIndex(actor => actor.Id == player);
+            world.Characters[index] = world.Characters[index] with { HexPosition = map.Regional!.Regions[0].Town, DemoLocationId = "town" };
+            world.Ledger.Add(new(world.NextSequence++, 0, "pouch-fixture-hide", "$genesis", player, "beast-hide", 1, "Genesis"));
+            world.Ledger.Add(new(world.NextSequence++, 0, "pouch-fixture-wood", "$genesis", player, "wood", 15, "Genesis"));
+            var deposit = new ActionIntent("pouch-deposit", player, player, "wood", 10, 0, DecisionSource.Player, ActionKind.StoreInPouch);
+            Check(ActionValidator.Validate(world, deposit) is not null, "Storage was usable before crafting a pouch");
+            Check(!LifeDecisions.Evaluate(world, world.Characters[index], DecisionSource.Player).Any(
+                candidate => candidate.Intent.Kind == ActionKind.CraftLifeItem && candidate.Intent.ResourceId == setup.Recipe.Id),
+                "Autonomous routine spent hides on a personal pouch");
+            var old = WorldCodec.Clone(world);
+            old.HexMap!.DemoStoragePouch = null;
+            Check(ActionValidator.Validate(WorldCodec.Clone(old), deposit) is not null, "Old saves acquired pouch capacity on load");
+
+            var engine = new SimulationEngine(world);
+            var craft = engine.ExecutePlayerActivity(deposit with { Id = "pouch-craft", Kind = ActionKind.CraftLifeItem,
+                ResourceId = setup.Recipe.Id, Quantity = 1 });
+            Check(craft.Accepted, craft.Reason);
+            var crafted = engine.Snapshot();
+            Check(Inventory.Balance(crafted, player, setup.Item.Id) == 1 &&
+                Inventory.Balance(crafted, player, "beast-hide") == Inventory.Balance(world, player, "beast-hide") - 1,
+                "Crafting did not consume the hide or produce the pouch");
+            var before = DemoTravelLoad.For(crafted, crafted.Characters[index]);
+            long carriedWood = Inventory.Balance(crafted, player, "wood");
+            Check(ActionValidator.Validate(crafted, deposit with { Quantity = setup.Rules.Capacity + 1 }) is not null &&
+                ActionValidator.Validate(crafted, deposit with { ResourceId = setup.Item.Id, Quantity = 1 }) is not null,
+                "Pouch allowed oversize or a nested container");
+            var stored = engine.ExecutePlayerActivity(deposit);
+            Check(stored.Accepted, stored.Reason);
+            var saved = WorldCodec.Clone(engine.Snapshot());
+            string account = DemoStoragePouchRules.Account(player);
+            Check(DemoStoragePouchActions.Stored(saved, player) == 10 && Inventory.Balance(saved, account, "wood") == 10 &&
+                Inventory.Balance(saved, player, "wood") == carriedWood - 10 &&
+                DemoTravelLoad.For(saved, saved.Characters[index]) == before &&
+                Cultivation.Headless.DemoResourceAudit.ResourceReport(saved).Single(item => item.Item == "wood").InPouches == 10,
+                "Save duplicated the stored stock, lost weight, or hid it from the resource audit");
+            Inventory.BeginFrame(saved);
+            Check(DemoTravelLoad.For(saved, saved.Characters[index]) == before, "Indexed travel changed weight");
+            Inventory.EndFrame(saved);
+            string path = Path.Combine(Path.GetTempPath(), "demo-pouch-" + Guid.NewGuid().ToString("N") + ".sqlite");
+            try
+            {
+                var store = new Cultivation.Persistence.SqliteWorldStore();
+                store.Save(path, saved);
+                var loaded = store.Load(path);
+                Check(WorldCodec.Digest(loaded) == WorldCodec.Digest(saved) &&
+                    DemoStoragePouchActions.Stored(loaded, player) == 10, "SQLite did not preserve the physical pouch stock");
+                saved = loaded;
+            }
+            finally { File.Delete(path); }
+            string other = saved.Characters.First(actor => actor.Id != player).Id;
+            var sale = deposit with { Id = "pouch-transfer", Kind = ActionKind.Transfer, ResourceId = setup.Item.Id, Quantity = 1, TargetId = other };
+            var take = deposit with { Id = "pouch-withdraw", Kind = ActionKind.TakeFromPouch };
+            Check(ActionValidator.Validate(saved, sale)?.Contains("最後一個儲物袋") == true && ActionValidator.Validate(saved,
+                take with { ActorId = other, Source = DecisionSource.Npc }) is not null,
+                "A loaded pouch could be lost or another actor could access it");
+            var bad = WorldCodec.Clone(saved);
+            int posting = bad.Ledger.FindIndex(entry => entry.ActionId == deposit.Id);
+            bad.Ledger[posting] = bad.Ledger[posting] with { To = DemoStoragePouchRules.Account(other) };
+            Reject(bad);
+            engine = new SimulationEngine(saved);
+            var recovered = engine.ExecutePlayerActivity(take);
+            Check(recovered.Accepted && DemoStoragePouchActions.Stored(engine.Snapshot(), player) == 0 &&
+                Inventory.Balance(engine.Snapshot(), player, "wood") == carriedWood, "Pouch withdrawal did not conserve inventory: " + recovered.Reason);
+        }),
         ("QT-F04 frontier dispatch reports real unfunded candidates without adding cargo or transactions", () =>
         {
             var config = GameConfiguration.Find();

@@ -202,9 +202,11 @@ public static class WorldIntegrity
         Dictionary<string, LaborRecruitmentReceipt>? laborHires = null;
         HashSet<string>? laborWages = null;
         bool KnownAccount(string owner) => ownerSet.Contains(owner) || owner.StartsWith("$escrow:", StringComparison.Ordinal) ||
-            orderAndMissionAccounts.Contains(owner) || PrivateHomeStorage.IsAccount(owner);
+            orderAndMissionAccounts.Contains(owner) || PrivateHomeStorage.IsAccount(owner) || DemoStoragePouchRules.IsAccount(owner);
         HashSet<(string, string, bool)>? frontierPostings = null;
         DemoHomeStorage.PostingAudit? homeStorage = null;
+        DemoStoragePouchActions.PostingAudit? pouchStorage = null;
+        string? pouchItem = world.HexMap?.DemoStoragePouch?.ItemId;
         foreach (var entry in ledgerInSequence)
         {
             bool exactResourceBoundary = world.Time?.IndependentResourceEvents == true && entry.From == "$regeneration" &&
@@ -231,6 +233,11 @@ public static class WorldIntegrity
             if (PrivateHomeStorage.IsAccount(entry.From) || PrivateHomeStorage.IsAccount(entry.To) ||
                 entry.Reason is DemoHomeStorage.DepositReason or DemoHomeStorage.WithdrawalReason)
                 (homeStorage ??= new(world, processedIntents)).Validate(entry);
+            if (DemoStoragePouchActions.IsPosting(entry))
+                (pouchStorage ??= new(world, processedIntents)).Validate(entry, balances);
+            if (entry.ResourceId == pouchItem && pouchStorage?.LoadedBy(entry.From) == true &&
+                balances.GetValueOrDefault((entry.From, entry.ResourceId)) <= entry.Quantity)
+                throw new InvalidDataException("A loaded pouch holder cannot lose the last pouch.");
             if (!KnownAccount(entry.To) || (!KnownAccount(entry.From) && entry.From != "$genesis" && entry.From != "$alchemy" && entry.From != "$regeneration" && entry.From != "$dungeon" && entry.From != "$test-procurement" && entry.From != "$dungeon-herb" && entry.From != "$contribution" && entry.From != "$life-production" && entry.From != "$settlement-production" && entry.From != SettlementPopulationIncome.Source && entry.From != "$settlement-residents" && entry.From != "$external-market" && entry.From != "$recruitment" && entry.From != "$equipment-instance" && entry.From != DemoWildHuntingActions.Source && entry.From != DemoForageActions.Source && entry.From != DemoSpiritGenerators.Source && entry.From != DemoFrontierCommerceActions.ProductionSource && entry.From != DemoCropActions.HarvestSource))
                 throw new InvalidDataException("Unknown ledger account.");
             if (entry.From == DemoFrontierCommerceActions.ProductionSource ||
