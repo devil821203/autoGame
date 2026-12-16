@@ -64,6 +64,7 @@ $cases = [ordered]@{
         'MAP_FIELD_WORK_PASS activity=gather appearance=wanderer_male frames=2 pause=true unchanged_world=true',
         'MAP_FIELD_WORK_PASS activity=gather appearance=wanderer_female frames=2 pause=true unchanged_world=true',
         'MAP_WORK_SETTLEMENT_PASS activity=gather feedback=true clock_unchanged=true duplicate_rejected=true reset_cleared=true',
+        'MAP_CROP_FEEDBACK_PASS planted=true harvested=true duplicate_rejected=true readonly=true',
         'MAP_WORK_SETTLEMENT_PASS activity=pharmacy feedback=true clock_unchanged=true duplicate_rejected=true reset_cleared=true',
         'MAP_WORK_SETTLEMENT_PASS activity=smith feedback=true clock_unchanged=true duplicate_rejected=true reset_cleared=true',
         'MAP_CRAFT_POSE_PASS appearance=wanderer_male pose=activity_pharmacy restored=true idle_after=true frames=2 pause=true',

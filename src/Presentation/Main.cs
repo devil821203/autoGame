@@ -1671,6 +1671,12 @@ public partial class Main : Control
             ActionKind.Gather or ActionKind.SectGather or ActionKind.GatherWildFood when
                 after.Ledger.Skip(before.Ledger.Count).Any(entry => entry.ActionId == intent.Id &&
                     entry.Reason is "Gathered" or "SectHerbsGathered" or "WildFoodGathered") => "gather",
+            ActionKind.PlantDemoCrop when after.HexMap.DemoCrops is { } crops &&
+                crops.Cycles.Skip(before.HexMap?.DemoCrops?.Cycles.Count ?? 0).Any(cycle =>
+                    cycle.PlantId == intent.Id && cycle.PlanterId == intent.ActorId) => "gather",
+            ActionKind.HarvestDemoCrop when DemoCropActions.ActiveCrop(before, intent.TargetId) is { } growing &&
+                after.HexMap.DemoCrops is { } harvests && harvests.Cycles.Any(cycle => cycle.PlantId == growing.PlantId &&
+                    cycle.HarvestId == intent.Id && cycle.HarvesterId == intent.ActorId) => "gather",
             ActionKind.CraftLifeItem when after.LifeSystem is { } life &&
                 life.Receipts.Skip(before.LifeSystem?.Receipts.Count ?? 0).Any(receipt =>
                     receipt.ActionId == intent.Id && receipt.ActorId == intent.ActorId) =>

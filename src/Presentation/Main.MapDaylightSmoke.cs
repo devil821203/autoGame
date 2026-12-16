@@ -181,6 +181,7 @@ public partial class Main
             sample = original;
             GD.Print($"MAP_GATHER_PROGRESS_PASS halfway_pixels={fill} replay=true cleared=true due={dueAt}");
             await VerifyInteractiveWorkFeedback(gatherWorld, gather, "gather");
+            await VerifyCropSettlementFeedback();
             var productionRoles = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath);
             foreach (var (roleId, recipe, appearance, motion) in new[]
             {
@@ -698,6 +699,69 @@ public partial class Main
         canvas.Refresh(original, null);
         canvas.SetWorldPaused(false);
         GD.Print($"MAP_REST_PASS real_start=true pixels={shown} restored=true settled=true unchanged_world=true appearance={player.DemoAppearanceId} frames=2");
+    }
+
+    private async Task VerifyCropSettlementFeedback()
+    {
+        var config = GameConfiguration.Find();
+        var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "sect-leader");
+        var (opening, site, tile) = Enumerable.Range(73419, 12).Select(seed =>
+        {
+            var world = PlayableDemoScenario.Create("種植動作驗收", (ulong)seed, role, config);
+            var map = world.HexMap!;
+            var rules = map.DemoCrops!.Rules;
+            var home = SceneSites.PlayerManagedSite(world)!;
+            var field = map.Tiles.Where(candidate => candidate.Terrain == HexTerrain.Plains && !candidate.Mountain &&
+                    (candidate.LocalOrganizationId is null || candidate.LocalOrganizationId == home.OrganizationId) &&
+                    candidate.Coord.DistanceTo(home.Anchor) <= HexTerritoryState.MaximumDistanceFromOriginalCenter &&
+                    candidate.PlaceId is null && candidate.Settlement is null && !map.Sites.Any(item => item.Anchor == candidate.Coord) &&
+                    !map.Buildings.Any(item => item.Coord == candidate.Coord) &&
+                    FreshWater.At(map, candidate.Coord) >= rules.MinimumWater &&
+                    DemoSpiritField.At(world, candidate.Coord)?.Available >= rules.MinimumSpirit)
+                .MinBy(candidate => candidate.Coord.DistanceTo(home.Anchor));
+            return (world, home, field);
+        }).First(candidate => candidate.field is not null);
+        var land = opening.HexMap!;
+        var crop = land.DemoCrops!.Rules;
+        string owner = site.OrganizationId!, player = opening.ControlledCharacterId;
+        land.Tiles[land.Tiles.IndexOf(tile!)] = tile! with { LocalOrganizationId = owner };
+        void SeedStock(string account, string resource, long quantity) => opening.Ledger.Add(new(opening.NextSequence++, 0,
+            $"crop-visual-opening:{account}:{resource}", "$genesis", account, resource, quantity, "Genesis"));
+        SeedStock(owner, "wood", 10);
+        SeedStock(owner, "spirit-stone", 100);
+        SeedStock(player, crop.Seed.Id, crop.SeedCost);
+        var layout = land.LocalSites!.Single(item => item.SiteId == site.Id);
+        var planner = new LocalConstruction(opening, layout);
+        var blueprint = (from cell in layout.Walkable from entry in layout.Walkable
+            select new LocalBlueprint("crop-visual-plot", crop.Plot.Id, tile!.Coord, entry, [cell]))
+            .First(candidate => planner.Preview(opening, candidate) is null);
+        var farm = new SimulationEngine(opening);
+        if (!farm.PublishConstructionOffer(site.Id, player, new(blueprint, 100)))
+            throw new InvalidOperationException("Crop visual fixture could not publish the work order.");
+        farm.Submit(new(blueprint.Id, player, tile!.Coord.ToString(), "spirit-stone", crop.Plot.Cost, 0,
+            DecisionSource.Player, ActionKind.ConstructBuilding, MissionId: crop.Plot.Id, OrganizationId: owner));
+        long step = DiscreteTime.SecondsPerStep(opening);
+        farm.AdvanceTo(opening.Time!.Rules.TicksPerDay * step);
+        var ready = farm.Snapshot();
+        int playerIndex = ready.Characters.FindIndex(actor => actor.Id == player);
+        ready.Characters[playerIndex] = ready.Characters[playerIndex] with
+        {
+            HexPosition = tile.Coord, DemoLocationId = RegionGeometry.LocalPlace(ready.HexMap!, tile.Coord)
+        };
+        var planting = new ActionIntent("crop-visual-plant", player, blueprint.Id, crop.Seed.Id, crop.SeedCost, 0,
+            DecisionSource.Player, ActionKind.PlantDemoCrop);
+        await VerifyInteractiveWorkFeedback(ready, planting, "gather");
+        var planted = engine.Snapshot();
+        var cycle = planted.HexMap!.DemoCrops!.Cycles.Single(item => item.PlantId == planting.Id);
+        farm = new SimulationEngine(planted);
+        long maturity = cycle.MatureAt * step;
+        for (int attempt = 0; attempt < 20 && farm.WorldTimeSeconds < maturity; attempt++) farm.AdvanceTo(maturity);
+        var harvest = new ActionIntent("crop-visual-harvest", player, blueprint.Id, crop.CropItem, crop.Yield, 0,
+            DecisionSource.Player, ActionKind.HarvestDemoCrop);
+        await VerifyInteractiveWorkFeedback(farm.Snapshot(), harvest, "gather");
+        if (!engine.Snapshot().HexMap!.DemoCrops!.Cycles.Any(item => item.HarvestId == harvest.Id && item.HarvesterId == player))
+            throw new InvalidOperationException("Crop visual feedback lacked a confirmed harvest.");
+        GD.Print("MAP_CROP_FEEDBACK_PASS planted=true harvested=true duplicate_rejected=true readonly=true");
     }
 
     private async Task VerifyInteractiveWorkFeedback(WorldState opening, ActionIntent intent, string activity)
