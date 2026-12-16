@@ -84,9 +84,11 @@ internal static class LifeSystemTests
             string player = world.ControlledCharacterId;
             int physicianIndex = world.Characters.FindIndex(actor => actor.TestProfession == TestProfession.Physician);
             string physician = world.Characters[physicianIndex].Id;
-            Stock(world, owner, "wood", 10);
+            Stock(world, owner, "wood", 40);
             Stock(world, owner, "spirit-stone", 100);
             Stock(world, physician, "herb", 10);
+            Stock(world, physician, "wood", 10);
+            Stock(world, physician, "spirit-stone", 80);
             Stock(world, player, "spirit-stone", 100);
             var ground = map.Tiles.First(tile => tile.LocalOrganizationId == owner && HexNavigation.Passable(tile) &&
                 !map.Buildings.Any(building => building.Coord == tile.Coord));
@@ -154,6 +156,60 @@ internal static class LifeSystemTests
                 Inventory.Balance(interrupted, player, "spirit-stone") == Inventory.Balance(built, player, "spirit-stone") &&
                 Inventory.Balance(interrupted, physician, "herb") == Inventory.Balance(built, physician, "herb"),
                 "Interrupted medical work did not release the bed and refund the agreed contract");
+            var houseRules = cured.HexMap!.DemoAttachedVillages!.Rules.Building;
+            var houseGround = cured.HexMap.Tiles.First(tile => tile.LocalOrganizationId == owner &&
+                tile.Coord.DistanceTo(parent.Anchor) <= HexTerritoryState.MaximumDistanceFromOriginalCenter &&
+                HexNavigation.Passable(tile) && !cured.HexMap.Buildings.Any(building => building.Coord == tile.Coord));
+            var villageLayout = cured.HexMap.LocalSites!.Single(item => item.SiteId == parent.Id);
+            var villagePlanner = new LocalConstruction(cured, villageLayout);
+            var house = (from cell in villageLayout.Walkable from entry in villageLayout.Walkable
+                select new LocalBlueprint("private-clinic-residence", houseRules.Id, houseGround.Coord, entry, [cell]))
+                .First(item => villagePlanner.Preview(cured, item) is null);
+            cured.Characters[patientIndex] = cured.Characters[patientIndex] with
+            {
+                HexPosition = parent.Anchor, DemoLocationId = RegionGeometry.LocalPlace(cured.HexMap, parent.Anchor)
+            };
+            engine = new(cured);
+            Check(engine.PublishConstructionOffer(parent.Id, player, new(house, 100)), "The clinic owner could not post actual residence construction");
+            engine.Submit(new(house.Id, player, house.Worksite.ToString(), "spirit-stone", houseRules.Cost, 0,
+                DecisionSource.Player, ActionKind.ConstructBuilding, MissionId: houseRules.Id, OrganizationId: owner));
+            long step = DiscreteTime.SecondsPerStep(cured);
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value + step * (houseRules.Ticks + 2));
+            var resident = WorldCodec.Clone(engine.Snapshot());
+            var village = resident.HexMap!.DemoAttachedVillages!.Villages.Single(item => item.BuildingId == house.Id);
+            resident.Characters[physicianIndex] = resident.Characters[physicianIndex] with
+            {
+                HexPosition = village.Position, DemoLocationId = RegionGeometry.LocalPlace(resident.HexMap, village.Position)
+            };
+            long doctorFunds = Inventory.Balance(resident, physician, "spirit-stone");
+            engine = new(resident);
+            engine.Submit(new("physician-moves-in", physician, village.BuildingId, "housing", 1, 0,
+                DecisionSource.Npc, ActionKind.ChangeAttachedResidence));
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value + 2 * step);
+            const string privateClinic = "licensed-personal-clinic";
+            engine.Submit(new(privateClinic, physician, village.BuildingId, "clinic", 1, 0,
+                DecisionSource.Npc, ActionKind.OpenPrivateClinic));
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value + step * (rules.Building.Ticks + 2));
+            var occupied = WorldCodec.Clone(engine.Snapshot());
+            Check(occupied.HexMap!.PrivateClinics!.Single(item => item.Id == privateClinic).DoctorId == physician &&
+                DemoClinicActions.AtPhysician(occupied, occupied.Characters[physicianIndex]) is { Id: privateClinic, OwnerId: var privateOwner } &&
+                privateOwner == physician && Inventory.Balance(occupied, physician, "spirit-stone") == doctorFunds - rules.Building.Cost,
+                "A resident's private clinic used someone else's funds or could not operate at its registered address");
+            occupied.Characters[patientIndex] = occupied.Characters[patientIndex] with
+            {
+                Health = 65, HexPosition = village.Position, DemoLocationId = RegionGeometry.LocalPlace(occupied.HexMap, village.Position)
+            };
+            var personalRequest = request with { Id = "private-clinic-care", ClinicId = privateClinic };
+            engine = new(occupied);
+            var personalResult = engine.ExecutePlayerActivity(personalRequest);
+            Check(personalResult.Accepted, personalResult.Reason);
+            var personalCare = WorldCodec.Clone(engine.Snapshot());
+            Check(personalCare.PaidServiceReceipts.Single(item => item.ActionId == personalRequest.Id).Success &&
+                personalCare.Ledger.Count(item => item.ActionId == personalRequest.Id && item.From == physician &&
+                    item.To == "consumed" && item.Reason == DemoClinicActions.OperatingReason) == 1 &&
+                Inventory.Balance(personalCare, physician, "spirit-stone") ==
+                    Inventory.Balance(occupied, physician, "spirit-stone") + personalRequest.LimitPrice,
+                "Private treatment did not use the doctor's supplies and existing fee settlement");
         }),
         ("QT-D04 a paid farm plot consumes prepared seed and delivers just one mature harvest", () =>
         {

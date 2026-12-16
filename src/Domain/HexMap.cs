@@ -118,6 +118,8 @@ public sealed class HexMapState
     public DemoRegionalReputationState? DemoRegionalReputation { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DemoClinicRules? DemoClinic { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<PrivateClinicInstallation>? PrivateClinics { get; set; }
 }
 public sealed record HexJourney(string ActorId, string IntentId, string TargetId, List<HexCoord> Remaining)
 {

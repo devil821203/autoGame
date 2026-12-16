@@ -18,7 +18,7 @@ public static class AutonomousActionCategories
             ActionKind.Breakthrough or ActionKind.FirstRealmBreakthrough => AutonomousActionCategory.Cultivation,
         ActionKind.LearnMethod or ActionKind.StudyWithMentor => AutonomousActionCategory.Learning,
         ActionKind.AcceptMission or ActionKind.DeliverMission or ActionKind.AcceptSectWork or
-            ActionKind.ConstructBuilding or ActionKind.CancelBuilding or ActionKind.BuildSettlement or ActionKind.PlantDemoCrop =>
+            ActionKind.ConstructBuilding or ActionKind.CancelBuilding or ActionKind.BuildSettlement or ActionKind.PlantDemoCrop or ActionKind.OpenPrivateClinic =>
             AutonomousActionCategory.Work,
         ActionKind.Gather or ActionKind.SectGather or ActionKind.HuntSmallGame or ActionKind.GatherWildFood or ActionKind.HarvestDemoCrop =>
             AutonomousActionCategory.Gathering,

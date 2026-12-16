@@ -38,6 +38,7 @@ public partial class HexMapPanel : VBoxContainer
     private Button forage = null!;
     private Button cropWork = null!;
     private Button villageResidence = null!;
+    private Button openPrivateClinic = null!;
     private HFlowContainer homeStorageRow = null!;
     private OptionButton homeStorageItem = null!;
     private SpinBox homeStorageQuantity = null!;
@@ -103,6 +104,8 @@ public partial class HexMapPanel : VBoxContainer
         cropWork.Visible = false;
         villageResidence = Add(row, "入住附屬村落", ChangeVillageResidence);
         villageResidence.Visible = false;
+        openPrivateClinic = Add(row, "設立私人診間", OpenPrivateClinic);
+        openPrivateClinic.Visible = false;
         homeStorageRow = new HFlowContainer { Visible = false };
         AddChild(homeStorageRow);
         homeStorageItem = new OptionButton();
@@ -329,6 +332,18 @@ public partial class HexMapPanel : VBoxContainer
         Intent(world, ActionKind.ChangeAttachedResidence, village.BuildingId,
             actor.Stamina?.HomeLocationId == village.ResidenceId() ? 0 : 1) with { ResourceId = "housing", OrganizationId = null };
 
+    private void OpenPrivateClinic()
+    {
+        var world = ReadWorld();
+        var actor = world.Characters.Single(person => person.Id == world.ControlledCharacterId);
+        if (DemoAttachedVillages.LocalVillage(world, actor) is not { } village || village.Position != Selection) return;
+        var intent = PrivateClinicIntent(world, village);
+        if (ActionValidator.Validate(world, intent) is null) Requested?.Invoke(intent);
+    }
+
+    private static ActionIntent PrivateClinicIntent(WorldState world, DemoAttachedVillage village) =>
+        Intent(world, ActionKind.OpenPrivateClinic, village.BuildingId) with { ResourceId = "clinic", OrganizationId = null };
+
     private ActionIntent? HomeStorageIntent(WorldState world, DemoAttachedVillage village, bool withdraw)
     {
         int index = homeStorageItem.Selected;
@@ -427,6 +442,7 @@ public partial class HexMapPanel : VBoxContainer
         forage.Visible = false;
         cropWork.Visible = false;
         villageResidence.Visible = false;
+        openPrivateClinic.Visible = false;
         homeStorageRow.Visible = false;
         spiritMine.Visible = false;
         spiritLayer.Visible = map?.DemoSpiritField is not null;
@@ -571,6 +587,14 @@ public partial class HexMapPanel : VBoxContainer
             var error = ActionValidator.Validate(w, intent);
             villageResidence.Disabled = error is not null;
             villageResidence.TooltipText = error ?? "";
+            if (map.DemoClinic?.EnablePrivateClinics == true && actor.TestProfession == TestProfession.Physician &&
+                actor.Stamina?.HomeLocationId == village.ResidenceId())
+            {
+                openPrivateClinic.Visible = true;
+                var clinicError = ActionValidator.Validate(w, PrivateClinicIntent(w, village));
+                openPrivateClinic.Disabled = clinicError is not null;
+                openPrivateClinic.TooltipText = clinicError ?? "";
+            }
         }
         RefreshHomeStorage(w, actor, tile.Coord);
         if (DemoSpiritDeposits.AtCurrentPosition(w, actor) is { } deposit && deposit.Cell == tile.Coord &&

@@ -11,5 +11,6 @@
   "TreatmentSlots": 2,
   "OperatingItem": "wood",
   "OperatingUnits": 1,
-  "EnableSettlementClinics": true
+  "EnableSettlementClinics": true,
+  "EnablePrivateClinics": true
 }

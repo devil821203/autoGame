@@ -73,6 +73,7 @@ public static class WorldIntegrity
         EquipmentRepairIntegrity.Validate(world);
         DemoInjuries.Validate(world);
         DemoRegionalReputation.Validate(world);
+        DemoClinicActions.ValidatePrivate(world, loadLedgerByAction, processedIntents);
         ScheduledEventIntegrity.Validate(world);
         RecoveryEvents.Validate(world);
         ResourceEvents.Validate(world);
@@ -197,6 +198,9 @@ public static class WorldIntegrity
                 world.LifeSystem?.Work.Any(work => work.Intent.Id == entry.ActionId && work.Service?.ClinicId is not null) != true &&
                 !world.PaidServiceReceipts.Any(receipt => receipt.ActionId == entry.ActionId && receipt.Contract.ClinicId is not null))
                 throw new InvalidDataException("Unbacked clinic operating supplies.");
+            if (entry.Reason == DemoClinicActions.PrivateBuildReason &&
+                world.HexMap?.PrivateClinics?.Any(clinic => clinic.Id == entry.ActionId) != true)
+                throw new InvalidDataException("Unbacked private clinic construction.");
             if ((entry.From == DemoCropActions.HarvestSource || entry.Reason is DemoCropActions.PlantReason or DemoCropActions.HarvestReason) &&
                 !cropActions.Contains(entry.ActionId))
                 throw new InvalidDataException("Unbacked crop planting or harvest.");
