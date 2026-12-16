@@ -22,6 +22,9 @@ public partial class SiteScenePanel : VBoxContainer
     private Label summary = null!;
     private Label selection = null!;
     private LocalSceneViewport siteViewport = null!;
+    private readonly Button clanRoster = new() { Name = "ClanRoster", Text = "查看族譜", Visible = false };
+    private readonly Window clanRosterWindow = new() { Name = "ClanRosterWindow", Transient = true, Exclusive = true, Visible = false };
+    private readonly RichTextLabel clanRosterText = new() { Name = "ClanRosterText", SelectionEnabled = true, BbcodeEnabled = false };
     private HFlowContainer services = null!;
     private HFlowContainer constructionRow = null!;
     private HFlowContainer placementRow = null!;
@@ -44,6 +47,19 @@ public partial class SiteScenePanel : VBoxContainer
     {
         var row = new HFlowContainer(); AddChild(row);
         Add(row, "返回六角世界", () => BackToMap?.Invoke());
+        row.AddChild(clanRoster);
+        AddChild(clanRosterWindow);
+        clanRosterWindow.AddChild(clanRosterText);
+        clanRosterText.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        clanRosterWindow.CloseRequested += clanRosterWindow.Hide;
+        clanRoster.Pressed += () =>
+        {
+            var world = ReadWorld();
+            var site = world.HexMap?.Sites.SingleOrDefault(item => item.Id == ActiveSiteId);
+            if (site is null || !SceneSites.CanEnter(world, site) || ClanMemberOrganization(world, site) is not { } clan) return;
+            ShowClanRoster(world, clan);
+            clanRosterWindow.PopupCentered(new(570, 390));
+        };
         summary = new Label { Text = "請由世界地塊選單選擇場景，抵達入口後進入。", AutowrapMode = TextServer.AutowrapMode.WordSmart }; AddChild(summary);
         selection = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart }; AddChild(selection);
         services = new HFlowContainer(); AddChild(services);
@@ -399,6 +415,8 @@ public partial class SiteScenePanel : VBoxContainer
         var site = world.HexMap?.Sites.SingleOrDefault(s => s.Id == ActiveSiteId);
         if (site is null || !SceneSites.CanEnter(world, site))
         {
+            clanRoster.Hide();
+            clanRosterWindow.Hide();
             if (bound is not null) siteViewport.SetScene(null, Vector2.Zero, reset: false);
             foreach (var child in services.GetChildren()) { services.RemoveChild(child); child.QueueFree(); }
             bound = null; ActiveSiteId = null; UnlockedSlots = 0;
@@ -410,7 +428,9 @@ public partial class SiteScenePanel : VBoxContainer
         {
             if (dedicated)
             {
-                var courtyard = GD.Load<PackedScene>($"res://Scenes/Areas/{site.Kind}Site.tscn").Instantiate<SiteCourtyard>();
+                var courtyard = site.Kind is SiteKind.MerchantGuild or SiteKind.School or SiteKind.Clan
+                    ? new SiteCourtyard()
+                    : GD.Load<PackedScene>($"res://Scenes/Areas/{site.Kind}Site.tscn").Instantiate<SiteCourtyard>();
                 siteViewport.SetScene(courtyard, SiteCourtyard.SceneSize, reset: bound?.Id != site.Id);
                 courtyard.Bind(site);
                 courtyard.Selected += id => selection.Text = id == "main"
@@ -433,6 +453,10 @@ public partial class SiteScenePanel : VBoxContainer
             selection.Text = dedicated ? "點主建築查看等級，點可用空地查看建築格。" : "";
         }
         UnlockedSlots = site.Slots.Count(s => s.RequiredLevel <= site.MainLevel);
+        var clan = ClanMemberOrganization(world, site);
+        clanRoster.Visible = clan is not null;
+        if (clan is null) clanRosterWindow.Hide();
+        else if (clanRosterWindow.Visible) ShowClanRoster(world, clan);
         var owner = world.Organizations.SingleOrDefault(o => o.Id == site.OrganizationId);
         RefreshConstruction(world);
         summary.Text = $"{site.Name}｜{SiteCourtyard.KindName(site.Kind)}｜主建築 Lv.{site.MainLevel}" +
@@ -443,5 +467,32 @@ public partial class SiteScenePanel : VBoxContainer
                 : $"\n組織 {owner.Name}";
         else if (world.Settlements.SingleOrDefault(settlement => settlement.SiteId == site.Id) is { } settlement)
             summary.Text += $"\n居民 {settlement.Population}｜建築 {settlement.Buildings.Count}";
+    }
+
+    private static OrganizationState? ClanMemberOrganization(WorldState world, SceneSite site) =>
+        site.OrganizationId is { } owner && world.Characters.Single(actor => actor.Id == world.ControlledCharacterId).OrganizationId == owner
+            ? world.Organizations.SingleOrDefault(organization => organization.Id == owner && organization.ClanIdentity is not null)
+            : null;
+
+    private void ShowClanRoster(WorldState world, OrganizationState organization)
+    {
+        var family = organization.ClanIdentity!;
+        var lineage = world.ClanPeople!.Where(person => person.FamilyId == family.FamilyId)
+            .OrderBy(person => person.Generation).ThenBy(person => person.Id, StringComparer.Ordinal).ToArray();
+        var relatives = lineage.ToDictionary(person => person.Id, StringComparer.Ordinal);
+        var characters = world.Characters.ToDictionary(actor => actor.Id, actor => actor.Name, StringComparer.Ordinal);
+        string Display(DemoClanPerson person) =>
+            person.CharacterId is { } id ? characters[id] : $"抽象親屬（{person.Id}）";
+        string Parent(string id) => relatives.TryGetValue(id, out var relative) ? Display(relative) : "外族親屬";
+
+        clanRosterWindow.Title = organization.Name + "族譜";
+        var rows = lineage.Select(person =>
+        {
+            var parents = new[] { person.FirstParentId, person.SecondParentId }.OfType<string>().Select(Parent).ToArray();
+            return $"第 {person.Generation + 1L} 代｜{Display(person)}" +
+                (parents.Length == 0 ? "" : $"\n　親代 {string.Join("、", parents)}");
+        });
+        string content = $"家姓 {family.Surname}\n\n" + string.Join("\n\n", rows);
+        if (clanRosterText.Text != content) clanRosterText.Text = content;
     }
 }

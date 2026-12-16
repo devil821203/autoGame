@@ -33,15 +33,16 @@ public partial class Main
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (WorldCodec.Digest(engine.Snapshot()) != digest) throw new InvalidOperationException("Drawing advanced simulation");
             await VerifyVisibleTravelRisk();
-            VerifyIndependentOrganizationFounding(tabs, OrganizationKind.MerchantGuild, "商會", "青溪商會");
-            VerifyIndependentOrganizationFounding(tabs, OrganizationKind.Clan, "世家", "清河世家", "林");
+            await VerifyIndependentOrganizationFounding(tabs, OrganizationKind.MerchantGuild, "商會", "青溪商會");
+            await VerifyIndependentOrganizationFounding(tabs, OrganizationKind.School, "門派", "青溪門派");
+            await VerifyIndependentOrganizationFounding(tabs, OrganizationKind.Clan, "世家", "清河世家", "林");
             GD.Print("HEX_WORLD_UI_SMOKE_PASS: map, tile selection, travel, internal scene, construction/refund, save/load, draw without Tick advancement");
             GetTree().Quit();
         }
         catch (Exception error) { GD.PrintErr("HEX_WORLD_UI_SMOKE_FAIL: " + error); GetTree().Quit(1); }
     }
 
-    private void VerifyIndependentOrganizationFounding(TabContainer tabs, OrganizationKind kind, string label,
+    private async Task VerifyIndependentOrganizationFounding(TabContainer tabs, OrganizationKind kind, string label,
         string organizationName, string? clanSurname = null)
     {
         var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
@@ -103,6 +104,27 @@ public partial class Main
                 lineage?.Surname != clanSurname || lineage.CharacterId != founder)
                 throw new InvalidOperationException("The clan surname and founder's lineage did not survive a save round trip.");
             GD.Print("HEX_FOUND_CLAN_PASS paid=true lineage_roundtrip=true");
+        }
+        var site = SceneSites.PlayerManagedSite(engine.Snapshot())!;
+        if (!siteScene.Enter(site.Id)) throw new InvalidOperationException("The founded organization could not enter its courtyard.");
+        tabs.CurrentTab = tabs.GetTabIdxFromControl(siteScene);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        var roster = (Button)siteScene.FindChild("ClanRoster", true, false);
+        if (roster.IsVisibleInTree() != (clanSurname is not null))
+            throw new InvalidOperationException("The clan roster appeared at the wrong site.");
+        if (clanSurname is not null)
+        {
+            string digest = WorldCodec.Digest(engine.Snapshot());
+            roster.EmitSignal(Button.SignalName.Pressed);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            var window = (Window)siteScene.FindChild("ClanRosterWindow", true, false);
+            var contents = (RichTextLabel)window.FindChild("ClanRosterText", true, false);
+            string founderName = engine.Snapshot().Characters.Single(actor => actor.Id == founder).Name;
+            if (!window.Visible || !contents.Text.Contains("家姓 " + clanSurname, StringComparison.Ordinal) ||
+                !contents.Text.Contains(founderName, StringComparison.Ordinal) || digest != WorldCodec.Digest(engine.Snapshot()))
+                throw new InvalidOperationException("The clan roster did not show the recorded founder without changing the world.");
+            window.Hide();
+            GD.Print("HEX_CLAN_ROSTER_PASS opened=true read_only=true");
         }
         GD.Print($"HEX_FOUND_INDEPENDENT_PASS kind={kind} real_site=true paid=true");
     }
