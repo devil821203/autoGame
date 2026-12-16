@@ -105,6 +105,7 @@ public partial class Main
             if (cell.Icon == panel.WandererFrame("wanderer_male", WandererBattlePose.Strike))
                 throw new InvalidOperationException("Refreshing an earlier round replayed the attack portrait");
             GD.Print("DEMO_WANDERER_STRIKE_POSES_PASS actual_technique=true hurt=true down=true earlier_round_replay=false");
+            VerifyHumanOpponentReaction(world, player);
 
             GD.Print("DEMO_BOARD_TECHNIQUE_PASS learned_only=true real_stamina=true activity_log=true");
             GetTree().Quit();
@@ -114,5 +115,60 @@ public partial class Main
             GD.PushError(error.ToString());
             GetTree().Quit(1);
         }
+    }
+
+    private void VerifyHumanOpponentReaction(WorldState original, string player)
+    {
+        var world = WorldCodec.Clone(original);
+        var attacker = world.Characters.Single(actor => actor.Id == player);
+        int rivalIndex = world.Characters.FindIndex(actor => actor.Id != player &&
+            actor.MonsterKind == MonsterKind.None && actor.OrganizationId is null && actor.Health == 100);
+        var rival = world.Characters[rivalIndex] with
+        {
+            Hostile = true,
+            RegionId = attacker.RegionId,
+            DemoLocationId = attacker.DemoLocationId,
+            HexPosition = attacker.HexPosition,
+            DemoAppearanceId = "wanderer_female",
+            DemoAppearanceParts = null
+        };
+        world.Characters[rivalIndex] = rival;
+        var simulation = new SimulationEngine(world);
+        if (simulation.SetPlayerBoardTechniques(player, ["LiuxiSword"]) is { } skillError)
+            throw new InvalidOperationException(skillError);
+        simulation.Submit(new("ui-wanderer-opponent", player, rival.Id, "combat", 1, 0, DecisionSource.Player, ActionKind.Engage));
+        simulation.AdvanceTo(simulation.WorldTimeSeconds!.Value);
+        var board = new BoardBattlePanel { ReadWorld = simulation.Snapshot };
+        AddChild(board);
+        board.Requested += intent => simulation.Submit(intent);
+        var initial = simulation.Snapshot();
+        if (initial.BoardBattle is null) throw new InvalidOperationException("The human opponent did not join the actual battle.");
+        board.Refresh(initial);
+        var manual = (CheckButton)board.FindChild("BoardManualOrders", true, false);
+        if (manual.Visible) manual.ButtonPressed = true;
+        var technique = (Button)board.FindChild("UseBoardTechnique", true, false);
+        if (!technique.Visible || technique.Disabled)
+            throw new InvalidOperationException("The actual human opponent was outside the learned technique's reach.");
+        WorldState? settled = null;
+        string? digest = null;
+        board.ShowResolvedRound(() =>
+        {
+            technique.EmitSignal(Button.SignalName.Pressed);
+            simulation.Step();
+            settled = simulation.Snapshot();
+            digest = WorldCodec.Digest(settled);
+            board.Refresh(settled);
+        });
+        if (settled?.BoardBattle is not { } battle || settled.Characters[rivalIndex].Health >= rival.Health ||
+            WorldCodec.Digest(settled) != digest)
+            throw new InvalidOperationException("The human opponent did not take a real hit or presentation altered the world.");
+        var fighter = battle.Fighters.Single(item => item.ActorId == rival.Id);
+        var cell = (Button)board.FindChild($"BattleCell_{fighter.Side}_{fighter.Cell.Row}_{fighter.Cell.Depth}", true, false);
+        var hurt = board.WandererFrame("wanderer_female", WandererBattlePose.Hurt);
+        var strike = board.WandererFrame("wanderer_female", WandererBattlePose.Strike);
+        if (cell.Icon is not AtlasTexture || cell.Icon != hurt && cell.Icon != strike)
+            throw new InvalidOperationException("The visible human opponent did not use its own real-round appearance.");
+        board.QueueFree();
+        GD.Print("DEMO_WANDERER_NPC_POSE_PASS actual_battle=true selected_appearance=female unchanged_world=true");
     }
 }

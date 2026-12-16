@@ -10,7 +10,7 @@ public partial class BoardBattlePanel
     private const int WolfFrameSize = 128;
     private Texture2D[] wolfFrames = [];
     private readonly Dictionary<string, WolfView> wolfViews = new(StringComparer.Ordinal);
-    private int wolfRefresh;
+    private int combatantRefresh;
 
     private sealed record WolfView(Button Cell, int Health, WolfPose Reaction, ulong ReactionUntil, int Refresh);
 
@@ -56,7 +56,7 @@ public partial class BoardBattlePanel
                 until = now + 420;
             }
         }
-        var view = new WolfView(cell, actor.Health, reaction, until, wolfRefresh);
+        var view = new WolfView(cell, actor.Health, reaction, until, combatantRefresh);
         wolfViews[actor.Id] = view;
         SetWolfFrame(view, now);
     }

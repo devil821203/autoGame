@@ -11,9 +11,9 @@ public partial class BoardBattlePanel
     private const int WandererFrameColumns = 4;
     private Texture2D[] wandererFrames = [];
     private readonly Dictionary<string, Texture2D?> battlePortraits = new(StringComparer.Ordinal);
-    private WandererBattleView? wandererView;
+    private readonly Dictionary<string, WandererBattleView> wandererViews = new(StringComparer.Ordinal);
 
-    private sealed record WandererBattleView(Button Cell, string AppearanceId, WandererBattlePose? Pose, ulong Until);
+    private sealed record WandererBattleView(Button Cell, string AppearanceId, WandererBattlePose? Pose, ulong Until, int Refresh);
 
     private void LoadWandererFrames()
     {
@@ -62,31 +62,33 @@ public partial class BoardBattlePanel
         return result;
     }
 
-    private void RefreshWanderer(Button cell, CharacterState? actor, string controlledId, WandererBattlePose? action, bool newRound)
+    private void RefreshWanderer(Button cell, CharacterState? actor, WorldState world, BoardBattle battle, bool newRound)
     {
-        if (actor is not { DemoRole: not null } || actor.Id != controlledId)
+        string? appearance = actor?.DemoAppearanceParts?.BaseAppearanceId ?? actor?.DemoAppearanceId ??
+            (actor?.DemoRole is null ? null : DemoAppearanceCatalog.DefaultId);
+        if (actor is null || appearance is null || actor.MonsterKind != MonsterKind.None)
         {
-            cell.Icon = (actor?.DemoAppearanceParts?.BaseAppearanceId ?? actor?.DemoAppearanceId) is { } npcAppearance
-                ? BattlePortrait(npcAppearance) : null;
+            cell.Icon = appearance is null ? null : BattlePortrait(appearance);
             return;
         }
 
-        string appearance = actor.DemoAppearanceParts?.BaseAppearanceId ?? actor.DemoAppearanceId ?? DemoAppearanceCatalog.DefaultId;
         ulong now = Time.GetTicksMsec();
         bool wasHit = newRound && displayedHealth.TryGetValue(actor.Id, out int lastHealth) && lastHealth > actor.Health;
+        var action = newRound ? ResolvedWandererAction(world, battle, actor.Id) : null;
         var next = actor.Health == 0 ? WandererBattlePose.Down : action ?? (wasHit ? WandererBattlePose.Hurt : null);
-        var previous = wandererView is { Pose: not WandererBattlePose.Down } prior && prior.AppearanceId == appearance
+        var previous = wandererViews.GetValueOrDefault(actor.Id) is { Pose: not WandererBattlePose.Down } prior && prior.AppearanceId == appearance
             ? prior : null;
         var view = new WandererBattleView(cell, appearance, next ?? previous?.Pose,
-            next == WandererBattlePose.Down ? ulong.MaxValue : next is not null ? now + 420 : previous?.Until ?? 0);
-        wandererView = view;
+            next == WandererBattlePose.Down ? ulong.MaxValue : next is not null ? now + 420 : previous?.Until ?? 0, combatantRefresh);
+        wandererViews[actor.Id] = view;
         SetWandererFrame(view, now);
     }
 
     private void AnimateWanderer()
     {
-        if (IsVisibleInTree() && wandererView is { } view)
-            SetWandererFrame(view, Time.GetTicksMsec());
+        if (!IsVisibleInTree() || wandererViews.Count == 0) return;
+        ulong now = Time.GetTicksMsec();
+        foreach (var view in wandererViews.Values) SetWandererFrame(view, now);
     }
 
     private void SetWandererFrame(WandererBattleView view, ulong now)

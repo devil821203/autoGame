@@ -53,7 +53,7 @@ $cases = [ordered]@{
     'demo-spirit-deposit-smoke' = 'DEMO_SPIRIT_DEPOSIT_PASS'
     'demo-village-recruitment-smoke' = @('DEMO_VILLAGE_RECRUITMENT_PASS', 'DEMO_VILLAGE_ASSESSMENT_PASS', 'DEMO_VILLAGE_LABOR_CONTROLS_PASS')
     'demo-board-retreat-smoke' = 'DEMO_BOARD_RETREAT_PASS'
-    'demo-board-technique-smoke' = @('DEMO_BOARD_TECHNIQUE_PASS', 'DEMO_WANDERER_STRIKE_POSES_PASS')
+    'demo-board-technique-smoke' = @('DEMO_BOARD_TECHNIQUE_PASS', 'DEMO_WANDERER_STRIKE_POSES_PASS', 'DEMO_WANDERER_NPC_POSE_PASS')
     'demo-earth-step-smoke' = @('DEMO_EARTH_STEP_PASS', 'DEMO_REINFORCEMENT_PASS', 'DEMO_WATER_GUIDANCE_PASS')
     'map-daylight-smoke' = @(
         'MAP_DAYLIGHT_PASS', 'MAP_WAIST_PART_PASS', 'MAP_ACCESSORY_LAYERS_PASS', 'MAP_OUTER_PART_PASS', 'MAP_WEATHER_PASS', 'MAP_AVATAR_CATCHUP_PASS', 'MAP_AVATAR_FALLBACK_PASS',

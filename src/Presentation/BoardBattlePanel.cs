@@ -547,7 +547,7 @@ public partial class BoardBattlePanel : VBoxContainer
                 ClearRoundEffects();
                 displayedHealth.Clear();
                 wolfViews.Clear();
-                wandererView = null;
+                wandererViews.Clear();
                 foreach (var (key,button) in cells) { button.Text=$"{key.Item2},{key.Item3}"; button.Modulate=Colors.White; button.Icon=null; }
                 enemyIds=[]; attackTargets.Clear(); move=null; target=null; displayedRound=-1; displayedBattleId=null;
             }
@@ -586,7 +586,7 @@ public partial class BoardBattlePanel : VBoxContainer
         {
             displayedHealth.Clear();
             wolfViews.Clear();
-            wandererView = null;
+            wandererViews.Clear();
         }
         if (newBattle || displayedRound != b.Round)
         {
@@ -597,9 +597,6 @@ public partial class BoardBattlePanel : VBoxContainer
         displayedBattleId = b.Id;
         displayedRound = b.Round;
         if (showHits) ShowAttackEffects(w, b);
-        var wandererAction = showHits && controlled.DemoRole is not null
-            ? ResolvedWandererAction(w, b, controlled.Id) : null;
-        displayedEventBoundary = w.NextSequence;
         var enemies = b.Fighters.Where(f => player is not null && f.Side != player.Side &&
             !BoardBattleGeometry.Concealed(b, f.ActorId, b.Round + 1) &&
             w.Characters.Single(c => c.Id == f.ActorId).Health > 0).ToArray();
@@ -637,8 +634,7 @@ public partial class BoardBattlePanel : VBoxContainer
         guideWater.Disabled = waterIntent is null || waterError is not null;
         guideWater.TooltipText = waterError ?? (waterCost is int waterQi
             ? $"借用本地川湖水流，消耗 {waterQi} 點真炁。命中並使敵人受傷時推往後排空格。" : "");
-        wolfRefresh++;
-        if (player is null || controlled.DemoRole is null) wandererView = null;
+        combatantRefresh++;
         foreach (var pair in cells)
         {
             var f = b.Fighters.SingleOrDefault(f => f.Side == pair.Key.Item1 && f.Cell == new BattleCell(pair.Key.Item2, pair.Key.Item3) &&
@@ -646,15 +642,18 @@ public partial class BoardBattlePanel : VBoxContainer
             var actor = f is null ? null : w.Characters.Single(c => c.Id == f.ActorId);
             pair.Value.Text = actor is null ? $"{pair.Key.Item2},{pair.Key.Item3}" : $"{actor.Name}\nHP {actor.Health}";
             if (actor?.MonsterKind == MonsterKind.Wolf) RefreshWolf(pair.Value, actor, showHits);
-            else RefreshWanderer(pair.Value, actor, controlled.Id, wandererAction, showHits);
+            else RefreshWanderer(pair.Value, actor, w, b, showHits);
             pair.Value.Modulate = actor?.Health == 0 ? Colors.Gray : f?.ActorId == w.ControlledCharacterId ? Colors.LightSkyBlue : f?.ActorId == target ? Colors.LightCoral : Colors.White;
             if (actor is null) continue;
             if (showHits && displayedHealth.TryGetValue(actor.Id, out int before) && actor.Health < before)
                 ShowHit(pair.Value, actor.Health == 0);
             displayedHealth[actor.Id] = actor.Health;
         }
-        foreach (var actorId in wolfViews.Where(pair => pair.Value.Refresh != wolfRefresh).Select(pair => pair.Key).ToArray())
+        displayedEventBoundary = w.NextSequence;
+        foreach (var actorId in wolfViews.Where(pair => pair.Value.Refresh != combatantRefresh).Select(pair => pair.Key).ToArray())
             wolfViews.Remove(actorId);
+        foreach (var actorId in wandererViews.Where(pair => pair.Value.Refresh != combatantRefresh).Select(pair => pair.Key).ToArray())
+            wandererViews.Remove(actorId);
         string? error = ActionValidator.Validate(w, Intent(w)); submit.Disabled = error is not null;
         attack.Disabled = target is null || error is not null;
         attack.Text = (move is null ? "" : "移動後") + ChannelName(SelectedChannel) +
