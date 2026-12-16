@@ -37,6 +37,57 @@ internal static class MethodTrainingTests
                 engine.Snapshot().Characters.Single(person => person.Id == "player").PrimaryTrainingMethodId is null,
                 "Manual cross-training was blocked or clearing focus erased previous progress");
         }),
+        ("QT-C02 the player can stop future training, retain completed work, and switch primary methods", () =>
+        {
+            var world = TestScenarioCatalog.Create("methods");
+            DiscreteTime.EnableFresh(world);
+            ActionLifecycle.EnableFresh(world);
+            world.Methods!.Learners["player"].Add("LiuxiSword", 0);
+            var engine = new SimulationEngine(world);
+            Check(engine.SetPlayerPrimaryTrainingMethod("player", "Qingyun") is null, "Primary method setup failed");
+            var queued = Train("queued-training-cancel", "QingyunFist");
+            engine.Submit(queued);
+            var beforeQueue = engine.Snapshot();
+            Check(engine.CancelPlayerTraining("npc:method-trainee") is not null && engine.CancelPlayerTraining("player") is null,
+                "Queue cancellation rejected the owner or admitted another actor");
+            var stoppedQueue = engine.Snapshot();
+            Check(stoppedQueue.Pending.All(item => item.Intent.Id != queued.Id) &&
+                stoppedQueue.ProcessedIntentIds.Contains(queued.Id) && stoppedQueue.Time!.Charges.Count == beforeQueue.Time!.Charges.Count,
+                "An unstarted training session charged AP or left a replayable intent");
+            engine.Submit(queued);
+            engine.AdvanceTo(0);
+            Check(engine.Snapshot().MortalTrainingWork.Count == 0, "Resubmitting a cancelled ID restarted the session");
+
+            var active = Train("partly-completed-training", "QingyunFist") with { Quantity = 3 };
+            engine.Submit(active);
+            long secondPerSegment = DiscreteTime.SecondsPerStep(world) * world.Methods.Catalog.TrainingRules.DurationTicks;
+            engine.AdvanceTo(secondPerSegment);
+            var one = engine.Snapshot();
+            var progress = one.Time!.ActionRuntime!.Actions[active.Id];
+            var beforeActor = one.Characters.Single(actor => actor.Id == "player");
+            Check(progress.CompletedSegments == 1 && one.MortalTrainingWork.Single().RemainingIterations == 2 &&
+                engine.SetPlayerPrimaryTrainingMethod("player", "Liuxi") is not null,
+                "The running session failed to keep the original focus until an explicit stop");
+            var pendingSettlement = WorldCodec.Clone(one);
+            pendingSettlement.Time!.DiscreteEvents!.WorldTime = pendingSettlement.MortalTrainingWork.Single().DueAtSeconds!.Value;
+            Check(SimulationEngine.TrainingCancellationError(pendingSettlement, "player")?.Contains("結算時間", StringComparison.Ordinal) == true,
+                "A segment already due at the current event boundary could be discarded before settlement");
+            Check(engine.CancelPlayerTraining("player") is null && engine.SetPlayerPrimaryTrainingMethod("player", "Liuxi") is null,
+                "Completed work blocked an explicit cancellation or method switch");
+            var cancelled = WorldCodec.Clone(engine.Snapshot());
+            var resumed = new SimulationEngine(cancelled);
+            resumed.AdvanceTo(3 * secondPerSegment);
+            var finished = resumed.Snapshot();
+            var actorAfter = finished.Characters.Single(actor => actor.Id == "player");
+            var resolved = finished.Time!.ActionRuntime!.Actions[active.Id];
+            Check(resolved.Phase == ActionPhase.Cancelled && resolved.CompletedSegments == 1 &&
+                resolved.ActionPointsPaid == progress.ActionPointsPaid && resolved.StaminaConsumed == progress.StaminaConsumed &&
+                finished.Methods!.Learners["player"]["QingyunFist"] == one.Methods!.Learners["player"]["QingyunFist"] &&
+                actorAfter.MortalCultivation!.Experience.SequenceEqual(beforeActor.MortalCultivation!.Experience) &&
+                actorAfter.PrimaryTrainingMethodId == "Liuxi" && finished.Events.Count(entry => entry.ActionId == active.Id &&
+                    entry.Kind == "MortalTrainingCancelled") == 1,
+                "Stopping and loading lost completed progress, refunded an already paid cost, or replayed a cancelled segment");
+        }),
         ("Dedicated method NPC is added only to new method worlds and focus survives saves", () => {
             var w = MethodTrainingScenario.Create(); var npc = w.Characters.Single(a => a.Id == "npc:method-trainee");
             Check(npc.Name == "功法修練者01" && w.Methods!.TrainingFocusActors!.Contains(npc.Id) &&

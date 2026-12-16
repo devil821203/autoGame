@@ -76,7 +76,21 @@ public partial class Main
                 if (actual.PrimaryTrainingMethodId is null || primary.Text != "取消主修" ||
                     !mortalCultivation.DetailsText.Contains("自主修練主修："))
                     throw new InvalidOperationException("The primary method did not update through the normal panel.");
+                var queued = new ActionIntent("method-ui-stop", actual.Id, actual.Id, "method:QingyunFist", 1, 0,
+                    DecisionSource.Player, ActionKind.TrainMortalAttribute);
+                engine.Submit(queued);
+                Render();
+                var stop = (Button)mortalCultivation.FindChild("StopTraining", true, false);
+                if (!stop.Visible || stop.Disabled)
+                    throw new InvalidOperationException("The training panel did not let the player stop a queued session.");
+                stop.EmitSignal(Button.SignalName.Pressed);
+                w = engine.Snapshot();
+                if (stop.Visible || w.Pending.Any(item => item.Intent.Id == queued.Id) ||
+                    w.Methods!.Learners[actual.Id]["QingyunFist"] != 1 ||
+                    w.Events.Count(item => item.ActionId == queued.Id && item.Kind == "MortalTrainingCancelled") != 1)
+                    throw new InvalidOperationException("The panel did not stop the queued session or preserve completed work.");
                 GD.Print("METHOD_PRIMARY_UI_PASS");
+                GD.Print("METHOD_CANCEL_UI_PASS");
             }
             else if (OS.GetCmdlineUserArgs().Contains("--mortal-long-smoke"))
             {

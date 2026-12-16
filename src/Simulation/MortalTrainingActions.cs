@@ -37,11 +37,38 @@ internal static class MortalTrainingActions
     {
         foreach (var work in w.MortalTrainingWork.Where(t => t.Intent.ActorId == actorId).ToArray())
         {
-            w.MortalTrainingWork.Remove(work);
-            Finish(w, work.Intent, ActionPhase.Interrupted, "受襲中斷；已付AP不退");
-            ReleaseBusyTime(w, actorId);
+            StopWork(w, work, ActionPhase.Interrupted, "受襲中斷；已付AP不退");
             ActionExecutor.Emit(w, work.Intent.Id, "MortalTrainingInterrupted", $"{actorId}:受襲中斷，無經驗／未扣體力，AP不退");
         }
+    }
+
+    internal static void CancelPlayerWork(WorldState world, string actorId)
+    {
+        foreach (var work in world.MortalTrainingWork.Where(task => task.Intent.ActorId == actorId).ToArray())
+        {
+            StopWork(world, work, ActionPhase.Cancelled, "本人停止修練；已完成段落保留，已付AP不退");
+            if (world.Time?.ActionRuntime is null && world.Time?.DiscreteEvents is { } events &&
+                events.Versions.ContainsKey(work.Intent.Id))
+                EventScheduler.Cancel(events, work.Intent.Id);
+            ActionExecutor.Emit(world, work.Intent.Id, "MortalTrainingCancelled",
+                $"{actorId}:剩餘 {work.RemainingIterations} 段未結算");
+        }
+        foreach (var queued in world.Pending.Where(item => item.Intent.ActorId == actorId && Handles(item.Intent.Kind)).ToArray())
+        {
+            world.Pending.Remove(queued);
+            if (!IntentDeduplication.Contains(world, queued.Intent.Id))
+            {
+                IntentDeduplication.Record(world, queued.Intent.Id);
+                ActionExecutor.Emit(world, queued.Intent.Id, "MortalTrainingCancelled", $"{actorId}:修練未開始，未扣資源");
+            }
+        }
+    }
+
+    private static void StopWork(WorldState world, MortalTrainingWork work, ActionPhase phase, string reason)
+    {
+        world.MortalTrainingWork.Remove(work);
+        Finish(world, work.Intent, phase, reason);
+        ReleaseBusyTime(world, work.Intent.ActorId);
     }
     private static void ReleaseBusyTime(WorldState w, string actorId)
     {

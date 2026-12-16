@@ -11,6 +11,7 @@ public partial class MortalCultivationPanel : VBoxContainer
     public event Action<ActionIntent>? Requested;
     public event Action<string, IReadOnlyList<string>>? BoardTechniquesChanged;
     public event Action<string, string?>? PrimaryTrainingMethodChanged;
+    public event Action<string>? TrainingCancellationRequested;
     private readonly OptionButton targets = new();
     private readonly SpinBox repetitions = new() { MinValue = 1, MaxValue = 1, Step = 1, Value = 1 };
     private readonly Label batchInfo = new();
@@ -23,6 +24,7 @@ public partial class MortalCultivationPanel : VBoxContainer
     private readonly RichTextLabel details = new() { SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new(0, 280) };
     private readonly Button train = new() { Text = "修練選定屬性（主角）" };
     private readonly Button meditate = new() { Text = "打坐（主角）" };
+    private readonly Button stopTraining = new() { Name = "StopTraining", Text = "停止修練", Visible = false };
     private readonly Button breakthrough = new() { Text = "嘗試首次突破", Visible = false };
     private readonly MortalAttribute[] choices = Enum.GetValues<MortalAttribute>().Where(a => MortalCultivationCalculator.Aspect(a) != CultivationAspect.Qi).ToArray();
     public string DetailsText => details.Text;
@@ -39,7 +41,11 @@ public partial class MortalCultivationPanel : VBoxContainer
         repetitions.ValueChanged += _ => { if (ReadWorld?.Invoke() is { } world) UpdateBatchInfo(world); };
         var row = new HBoxContainer(); AddChild(row); row.AddChild(targets);
         foreach (var a in choices) targets.AddItem(AttributeName(a));
-        row.AddChild(train); row.AddChild(meditate); AddChild(details);
+        row.AddChild(train); row.AddChild(meditate); row.AddChild(stopTraining); AddChild(details);
+        stopTraining.Pressed += () =>
+        {
+            if (ReadWorld?.Invoke() is { } world) TrainingCancellationRequested?.Invoke(world.ControlledCharacterId);
+        };
         var methodRow = new HBoxContainer(); AddChild(methodRow); methodRow.AddChild(methodSkills); methodRow.AddChild(methodTrain);
         methodRow.AddChild(primaryMethod); methodRow.AddChild(techniqueToggle); methodRow.AddChild(techniqueCapacity);
         methodSkills.ItemSelected += _ =>
@@ -164,6 +170,10 @@ public partial class MortalCultivationPanel : VBoxContainer
         UpdateMethodButton();
         UpdateTechniqueButton(w);
         UpdatePrimaryButton(w);
+        string? cancellationError = SimulationEngine.TrainingCancellationError(w, w.ControlledCharacterId);
+        stopTraining.Visible = cancellationError is null;
+        stopTraining.Disabled = cancellationError is not null;
+        stopTraining.TooltipText = "保留已完成的經驗與熟練。未開始的指令不扣費，已付行動點不退。";
     }
 
     private string? SelectedLearnedMethodId(WorldState world)

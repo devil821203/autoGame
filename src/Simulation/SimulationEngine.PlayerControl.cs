@@ -87,6 +87,33 @@ public sealed partial class SimulationEngine
         }
     }
 
+    public static string? TrainingCancellationError(WorldState world, string actorId)
+    {
+        if (!PlayerControl.IsControlled(world, actorId) || PlayerControl.NeedsSelection(world))
+            return "只能停止目前操控角色的修練。";
+        if (!BoardTechniques.CanReconfigure(world, actorId))
+            return "戰鬥中無法停止並重設主修。";
+        if (world.Time?.DiscreteEvents is { } time && world.MortalTrainingWork.Any(work => work.Intent.ActorId == actorId &&
+            work.DueAtSeconds is long due && due <= time.WorldTime))
+            return "目前修練段落已到結算時間，請先處理同一時刻的事件。";
+        return world.MortalTrainingWork.Any(work => work.Intent.ActorId == actorId) ||
+            world.Pending.Any(item => item.Intent.ActorId == actorId && MortalTrainingActions.Handles(item.Intent.Kind))
+            ? null : "目前沒有修練可停止。";
+    }
+
+    public string? CancelPlayerTraining(string actorId)
+    {
+        lock (gate)
+        {
+            if (TrainingCancellationError(state, actorId) is { } error) return error;
+            var updated = WorldCodec.Clone(state);
+            MortalTrainingActions.CancelPlayerWork(updated, actorId);
+            WorldIntegrity.Validate(updated);
+            state = updated;
+            return null;
+        }
+    }
+
     public void SetPlayerAutonomousPriorities(string actorId, IReadOnlyList<AutonomousPriority> priorities)
         => SavePlayerStrategy(actorId, priorities, goals: null);
 
