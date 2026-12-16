@@ -347,6 +347,13 @@ internal static class BatchMeasurementTests
         var local = world.Characters.Where(actor => actor.Health > 0 && !actor.Hostile &&
             MarketOrders.IsAtVenue(world, actor, venue)).ToArray();
         Check(local.Any(actor => actor.Id == world.ControlledCharacterId), "Fixture needs the player in the audited market");
+        string original = WorldCodec.Digest(world);
+        var demand = MarketMaterialDiagnostics.Inspect(world).ToArray();
+        Check(demand.Any(specialist => specialist.Profession == "Smith" &&
+                specialist.Materials.Any(material => material.ResourceId == "iron-material" && material.Required >= 4)) &&
+            demand.All(specialist => specialist.Materials.All(material => material.BestLocalAsk is null &&
+                !material.CanAffordAnAsk && material.Deficit == Math.Max(0, material.Required - material.Held))) &&
+            WorldCodec.Digest(world) == original, "The reported material demand omitted an existing target or changed the world");
         decimal expectedPrice = decimal.Ceiling(MarketOrders.Reference(world, venue.Id, "herb"));
         var temp = Directory.CreateTempSubdirectory("d11-market-coverage-");
         string path = Path.Combine(temp.FullName, "world.sqlite");
@@ -367,6 +374,8 @@ internal static class BatchMeasurementTests
             var result = JsonNode.Parse(output.ToString())!;
             Check(result["StockByMarket"]!.AsArray().Count == 0, "An empty order book reported live orders");
             Check(result["MarketCoverage"] is JsonArray, "Market audit omitted quiet venues");
+            Check(result["SpecialistMaterialDemand"]!.AsArray().Count == demand.Length,
+                "Empty order book concealed current specialist material demand");
             var supply = result["CommercialHideSupply"]!;
             Check(supply["Sites"]!.AsArray().Count == 0 &&
                 supply["MinimumAbundance"]!.GetValue<int>() == world.HexMap!.DemoWildHunting!.Rules.MarketMinimumAbundance,

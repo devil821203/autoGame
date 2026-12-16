@@ -415,6 +415,15 @@ public static class DemoSoakAudit
             Seed = world.HexMap?.Regional?.Seed, WorldSeconds = now,
             Orders = orders, Providers = providers, StockByMarket = stockByMarket, MarketCoverage = marketCoverage,
             ActiveBids = activeBids,
+            SpecialistMaterialDemand = MarketMaterialDiagnostics.Inspect(world).Select(specialist => new
+            {
+                specialist.ActorId, specialist.Profession, specialist.RegionId, specialist.Location, specialist.VenueId,
+                specialist.Health, specialist.SeverelyInjured, specialist.Hostile, specialist.SpendableMoney, specialist.Materials,
+                ImmediateMarketAction = specialist.ImmediateMarketAction is { } action ? new
+                {
+                    Kind = action.Kind.ToString(), action.ResourceId, action.Quantity, action.TargetId, action.LimitPrice
+                } : null
+            }),
             HerbSources = herbSources,
             ExecutedByMarketAndResource = completed.Values,
             CommercialHideSupply = hunting is null ? null : new

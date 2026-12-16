@@ -132,7 +132,7 @@ internal static class MarketOrderDecisions
         return ActionValidator.Validate(world, intent) is null ? intent : null;
     }
 
-    internal static ActionIntent? LocalMaterialOrder(WorldState w, CharacterState actor, DecisionSource source)
+    internal static ActionIntent? LocalMaterialOrder(WorldState w, CharacterState actor, DecisionSource source, bool observe = true)
     {
         if (w.HexMap?.Regional?.Frontier is null || w.Time?.MarketOrders is not { } market ||
             w.LifeSystem is not { } life || actor.Health <= 0 || actor.Hostile) return null;
@@ -140,11 +140,11 @@ internal static class MarketOrderDecisions
             market.Orders.Count==0) return null;
         var venue=market.Settings.Rules.Venues.FirstOrDefault(v=>MarketOrders.IsAtVenue(w,actor,v));
         if (venue is null) return null;
-        DemoMarketTransport.RememberHerbBid(w, actor, source, market, venue);
+        if (observe) DemoMarketTransport.RememberHerbBid(w, actor, source, market, venue);
         var skill = DemoMarketTransport.ProductionSkill(actor);
         var materials = DemoMarketTransport.MaterialRequirements(w, actor, life);
         long cash=Inventory.Balance(w,actor.Id,"spirit-stone");
-        if (materials.Count > 0) DemoMarketTransport.RememberSurvey(w, actor, market, venue, materials);
+        if (observe && materials.Count > 0) DemoMarketTransport.RememberSurvey(w, actor, market, venue, materials);
         bool HasAffordableAsk(string resource, long budget) => market.Orders.Values.Any(order =>
             order.VenueId == venue.Id && order.ResourceId == resource && order.Side == MarketOrderSide.Sell &&
             order.Phase == MarketOrderPhase.Open && order.ExpiresAt > MarketOrders.Now(w) &&
@@ -223,7 +223,7 @@ internal static class MarketOrderDecisions
             var order=Offer(ActionKind.PlaceMarketSell,bid.ResourceId,Math.Min(surplus,bid.Remaining),bid.LimitPrice,"出售自用以外材料以滿足當地買單");
             if (order is not null)
             {
-                if (surplusBidRatio is not null && materials.ContainsKey(bid.ResourceId))
+                if (observe && surplusBidRatio is not null && materials.ContainsKey(bid.ResourceId))
                     MarketOrders.Observe(w, actor.Id, venue.Id, bid.ResourceId);
                 return order;
             }
