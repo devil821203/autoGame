@@ -151,6 +151,15 @@ public static class WorldIntegrity
             (!DemoNpcAppearance.IsAppearanceId(appearance) || c.MonsterKind != MonsterKind.None ||
                 c.DemoRole is null && appearancePool?.Contains(appearance) != true)))
             throw new InvalidDataException("Invalid Demo character appearance ID.");
+        var appearanceVariants = world.DemoAppearanceVariants is { } outfits ? DemoNpcAppearance.ValidateVariants(outfits) : null;
+        if (world.Characters.Any(actor =>
+        {
+            var variant = actor.DemoAppearanceId is { } id ? appearanceVariants?.GetValueOrDefault(id) : null;
+            if (variant is null) return actor.DemoAppearanceParts is not null;
+            return actor.DemoAppearanceParts is not { } selection || selection.BaseAppearanceId != variant.BaseAppearanceId ||
+                selection.Version != variant.Version || selection.PartIds.IsDefaultOrEmpty || !selection.PartIds.SequenceEqual(variant.PartIds);
+        }))
+            throw new InvalidDataException("Invalid saved Demo appearance parts.");
         if (rules.HealingPerPill <= 0 || rules.HealingPerPill > 100 || rules.MemoryTicks <= 0 || rules.PlanLifetimeTicks <= 0 || rules.DecisionBudget <= 0 || rules.GatheringExperiencePerSpeedLevel <= 0 ||
             world.Characters.Any(c => c.Reputation < 0 || c.DesiredReputation < 0) ||
             world.Characters.Any(c => c.Health is < 0 or > 100 || !double.IsFinite(c.SocialWeight) || c.SocialWeight < 0 || !double.IsFinite(c.MarketAffinity) || c.MarketAffinity is < 0 or > 1))

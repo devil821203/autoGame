@@ -452,8 +452,11 @@ public partial class Main
         if (!avatar.HasNode("HeadPart") || avatar.HasNode("WaistPart"))
             throw new InvalidOperationException("The shared waist part was retained when changing to a head-only appearance.");
         GD.Print("MAP_ACCESSORY_LAYERS_PASS directions=4 slots=2 saved_variant=true");
-        world.Characters[index] = world.Characters[index] with { DemoAppearanceId = "wanderer_female_travel_outfit" };
+        world.Characters[index] = DemoNpcAppearance.WithAppearance(world, world.Characters[index], "wanderer_female_travel_outfit");
         world = WorldCodec.Deserialize(WorldCodec.Serialize(world));
+        if (world.Characters[index].DemoAppearanceParts is not { Version: 1 } loadout ||
+            !loadout.PartIds.SequenceEqual(["traveler_shoulder_mantle_v01", "traveler_bamboo_hat_v01", "herbalist_sash_pouch_v01"]))
+            throw new InvalidOperationException("A saved travel outfit lost its original exact part IDs or version.");
         before = WorldCodec.Digest(world);
         canvas.Refresh(world, null);
         avatar = canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");

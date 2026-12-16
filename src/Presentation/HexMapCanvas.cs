@@ -19,7 +19,7 @@ public partial class HexMapCanvas : Control
     private bool dragging;
     private const float Radius = 26;
     private AnimatedSprite2D? playerAvatar;
-    private string? attemptedAppearance;
+    private (string Id, string BaseId, int Version, IReadOnlyList<string> Parts)? attemptedAppearance;
     internal string AvatarAppearance { get; init; } = DemoAppearanceCatalog.DefaultId;
     private HexCoord walkFrom;
     private HexCoord walkTo;
@@ -128,9 +128,15 @@ public partial class HexMapCanvas : Control
         }
         var actor = snapshot.Characters.Single(c => c.Id == snapshot.ControlledCharacterId);
         string appearance = actor.DemoAppearanceId ?? AvatarAppearance;
-        if (attemptedAppearance != appearance)
+        var saved = actor.DemoAppearanceParts;
+        var legacyVariant = saved is null ? DemoAppearanceCatalog.Variant(appearance) : null;
+        string baseAppearance = saved?.BaseAppearanceId ?? legacyVariant?.BaseAppearanceId ?? appearance;
+        int version = saved?.Version ?? legacyVariant?.Version ?? 0;
+        IReadOnlyList<string> parts = saved is not null ? saved.PartIds : legacyVariant?.PartIds ?? [];
+        if (attemptedAppearance is not { } attempted || attempted.Id != appearance ||
+            attempted.BaseId != baseAppearance || attempted.Version != version || !attempted.Parts.SequenceEqual(parts))
         {
-            attemptedAppearance = appearance;
+            attemptedAppearance = (appearance, baseAppearance, version, parts);
             if (playerAvatar is { } oldAvatar)
             {
                 RemoveChild(oldAvatar);
@@ -148,7 +154,7 @@ public partial class HexMapCanvas : Control
             var sprite = controller.New().As<AnimatedSprite2D>();
             sprite.Name = "WorldPlayerAvatar";
             AddChild(sprite);
-            if (!sprite.Call("configure_appearance", appearance).AsBool())
+            if (!sprite.Call("configure_appearance", baseAppearance, new Godot.Collections.Array<string>(parts)).AsBool())
             {
                 RemoveChild(sprite);
                 sprite.QueueFree();

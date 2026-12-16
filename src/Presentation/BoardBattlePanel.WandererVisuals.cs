@@ -66,11 +66,12 @@ public partial class BoardBattlePanel
     {
         if (actor is not { DemoRole: not null } || actor.Id != controlledId)
         {
-            cell.Icon = actor?.DemoAppearanceId is { } npcAppearance ? BattlePortrait(npcAppearance) : null;
+            cell.Icon = (actor?.DemoAppearanceParts?.BaseAppearanceId ?? actor?.DemoAppearanceId) is { } npcAppearance
+                ? BattlePortrait(npcAppearance) : null;
             return;
         }
 
-        string appearance = actor.DemoAppearanceId ?? DemoAppearanceCatalog.DefaultId;
+        string appearance = actor.DemoAppearanceParts?.BaseAppearanceId ?? actor.DemoAppearanceId ?? DemoAppearanceCatalog.DefaultId;
         ulong now = Time.GetTicksMsec();
         bool wasHit = newRound && displayedHealth.TryGetValue(actor.Id, out int lastHealth) && lastHealth > actor.Health;
         var next = actor.Health == 0 ? WandererBattlePose.Down : action ?? (wasHit ? WandererBattlePose.Hurt : null);

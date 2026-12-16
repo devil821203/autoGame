@@ -23,6 +23,8 @@ public sealed record CharacterState(string Id, string Name)
     public DemoStartingRole? DemoRole { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? DemoAppearanceId { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DemoAppearanceSelection? DemoAppearanceParts { get; init; }
     public TestProfession TestProfession { get; init; }
     public MortalCultivationState? MortalCultivation { get; init; }
     public Dictionary<string, Dictionary<MortalAttribute, long>> CurrentAttributeModifiers { get; init; } = [];
@@ -191,6 +193,8 @@ public sealed class WorldState
     public DemoAttributeRules? DemoAttributes { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string[]? DemoNpcAppearancePool { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DemoAppearanceVariant[]? DemoAppearanceVariants { get; set; }
     public MortalTrainingRules? MortalTrainingRules { get; set; }
     public MethodWorldState? Methods { get; set; }
     public QiAwakeningRules? QiAwakeningRules { get; set; }

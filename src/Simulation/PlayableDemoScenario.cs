@@ -194,11 +194,13 @@ public static class PlayableDemoScenario
         DemoBreakthroughActions.EnableFresh(world, config);
         ConfigureCourtyard(world, config);
         world.DemoNpcAppearancePool = config.Read<string[]>(DemoNpcAppearance.ConfigurationPath);
+        world.DemoAppearanceVariants = config.Read<DemoAppearanceVariant[]>(DemoNpcAppearance.VariantConfigurationPath);
         for (int index = 0; index < world.Characters.Count; index++)
         {
             var actor = world.Characters[index];
-            if (actor.Id != world.ControlledCharacterId && actor.MonsterKind == MonsterKind.None)
-                world.Characters[index] = actor with { DemoAppearanceId = DemoNpcAppearance.Select(world, actor.Id) };
+            if (actor.MonsterKind == MonsterKind.None)
+                world.Characters[index] = DemoNpcAppearance.WithAppearance(world, actor,
+                    actor.Id == world.ControlledCharacterId ? appearanceId : DemoNpcAppearance.Select(world, actor.Id));
         }
         WorldIntegrity.Validate(world);
         return world;

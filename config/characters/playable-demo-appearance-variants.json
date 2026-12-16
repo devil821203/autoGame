@@ -1,0 +1,12 @@
+[
+  { "Id": "wanderer_male_herbalist_pouch", "Name": "行者・男・藥囊", "BaseAppearanceId": "wanderer_male", "Version": 1, "PartIds": ["herbalist_sash_pouch_v01"] },
+  { "Id": "wanderer_female_herbalist_pouch", "Name": "行者・女・藥囊", "BaseAppearanceId": "wanderer_female", "Version": 1, "PartIds": ["herbalist_sash_pouch_v01"] },
+  { "Id": "wanderer_male_bamboo_hat", "Name": "行者・男・竹笠", "BaseAppearanceId": "wanderer_male", "Version": 1, "PartIds": ["traveler_bamboo_hat_v01"] },
+  { "Id": "wanderer_female_bamboo_hat", "Name": "行者・女・竹笠", "BaseAppearanceId": "wanderer_female", "Version": 1, "PartIds": ["traveler_bamboo_hat_v01"] },
+  { "Id": "wanderer_male_bamboo_hat_and_pouch", "Name": "行者・男・竹笠與藥囊", "BaseAppearanceId": "wanderer_male", "Version": 1, "PartIds": ["traveler_bamboo_hat_v01", "herbalist_sash_pouch_v01"] },
+  { "Id": "wanderer_female_bamboo_hat_and_pouch", "Name": "行者・女・竹笠與藥囊", "BaseAppearanceId": "wanderer_female", "Version": 1, "PartIds": ["traveler_bamboo_hat_v01", "herbalist_sash_pouch_v01"] },
+  { "Id": "wanderer_male_shoulder_mantle", "Name": "行者・男・短披肩", "BaseAppearanceId": "wanderer_male", "Version": 1, "PartIds": ["traveler_shoulder_mantle_v01"] },
+  { "Id": "wanderer_female_shoulder_mantle", "Name": "行者・女・短披肩", "BaseAppearanceId": "wanderer_female", "Version": 1, "PartIds": ["traveler_shoulder_mantle_v01"] },
+  { "Id": "wanderer_male_travel_outfit", "Name": "行者・男・行旅裝束", "BaseAppearanceId": "wanderer_male", "Version": 1, "PartIds": ["traveler_shoulder_mantle_v01", "traveler_bamboo_hat_v01", "herbalist_sash_pouch_v01"] },
+  { "Id": "wanderer_female_travel_outfit", "Name": "行者・女・行旅裝束", "BaseAppearanceId": "wanderer_female", "Version": 1, "PartIds": ["traveler_shoulder_mantle_v01", "traveler_bamboo_hat_v01", "herbalist_sash_pouch_v01"] }
+]

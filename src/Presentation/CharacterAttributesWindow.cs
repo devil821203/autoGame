@@ -76,7 +76,8 @@ public partial class CharacterAttributesWindow : Window
         if (snapshot is not { } w || selectedId is null) return;
         var a = w.Characters.Single(c=>c.Id==selectedId); var lines = new List<string> { $"{a.Name}｜目前Tick {w.Clock.Tick}" };
         Title = "角色完整屬性 — " + a.Name;
-        string? appearance = a.DemoAppearanceId ?? (a.DemoRole is null ? null : DemoAppearanceCatalog.DefaultId);
+        string? appearance = a.DemoAppearanceParts?.BaseAppearanceId ?? a.DemoAppearanceId ??
+            (a.DemoRole is null ? null : DemoAppearanceCatalog.DefaultId);
         if (appearance != portraitAppearance)
         {
             portraitAppearance = appearance;

@@ -38,28 +38,44 @@ internal static class NewGameTests
                 .Single(item => item.Id == "wanderer");
             var legacy = PlayableDemoScenario.Create("行者", 73419, role);
             legacy.DemoNpcAppearancePool = null;
-            legacy.Characters = legacy.Characters.Select(actor => actor with { DemoAppearanceId = null }).ToList();
+            legacy.DemoAppearanceVariants = null;
+            legacy.Characters = legacy.Characters.Select(actor => actor with { DemoAppearanceId = null, DemoAppearanceParts = null }).ToList();
             string legacyJson = WorldCodec.Serialize(legacy);
             var legacyRestored = WorldCodec.Deserialize(legacyJson);
             CharacterState Player(WorldState world) => world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
-            if (legacyJson.Contains(@"""DemoAppearanceId""", StringComparison.Ordinal) || Player(legacyRestored).DemoAppearanceId is not null ||
+            if (legacyJson.Contains(@"""DemoAppearanceId""", StringComparison.Ordinal) ||
+                legacyJson.Contains(@"""DemoAppearanceParts""", StringComparison.Ordinal) || Player(legacyRestored).DemoAppearanceId is not null ||
                 WorldCodec.Digest(legacy) != WorldCodec.Digest(legacyRestored))
                 throw new InvalidOperationException("An older appearance-free world changed across serialization");
-            const string appearance = "wanderer_female";
+            const string appearance = "wanderer_female_travel_outfit";
             var selected = PlayableDemoScenario.Create("行者", 73419, role, appearanceId: appearance);
             var restored = WorldCodec.Deserialize(WorldCodec.Serialize(selected));
             var restarted = NewGameFactory.CreateLike(restored, "新行者");
-            IEnumerable<(string Id, string? Appearance)> Residents(WorldState world) => world.Characters
+            IEnumerable<(string Id, string? Appearance, string? Parts)> Residents(WorldState world) => world.Characters
                 .Where(actor => actor.Id != world.ControlledCharacterId && actor.MonsterKind == MonsterKind.None)
-                .Select(actor => (actor.Id, actor.DemoAppearanceId));
+                .Select(actor => (actor.Id, actor.DemoAppearanceId, actor.DemoAppearanceParts is { } outfit
+                    ? string.Join(",", outfit.PartIds) : null));
             var expected = Residents(selected).ToArray();
             if (Player(restored).DemoAppearanceId != appearance || Player(restarted).DemoAppearanceId != appearance ||
                 !Residents(restored).SequenceEqual(expected) || !Residents(restarted).SequenceEqual(expected) ||
                 expected.Select(item => item.Appearance).Distinct(StringComparer.Ordinal).Count() < 2 ||
                 expected.Any(item => item.Appearance is null || !selected.DemoNpcAppearancePool!.Contains(item.Appearance)) ||
+                !expected.Any(item => item.Parts is not null) ||
                 restored.Characters.Any(actor => actor.MonsterKind != MonsterKind.None && actor.DemoAppearanceId is not null) ||
                 selected.RandomState != legacy.RandomState)
                 throw new InvalidOperationException("The selected appearance was lost or applied to other residents");
+            var originalOutfit = Player(selected).DemoAppearanceParts!;
+            var savedOutfit = Player(restored).DemoAppearanceParts!;
+            var newOutfit = Player(restarted).DemoAppearanceParts!;
+            if (savedOutfit is not { BaseAppearanceId: "wanderer_female", Version: 1 } ||
+                savedOutfit.PartIds.Length != 3 || !savedOutfit.PartIds.SequenceEqual(originalOutfit.PartIds) ||
+                !savedOutfit.PartIds.SequenceEqual(newOutfit.PartIds))
+                throw new InvalidOperationException("The saved or restarted outfit lost its exact original parts");
+            var earlierIdOnly = WorldCodec.Clone(selected);
+            earlierIdOnly.DemoAppearanceVariants = null;
+            earlierIdOnly.Characters = earlierIdOnly.Characters.Select(actor => actor with { DemoAppearanceParts = null }).ToList();
+            if (Player(new SimulationEngine(earlierIdOnly).Snapshot()).DemoAppearanceId != appearance)
+                throw new InvalidOperationException("The saved ID-only outfit was not compatible");
             string invalid = WorldCodec.Serialize(selected).Replace(appearance, "res://unrelated.png", StringComparison.Ordinal);
             try { _ = new SimulationEngine(WorldCodec.Deserialize(invalid)); }
             catch (InvalidDataException) { return; }

@@ -1,22 +1,27 @@
 using System.Text.Json;
+using Cultivation.Domain;
+using Cultivation.Simulation;
 using Godot;
 
 namespace Cultivation.Presentation;
 
-internal sealed record DemoAppearance(string Id, string Name, string PortraitPath, string? BaseId = null);
+internal sealed record DemoAppearance(string Id, string Name, string PortraitPath, DemoAppearanceVariant? Variant = null);
 
 internal static class DemoAppearanceCatalog
 {
     internal const string DefaultId = "wanderer_male";
     private const string Path = "res://ArtDemo/appearances.json";
     private static readonly Lazy<IReadOnlyList<DemoAppearance>> Entries = new(ReadCatalog);
+    private static readonly Lazy<Dictionary<string, DemoAppearance>> ById =
+        new(() => Entries.Value.ToDictionary(appearance => appearance.Id, StringComparer.Ordinal));
 
     internal static IReadOnlyList<DemoAppearance> Options => Entries.Value;
-    internal static string BaseId(string id) => Options.FirstOrDefault(item => item.Id == id)?.BaseId ?? id;
+    internal static DemoAppearanceVariant? Variant(string id) => ById.Value.GetValueOrDefault(id)?.Variant;
+    internal static string BaseId(string id) => Variant(id)?.BaseAppearanceId ?? id;
 
     internal static Texture2D? Portrait(string? id)
     {
-        var appearance = Options.FirstOrDefault(item => item.Id == (id ?? DefaultId));
+        var appearance = ById.Value.GetValueOrDefault(id ?? DefaultId);
         return appearance is not null && ResourceLoader.Exists(appearance.PortraitPath, "Texture2D")
             ? GD.Load<Texture2D>(appearance.PortraitPath) : null;
     }
@@ -35,22 +40,24 @@ internal static class DemoAppearanceCatalog
                 .Where(item => !string.IsNullOrWhiteSpace(item.Id) && !string.IsNullOrWhiteSpace(item.Name) &&
                                !string.IsNullOrWhiteSpace(item.PortraitPath))
                 .ToList();
-            if (catalog.RootElement.TryGetProperty("accessory_variants", out var variants))
+            var variants = GameConfiguration.Find().Read<DemoAppearanceVariant[]>(DemoNpcAppearance.VariantConfigurationPath);
+            DemoNpcAppearance.ValidateVariants(variants);
+            bool hasParts = catalog.RootElement.TryGetProperty("parts", out var assetParts) &&
+                assetParts.ValueKind == JsonValueKind.Object;
+            foreach (var choice in variants)
             {
-                foreach (var choice in variants.EnumerateArray())
+                var original = appearances.FirstOrDefault(item => item.Variant is null && item.Id == choice.BaseAppearanceId);
+                if (original is null || !hasParts || choice.PartIds.Any(part => !assetParts.TryGetProperty(part, out _)) ||
+                    appearances.Any(item => item.Id == choice.Id))
                 {
-                    string? id = choice.GetProperty("id").GetString();
-                    string? name = choice.GetProperty("name").GetString();
-                    string? baseId = choice.GetProperty("base").GetString();
-                    var original = appearances.FirstOrDefault(item => item.BaseId is null && item.Id == baseId);
-                    if (original is not null && !string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(name) &&
-                        !appearances.Any(item => item.Id == id))
-                        appearances.Add(new(id, name, original.PortraitPath, original.Id));
+                    GD.PushWarning($"外觀 {choice.Id} 缺少有效的底圖或部件。");
+                    continue;
                 }
+                appearances.Add(new(choice.Id, choice.Name, original.PortraitPath, choice));
             }
             return appearances;
         }
-        catch (Exception error) when (error is JsonException or InvalidOperationException or KeyNotFoundException)
+        catch (Exception error) when (error is JsonException or InvalidOperationException or KeyNotFoundException or InvalidDataException)
         {
             GD.PushWarning("無法載入 Demo 外觀選單：" + error.Message);
             return [];

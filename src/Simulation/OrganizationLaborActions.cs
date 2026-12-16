@@ -131,7 +131,6 @@ public static class OrganizationLaborActions
                 ? w.ClanPeople!.Single(person => person.Id == residentId).Surname : null;
             var character=t with{Id=id,Name=surname+rules.Options.MemberName+" "+(w.MemberRecruitments.Count+1),OrganizationId=org,Position=OrganizationPosition.Member,
                 RegionId=region,DemoLocationId=location,HexPosition=anchor,TestProfession=TestProfession.None,
-                DemoAppearanceId=DemoNpcAppearance.Select(w,id),
                 Stamina=w.StaminaRules is { } stamina?new(stamina.Maximum):null,Mindset=w.MindsetRules?.Initial,
                 LifeSkills=w.LifeSkillRules is null?null:new(),MortalCultivation=w.MortalActionRules is { } mortal?
                     new(){BaseAttributes=Enum.GetValues<MortalAttribute>().ToDictionary(a=>a,_=>mortal.InitialAttributeValue)}:null};
@@ -142,6 +141,7 @@ public static class OrganizationLaborActions
                     Math.Max(attempt.Age + 1, (life.MortalMinimumYears + life.MortalMaximumYears) / 2));
                 character = character with { MortalCultivation = cultivation with { DemoLife = new(birthYear, lifespan, 0, lifespan) } };
             }
+            character = DemoNpcAppearance.WithAppearance(w, character, DemoNpcAppearance.Select(w, id));
             w.Characters.Add(character);
             if (attempt?.ClanPersonId is { } personId) DemoClanLineage.MaterializeResident(w, personId, id);
             ulong before=w.RandomState;var stock=InitialStock(rules.Options,before,out ulong after);w.RandomState=after;

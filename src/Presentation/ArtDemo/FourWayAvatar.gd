@@ -6,18 +6,10 @@ var direction_hysteresis := 0.10
 var cell_size := 1
 var parts := {}
 
-func configure_appearance(appearance_id: String) -> bool:
+func configure_appearance(base_id: String, part_ids: Array = []) -> bool:
 	var catalog: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://ArtDemo/appearances.json"))
 	if not catalog is Dictionary:
 		return false
-	var base_id := appearance_id
-	var part_ids: Array = []
-	for variant in catalog.get("accessory_variants", []):
-		if variant.get("id", "") == appearance_id:
-			base_id = str(variant.get("base", ""))
-			var selected_parts: Variant = variant.get("parts", [])
-			part_ids = selected_parts if selected_parts is Array else []
-			break
 	for entry in catalog.get("appearances", []):
 		if entry.get("id", "") == base_id:
 			var definition: Dictionary = entry.get("animation", {})
