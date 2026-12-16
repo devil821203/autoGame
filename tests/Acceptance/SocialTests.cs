@@ -206,6 +206,48 @@ internal static class SocialTests
                 "Timed combat missed the directional relation or duplicated the attack record");
             _ = new SimulationEngine(attacked);
         }),
+        ("QT-G03 a witnessed hostile human attack records local infamy once without global reputation", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("惡名目擊驗收", 73419, role, config);
+            var map = world.HexMap!;
+            var local = map.Regional!.Regions[0];
+            var target = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
+            world.Characters[world.Characters.IndexOf(target)] = target with
+            {
+                HexPosition = local.Town, RegionId = local.Id, DemoLocationId = "town"
+            };
+            var people = world.Characters.Where(actor => actor.Id != target.Id && actor.MonsterKind == MonsterKind.None &&
+                !actor.Hostile && actor.OrganizationId is null).Take(2).ToArray();
+            var attacker = people[0] with { Hostile = true, Health = 100, RegionId = local.Id,
+                DemoLocationId = "town", HexPosition = local.Town };
+            var witness = people[1] with { RegionId = local.Id, DemoLocationId = "town", HexPosition = local.Town };
+            world.Characters[world.Characters.IndexOf(people[0])] = attacker;
+            world.Characters[world.Characters.IndexOf(people[1])] = witness;
+            var attack = new ActionIntent("locally-witnessed-attack", attacker.Id, target.Id, "combat", 1, 0,
+                DecisionSource.Npc, ActionKind.Engage);
+            var engine = new SimulationEngine(world);
+            engine.Submit(attack);
+            engine.AdvanceTo(0);
+            var result = WorldCodec.Deserialize(WorldCodec.Serialize(engine.Snapshot()));
+            WorldIntegrity.Validate(result);
+            var history = result.HexMap!.DemoRegionalReputation!;
+            var seen = history.WitnessedAttacks!.Single(item => item.ActionId == attack.Id);
+            Check(result.BoardBattle?.Id == attack.Id && seen.WitnessId != target.Id && seen.WitnessId != attacker.Id &&
+                seen.Position == local.Town && DemoRegionalReputation.Score(result, attacker.Id, local.Id, RegionalReputationKind.Infamy) ==
+                    history.Rules.PerWitnessedHostileAttack &&
+                DemoRegionalReputation.Score(result, attacker.Id, map.Regional.Regions[1].Id, RegionalReputationKind.Infamy) == 0 &&
+                result.Characters.Single(item => item.Id == attacker.Id).Reputation == attacker.Reputation,
+                "A witnessed attack did not stay at the real encounter and its region.");
+            var invalid = WorldCodec.Clone(result);
+            invalid.HexMap!.DemoRegionalReputation!.WitnessedAttacks![0] = seen with { WitnessId = target.Id };
+            try { WorldIntegrity.Validate(invalid); throw new Exception("The victim could be inserted as an independent witness."); }
+            catch (InvalidDataException) { }
+            history.Awards.RemoveAll(item => item.Kind == RegionalReputationKind.Infamy);
+            try { WorldIntegrity.Validate(result); throw new Exception("The validated encounter could lose its infamy record."); }
+            catch (InvalidDataException) { }
+        }),
         ("Trusted lesson quote matches validation payment and save continuation", () =>
         {
             var w = SocialScenario.Create();

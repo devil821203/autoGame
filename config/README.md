@@ -716,3 +716,5 @@ economy/playable-demo-frontier-commerce.json 以分區群系配置開局幣60、
 - `economy/playable-demo-sect-herb-market-visits.json` 為 Demo 布林設定，新世界啟用。持有未保留餘料的宗門首領可在既有掛單到期天數後，再訪已知同區市集詢價，實際抵達才讀有效買盤。既有掛單、工作責任與正常旅途條件仍有效，舊快照缺開關時保留原行為。
 
 - `economy/playable-demo-sect-herb-replenishment-batch.json`。Demo 候選 3 份，允許 1～10。宗門有親自取得且仍有效的合理買盤時，宗主可按原宗門工作、權限和體力從實地補足可售餘量。既有保留庫存、一般資源來源及成交通過原驗證，舊快照缺參數時不另補貨。
+
+- `organizations/playable-demo-regional-reputation.json` 的 `PerWitnessedHostileAttack` 為 Demo 候選 1 分，允許 0～100，缺欄或 0 沿用舊局。實際敵對人類向非敵對人類開戰，同格有獨立活人目擊時才記入事件所在區惡名。怪物、無目擊、全局名聲與村落控制權分開。

@@ -3,5 +3,6 @@
   "PerOrderFill": 1,
   "PerCompletedService": 1,
   "PerMissionDelivery": 1,
-  "PerBoardVictory": 2
+  "PerBoardVictory": 2,
+  "PerWitnessedHostileAttack": 1
 }

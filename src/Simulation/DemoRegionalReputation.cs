@@ -30,6 +30,7 @@ public static class DemoRegionalReputation
         RegionalReputationKind.Commercial => rules.PerOrderFill,
         RegionalReputationKind.Professional => rules.PerCompletedService,
         RegionalReputationKind.Social => rules.PerMissionDelivery,
+        RegionalReputationKind.Infamy when rules.PerWitnessedHostileAttack > 0 => rules.PerWitnessedHostileAttack,
         _ => null
     };
 
@@ -50,16 +51,44 @@ public static class DemoRegionalReputation
         }
     }
 
+    internal static void RecordWitnessedAttack(WorldState world, string attackerId, string defenderId,
+        IReadOnlyCollection<string>? allies = null)
+    {
+        if (world.HexMap?.DemoRegionalReputation is not { Rules.PerWitnessedHostileAttack: > 0 } state) return;
+        var attacker = world.Characters.Single(actor => actor.Id == attackerId);
+        if (attacker is not { Hostile: true, MonsterKind: MonsterKind.None, HexPosition: { } position }) return;
+        var defender = world.Characters.Single(actor => actor.Id == defenderId);
+        if (defender is not { Hostile: false, MonsterKind: MonsterKind.None } || defender.HexPosition != position ||
+            RegionGeometry.At(world.HexMap, position) is not { } region)
+            return;
+        var witness = world.Characters.Where(actor => actor.Id != attackerId && actor.Id != defenderId &&
+                allies?.Contains(actor.Id) != true && actor.MonsterKind == MonsterKind.None && !actor.Hostile &&
+                actor.Health > 0 && actor.HexPosition == position && actor.RegionId == region.Id)
+            .MinBy(actor => actor.Id, StringComparer.Ordinal);
+        if (witness is null) return;
+        var started = world.Events[^1];
+        if (!DescribesAttack(started, attackerId, defenderId))
+            throw new InvalidOperationException("An accepted hostile attack lacks its battle start event.");
+        (state.WitnessedAttacks ??= []).Add(new(started.ActionId, attackerId, defenderId, witness.Id,
+            position, started.Tick, world.Events.Count - 1, started.Sequence));
+        Record(world, started.ActionId, attackerId, region.Id, RegionalReputationKind.Infamy);
+    }
+
+    private static bool DescribesAttack(WorldEvent started, string attackerId, string defenderId) =>
+        started.Kind == "CombatStarted" && started.Detail == $"{attackerId}:{defenderId}" ||
+        started.Kind == "TimedBattleStarted" && started.Detail == $"{attackerId}->{defenderId}";
+
     internal static void Validate(WorldState world)
     {
         if (world.HexMap?.DemoRegionalReputation is not { } state) return;
         if (world.HexMap.Regional is not { } topology ||
             state.Rules is not { MaximumScore: >= 1 and <= 1000, PerOrderFill: >= 1 and <= 100,
-                PerCompletedService: >= 1 and <= 100, PerMissionDelivery: >= 1 and <= 100, PerBoardVictory: >= 0 and <= 100 } ||
+                PerCompletedService: >= 1 and <= 100, PerMissionDelivery: >= 1 and <= 100, PerBoardVictory: >= 0 and <= 100,
+                PerWitnessedHostileAttack: >= 0 and <= 100 } ||
             state.Awards is null)
             throw new InvalidDataException($"{DemoRegionalReputationRules.ConfigurationPath}: invalid scope, award points or score cap.");
         var market = world.Time?.MarketOrders;
-        if (state.Awards.Count == 0 && (market?.Fills.Count ?? 0) == 0 &&
+        if (state.Awards.Count == 0 && state.WitnessedAttacks is null && (market?.Fills.Count ?? 0) == 0 &&
             world.PaidServiceReceipts.Count == 0 && world.Deliveries.Count == 0 &&
             (state.Rules.PerBoardVictory == 0 || world.LifeSystem?.FinishedBattles.Count is null or 0)) return;
         var owners = world.Characters.Select(actor => actor.Id).Concat(world.Organizations.Select(owner => owner.Id))
@@ -70,6 +99,7 @@ public static class DemoRegionalReputation
         var deliveries = world.Deliveries.ToDictionary(receipt => receipt.ActionId, StringComparer.Ordinal);
         var missions = world.Missions.ToDictionary(mission => mission.Id, StringComparer.Ordinal);
         var victories = ReadVictories(world, state.Rules.PerBoardVictory > 0);
+        var attacks = VerifyWitnessedAttacks(world, state);
         var unique = new HashSet<(string SourceId, string OwnerId, RegionalReputationKind Kind)>();
         foreach (var award in state.Awards)
         {
@@ -100,6 +130,8 @@ public static class DemoRegionalReputation
             Require(delivery.ActionId, delivery.ActorId, missions.GetValueOrDefault(delivery.MissionId)?.RegionId, RegionalReputationKind.Social);
         foreach (var victory in victories)
             Require(victory.Key.Battle, victory.Key.Actor, victory.Value.Region, RegionalReputationKind.Martial);
+        foreach (var attack in attacks)
+            Require(attack.Key.Attack, attack.Key.Attacker, attack.Value.Region, RegionalReputationKind.Infamy);
 
         bool Backed(RegionalReputationAward award) => award.Kind switch
         {
@@ -115,8 +147,34 @@ public static class DemoRegionalReputation
             RegionalReputationKind.Social => deliveries.TryGetValue(award.SourceId, out var delivery) &&
                 delivery.ActorId == award.OwnerId && delivery.Tick == award.Tick &&
                 missions.GetValueOrDefault(delivery.MissionId)?.RegionId == award.RegionId,
+            RegionalReputationKind.Infamy => attacks.TryGetValue((award.SourceId, award.OwnerId), out var attack) &&
+                attack.Region == award.RegionId && attack.Tick == award.Tick,
             _ => false
         };
+    }
+
+    private static Dictionary<(string Attack, string Attacker), (string Region, long Tick)> VerifyWitnessedAttacks(
+        WorldState world, DemoRegionalReputationState state)
+    {
+        var result = new Dictionary<(string Attack, string Attacker), (string Region, long Tick)>();
+        if (state.WitnessedAttacks is null) return result;
+        var humans = world.Characters.Where(actor => actor.MonsterKind == MonsterKind.None).Select(actor => actor.Id)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var attack in state.WitnessedAttacks)
+        {
+            if (state.Rules.PerWitnessedHostileAttack <= 0 || attack is null || attack.EventIndex < 0 ||
+                !humans.Contains(attack.AttackerId) || !humans.Contains(attack.DefenderId) || !humans.Contains(attack.WitnessId) ||
+                attack.AttackerId == attack.DefenderId || attack.WitnessId == attack.AttackerId || attack.WitnessId == attack.DefenderId ||
+                RegionGeometry.At(world.HexMap!, attack.Position) is not { } region)
+                throw new InvalidDataException("Invalid regional witness or hostile attack location.");
+            var started = attack.EventIndex < world.Events.Count && world.Events[attack.EventIndex].Sequence == attack.EventSequence
+                ? world.Events[attack.EventIndex] : world.Events.FirstOrDefault(item => item.Sequence == attack.EventSequence);
+            if (started is null || started.ActionId != attack.ActionId || started.Tick != attack.Tick ||
+                !DescribesAttack(started, attack.AttackerId, attack.DefenderId) ||
+                !result.TryAdd((attack.ActionId, attack.AttackerId), (region.Id, attack.Tick)))
+                throw new InvalidDataException("Regional infamy lacks a distinct witnessed battle start.");
+        }
+        return result;
     }
 
     private static Dictionary<(string Battle, string Actor), (string Region, long Tick)> ReadVictories(WorldState world, bool enabled)

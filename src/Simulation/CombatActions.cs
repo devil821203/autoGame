@@ -51,6 +51,7 @@ internal static class CombatActions
             w.Combats.Add(new(i.Id, i.ActorId, i.TargetId, w.Clock.Tick, checked(w.Clock.Tick + rules.RoundTicks)));
             w.Plans.RemoveAll(p => p.ActorId == i.ActorId || p.ActorId == i.TargetId);
             ActionExecutor.Emit(w, i.Id, "CombatStarted", $"{i.ActorId}:{i.TargetId}");
+            DemoRegionalReputation.RecordWitnessedAttack(w, i.ActorId, i.TargetId);
             SocialActions.Adjust(w, i.TargetId, i.ActorId, -10, -10, 20, actionId: i.Id, kind: RelationshipInteractionKind.Attack);
             return;
         }
