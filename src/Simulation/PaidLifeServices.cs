@@ -36,6 +36,13 @@ public static class PaidLifeServices
     internal static bool Busy(WorldState w, string id) => EquipmentRepairActions.Busy(w,id)||w.Scheduled.Any(t => t.Intent.ActorId == id) ||
         w.MortalTrainingWork.Any(t => t.Intent.ActorId == id) || w.LifeSystem?.Work.Any(t => t.Intent.ActorId == id || t.Service?.ClientId == id) == true ||
         w.Time is not null && (TimeActions.Budget(w, id).BusyThroughTick > w.Clock.Tick || w.Time.Deferred.Any(t => t.Intent.ActorId == id));
+    private static bool NeedsClinicResolution(ActionIntent intent) =>
+        intent.ClinicId is null && (intent.ResourceId is "medical" or "severe-injury");
+
+    private static ActionIntent AtClinic(WorldState world, ActionIntent intent, CharacterState provider) =>
+        NeedsClinicResolution(intent) && DemoClinicActions.AtPhysician(world, provider) is { } clinic
+            ? intent with { ClinicId = clinic.Id } : intent;
+
     internal static string? Validate(WorldState w, ActionIntent i)
     {
         if (w.PaidServiceRules is null || w.SpecialistRules is null || w.LifeSystem is null || w.LifeSkillRules is null) return "Paid services not enabled";
@@ -44,7 +51,7 @@ public static class PaidLifeServices
             !Matches(provider.TestProfession, i.ResourceId) || !Need(w, client, i.ResourceId) || i.ServiceMaterials is not { } source || !Enum.IsDefined(source) ||
             i.Quantity != 1 || i.DurationTicks != 0 || i.MissionId is not null || i.BoardTurn is not null || i.Plan is not null && i.Plan.Steps.Count != 1)
             return "Invalid service, provider, need or location";
-        if (DemoClinicActions.Validate(w, i, provider) is { } clinicError) return clinicError;
+        if (DemoClinicActions.Validate(w, AtClinic(w, i, provider), provider) is { } clinicError) return clinicError;
         if (Busy(w, provider.Id) || w.LifeSystem.Work.Any(t => t.Service?.ClientId == client.Id) || CombatActions.Active(w, provider.Id) is not null ||
             BoardBattleActions.Participant(w, provider.Id)) return "Service provider/client busy";
         var job = ProviderIntent(i);
@@ -65,6 +72,8 @@ public static class PaidLifeServices
     }
     internal static void Start(WorldState w, ActionIntent i)
     {
+        if (NeedsClinicResolution(i))
+            i = AtClinic(w, i, w.Characters.Single(actor => actor.Id == i.TargetId));
         var source = i.ServiceMaterials!.Value; var job = ProviderIntent(i);
         var treatment = LifeActions.TreatmentFor(w, job);
         long price = QuoteForTreatment(w, i.ResourceId, source, treatment);
@@ -139,11 +148,7 @@ public static class PaidLifeServices
             long quote = QuoteForTreatment(w, service, materials, treatment);
             var i = new ActionIntent($"service:{a.Id}:{w.Clock.Tick}:{provider.Id}:{service}:{materials}", a.Id, provider.Id, service, 1, 0, source,
                 ActionKind.RequestLifeService, LimitPrice: quote, ServiceMaterials: materials);
-            if ((service is "medical" or "severe-injury") && DemoClinicActions.AtPhysician(w, provider) is { } clinic)
-            {
-                var atClinic = i with { ClinicId = clinic.Id };
-                if (DemoClinicActions.Validate(w, atClinic, provider) is null) i = atClinic;
-            }
+            i = AtClinic(w, i, provider);
             double score = service is "medical" or "severe-injury" ? rules.MedicalUtility + (100 - a.Health) : specialist.SupplyUtility;
             yield return new(i, score / (1 + quote / (double)Math.Max(1, Inventory.Balance(w, a.Id, "spirit-stone"))), "同地專職服務，需求／資金／材料經共用驗證；報價" + quote);
         }

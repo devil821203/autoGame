@@ -130,8 +130,16 @@ internal static class LifeSystemTests
                 "consumed", rules.OperatingItem, Inventory.Balance(unfunded, owner, rules.OperatingItem), "FixtureTransfer"));
             Check(ActionValidator.Validate(unfunded, request)?.Contains("營運材料", StringComparison.Ordinal) == true,
                 "An unfunded medical building provided free treatment");
+            var noClinicMetadata = request with { ClinicId = null };
+            Check(ActionValidator.Validate(unfunded, noClinicMetadata)?.Contains("營運材料", StringComparison.Ordinal) == true,
+                "Omitting clinic metadata bypassed operating expenses");
+            var choices = PaidLifeServices.Evaluate(unfunded, unfunded.Characters[patientIndex], DecisionSource.Player)
+                .Where(choice => choice.Intent.TargetId == physician && choice.Intent.ResourceId == "medical").ToArray();
+            Check(choices.Length > 0 && choices.All(choice => choice.Intent.ClinicId == clinic.Id &&
+                ActionValidator.Validate(unfunded, choice.Intent)?.Contains("營運材料", StringComparison.Ordinal) == true),
+                "Autonomous paid care bypassed an out-of-stock clinic");
             engine = new(built);
-            engine.Submit(request);
+            engine.Submit(noClinicMetadata);
             engine.AdvanceTo(engine.WorldTimeSeconds!.Value);
             var admitted = WorldCodec.Clone(engine.Snapshot());
             var work = admitted.LifeSystem!.Work.Single(item => item.Intent.Id == request.Id);
