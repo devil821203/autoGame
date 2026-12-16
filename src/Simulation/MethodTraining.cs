@@ -51,7 +51,7 @@ public static class MethodTraining
     {
         if (w.Methods is not { } state) yield break;
         var learned=state.Learners.GetValueOrDefault(a.Id);
-        foreach (var method in state.Catalog.Methods)
+        foreach (var method in state.Catalog.Methods.Where(item => a.PrimaryTrainingMethodId is null || item.Id == a.PrimaryTrainingMethodId))
         foreach (var skill in method.Skills.Where(s => learned?.ContainsKey(s.Id)==true || HasManual(w,a.Id,s.Id)))
         {
             var kind = skill.CultivationTarget == "QiOrAwakeningEntry" ? ActionKind.MeditateQi : ActionKind.TrainMortalAttribute;
@@ -61,9 +61,30 @@ public static class MethodTraining
             yield return new(intent, w.MortalActionRules!.AiTrainingUtility * a.GrowthWeight / (1 + growth), "功法修練：" + skill.Name + "，兼顧熟練與三功成長");
         }
     }
+
+    public static bool KnowsMethod(WorldState world, string actorId, string methodId) =>
+        world.Methods is { } state && state.Learners.GetValueOrDefault(actorId) is { } skills &&
+        state.Catalog.Methods.Any(method => method.Id == methodId && method.Skills.Any(skill => skills.ContainsKey(skill.Id)));
+
+    public static string? PrimaryMethodChangeError(WorldState world, string actorId, string? methodId)
+    {
+        if (!PlayerControl.IsControlled(world, actorId) || PlayerControl.NeedsSelection(world))
+            return "只能設定目前操控角色的主修功法。";
+        if (methodId is not null && !KnowsMethod(world, actorId, methodId))
+            return "須先習得此功法的一項修練。";
+        if (!BoardTechniques.CanReconfigure(world, actorId))
+            return "戰鬥中無法更換主修功法。";
+        if (world.MortalTrainingWork.Any(work => work.Intent.ActorId == actorId) ||
+            world.Pending.Any(item => item.Intent.ActorId == actorId && MortalTrainingActions.Handles(item.Intent.Kind)))
+            return "修練仍在執行或排隊，結算或取消後再更換主修。";
+        return null;
+    }
+
     internal static void ValidateWorld(WorldState w)
     {
         var work = w.MortalTrainingWork.Where(t => IsMethod(t.Intent)).ToArray();
+        if (w.Characters.Any(actor => actor.PrimaryTrainingMethodId is { } methodId && !KnowsMethod(w, actor.Id, methodId)))
+            throw new InvalidDataException("An actor's primary training method is not learned.");
         if (w.Methods is not { } state) {
             if (work.Length > 0) throw new InvalidDataException("Method work requires catalog");
             return;

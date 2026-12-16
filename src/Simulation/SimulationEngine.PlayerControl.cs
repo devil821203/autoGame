@@ -73,6 +73,20 @@ public sealed partial class SimulationEngine
         }
     }
 
+    public string? SetPlayerPrimaryTrainingMethod(string actorId, string? methodId)
+    {
+        lock (gate)
+        {
+            if (MethodTraining.PrimaryMethodChangeError(state, actorId, methodId) is { } error) return error;
+            int index = state.Characters.FindIndex(actor => actor.Id == actorId);
+            var actor = state.Characters[index];
+            if (actor.PrimaryTrainingMethodId == methodId) return null;
+            state.Characters[index] = actor with { PrimaryTrainingMethodId = methodId };
+            if (state.PlayerAutoSchedule) EventDecisions.Request(state, actorId, DecisionTrigger.PlayerAutonomy);
+            return null;
+        }
+    }
+
     public void SetPlayerAutonomousPriorities(string actorId, IReadOnlyList<AutonomousPriority> priorities)
         => SavePlayerStrategy(actorId, priorities, goals: null);
 

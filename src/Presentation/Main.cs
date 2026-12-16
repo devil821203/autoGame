@@ -218,6 +218,12 @@ public partial class Main : Control
             notice.Text = engine.SetPlayerBoardTechniques(actorId, skills) ?? "已更新招式配置";
             Render();
         };
+        mortalCultivation.PrimaryTrainingMethodChanged += (actorId, methodId) =>
+        {
+            notice.Text = engine.SetPlayerPrimaryTrainingMethod(actorId, methodId) ??
+                (methodId is null ? "已取消主修功法" : "已更新主修功法");
+            Render();
+        };
         mortalCultivation.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "修練指令已排隊，推進Tick結算。"; };
         paidServices = new PaidServicePanel { Name = "有償服務", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(paidServices);
         paidServices.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "服務委託已排隊，請推進Tick結算；成功才付款交付。"; };

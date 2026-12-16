@@ -168,6 +168,7 @@ internal static class MortalTrainingActions
     {
         if (w.MortalActionRules is not { } options || a.MortalCultivation is not { } s) yield break;
         foreach (var candidate in MethodTraining.Evaluate(w, a, source)) yield return candidate;
+        if (a.PrimaryTrainingMethodId is not null) yield break;
         // All candidates are later filtered through the common validator. No direct state edits.
         foreach (var target in Enum.GetValues<MortalAttribute>().Where(t => MortalCultivationCalculator.Aspect(t) != CultivationAspect.Qi))
         {

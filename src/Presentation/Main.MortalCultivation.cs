@@ -62,6 +62,21 @@ public partial class Main
                 if (w.Methods!.Learners[w.ControlledCharacterId]["QingyunFist"] != 1 || !mortalCultivation.DetailsText.Contains("青雲拳法：熟練1"))
                     throw new Exception("Method panel training/proficiency missing");
                 VerifyCultivationSkillSelection(w);
+                var picker = mortalCultivation.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>()
+                    .Single(node => Enumerable.Range(0, node.ItemCount).Any(i => node.GetItemText(i) == "青雲拳法"));
+                int entry = Enumerable.Range(0, picker.ItemCount).Single(i => picker.GetItemText(i) == "青雲拳法");
+                picker.Select(entry);
+                picker.EmitSignal(OptionButton.SignalName.ItemSelected, entry);
+                var primary = (Button)mortalCultivation.FindChild("PrimaryTrainingMethod", true, false);
+                if (!primary.Visible || primary.Disabled || primary.Text != "設為主修")
+                    throw new InvalidOperationException("A learned skill could not select its method for autonomous training.");
+                primary.EmitSignal(Button.SignalName.Pressed);
+                w = engine.Snapshot();
+                var actual = w.Characters.Single(actor => actor.Id == w.ControlledCharacterId);
+                if (actual.PrimaryTrainingMethodId is null || primary.Text != "取消主修" ||
+                    !mortalCultivation.DetailsText.Contains("自主修練主修："))
+                    throw new InvalidOperationException("The primary method did not update through the normal panel.");
+                GD.Print("METHOD_PRIMARY_UI_PASS");
             }
             else if (OS.GetCmdlineUserArgs().Contains("--mortal-long-smoke"))
             {

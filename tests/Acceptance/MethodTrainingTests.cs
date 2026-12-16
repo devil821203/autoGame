@@ -7,6 +7,36 @@ internal static class MethodTrainingTests
     private static ActionIntent Train(string id, string skill) => new(id, "player", "player", "method:" + skill, 1, 0, DecisionSource.Player,
         skill == "QingyunMind" ? ActionKind.MeditateQi : ActionKind.TrainMortalAttribute);
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[] {
+        ("QT-C01 one primary method guides automatic training and switching preserves all learned progress", () => {
+            var world = MethodTrainingScenario.Create();
+            var methods = world.Methods!.Catalog.Methods;
+            string foundation = methods.Single(method => method.Skills.Any(skill => skill.Id == "QingyunFist")).Id;
+            string body = methods.Single(method => method.Skills.Any(skill => skill.Id == "MightyBrick")).Id;
+            var engine = new SimulationEngine(world);
+            Check(engine.SetPlayerPrimaryTrainingMethod("npc:method-trainee", foundation) is not null &&
+                engine.SetPlayerPrimaryTrainingMethod("player", "unlearned-method") is not null &&
+                engine.SetPlayerPrimaryTrainingMethod("player", body) is null, "Unknown method or outside actor passed settings validation");
+            var planned = engine.Snapshot();
+            var actor = planned.Characters.Single(item => item.Id == "player");
+            var candidates = MortalTrainingActions.Evaluate(planned, actor, DecisionSource.Player).ToArray();
+            Check(candidates.Length > 0 && candidates.All(candidate => methods.Single(method => method.Id == body).Skills
+                .Any(skill => candidate.Intent.ResourceId == "method:" + skill.Id)), "More than one method was considered for automatic training");
+            engine.Submit(Train("study-body-before-switch", "MightyBrick"));
+            Check(engine.SetPlayerPrimaryTrainingMethod("player", foundation) is not null &&
+                engine.Step().Single(result => result.IntentId == "study-body-before-switch").Accepted,
+                "A queued training session changed focus before its normal settlement");
+            Check(engine.SetPlayerPrimaryTrainingMethod("player", foundation) is null, "The known method could not become primary after training");
+            var saved = WorldCodec.Deserialize(WorldCodec.Serialize(engine.Snapshot()));
+            Check(saved.Characters.Single(person => person.Id == "player").PrimaryTrainingMethodId == foundation &&
+                saved.Methods!.Learners["player"]["MightyBrick"] == 1, "Saved focus changed previously earned proficiency");
+            engine = new SimulationEngine(saved);
+            engine.Submit(Train("manual-body-while-primary-foundation", "MightyBrick"));
+            engine.Step();
+            Check(engine.Snapshot().Methods!.Learners["player"]["MightyBrick"] == 2 &&
+                engine.SetPlayerPrimaryTrainingMethod("player", null) is null &&
+                engine.Snapshot().Characters.Single(person => person.Id == "player").PrimaryTrainingMethodId is null,
+                "Manual cross-training was blocked or clearing focus erased previous progress");
+        }),
         ("Dedicated method NPC is added only to new method worlds and focus survives saves", () => {
             var w = MethodTrainingScenario.Create(); var npc = w.Characters.Single(a => a.Id == "npc:method-trainee");
             Check(npc.Name == "功法修練者01" && w.Methods!.TrainingFocusActors!.Contains(npc.Id) &&
