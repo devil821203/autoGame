@@ -6,6 +6,10 @@ public sealed record InventoryGoal(InventoryGoalHorizon Horizon, string Resource
 {
     public const long MaximumQuantity = 1_000_000;
 
+    public static long MinimumHeld(CharacterState actor, string resourceId) =>
+        actor.InventoryGoals?.Where(goal => goal.ResourceId == resourceId)
+            .Select(goal => goal.Quantity).DefaultIfEmpty(0).Max() ?? 0;
+
     public static void Validate(IReadOnlyList<InventoryGoal> goals, IReadOnlyCollection<ItemDefinition> items)
     {
         if (goals.Count > Enum.GetValues<InventoryGoalHorizon>().Length || goals.Any(goal =>

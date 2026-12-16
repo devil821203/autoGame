@@ -215,6 +215,7 @@ internal static class MarketOrderDecisions
             if (bid.ResourceId == "herb" && market.Settings.Rules.DemoContinueTradeAfterSavings &&
                 actor is { TestProfession: TestProfession.None, LifeSkills: not null, Health: < 80 })
                 reserve = Math.Max(reserve, w.LifeSkillRules?.TreatmentHerbs ?? 0);
+            reserve = Math.Max(reserve, InventoryGoal.MinimumHeld(actor, bid.ResourceId));
             long surplus = Inventory.Balance(w, actor.Id, bid.ResourceId) - reserve;
             if (surplus<=0) continue;
             if (!needsCash && (surplusBidRatio is not decimal ratio || !materials.ContainsKey(bid.ResourceId) ||
@@ -231,7 +232,8 @@ internal static class MarketOrderDecisions
             market.Settings.BasePrices.ContainsKey("ointment") &&
             life.Recipes.FirstOrDefault(recipe => recipe.Skill == skill && recipe.Output == "ointment") is { } medicineRecipe)
         {
-            long stock = Inventory.Balance(w, actor.Id, "ointment") - medicineReserve;
+            long stock = Inventory.Balance(w, actor.Id, "ointment") -
+                Math.Max(medicineReserve, InventoryGoal.MinimumHeld(actor, "ointment"));
             if (stock > 0)
             {
                 int? interval = market.Settings.Rules.DemoMedicineOfferIntervalDays;

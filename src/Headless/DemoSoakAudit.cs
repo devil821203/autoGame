@@ -327,8 +327,7 @@ public static class DemoSoakAudit
                         AtVenue = MarketOrders.IsAtVenue(world, person.Actor, venue),
                         Money = Inventory.Balance(world, person.Actor.Id, money), person.Actor.DesiredStones,
                         Locked = EquipmentProtection.IsProtected(person.Actor, group.ResourceId),
-                        InventoryGoal = person.Actor.InventoryGoals?.Where(goal => goal.ResourceId == group.ResourceId)
-                            .Select(goal => goal.Quantity).DefaultIfEmpty(0).Max() ?? 0
+                        InventoryGoal = InventoryGoal.MinimumHeld(person.Actor, group.ResourceId)
                     })
             };
         });

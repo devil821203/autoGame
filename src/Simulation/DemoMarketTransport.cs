@@ -92,7 +92,8 @@ internal static class DemoMarketTransport
             long deadline = crossRegion ? fact.CrossRegionExpiresAt ?? 0 : fact.ExpiresAt;
             if ((crossRegion && market.Settings.Rules.DemoCrossRegionQuoteTicks is null) || herbHauler && !crossRegion || deadline <= now ||
                 !materials.TryGetValue(fact.ResourceId, out long reserve) ||
-                Inventory.Balance(world, actor.Id, fact.ResourceId) <= reserve ||
+                Inventory.Balance(world, actor.Id, fact.ResourceId) <=
+                    Math.Max(reserve, InventoryGoal.MinimumHeld(actor, fact.ResourceId)) ||
                 fact.ReferencePrice <= 0 || !fact.Bids.Any(bid => bid.Price >= fact.ReferencePrice * ratio))
                 continue;
 
@@ -148,6 +149,7 @@ internal static class DemoMarketTransport
         bool updated = market.Settings.Rules.DemoContinueTradeAfterSavings;
         if (!updated && Inventory.Balance(world, actor.Id, "spirit-stone") >= actor.DesiredStones) return null;
         long reserve = updated && actor.Health < 80 && actor.LifeSkills is not null ? world.LifeSkillRules?.TreatmentHerbs ?? 0 : 0;
+        reserve = Math.Max(reserve, InventoryGoal.MinimumHeld(actor, "herb"));
         return Inventory.Balance(world, actor.Id, "herb") > reserve ? reserve : null;
     }
 

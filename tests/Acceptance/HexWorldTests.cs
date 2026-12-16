@@ -1448,6 +1448,14 @@ internal static class HexWorldTests
             var order = MarketOrderDecisions.LocalMaterialOrder(observed, seller, DecisionSource.Npc);
             Check(order is { Kind: ActionKind.PlaceMarketSell, Quantity: 2 } && order.ResourceId == item,
                 "The new rules did not offer the owned surplus to the local bid");
+            var stockGoal = WorldCodec.Clone(observed);
+            long heldForWork = Inventory.Balance(stockGoal, smithId, item) - 1;
+            var plannedSeller = seller with { InventoryGoals =
+                [new(InventoryGoalHorizon.Short, item, reserve), new(InventoryGoalHorizon.Long, item, heldForWork)] };
+            stockGoal.Characters[index] = plannedSeller;
+            Check(MarketOrderDecisions.LocalMaterialOrder(stockGoal, plannedSeller, DecisionSource.Npc) is
+                { Kind: ActionKind.PlaceMarketSell, Quantity: 1 },
+                "The local sale spent stock reserved by the larger goal or counted the same inventory twice");
             var delivery = WorldCodec.Clone(observed);
             delivery.Characters[index] = distant;
             var deliveryMarket = delivery.Time!.MarketOrders!;
@@ -1459,6 +1467,14 @@ internal static class HexWorldTests
             deliveryMarket.Knowledge[smithId][memoryKey] = memory;
             var trip = DemoMarketTransport.Choose(delivery, distant, DecisionSource.Npc);
             Check(trip is { Kind: ActionKind.Travel }, "The learned and reachable bid did not schedule a physical trip");
+            var retainedDelivery = WorldCodec.Clone(delivery);
+            var retainedCarrier = distant with
+            {
+                InventoryGoals = [new(InventoryGoalHorizon.Long, item, Inventory.Balance(delivery, smithId, item))]
+            };
+            retainedDelivery.Characters[index] = retainedCarrier;
+            Check(DemoMarketTransport.Choose(retainedDelivery, retainedCarrier, DecisionSource.Npc) is null,
+                "A remembered bid dispatched stock reserved for later use");
             var shipment = new SimulationEngine(delivery);
             shipment.Submit(trip!);
             long arrivedAt = checked(MarketOrders.Now(delivery) +
