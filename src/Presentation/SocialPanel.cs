@@ -77,7 +77,7 @@ public partial class SocialPanel : VBoxContainer
         var memberships = w.Characters.Where(c => (!PlayerKnowledgeOnly || c.Id == actor.Id) && (c.MentorId is not null || c.OrganizationId is not null));
         details.Text = w.SocialRules is null ? "此世界未啟用社交；請建立社交新情境。" :
             "邀請\n" + string.Join("\n", history.TakeLast(20).Select(o => $"{o.FromId} → {o.ToId}: {OfferName(o.Kind)} / {o.Status} / 截止 {(o.ExpiresAtSeconds is {} due?$"{due}秒（剩餘{Math.Max(0,due-w.Time!.DiscreteEvents!.WorldTime)}秒）":o.ExpiresTick+" Tick")}")) +
-            "\n\n稀疏關係（僅保存已互動關係）\n" + string.Join("\n", relationships.TakeLast(30).Select(r => SocialRelationshipValues.Current(w, r)).Select(r =>
+            "\n\n稀疏關係（僅保存已互動關係）\n" + string.Join("\n", relationships.TakeLast(30).Select(r => SocialRelationshipValues.Effective(w, r)).Select(r =>
                 $"{r.FromId} → {r.ToId}｜好感 {r.Affinity}｜信任 {r.Trust}｜仇恨 {r.Grudge}｜合作 {r.Cooperating}" +
                 (w.SocialRules.RelationshipDetails is null ? "" : $"｜熟悉 {r.Familiarity}｜敬畏 {r.Awe}") +
                 (r.LastInteraction is { } interaction ? $"｜最近互動 {InteractionName(interaction.Kind)}（第 {interaction.Tick} 刻）" : ""))) +

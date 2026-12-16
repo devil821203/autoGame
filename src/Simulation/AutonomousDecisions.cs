@@ -28,8 +28,12 @@ internal static class AutonomousDecisions
         var latestNotifications = requestedActors is null ? WorldSpatialIndex.LatestNotifications(w) : null;
         var stamps = requestedActors is null ? w.AiUpdates.ToDictionary(s => s.ActorId, StringComparer.Ordinal) : null;
         var relations = w.Relationships.ToLookup(r => r.FromId, StringComparer.Ordinal);
-        RelationshipState EffectiveRelationship(RelationshipState row) =>
-            SocialRelationshipValues.Current(w, row, byId[row.FromId].MentorId == row.ToId || byId[row.ToId].MentorId == row.FromId);
+        RelationshipState EffectiveRelationship(RelationshipState row)
+        {
+            var observer = byId[row.FromId];
+            var current = SocialRelationshipValues.Current(w, row, observer.MentorId == row.ToId || byId[row.ToId].MentorId == row.FromId);
+            return w.DemoCreeds?.EffectiveAffinity(w, current, observer.OrganizationId) ?? current;
+        }
         RelationshipState? RelationshipTo(string from, string? to) =>
             relations[from].FirstOrDefault(row => row.ToId == to) is { } row ? EffectiveRelationship(row) : null;
         var invitations = w.SocialOffers.Where(o => o.Status == SocialOfferStatus.Pending).ToLookup(o => o.ToId, StringComparer.Ordinal);

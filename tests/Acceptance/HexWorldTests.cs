@@ -270,13 +270,34 @@ internal static class HexWorldTests
             world.Ledger.Add(new(world.NextSequence++, 0, "clan-money", "$genesis", founder, "spirit-stone", cost.ConstructionStones, "Genesis"));
             world.Ledger.Add(new(world.NextSequence++, 0, "clan-wood", "$genesis", founder, "wood", cost.ConstructionWood, "Genesis"));
             var engine = new SimulationEngine(world);
-            var error = engine.FoundIndependentOrganization(plot, OrganizationKind.Clan, "清河世家", "林");
+            const string creedId = "bloodline-tradition";
+            var catalog = world.DemoCreeds!;
+            var firstCreed = catalog.Definitions.Single(item => item.Id == creedId);
+            var otherCreed = firstCreed with { Id = "fixture-creed" };
+            var combined = catalog with
+            {
+                Capacity = new() { [OrganizationKind.Clan] = 2 },
+                Definitions = [firstCreed, otherCreed]
+            };
+            combined.Validate();
+            Check(combined.SelectionError(OrganizationKind.Clan, [creedId, otherCreed.Id])?.Contains("互斥", StringComparison.Ordinal) == true,
+                "Mutually exclusive creeds were accepted within the capacity");
+            var limited = catalog with { Definitions = [firstCreed, otherCreed with { ExclusiveGroup = "fixture-other-group" }] };
+            limited.Validate();
+            Check(limited.SelectionError(OrganizationKind.Clan, [creedId, otherCreed.Id])?.Contains("容量", StringComparison.Ordinal) == true,
+                "Two non-exclusive creeds exceeded the template capacity");
+            string initialDigest = WorldCodec.Digest(engine.Snapshot());
+            Check(engine.FoundIndependentOrganization(plot, OrganizationKind.Gang, "清河世家", creedIds: [creedId]) is not null &&
+                engine.FoundIndependentOrganization(plot, OrganizationKind.Clan, "清河世家", "林", [creedId, creedId]) is not null &&
+                WorldCodec.Digest(engine.Snapshot()) == initialDigest,
+                "An incompatible or repeated fixed creed mutated the world at founding");
+            var error = engine.FoundIndependentOrganization(plot, OrganizationKind.Clan, "清河世家", "林", [creedId]);
             Check(error is null, error ?? "");
             var founded = engine.Snapshot();
             var organization = founded.Organizations.Single(org => org.Founding?.FounderId == founder);
             var family = organization.ClanIdentity!;
             var lineage = founded.ClanPeople!;
-            Check(family.Surname == "林" && lineage.Single().CharacterId == founder &&
+            Check(family.Surname == "林" && lineage.Single().CharacterId == founder && organization.CreedIds!.SequenceEqual([creedId]) &&
                 founded.HexMap!.Sites.Single(site => site.OrganizationId == organization.Id).Kind == SiteKind.Clan,
                 "The founder did not establish a unique lineage at the registered site.");
             var unrelated = new ActionIntent("same-name-unrelated", founder, locals[0].Id, "social", 1, 0,
@@ -301,6 +322,31 @@ internal static class HexWorldTests
             Check(joined.Characters.Single(actor => actor.Id == locals[1].Id).OrganizationId == organization.Id &&
                 joined.Characters.Count == world.Characters.Count && joined.ClanPeople!.Single(person => person.Id == parent).CharacterId is null,
                 "A verified abstract parent did not qualify the named candidate or created another person.");
+            var relation = joined.Relationships.Single(row => row.FromId == founder && row.ToId == locals[1].Id);
+            var normal = SocialRelationshipValues.Current(joined, relation);
+            var effective = SocialRelationshipValues.Effective(joined, relation);
+            Check(effective.Affinity == Math.Clamp(normal.Affinity + joined.SocialRules!.AffinityGain, -100, 100) &&
+                SocialRelationshipValues.Effective(joined, relation) == effective &&
+                SocialRelationshipValues.Effective(joined, new(founder, locals[0].Id)).Affinity == 0 &&
+                joined.Relationships.Single(row => row.FromId == founder && row.ToId == locals[1].Id) == relation,
+                "The fixed creed stacked in stored relationship values or affected an unrelated resident");
+            var incompatible = WorldCodec.Clone(joined);
+            int recorded = incompatible.Organizations.FindIndex(org => org.Id == organization.Id);
+            incompatible.Organizations[recorded] = incompatible.Organizations[recorded] with { CreedIds = ["invented-creed"] };
+            Reject(incompatible);
+            var removeCreed = new ActionIntent("clan-remove-creed", founder, organization.Id, "organization", 1, 0,
+                DecisionSource.Player, ActionKind.SetOrganizationPolicy,
+                Policy: new(organization.Id) { CreedSelection = [] });
+            Check(ActionValidator.Validate(joined, removeCreed with { ActorId = locals[1].Id, Source = DecisionSource.Npc }) is not null,
+                "A member without leadership could alter the organization's creed");
+            engine = new SimulationEngine(joined);
+            engine.Submit(removeCreed);
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value + step);
+            var changed = engine.Snapshot();
+            Check(changed.Organizations.Single(org => org.Id == organization.Id).CreedIds is null &&
+                changed.Events.Count(entry => entry.ActionId == removeCreed.Id && entry.Kind == "OrganizationCreedsChanged") == 1 &&
+                SocialRelationshipValues.Effective(changed, relation) == SocialRelationshipValues.Current(changed, relation),
+                "Authorized removal failed to record its event and recompute the effective relationship");
             joined.ClanPeople!.RemoveAll(person => person.Id == parent);
             try { WorldIntegrity.Validate(joined); throw new Exception("A lost abstract parent was silently accepted."); }
             catch (InvalidDataException) { }

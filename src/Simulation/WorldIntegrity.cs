@@ -47,6 +47,13 @@ public static class WorldIntegrity
         Func<ILookup<string, LedgerEntry>> loadLedgerByAction = GetLedgerByAction;
         var foundingActions = DemoOrganizationFounding.ValidateHistory(world, loadLedgerByAction);
         DemoClanLineage.Validate(world);
+        world.DemoCreeds?.Validate();
+        foreach (var organization in world.Organizations.Where(owner => owner.CreedIds is not null))
+            if (world.DemoCreeds is null || organization.Founding is null || organization.CreedIds is not { Count: > 0 } ||
+                world.DemoCreeds.SelectionError(organization.Kind, organization.CreedIds) is not null)
+                throw new InvalidDataException("Invalid organization creed selection.");
+        if (world.OrganizationPolicies.Any(policy => policy.CreedSelection is not null))
+            throw new InvalidDataException("A creed change request was stored as active policy.");
         var ledgerInSequence = LedgerInSequenceOrder(world.Ledger);
         DiscreteTime.Validate(world, characters);
         WorldPeriodEvents.Validate(world);

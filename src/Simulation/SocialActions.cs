@@ -8,7 +8,7 @@ internal static class SocialActions
         ActionKind.InviteRecruit or ActionKind.InviteSuccessor or ActionKind.InviteNonAggression;
     internal static bool Handles(ActionKind kind) => IsInvitation(kind) || kind is ActionKind.AcceptSocialOffer or ActionKind.DeclineSocialOffer or ActionKind.AssistPartner or ActionKind.StudyWithMentor;
     internal static RelationshipState Relation(WorldState w, string from, string to) =>
-        SocialRelationshipValues.Current(w, w.Relationships.SingleOrDefault(r => r.FromId == from && r.ToId == to) ?? new(from, to));
+        SocialRelationshipValues.Effective(w, w.Relationships.SingleOrDefault(r => r.FromId == from && r.ToId == to) ?? new(from, to));
     internal static string? Validate(WorldState w, ActionIntent i)
     {
         if (w.SocialRules is not { } rules) return "Social interactions not enabled";

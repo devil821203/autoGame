@@ -492,7 +492,11 @@ public partial class SiteScenePanel : VBoxContainer
             return $"第 {person.Generation + 1L} 代｜{Display(person)}" +
                 (parents.Length == 0 ? "" : $"\n　親代 {string.Join("、", parents)}");
         });
-        string content = $"家姓 {family.Surname}\n\n" + string.Join("\n\n", rows);
+        var creeds = world.DemoCreeds?.Definitions.Where(definition =>
+            organization.CreedIds?.Contains(definition.Id, StringComparer.Ordinal) == true)
+            .Select(definition => $"{definition.Name}｜{definition.Description}").ToArray();
+        string creedDetails = creeds is { Length: > 0 } ? $"\n{string.Join("\n", creeds)}" : "";
+        string content = $"家姓 {family.Surname}{creedDetails}\n\n" + string.Join("\n\n", rows);
         if (clanRosterText.Text != content) clanRosterText.Text = content;
     }
 }

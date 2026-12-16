@@ -67,6 +67,7 @@ public partial class Main
         var type = (OptionButton)hexMap.FindChild("FoundingOrganizationType", true, false);
         var name = (LineEdit)hexMap.FindChild("FoundingOrganizationName", true, false);
         var surname = (LineEdit)hexMap.FindChild("FoundingClanSurname", true, false);
+        var creed = (OptionButton)hexMap.FindChild("FoundingCreed", true, false);
         var submit = (Button)hexMap.FindChild("FoundIndependentOrganization", true, false);
         name.Text = string.Empty;
         surname.Text = string.Empty;
@@ -84,6 +85,10 @@ public partial class Main
             if (!submit.Disabled) throw new InvalidOperationException("The clan allowed founding with an empty surname.");
             surname.Text = clanSurname;
             surname.EmitSignal(LineEdit.SignalName.TextChanged, surname.Text);
+            if (!creed.IsVisibleInTree()) throw new InvalidOperationException("The allowed fixed creed was absent at clan founding.");
+            int bloodline = Enumerable.Range(1, creed.ItemCount - 1).Single(index => creed.GetItemText(index) == "血脈傳承");
+            creed.Select(bloodline);
+            creed.EmitSignal(OptionButton.SignalName.ItemSelected, bloodline);
         }
         if (submit.Disabled) throw new InvalidOperationException("The funded independent organization could not be founded.");
         submit.EmitSignal(Button.SignalName.Pressed);
@@ -100,7 +105,8 @@ public partial class Main
             Load();
             var restored = engine.Snapshot();
             var lineage = restored.ClanPeople?.Single();
-            if (restored.Organizations.Single(item => item.Id == organization.Id).ClanIdentity?.Surname != clanSurname ||
+            var restoredClan = restored.Organizations.Single(item => item.Id == organization.Id);
+            if (restoredClan.ClanIdentity?.Surname != clanSurname || restoredClan.CreedIds?.Single() != "bloodline-tradition" ||
                 lineage?.Surname != clanSurname || lineage.CharacterId != founder)
                 throw new InvalidOperationException("The clan surname and founder's lineage did not survive a save round trip.");
             GD.Print("HEX_FOUND_CLAN_PASS paid=true lineage_roundtrip=true");
@@ -133,7 +139,8 @@ public partial class Main
             var contents = (RichTextLabel)window.FindChild("ClanRosterText", true, false);
             string founderName = engine.Snapshot().Characters.Single(actor => actor.Id == founder).Name;
             if (!window.Visible || !contents.Text.Contains("家姓 " + clanSurname, StringComparison.Ordinal) ||
-                !contents.Text.Contains(founderName, StringComparison.Ordinal) || digest != WorldCodec.Digest(engine.Snapshot()))
+                !contents.Text.Contains(founderName, StringComparison.Ordinal) || !contents.Text.Contains("血脈傳承", StringComparison.Ordinal) ||
+                digest != WorldCodec.Digest(engine.Snapshot()))
                 throw new InvalidOperationException("The clan roster did not show the recorded founder without changing the world.");
             window.Hide();
             GD.Print("HEX_CLAN_ROSTER_PASS opened=true read_only=true");

@@ -180,9 +180,9 @@ public partial class Main : Control
             if (siteScene.Enter(id)) tabs.CurrentTab = tabs.GetTabIdxFromControl(siteScene);
         };
         hexMap.EstablishSiteRequested += EstablishSelectedHexSite;
-        hexMap.OrganizationFoundingRequested += (position, kind, name, surname) =>
+        hexMap.OrganizationFoundingRequested += (position, kind, name, surname, creeds) =>
         {
-            notice.Text = engine.FoundIndependentOrganization(position, kind, name, surname) ?? "已建立獨立組織。";
+            notice.Text = engine.FoundIndependentOrganization(position, kind, name, surname, creeds) ?? "已建立獨立組織。";
             Render();
         };
         hexMap.CloseSiteRequested += CloseSelectedHexSite;

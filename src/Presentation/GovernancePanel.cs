@@ -11,13 +11,15 @@ public partial class GovernancePanel : VBoxContainer
     internal string RewardStatus => rewardStatus.Text;
     public Func<WorldState> ReadWorld { get; set; } = null!;
     public event Action<ActionIntent>? Requested;
-    private OptionButton organizations = null!, members = null!, rewardGoods = null!;
+    private OptionButton organizations = null!, members = null!, rewardGoods = null!, creeds = null!;
     private CheckBox applications = null!, privateMissions = null!;
     private SpinBox capacity = null!, reputation = null!, reward = null!;
     private RichTextLabel details = null!;
     private Label rewardStatus = null!;
     private string[] orgIds = [], memberIds = [];
     private string[] rewardIds = [];
+    private OrganizationCreedDefinition[] creedChoices = [];
+    private string? creedOrganization;
     public override void _Ready()
     {
         AddChild(new Label { Text = "在社交情境使用。政策僅由領導者設定；任務限制於發布時生效。" });
@@ -27,6 +29,8 @@ public partial class GovernancePanel : VBoxContainer
         privateMissions = new CheckBox { Text = "新發布任務僅限成員" }; AddChild(privateMissions);
         capacity = Number("入門人數上限", 1, 10000, 30);
         reputation = Number("最低聲望", 0, 1000000, 0);
+        creeds = new OptionButton { Name = "OrganizationCreedPolicy", Visible = false };
+        AddChild(creeds);
         var policies = new HFlowContainer(); AddChild(policies);
         Button(policies, "套用政策", ActionKind.SetOrganizationPolicy);
         Button(policies, "玩家申請加入", ActionKind.ApplyToOrganization);
@@ -65,7 +69,7 @@ public partial class GovernancePanel : VBoxContainer
     public void Command(ActionKind kind)
     {
         bool isReward = kind == ActionKind.RewardMember;
-        if (isReward) ShowRewardStatus(null);
+        if (isReward || kind == ActionKind.SetOrganizationPolicy) ShowRewardStatus(null);
         if (organizations.Selected < 0 || organizations.Selected >= orgIds.Length)
         {
             if (isReward) ShowRewardStatus("請先選擇組織。");
@@ -84,12 +88,19 @@ public partial class GovernancePanel : VBoxContainer
             return;
         }
         string rewardItem = rewardIds.ElementAtOrDefault(rewardGoods.Selected) ?? "spirit-stone";
+        OrganizationPolicy? policy = kind == ActionKind.SetOrganizationPolicy
+            ? new(org, applications.ButtonPressed, (int)capacity.Value, (long)reputation.Value, privateMissions.ButtonPressed)
+            {
+                CreedSelection = !creeds.Visible || creeds.Selected <= 0 ? null
+                    : creeds.Selected == 1 ? [] : [creedChoices[creeds.Selected - 2].Id]
+            }
+            : null;
         var intent = new ActionIntent("ui-governance:" + w.NextSequence, w.ControlledCharacterId, self ? org : memberIds[members.Selected],
             kind == ActionKind.InviteSuccessor ? "social" : kind == ActionKind.RewardMember ? rewardItem : "organization", kind == ActionKind.RewardMember ? (long)reward.Value : 1,
-            0, DecisionSource.Player, kind, Policy: kind == ActionKind.SetOrganizationPolicy ? new(org, applications.ButtonPressed, (int)capacity.Value, (long)reputation.Value, privateMissions.ButtonPressed) : null, OrganizationId: org);
+            0, DecisionSource.Player, kind, Policy: policy, OrganizationId: org);
         if (PlayerKnowledgeOnly && ActionValidator.Validate(w, intent) is { } error)
         {
-            if (isReward) ShowRewardStatus(error switch
+            if (isReward || policy is not null) ShowRewardStatus(error switch
             {
                 "Insufficient available reward funds" => "組織可用錢財不足。",
                 "Invalid local member" => "該成員目前無法於本地領取。",
@@ -99,6 +110,7 @@ public partial class GovernancePanel : VBoxContainer
             return;
         }
         Requested?.Invoke(intent);
+        if (policy?.CreedSelection is not null) creeds.Select(0);
     }
 
     private void ShowRewardStatus(string? message)
@@ -121,7 +133,30 @@ public partial class GovernancePanel : VBoxContainer
             organizations.Select(previous is not null ? Array.IndexOf(ids, previous) : first && ids.Length > 0 ? 0 : -1);
         }
         string? org = organizations.Selected >= 0 && organizations.Selected < orgIds.Length ? orgIds[organizations.Selected] : null;
-        bool manages = local.Any(o => o.Id == org && o.LeaderId == actor.Id);
+        var selectedOrganization = local.SingleOrDefault(organization => organization.Id == org);
+        bool manages = selectedOrganization?.LeaderId == actor.Id;
+        var eligible = manages && selectedOrganization is { Founding: not null } owner
+            ? w.DemoCreeds?.Eligible(owner.Kind, actor.Reputation).ToArray() ?? [] : [];
+        if (creedOrganization != org || !creedChoices.Select(item => item.Id).SequenceEqual(eligible.Select(item => item.Id)))
+        {
+            creedOrganization = org;
+            creedChoices = eligible;
+            creeds.Clear();
+            creeds.AddItem("保持現行信條");
+            creeds.AddItem("撤下現行信條");
+            foreach (var choice in creedChoices)
+            {
+                creeds.AddItem(choice.Name);
+                creeds.SetItemTooltip(creeds.ItemCount - 1, $"{choice.Description}\n信條容量 {choice.CapacityCost}/{w.DemoCreeds!.Capacity[selectedOrganization!.Kind]}");
+            }
+            creeds.Select(0);
+        }
+        creeds.Visible = manages && (creedChoices.Length > 0 || selectedOrganization?.CreedIds is { Count: > 0 });
+        var activeCreeds = manages || actor.OrganizationId == org
+            ? w.DemoCreeds?.Definitions.Where(definition =>
+                selectedOrganization?.CreedIds?.Contains(definition.Id, StringComparer.Ordinal) == true)
+                .Select(definition => definition.Name).ToArray()
+            : null;
         string[] goods = manages ? ["spirit-stone", .. w.SocialRules?.MemberWelfareItems ?? []] : ["spirit-stone"];
         if (!goods.SequenceEqual(rewardIds))
         {
@@ -152,7 +187,8 @@ public partial class GovernancePanel : VBoxContainer
             (org is not null && (!PlayerKnowledgeOnly || manages) ?
                 $"\n可用錢財：{Inventory.Balance(w, org, "spirit-stone")}" : "") +
             (org is not null && rewardGoods.Visible ? "\n福利庫存：" +
-                string.Join("、", goods.Skip(1).Select(item => $"{ItemName(w, item)} {Inventory.Balance(w, org, item)}")) : "");
+                string.Join("、", goods.Skip(1).Select(item => $"{ItemName(w, item)} {Inventory.Balance(w, org, item)}")) : "") +
+            (activeCreeds is { Length: > 0 } ? "\n現行信條 " + string.Join("、", activeCreeds) : "");
     }
 
     private static string ItemName(WorldState world, string item) =>

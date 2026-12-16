@@ -39,6 +39,8 @@ public static class PlayableDemoScenario
             AutonomousNonAggression = true,
             MemberTreatment = config.Read<OrganizationMemberTreatmentRules>(OrganizationMemberTreatmentRules.ConfigurationPath)
         };
+        world.DemoCreeds = config.Read<OrganizationCreedCatalog>(OrganizationCreedCatalog.ConfigurationPath);
+        world.DemoCreeds.Validate();
         world.DemoAttributes = config.Read<DemoAttributeRules>(DemoAttributeRules.ConfigurationPath);
         world.MindsetRules = world.MindsetRules! with
         {

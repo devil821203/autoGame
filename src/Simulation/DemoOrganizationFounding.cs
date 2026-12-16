@@ -24,7 +24,8 @@ public static class DemoOrganizationFounding
         world.HexMap?.Tiles.Any(tile => tile.Coord == selection && tile.LocalOrganizationId is null &&
             tile.PlaceId is null && tile.Settlement is null && HexNavigation.Passable(tile)) == true;
 
-    public static string? Validate(WorldState world, string actorId, HexCoord position, OrganizationKind kind, string? name, string? surname = null)
+    public static string? Validate(WorldState world, string actorId, HexCoord position, OrganizationKind kind, string? name,
+        string? surname = null, IReadOnlyList<string>? creedIds = null)
     {
         if (world.DemoAttributes is null || world.HexMap is not { NodeHistory: not null } map ||
             world.OrganizationSiteRules is not { } rules || !Templates.Any(item => item.Kind == kind))
@@ -42,6 +43,11 @@ public static class DemoOrganizationFounding
         if (kind == OrganizationKind.Clan && (!DemoClanLineage.ValidSurname(surname) ||
             world.ClanPeople?.Any(person => person.CharacterId == actorId) == true))
             return "須指定家姓，且創立者目前沒有已登記的世家族籍。";
+        if (creedIds is { Count: > 0 })
+        {
+            if (world.DemoCreeds is not { } catalog) return "此存檔未啟用組織信條。";
+            if (catalog.SelectionError(kind, creedIds, actor.Reputation) is { } creedError) return creedError;
+        }
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 32 || name.Any(char.IsControl))
             return "請輸入 1 至 32 字的組織名稱。";
         if (map.Tiles.FirstOrDefault(tile => tile.Coord == position) is not { LocalOrganizationId: null, PlaceId: null, Settlement: null } land ||
@@ -54,7 +60,8 @@ public static class DemoOrganizationFounding
             ? $"創立須備妥 {rules.ConstructionStones} 錢財與 {rules.ConstructionWood} 木材。" : null;
     }
 
-    internal static void Apply(WorldState world, string actorId, HexCoord position, OrganizationKind kind, string name, string? surname)
+    internal static void Apply(WorldState world, string actorId, HexCoord position, OrganizationKind kind, string name, string? surname,
+        IReadOnlyList<string>? creedIds)
     {
         var map = world.HexMap!;
         var rules = world.OrganizationSiteRules!;
@@ -65,7 +72,10 @@ public static class DemoOrganizationFounding
         string region = RegionGeometry.At(map, position)!.Id;
         var receipt = new OrganizationFoundingReceipt(action, actorId, siteId, position, world.Clock.Tick);
         var clan = kind == OrganizationKind.Clan ? new DemoClanIdentity("family:" + owner, surname!.Trim()) : null;
-        world.Organizations.Add(new(owner, name.Trim(), actorId, region, kind) { Founding = receipt, ClanIdentity = clan });
+        world.Organizations.Add(new(owner, name.Trim(), actorId, region, kind)
+        {
+            Founding = receipt, ClanIdentity = clan, CreedIds = creedIds is { Count: > 0 } ? creedIds.ToArray() : null
+        });
         if (clan is not null) DemoClanLineage.CreateRoot(world, clan, actorId);
         int index = world.Characters.FindIndex(actor => actor.Id == actorId);
         world.Characters[index] = world.Characters[index] with { OrganizationId = owner, Position = OrganizationPosition.Leader };

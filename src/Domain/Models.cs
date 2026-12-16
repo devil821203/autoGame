@@ -102,6 +102,8 @@ public sealed record OrganizationState(string Id, string Name, string? LeaderId 
     public OrganizationFoundingReceipt? Founding { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DemoClanIdentity? ClanIdentity { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? CreedIds { get; init; }
 }
 
 public sealed record OrganizationFoundingReceipt(string ActionId, string FounderId, string SiteId, HexCoord Position, long Tick);
@@ -138,6 +140,8 @@ public sealed class WorldState
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public List<DemoClanPerson>? ClanPeople { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public OrganizationCreedCatalog? DemoCreeds { get; set; }
     public List<CurrencyDefinition>? Currencies { get; set; }
     public List<SettlementState> Settlements { get; set; } = [];
     public SettlementOrganizationDemo? SettlementOrganizationDemo { get; set; }

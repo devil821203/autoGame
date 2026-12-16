@@ -28,7 +28,13 @@ internal static class GovernanceActions
             return a.OrganizationId == o.Id && o.LeaderId != a.Id && a.Position != OrganizationPosition.Leader ? null : "Leader must arrange succession before leaving";
         if (o.LeaderId != a.Id) return "Only leader may govern";
         if (i.Kind == ActionKind.SetOrganizationPolicy)
-            return i.Policy is { } next && next.OrganizationId == o.Id && ValidPolicy(next) ? null : "Invalid organization policy";
+        {
+            if (i.Policy is not { } next || next.OrganizationId != o.Id || !ValidPolicy(next)) return "Invalid organization policy";
+            if (next.CreedSelection is null) return null;
+            return w.DemoCreeds is { } catalog && o.Founding is not null
+                ? catalog.SelectionError(o.Kind, next.CreedSelection, a.Reputation)
+                : "此組織沒有可變更的固定信條。";
+        }
         var target = w.Characters.SingleOrDefault(c => c.Id == i.TargetId);
         if (target is null || target.Id == a.Id || target.OrganizationId != o.Id || target.Position == OrganizationPosition.Leader || target.RegionId != o.RegionId) return "Invalid local member";
         if (i.Kind == ActionKind.PromoteMember && target.Position != OrganizationPosition.Member || i.Kind == ActionKind.DemoteMember && target.Position != OrganizationPosition.Elder) return "Invalid appointment";
@@ -43,13 +49,32 @@ internal static class GovernanceActions
     {
         if (i.Kind == ActionKind.SetOrganizationPolicy)
         {
-            var previous=w.OrganizationPolicies.SingleOrDefault(p=>p.OrganizationId==i.TargetId);
+            var previous = w.OrganizationPolicies.SingleOrDefault(p => p.OrganizationId == i.TargetId);
+            var policy = i.Policy! with { CreedSelection = null };
             w.OrganizationPolicies.RemoveAll(p => p.OrganizationId == i.TargetId);
-            w.OrganizationPolicies.Add(i.Policy!);
-            if(previous!=i.Policy&&w.Time?.EventDecisions is not null){
-                string region=w.Organizations.Single(o=>o.Id==i.TargetId).RegionId;
-                foreach(var observer in w.Characters.Where(a=>a.MonsterKind==MonsterKind.None&&a.Health>0&&a.RegionId==region).OrderBy(a=>a.Id,StringComparer.Ordinal))
-                    EventDecisions.Request(w,observer.Id,DecisionTrigger.KnownNotification);
+            w.OrganizationPolicies.Add(policy);
+            int ownerIndex = w.Organizations.FindIndex(owner => owner.Id == i.TargetId);
+            var organization = w.Organizations[ownerIndex];
+            bool creedChanged = false;
+            if (i.Policy!.CreedSelection is { } requested)
+            {
+                var selected = requested.OrderBy(id => id, StringComparer.Ordinal).ToArray();
+                var prior = organization.CreedIds ?? [];
+                creedChanged = !prior.OrderBy(id => id, StringComparer.Ordinal).SequenceEqual(selected);
+                if (creedChanged)
+                {
+                    w.Organizations[ownerIndex] = organization with { CreedIds = selected.Length == 0 ? null : selected };
+                    ActionExecutor.Emit(w, i.Id, "OrganizationCreedsChanged", System.Text.Json.JsonSerializer.Serialize(new
+                    {
+                        Organization = organization.Id, Previous = prior, Selected = selected
+                    }));
+                }
+            }
+            if ((previous != policy || creedChanged) && w.Time?.EventDecisions is not null)
+            {
+                foreach (var observer in w.Characters.Where(actor => actor.MonsterKind == MonsterKind.None && actor.Health > 0 &&
+                    actor.RegionId == organization.RegionId).OrderBy(actor => actor.Id, StringComparer.Ordinal))
+                    EventDecisions.Request(w, observer.Id, DecisionTrigger.KnownNotification);
             }
         }
         else if (i.Kind == ActionKind.RewardMember)

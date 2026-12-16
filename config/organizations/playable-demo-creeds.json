@@ -1,0 +1,23 @@
+{
+  "Capacity": { "Clan": 1 },
+  "Definitions": [
+    {
+      "Id": "bloodline-tradition",
+      "Name": "血脈傳承",
+      "Description": "與本族親屬相處時，有效好感增加一份既有互動好感值。",
+      "Version": 1,
+      "Templates": ["Clan"],
+      "CapacityCost": 1,
+      "ExclusiveGroup": "clan-tradition",
+      "MinimumReputation": 0,
+      "Effects": [
+        {
+          "Scope": "SameFamilyMember",
+          "StackingGroup": "clan-affinity",
+          "AffinityGainUnits": 1,
+          "MaximumAbsoluteEffect": 100
+        }
+      ]
+    }
+  ]
+}

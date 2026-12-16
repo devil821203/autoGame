@@ -58,6 +58,15 @@ public sealed record RelationshipDecayRules(int DaysPerInterval, int Affinity, i
 
 public static class SocialRelationshipValues
 {
+    public static RelationshipState Effective(WorldState world, RelationshipState recorded, bool? mentorship = null)
+    {
+        var current = Current(world, recorded, mentorship);
+        return world.DemoCreeds is { } catalog && world.ClanPeople is not null
+            ? catalog.EffectiveAffinity(world, current,
+                world.Characters.FirstOrDefault(actor => actor.Id == recorded.FromId)?.OrganizationId)
+            : current;
+    }
+
     public static RelationshipState Current(WorldState world, RelationshipState recorded, bool? mentorship = null)
     {
         if (world.SocialRules?.RelationshipDetails?.Decay is not { } rates || recorded.LastInteraction is not { } last ||
