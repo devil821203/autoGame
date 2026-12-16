@@ -157,9 +157,14 @@ public static class HexNavigation
     {
         var place = map.Tiles.FirstOrDefault(t => t.PlaceId == id);
         if (place is not null) return place.Coord;
+        return ParseCoordinate(id) is { } cell && map.Tiles.Any(tile => tile.Coord == cell) ? cell : null;
+    }
+
+    private static HexCoord? ParseCoordinate(string id)
+    {
         var parts = id.Split(':');
         return parts.Length == 3 && parts[0] == "hex" && int.TryParse(parts[1], out int q) && int.TryParse(parts[2], out int r)
-            && map.Tiles.Any(t => t.Coord == new HexCoord(q, r)) ? new(q, r) : null;
+            ? new(q, r) : null;
     }
     public static int StepCost(HexMapState map,HexCoord from,HexTile to) =>
         Cost(map,to) + RiverCrossingCost(map, from, to.Coord);
@@ -251,6 +256,7 @@ public static class HexNavigation
     public sealed class DurationEstimator(HexMapState map, Action<long>? recordPathTicks = null)
     {
         private readonly Dictionary<HexCoord, HexTile> tiles = map.Tiles.ToDictionary(tile => tile.Coord);
+        private Dictionary<string, HexCoord>? places;
 
         public long Estimate(HexCoord from, HexCoord to, IReadOnlySet<HexCoord>? avoid = null) =>
             EstimateRoute(from, to, avoid, 0);
@@ -265,9 +271,23 @@ public static class HexNavigation
         }
 
         public long Estimate(CharacterState actor, string target, int extraStepTicks = 0) =>
-            RegionGeometry.Resolve(map, actor, target) is { } to
-                ? EstimateRoute(Position(map, actor), to, null, extraStepTicks)
+            RegionGeometry.Resolve(map, actor, target, Resolve) is { } to
+                ? EstimateRoute(actor.HexPosition ?? Resolve(actor.DemoLocationId) ??
+                    throw new InvalidDataException("Missing hex position"), to, null, extraStepTicks)
                 : long.MaxValue;
+
+        private HexCoord? Resolve(string id)
+        {
+            if (places is null)
+            {
+                places = new(StringComparer.Ordinal);
+                foreach (var tile in map.Tiles)
+                    if (tile.PlaceId is { } place)
+                        places.TryAdd(place, tile.Coord);
+            }
+            if (places.TryGetValue(id, out var coord)) return coord;
+            return ParseCoordinate(id) is { } cell && tiles.ContainsKey(cell) ? cell : null;
+        }
 
         private long EstimateRoute(HexCoord from, HexCoord to, IReadOnlySet<HexCoord>? avoid, int extraStepTicks)
         {

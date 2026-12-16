@@ -2892,6 +2892,12 @@ internal static class HexWorldTests
             Check(estimator.Estimate(new(0,0), new(2,0), occupied) == long.MaxValue &&
                 estimator.Estimate(new HexCoord(0,0), new(2,0)) == 2, "Batch estimate reused stale avoidance");
             Check(HexNavigation.Path(map,new(0,0),new(2,0))!.Count==2,"Civilian avoidance changed regular travel");
+            var world = HexWorldScenario.Create();
+            var actor = world.Characters.Single(person => person.Id == world.ControlledCharacterId) with { HexPosition = null };
+            var indexed = new HexNavigation.DurationEstimator(world.HexMap!);
+            foreach (var target in new[] { "dungeon", HexNavigation.Resolve(world.HexMap!, "dungeon")!.Value.ToString(), "hex:999:999", "unknown" })
+                Check(indexed.Estimate(actor, target) == HexNavigation.Duration(world, actor, target),
+                    "Batch estimate changed legacy place resolution, coordinate validation or actor fallback");
         }),
         ("Hex travel progresses one cell, preserves busy rules and resumes exactly", () =>
         {

@@ -111,7 +111,10 @@ public static class RegionGeometry
         origin is not null && destination is not null && (origin.Id == destination.Id ||
             topology.Routes.Any(route => route.Open && (route.From == from && route.To == to || route.To == from && route.From == to)));
     public static string PlaceId(HexMapState map,string region,string local)=>map.Regional is null?local:"region:"+region+":"+local;
-    public static HexCoord? Resolve(HexMapState map,CharacterState actor,string target)
+    public static HexCoord? Resolve(HexMapState map, CharacterState actor, string target) =>
+        Resolve(map, actor, target, null);
+
+    internal static HexCoord? Resolve(HexMapState map, CharacterState actor, string target, Func<string, HexCoord?>? resolveLocal)
     {
         if(map.Regional is {} topology)
         {
@@ -122,10 +125,11 @@ public static class RegionGeometry
             {
                 if(parts[2]=="town")return region.Town;
                 if(parts[2]=="grove")return region.Resource;
-                if(region.Id==topology.Regions[0].Id)return HexNavigation.Resolve(map,parts[2]);
+                if(region.Id==topology.Regions[0].Id)
+                    return resolveLocal is null ? HexNavigation.Resolve(map, parts[2]) : resolveLocal(parts[2]);
             }
         }
-        return HexNavigation.Resolve(map,target);
+        return resolveLocal is null ? HexNavigation.Resolve(map, target) : resolveLocal(target);
     }
     public static string LocalPlace(HexMapState map,HexCoord at)
     {
