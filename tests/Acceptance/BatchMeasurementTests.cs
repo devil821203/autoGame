@@ -422,6 +422,55 @@ internal static class BatchMeasurementTests
         }
     }
 
+    private static void VerifyUnattendedSoakEvidence()
+    {
+        const ulong seed = 73419;
+        var config = GameConfiguration.Find();
+        var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+        var world = PlayableDemoScenario.Create("Unattended battle", seed, role, config);
+        var raider = world.Characters.Single(actor => actor.Id == "demo:dungeon:wolf");
+        int player = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+        world.Characters[player] = world.Characters[player] with { HexPosition = raider.HexPosition, DemoLocationId = raider.DemoLocationId };
+        var engine = new SimulationEngine(world);
+        engine.Submit(new("soak-battle-stop", raider.Id, world.ControlledCharacterId, "combat", 1, 0, DecisionSource.Npc, ActionKind.Engage));
+        Check(engine.AdvanceTo(0).Reason == AdvanceStopReason.PlayerBattle, "Fixture did not start a player encounter through the normal action entry point");
+
+        string root = Directory.CreateTempSubdirectory("d11-unattended-stop-").FullName;
+        string directory = Directory.CreateDirectory(Path.Combine(root, $"seed-{seed}")).FullName;
+        try
+        {
+            var level = Cultivation.Headless.DemoSoakLevel.ForRun("L0", null, compression: false);
+            level.VerifyManifest(directory, seed, config, hasCheckpoint: false, compactDecisions: false);
+            string checkpoint = Path.Combine(directory, "d11-current.sqlite");
+            new SqliteWorldStore().Save(checkpoint, engine.Snapshot());
+            byte[] original = File.ReadAllBytes(checkpoint);
+            string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(original));
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                try
+                {
+                    Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 1);
+                    throw new Exception("Unattended soak progressed through a player-controlled battle");
+                }
+                catch (InvalidOperationException error) when (error.Message.Contains("PlayerBattle", StringComparison.Ordinal))
+                {
+                    string path = Directory.EnumerateFiles(directory, "d11-unattended-stop-*.json").Single();
+                    var evidence = JsonNode.Parse(File.ReadAllText(path))!;
+                    Check((string?)evidence["Reason"] == "PlayerBattle" && (string?)evidence["CheckpointSha256"] == hash &&
+                        (long?)evidence["TargetSeconds"] == 86400 && (long?)evidence["WorldTime"] == 0 &&
+                        original.SequenceEqual(File.ReadAllBytes(checkpoint)) && !File.Exists(Path.Combine(directory, "day-000001.json")),
+                        "The unattended stop lost its reproduction or published an incomplete day");
+                }
+            }
+        }
+        finally
+        {
+            foreach (string file in Directory.EnumerateFiles(directory)) File.Delete(file);
+            Directory.Delete(directory);
+            Directory.Delete(root);
+        }
+    }
+
     private static void VerifySoakCheckpointRetention()
     {
         const ulong seed = 73419;
@@ -837,6 +886,7 @@ internal static class BatchMeasurementTests
         Clean(node);return node.ToJsonString();
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new(string,Action)[]{
+        ("D11 unattended player battle preserves evidence without advancing the durable stop", VerifyUnattendedSoakEvidence),
         ("D11 checkpoint rotation verifies retained copies and protects unrelated history", VerifySoakCheckpointRetention),
         ("D11 output budget pauses at a verified boundary and permits continuation with a new budget", VerifySoakBudgetPause),
         ("D11 read-only L0 checkpoint replays preserve the source and produce the same world", () =>

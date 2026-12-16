@@ -144,7 +144,7 @@ public static class DemoSoak
                 if (progress.Reason is AdvanceStopReason.PlayerBattle or AdvanceStopReason.ControlRequired ||
                     progress.Reason != AdvanceStopReason.TargetReached && progress.WorldTime == time &&
                     progress.Processed == 0 && progress.Discarded == 0)
-                    throw new InvalidOperationException($"Unattended run stopped at {time}: {progress}");
+                    throw DescribeUnattendedStop(root, seed, checkpoint, checkpointDay, time, target, progress);
                 time = progress.WorldTime;
             } while (progress.Reason != AdvanceStopReason.TargetReached);
             meter?.AdvanceFinished();
@@ -235,6 +235,39 @@ public static class DemoSoak
         return Convert.ToHexString(SHA256.HashData(bytes));
     }
 
+    private static InvalidOperationException DescribeUnattendedStop(string root, ulong seed, string checkpoint, long checkpointDay,
+        long previousSeconds, long targetSeconds, AdvanceResult stop)
+    {
+        string description = $"Unattended run stopped at {stop.WorldTime}: {stop.Reason}";
+        try
+        {
+            string manifest = Path.Combine(root, DemoSoakLevel.ManifestName);
+            string evidence = JsonSerializer.Serialize(new
+            {
+                Seed = seed, PreviousSeconds = previousSeconds, TargetSeconds = targetSeconds,
+                stop.WorldTime, Reason = stop.Reason.ToString(), stop.Detail, stop.Processed, stop.Discarded, CheckpointDay = checkpointDay,
+                CheckpointSha256 = File.Exists(checkpoint) ? FileHash(checkpoint) : null,
+                ManifestSha256 = File.Exists(manifest) ? FileHash(manifest) : null
+            });
+            string path = PublishFailureEvidence(root, "unattended-stop", evidence);
+            Console.WriteLine($"D11_STOP_EVIDENCE {path}");
+            return new InvalidOperationException($"{description}; reproduction evidence: {path}");
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            return new InvalidOperationException($"{description}; reproduction evidence could not be saved", error);
+        }
+    }
+
+    private static string PublishFailureEvidence(string root, string kind, string payload)
+    {
+        string evidenceId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload)));
+        string path = Path.Combine(root, $"d11-{kind}-{evidenceId}.json");
+        if (File.Exists(path)) VerifyDailyReport(path, payload);
+        else PublishDailyReport(path, payload);
+        return path;
+    }
+
     internal static bool IsMilestone(long day, int daysPerYear, DemoSoakLevel? level) =>
         day > 0 && day % daysPerYear == 0 &&
         (level?.Name == "L3" || day / daysPerYear is 1 or 10 or 50 or 100);
@@ -286,10 +319,7 @@ public static class DemoSoak
                     Failure = mismatch.Message,
                     ReplayedReport = replayed.RootElement
                 });
-                string evidenceId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(evidence)));
-                string path = Path.Combine(directory, $"d11-replay-failure-{evidenceId}.json");
-                if (File.Exists(path)) VerifyDailyReport(path, evidence);
-                else PublishDailyReport(path, evidence);
+                string path = PublishFailureEvidence(directory, "replay-failure", evidence);
                 Console.WriteLine($"D11_REPLAY_EVIDENCE {path}");
             }
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
