@@ -231,7 +231,8 @@ public partial class SettlementPanel
             "以下顯示最近50筆符合篩選的帳本；商品收入不等於扣除工資後的淨利。";
         string LedgerLine(LedgerEntry e) => $"Tick {e.Tick}｜{Reason(e.Reason)}｜{AccountName(w,e.From)} → {AccountName(w,e.To)}｜{ItemName(w,e.ResourceId)} {e.Quantity}";
         IEnumerable<string> records;
-        if (PlayerKnowledgeOnly && !w.Organizations.Any(org=>org.Id==s.OrganizationId && org.LeaderId==actor.Id))
+        bool managesSettlement = w.Organizations.Any(org => org.Id == s.OrganizationId && org.LeaderId == actor.Id);
+        if (PlayerKnowledgeOnly && !managesSettlement)
         {
             var accessibleAccounts=w.Organizations.Where(org=>org.LeaderId==actor.Id)
                 .Select(org=>org.Id).Append(actor.Id).ToHashSet(StringComparer.Ordinal);
@@ -248,6 +249,13 @@ public partial class SettlementPanel
         }
         else
         {
+            if ((!PlayerKnowledgeOnly || present) && w.HexMap?.Regional?.Frontier?.Commerce?.Caravans is { } caravans)
+            {
+                var local = caravans.Where(caravan => caravan.SettlementId == s.Id)
+                    .Reverse().OrderBy(caravan => caravan.Status != FrontierCaravanStatus.InTransit).Take(12).ToArray();
+                if (local.Length > 0)
+                    stocks.Text += "\n\n聚落商隊\n" + string.Join("\n", local.Select(caravan => DescribeCaravan(w, caravan)));
+            }
             // Only the first 50 matches of each source can appear in the combined history.
             IEnumerable<(long Tick, string Text)> Matches(IEnumerable<(long Tick, string Text)> entries) =>
                 entries.Where(entry => entry.Text.Contains(querySearch.Text, StringComparison.OrdinalIgnoreCase)).Take(50);
@@ -280,5 +288,25 @@ public partial class SettlementPanel
                     : $"商品 {quote.Subtotal}｜村落交易稅 {quote.Tax}｜實收 {quote.Subtotal - quote.Tax} 錢財。"
                 : "可執行；送出後推進Tick結算。";
         }
+    }
+
+    private static string DescribeCaravan(WorldState world, DemoFrontierCaravan caravan)
+    {
+        string direction = caravan.Import ? "進貨" : "出貨";
+        string goods = $"{ItemName(world, caravan.ItemId)} × {caravan.Quantity}";
+        string result = caravan.Status switch
+        {
+            FrontierCaravanStatus.InTransit when caravan.ArrivalTick > world.Clock.Tick =>
+                $"運送中｜預計 {GameTimeDisplay.Duration(world, caravan.ArrivalTick - world.Clock.Tick)}後到達",
+            FrontierCaravanStatus.InTransit => "等待交割",
+            FrontierCaravanStatus.Arrived => "已交割",
+            _ => caravan.ReturnReason switch
+            {
+                FrontierCaravanReturnReason.RouteUnavailable => "路線不通，已退回",
+                FrontierCaravanReturnReason.ReceivingCapacity => "接收容量不足，已退回",
+                _ => $"途中受阻，已退回｜損失 {caravan.CargoLost} 份"
+            }
+        };
+        return $"{direction} {goods}｜{caravan.Money} 錢財｜{result}";
     }
 }

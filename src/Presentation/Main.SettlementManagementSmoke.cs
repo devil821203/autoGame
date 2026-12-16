@@ -69,12 +69,57 @@ public partial class Main
             if(!p.QueryText.Contains("已抵達")||!p.QueryText.Contains("居民年齡分組")||!p.QueryText.Contains("最近人口月結　第 1 期")||!p.QueryText.Contains("最近日結實付"))
                 throw new Exception("Regional arrival, age groups or monthly payout missing");
             GD.Print("SETTLEMENT_DEMOGRAPHICS_UI_PASS");
+            VerifyFrontierCaravanVisibility(engine.Snapshot());
             VerifyDemoSettlementBarter(demo, outside, site.Anchor);
             settlementWindow.Hide();
             GD.Print("SETTLEMENT_MANAGEMENT_UI_SMOKE_PASS: window, public/private ownership query, trade, feedback, ledger filter, multiple settlements, read-only/remote restrictions, save/load reset");
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);GetTree().Quit();
         }
         catch(Exception e){GD.PushError(e.ToString());GetTree().Quit(1);}
+    }
+
+    private void VerifyFrontierCaravanVisibility(WorldState world)
+    {
+        var map = world.HexMap!;
+        var charter = map.Regional!.Frontier!.Commerce!.Caravans!.First();
+        var town = world.Settlements.Single(settlement => settlement.Id == charter.SettlementId);
+        var anchor = map.Sites.Single(site => site.Id == town.SiteId).Anchor;
+        int playerIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+        var original = world.Characters[playerIndex];
+        world.Characters[playerIndex] = original with
+        {
+            HexPosition = anchor,
+            RegionId = RegionGeometry.At(map, anchor)!.Id,
+            DemoLocationId = RegionGeometry.LocalPlace(map, anchor)
+        };
+        const string section = "聚落商隊";
+        var panel = new SettlementPanel { ReadWorld = () => world };
+        AddChild(panel);
+        try
+        {
+            panel.Refresh(world);
+            panel.SelectSettlement(town.Id);
+            panel.Refresh(world);
+            if (!panel.QueryText.Contains(section, StringComparison.Ordinal))
+                throw new InvalidOperationException("Recorded caravan missing from the developer settlement view.");
+            panel.PlayerKnowledgeOnly = true;
+            panel.Refresh(world);
+            if (panel.QueryText.Contains(section, StringComparison.Ordinal))
+                throw new InvalidOperationException("A player without access saw the settlement's private caravans.");
+            int organization = world.Organizations.FindIndex(owner => owner.Id == town.OrganizationId);
+            world.Organizations[organization] = world.Organizations[organization] with { LeaderId = original.Id };
+            panel.Refresh(world);
+            panel.SelectSettlement(town.Id);
+            panel.Refresh(world);
+            if (!panel.QueryText.Contains(section, StringComparison.Ordinal))
+                throw new InvalidOperationException("The local settlement manager could not read the shipment status.");
+            world.Characters[playerIndex] = original with { HexPosition = null };
+            panel.Refresh(world);
+            if (panel.QueryText.Contains(section, StringComparison.Ordinal))
+                throw new InvalidOperationException("A settlement manager received remote shipment information.");
+            GD.Print("DEMO_SETTLEMENT_CARAVAN_SCOPE_PASS");
+        }
+        finally { panel.QueueFree(); }
     }
 
     private void VerifyDemoSettlementBarter(WorldState initial, SettlementState settlement, HexCoord anchor)
