@@ -90,7 +90,8 @@ public static class ActionValidator
         if (staminaError is not null) return staminaError;
         if (MortalTrainingActions.Handles(intent.Kind)) return MortalTrainingActions.Validate(world, intent);
         if(intent.Kind==ActionKind.RepairEquipment)return EquipmentRepairActions.Validate(world,intent);
-        if (intent.Kind == ActionKind.RequestLifeService) return CombatActions.Active(world, intent.ActorId) is not null ? "Client in combat" : PaidLifeServices.Validate(world, intent);
+        if (intent.Kind == ActionKind.RequestLifeService) return CombatActions.Active(world, intent.ActorId) is not null
+            ? "Client in combat" : PaidLifeServices.Validate(world, intent, reserves);
         if (LifeActions.Handles(intent.Kind)) return LifeActions.Validate(world, intent);
         if (CombatActions.Handles(intent.Kind)) return CombatActions.Validate(world, intent);
         if (CombatActions.Active(world, intent.ActorId) is not null) return "Actor in combat";
@@ -163,11 +164,14 @@ public static class ActionValidator
         return balance < reserve || quantity > balance - reserve;
     }
 
-    internal static bool WouldSpendPersonalSavings(CharacterState? actor, long cash, long price)
+    internal static bool WouldSpendPersonalSavings(CharacterState? actor, long cash, long price) =>
+        WouldSpendPersonalStock(actor, "spirit-stone", cash, price);
+
+    internal static bool WouldSpendPersonalStock(CharacterState? actor, string item, long available, long cost)
     {
         if (actor is null) return false;
-        long minimum = InventoryGoal.MinimumHeld(actor, "spirit-stone");
-        return minimum > 0 && price > cash - minimum;
+        long minimum = InventoryGoal.MinimumHeld(actor, item);
+        return minimum > 0 && cost > available - minimum;
     }
 }
 

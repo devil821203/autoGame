@@ -33,6 +33,34 @@ internal static class SpecialistServiceTests
     }
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
+        ("QT-B03 routine commissioned work respects client reserves while severe treatment remains available", () =>
+        {
+            var world = World();
+            var request = Request(world, "medical", ServiceMaterialSource.Client);
+            int index = world.Characters.FindIndex(actor => actor.Id == request.ActorId);
+            var client = world.Characters[index];
+            long cash = Inventory.Balance(world, client.Id, "spirit-stone");
+            long herbs = Inventory.Balance(world, client.Id, "herb");
+            string? ValidateAuto(ActionIntent intent) => ActionValidator.ValidateDecision(world, intent,
+                world.Characters.ToDictionary(actor => actor.Id), null);
+
+            world.Characters[index] = client with { InventoryGoals = [new(InventoryGoalHorizon.Long, "spirit-stone", cash)] };
+            Check(ValidateAuto(request)?.Contains("錢財", StringComparison.Ordinal) == true && ActionValidator.Validate(world, request) is null,
+                "A routine autonomous commission spent the customer's protected money or blocked an explicit decision");
+            world.Characters[index] = client with { InventoryGoals = [new(InventoryGoalHorizon.Long, "herb", herbs)] };
+            Check(ValidateAuto(request)?.Contains("庫存", StringComparison.Ordinal) == true && ActionValidator.Validate(world, request) is null &&
+                ValidateAuto(Request(world, "medical", ServiceMaterialSource.Provider)) is null,
+                "A routine service ignored protected client materials or applied the goal to the provider's stock");
+
+            world.Characters[index] = client with
+            {
+                Health = 0, SeverelyInjured = true, InventoryGoals = [new(InventoryGoalHorizon.Long, "spirit-stone", cash)]
+            };
+            foreach (string item in new[] { "ointment", "bleeding-powder" })
+                world.Ledger.Add(new(world.NextSequence++, 0, "urgent-reserve-fixture", "$genesis", client.Id, item, 3, "Genesis"));
+            var urgent = Request(world, "severe-injury", ServiceMaterialSource.Client);
+            Check(ValidateAuto(urgent) is null, "A savings goal blocked necessary severe treatment");
+        }),
         ("Six specialists replace active alchemists without changing population or legacy saves", () =>
         {
             var old = TimeScenario.Create(); int count = old.Characters.Count; var w = MedicineOnlyProfile.ApplyFresh(old);

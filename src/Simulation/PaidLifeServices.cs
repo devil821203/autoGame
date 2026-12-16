@@ -43,7 +43,7 @@ public static class PaidLifeServices
         NeedsClinicResolution(intent) && DemoClinicActions.AtPhysician(world, provider) is { } clinic
             ? intent with { ClinicId = clinic.Id } : intent;
 
-    internal static string? Validate(WorldState w, ActionIntent i)
+    internal static string? Validate(WorldState w, ActionIntent i, CharacterState? personalReserves = null)
     {
         if (w.PaidServiceRules is null || w.SpecialistRules is null || w.LifeSystem is null || w.LifeSkillRules is null) return "Paid services not enabled";
         var client = w.Characters.Single(c => c.Id == i.ActorId); var provider = w.Characters.SingleOrDefault(c => c.Id == i.TargetId);
@@ -62,11 +62,18 @@ public static class PaidLifeServices
         if (w.Time is not null && TimeActions.Budget(w, provider.Id).Remaining < cost) return "Service provider lacks AP";
         long price;
         try { price = QuoteForTreatment(w, i.ResourceId, source, treatment); } catch (Exception e) when (e is KeyNotFoundException or OverflowException or ArgumentException) { return "Invalid service price"; }
-        if (i.LimitPrice is null || price > i.LimitPrice || Inventory.Balance(w, client.Id, "spirit-stone") < price) return "Insufficient service funds or quote exceeds limit";
+        long cash = Inventory.Balance(w, client.Id, "spirit-stone");
+        if (i.LimitPrice is null || price > i.LimitPrice || cash < price) return "Insufficient service funds or quote exceeds limit";
+        bool protectClientReserve = personalReserves is not null && i.ResourceId != "severe-injury";
+        if (protectClientReserve && ActionValidator.WouldSpendPersonalSavings(personalReserves, cash, price))
+            return ActionValidator.PersonalSavingsError;
         var owner = source == ServiceMaterialSource.Client ? client : provider;
         var inputs = LifeActions.Inputs(w, job);
         if (inputs.Keys.Any(item => EquipmentProtection.IsProtected(owner, item))) return "委託材料含有已鎖定裝備";
         if (inputs.Any(p => Inventory.Balance(w, owner.Id, p.Key) < p.Value)) return "Missing service materials";
+        if (protectClientReserve && source == ServiceMaterialSource.Client && inputs.Any(input =>
+            ActionValidator.WouldSpendPersonalStock(personalReserves, input.Key, Inventory.Balance(w, client.Id, input.Key), input.Value)))
+            return "一般自主委託須保留目前的個人庫存目標。";
         if (job.Kind == ActionKind.CraftLifeItem && !InventoryCapacity.CanReceive(w, client.Id, w.LifeSystem.Recipes.Single(r => r.Id == i.ResourceId).Output, 1)) return "Client inventory capacity exceeded";
         return null;
     }
