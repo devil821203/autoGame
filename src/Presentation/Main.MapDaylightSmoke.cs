@@ -50,6 +50,7 @@ public partial class Main
             await VerifyMapAvatarPause(canvas, sample, at);
             VerifyMapAvatarCatchup(canvas, sample, at);
             await VerifyMapAvatarFallback(viewport, canvas, sample);
+            VerifyMapWaistPart(canvas, sample);
             foreach (string appearance in new[] { "wanderer_male", "wanderer_female" })
             {
                 var activitySample = WorldCodec.Clone(sample);
@@ -383,6 +384,38 @@ public partial class Main
             GetTree().Quit();
         }
         catch(Exception error){ GD.PushError(error.ToString()); GetTree().Quit(1); }
+    }
+
+    private static void VerifyMapWaistPart(HexMapCanvas canvas, WorldState sample)
+    {
+        const string variant = "wanderer_male_herbalist_pouch";
+        if (DemoAppearanceCatalog.BaseId(variant) != "wanderer_male" ||
+            !DemoAppearanceCatalog.Options.Any(appearance => appearance.Id == variant))
+            throw new InvalidOperationException("The composited character variant cannot be selected.");
+        var world = WorldCodec.Clone(sample);
+        int index = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+        world.Characters[index] = world.Characters[index] with { DemoAppearanceId = variant };
+        world = WorldCodec.Deserialize(WorldCodec.Serialize(world));
+        string before = WorldCodec.Digest(world);
+        canvas.Refresh(world, null);
+        var avatar = canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
+        var part = avatar.GetNode<Sprite2D>("WaistPart");
+        var poses = new[] { Vector2.Down, Vector2.Left, Vector2.Right, Vector2.Up };
+        var crops = new HashSet<Rect2>();
+        foreach (Vector2 direction in poses)
+        {
+            avatar.Call("update_motion", direction * 100, false);
+            if (!part.Visible || part.Texture is not AtlasTexture atlas || !crops.Add(atlas.Region) ||
+                (part.ZIndex < 0) != (direction == Vector2.Up))
+                throw new InvalidOperationException("The waist asset lost a directional texture or its occlusion order.");
+        }
+        avatar.Call("update_activity", "gather", false);
+        if (part.Visible || WorldCodec.Digest(world) != before)
+            throw new InvalidOperationException("An incompatible pose drew the part or changed the simulated world.");
+        canvas.Refresh(sample, null);
+        if (canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar").HasNode("WaistPart"))
+            throw new InvalidOperationException("A plain base character retained a stale waist part.");
+        GD.Print("MAP_WAIST_PART_PASS directions=4 occlusion=true saved_variant=true");
     }
 
     private void VerifyShoreForageMapEntry(WorldState sample)

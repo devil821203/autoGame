@@ -39,5 +39,23 @@
         }
       }
     }
-  ]
+  ],
+  "accessory_variants": [
+    { "id": "wanderer_male_herbalist_pouch", "name": "行者・男・藥囊", "base": "wanderer_male", "part": "herbalist_sash_pouch_v01" },
+    { "id": "wanderer_female_herbalist_pouch", "name": "行者・女・藥囊", "base": "wanderer_female", "part": "herbalist_sash_pouch_v01" }
+  ],
+  "parts": {
+    "herbalist_sash_pouch_v01": {
+      "slot": "waist",
+      "status": "placeholder",
+      "atlas": "res://assets/characters/parts/herbalist_sash_pouch_four_way_placeholder_v01.png",
+      "height": 17,
+      "directions": {
+        "down": { "rect": [205, 208, 218, 284], "anchor": [13, -42] },
+        "up": { "rect": [832, 818, 216, 249], "anchor": [14, -42], "behind": true },
+        "left": { "rect": [835, 213, 199, 265], "anchor": [9, -42] },
+        "right": { "rect": [212, 816, 205, 266], "anchor": [-9, -42] }
+      }
+    }
+  }
 }

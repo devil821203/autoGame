@@ -32,7 +32,7 @@ public partial class BoardBattlePanel
 
     internal Texture2D? WandererFrame(string appearance, WandererBattlePose pose)
     {
-        int row = appearance switch { "wanderer_male" => 0, "wanderer_female" => 1, _ => -1 };
+        int row = DemoAppearanceCatalog.BaseId(appearance) switch { "wanderer_male" => 0, "wanderer_female" => 1, _ => -1 };
         return row < 0 ? null : wandererFrames.ElementAtOrDefault(row * WandererFrameColumns + (int)pose);
     }
 

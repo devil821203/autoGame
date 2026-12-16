@@ -4,21 +4,42 @@ var facing := "down"
 var movement_threshold := 4.0
 var direction_hysteresis := 0.10
 var cell_size := 1
+var waist_part: Sprite2D
+var waist_frames := {}
+var waist_anchors := {}
+var waist_depths := {}
+var waist_height := 0.0
 
 func configure_appearance(appearance_id: String) -> bool:
 	var catalog: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://ArtDemo/appearances.json"))
 	if not catalog is Dictionary:
 		return false
+	var base_id := appearance_id
+	var part_id := ""
+	for variant in catalog.get("accessory_variants", []):
+		if variant.get("id", "") == appearance_id:
+			base_id = str(variant.get("base", ""))
+			part_id = str(variant.get("part", ""))
+			break
 	for entry in catalog.get("appearances", []):
-		if entry.get("id", "") == appearance_id:
+		if entry.get("id", "") == base_id:
 			var definition: Dictionary = entry.get("animation", {})
 			var path: String = definition.get("atlas", "")
-			return not path.is_empty() and ResourceLoader.exists(path, "Texture2D") and configure(load(path) as Texture2D, definition)
+			if path.is_empty() or not ResourceLoader.exists(path, "Texture2D") or not configure(load(path) as Texture2D, definition):
+				return false
+			if not part_id.is_empty() and not configure_waist(catalog.get("parts", {}).get(part_id, {})):
+				push_warning("無法載入腰部外觀部件 " + part_id)
+			return true
 	return false
 
 func configure(atlas: Texture2D, definition: Dictionary) -> bool:
 	stop()
 	sprite_frames = null
+	waist_frames.clear()
+	waist_anchors.clear()
+	waist_depths.clear()
+	if is_instance_valid(waist_part):
+		waist_part.hide()
 	var cell := int(definition.get("cell", 0))
 	var walk_frames := int(definition.get("walk_frames", 0))
 	var rows: Variant = definition.get("rows", [])
@@ -52,6 +73,59 @@ func configure(atlas: Texture2D, definition: Dictionary) -> bool:
 	offset = -Vector2(cell * 0.5, foot_y)
 	reset_facing()
 	return true
+
+func configure_waist(part: Dictionary) -> bool:
+	if part.get("slot", "") != "waist":
+		return false
+	var atlas_path := str(part.get("atlas", ""))
+	var height := float(part.get("height", 0))
+	if height <= 0.0 or height > cell_size or not ResourceLoader.exists(atlas_path, "Texture2D"):
+		return false
+	var atlas := load(atlas_path) as Texture2D
+	if atlas == null:
+		return false
+	var directions: Dictionary = part.get("directions", {})
+	var frames := {}
+	var anchors := {}
+	var depths := {}
+	for direction in ["down", "left", "right", "up"]:
+		var entry: Dictionary = directions.get(direction, {})
+		var rect: Array = entry.get("rect", [])
+		var anchor: Array = entry.get("anchor", [])
+		if rect.size() != 4 or anchor.size() != 2:
+			return false
+		var crop := Rect2(float(rect[0]), float(rect[1]), float(rect[2]), float(rect[3]))
+		if not crop.has_area() or not Rect2(Vector2.ZERO, atlas.get_size()).encloses(crop):
+			return false
+		var frame := AtlasTexture.new()
+		frame.atlas = atlas
+		frame.region = crop
+		frame.filter_clip = true
+		frames[direction] = frame
+		anchors[direction] = Vector2(float(anchor[0]), float(anchor[1]))
+		depths[direction] = -1 if entry.get("behind", false) else 0
+	waist_frames = frames
+	waist_anchors = anchors
+	waist_depths = depths
+	waist_height = height
+	if not is_instance_valid(waist_part):
+		waist_part = Sprite2D.new()
+		waist_part.name = "WaistPart"
+		add_child(waist_part)
+	show_waist_part(true)
+	return true
+
+func show_waist_part(upright: bool) -> void:
+	if not is_instance_valid(waist_part):
+		return
+	var frame := waist_frames.get(facing) as Texture2D
+	waist_part.visible = upright and frame != null
+	if not waist_part.visible:
+		return
+	waist_part.texture = frame
+	waist_part.position = waist_anchors[facing]
+	waist_part.z_index = waist_depths[facing]
+	waist_part.scale = Vector2.ONE * (waist_height / frame.get_height())
 
 func build_frames(atlas: Texture2D, cell: int, walk_frames: int, fps: float, rows: Array) -> SpriteFrames:
 	var frames := SpriteFrames.new()
@@ -102,6 +176,7 @@ func update_activity(activity: String, world_paused: bool) -> void:
 		return
 	var next := "activity_" + activity
 	var has_activity := not activity.is_empty() and sprite_frames.has_animation(next)
+	show_waist_part(not has_activity)
 	if not has_activity:
 		next = "idle_" + facing
 	flip_h = has_activity and facing == "left"
@@ -129,6 +204,7 @@ func update_motion(velocity: Vector2, world_paused: bool) -> void:
 		var y := absf(velocity.y)
 		if absf(x - y) > maxf(x, y) * direction_hysteresis or facing not in [horizontally, vertically]:
 			facing = horizontally if x > y else vertically
+	show_waist_part(true)
 	var next := ("walk_" if moving else "idle_") + facing
 	if not sprite_frames.has_animation(next):
 		next = "idle_" + facing
