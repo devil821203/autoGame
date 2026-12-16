@@ -147,9 +147,20 @@ internal static class SettlementEconomyTests
             var e = new SimulationEngine(LegacyCreate());
             Act(e, ActionKind.SetSettlementEmployees,"farm",1); Act(e,ActionKind.SetSettlementEmployees,"shop",1); Advance(e,30);
             var before=e.Snapshot(); var s=before.Settlements.Single(); long actor=Inventory.Balance(before,before.ControlledCharacterId,"spirit-stone");
+            var price = before.SettlementRules!.Prices.Single(item => item.Item == "food");
+            var cappedBuy = Order(before, ActionKind.SettlementBuy, "food") with { LimitPrice = price.Sell - 1 };
+            e.Submit(cappedBuy);
+            Check(!e.Step().Single().Accepted && Inventory.Balance(e.Snapshot(), before.ControlledCharacterId, "spirit-stone") == actor,
+                "The shop charged a submitted purchase above its unit limit.");
             Act(e,ActionKind.SettlementBuy,"food"); Act(e,ActionKind.SettlementSell,"food");
             var w=e.Snapshot(); var p=w.SettlementRules!.Prices.Single(p=>p.Item=="food");
             Check(Inventory.Balance(w,w.ControlledCharacterId,"spirit-stone")==actor-p.Sell+p.Buy,"Incorrect spread");
+            Act(e, ActionKind.SettlementBuy, "food");
+            var holding = e.Snapshot();
+            var flooredSell = Order(holding, ActionKind.SettlementSell, "food") with { LimitPrice = price.Buy + 1 };
+            e.Submit(flooredSell);
+            Check(!e.Step().Single().Accepted && Inventory.Balance(e.Snapshot(), holding.ControlledCharacterId, "food") ==
+                Inventory.Balance(holding, holding.ControlledCharacterId, "food"), "The shop accepted a price below the seller's unit limit.");
             var bad=Order(w,ActionKind.SettlementBuy,"food",long.MaxValue); e.Submit(bad); Check(!e.Step().Single().Accepted,"Oversized buy accepted");
             w=e.Snapshot(); var q=Order(w,ActionKind.SettlementSell,"wood"); e.Submit(q); Check(!e.Step().Single().Accepted,"Sold unavailable wood");
         }),

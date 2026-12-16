@@ -94,9 +94,12 @@ public partial class SettlementPanel : VBoxContainer
             ? s.OrganizationId
             : kind is ActionKind.SupportSettlement or ActionKind.BuildSettlement or ActionKind.CreateOrganizationSite or ActionKind.UpgradeOrganizationSite
                 ? donorIds.ElementAtOrDefault(donors.Selected) : null;
+        var price = kind is ActionKind.SettlementBuy or ActionKind.SettlementSell
+            ? w.SettlementRules?.Prices.SingleOrDefault(item => item.Item == resource) : null;
         return new("settlement-ui:" + w.NextSequence, w.ControlledCharacterId,
             kind==ActionKind.Transfer ? donorIds.ElementAtOrDefault(donors.Selected)??"" : s.Id, resource, count, 0,
             DecisionSource.Player, kind, OrganizationId: sponsor,
+            LimitPrice: kind == ActionKind.SettlementBuy ? price?.Sell : price?.Buy,
             SettlementBuildPosition:kind==ActionKind.BuildSettlement&&buildTiles.Selected>=0 ? buildPositions[buildTiles.Selected] : null,
             SettlementShopId:kind is ActionKind.SettlementBuy or ActionKind.SettlementSell or ActionKind.SettlementBarter
                 ? shopIds.ElementAtOrDefault(shops.Selected) : null)

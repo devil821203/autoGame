@@ -20,8 +20,17 @@ public partial class Main
             if(!p.QueryText.Contains("居民工資")||!p.QueryText.Contains("設施產出"))throw new Exception("Missing workforce/account queries");
             p.ChooseItem("food");p.SetQuantity(1);p.Refresh(engine.Snapshot(),engine);
             if(!p.CanExecute(ActionKind.SettlementBuy))throw new Exception("Valid trade disabled");
-            p.Command(ActionKind.SettlementBuy);StepTicks(1);
+            ActionIntent? trade = null;
+            void CaptureTrade(ActionIntent intent) => trade = intent;
+            p.Requested += CaptureTrade;
+            try { p.Command(ActionKind.SettlementBuy); }
+            finally { p.Requested -= CaptureTrade; }
+            long listedPrice = w.SettlementRules!.Prices.Single(item => item.Item == "food").Sell;
+            if (trade?.LimitPrice != listedPrice || trade.ResourceId != "food")
+                throw new InvalidOperationException("The shop order did not include the displayed unit price.");
+            StepTicks(1);
             if(!p.FeedbackText.Contains("已完成"))throw new Exception("Missing completion feedback");
+            GD.Print("DEMO_SETTLEMENT_QUOTE_PASS unit_price=true actual_settlement=true");
             p.SetQuantity(int.MaxValue);p.Command(ActionKind.SettlementBuy);Render();
             if(!p.FeedbackText.Contains("無法執行"))throw new Exception("Refresh replaced latest failure with old success");
             p.SetQuantity(1);

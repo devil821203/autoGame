@@ -69,9 +69,11 @@ internal static class SettlementActions
         long wages = SettlementOperations.Automatic(w,s,shop)?0:checked(shop.EmployeeCount*r.DailyWage);
         if (Inventory.Balance(w, shopOwner, "spirit-stone") < wages) return "Shop unable to pay wages";
         if (i.Kind == ActionKind.SettlementBarter) return ValidateBarter(w, s, i, price, shopOwner);
-        long unit = i.Kind == ActionKind.SettlementBuy ? price.Sell : price.Buy;
-        if (i.Quantity > long.MaxValue / unit) return "Trade quantity overflow";
         bool buy = i.Kind == ActionKind.SettlementBuy;
+        long unit = buy ? price.Sell : price.Buy;
+        if (i.LimitPrice is long limit && (limit <= 0 || (buy ? unit > limit : unit < limit)))
+            return "商鋪報價超出指定的單價限制。";
+        if (i.Quantity > long.MaxValue / unit) return "Trade quantity overflow";
         var seller = buy ? shopOwner : actor.Id;
         var buyer = buy ? actor.Id : shopOwner;
         long subtotal = i.Quantity * unit;
