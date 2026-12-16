@@ -391,6 +391,43 @@ internal static class LifeSystemTests
                 recovered.Events.Count(item => item.ActionId == wound.BattleId && item.Kind == "DemoInjuryRecovered") == 1,
                 "Actual rest did not clear the treated critical wound exactly once");
         }),
+        ("QT-C03 medicine shortcuts preserve one reference and consume real stock through the normal action", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Medicine shortcut", 73419, role, config);
+            string player = world.ControlledCharacterId;
+            int index = world.Characters.FindIndex(actor => actor.Id == player);
+            world.Characters[index] = world.Characters[index] with { Health = 70 };
+            Stock(world, player, "ointment", 1);
+            var engine = new SimulationEngine(world);
+            string npc = world.Characters.First(actor => actor.Id != player).Id;
+            Check(engine.SetPlayerMedicineShortcut(npc, 1, "ointment") is not null &&
+                engine.SetPlayerMedicineShortcut(player, 0, "ointment") is not null &&
+                engine.SetPlayerMedicineShortcut(player, 1, "herb") is not null,
+                "Invalid ownership, slot or item was accepted");
+            Check(engine.SetPlayerMedicineShortcut(player, 1, "ointment") is null, "A held medicine could not be assigned");
+            var configured = engine.Snapshot();
+            long previous = Inventory.Balance(configured, player, "ointment");
+            Check(previous == Inventory.Balance(world, player, "ointment"), "Assignment cloned or reserved medicine");
+            string path = Path.Combine(Path.GetTempPath(), $"medicine-shortcut-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = new SqliteWorldStore();
+                store.Save(path, configured);
+                var restored = store.Load(path);
+                string item = restored.Characters[index].MedicineShortcuts![1];
+                engine = new(restored);
+                var use = engine.ExecutePlayerActivity(I("medicine-shortcut-use", ActionKind.UseMedicine, item, player, player));
+                var after = engine.Snapshot();
+                Check(use.Accepted && Inventory.Balance(after, player, item) == previous - 1 &&
+                    after.Characters[index].Health > 70 && after.Characters[index].MedicineShortcuts?[1] == "ointment",
+                    "Using the configured reference bypassed the ordinary medicine lifecycle");
+                Check(engine.SetPlayerMedicineShortcut(player, 1, null) is null &&
+                    engine.Snapshot().Characters[index].MedicineShortcuts is null, "Clearing the slot left a shortcut");
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }),
         ("QT-D01 a mortal can restore depleted spirit with actual medicine without unlocking true Qi", () =>
         {
             var config = GameConfiguration.Find();

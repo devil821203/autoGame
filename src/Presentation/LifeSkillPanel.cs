@@ -9,6 +9,7 @@ public partial class LifeSkillPanel : VBoxContainer
     public Func<WorldState> ReadWorld { get; set; } = null!;
     public event Action<ActionIntent>? Requested;
     public event Action<string, string, bool>? EquipmentProtectionChanged;
+    public event Action<string, int, string?>? MedicineShortcutChanged;
     private Label info=null!,status=null!;
     private OptionButton patients=null!,recipes=null!,equipment=null!, gradedOintments=null!;
     private Button exceptionalOintment = null!;
@@ -16,6 +17,9 @@ public partial class LifeSkillPanel : VBoxContainer
     private Button qiTonic = null!;
     private Button spiritTonic = null!;
     private Button equipmentLock = null!;
+    private FoldableContainer shortcutFold = null!;
+    private VBoxContainer shortcutRows = null!;
+    private readonly List<(OptionButton Pick, Button Use, List<string> ItemIds)> shortcuts = [];
     private readonly List<string> patientIds=[],recipeIds=[],gearIds=[],ointmentIds=[];
     private readonly List<(Button Button,ActionKind Kind)> controls=[];
     public string DisplayText=>info.Text+"\n"+status.Text;
@@ -56,6 +60,10 @@ public partial class LifeSkillPanel : VBoxContainer
             if (ReadWorld().LifeSystem?.SpiritTonic is { } medicine) Command(ActionKind.UseMedicine, medicine.ItemId);
         };
         Add(medicines,"戰鬥使用止血散（取代本輪攻擊）",ActionKind.UseCombatMedicine);
+        shortcutFold = new FoldableContainer { Title = "藥物快捷格", Folded = true, Visible = false };
+        shortcutRows = new VBoxContainer();
+        AddChild(shortcutFold);
+        shortcutFold.AddChild(shortcutRows);
         var gear=new HFlowContainer();AddChild(gear);equipment=new OptionButton();gear.AddChild(equipment);Add(gear,"穿戴",ActionKind.EquipCraftedItem);Add(gear,"卸下",ActionKind.UnequipCraftedItem);
         equipmentLock = new Button { Name = "EquipmentProtection" };
         gear.AddChild(equipmentLock);
@@ -95,10 +103,11 @@ public partial class LifeSkillPanel : VBoxContainer
     public void Refresh(WorldState w)
     {
         if(info is null)return;
-        if(w.LifeSystem is not {} life){info.Text="此情境尚未啟用生活技能，請建立生活技能測試。";foreach(var c in controls)c.Button.Disabled=true;exceptionalOintment.Hide();gradedOintments.Hide();useGradedOintment.Hide();qiTonic.Hide();spiritTonic.Hide();equipmentLock.Hide();return;}
+        if(w.LifeSystem is not {} life){info.Text="此情境尚未啟用生活技能，請建立生活技能測試。";foreach(var c in controls)c.Button.Disabled=true;exceptionalOintment.Hide();gradedOintments.Hide();useGradedOintment.Hide();qiTonic.Hide();spiritTonic.Hide();equipmentLock.Hide();shortcutFold.Hide();return;}
         var a=w.Characters.Single(c=>c.Id==w.ControlledCharacterId);var s=a.LifeSkills??new();var r=w.LifeSkillRules!;
         RefreshTonic(qiTonic, life.TrueQiTonic, "真元");
         RefreshTonic(spiritTonic, life.SpiritTonic, "神元");
+        RefreshMedicineShortcuts(w, life, a);
 
         void RefreshTonic(Button button, ResourceMedicine? tonic, string resource)
         {
@@ -150,5 +159,62 @@ public partial class LifeSkillPanel : VBoxContainer
         foreach(var c in controls){string? error=ActionValidator.Validate(w,Intent(w,c.Kind));c.Button.Disabled=error is not null;c.Button.TooltipText=error??"可提交，材料與AP於開始時驗證";}
         status.Text="工作："+string.Join("；",life.Work.Where(t=>t.Intent.ActorId==a.Id).Select(t=>$"{t.Intent.Kind} 剩"+(t.DueAtSeconds is {} due?$"{Math.Max(0,due-w.Time!.DiscreteEvents!.WorldTime)}秒":GameTimeDisplay.Duration(w,t.DueTick-w.Clock.Tick))))+"\n藥效："+
             string.Join("；",life.Effects.Where(e=>e.ActorId==a.Id).Select(e=>$"下次回復{e.NextHealing(r)}，剩{e.Remaining}次（{(e.NextAtSeconds is {} next?$"下次還有{Math.Max(0,next-w.Time!.DiscreteEvents!.WorldTime)}秒":e.BattleId is null?GameTimeDisplay.Duration(w,1):"戰鬥輪末")}）"));
+    }
+
+    private void RefreshMedicineShortcuts(WorldState world, LifeSystemState life, CharacterState actor)
+    {
+        shortcutFold.Visible = life.MedicineShortcutSlots > 0 && actor.LifeSkills is not null;
+        if (!shortcutFold.Visible) return;
+        if (shortcuts.Count != life.MedicineShortcutSlots)
+        {
+            foreach (var child in shortcutRows.GetChildren())
+            {
+                shortcutRows.RemoveChild(child);
+                child.QueueFree();
+            }
+            shortcuts.Clear();
+            for (int slot = 1; slot <= life.MedicineShortcutSlots; slot++)
+            {
+                int position = slot;
+                var row = new HFlowContainer();
+                shortcutRows.AddChild(row);
+                row.AddChild(new Label { Text = $"快捷格 {position}" });
+                var pick = new OptionButton { Name = "MedicineShortcutPick" + position };
+                var use = new Button { Name = "MedicineShortcutUse" + position, Text = "使用" };
+                var ids = new List<string>();
+                row.AddChild(pick);
+                row.AddChild(use);
+                shortcuts.Add((pick, use, ids));
+                pick.ItemSelected += selected =>
+                {
+                    string? itemId = selected > 0 ? ids[(int)selected] : null;
+                    MedicineShortcutChanged?.Invoke(ReadWorld().ControlledCharacterId, position, itemId);
+                };
+                use.Pressed += () =>
+                {
+                    var current = ReadWorld();
+                    var owner = current.Characters.Single(person => person.Id == current.ControlledCharacterId);
+                    if (owner.MedicineShortcuts?.GetValueOrDefault(position) is { } itemId)
+                        Requested?.Invoke(Intent(current, ActionKind.UseMedicine, itemId));
+                };
+            }
+        }
+
+        var known = actor.MedicineShortcuts?.Values.ToHashSet(StringComparer.Ordinal) ?? [];
+        var items = world.Items.Where(item => life.SupportsMedicine(item.Id))
+            .Select(item => (Item: item, Held: Inventory.Balance(world, actor.Id, item.Id)))
+            .Where(entry => entry.Held > 0 || known.Contains(entry.Item.Id))
+            .Select(entry => (entry.Item.Id, $"{entry.Item.Name}（{entry.Held}）")).Prepend(("", "未設定")).ToArray();
+        for (int row = 0; row < shortcuts.Count; row++)
+        {
+            var (pick, use, ids) = shortcuts[row];
+            string? itemId = actor.MedicineShortcuts?.GetValueOrDefault(row + 1);
+            Bind(pick, ids, items);
+            pick.Select(itemId is null ? 0 : ids.IndexOf(itemId));
+            pick.Disabled = !BoardTechniques.CanReconfigure(world, actor.Id);
+            string? error = itemId is null ? "先選擇持有的藥物" : ActionValidator.Validate(world, Intent(world, ActionKind.UseMedicine, itemId));
+            use.TooltipText = error ?? "使用一份已配置藥物";
+            use.Disabled = error is not null;
+        }
     }
 }

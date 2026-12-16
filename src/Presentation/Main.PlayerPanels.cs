@@ -114,12 +114,44 @@ public partial class Main
                 throw new InvalidOperationException("Training diagnostic visibility differs from player permissions");
             GD.Print("TRAINING_VISIBILITY_PASS progress=public diagnostics=developer");
             VerifyAutonomousPrioritiesControls();
+            VerifyMedicineShortcutControls();
             VerifyHistoricalCombatScope();
             VerifyNonAggressionControls(tabContainer);
             GD.Print($"PLAYER_PANELS_PASS original={original} adjusted={adjusted} restored_offset={offset}");
             GetTree().Quit();
         }
         catch(Exception error){GD.PushError(error.ToString());GetTree().Quit(1);}
+    }
+
+    private void VerifyMedicineShortcutControls()
+    {
+        var original = engine;
+        var world = original.Snapshot();
+        string actorId = world.ControlledCharacterId;
+        const string itemId = "ointment";
+        if (Inventory.Balance(world, actorId, itemId) < 1)
+            world.Ledger.Add(new(world.NextSequence++, world.Clock.Tick, "medicine-shortcut-smoke-stock",
+                "$genesis", actorId, itemId, 1, "Genesis"));
+        engine = new SimulationEngine(world);
+        try
+        {
+            lifeSkills.Refresh(engine.Snapshot());
+            var pick = (OptionButton)lifeSkills.FindChild("MedicineShortcutPick1", true, false);
+            var medicine = world.Items.Single(item => item.Id == itemId);
+            int option = Enumerable.Range(1, pick.ItemCount - 1).Single(index =>
+                pick.GetItemText(index).StartsWith(medicine.Name + "（", StringComparison.Ordinal));
+            pick.Select(option);
+            pick.EmitSignal(OptionButton.SignalName.ItemSelected, option);
+            var actor = engine.Snapshot().Characters.Single(person => person.Id == actorId);
+            if (actor.MedicineShortcuts?.GetValueOrDefault(1) != itemId)
+                throw new InvalidOperationException("The medicine shortcut control did not save its item reference.");
+            GD.Print("PLAYER_MEDICINE_SHORTCUT_PASS");
+        }
+        finally
+        {
+            engine = original;
+            Render();
+        }
     }
 
     private void VerifyNonAggressionControls(TabContainer tabs)

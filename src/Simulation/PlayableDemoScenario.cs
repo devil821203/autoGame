@@ -109,6 +109,10 @@ public static class PlayableDemoScenario
         LifeActions.EnableGradedOintments(world, config);
         LifeActions.EnableHeavySword(world, config);
         LifeActions.EnableRestorativeMedicines(world, config);
+        int medicineSlots = config.Read<int>(LifeSystemState.MedicineShortcutConfiguration);
+        if (medicineSlots is < 1 or > LifeSystemState.MaximumMedicineShortcutSlots)
+            throw new InvalidDataException($"{LifeSystemState.MedicineShortcutConfiguration}: invalid medicine shortcut capacity");
+        world.LifeSystem.MedicineShortcutSlots = medicineSlots;
         DemoInjuries.EnableFresh(world, config);
         demoMarket.Settings.BasePrices.TryAdd("mineral", world.SettlementRules!.Prices.Single(price => price.Item == "mineral").Sell);
         world.HexMap.BuildingDefinitions.Add(config.Read<BuildingDefinition>("buildings/playable-demo-quarry.json"));

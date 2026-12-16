@@ -156,6 +156,7 @@ public static class WorldCodec
             InventoryGoals = actor.InventoryGoals?.ToArray(),
             AdditionalEquipment = actor.AdditionalEquipment is null ? null : new(actor.AdditionalEquipment),
             ProtectedEquipment = actor.ProtectedEquipment?.ToArray(),
+            MedicineShortcuts = actor.MedicineShortcuts is null ? null : new(actor.MedicineShortcuts),
             ConfiguredBoardTechniques = actor.ConfiguredBoardTechniques?.ToArray(),
             CurrentAttributeModifiers=actor.CurrentAttributeModifiers?.ToDictionary(pair=>pair.Key,
                 pair=>pair.Value is null ? null! : new Dictionary<MortalAttribute,long>(pair.Value),StringComparer.Ordinal)!,

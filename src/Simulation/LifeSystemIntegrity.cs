@@ -8,9 +8,14 @@ internal static class LifeSystemIntegrity
     {
         if(w.LifeSystem is not {} s)
         {
-            if(w.Characters.Any(a=>a.SeverelyInjured||a.CraftedWeaponId is not null||a.EquippedArmorId is not null||a.AdditionalEquipment?.Count>0||a.EquipmentAttackBonus!=0||a.EquipmentDefenseBonus!=0))throw new InvalidDataException("Life equipment/injury requires life rules");
+            if(w.Characters.Any(a=>a.SeverelyInjured||a.CraftedWeaponId is not null||a.EquippedArmorId is not null||a.AdditionalEquipment?.Count>0||a.MedicineShortcuts?.Count>0||a.EquipmentAttackBonus!=0||a.EquipmentDefenseBonus!=0))throw new InvalidDataException("Life equipment/injury requires life rules");
             return;
         }
+        if (s.MedicineShortcutSlots is < 0 or > LifeSystemState.MaximumMedicineShortcutSlots ||
+            w.Characters.Any(actor => actor.MedicineShortcuts is { Count: > 0 } shortcuts &&
+                (actor.LifeSkills is null || shortcuts.Any(entry => entry.Key < 1 || entry.Key > s.MedicineShortcutSlots ||
+                    !s.SupportsMedicine(entry.Value) || !w.Items.Any(item => item.Id == entry.Value)))))
+            throw new InvalidDataException("Invalid medicine shortcuts.");
         var o=s.Options;
         if(w.Time?.IndependentLifeEvents==true){
             long now=w.Time.DiscreteEvents!.WorldTime,step=DiscreteTime.SecondsPerStep(w);

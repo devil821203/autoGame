@@ -50,6 +50,29 @@ public sealed partial class SimulationEngine
         }
     }
 
+    public string? SetPlayerMedicineShortcut(string actorId, int slot, string? itemId)
+    {
+        lock (gate)
+        {
+            if (!PlayerControl.IsControlled(state, actorId) || PlayerControl.NeedsSelection(state))
+                return "目前無法替此角色配置藥物";
+            if (!BoardTechniques.CanReconfigure(state, actorId))
+                return "戰鬥期間無法變更藥物快捷格";
+            if (state.LifeSystem is not { } life || slot < 1 || slot > life.MedicineShortcutSlots)
+                return "沒有此藥物快捷格";
+            int index = state.Characters.FindIndex(actor => actor.Id == actorId);
+            var actor = state.Characters[index];
+            if (actor.LifeSkills is null || itemId is not null &&
+                (!life.SupportsMedicine(itemId) || Inventory.Balance(state, actorId, itemId) < 1))
+                return "只能配置目前持有且可使用的藥物";
+            var shortcuts = new SortedDictionary<int, string>(actor.MedicineShortcuts ?? []);
+            if (itemId is null) shortcuts.Remove(slot);
+            else shortcuts[slot] = itemId;
+            state.Characters[index] = actor with { MedicineShortcuts = shortcuts.Count > 0 ? shortcuts : null };
+            return null;
+        }
+    }
+
     public void SetPlayerAutonomousPriorities(string actorId, IReadOnlyList<AutonomousPriority> priorities)
         => SavePlayerStrategy(actorId, priorities, goals: null);
 

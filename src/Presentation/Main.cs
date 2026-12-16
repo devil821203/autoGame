@@ -228,6 +228,11 @@ public partial class Main : Control
                 (protect ? "已鎖定裝備" : "已解除裝備鎖定");
             Render();
         };
+        lifeSkills.MedicineShortcutChanged += (actorId, slot, item) =>
+        {
+            notice.Text = engine.SetPlayerMedicineShortcut(actorId, slot, item) ?? "已更新藥物快捷格";
+            Render();
+        };
         lifeSkills.Requested += intent=>{SubmitTracked(intent);if (!engine.ActionDrivenTimeEnabled) notice.Text="生活指令已排隊，推進Tick後查看材料、進度及結果。";};
         settlements = new SettlementPanel { Name = "聚落營運", ReadWorld = () => engine.Snapshot(), PlayerKnowledgeOnly = playerView }; tabs.AddChild(settlements);
         settlementWindow.Panel.PlayerKnowledgeOnly = playerView;

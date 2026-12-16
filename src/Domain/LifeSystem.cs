@@ -60,6 +60,11 @@ public sealed record MedicineEffect(string Id, string ActorId, int Remaining, in
 public sealed record CombatMedicineUse(string BattleId, string ActorId, int Round);
 public sealed class LifeSystemState
 {
+    public const string MedicineShortcutConfiguration = "life/playable-demo-medicine-shortcuts.json";
+    public const int MaximumMedicineShortcutSlots = 8;
+
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int MedicineShortcutSlots { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public SpecialMedicine? ExceptionalOintment { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -78,6 +83,9 @@ public sealed class LifeSystemState
     public List<CraftedEquipment> Equipment { get; set; } = [];
     public List<MedicineEffect> Effects { get; set; } = [];
     public List<CombatMedicineUse> CombatUses { get; set; } = [];
+
+    public bool SupportsMedicine(string itemId) =>
+        itemId is "ointment" or "bleeding-powder" || AlternateOintment(itemId) is not null || Restorative(itemId) is not null;
 
     public (ResourceMedicine Medicine, DemoAttribute Resource)? Restorative(string itemId)
     {
