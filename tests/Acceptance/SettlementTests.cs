@@ -87,7 +87,9 @@ internal static class SettlementTests
             int index = world.Characters.FindIndex(actor => actor.Id == player);
             world.Characters[index] = world.Characters[index] with { HexPosition = map.Regional!.Regions[0].Town, DemoLocationId = "town" };
             world.Ledger.Add(new(world.NextSequence++, 0, "pouch-fixture-hide", "$genesis", player, "beast-hide", 1, "Genesis"));
-            world.Ledger.Add(new(world.NextSequence++, 0, "pouch-fixture-wood", "$genesis", player, "wood", 15, "Genesis"));
+            int woodWeight = map.TravelLoadRules!.ItemWeight["wood"];
+            long overLimitWood = map.TravelLoadRules.MaximumWeight / woodWeight + 1;
+            world.Ledger.Add(new(world.NextSequence++, 0, "pouch-fixture-wood", "$genesis", player, "wood", overLimitWood, "Genesis"));
             var deposit = new ActionIntent("pouch-deposit", player, player, "wood", 10, 0, DecisionSource.Player, ActionKind.StoreInPouch);
             Check(ActionValidator.Validate(world, deposit) is not null, "Storage was usable before crafting a pouch");
             Check(!LifeDecisions.Evaluate(world, world.Characters[index], DecisionSource.Player).Any(
@@ -106,6 +108,7 @@ internal static class SettlementTests
                 Inventory.Balance(crafted, player, "beast-hide") == Inventory.Balance(world, player, "beast-hide") - 1,
                 "Crafting did not consume the hide or produce the pouch");
             var before = DemoTravelLoad.For(crafted, crafted.Characters[index]);
+            Check(before is { Overloaded: true }, "The fixture did not reach the real travel limit.");
             long carriedWood = Inventory.Balance(crafted, player, "wood");
             Check(ActionValidator.Validate(crafted, deposit with { Quantity = setup.Rules.Capacity + 1 }) is not null &&
                 ActionValidator.Validate(crafted, deposit with { ResourceId = setup.Item.Id, Quantity = 1 }) is not null,
@@ -122,6 +125,12 @@ internal static class SettlementTests
             Inventory.BeginFrame(saved);
             Check(DemoTravelLoad.For(saved, saved.Characters[index]) == before, "Indexed travel changed weight");
             Inventory.EndFrame(saved);
+            var nearby = map.Regional!.Regions[0].Town.Neighbors().First(cell => map.Tiles.Any(tile =>
+                tile.Coord == cell && HexNavigation.Passable(tile)));
+            var travel = deposit with { Id = "pouch-overloaded-travel", Kind = ActionKind.Travel, TargetId = nearby.ToString(),
+                ResourceId = "travel", Quantity = 1 };
+            Check(ActionValidator.Validate(saved, travel)?.Contains("負重", StringComparison.Ordinal) == true,
+                "Storing the heaviest goods in an ordinary container bypassed normal travel validation.");
             string path = Path.Combine(Path.GetTempPath(), "demo-pouch-" + Guid.NewGuid().ToString("N") + ".sqlite");
             try
             {
