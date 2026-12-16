@@ -54,6 +54,10 @@ internal static class BatchMeasurementTests
         Append(("$genesis", "alice", 10), ("$migrant", "bob", 3));
         Append(("alice", "$migrant", 3), ("$second-source", "alice", 5), ("alice", "$order:1", 2));
         Append(("$order:1", "alice", 2), ("alice", "consumed", 4), ("bob", "bob", 1));
+        var result = Cultivation.Headless.DemoResourceAudit.ResourceReport(world).Single();
+        Check(result.Circulating == 11 && result.Available == 11 && result.Reserved == 0 &&
+            result.Consumed.GetValueOrDefault("use") == 4 && !result.Sources.ContainsKey("$migrant"),
+            "Merchant turnover changed the closed currency balance or was counted as issuance");
     }
 
     private static void VerifySoakLevelIdentity()
@@ -645,6 +649,28 @@ internal static class BatchMeasurementTests
         Clean(node);return node.ToJsonString();
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new(string,Action)[]{
+        ("D11 read-only L0 checkpoint replays preserve the source and produce the same world", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("Read-only replay", 73419, role, config);
+            string path = Path.Combine(Path.GetTempPath(), "d11-read-only-" + Guid.NewGuid().ToString("N") + ".sqlite");
+            try
+            {
+                new SqliteWorldStore().Save(path, world);
+                string before = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)));
+                var first = JsonNode.Parse(Cultivation.Headless.DemoCheckpointReplay.Inspect(path, 1))!;
+                var second = JsonNode.Parse(Cultivation.Headless.DemoCheckpointReplay.Inspect(path, 1))!;
+                Check(first["SourceFileSha256"]!.GetValue<string>() == before &&
+                    Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path))) == before &&
+                    first["WorldDigest"]!.GetValue<string>() == second["WorldDigest"]!.GetValue<string>() &&
+                    first["StartedAt"]!.GetValue<long>() == 0 && first["EndedAt"]!.GetValue<long>() ==
+                        DiscreteTime.SecondsPerStep(world) * world.Time!.Rules.TicksPerDay &&
+                    first["Ledger"]!.AsArray().Count > 0,
+                    "A read-only replay modified its input, was nondeterministic, or omitted actual progress.");
+            }
+            finally { File.Delete(path); }
+        }),
         ("D11 streamed snapshot footprint measures actual UTF-8 field bytes and record counts", VerifySnapshotFootprint),
         ("S10 cumulative resource totals match a full ledger scan across batches and account changes", VerifyResourceRollup),
         ("S10 a recorded test level resumes with matching identity and rejects another level", VerifySoakLevelIdentity),

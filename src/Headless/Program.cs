@@ -64,6 +64,11 @@ try
         DemoSoakAudit.MarketSnapshot(marketSnapshot);
         return 0;
     }
+    if (args is ["--demo-checkpoint-replay", var replaySnapshot, var replayDays])
+    {
+        Console.WriteLine(DemoCheckpointReplay.Inspect(replaySnapshot, int.Parse(replayDays)));
+        return 0;
+    }
     if (args is ["--demo-checkpoint-report", var reportSnapshot])
     {
         Console.WriteLine(DemoSoakAudit.CreateCheckpointReport(reportSnapshot));

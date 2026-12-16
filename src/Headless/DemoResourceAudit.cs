@@ -14,34 +14,34 @@ public static class DemoResourceAudit
         public long InPouches { get; init; }
     }
 
-    public static IEnumerable<ResourceTotals> ResourceReport(WorldState world) => ResourceReport(world, world.Clock.Tick);
+    public static IEnumerable<ResourceTotals> ResourceReport(WorldState world) => ResourceReport(world.Ledger, world.Clock.Tick);
 
     internal static IEnumerable<ResourceTotals> ResourceReport(DemoDailySample sample) =>
-        ResourceReport(new WorldState { Ledger = sample.Ledger }, sample.Tick);
+        ResourceReport(sample.Ledger, sample.Tick);
 
-    private static IEnumerable<ResourceTotals> ResourceReport(WorldState world, long tick)
+    private static IEnumerable<ResourceTotals> ResourceReport(IEnumerable<LedgerEntry> ledger, long tick)
     {
-        Inventory.BeginFrame(world);
         var flows = new Dictionary<string, LedgerFlows>(StringComparer.Ordinal);
-        foreach (var entry in world.Ledger)
+        foreach (var entry in ledger)
         {
             if (!flows.TryGetValue(entry.ResourceId, out var flow))
                 flows.Add(entry.ResourceId, flow = new());
-            flow.Receivers.Add(entry.To);
+            flow.Balances.TryAdd(entry.To, 0);
         }
-        foreach (var entry in world.Ledger)
+        foreach (var entry in ledger)
         {
             var flow = flows[entry.ResourceId];
             // Issuance accounts only send. Receivers include real escrow balances.
-            if (!flow.Receivers.Contains(entry.From)) Add(flow.Sources, entry.From, entry.Quantity);
+            if (flow.Balances.TryGetValue(entry.From, out long held))
+                flow.Balances[entry.From] = checked(held - entry.Quantity);
+            else
+                Add(flow.Sources, entry.From, entry.Quantity);
+            Add(flow.Balances, entry.To, entry.Quantity);
             if (entry.To == "consumed") Add(flow.Consumed, entry.Reason, entry.Quantity);
         }
 
         foreach (var (resource, flow) in flows)
-        {
-            yield return Summarize(resource, tick, flow.Sources, flow.Consumed, flow.Receivers.Select(owner =>
-                KeyValuePair.Create(owner, Inventory.Balance(world, owner, resource))));
-        }
+            yield return Summarize(resource, tick, flow.Sources, flow.Consumed, flow.Balances);
     }
 
     internal static ResourceTotals Summarize(string resource, long tick, Dictionary<string, long> sources,
@@ -71,7 +71,7 @@ public static class DemoResourceAudit
 
     private sealed class LedgerFlows
     {
-        internal HashSet<string> Receivers { get; } = new(StringComparer.Ordinal);
+        internal Dictionary<string, long> Balances { get; } = new(StringComparer.Ordinal);
         internal Dictionary<string, long> Sources { get; } = new(StringComparer.Ordinal);
         internal Dictionary<string, long> Consumed { get; } = new(StringComparer.Ordinal);
     }
