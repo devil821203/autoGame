@@ -175,6 +175,44 @@ $devProof = Proof 'dev-result' $nextDev 'passed' $machine $tests $null $null "ra
 if ((Apply 'push-dev' $devOptions 0 $devProof).commit -ne $nextDev) {throw 'verified dev could not advance'}
 Write-Output 'PASS GT07/08 failing stage stays local and verified dev advances'
 
+function Fixture-Release($source, $version) {
+    $priorSource=$script:sha
+    $priorPlan=$script:plan
+    $script:sha=$source
+    try {
+        $sitBase=RepoGit rev-parse refs/heads/sit
+        $sitOptions=Options 'sit' $sitBase
+        $script:plan=Run 0 (@('plan') + $sitOptions)
+        $freshSit=(Apply 'promote' $sitOptions 0).commit
+        $artifact=Artifact "core-$version.log" (RepoGit cat-file -t $freshSit)
+        $scope=@(@{id='core';command='git cat-file -t <new-sit>';outcome='passed';exitCode=0;evidence=$artifact})
+        $freshReport=Record $freshSit 0 (Proof 'sit-result' $freshSit 'passed' $machine $scope)
+        $freshUat=$freshReport.uat.commit
+        if (!$freshUat) {throw 'fixture release reused an old UAT'}
+        $approval=Record $freshReport.storedAt 0 (Proof 'uat-approval' $freshUat 'accepted' $owner)
+        $previous=RepoGit rev-parse refs/heads/preprod
+        $freshPreprod=(Apply 'promote' (Options 'preprod' $previous) 0 $common).commit
+        $binary=Artifact "$version.bin" "approved fixture package $source $version"
+        $packageTest=@(@{id='package';command='fixture archive';outcome='passed';exitCode=0;evidence=$binary})
+        $packageResult=Record $approval.storedAt 0 (Proof 'preprod-result' $freshPreprod 'passed' $machine $packageTest $null $binary)
+        Record $packageResult.storedAt 0 (Proof 'prod-approval' $freshPreprod 'accepted' $owner $null $version $binary) | Out-Null
+        $previousProd=RepoGit rev-parse refs/heads/prod
+        (Apply 'promote' (Options 'prod' $previousProd) 0 ($common + @('--version',$version))).commit
+    } finally {
+        $script:sha=$priorSource
+        $script:plan=$priorPlan
+    }
+}
+$secondRelease=Fixture-Release $nextDev 'v0.2.2-demo'
+$rollback=Fixture-Release $sha 'v0.2.3-demo'
+if ((RepoGit rev-parse "$rollback^") -ne $secondRelease -or
+    (RepoGit rev-parse 'refs/tags/v0.2.1-demo') -ne $prod -or
+    (RepoGit rev-parse "$($rollback):src/game.txt") -ne (RepoGit rev-parse "$($prod):src/game.txt") -or
+    (RepoGit rev-parse "$($rollback):src/game.txt") -eq (RepoGit rev-parse "$($secondRelease):src/game.txt")) {
+    throw 'rollback did not restore previous content with new ancestry and version'
+}
+Write-Output 'PASS GT20 approved rollback adds history and leaves prior release tags intact'
+
 $sitCurrent = RepoGit rev-parse refs/heads/sit
 $foreign = RepoGit commit-tree "$($nextDev)^{tree}" -p $sitCurrent -m 'fixture actor outside promotion'
 RepoGit push -q origin "$($foreign):refs/heads/sit"
