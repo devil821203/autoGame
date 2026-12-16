@@ -74,6 +74,8 @@ public sealed record LaborRecruitmentReceipt(string Id,string OrganizationId,str
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public LaborSettlementSource? Source { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? AttachedVillageId { get; init; }
 }
 public sealed record LaborSettlementSource(int Age, int PopulationBefore, long Sequence, long HouseholdMoney,
     bool AfterDailySettlement, bool AfterPayroll);
@@ -83,7 +85,17 @@ public sealed record MemberRecruitmentReceipt(string Id,string OrganizationId,st
 
 public static class OrganizationCapacity
 {
-    public static long LaborLimit(WorldState w,string organization)=>w.OrganizationLaborRules is not { } r?0:
+    public static long LaborLimit(WorldState world, string organization)
+    {
+        long dormitories = DormitoryLimit(world, organization);
+        var state = world.HexMap?.DemoAttachedVillages;
+        if (world.OrganizationLaborRules?.RecruitFromDemographics != true || state is not { Rules.HouseHiredWorkers: true })
+            return dormitories;
+        return dormitories + state.Villages.Where(village => village.ParentOrganizationId == organization)
+            .Sum(village => (long)Math.Max(0, state.Rules.PopulationCapacity - village.NamedResidents(world)));
+    }
+
+    public static long DormitoryLimit(WorldState w,string organization)=>w.OrganizationLaborRules is not { } r?0:
         w.Settlements.SelectMany(s=>s.Buildings).Where(b=>b.OwnerOrganizationId==organization&&b.Kind==SettlementBuildingKind.Dormitory)
             .Sum(b=>(long)r.DormitoryBaseCapacity+(long)ExtraLevels(w,b)*r.DormitoryCapacityPerLevel);
     public static long MemberLimit(WorldState w,string organization)=>w.OrganizationLaborRules is not { } r || w.SettlementOperationRules is null?long.MaxValue:

@@ -10,5 +10,6 @@
   },
   "PopulationCapacity": 20,
   "RecruitmentSlotsPerPeriod": 2,
-  "PrivateStorageCapacity": 40
+  "PrivateStorageCapacity": 40,
+  "HouseHiredWorkers": true
 }

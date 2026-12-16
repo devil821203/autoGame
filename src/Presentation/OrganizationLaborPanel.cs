@@ -80,7 +80,9 @@ public partial class OrganizationLaborPanel : VBoxContainer
             if (villageRecruitment)
             {
                 overview.Text = villageLabor
-                    ? "組織首領可在當地邀請成員，也可用已出資的宿舍僱用閒置居民。"
+                    ? w.HexMap?.DemoAttachedVillages?.Rules.HouseHiredWorkers == true
+                        ? "組織首領可在當地邀請成員，並用宿舍或附屬村落的空床僱用閒置居民。"
+                        : "組織首領可在當地邀請成員，也可用已出資的宿舍僱用閒置居民。"
                     : "組織首領可在親自到訪的聚落邀請有意願的居民。";
                 if (s is not null && owner is not null &&
                     DemoVillageRecruitment.LocalSlots(w, w.ControlledCharacterId, s) is { } slots)

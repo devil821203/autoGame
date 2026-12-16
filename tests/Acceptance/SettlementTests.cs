@@ -24,6 +24,56 @@ internal static class SettlementTests
         try { WorldIntegrity.Validate(w); } catch (InvalidDataException) { return; }
         throw new Exception("Invalid settlement was accepted");
     }
+
+    private static void VerifyHiredAttachedResidence(WorldState original, DemoAttachedVillage village, CharacterState leader)
+    {
+        var world = WorldCodec.Clone(original);
+        var map = world.HexMap!;
+        var town = world.Settlements.Single(settlement =>
+            map.Sites.Any(site => site.Id == settlement.SiteId && site.Anchor == map.Regional!.Regions[0].Town));
+        var anchor = map.Sites.Single(site => site.Id == town.SiteId).Anchor;
+        string employer = village.ParentOrganizationId;
+        int leaderIndex = world.Characters.FindIndex(actor => actor.Id == leader.Id);
+        world.Characters[leaderIndex] = world.Characters[leaderIndex] with { HexPosition = anchor, DemoLocationId = "town" };
+        var workplace = town.Buildings.First(item => item.EmployeeCount > 1);
+        town.Buildings[town.Buildings.IndexOf(workplace)] = workplace with { EmployeeCount = workplace.EmployeeCount - 2 };
+        var housing = map.DemoAttachedVillages!;
+        map.DemoAttachedVillages = new()
+        {
+            Rules = housing.Rules with { PopulationCapacity = 1, RecruitmentSlotsPerPeriod = 1 },
+            Villages = housing.Villages
+        };
+        ActionIntent Order(string id, ActionKind kind, string item, long quantity = 1) =>
+            new(id, leader.Id, town.Id, item, quantity, 0, DecisionSource.Player, kind, OrganizationId: employer);
+        var engine = new SimulationEngine(world);
+        long support = 1 + 4 * (town.AutonomousInfluence + town.Influence.Values.Sum()) / world.SettlementRules!.MaterialInfluence;
+        var aid = engine.ExecutePlayerActivity(Order("homes-support", ActionKind.SupportSettlement, "wood", support));
+        Check(aid.Accepted, "Village support: " + aid.Reason);
+        var branch = engine.ExecutePlayerActivity(Order("homes-branch", ActionKind.CreateOrganizationSite, "Branch"));
+        Check(branch.Accepted, "Local branch: " + branch.Reason);
+        var hire = Order("homes-hire", ActionKind.RecruitOrganizationLabor, "recruit");
+        var before = engine.Snapshot();
+        Check(OrganizationCapacity.DormitoryLimit(before, employer) == 0 &&
+            OrganizationCapacity.LaborLimit(before, employer) == 1 && DemoAttachedVillages.Residents(before, village) == 0,
+            "The empty attached village did not supply one bed without inventing a worker");
+        var result = engine.ExecutePlayerActivity(hire);
+        Check(result.Accepted, result.Reason);
+        var saved = WorldCodec.Deserialize(WorldCodec.Serialize(engine.Snapshot()));
+        Check(saved.LaborRecruitments.Single(item => item.Id == hire.Id) is { Source: not null } receipt &&
+            receipt.AttachedVillageId == village.BuildingId && DemoAttachedVillages.Residents(saved, village) == 1 &&
+            saved.Settlements.Single(item => item.Id == town.Id).Population ==
+                before.Settlements.Single(item => item.Id == town.Id).Population - 1 &&
+            saved.Characters.Count == before.Characters.Count && saved.Settlements.Count == before.Settlements.Count &&
+            saved.Organizations.Count == before.Organizations.Count + 1,
+            "Housing an employed resident duplicated a person, created a market or lost the true population source");
+        var overflow = Order("homes-overflow", ActionKind.RecruitOrganizationLabor, "recruit");
+        Check(ActionValidator.Validate(saved, overflow)?.Contains("床位", StringComparison.Ordinal) == true,
+            "The employer hired a second abstract resident into the last used bed");
+        var wrongAddress = WorldCodec.Clone(saved);
+        wrongAddress.LaborRecruitments[0] = wrongAddress.LaborRecruitments[0] with { AttachedVillageId = "wrong-village" };
+        Reject(wrongAddress);
+    }
+
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
         ("QT-F04 frontier dispatch reports real unfunded candidates without adding cargo or transactions", () =>
@@ -80,6 +130,7 @@ internal static class SettlementTests
                     "$genesis", owner, item, needed, "Genesis"));
             }
             world.Ledger.Add(new(world.NextSequence++, 0, "attached-work-funds", "$genesis", owner, "spirit-stone", 200, "Genesis"));
+            world.Ledger.Add(new(world.NextSequence++, 0, "attached-work-material", "$genesis", owner, "wood", 1000, "Genesis"));
             world.Ledger.Add(new(world.NextSequence++, 0, "attached-storage-test-stock", "$genesis", world.ControlledCharacterId,
                 "herb", 45, "Genesis"));
             var layout = map.LocalSites!.Single(item => item.SiteId == parent.Id);
@@ -105,6 +156,7 @@ internal static class SettlementTests
             var stripped = WorldCodec.Clone(saved);
             stripped.HexMap!.DemoAttachedVillages!.Villages.Clear();
             Reject(stripped);
+            VerifyHiredAttachedResidence(saved, attached, player);
             saved.HexMap.DemoAttachedVillages = new()
             {
                 Rules = saved.HexMap.DemoAttachedVillages.Rules with { PopulationCapacity = 1, RecruitmentSlotsPerPeriod = 1 },

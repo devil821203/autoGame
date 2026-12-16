@@ -710,3 +710,5 @@ economy/playable-demo-frontier-commerce.json 以分區群系配置開局幣60、
 - `organizations/playable-demo-member-treatment.json` 分開計算成員的滿意度及忠誠，起始各 50。實際領薪提高滿意度 2。實際未領薪降低滿意度 8、忠誠 2。實際福利提高滿意度 5、忠誠 1。共同上下限 0～100，已有世界缺欄時沿用原規則。更新的最近來源由實際帳本或各人成員欠薪事件核對。
 - `economy/playable-demo-sect-herb-sales.json` 為 Demo 布林開關。宗門首領在實際市集可出售自有且未保留的藥材，成交需另一方有實際擔保買單，價格沿既有有效買價比例。舊世界缺少選項維持原下單規則。
 - `settlements/taxes.json` 的既有實物生產稅率 30% 接到可玩 Demo 的有權組織自有設施，保存小數餘額，工人只有實付薪資後才可貢獻產出。原公共建築的居民、工班、淡水、維護及礦量仍走原流程，舊快照缺少稅率時保持原產出行為。
+
+- `settlements/playable-demo-attached-village.json` 的 `HouseHiredWorkers` 是布林設定，新 Demo 啟用，舊快照缺欄時停用。合格成人受僱且宿舍沒有空位時，可入住同組織已完成附屬村落，床位依原 `PopulationCapacity` 與具名住戶共用。以實際招募來源、薪資帳及居住收據保存，沿原僱用費及至少 10 日薪資門檻。

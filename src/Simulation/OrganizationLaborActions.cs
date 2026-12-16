@@ -39,7 +39,10 @@ public static class OrganizationLaborActions
             return OrganizationCapacity.Assigned(w,i.OrganizationId)-b.LaborCount+i.Quantity>OrganizationCapacity.LaborCount(w,i.OrganizationId)?"Not enough unassigned organization labor":null;
         }
         if(i.Quantity!=1||i.ResourceId!="recruit")return "Recruit one person per order";
-        if(i.Kind==ActionKind.RecruitOrganizationLabor&&OrganizationCapacity.LaborCount(w,i.OrganizationId)>=OrganizationCapacity.LaborLimit(w,i.OrganizationId))return "Labor dormitory capacity reached";
+        if (i.Kind == ActionKind.RecruitOrganizationLabor && !HasDormitorySpace(w, i.OrganizationId) &&
+            (!r.RecruitFromDemographics || DemoAttachedVillages.AvailableWorkerResidence(w, i.OrganizationId,
+                w.HexMap!.Sites.Single(site => site.Id == s.SiteId).Anchor) is null))
+            return "雜役宿舍及可入住的附屬村落床位已滿或尚未建成";
         if (i.Kind == ActionKind.RecruitOrganizationLabor && r.RecruitFromDemographics &&
             (w.SettlementDailyEconomy?.Ages is null || !SettlementDemographics.HasIdleWorker(s)))
             return "聚落沒有可受僱的閒置成年居民";
@@ -58,6 +61,11 @@ public static class OrganizationLaborActions
 
     internal static bool CanFundPayroll(long treasury, long hiringCost, long hiredWorkers, long dailySalary, int days) =>
         (Int128)treasury >= hiringCost + (Int128)hiredWorkers * dailySalary * Math.Max(MinimumPayrollDays, days);
+
+    private static bool HasDormitorySpace(WorldState world, string organization) =>
+        world.LaborRecruitments.Count(hire => hire.OrganizationId == organization && hire.AttachedVillageId is null) <
+        OrganizationCapacity.DormitoryLimit(world, organization);
+
     internal static void Execute(WorldState w,ActionIntent i)
     {
         string org=i.OrganizationId!;
@@ -79,9 +87,16 @@ public static class OrganizationLaborActions
             }
             var labor=w.OrganizationLabor[n];
             LaborSettlementSource? source = null;
+            DemoAttachedVillage? residence = null;
             if (w.OrganizationLaborRules!.RecruitFromDemographics)
             {
                 var settlement = w.Settlements.Single(item => item.Id == i.TargetId);
+                if (!HasDormitorySpace(w, org))
+                {
+                    var origin = w.HexMap!.Sites.Single(site => site.Id == settlement.SiteId).Anchor;
+                    residence = DemoAttachedVillages.AvailableWorkerResidence(w, org, origin)
+                        ?? throw new InvalidOperationException("Approved attached village housing is no longer available.");
+                }
                 var ages = w.SettlementDailyEconomy!.Ages!;
                 int age = settlement.ResidentsByAge!.Keys.First(year => SettlementDemographics.IsWorkingAge(ages, year));
                 long cash = Inventory.Balance(w, settlement.ResidentsAccountId, "spirit-stone") / settlement.Population;
@@ -95,8 +110,13 @@ public static class OrganizationLaborActions
                 EventDecisions.SettlementPlanningChanged(w, settlement);
             }
             w.Ledger.Add(new(w.NextSequence++,w.Clock.Tick,i.Id,org,"consumed","spirit-stone",w.OrganizationLaborRules!.RecruitmentCost,"LaborRecruitmentFee"));
-            w.LaborRecruitments.Add(new(i.Id,org,i.TargetId,w.Clock.Tick,labor.Count) { Source = source });
+            w.LaborRecruitments.Add(new(i.Id,org,i.TargetId,w.Clock.Tick,labor.Count)
+            {
+                Source = source, AttachedVillageId = residence?.BuildingId
+            });
             w.OrganizationLabor[n]=labor with{Count=checked(labor.Count+1)};
+            if (residence is not null)
+                ActionExecutor.Emit(w, i.Id, DemoAttachedVillages.HiredResidenceEvent, residence.BuildingId);
         }
         else
         {

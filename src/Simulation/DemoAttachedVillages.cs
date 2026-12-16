@@ -6,6 +6,7 @@ namespace Cultivation.Simulation;
 public static class DemoAttachedVillages
 {
     private const string ResidenceEvent = "AttachedVillageResidenceChanged";
+    internal const string HiredResidenceEvent = "LaborHousedInAttachedVillage";
     private sealed record ResidenceChange(string ActorId, string? ResidenceId);
 
     public static DemoAttachedVillage? LocalVillage(WorldState world, CharacterState actor) =>
@@ -17,10 +18,16 @@ public static class DemoAttachedVillages
         actor.MonsterKind == MonsterKind.None && world.OrganizationPolicies.Any(policy =>
             policy.OrganizationId == village.ParentOrganizationId && policy.OpenApplications && actor.Reputation >= policy.MinimumReputation);
 
-    public static int Residents(WorldState world, DemoAttachedVillage village)
+    public static int Residents(WorldState world, DemoAttachedVillage village) =>
+        village.NamedResidents(world) + village.HiredResidents(world);
+
+    internal static DemoAttachedVillage? AvailableWorkerResidence(WorldState world, string organization, HexCoord origin)
     {
-        string home = village.ResidenceId();
-        return world.Characters.Count(actor => !DemoNaturalDeath.IsDead(actor) && actor.Stamina?.HomeLocationId == home);
+        if (world.HexMap?.DemoAttachedVillages is not { Rules.HouseHiredWorkers: true } state) return null;
+        return state.Villages.Where(village => village.ParentOrganizationId == organization &&
+                Residents(world, village) < state.Rules.PopulationCapacity)
+            .OrderBy(village => village.Position.DistanceTo(origin)).ThenBy(village => village.BuildingId, StringComparer.Ordinal)
+            .FirstOrDefault();
     }
 
     internal static string? ValidateResidence(WorldState world, ActionIntent intent, CharacterState actor)
@@ -175,8 +182,7 @@ public static class DemoAttachedVillages
                 changes.GetValueOrDefault(actor.Id)?.ResidenceId != home) ||
             changes.Values.Any(change => change.ResidenceId is not null && !residents.Any(actor =>
                 actor.Id == change.ActorId && actor.Stamina?.HomeLocationId == change.ResidenceId)) ||
-            residents.Where(actor => !DemoNaturalDeath.IsDead(actor)).GroupBy(actor => actor.Stamina!.HomeLocationId)
-                .Any(group => group.Count() > state.Rules.PopulationCapacity))
+            state.Villages.Any(village => Residents(world, village) > state.Rules.PopulationCapacity))
             throw new InvalidDataException("Invalid attached village residence or housing capacity.");
     }
 

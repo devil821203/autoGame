@@ -39,19 +39,27 @@ internal static class OrganizationLaborIntegrity
             r.RecruitFromDemographics)
             return;
         var entries = loadLedgerByAction();
+        var housingEvents = w.LaborRecruitments.Any(hire => hire.AttachedVillageId is not null) ||
+            w.HexMap?.DemoAttachedVillages is { Rules.HouseHiredWorkers: true, Villages.Count: > 0 }
+            ? w.Events.Where(item => item.Kind == DemoAttachedVillages.HiredResidenceEvent)
+                .ToLookup(item => item.ActionId, StringComparer.Ordinal)
+            : null;
         foreach(var labor in w.OrganizationLabor)
         {
             if(!w.Organizations.Any(org=>org.Id==labor.OrganizationId)||labor.Count<0||labor.Count>OrganizationCapacity.LaborLimit(w,labor.OrganizationId)||
                 labor.PayrollAccountId!="labor-payroll:"+labor.OrganizationId||!w.Organizations.Any(org=>org.Id==labor.PayrollAccountId))throw new InvalidDataException("Invalid labor capacity or payroll account");
+            var hires = w.LaborRecruitments.Where(hire => hire.OrganizationId == labor.OrganizationId).ToArray();
+            if (hires.Count(hire => hire.AttachedVillageId is null) > OrganizationCapacity.DormitoryLimit(w, labor.OrganizationId))
+                throw new InvalidDataException("The payroll contains hired workers without dormitory accommodation.");
             int count=0;
-            foreach(var hire in w.LaborRecruitments.Where(h=>h.OrganizationId==labor.OrganizationId))
+            foreach(var hire in hires)
             {
                 var settlement = w.Settlements.SingleOrDefault(item => item.Id == hire.SettlementId);
                 var postings = entries[hire.Id];
                 if(hire.CountBefore!=count++||hire.Tick<=0||hire.Tick>w.Clock.Tick||!processedIntents.Contains(hire.Id)||settlement is null||
                     postings.Count() != (hire.Source is { HouseholdMoney: > 0 } ? 2 : 1) ||
                     !postings.Any(e=>e.Tick==hire.Tick&&e.From==labor.OrganizationId&&e.To=="consumed"&&e.ResourceId=="spirit-stone"&&e.Quantity==r.RecruitmentCost&&e.Reason=="LaborRecruitmentFee") ||
-                    !ValidSource(w, r, hire, settlement, labor, postings))
+                    !ValidSource(w, r, hire, settlement, labor, postings) || !ValidResidence(w, hire, housingEvents))
                     throw new InvalidDataException("Unbacked labor recruitment");
             }
             if(count!=labor.Count||OrganizationCapacity.Assigned(w,labor.OrganizationId)>count)throw new InvalidDataException("Labor headcount or assignment mismatch");
@@ -74,10 +82,21 @@ internal static class OrganizationLaborIntegrity
             throw new InvalidDataException("Labor produced in multiple buildings beyond paid headcount");
         ValidateMembers(w, o, entries, processedIntents);
         var hired=w.LaborRecruitments.Select(r=>r.Id).ToHashSet();var paid=w.LaborPayroll.Select(r=>r.Id).ToHashSet();var joined=w.MemberRecruitments.Select(r=>r.Id).ToHashSet();
-        if(w.LaborRecruitments.Any(h=>!w.OrganizationLabor.Any(l=>l.OrganizationId==h.OrganizationId))||w.Ledger.Any(e=>
+        if(w.LaborRecruitments.Any(h=>!w.OrganizationLabor.Any(l=>l.OrganizationId==h.OrganizationId))||
+            housingEvents is not null && housingEvents.Any(group => !hired.Contains(group.Key)) || w.Ledger.Any(e=>
             (e.Reason is "LaborRecruitmentFee" or OrganizationLaborActions.HouseholdTransfer)&&!hired.Contains(e.ActionId)||e.Reason=="OrganizationLaborWages"&&!paid.Contains(e.ActionId)||
             (e.From==OrganizationLaborActions.RecruitSource||e.Reason=="MemberRecruitmentFee")&&!joined.Contains(e.ActionId)))
             throw new InvalidDataException("Unbacked organization recruitment or salary ledger");
+    }
+
+    private static bool ValidResidence(WorldState world, LaborRecruitmentReceipt hire, ILookup<string, WorldEvent>? events)
+    {
+        if (hire.AttachedVillageId is not { } id) return events is null || !events.Contains(hire.Id);
+        var receipts = events?[hire.Id];
+        return hire.Source is not null && world.HexMap?.DemoAttachedVillages is { Rules.HouseHiredWorkers: true } villages &&
+            villages.Villages.Any(village => village.BuildingId == id && village.ParentOrganizationId == hire.OrganizationId &&
+                village.CompletedAtTick <= hire.Tick) &&
+            receipts?.Count() == 1 && receipts.Any(entry => entry.Tick == hire.Tick && entry.Detail == id);
     }
 
     private static bool ValidSource(WorldState world, OrganizationLaborRules rules, LaborRecruitmentReceipt hire,
