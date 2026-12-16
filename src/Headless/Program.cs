@@ -38,6 +38,11 @@ try
         DemoSnapshotBenchmark.Storage(storageSnapshot, storageScratch);
         return 0;
     }
+    if (args is ["--demo-danger-benchmark", var dangerSnapshot])
+    {
+        DemoSnapshotBenchmark.Danger(dangerSnapshot);
+        return 0;
+    }
     if (args is ["--demo-ecology-audit", var ecologySnapshot])
     {
         DemoSoakAudit.EcologySnapshot(ecologySnapshot);

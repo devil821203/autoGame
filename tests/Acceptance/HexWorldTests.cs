@@ -346,9 +346,17 @@ internal static class HexWorldTests
                     cleared.Events.Count(item => item.Kind == "MonsterDenClosed" && item.Detail == found.Id) == 1,
                     "The real battle did not stop the same den source exactly once");
                 loaded.AdvanceTo(day * 2);
-                Check(loaded.Snapshot().HexMap!.NodeHistory!.Count(node =>
+                var nextDay = loaded.Snapshot();
+                Check(nextDay.HexMap!.NodeHistory!.Count(node =>
                     node.Anchor == found.Anchor && node.Kind == HexWorldNodeKind.MonsterDen) == 1,
                     "A cleared den was recreated at the same location");
+                foreach (var snapshot in new[] { expanded, cleared, nextDay })
+                {
+                    var survey = DemoWildlifeDanger.SurveyLand(snapshot).ToArray();
+                    Check(survey.Length == snapshot.HexMap!.Tiles.Count(item => !HexNavigation.IsWater(item)) &&
+                        survey.All(row => DemoWildlifeDanger.At(snapshot, row.Tile) == row.Danger),
+                        "The batched danger survey changed a land tile's danger before or after den closure");
+                }
             }
             finally { if (File.Exists(path)) File.Delete(path); }
         }),

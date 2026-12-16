@@ -100,4 +100,48 @@ public static class DemoSnapshotBenchmark
                 file is null ? null : new FileInfo(file).Length));
         }
     }
+
+    public static void Danger(string snapshot)
+    {
+        var world = WorldStores.ForPath(snapshot).Load(snapshot);
+        if (world.HexMap is not { DemoWildlifeDanger: not null } map || world.Time is null)
+            throw new InvalidDataException("The snapshot lacks Demo wildlife danger.");
+        var land = map.Tiles.Where(tile => !HexNavigation.IsWater(tile)).ToArray();
+        int[] ReadPerTile() => land.Select(tile => DemoWildlifeDanger.At(world, tile)!.Value).ToArray();
+        int[] ReadSurvey() => DemoWildlifeDanger.SurveyLand(world).Select(row => row.Danger).ToArray();
+        var reference = ReadPerTile();
+        if (!ReadSurvey().SequenceEqual(reference)) throw new InvalidDataException("Danger survey changed a tile value.");
+        var runs = new List<(string Method, double Milliseconds, long Allocated)>();
+        for (int attempt = 0; attempt < 6; attempt++)
+        {
+            if (attempt % 2 == 0)
+            {
+                Record("PerTile", ReadPerTile);
+                Record("Survey", ReadSurvey);
+            }
+            else
+            {
+                Record("Survey", ReadSurvey);
+                Record("PerTile", ReadPerTile);
+            }
+        }
+        Console.WriteLine("D11_DANGER_PROFILE " + JsonSerializer.Serialize(new
+        {
+            Seed = map.Regional?.Seed,
+            WorldSeconds = world.Time.DiscreteEvents?.WorldTime,
+            Tiles = land.Length,
+            Samples = runs.Select(run => new { run.Method, run.Milliseconds, AllocatedBytes = run.Allocated })
+        }));
+
+        void Record(string method, Func<int[]> read)
+        {
+            long allocated = GC.GetAllocatedBytesForCurrentThread();
+            long start = Stopwatch.GetTimestamp();
+            int[] result = read();
+            double elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
+            if (!result.SequenceEqual(reference)) throw new InvalidDataException("Danger benchmark changed a tile value.");
+            runs.Add((method, elapsed, allocated));
+        }
+    }
 }

@@ -88,29 +88,58 @@ public static class DemoWildlifeDanger
             return null;
         if (HexNavigation.IsWater(tile)) return 0;
         long day = world.Clock.Tick / time.Rules.TicksPerDay;
-        int ambient = AmbientAt(world.HexMap, tile, rules, day);
+        bool cleared = rules.HuntEncounter is { DefeatedWolfDangerReduction: > 0 } &&
+            world.HexMap.Ecology?.Populations.Any(group => group.Cell == tile.Coord && DefeatedGroup(group)) == true;
+        return At(world.HexMap, tile, rules, world.Clock.Tick, time.Rules.TicksPerDay, day,
+            world.HexMap.NodeHistory ?? [], cleared);
+    }
+
+    public static IEnumerable<(HexTile Tile, int Danger)> SurveyLand(WorldState world)
+    {
+        if (world.HexMap is not { DemoWildlifeDanger: { } rules } map || world.Time is not { } time)
+            yield break;
+        long tick = world.Clock.Tick;
+        int ticksPerDay = time.Rules.TicksPerDay;
+        long day = tick / ticksPerDay;
+        var contributingDens = (map.NodeHistory ?? []).Where(den => den.Kind == HexWorldNodeKind.MonsterDen &&
+            den.CreatedAt <= tick && (den.ClosedAt is not long closed || closed > tick ||
+                (tick - closed) / ticksPerDay <= (rules.DenStrength - 1) / rules.ClosedDenDecayPerDay)).ToArray();
+        var cleared = rules.HuntEncounter is { DefeatedWolfDangerReduction: > 0 } && map.Ecology is { } ecology
+            ? ecology.Populations.Where(DefeatedGroup).Select(group => group.Cell).ToHashSet()
+            : [];
+        foreach (var tile in map.Tiles.Where(tile => !HexNavigation.IsWater(tile)))
+            yield return (tile, At(map, tile, rules, tick, ticksPerDay, day, contributingDens, cleared.Contains(tile.Coord)));
+    }
+
+    private static bool DefeatedGroup(MonsterPopulation group) =>
+        group is { Count: 0, Species: "wolf", Capacity: 1 } &&
+        group.Id == DemoPredatorEncounterRules.PopulationId(group.Cell);
+
+    private static int At(HexMapState map, HexTile tile, DemoWildlifeDangerRules rules, long tick, int ticksPerDay,
+        long day, IReadOnlyList<HexWorldNode> dens, bool cleared)
+    {
+        int ambient = AmbientAt(map, tile, rules, day);
         int strongestDen = 0;
-        foreach (var den in world.HexMap.NodeHistory ?? [])
+        for (int index = 0; index < dens.Count; index++)
         {
-            if (den.Kind != HexWorldNodeKind.MonsterDen || den.CreatedAt > world.Clock.Tick) continue;
+            var den = dens[index];
+            if (den.Kind != HexWorldNodeKind.MonsterDen || den.CreatedAt > tick) continue;
             long distance = den.Anchor.DistanceTo(tile.Coord);
             long contribution = rules.DenStrength - distance * rules.DenFalloffPerHex;
             if (contribution <= strongestDen) continue;
-            if (den.ClosedAt is long closed && closed <= world.Clock.Tick)
+            if (den.ClosedAt is long closed && closed <= tick)
             {
                 if (distance == 0) continue;
                 // A closure removes the source at its anchor. Ambient danger in
                 // neighboring hexes drops with the shared calendar.
-                long days = (world.Clock.Tick - closed) / time.Rules.TicksPerDay;
+                long days = (tick - closed) / ticksPerDay;
                 if (days > contribution / rules.ClosedDenDecayPerDay) continue;
                 contribution -= days * rules.ClosedDenDecayPerDay;
             }
             strongestDen = Math.Max(strongestDen, (int)contribution);
         }
         int danger = Math.Min(100, ambient + strongestDen);
-        if (rules.HuntEncounter is { DefeatedWolfDangerReduction: > 0 } encounters &&
-            world.HexMap.Ecology is { } ecology && ecology.Populations.Any(group => group.Count == 0 && group.Cell == tile.Coord &&
-                group.Species == "wolf" && group.Capacity == 1 && group.Id == DemoPredatorEncounterRules.PopulationId(tile.Coord)))
+        if (cleared && rules.HuntEncounter is { } encounters)
             danger = Math.Max(0, danger - encounters.DefeatedWolfDangerReduction);
         return danger;
     }

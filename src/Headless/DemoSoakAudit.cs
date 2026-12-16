@@ -160,9 +160,8 @@ public static class DemoSoakAudit
         var settlements = world.Events.Where(entry => entry.Kind is "EcologyCombatSettled" or "MonsterDenClosed").ToArray();
         var battles = world.Combats.Where(battle => linkedActors.ContainsKey(battle.DefenderId) ||
             linkedActors.ContainsKey(battle.InitiatorId));
-        var danger = map.DemoWildlifeDanger is null || world.Time is null ? null : map.Tiles
-            .Where(tile => !HexNavigation.IsWater(tile))
-            .Select(tile => (Region: RegionGeometry.At(map, tile.Coord)?.Id, Danger: DemoWildlifeDanger.At(world, tile)!.Value))
+        var danger = map.DemoWildlifeDanger is null || world.Time is null ? null : DemoWildlifeDanger.SurveyLand(world)
+            .Select(row => (Region: RegionGeometry.At(map, row.Tile.Coord)?.Id, row.Danger))
             .GroupBy(tile => tile.Region).OrderBy(group => group.Key, StringComparer.Ordinal)
             .Select(group => new
             {
