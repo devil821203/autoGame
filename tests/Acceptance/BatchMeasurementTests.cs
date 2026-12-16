@@ -91,6 +91,12 @@ internal static class BatchMeasurementTests
                 throw new Exception("A different checkpoint cadence was allowed to take over the same run");
             }
             catch (InvalidDataException) { }
+            try
+            {
+                Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 2, checkpointDays: 2, compressCheckpoints: true);
+                throw new Exception("A different checkpoint codec was allowed to take over the same run");
+            }
+            catch (InvalidDataException) { }
             Check(Cultivation.Headless.DemoSoakAudit.VerifyResumeCheckpoint(root, seed).Day == 1,
                 "A rejected configuration changed the durable stop");
             Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 2, diagnostics: true, checkpointDays: 2);

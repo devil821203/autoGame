@@ -14,9 +14,10 @@ public static class DemoSoak
             cancellationToken: default);
 
     public static void RunLevel(string output, ulong seed, string name, int? stopAfterDay = null, bool diagnostics = false,
-        bool compactDecisions = false, int? checkpointDays = null, CancellationToken cancellationToken = default)
+        bool compactDecisions = false, int? checkpointDays = null, CancellationToken cancellationToken = default,
+        bool compressCheckpoints = false)
     {
-        var level = DemoSoakLevel.Parse(name);
+        var level = DemoSoakLevel.Parse(name) with { CompressCheckpoints = compressCheckpoints };
         if (checkpointDays is int cadence) level = level with { CheckpointDays = cadence };
         if (level.DayLimit is int maximum && stopAfterDay > maximum)
             throw new ArgumentOutOfRangeException(nameof(stopAfterDay));
@@ -77,7 +78,7 @@ public static class DemoSoak
                 CheckpointBytes = hasCheckpoint ? new FileInfo(checkpoint).Length : (long?)null,
                 Counters = engine.CaptureDemoSoakCounters()
             }));
-        Console.WriteLine($"D11_SOAK seed={seed} start={time} target={end} day_seconds={dayLength} days_per_year={daysPerYear} checkpoint_days={checkpointDays}");
+        Console.WriteLine($"D11_SOAK seed={seed} start={time} target={end} day_seconds={dayLength} days_per_year={daysPerYear} checkpoint_days={checkpointDays} compressed_checkpoints={level?.CompressCheckpoints == true}");
         if (time > 0 && time % dayLength == 0)
         {
             long savedDay = time / dayLength;
@@ -157,7 +158,8 @@ public static class DemoSoak
                 // Release the live state before verifying a milestone by deserializing the entire world.
                 if (milestone || time == end || pauseAtBoundary) engine = null;
                 var verified = PublishCheckpoint(store, ref snapshot, checkpoint,
-                    milestone ? Path.Combine(root, $"year-{day / daysPerYear}.sqlite") : null);
+                    milestone ? Path.Combine(root, $"year-{day / daysPerYear}.sqlite") : null,
+                    level?.CompressCheckpoints == true);
                 if (time < end && !pauseAtBoundary && verified is not null)
                     engine = new SimulationEngine(verified, captureEventTimings: diagnostics);
                 meter?.CheckpointFinished(checkpointStarted);
@@ -183,11 +185,12 @@ public static class DemoSoak
         (level?.Name == "L3" || day / daysPerYear is 1 or 10 or 50 or 100);
 
     private static WorldState? PublishCheckpoint(SqliteWorldStore store, ref WorldState? sample, string checkpoint,
-        string? milestone)
+        string? milestone, bool compress)
     {
         if (sample is null) throw new ArgumentNullException(nameof(sample));
         string staged = Path.Combine(Path.GetDirectoryName(checkpoint)!, $"d11-{Guid.NewGuid():N}.sqlite");
-        store.Save(staged, sample);
+        if (compress) store.SaveCompressedCheckpoint(staged, sample);
+        else store.Save(staged, sample);
         try
         {
             string? expectedDigest = milestone is null ? null : WorldCodec.Digest(sample);

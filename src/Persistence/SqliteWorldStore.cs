@@ -14,12 +14,16 @@ public sealed class SqliteWorldStore:IWorldStore
     public SqliteWorldStore(){}
     internal SqliteWorldStore(Action<string> checkpoint)=>this.checkpoint=checkpoint;
     public static string ProviderVersion=>NativeSqlite.Version;
-    public void Save(string path,WorldState snapshot)
+    public void Save(string path,WorldState snapshot) => Save(path, snapshot, compress: false);
+
+    internal void SaveCompressedCheckpoint(string path, WorldState snapshot) => Save(path, snapshot, compress: true);
+
+    private void Save(string path, WorldState snapshot, bool compress)
     {
         WorldIntegrity.Validate(snapshot);
         var content=snapshot.Time?.Content??throw new InvalidOperationException("SQLite新存檔需要R4內容版本；請建立R4新情境，舊檔不轉換");
         WriteNewFile(path, content.ContentVersion, ContentProfile.Fingerprint(content),
-            payload => SaveMigration.Write(payload, snapshot));
+            payload => SaveMigration.Write(payload, snapshot), compress);
     }
 
     private void WriteNewFile(string path, string contentVersion, string contentHash, Action<Stream> write,

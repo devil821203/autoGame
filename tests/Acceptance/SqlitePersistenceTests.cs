@@ -272,6 +272,15 @@ internal static class SqlitePersistenceTests
             }
             var loaded = store.Load(path);
             Check(WorldCodec.Digest(world) == WorldCodec.Digest(loaded), "Segmented snapshot did not round-trip");
+            string packed = files.PathFor("soak-checkpoint.sqlite");
+            store.SaveCompressedCheckpoint(packed, world);
+            using (var db = new NativeSqlite(packed, true))
+                Check(db.Scalar("PRAGMA user_version;") == "3" && db.Scalar("SELECT count(*) FROM snapshot_segments WHERE codec=1;") != "0",
+                    "The opt-in checkpoint did not persist compressed segments");
+            Check(SqliteWorldStore.VerifySegmentedPayload(packed) == SqliteWorldStore.VerifySegmentedPayload(path) &&
+                new FileInfo(packed).Length < new FileInfo(path).Length &&
+                WorldCodec.Digest(store.Load(packed)) == WorldCodec.Digest(loaded),
+                "The compressed checkpoint changed the payload or saved world");
             var diagnostics = loaded.Events.Where(item => item.ActionId == diagnosticId).ToArray();
             Check(diagnostics.Length == 2 && ReferenceEquals(diagnostics[0].Detail, diagnostics[1].Detail) &&
                 ReferenceEquals(diagnostics[0].ActionId, diagnostics[1].ActionId),

@@ -10,6 +10,9 @@ namespace Cultivation.Headless;
 
 public sealed record DemoSoakLevel(string Name, int Years, int CheckpointDays, int? DayLimit)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CompressCheckpoints { get; init; }
+
     public static DemoSoakLevel Parse(string name) => name switch
     {
         "L0" => new(name, 1, 7, 7),
