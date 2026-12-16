@@ -20,7 +20,10 @@ internal static class GovernanceActions
         if (o is null || o.RegionId != a.RegionId || w.Scheduled.Any(s => s.Intent.ActorId == a.Id)) return "No available local organization";
         var p = w.OrganizationPolicies.SingleOrDefault(p => p.OrganizationId == o.Id);
         if (i.Kind == ActionKind.ApplyToOrganization)
+        {
+            if (DemoClanLineage.AdmissionError(w, o.Id, a) is { } lineageError) return lineageError;
             return p is not null && p.OpenApplications && !a.Hostile && a.OrganizationId is null && a.Reputation >= p.MinimumReputation && w.Characters.Count(c => c.OrganizationId == o.Id) < p.MaximumMembers && w.Characters.Count(c=>c.OrganizationId==o.Id)<OrganizationCapacity.MemberLimit(w,o.Id) ? null : "Admission requirements not met";
+        }
         if (i.Kind == ActionKind.LeaveOrganization)
             return a.OrganizationId == o.Id && o.LeaderId != a.Id && a.Position != OrganizationPosition.Leader ? null : "Leader must arrange succession before leaving";
         if (o.LeaderId != a.Id) return "Only leader may govern";

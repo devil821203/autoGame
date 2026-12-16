@@ -76,6 +76,7 @@ internal static class SocialActions
                 !w.Scheduled.Any(s => s.Intent.ActorId == to.Id) ? null : "Succession authority or member unavailable";
         if (kind == SocialOfferKind.Recruitment)
         {
+            if (organization is not null && DemoClanLineage.AdmissionError(w, organization, to) is { } lineageError) return lineageError;
             if(organization is not null&&w.Characters.Count(c=>c.OrganizationId==organization)>=OrganizationCapacity.MemberLimit(w,organization))return "Organization member capacity reached";
             var policy = w.OrganizationPolicies.SingleOrDefault(p => p.OrganizationId == organization);
             return organization is not null && w.Organizations.Any(o => o.Id == organization && o.LeaderId == from.Id && o.RegionId == to.RegionId) && to.OrganizationId is null && to.Reputation >= (policy?.MinimumReputation ?? 0) && w.Characters.Count(c => c.OrganizationId == organization) < (policy?.MaximumMembers ?? w.SocialRules!.MaximumMembers) ? null : "Recruitment authority membership or capacity invalid";

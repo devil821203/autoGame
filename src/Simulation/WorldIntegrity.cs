@@ -46,6 +46,7 @@ public static class WorldIntegrity
             StringComparer.Ordinal);
         Func<ILookup<string, LedgerEntry>> loadLedgerByAction = GetLedgerByAction;
         var foundingActions = DemoOrganizationFounding.ValidateHistory(world, loadLedgerByAction);
+        DemoClanLineage.Validate(world);
         var ledgerInSequence = LedgerInSequenceOrder(world.Ledger);
         DiscreteTime.Validate(world, characters);
         WorldPeriodEvents.Validate(world);

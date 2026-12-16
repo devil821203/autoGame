@@ -178,6 +178,66 @@ internal static class HexWorldTests
             try { WorldIntegrity.Validate(unbacked); throw new Exception("Founding accepted a payment without its receipt."); }
             catch (InvalidDataException) { }
         }),
+        ("QT-G05 family founding and recruitment require a true lineage with one named or abstract parent", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("世家族譜驗收", 73419, role, config);
+            var map = world.HexMap!;
+            var local = map.Regional!.Regions[0];
+            var plot = map.Tiles.First(tile => tile.PlaceId is null && tile.Settlement is null && tile.LocalOrganizationId is null &&
+                HexNavigation.Passable(tile) && RegionGeometry.At(map, tile.Coord)?.Id == local.Id &&
+                !world.Settlements.Any(settlement => settlement.Territory.Contains(tile.Coord)) &&
+                !map.Buildings.Any(building => building.Coord == tile.Coord) &&
+                SceneSites.AllowsIndependentCenter(tile.Coord, map.Sites.Select(site => site.Anchor))).Coord;
+            string founder = world.ControlledCharacterId;
+            CharacterState AtPlot(CharacterState actor) => actor with { HexPosition = plot, RegionId = local.Id, DemoLocationId = plot.ToString() };
+            int founderIndex = world.Characters.FindIndex(actor => actor.Id == founder);
+            world.Characters[founderIndex] = AtPlot(world.Characters[founderIndex]);
+            var ages = world.SettlementDailyEconomy!.Ages!;
+            var locals = world.Characters.Where(actor => actor.Id != founder && actor.MonsterKind == MonsterKind.None &&
+                !actor.Hostile && actor.OrganizationId is null && DemoBreakthroughActions.Life(world, actor) is { } life &&
+                SettlementDemographics.IsWorkingAge(ages, life.Age)).Take(2).ToArray();
+            foreach (var candidate in locals)
+                world.Characters[world.Characters.IndexOf(candidate)] = AtPlot(candidate) with { Name = "林" + candidate.Name };
+            var cost = world.OrganizationSiteRules!;
+            world.Ledger.Add(new(world.NextSequence++, 0, "clan-money", "$genesis", founder, "spirit-stone", cost.ConstructionStones, "Genesis"));
+            world.Ledger.Add(new(world.NextSequence++, 0, "clan-wood", "$genesis", founder, "wood", cost.ConstructionWood, "Genesis"));
+            var engine = new SimulationEngine(world);
+            var error = engine.FoundIndependentOrganization(plot, OrganizationKind.Clan, "清河世家", "林");
+            Check(error is null, error ?? "");
+            var founded = engine.Snapshot();
+            var organization = founded.Organizations.Single(org => org.Founding?.FounderId == founder);
+            var family = organization.ClanIdentity!;
+            var lineage = founded.ClanPeople!;
+            Check(family.Surname == "林" && lineage.Single().CharacterId == founder &&
+                founded.HexMap!.Sites.Single(site => site.OrganizationId == organization.Id).Kind == SiteKind.Clan,
+                "The founder did not establish a unique lineage at the registered site.");
+            var unrelated = new ActionIntent("same-name-unrelated", founder, locals[0].Id, "social", 1, 0,
+                DecisionSource.Player, ActionKind.InviteRecruit);
+            Check(ActionValidator.Validate(founded, unrelated)?.Contains("同族父母", StringComparison.Ordinal) == true,
+                "A matching surname alone passed the family recruitment gate.");
+            const string parent = "abstract-fixture-parent";
+            lineage.Add(new(parent, family.FamilyId, family.Surname, 0));
+            lineage.Add(new("named-child-lineage", family.FamilyId, family.Surname, 1,
+                CharacterId: locals[1].Id, SecondParentId: parent));
+            var invite = unrelated with { Id = "clan-recruitment", TargetId = locals[1].Id };
+            engine = new SimulationEngine(founded);
+            engine.Submit(invite);
+            long step = DiscreteTime.SecondsPerStep(founded);
+            engine.AdvanceTo(step);
+            engine.Submit(new("clan-recruitment-consent", locals[1].Id, founder, "social", 1, 0,
+                DecisionSource.Npc, ActionKind.AcceptSocialOffer, SocialOfferId: invite.Id));
+            engine.AdvanceTo(2 * step);
+            var joined = WorldCodec.Deserialize(WorldCodec.Serialize(engine.Snapshot()));
+            WorldIntegrity.Validate(joined);
+            Check(joined.Characters.Single(actor => actor.Id == locals[1].Id).OrganizationId == organization.Id &&
+                joined.Characters.Count == world.Characters.Count && joined.ClanPeople!.Single(person => person.Id == parent).CharacterId is null,
+                "A verified abstract parent did not qualify the named candidate or created another person.");
+            joined.ClanPeople!.RemoveAll(person => person.Id == parent);
+            try { WorldIntegrity.Validate(joined); throw new Exception("A lost abstract parent was silently accepted."); }
+            catch (InvalidDataException) { }
+        }),
         ("F47 generated regional settlements keep three hexes across region borders", () =>
         {
             foreach (ulong seed in Enumerable.Range(1, 32).Select(value => (ulong)value))

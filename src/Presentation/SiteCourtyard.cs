@@ -41,7 +41,7 @@ public partial class SiteCourtyard : Node2D
         {
             SiteKind.Sect => new("49634e"), SiteKind.Gang => new("625342"),
             SiteKind.Stronghold => new("51473c"), SiteKind.Village => new("69754b"), SiteKind.Town => new("68716b"),
-            SiteKind.MerchantGuild => new("6e604a"), SiteKind.School => new("53646d"), _ => new("596571")
+            SiteKind.MerchantGuild => new("6e604a"), SiteKind.School => new("53646d"), SiteKind.Clan => new("5e536d"), _ => new("596571")
         };
         DrawRect(new(Vector2.Zero, SceneSize), ground.Darkened(.3f));
         DrawRect(new(25, 40, 800, 600), ground);
@@ -58,6 +58,7 @@ public partial class SiteCourtyard : Node2D
     public static string KindName(SiteKind kind) => kind switch
     {
         SiteKind.Sect => "宗門", SiteKind.Gang => "幫派", SiteKind.Stronghold => "山寨",
-        SiteKind.MerchantGuild => "商會", SiteKind.School => "門派", SiteKind.Village => "村莊", SiteKind.Town => "城鎮", _ => "城市"
+        SiteKind.MerchantGuild => "商會", SiteKind.School => "門派", SiteKind.Clan => "世家",
+        SiteKind.Village => "村莊", SiteKind.Town => "城鎮", _ => "城市"
     };
 }

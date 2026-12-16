@@ -74,6 +74,8 @@ public static class DemoVillageRecruitment
         if (intent.Quantity != 1 || intent.DurationTicks != 0 || intent.MissionId is not null || intent.ResourceId != "recruit" ||
             intent.OrganizationId is not { } owner || !world.Organizations.Any(org => org.Id == owner && org.LeaderId == intent.ActorId))
             return "需由現任組織首領提出一次招募。";
+        if (world.Organizations.Any(org => org.Id == owner && org.ClanIdentity is not null))
+            return "世家只邀請已有可核對血脈的當地候選人。";
         var settlement = world.Settlements.SingleOrDefault(town => town.Id == intent.TargetId);
         if (settlement is null || LocalSlots(world, intent.ActorId, settlement) is not { } slots)
             return "須親自抵達聚落。";

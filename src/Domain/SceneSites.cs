@@ -1,6 +1,6 @@
 namespace Cultivation.Domain;
 
-public enum SiteKind { Sect = 1, Gang = 2, Stronghold = 3, Village = 4, Town = 5, City = 6, MerchantGuild = 7, School = 8 }
+public enum SiteKind { Sect = 1, Gang = 2, Stronghold = 3, Village = 4, Town = 5, City = 6, MerchantGuild = 7, School = 8, Clan = 9 }
 public sealed record SiteSlot(string Id, int RequiredLevel);
 // Persistent scene identity and layout metadata. No duplicate inventories or residents.
 public sealed record SceneSite(string Id, string Name, SiteKind Kind, HexCoord Anchor,
@@ -17,6 +17,7 @@ public static class SceneSites
         SiteKind.Stronghold => OrganizationKind.Stronghold,
         SiteKind.MerchantGuild => OrganizationKind.MerchantGuild,
         SiteKind.School => OrganizationKind.School,
+        SiteKind.Clan => OrganizationKind.Clan,
         _ => null
     };
 

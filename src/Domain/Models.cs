@@ -100,6 +100,8 @@ public sealed record OrganizationState(string Id, string Name, string? LeaderId 
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public OrganizationFoundingReceipt? Founding { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DemoClanIdentity? ClanIdentity { get; init; }
 }
 
 public sealed record OrganizationFoundingReceipt(string ActionId, string FounderId, string SiteId, HexCoord Position, long Tick);
@@ -134,6 +136,8 @@ public sealed record ActionResult(string IntentId, bool Accepted, string Reason)
 // Detached persistence DTO. Simulation never returns its live instance.
 public sealed class WorldState
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<DemoClanPerson>? ClanPeople { get; set; }
     public List<CurrencyDefinition>? Currencies { get; set; }
     public List<SettlementState> Settlements { get; set; } = [];
     public SettlementOrganizationDemo? SettlementOrganizationDemo { get; set; }

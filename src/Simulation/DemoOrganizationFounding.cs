@@ -11,7 +11,8 @@ public static class DemoOrganizationFounding
         (OrganizationKind.MerchantGuild, SiteKind.MerchantGuild, "商會"),
         (OrganizationKind.Gang, SiteKind.Gang, "幫派"),
         (OrganizationKind.School, SiteKind.School, "門派"),
-        (OrganizationKind.Stronghold, SiteKind.Stronghold, "山寨")
+        (OrganizationKind.Stronghold, SiteKind.Stronghold, "山寨"),
+        (OrganizationKind.Clan, SiteKind.Clan, "世家")
     ];
 
     public static IEnumerable<(OrganizationKind Kind, string Name)> Choices => Templates.Select(item => (item.Kind, item.Name));
@@ -23,7 +24,7 @@ public static class DemoOrganizationFounding
         world.HexMap?.Tiles.Any(tile => tile.Coord == selection && tile.LocalOrganizationId is null &&
             tile.PlaceId is null && tile.Settlement is null && HexNavigation.Passable(tile)) == true;
 
-    public static string? Validate(WorldState world, string actorId, HexCoord position, OrganizationKind kind, string? name)
+    public static string? Validate(WorldState world, string actorId, HexCoord position, OrganizationKind kind, string? name, string? surname = null)
     {
         if (world.DemoAttributes is null || world.HexMap is not { NodeHistory: not null } map ||
             world.OrganizationSiteRules is not { } rules || !Templates.Any(item => item.Kind == kind))
@@ -38,6 +39,9 @@ public static class DemoOrganizationFounding
             return "創立者須為可行動、無現任任職的當地人物。";
         if (kind == OrganizationKind.Sect && actor.MortalCultivation is null or { Stage: CultivationStage.Mortal })
             return "創立宗門須先完成首次突破。";
+        if (kind == OrganizationKind.Clan && (!DemoClanLineage.ValidSurname(surname) ||
+            world.ClanPeople?.Any(person => person.CharacterId == actorId) == true))
+            return "須指定家姓，且創立者目前沒有已登記的世家族籍。";
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 32 || name.Any(char.IsControl))
             return "請輸入 1 至 32 字的組織名稱。";
         if (map.Tiles.FirstOrDefault(tile => tile.Coord == position) is not { LocalOrganizationId: null, PlaceId: null, Settlement: null } land ||
@@ -50,7 +54,7 @@ public static class DemoOrganizationFounding
             ? $"創立須備妥 {rules.ConstructionStones} 錢財與 {rules.ConstructionWood} 木材。" : null;
     }
 
-    internal static void Apply(WorldState world, string actorId, HexCoord position, OrganizationKind kind, string name)
+    internal static void Apply(WorldState world, string actorId, HexCoord position, OrganizationKind kind, string name, string? surname)
     {
         var map = world.HexMap!;
         var rules = world.OrganizationSiteRules!;
@@ -60,7 +64,9 @@ public static class DemoOrganizationFounding
         string siteId = "site:" + owner;
         string region = RegionGeometry.At(map, position)!.Id;
         var receipt = new OrganizationFoundingReceipt(action, actorId, siteId, position, world.Clock.Tick);
-        world.Organizations.Add(new(owner, name.Trim(), actorId, region, kind) { Founding = receipt });
+        var clan = kind == OrganizationKind.Clan ? new DemoClanIdentity("family:" + owner, surname!.Trim()) : null;
+        world.Organizations.Add(new(owner, name.Trim(), actorId, region, kind) { Founding = receipt, ClanIdentity = clan });
+        if (clan is not null) DemoClanLineage.CreateRoot(world, clan, actorId);
         int index = world.Characters.FindIndex(actor => actor.Id == actorId);
         world.Characters[index] = world.Characters[index] with { OrganizationId = owner, Position = OrganizationPosition.Leader };
         int tileIndex = map.Tiles.FindIndex(tile => tile.Coord == position);

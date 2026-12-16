@@ -5,15 +5,15 @@ namespace Cultivation.Simulation;
 
 public sealed partial class SimulationEngine
 {
-    public string? FoundIndependentOrganization(HexCoord position, OrganizationKind kind, string name)
+    public string? FoundIndependentOrganization(HexCoord position, OrganizationKind kind, string name, string? surname = null)
     {
         lock (gate)
         {
             string founder = state.ControlledCharacterId;
             if (PlayerControl.NeedsSelection(state)) return "須先選擇可操控的人物。";
-            if (DemoOrganizationFounding.Validate(state, founder, position, kind, name) is { } error) return error;
+            if (DemoOrganizationFounding.Validate(state, founder, position, kind, name, surname) is { } error) return error;
             var draft = WorldCodec.Clone(state);
-            DemoOrganizationFounding.Apply(draft, founder, position, kind, name);
+            DemoOrganizationFounding.Apply(draft, founder, position, kind, name, surname);
             WorldIntegrity.Validate(draft);
             state = draft;
             return null;

@@ -12,7 +12,7 @@ public partial class HexMapPanel : VBoxContainer
     public event Action? EnterSect;
     public event Action<string>? EnterSite;
     public event Action<HexCoord>? EstablishSiteRequested;
-    public event Action<HexCoord, OrganizationKind, string>? OrganizationFoundingRequested;
+    public event Action<HexCoord, OrganizationKind, string, string?>? OrganizationFoundingRequested;
     public event Action<string>? CloseSiteRequested;
     public event Action<HexCoord, string>? TransferOffered;
     public event Action<HexCoord, bool>? TransferResponded;
@@ -25,6 +25,7 @@ public partial class HexMapPanel : VBoxContainer
     private Button siteClose = null!;
     private HFlowContainer foundingRow = null!;
     private LineEdit foundingName = null!;
+    private LineEdit foundingSurname = null!;
     private OptionButton foundingType = null!;
     private Button foundOrganization = null!;
     private readonly (OrganizationKind Kind, string Name)[] foundingTypes = DemoOrganizationFounding.Choices.ToArray();
@@ -135,16 +136,21 @@ public partial class HexMapPanel : VBoxContainer
         foreach (var option in foundingTypes) foundingType.AddItem(option.Name);
         foundingName = new LineEdit { Name = "FoundingOrganizationName", PlaceholderText = "組織名稱", MaxLength = 32 };
         foundingName.CustomMinimumSize = new(140, 0);
+        foundingSurname = new LineEdit { Name = "FoundingClanSurname", PlaceholderText = "家姓", MaxLength = 8, Visible = false };
+        foundingSurname.CustomMinimumSize = new(70, 0);
         foundingRow.AddChild(foundingType);
         foundingRow.AddChild(foundingName);
+        foundingRow.AddChild(foundingSurname);
         foundOrganization = Add(foundingRow, "創立獨立組織", () =>
         {
             if (Selection is { } cell && foundingType.Selected >= 0)
-                OrganizationFoundingRequested?.Invoke(cell, foundingTypes[foundingType.Selected].Kind, foundingName.Text);
+                OrganizationFoundingRequested?.Invoke(cell, foundingTypes[foundingType.Selected].Kind,
+                    foundingName.Text, foundingSurname.Visible ? foundingSurname.Text : null);
         });
         foundOrganization.Name = "FoundIndependentOrganization";
         foundingType.ItemSelected += _ => RefreshFounding(ReadWorld());
         foundingName.TextChanged += _ => RefreshFounding(ReadWorld());
+        foundingSurname.TextChanged += _ => RefreshFounding(ReadWorld());
         transferRecipient = new OptionButton(); transferRow.AddChild(transferRecipient);
         transferOffer = Add(transferRow, "提出移交", () => {
             if (Selection is { } cell && transferRecipient.Selected is var index && index >= 0 && index < transferIds.Length)
@@ -166,8 +172,10 @@ public partial class HexMapPanel : VBoxContainer
     {
         foundingRow.Visible = Selection is { } cell && DemoOrganizationFounding.CanOffer(world, cell);
         if (!foundingRow.Visible || Selection is not { } position || foundingType.Selected < 0) return;
+        var kind = foundingTypes[foundingType.Selected].Kind;
+        foundingSurname.Visible = kind == OrganizationKind.Clan;
         string? error = DemoOrganizationFounding.Validate(world, world.ControlledCharacterId, position,
-            foundingTypes[foundingType.Selected].Kind, foundingName.Text);
+            kind, foundingName.Text, foundingSurname.Visible ? foundingSurname.Text : null);
         foundOrganization.Disabled = error is not null;
         foundOrganization.TooltipText = error ?? "由本人支付建舵費用，僅取得當前一格作為起始據點。";
     }
