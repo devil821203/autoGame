@@ -38,7 +38,10 @@ internal sealed class DemoSoakDiagnostics(ulong seed, int daysPerYear, long star
     private TimeSpan pause;
     private int generation0, generation1, generation2;
     private long processed, discarded;
+    private long pathSearches;
+    private double pathSearchMilliseconds;
     private double clone, decisions, validation, advance, report, snapshot, checkpoint;
+    private readonly Dictionary<SimulationEventKind, (long Count, double Milliseconds)> eventCallbacks = [];
     private long lastDay = startDay;
     private DemoSoakCounters? lastCounters;
 
@@ -53,7 +56,10 @@ internal sealed class DemoSoakDiagnostics(ulong seed, int daysPerYear, long star
         generation1 = GC.CollectionCount(1);
         generation2 = GC.CollectionCount(2);
         processed = discarded = 0;
+        pathSearches = 0;
+        pathSearchMilliseconds = 0;
         clone = decisions = validation = advance = report = snapshot = checkpoint = 0;
+        eventCallbacks.Clear();
         started = Stopwatch.GetTimestamp();
     }
 
@@ -65,6 +71,14 @@ internal sealed class DemoSoakDiagnostics(ulong seed, int daysPerYear, long star
         clone += timing.CloneMilliseconds;
         decisions += timing.AiMilliseconds;
         validation += timing.ValidationMilliseconds;
+        pathSearches += timing.DecisionPathSearchCount;
+        pathSearchMilliseconds += timing.DecisionPathSearchMilliseconds;
+        if (timing.EventCallbacks is null) return;
+        foreach (var item in timing.EventCallbacks)
+        {
+            var total = eventCallbacks.GetValueOrDefault(item.Kind);
+            eventCallbacks[item.Kind] = (total.Count + item.Count, total.Milliseconds + item.Milliseconds);
+        }
     }
 
     internal void AdvanceFinished() => advance = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
@@ -80,6 +94,11 @@ internal sealed class DemoSoakDiagnostics(ulong seed, int daysPerYear, long star
         {
             Seed = seed, Day = day, Processed = processed, Discarded = discarded, Counters = after,
             AdvanceMs = advance, CloneMs = clone, DecisionMs = decisions, AdvanceValidationMs = validation,
+            DecisionPathSearches = pathSearches, DecisionPathMs = pathSearchMilliseconds,
+            EventCallbacks = eventCallbacks.OrderBy(entry => entry.Key).Select(entry => new
+            {
+                Kind = entry.Key.ToString(), entry.Value.Count, entry.Value.Milliseconds
+            }),
             ReportMs = report, SnapshotMs = snapshot, CheckpointMs = checkpoint,
             TotalMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds,
             CpuMs = (process.TotalProcessorTime - cpu).TotalMilliseconds, AllocatedBytes = allocatedBytes,

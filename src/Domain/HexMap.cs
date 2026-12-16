@@ -246,20 +246,35 @@ public static class HexNavigation
         Search(map, from, to, avoid, null);
 
     // Keep the estimator local to a batch that does not edit or publish map tiles.
-    public sealed class DurationEstimator(HexMapState map)
+    public sealed class DurationEstimator(HexMapState map, Action<long>? recordPathTicks = null)
     {
         private readonly Dictionary<HexCoord, HexTile> tiles = map.Tiles.ToDictionary(tile => tile.Coord);
 
         public long Estimate(HexCoord from, HexCoord to, IReadOnlySet<HexCoord>? avoid = null) =>
-            Search(map, from, to, avoid, null, tiles);
+            EstimateRoute(from, to, avoid, 0);
 
-        public List<HexCoord>? Path(HexCoord from, HexCoord to, int extraStepTicks = 0) =>
-            FindPath(map, from, to, out _, null, tiles, extraStepTicks);
+        public List<HexCoord>? Path(HexCoord from, HexCoord to, int extraStepTicks = 0)
+        {
+            if (recordPathTicks is null) return FindPath(map, from, to, out _, null, tiles, extraStepTicks);
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
+            var path = FindPath(map, from, to, out _, null, tiles, extraStepTicks);
+            recordPathTicks(System.Diagnostics.Stopwatch.GetTimestamp() - started);
+            return path;
+        }
 
         public long Estimate(CharacterState actor, string target, int extraStepTicks = 0) =>
             RegionGeometry.Resolve(map, actor, target) is { } to
-                ? Search(map, Position(map, actor), to, null, null, tiles, extraStepTicks)
+                ? EstimateRoute(Position(map, actor), to, null, extraStepTicks)
                 : long.MaxValue;
+
+        private long EstimateRoute(HexCoord from, HexCoord to, IReadOnlySet<HexCoord>? avoid, int extraStepTicks)
+        {
+            if (recordPathTicks is null) return Search(map, from, to, avoid, null, tiles, extraStepTicks);
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
+            long duration = Search(map, from, to, avoid, null, tiles, extraStepTicks);
+            recordPathTicks(System.Diagnostics.Stopwatch.GetTimestamp() - started);
+            return duration;
+        }
     }
 
     public static long Duration(WorldState world, CharacterState actor, string target)

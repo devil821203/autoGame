@@ -150,7 +150,7 @@ public static class EventDecisions
         }
     }
 
-    internal static void Drain(WorldState w,IActionPlanner planner,EventScheduler queue,bool autonomous)
+    internal static void Drain(WorldState w,IActionPlanner planner,EventScheduler queue,bool autonomous, Action<long>? recordPathTicks = null)
     {
         if (w.Time?.EventDecisions is not { } mode || mode.Ready.Count == 0 ||
             !autonomous && !w.PlayerAutoSchedule && !w.Characters.Any(actor => AutonomousDecisions.RequiresManualPlayerCare(w, actor))) return;
@@ -175,7 +175,7 @@ public static class EventDecisions
         }
         mode.BudgetUsed+=selected.Count;
         AutonomousDecisions.Queue(w, new CountedPlanner(planner, mode), requestedActors: selected.Select(r => r.ActorId).ToArray(),
-            charactersById: index, budgets: readiness.Budgets);
+            charactersById: index, budgets: readiness.Budgets, recordPathTicks: recordPathTicks);
         foreach(var request in selected)
         {
             var pending=w.Pending.LastOrDefault(p=>p.Intent.ActorId==request.ActorId);

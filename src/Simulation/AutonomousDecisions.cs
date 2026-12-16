@@ -10,7 +10,8 @@ internal static class AutonomousDecisions
         PlayerControl.IsControlled(world, actor.Id);
 
     internal static void Queue(WorldState w, IActionPlanner planner, bool playerOnly = false, IReadOnlyList<string>? requestedActors = null,
-        IReadOnlyDictionary<string, CharacterState>? charactersById = null, IReadOnlyDictionary<string, ActionPointBudget>? budgets = null)
+        IReadOnlyDictionary<string, CharacterState>? charactersById = null, IReadOnlyDictionary<string, ActionPointBudget>? budgets = null,
+        Action<long>? recordPathTicks = null)
     {
         var spatial = new WorldSpatialIndex(w, charactersById);
         IEnumerable<CharacterState> sourceActors=requestedActors is null?w.Characters:requestedActors.Select(id=>spatial.ById[id]);
@@ -354,7 +355,7 @@ internal static class AutonomousDecisions
             if (!travelTimes.TryGetValue(trip, out long ticks))
             {
                 ticks = w.HexMap is { } map
-                    ? (travelEstimator ??= new(map)).Estimate(actor, destination, penalty)
+                    ? (travelEstimator ??= new(map, recordPathTicks)).Estimate(actor, destination, penalty)
                     : HexNavigation.Duration(w, actor, destination);
                 travelTimes.Add(trip, ticks);
             }
@@ -412,7 +413,7 @@ internal static class AutonomousDecisions
         }
 
         HexNavigation.DurationEstimator? TravelEstimator() =>
-            w.HexMap is { } map ? travelEstimator ??= new(map) : null;
+            w.HexMap is { } map ? travelEstimator ??= new(map, recordPathTicks) : null;
     }
 
     private static NpcPlan BuildPlan(LocalObservation o, ActionIntent intent)

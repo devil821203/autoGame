@@ -54,10 +54,13 @@ public sealed partial class SimulationEngine
             var events = state.Time!.DiscreteEvents!;
             var queue = new EventScheduler(events);
             long decisionTicks = 0;
+            int pathSearches = 0;
+            long pathTicks = 0;
+            void RecordPath(long ticks) { pathSearches++; pathTicks += ticks; }
             void DrainReadyDecisions()
             {
                 long started = System.Diagnostics.Stopwatch.GetTimestamp();
-                EventDecisions.Drain(state, planner, queue, autonomous);
+                EventDecisions.Drain(state, planner, queue, autonomous, captureEventTimings ? RecordPath : null);
                 decisionTicks += System.Diagnostics.Stopwatch.GetTimestamp() - started;
             }
             void DrainOrSchedule()
@@ -77,7 +80,7 @@ public sealed partial class SimulationEngine
                 WorldIntegrity.ValidateAdvance(state);
                 return LastAdvance = new(events.WorldTime, 0, 0, AdvanceStopReason.PlayerBattle);
             }
-            var progress = queue.AdvanceTo(targetSeconds, item =>
+            void ResolveEvent(SimulationEvent item)
             {
                 WorldPeriodEvents.ProjectClock(state);
                 if (WorldPeriodEvents.Handles(item.Kind)) { WorldPeriodEvents.Resolve(state,item,queue); }
@@ -132,7 +135,17 @@ public sealed partial class SimulationEngine
                 DrainOrSchedule();
                 TimedPending(state,actions,combatOnly:false);
                 SyncTrainingEvents(queue);
-            }, () => PlayerBattle() || (pauseForControl && PlayerControl.NeedsSelection(state)));
+            }
+            var eventTimings = captureEventTimings ? new Dictionary<SimulationEventKind, (int Count, long Ticks)>() : null;
+            void TimedEvent(SimulationEvent item)
+            {
+                long started = System.Diagnostics.Stopwatch.GetTimestamp();
+                ResolveEvent(item);
+                var total = eventTimings!.GetValueOrDefault(item.Kind);
+                eventTimings[item.Kind] = (total.Count + 1, total.Ticks + System.Diagnostics.Stopwatch.GetTimestamp() - started);
+            }
+            var progress = queue.AdvanceTo(targetSeconds, eventTimings is null ? ResolveEvent : TimedEvent,
+                () => PlayerBattle() || (pauseForControl && PlayerControl.NeedsSelection(state)));
             WorldPeriodEvents.ProjectClock(state);
             if (PlayerControl.NeedsSelection(state))
             {
@@ -145,7 +158,13 @@ public sealed partial class SimulationEngine
             double elapsed=watch.Elapsed.TotalMilliseconds;
             if(state.Time!.EventDecisions is {} decisions)LastDiagnostics=new(state.Clock.Tick,elapsed,cloneMilliseconds,decisionTicks * 1000d / System.Diagnostics.Stopwatch.Frequency,elapsed-validationStart,
                 checked((int)(decisions.Evaluations-evaluationsBefore)),events.Pending.Count,state.Trades.Count-tradesBefore,
-                state.Characters.Count-1,GC.GetAllocatedBytesForCurrentThread()-allocation,GC.GetTotalMemory(false));
+                state.Characters.Count-1,GC.GetAllocatedBytesForCurrentThread()-allocation,GC.GetTotalMemory(false))
+            {
+                EventCallbacks = eventTimings?.OrderBy(entry => entry.Key).Select(entry => new EventCallbackTiming(entry.Key,
+                    entry.Value.Count, entry.Value.Ticks * 1000d / System.Diagnostics.Stopwatch.Frequency)).ToArray(),
+                DecisionPathSearchCount = pathSearches,
+                DecisionPathSearchMilliseconds = pathTicks * 1000d / System.Diagnostics.Stopwatch.Frequency
+            };
             return LastAdvance = progress;
         }
         catch { state = original; LastDiagnostics = diagnostics; throw; }

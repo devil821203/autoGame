@@ -56,7 +56,7 @@ public static class DemoSoak
         if (stopAfterDay is <= 0 || stopAfterDay > horizonDays)
             throw new ArgumentOutOfRangeException(nameof(stopAfterDay));
         long engineStarted = diagnostics ? Stopwatch.GetTimestamp() : 0;
-        SimulationEngine? engine = new SimulationEngine(world);
+        SimulationEngine? engine = new SimulationEngine(world, captureEventTimings: diagnostics);
         long time = engine.WorldTimeSeconds!.Value;
         long horizon = checked(dayLength * horizonDays);
         long end = stopAfterDay is { } stopDay ? checked(dayLength * stopDay) : horizon;
@@ -155,7 +155,7 @@ public static class DemoSoak
                 var verified = PublishCheckpoint(store, ref snapshot, checkpoint,
                     milestone ? Path.Combine(root, $"year-{day / daysPerYear}.sqlite") : null);
                 if (time < end && verified is not null)
-                    engine = new SimulationEngine(verified);
+                    engine = new SimulationEngine(verified, captureEventTimings: diagnostics);
                 meter?.CheckpointFinished(checkpointStarted);
             }
             if (!alreadyReported)

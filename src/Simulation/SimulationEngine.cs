@@ -9,11 +9,13 @@ public sealed partial class SimulationEngine
     private readonly object gate = new();
     private WorldState state;
     private readonly IActionPlanner planner;
+    private readonly bool captureEventTimings;
     public TickDiagnostics? LastDiagnostics { get; private set; }
 
-    public SimulationEngine(WorldState initial, IActionPlanner? planner = null)
+    public SimulationEngine(WorldState initial, IActionPlanner? planner = null, bool captureEventTimings = false)
     {
         this.planner = planner ?? new UtilityPlanner();
+        this.captureEventTimings = captureEventTimings;
         state = WorldCodec.Clone(initial);
         Inventory.BeginFrame(state);
         WorldIntegrity.Validate(state);
