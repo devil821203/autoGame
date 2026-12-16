@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory)][string]$Archive,
     [Parameter(Mandatory)][string]$EvidenceDirectory,
     [switch]$VerifyDisplayPreferences
