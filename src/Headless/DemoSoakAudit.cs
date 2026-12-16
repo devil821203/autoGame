@@ -68,6 +68,7 @@ public static class DemoSoakAudit
     private sealed record PeriodStock(string Item, long Available, long Reserved, long Circulating,
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
         long InPrivateStorage = 0);
+    private sealed record DaySpan(int FirstDay, int LastDay);
     private sealed record PeriodReport(string Period, int FirstDay, int LastDay, bool Complete, long Decisions,
         int DaysWithOrderFills, int DaysWithPositiveEcologyGroup, int ClosingResidents, int ClosingPopulation,
         PeriodStock[] ClosingResources, int WildlifeReportedDays, int DaysWithSmallGame,
@@ -448,6 +449,8 @@ public static class DemoSoakAudit
         var previousFills = new Dictionary<(string Venue, string Resource), MarketFill>();
         var previousResources = new SortedDictionary<string, DemoResourceAudit.ResourceTotals>(StringComparer.Ordinal);
         var legacyFlows = new SortedDictionary<string, LegacyResourceFlow>(StringComparer.Ordinal);
+        var ecologyGaps = new List<DaySpan>();
+        var smallGameGaps = new List<DaySpan>();
         PeriodWindow[]? periods = periodYear is int yearDays ? [new("30-day", 30), new("year", yearDays)] : null;
         for (int day = 1; day <= days; day++)
         {
@@ -498,12 +501,20 @@ public static class DemoSoakAudit
                     throw new InvalidDataException($"Invalid ecology population: {path}");
                 hasPositivePopulation |= count > 0;
             }
-            if (!hasPositivePopulation) daysWithoutEcologyGroups++;
+            if (!hasPositivePopulation)
+            {
+                daysWithoutEcologyGroups++;
+                ExtendGap(ecologyGaps, day);
+            }
             var wildlife = ReadWildlife(row, path);
             if (wildlife is not null)
             {
                 wildlifeReportedDays++;
-                if (wildlife.SmallGame.All(region => region.CellsWithGame == 0)) daysWithoutSmallGame++;
+                if (wildlife.SmallGame.All(region => region.CellsWithGame == 0))
+                {
+                    daysWithoutSmallGame++;
+                    ExtendGap(smallGameGaps, day);
+                }
             }
             if (row.GetProperty("LastTrades").GetArrayLength() > 0) firstMarketTradeDay ??= day;
             if (!legacy && orderBookFills.ValueKind != JsonValueKind.Array)
@@ -603,8 +614,10 @@ public static class DemoSoakAudit
             LivingResidents=legacyDays == 0 ? new { Minimum=minimumResidents, Maximum=maximumResidents } : null,
             SettlementPopulation=new { Minimum=minimumPopulation, Maximum=maximumPopulation },
             DaysWithoutPositiveEcologyGroup=daysWithoutEcologyGroups, FirstMarketTradeDay=firstMarketTradeDay,
+            PositiveEcologyGroupGaps=ecologyGaps,
             WildlifeReportedDays=wildlifeReportedDays,
             DaysWithoutSmallGame=wildlifeReportedDays == 0 ? (int?)null : daysWithoutSmallGame,
+            SmallGameGaps=wildlifeReportedDays == 0 ? null : smallGameGaps,
             FirstOrderFillDay=legacyDays == 0 ? firstOrderFillDay : null,
             LastOrderFillDay=legacyDays == 0 ? lastOrderFillDay : null,
             DaysWithOrderFills=legacyDays == 0 ? (int?)daysWithOrderFills : null,
@@ -629,5 +642,12 @@ public static class DemoSoakAudit
             partial["ClosingResourceLedgerTotals"] = JsonSerializer.SerializeToNode(previousResources.Values
                 .Select(resource => new { resource.Item, resource.Sources, resource.Consumed, resource.Circulating }));
         Console.WriteLine(partial.ToJsonString());
+    }
+
+    private static void ExtendGap(List<DaySpan> gaps, int day)
+    {
+        if (gaps.Count > 0 && gaps[^1].LastDay == day - 1)
+            gaps[^1] = gaps[^1] with { LastDay = day };
+        else gaps.Add(new(day, day));
     }
 }

@@ -434,7 +434,13 @@ internal static class BatchMeasurementTests
                 Cultivation.Headless.DemoSoakAudit.PeriodReports(temp.FullName, seed, 3, daysPerYear: 2);
             }
             finally { Console.SetOut(originalOutput); }
-            var periods = JsonNode.Parse(periodOutput.ToString())!["Periods"]!.AsArray();
+            var finalReport = JsonNode.Parse(periodOutput.ToString())!;
+            var ecologyGap = finalReport["Summary"]!["PositiveEcologyGroupGaps"]!.AsArray().Single()!;
+            var smallGameGap = finalReport["Summary"]!["SmallGameGaps"]!.AsArray().Single()!;
+            Check(ecologyGap["FirstDay"]!.GetValue<int>() == 1 && ecologyGap["LastDay"]!.GetValue<int>() == 3 &&
+                smallGameGap["FirstDay"]!.GetValue<int>() == 3 && smallGameGap["LastDay"]!.GetValue<int>() == 3,
+                "The audit joined unreported wildlife coverage to an actual gap or misidentified the positive group gap.");
+            var periods = finalReport["Periods"]!.AsArray();
             var annual = periods.Where(period => period!["Period"]!.GetValue<string>() == "year").ToArray();
             Check(annual.Length == 2 && annual[0]!["Complete"]!.GetValue<bool>() &&
                 annual[0]!["Decisions"]!.GetValue<long>() == 2 &&
