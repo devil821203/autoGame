@@ -132,14 +132,17 @@ public static class WorldIntegrity
         if (world.SchemaVersion != WorldState.CurrentSchemaVersion || world.Clock.Tick < 0 || world.Clock.SimulatedSecondsPerTick <= 0 || world.RandomState == 0)
             throw new InvalidDataException("Unsupported schema or invalid clock/random state.");
         var ownerSet = world.Characters.Select(c => c.Id).Concat(world.Organizations.Select(o => o.Id)).ToHashSet(StringComparer.Ordinal);
+        HashSet<long>? notifiedSequences = null;
         if (world.Notifications.Count > 0)
         {
-            var notifiedSequences = world.Notifications.Select(n => n.EventSequence).ToHashSet();
-            var notificationEvents = world.Events.Where(e => e.Kind == "ResourceRegenerated" &&
-                notifiedSequences.Contains(e.Sequence)).ToLookup(e => e.Sequence);
-            if (world.Notifications.Distinct().Count() != world.Notifications.Count || world.Notifications.Any(n =>
-                !characters.Contains(n.RecipientId) || notificationEvents[n.EventSequence].Count() != 1))
-                throw new InvalidDataException("Invalid world notification source or recipient");
+            var unique = new HashSet<WorldNotification>();
+            notifiedSequences = [];
+            foreach (var notification in world.Notifications)
+            {
+                if (!characters.Contains(notification.RecipientId) || !unique.Add(notification))
+                    throw new InvalidDataException("Invalid world notification source or recipient");
+                notifiedSequences.Add(notification.EventSequence);
+            }
         }
         var rules = world.Rules;
         if (world.Characters.Any(c => !double.IsFinite(c.SectAffinity) || c.SectAffinity is < 0 or > 1)) throw new InvalidDataException("Invalid sect affinity.");
@@ -179,7 +182,7 @@ public static class WorldIntegrity
         if (ownerSet.Any(id => string.IsNullOrWhiteSpace(id) || id.StartsWith("$", StringComparison.Ordinal)) ||
             ownerSet.Count != world.Characters.Count + world.Organizations.Count || !characters.Contains(world.ControlledCharacterId))
             throw new InvalidDataException("Invalid owners or player assignment.");
-        ValidateSequences(world);
+        ValidateSequences(world, notifiedSequences);
         if (processedIntents.Count != world.ProcessedIntentIds.Count)
             throw new InvalidDataException("Duplicate processed IDs.");
         var balances = new Dictionary<(string, string), long>();
@@ -436,7 +439,7 @@ public static class WorldIntegrity
         NonAggressionPacts.ValidateHistory(world, processedIntents);
     }
 
-    private static void ValidateSequences(WorldState world)
+    private static void ValidateSequences(WorldState world, HashSet<long>? notifiedSequences)
     {
         long end = world.NextSequence;
         long total = (long)world.Ledger.Count + world.Events.Count + world.Pending.Count + world.Scheduled.Count;
@@ -444,7 +447,12 @@ public static class WorldIntegrity
         var dense = end is > 0 and <= int.MaxValue && end <= 8 * total ? new BitArray((int)end) : null;
         var sparse = dense is null ? new HashSet<long>((int)Math.Min(total, int.MaxValue)) : null;
         foreach (var entry in world.Ledger) Check(entry.Sequence);
-        foreach (var entry in world.Events) Check(entry.Sequence);
+        foreach (var entry in world.Events)
+        {
+            Check(entry.Sequence);
+            if (notifiedSequences is { Count: > 0 } && entry.Kind == "ResourceRegenerated") notifiedSequences.Remove(entry.Sequence);
+        }
+        if (notifiedSequences is { Count: > 0 }) throw new InvalidDataException("Invalid world notification source or recipient");
         foreach (var entry in world.Pending) Check(entry.Sequence);
         foreach (var entry in world.Scheduled) Check(entry.Sequence);
 

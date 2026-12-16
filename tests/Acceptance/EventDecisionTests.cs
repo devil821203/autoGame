@@ -90,6 +90,31 @@ internal static class EventDecisionTests
         e.Step(false);
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("D11 resource notification sources require unique sequence and matching recipients", () =>
+        {
+            var valid = AutonomousWorld.Create();
+            var regenerated = new WorldEvent(valid.NextSequence++, 0, "notify-resource", "ResourceRegenerated", "herb");
+            valid.Events.Add(regenerated);
+            valid.Notifications.Add(new(regenerated.Sequence, "player"));
+            valid.Notifications.Add(new(regenerated.Sequence, "npc:00"));
+            WorldIntegrity.Validate(valid);
+
+            foreach (var (damage, errorText) in new (Action<WorldState>, string)[]
+            {
+                (world => world.Events.Clear(), "Invalid world notification"),
+                (world => world.Events[0] = regenerated with { Kind = "Gathered" }, "Invalid world notification"),
+                (world => world.Notifications[0] = new(regenerated.Sequence, "unknown"), "Invalid world notification"),
+                (world => world.Notifications.Add(world.Notifications[0]), "Invalid world notification"),
+                (world => world.Events.Add(regenerated), "Invalid sequence state")
+            })
+            {
+                var invalid = WorldCodec.Clone(valid);
+                damage(invalid);
+                try { WorldIntegrity.Validate(invalid); }
+                catch (InvalidDataException error) when (error.Message.Contains(errorText, StringComparison.Ordinal)) { continue; }
+                throw new Exception("The notification sequence claimed a missing, invalid or duplicate source or recipient.");
+            }
+        }),
         ("R2 terminal event lookup still rejects missing and duplicate mission receipts", () =>
         {
             var world = MissionAct(MissionWorld(false), ActionKind.PublishMission);
