@@ -28,6 +28,52 @@ internal static class MarketOrderTests
     private static void Start(SimulationEngine e,ActionIntent i){Check(ActionValidator.Validate(e.Snapshot(),i) is null,"Invalid fixture: "+ActionValidator.Validate(e.Snapshot(),i));e.Submit(i);e.AdvanceTo(e.WorldTimeSeconds!.Value);Check(e.Snapshot().Time!.ActionRuntime!.Actions.ContainsKey(i.Id),"Command rejected");}
     private static void Finish(SimulationEngine e)=>e.AdvanceTo(e.WorldTimeSeconds!.Value+600);
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("R07 legacy market buys and sells use the actual personal payer and inventory", () =>
+        {
+            var world = AutonomousWorld.Create();
+            int index = world.Characters.FindIndex(item => item.Id == world.ControlledCharacterId);
+            var player = world.Characters[index];
+            foreach (string item in new[] { "herb", "spirit-stone" })
+                world.Ledger.Add(new(world.NextSequence++, 0, "legacy-reserve-fixture", "$genesis", player.Id, item, 100, "Genesis"));
+            world.Characters[index] = player with { InventoryGoals =
+            [
+                new(InventoryGoalHorizon.Short, "herb", Inventory.Balance(world, player.Id, "herb")),
+                new(InventoryGoalHorizon.Long, "spirit-stone", Inventory.Balance(world, player.Id, "spirit-stone"))
+            ] };
+            var actors = world.Characters.ToDictionary(item => item.Id);
+            var buy = new ActionIntent("legacy-cash", player.Id, "market", "herb", 1, 0, DecisionSource.Player, ActionKind.Buy,
+                OrganizationId: "sect");
+            var sell = buy with { Id = "legacy-stock", Kind = ActionKind.Sell };
+            Check(ActionValidator.Validate(world, buy) is null && ActionValidator.Validate(world, sell) is null &&
+                ActionValidator.ValidateDecision(world, buy, actors, null)?.Contains("錢財", StringComparison.Ordinal) == true &&
+                ActionValidator.ValidateDecision(world, sell, actors, null)?.Contains("庫存", StringComparison.Ordinal) == true,
+                "Personnel trading through the legacy market could override either reserve with an unused organization field");
+        }),
+        ("R07 autonomous bids preserve personal money while explicit orders may spend it", () =>
+        {
+            var engine = new SimulationEngine(Fresh());
+            const string actor = "player";
+            var bid = Post("cash-reserve-bid", actor, true, 6, quantity: 2);
+            long cash = Inventory.Balance(engine.Snapshot(), actor, "spirit-stone");
+            var goal = new InventoryGoal(InventoryGoalHorizon.Long, "spirit-stone", cash - 11);
+            var priorities = AutonomousPriority.Preset();
+            engine.SavePlayerStrategy(actor, priorities, [goal]);
+            var world = engine.Snapshot();
+            Check(ActionValidator.ValidateDecision(world, bid, world.Characters.ToDictionary(item => item.Id), null)?
+                .Contains("錢財", StringComparison.Ordinal) == true && ActionValidator.Validate(world, bid) is null,
+                "The automated bid spent past the money reserve or the manual order was rejected");
+            engine.SavePlayerStrategy(actor, priorities, [goal with { Quantity = cash - 12 }]);
+            world = engine.Snapshot();
+            Check(ActionValidator.ValidateDecision(world, bid, world.Characters.ToDictionary(item => item.Id), null) is null,
+                "A bid leaving exactly the requested money reserve was blocked");
+            Start(engine, bid);
+            engine.SavePlayerStrategy(actor, priorities, [goal with { Quantity = cash }]);
+            Finish(engine);
+            var settled = engine.Snapshot();
+            Check(settled.Time!.MarketOrders!.Orders[bid.Id] is { Phase: MarketOrderPhase.Open, EscrowRemaining: 12 } &&
+                Inventory.Balance(settled, actor, "spirit-stone") == cash - 12,
+                "Updating the reserve after escrow changed an accepted bid");
+        }),
         ("R07 manual orders can override a stock goal, while later goals do not cancel accepted orders", () =>
         {
             var engine = new SimulationEngine(Fresh());

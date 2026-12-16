@@ -2119,6 +2119,12 @@ internal static class HexWorldTests
             Check(poor.Time!.TravelRations!.Needed(traveler.Id, 2) == 2 &&
                 partial is { Kind: ActionKind.SettlementBuy, Quantity: 1 } && partial.Plan?.ResumeTravelTarget == longer.TargetId,
                 "A traveler who could not pay for the entire trip skipped the one affordable ration");
+            var saving = WorldCodec.Clone(world);
+            saving.Events.Add(new(saving.NextSequence++, saving.Clock.Tick, "s04-saving-traveler-route", "HexArrived", $"{traveler.Id}:{hidden}"));
+            var savingTraveler = traveler with { InventoryGoals = [new(InventoryGoalHorizon.Long, "spirit-stone", cash - unitPrice)] };
+            saving.Characters[index] = savingTraveler;
+            Check(DemoTravelMeals.LocalProvision(saving, savingTraveler, longer) is { Kind: ActionKind.SettlementBuy, Quantity: 1 },
+                "A planned ration purchase failed to use just the funds above the saved money reserve");
             var poorEngine = new SimulationEngine(poor);
             poorEngine.Submit(partial!);
             poorEngine.AdvanceTo(4 * DiscreteTime.SecondsPerStep(poor));

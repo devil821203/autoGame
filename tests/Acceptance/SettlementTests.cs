@@ -784,6 +784,12 @@ internal static class SettlementTests
             Check(SettlementShopTaxes.PurchaseQuote(before, purchase) == (60L, 3L), "Full influence erased tax or earned no limited relief");
             long buyerCash = Inventory.Balance(before, actor.Id, "spirit-stone");
             long villageCash = Inventory.Balance(before, town.OrganizationId, "spirit-stone");
+            engine.SavePlayerStrategy(actor.Id, AutonomousPriority.Preset(),
+                [new(InventoryGoalHorizon.Long, "spirit-stone", buyerCash - 60)]);
+            before = engine.Snapshot();
+            Check(ActionValidator.ValidateDecision(before, purchase, before.Characters.ToDictionary(item => item.Id), null)?
+                .Contains("錢財", StringComparison.Ordinal) == true && ActionValidator.Validate(before, purchase) is null,
+                "The autonomous purchaser ignored the tax when protecting money, or manual purchase was blocked");
             var executed = engine.ExecutePlayerActivity(purchase);
             Check(executed.Accepted, executed.Reason);
             for (int step = 0; step < 8 && !engine.Snapshot().Ledger.Any(row => row.ActionId == purchase.Id && row.Reason == SettlementShopTaxes.PaymentReason); step++)

@@ -22,7 +22,7 @@ public static class ExternalMarketActions
     }
     public static bool Handles(ActionKind k)=>k is ActionKind.ExternalMarketBuy or ActionKind.ExternalMarketSell;
     public static string Owner(ActionIntent i)=>i.OrganizationId??i.ActorId;
-    public static string? Validate(WorldState w,ActionIntent i)
+    public static string? Validate(WorldState w,ActionIntent i, CharacterState? personalReserves = null)
     {
         if(w.ExternalMarket is not { } market||i.TargetId!=market.Rules.SettlementId||i.Quantity<=0||i.DurationTicks!=0||i.MissionId is not null)return "External market unavailable or invalid order";
         var actor=w.Characters.Single(c=>c.Id==i.ActorId);
@@ -41,7 +41,10 @@ public static class ExternalMarketActions
         if(total<1)return "Batch price below one money";
         if(i.LimitPrice is { } limit&&(buy?total>limit:total<limit))return "External market total beyond limit";
         string owner=Owner(i);
-        if(Inventory.Balance(w,owner,buy?"spirit-stone":i.ResourceId)<(buy?total:i.Quantity))return "Insufficient trader funds or stock";
+        long spendable = Inventory.Balance(w, owner, buy ? "spirit-stone" : i.ResourceId);
+        if(spendable<(buy?total:i.Quantity))return "Insufficient trader funds or stock";
+        if (buy && owner == i.ActorId && ActionValidator.WouldSpendPersonalSavings(personalReserves, spendable, total))
+            return ActionValidator.PersonalSavingsError;
         if(!InventoryCapacity.CanReceive(w,owner,buy?i.ResourceId:"spirit-stone",buy?i.Quantity:total)||
             !InventoryCapacity.CanReceive(w,"consumed",buy?"spirit-stone":i.ResourceId,buy?total:i.Quantity))return "External market inventory overflow";
         return null;

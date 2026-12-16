@@ -9,7 +9,7 @@ internal static class SettlementActions
     internal static bool Handles(ActionKind k) => k is ActionKind.SetSettlementEmployees or
         ActionKind.SettlementBuy or ActionKind.SettlementSell or ActionKind.SettlementBarter or ActionKind.SupportSettlement or ActionKind.UpgradeSettlement or ActionKind.BuildSettlement or ActionKind.CreateOrganizationSite or ActionKind.UpgradeOrganizationSite or ActionKind.UpgradeSettlementBuilding;
 
-    internal static string? Validate(WorldState w, ActionIntent i)
+    internal static string? Validate(WorldState w, ActionIntent i, CharacterState? personalReserves = null)
     {
         if (w.SettlementRules is not { } r || w.Time is null || i.DurationTicks != 0)
             return "Settlement economy unavailable or invalid duration";
@@ -84,8 +84,12 @@ internal static class SettlementActions
             return "Settlement treasury capacity exceeded";
         if (!buy && tax > 0 && !InventoryCapacity.CanReceive(w, seller, "spirit-stone", subtotal))
             return "Seller currency capacity exceeded";
-        return SettlementDailyEconomy.Available(w,s,seller,i.ResourceId) < i.Quantity ? "Insufficient shop or seller stock" :
-            SettlementDailyEconomy.Available(w,s,buyer,"spirit-stone") < subtotal + (buy ? tax : 0) ? "Insufficient buyer funds" : null;
+        if (SettlementDailyEconomy.Available(w, s, seller, i.ResourceId) < i.Quantity) return "Insufficient shop or seller stock";
+        long total = subtotal + (buy ? tax : 0);
+        long spendable = SettlementDailyEconomy.Available(w, s, buyer, "spirit-stone");
+        if (spendable < total) return "Insufficient buyer funds";
+        return buy && ActionValidator.WouldSpendPersonalSavings(personalReserves, spendable, total)
+            ? ActionValidator.PersonalSavingsError : null;
     }
 
     private static string? ValidateBarter(WorldState w, SettlementState s, ActionIntent intent, SettlementShopPrice requested, string shop)

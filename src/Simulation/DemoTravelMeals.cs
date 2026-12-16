@@ -57,7 +57,7 @@ internal static class DemoTravelMeals
         string? detour = null;
         if (provision is null && allowDetour && meals.Rules.MaximumDetourSteps > 0 && CanCarry(foodWeight) &&
             world.SettlementRules?.Prices.SingleOrDefault(price => price.Item == Food) is { } foodPrice &&
-            Inventory.Balance(world, actor.Id, "spirit-stone") >= foodPrice.Sell)
+            CanAffordDetour(foodPrice.Sell))
         {
             var stop = Detour(world, map, routes, actor, here, destination, path.Count, burdenTicks, meals.Rules.MaximumDetourSteps);
             if (stop is { } market)
@@ -102,7 +102,13 @@ internal static class DemoTravelMeals
 
         bool CanBuy(ActionIntent request) => CanCarry((decimal)request.Quantity * foodWeight) &&
             InventoryCapacity.CanReceive(world, actor.Id, Food, request.Quantity) &&
-            SettlementActions.Validate(world, request) is null;
+            SettlementActions.Validate(world, request, actor) is null;
+
+        bool CanAffordDetour(long price)
+        {
+            long cash = Inventory.Balance(world, actor.Id, "spirit-stone");
+            return cash >= price && !ActionValidator.WouldSpendPersonalSavings(actor, cash, price);
+        }
     }
 
     private static (string SettlementId, HexCoord Cell)? Detour(WorldState world, HexMapState map,

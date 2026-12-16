@@ -50,7 +50,7 @@ public static class MarketOrders
         if(i.OrganizationId is {} org&&(!w.Organizations.Any(o=>o.Id==org&&o.LeaderId==actor.Id)||actor.OrganizationId!=org))return "Organization order requires its own leader";
         return null;
     }
-    internal static string? Validate(WorldState w,ActionIntent i)
+    internal static string? Validate(WorldState w,ActionIntent i, CharacterState? personalReserves = null)
     {
         if(w.Time?.MarketOrders is not {} market)return "R5 order book not enabled";
         if(i.DurationTicks!=0||i.MissionId is not null||i.Offer is not null||i.Policy is not null||i.StockReservation is not null||i.SocialOfferId is not null)return "Unexpected order payload";
@@ -68,6 +68,8 @@ public static class MarketOrders
             string owner = i.OrganizationId ?? i.ActorId;
             long spendable = i.Kind == ActionKind.PlaceMarketBuy ? Inventory.Balance(w, owner, "spirit-stone") : SellableStock(w, owner, i.ResourceId);
             if(spendable<amount)return "Insufficient unreserved order assets";
+            if (i.Kind == ActionKind.PlaceMarketBuy && owner == i.ActorId &&
+                ActionValidator.WouldSpendPersonalSavings(personalReserves, spendable, amount)) return ActionValidator.PersonalSavingsError;
             _=checked(Now(w)+Duration(w)+checked(market.Settings.Rules.DefaultExpiryDays*w.Time.Rules.TicksPerDay*DiscreteTime.SecondsPerStep(w)));
         }catch(OverflowException){return "Order value or expiry overflow";}
         return null;

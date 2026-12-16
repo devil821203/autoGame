@@ -21,6 +21,21 @@ internal static class ExternalMarketTests
         e.Submit(i);e.Step();e.Step();return e.Snapshot();
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("R07 personal external purchases honor the configured money reserve", () =>
+        {
+            var world = Fixture();
+            string actor = world.ControlledCharacterId;
+            var order = Intent(world, "external-cash-reserve", ActionKind.ExternalMarketBuy, "wood", 2);
+            long cash = Inventory.Balance(world, actor, "spirit-stone");
+            int index = world.Characters.FindIndex(item => item.Id == actor);
+            world.Characters[index] = world.Characters[index] with
+            {
+                InventoryGoals = [new(InventoryGoalHorizon.Long, "spirit-stone", cash - 7)]
+            };
+            Check(ActionValidator.ValidateDecision(world, order, world.Characters.ToDictionary(item => item.Id), null)?
+                .Contains("錢財", StringComparison.Ordinal) == true && ActionValidator.Validate(world, order) is null,
+                "The external purchase ignored its full batch price or blocked a manual override");
+        }),
         ("External market prices reuse configured baselines, exclude currency and round whole batches",()=>{
             var w=Fixture();var prices=w.ExternalMarket!.Rules.BasePrices;
             Check(prices["food"]==1&&prices["wood"]==2&&prices["mineral"]==3&&prices["herb"]==4&&prices["ointment"]==12&&prices["bleeding-powder"]==17&&prices["iron-sword"]==20&&prices["leather-armor"]==23,"Baseline derivation differs");

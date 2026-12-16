@@ -4,6 +4,8 @@ namespace Cultivation.Simulation;
 
 public static class ActionValidator
 {
+    internal const string PersonalSavingsError = "自主購買須保留目前設定的錢財。";
+
     public static string? Validate(WorldState world, ActionIntent intent)
         => ValidateCore(world, intent, true);
 
@@ -51,8 +53,9 @@ public static class ActionValidator
         if (actor is null) return "Unknown actor";
         if (EquipmentProtection.Blocks(actor, intent, autonomous || intent.Source == DecisionSource.Npc))
             return "裝備已鎖定，請手動解鎖後再更換或移轉。";
-        if ((autonomous || intent.Source == DecisionSource.Npc) && world.Time?.CompletingActionId != intent.Id &&
-            WouldSpendPersonalTradeReserve(world, actor, intent))
+        var reserves = (autonomous || intent.Source == DecisionSource.Npc) && world.Time?.CompletingActionId != intent.Id &&
+            actor.InventoryGoals is { Count: > 0 } ? actor : null;
+        if (reserves is not null && WouldSpendPersonalTradeReserve(world, reserves, intent))
             return "自主交易須保留目前的個人庫存目標。";
         if (DemoStoragePouchActions.BlocksOutbound(world, intent)) return "須先取出袋內物品，再移轉最後一個儲物袋。";
         if (DemoNaturalDeath.IsDead(actor)) return "角色已壽終，無法行動。";
@@ -101,13 +104,13 @@ public static class ActionValidator
         if (DemoStoragePouchActions.Handles(intent.Kind)) return DemoStoragePouchActions.Validate(world, intent, actor);
         if (intent.Kind == ActionKind.OpenPrivateClinic) return DemoClinicActions.ValidateOpening(world, intent, actor);
         if (intent.Kind == ActionKind.Rest) return null;
-        if(MarketOrders.Handles(intent.Kind))return MarketOrders.Validate(world,intent);
+        if(MarketOrders.Handles(intent.Kind))return MarketOrders.Validate(world,intent,reserves);
         if (intent.Kind == ActionKind.Wait) return world.Time?.ActionDriven is null || intent.TargetId != intent.ActorId || intent.ResourceId != "time" ||
             intent.Quantity != 1 || intent.DurationTicks != 0 || intent.MissionId is not null ? "Invalid wait action" : null;
         if(intent.Kind==ActionKind.InvestSettlementPopulation)return PopulationInvestmentActions.Validate(world,intent);
         if(OrganizationLaborActions.Handles(intent.Kind))return OrganizationLaborActions.Validate(world,intent);
-        if (ExternalMarketActions.Handles(intent.Kind)) return ExternalMarketActions.Validate(world,intent);
-        if (SettlementActions.Handles(intent.Kind)) return SettlementActions.Validate(world, intent);
+        if (ExternalMarketActions.Handles(intent.Kind)) return ExternalMarketActions.Validate(world,intent,reserves);
+        if (SettlementActions.Handles(intent.Kind)) return SettlementActions.Validate(world, intent, reserves);
         if (intent.Kind == ActionKind.Travel) return TravelActions.Validate(world, intent);
         if (HexBuildingActions.Handles(intent.Kind)) return HexBuildingActions.Validate(world, intent,checkLocation);
         if (intent.Kind == ActionKind.Transfer && intent.ResourceId == "contribution") return "Contribution is non-transferable";
@@ -131,7 +134,7 @@ public static class ActionValidator
             long duration = ProductionActions.Duration(world, intent.Kind);
             if (duration >= mission.DeadlineTick - world.Clock.Tick - 1) return "Mission plan cannot finish before deadline";
         }
-        if (intent.Kind != ActionKind.Transfer) return ProductionActions.Validate(world, intent);
+        if (intent.Kind != ActionKind.Transfer) return ProductionActions.Validate(world, intent, reserves);
         if (intent.TargetId == intent.ActorId) return "Self transfer is not allowed";
         if (DemoSpiritDeposits.IsDepositAccount(intent.TargetId)) return "地質礦藏無法存入貨物。";
         if (!world.Characters.Any(c => c.Id == intent.TargetId) && !world.Organizations.Any(o => o.Id == intent.TargetId)) return "Unknown recipient";
@@ -145,7 +148,7 @@ public static class ActionValidator
 
     private static bool WouldSpendPersonalTradeReserve(WorldState world, CharacterState actor, ActionIntent intent)
     {
-        if (actor.InventoryGoals is not { Count: > 0 } || intent.OrganizationId is not null) return false;
+        if (intent.OrganizationId is not null && (intent.Kind is ActionKind.PlaceMarketSell or ActionKind.ExternalMarketSell)) return false;
         var (item, quantity) = intent.Kind switch
         {
             ActionKind.Sell or ActionKind.PlaceMarketSell or ActionKind.SettlementSell or ActionKind.ExternalMarketSell =>
@@ -158,6 +161,13 @@ public static class ActionValidator
         if (reserve <= 0) return false;
         long balance = Inventory.Balance(world, actor.Id, item);
         return balance < reserve || quantity > balance - reserve;
+    }
+
+    internal static bool WouldSpendPersonalSavings(CharacterState? actor, long cash, long price)
+    {
+        if (actor is null) return false;
+        long minimum = InventoryGoal.MinimumHeld(actor, "spirit-stone");
+        return minimum > 0 && price > cash - minimum;
     }
 }
 

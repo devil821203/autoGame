@@ -17,7 +17,7 @@ internal static class ProductionActions
         _ => 0
     };
 
-    internal static string? Validate(WorldState w, ActionIntent i)
+    internal static string? Validate(WorldState w, ActionIntent i, CharacterState? personalReserves = null)
     {
         if (!Enum.IsDefined(i.Kind) || i.Quantity != 1 || i.DurationTicks != 0) return "Invalid production action";
         if (w.Scheduled.Any(t => t.Intent.ActorId == i.ActorId)) return "Actor busy";
@@ -42,7 +42,10 @@ internal static class ProductionActions
         if (i.LimitPrice is not null && (i.Kind == ActionKind.Buy ? price > i.LimitPrice : price < i.LimitPrice)) return "Quote moved beyond limit";
         string buyer = i.Kind == ActionKind.Buy ? i.ActorId : "market";
         string seller = i.Kind == ActionKind.Buy ? "market" : i.ActorId;
-        if (Balance(buyer, "spirit-stone") < price || Balance(seller, i.ResourceId) < 1) return "Insufficient market funds or stock";
+        long spendable = Balance(buyer, "spirit-stone");
+        if (spendable < price || Balance(seller, i.ResourceId) < 1) return "Insufficient market funds or stock";
+        if (i.Kind == ActionKind.Buy && ActionValidator.WouldSpendPersonalSavings(personalReserves, spendable, price))
+            return ActionValidator.PersonalSavingsError;
         if (!InventoryCapacity.CanReceive(w, seller, "spirit-stone", price) || !InventoryCapacity.CanReceive(w, buyer, i.ResourceId, 1)) return "Trade capacity exceeded";
         return null;
     }
