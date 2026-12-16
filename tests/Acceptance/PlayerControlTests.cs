@@ -42,7 +42,8 @@ internal static class PlayerControlTests
             string recipient = world.Characters.First(actor => actor.Id != player && !actor.Hostile && actor.MonsterKind == MonsterKind.None).Id;
             long cash = Inventory.Balance(world, player, "spirit-stone");
             Check(cash > 0, "Fixture requires finite funds");
-            var abandoned = new ActionIntent("ordinary-before-direct", player, recipient, "spirit-stone", cash, 0, DecisionSource.Player);
+            world.Ledger.Add(new(world.NextSequence++, 0, "routine-food-fixture", "$genesis", player, "food", 3, "Genesis"));
+            var abandoned = new ActionIntent("ordinary-before-direct", player, recipient, "food", 3, 0, DecisionSource.Player);
             world.Pending.Add(new(world.NextSequence++, abandoned) { PlayerAutonomy = true });
             var paused = new SimulationEngine(world);
             paused.SetPlayerAutonomy(false);
@@ -54,7 +55,7 @@ internal static class PlayerControlTests
             var goal = new InventoryGoal(InventoryGoalHorizon.Short, "herb", 1);
             engine.SavePlayerStrategy(player, priorities, [goal]);
             engine.SetPlayerAutonomy(true);
-            var order = abandoned with { Id = "first-directed-transfer", Quantity = 1 };
+            var order = abandoned with { Id = "first-directed-transfer", ResourceId = "spirit-stone", Quantity = 1 };
             string before = WorldCodec.Digest(engine.Snapshot());
             Check(!engine.ExecutePlayerActivity(order with { Quantity = cash + 1 }).Accepted &&
                 WorldCodec.Digest(engine.Snapshot()) == before, "An invalid explicit command discarded existing work or moved resources");

@@ -69,11 +69,14 @@ public sealed partial class SimulationEngine
         world.Pending.RemoveAll(queued => queued.PlayerAutonomy && queued.Intent.ActorId == actorId &&
             IsRoutinePlayerChoice(queued.Intent));
 
-    private static bool IsRoutinePlayerChoice(ActionIntent candidate) =>
-        AutonomousActionCategories.For(candidate.Kind) is not (AutonomousActionCategory.Survival or
-            AutonomousActionCategory.Treatment or AutonomousActionCategory.Rest) &&
-        candidate.ResourceId is not ("food" or "ointment" or "bleeding-powder") &&
-        candidate.Plan?.ResumeTravelTarget is null;
+    private static bool IsRoutinePlayerChoice(ActionIntent candidate)
+    {
+        bool supplyPurchase = candidate.Kind is (ActionKind.Buy or ActionKind.SettlementBuy or ActionKind.ExternalMarketBuy or ActionKind.PlaceMarketBuy) &&
+            candidate.ResourceId is ("food" or "ointment" or "bleeding-powder");
+        return AutonomousActionCategories.For(candidate.Kind) is not (AutonomousActionCategory.Survival or
+                AutonomousActionCategory.Treatment or AutonomousActionCategory.Rest) &&
+            !supplyPurchase && candidate.Plan?.ResumeTravelTarget is null;
+    }
 
     private static bool PlayerActivityBusy(WorldState w)
     {
