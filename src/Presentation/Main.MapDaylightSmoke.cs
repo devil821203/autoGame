@@ -451,8 +451,38 @@ public partial class Main
         avatar = canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
         if (!avatar.HasNode("HeadPart") || avatar.HasNode("WaistPart"))
             throw new InvalidOperationException("The shared waist part was retained when changing to a head-only appearance.");
-        canvas.Refresh(sample, null);
         GD.Print("MAP_ACCESSORY_LAYERS_PASS directions=4 slots=2 saved_variant=true");
+        world.Characters[index] = world.Characters[index] with { DemoAppearanceId = "wanderer_female_travel_outfit" };
+        world = WorldCodec.Deserialize(WorldCodec.Serialize(world));
+        before = WorldCodec.Digest(world);
+        canvas.Refresh(world, null);
+        avatar = canvas.GetNode<AnimatedSprite2D>("WorldPlayerAvatar");
+        var mantle = avatar.GetNode<Sprite2D>("OuterPart");
+        hat = avatar.GetNode<Sprite2D>("HeadPart");
+        part = avatar.GetNode<Sprite2D>("WaistPart");
+        crops.Clear();
+        foreach (Vector2 direction in poses)
+        {
+            avatar.Call("update_motion", direction * 100, false);
+            if (!mantle.Visible || !hat.Visible || !part.Visible ||
+                mantle.Texture is not AtlasTexture atlas || !crops.Add(atlas.Region) ||
+                mantle.Position.Y <= hat.Position.Y || mantle.Position.Y >= part.Position.Y)
+                throw new InvalidOperationException("The outer garment did not align with the other parts in four directions.");
+        }
+        foreach (var (direction, view) in new[] { (Vector2.Down, "front"), (Vector2.Up, "back") })
+        {
+            avatar.Call("update_motion", direction * 100, false);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = viewport.GetTexture().GetImage();
+            string path = ProjectSettings.GlobalizePath($"user://traveler-mantle-{view}.png");
+            if (image.SavePng(path) != Error.Ok) throw new IOException("Unable to save the outer garment screenshot.");
+            GD.Print("MAP_OUTER_PART_CAPTURE " + path);
+        }
+        avatar.Call("update_activity", "gather", false);
+        if (mantle.Visible || WorldCodec.Digest(world) != before)
+            throw new InvalidOperationException("The outer garment leaked into an incompatible activity or changed the world.");
+        canvas.Refresh(sample, null);
+        GD.Print("MAP_OUTER_PART_PASS directions=4 slots=3 saved_variant=true");
     }
 
     private void VerifyShoreForageMapEntry(WorldState sample)

@@ -74,7 +74,7 @@ func configure(atlas: Texture2D, definition: Dictionary) -> bool:
 	return true
 
 func configure_part(part: Dictionary) -> bool:
-	const NAMES := {"waist": "WaistPart", "head": "HeadPart"}
+	const NAMES := {"outer": "OuterPart", "waist": "WaistPart", "head": "HeadPart"}
 	var slot := str(part.get("slot", ""))
 	if not NAMES.has(slot) or parts.has(slot):
 		return false
