@@ -186,6 +186,7 @@ internal static class BatchMeasurementTests
         string sparse = CreateRun("sparse", out string sparseSeed);
         string corrupt = CreateRun("corrupt", out string corruptSeed);
         string paused = CreateRun("paused", out string pausedSeed);
+        string signed = CreateRun("signed", out string signedSeed);
         string importedRun = Path.Combine(parent.FullName, "imported");
         string importedSeed = Directory.CreateDirectory(Path.Combine(importedRun, $"seed-{seed}")).FullName;
         string otherSeed = Directory.CreateDirectory(Path.Combine(importedRun, $"seed-{seed + 1}")).FullName;
@@ -335,10 +336,40 @@ internal static class BatchMeasurementTests
             catch (ArgumentOutOfRangeException error) when (error.ParamName == "checkpointDays")
             {
             }
+
+            var level = Cultivation.Headless.DemoSoakLevel.ForRun("L3", 3, compression: false);
+            level.VerifyManifest(signedSeed, seed, GameConfiguration.Find(), hasCheckpoint: false, compactDecisions: false);
+            Cultivation.Headless.DemoSoak.RunLevel(signed, seed, "L3", stopAfterDay: 120, checkpointDays: 3);
+            string annual = Path.Combine(signedSeed, "year-1.sqlite");
+            string receiptPath = annual + ".receipt.json";
+            string receipt = File.ReadAllText(receiptPath);
+            var proof = JsonNode.Parse(receipt)!;
+            string Hash(string name) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(signedSeed, name))));
+            Check((ulong?)proof["Seed"] == seed && (int?)proof["Day"] == 120 &&
+                (string?)proof["CheckpointSha256"] == Hash("year-1.sqlite") &&
+                (string?)proof["DailyReportSha256"] == Hash("day-000120.json") && (string?)proof["ManifestSha256"] == Hash("d11-run.json"),
+                "Milestone receipt omitted the actual checkpoint, daily report or run identity hash");
+            File.Delete(receiptPath);
+            Cultivation.Headless.DemoSoak.RunLevel(signed, seed, "L3", stopAfterDay: 120, checkpointDays: 3);
+            Check(File.ReadAllText(receiptPath) == receipt, "Interrupted receipt publication did not recover the same exact evidence");
+
+            string priorCheckpointHash = Hash("d11-current.sqlite");
+            proof["ManifestSha256"] = new string('A', 64);
+            File.WriteAllText(receiptPath, proof.ToJsonString());
+            try
+            {
+                Cultivation.Headless.DemoSoak.RunLevel(signed, seed, "L3", stopAfterDay: 121, checkpointDays: 3);
+                throw new Exception("Accepted a milestone receipt for another run");
+            }
+            catch (InvalidDataException error) when (error.Message.Contains("ManifestSha256", StringComparison.Ordinal))
+            {
+                Check(Hash("d11-current.sqlite") == priorCheckpointHash && !File.Exists(Path.Combine(signedSeed, "day-000121.json")),
+                    "A different run receipt advanced or rewrote the original checkpoint");
+            }
         }
         finally
         {
-            string[] folders = [baselineSeed, sparseSeed, corruptSeed, pausedSeed, importedSeed, otherSeed];
+            string[] folders = [baselineSeed, sparseSeed, corruptSeed, pausedSeed, signedSeed, importedSeed, otherSeed];
             foreach (string folder in folders)
             {
                 foreach (string file in Directory.EnumerateFiles(folder)) File.Delete(file);

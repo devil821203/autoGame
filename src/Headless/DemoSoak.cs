@@ -103,6 +103,15 @@ public static class DemoSoak
                 budgetMonitor?.Published(savedReport);
                 Console.WriteLine($"D11_REPORT_RESTORED seed={seed} day={savedDay} world_seconds={time}");
             }
+            if (level is not null && IsMilestone(savedDay, daysPerYear, level))
+            {
+                string annual = Path.Combine(root, $"year-{savedDay / daysPerYear}.sqlite");
+                if (File.Exists(annual + ".receipt.json") || File.Exists(annual) && FileHash(annual) == FileHash(checkpoint))
+                {
+                    string receipt = WriteMilestoneReceipt(root, seed, savedDay, annual, savedReport);
+                    budgetMonitor?.Published(receipt);
+                }
+            }
         }
         if (hasCheckpoint && time < end && budgetMonitor?.ShouldPause(checkpointDay) == true)
         {
@@ -141,6 +150,7 @@ public static class DemoSoak
             meter?.AdvanceFinished();
             long day = time/dayLength;
             bool milestone = IsMilestone(day, daysPerYear, level);
+            string? milestonePath = milestone ? Path.Combine(root, $"year-{day / daysPerYear}.sqlite") : null;
             long reportStarted = meter is null ? 0 : Stopwatch.GetTimestamp();
             var sample = engine.CaptureDemoDailySample(resources.Cursor);
             resources.Append(sample.Ledger);
@@ -148,6 +158,8 @@ public static class DemoSoak
             string payload = SerializeDailyReport(seed, day, time, sample, resources.Report(sample.Tick));
             bool alreadyReported = File.Exists(report);
             if (alreadyReported) VerifyReplayReport(report, payload, checkpoint, checkpointDay);
+            bool alreadyReceipted = level is not null && milestonePath is not null && File.Exists(milestonePath + ".receipt.json");
+            if (alreadyReceipted) WriteMilestoneReceipt(root, seed, day, milestonePath!, report);
             meter?.ReportFinished(reportStarted);
             int reportBytes = !alreadyReported && budget?.OutputBytes is not null ? Encoding.UTF8.GetByteCount(payload) : 0;
             bool budgetReached = time < end && budgetMonitor?.ShouldPause(day, reportBytes) == true;
@@ -163,7 +175,6 @@ public static class DemoSoak
                 long checkpointStarted = meter is null ? 0 : Stopwatch.GetTimestamp();
                 // Release the live state before verifying a milestone by deserializing the entire world.
                 if (milestone || time == end || pauseAtBoundary) engine = null;
-                string? milestonePath = milestone ? Path.Combine(root, $"year-{day / daysPerYear}.sqlite") : null;
                 var verified = PublishCheckpoint(store, ref snapshot, checkpoint, milestonePath, level?.CompressCheckpoints == true,
                     checkpointHistory, checkpointDay);
                 checkpointDay = day;
@@ -188,6 +199,11 @@ public static class DemoSoak
                 budgetMonitor?.Published(report);
                 meter?.ReportFinished(reportStarted);
             }
+            if (milestonePath is not null && level is not null && !alreadyReceipted)
+            {
+                string receipt = WriteMilestoneReceipt(root, seed, day, milestonePath, report);
+                budgetMonitor?.Published(receipt);
+            }
             if (meter is not null)
                 meter.Complete(day, counters!, payload, needsCheckpoint ? checkpoint : null);
             Console.WriteLine($"D11_DAY seed={seed} day={day} world_seconds={time}");
@@ -198,6 +214,25 @@ public static class DemoSoak
         meter?.Finish();
         if (time < horizon)
             Console.WriteLine($"D11_PAUSED seed={seed} day={time / dayLength} world_seconds={time}");
+    }
+
+    private static string WriteMilestoneReceipt(string root, ulong seed, long day, string checkpoint, string report)
+    {
+        string receiptPath = checkpoint + ".receipt.json";
+        string payload = JsonSerializer.Serialize(new
+        {
+            Version = 1, Seed = seed, Day = day, CheckpointSha256 = FileHash(checkpoint),
+            DailyReportSha256 = FileHash(report), ManifestSha256 = FileHash(Path.Combine(root, DemoSoakLevel.ManifestName))
+        });
+        if (File.Exists(receiptPath)) VerifyDailyReport(receiptPath, payload);
+        else PublishDailyReport(receiptPath, payload);
+        return receiptPath;
+    }
+
+    private static string FileHash(string path)
+    {
+        using var bytes = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(bytes));
     }
 
     internal static bool IsMilestone(long day, int daysPerYear, DemoSoakLevel? level) =>
@@ -239,21 +274,15 @@ public static class DemoSoak
             try
             {
                 string directory = Path.GetDirectoryName(report)!;
-                string Hash(string path)
-                {
-                    using var bytes = File.OpenRead(path);
-                    return Convert.ToHexString(SHA256.HashData(bytes));
-                }
-
                 string manifest = Path.Combine(directory, DemoSoakLevel.ManifestName);
                 using var replayed = JsonDocument.Parse(payload);
                 string evidence = JsonSerializer.Serialize(new
                 {
                     PublishedReport = Path.GetFileName(report),
-                    PublishedReportSha256 = Hash(report),
+                    PublishedReportSha256 = FileHash(report),
                     CheckpointDay = checkpointDay,
-                    CheckpointSha256 = File.Exists(checkpoint) ? Hash(checkpoint) : null,
-                    ManifestSha256 = File.Exists(manifest) ? Hash(manifest) : null,
+                    CheckpointSha256 = File.Exists(checkpoint) ? FileHash(checkpoint) : null,
+                    ManifestSha256 = File.Exists(manifest) ? FileHash(manifest) : null,
                     Failure = mismatch.Message,
                     ReplayedReport = replayed.RootElement
                 });

@@ -8,7 +8,8 @@ param(
     [ValidateRange(1,10)][int]$Years = 10,
     [ValidateRange(1,120)][int]$CheckpointDays = 30,
     [switch]$Uncompressed,
-    [switch]$DetailedDecisions
+    [switch]$DetailedDecisions,
+    [switch]$RequireRunReceipt
 )
 
 $ErrorActionPreference = 'Stop'
@@ -47,6 +48,8 @@ try {
     if (!$Uncompressed) { $identityFlags += '--compress-checkpoints' }
     $identity = Invoke-HeadlessAudit "identity-$Seed.log" $identityFlags
     if (!$identity.Contains("D11_RESUME_IDENTITY_PASS seed=$Seed level=L3")) { throw "Missing identity confirmation for seed $Seed" }
+    $manifest = Join-Path $seedDirectory 'd11-run.json'
+    $manifestHash = (Get-FileHash -LiteralPath $manifest -Algorithm SHA256).Hash
 
     $daysPerYear = 120
     $milestones = foreach ($year in 1..$Years) {
@@ -54,6 +57,18 @@ try {
         $snapshot = Join-Path $seedDirectory "year-$year.sqlite"
         $daily = Join-Path $seedDirectory ('day-{0:000000}.json' -f $day)
         $hash = (Get-FileHash -LiteralPath $snapshot -Algorithm SHA256).Hash
+        $receiptFile = "$snapshot.receipt.json"
+        $receiptHash = $null
+        if (Test-Path -LiteralPath $receiptFile -PathType Leaf) {
+            $receiptHash = (Get-FileHash -LiteralPath $receiptFile -Algorithm SHA256).Hash
+            $receipt = Get-Content -LiteralPath $receiptFile -Raw | ConvertFrom-Json
+            $dailyHash = (Get-FileHash -LiteralPath $daily -Algorithm SHA256).Hash
+            if ($receipt.Version -ne 1 -or $receipt.Seed -ne $Seed -or $receipt.Day -ne $day -or
+                $receipt.CheckpointSha256 -ne $hash -or $receipt.DailyReportSha256 -ne $dailyHash -or
+                $receipt.ManifestSha256 -ne $manifestHash) { throw "Milestone does not match this run receipt: $receiptFile" }
+        } elseif ($RequireRunReceipt) {
+            throw "Milestone run receipt required: $receiptFile"
+        }
         $json = Invoke-HeadlessAudit "year-$year-$Seed.json" @('--demo-milestone-audit', $snapshot, $daily)
         $report = $json | ConvertFrom-Json
         if (!$report.CheckpointVerified -or $report.Seed -ne $Seed -or $report.Day -ne $day) {
@@ -62,9 +77,14 @@ try {
         if ((Get-FileHash -LiteralPath $snapshot -Algorithm SHA256).Hash -ne $hash) {
             throw "Read-only audit changed $snapshot"
         }
-        [PSCustomObject]@{ Year = $year; Day = $day; Bytes = (Get-Item -LiteralPath $snapshot).Length; Sha256 = $hash }
+        if ($receiptHash -and ((Get-FileHash -LiteralPath $receiptFile -Algorithm SHA256).Hash -ne $receiptHash -or
+            (Get-FileHash -LiteralPath $daily -Algorithm SHA256).Hash -ne $dailyHash)) {
+            throw "Read-only audit changed $receiptFile or $daily"
+        }
+        [PSCustomObject]@{ Year = $year; Day = $day; Bytes = (Get-Item -LiteralPath $snapshot).Length; Sha256 = $hash; RunReceiptSha256 = $receiptHash }
     }
     $null = Invoke-HeadlessAudit "period-$Seed.json" @('--demo-soak-periods', $run, "$Seed", "$($Years * $daysPerYear)", "$daysPerYear")
+    if ((Get-FileHash -LiteralPath $manifest -Algorithm SHA256).Hash -ne $manifestHash) { throw "Read-only audit changed $manifest" }
     $summary = [PSCustomObject]@{ Seed = $Seed; Years = $Years; Milestones = @($milestones) }
     Write-AuditEvidence "milestone-summary-$Seed.json" ($summary | ConvertTo-Json -Depth 4)
     Write-Output "D11_MILESTONES_PASS seed=$Seed verified=$($summary.Milestones.Count)"
