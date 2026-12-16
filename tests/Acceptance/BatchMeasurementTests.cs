@@ -405,6 +405,13 @@ internal static class BatchMeasurementTests
                 "Empty order book concealed current specialist material demand");
             Check(result["SpecialistMaterialDemand"]!.AsArray().All(row => row?["MoneyFlows"] is JsonArray),
                 "The SQLite market audit omitted the currency flow evidence.");
+            string crystal = MarketOrders.SpiritStoneResource(world)!;
+            Check(result["TradeCurrency"]?["ResourceId"]?.GetValue<string>() == "spirit-stone" &&
+                result["TradeCurrency"]?["Name"]?.GetValue<string>() == "錢財" &&
+                result["SpiritStoneCurrency"]?["ResourceId"]?.GetValue<string>() == crystal &&
+                result["SpecialistMaterialDemand"]!.AsArray().All(row => row!["SpiritStoneStock"]!.GetValue<long>() ==
+                    Inventory.Balance(world, row["ActorId"]!.GetValue<string>(), crystal)),
+                "The report confused buy-order cash with the separate Demo spirit stones.");
             var supply = result["CommercialHideSupply"]!;
             Check(supply["Sites"]!.AsArray().Count == 0 &&
                 supply["MinimumAbundance"]!.GetValue<int>() == world.HexMap!.DemoWildHunting!.Rules.MarketMinimumAbundance,

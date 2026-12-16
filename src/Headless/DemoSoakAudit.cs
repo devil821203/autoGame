@@ -217,6 +217,7 @@ public static class DemoSoakAudit
                 Phase = group.Key.Phase.ToString(), Orders = group.Count(), Quantity = group.Sum(o => o.Quantity),
                 LastCreatedSeconds = group.Max(o => o.CreatedAt) });
         const string money = "spirit-stone";
+        string? spiritStone = MarketOrders.SpiritStoneResource(world);
         var specialists = MarketMaterialDiagnostics.Inspect(world, includeControlled: true).ToArray();
         var purchasesByOwner = book.Orders.Values.Where(order => order.Side == MarketOrderSide.Buy)
             .ToLookup(order => order.OwnerId, StringComparer.Ordinal);
@@ -407,12 +408,18 @@ public static class DemoSoakAudit
         return JsonSerializer.Serialize(new
         {
             Seed = world.HexMap?.Regional?.Seed, WorldSeconds = now,
+            TradeCurrency = new { ResourceId = money, Name = world.Items.Single(item => item.Id == money).Name },
+            SpiritStoneCurrency = spiritStone is null ? null : new
+            {
+                ResourceId = spiritStone, Name = world.Items.Single(item => item.Id == spiritStone).Name
+            },
             Orders = orders, Providers = providers, StockByMarket = stockByMarket, MarketCoverage = marketCoverage,
             ActiveBids = activeBids,
             SpecialistMaterialDemand = specialists.Where(specialist => specialist.ActorId != world.ControlledCharacterId).Select(specialist => new
             {
                 specialist.ActorId, specialist.Profession, specialist.RegionId, specialist.Location, specialist.VenueId,
                 specialist.Health, specialist.SeverelyInjured, specialist.Hostile, specialist.SpendableMoney, specialist.MoneyFlows, specialist.Materials,
+                SpiritStoneStock = spiritStone is null ? (long?)null : Inventory.Balance(world, specialist.ActorId, spiritStone),
                 ImmediateMarketAction = specialist.ImmediateMarketAction is { } action ? new
                 {
                     Kind = action.Kind.ToString(), action.ResourceId, action.Quantity, action.TargetId, action.LimitPrice
