@@ -106,8 +106,20 @@ public partial class Main
             GD.Print("HEX_FOUND_CLAN_PASS paid=true lineage_roundtrip=true");
         }
         var site = SceneSites.PlayerManagedSite(engine.Snapshot())!;
-        if (!siteScene.Enter(site.Id)) throw new InvalidOperationException("The founded organization could not enter its courtyard.");
-        tabs.CurrentTab = tabs.GetTabIdxFromControl(siteScene);
+        hexMap.Select(cell);
+        hexMap.EnterSelectedSite();
+        var entered = engine.Snapshot();
+        if (siteScene.ActiveSiteId != site.Id || tabs.CurrentTab != tabs.GetTabIdxFromControl(siteScene) ||
+            entered.HexMap!.LocalSites?.Count(layout => layout.SiteId == site.Id) != 1)
+            throw new InvalidOperationException("The regular map entrance did not prepare the founded organization's fixed courtyard.");
+        string courtyardDigest = WorldCodec.Digest(entered);
+        Save();
+        Load();
+        hexMap.Select(cell);
+        hexMap.EnterSelectedSite();
+        if (siteScene.ActiveSiteId != site.Id || courtyardDigest != WorldCodec.Digest(engine.Snapshot()))
+            throw new InvalidOperationException("Loading and re-entering the founded courtyard changed its world or layout.");
+        GD.Print($"HEX_FOUNDED_COURTYARD_PASS kind={kind} layout_roundtrip=true");
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var roster = (Button)siteScene.FindChild("ClanRoster", true, false);
         if (roster.IsVisibleInTree() != (clanSurname is not null))
