@@ -28,6 +28,27 @@ internal static class MarketOrderTests
     private static void Start(SimulationEngine e,ActionIntent i){Check(ActionValidator.Validate(e.Snapshot(),i) is null,"Invalid fixture: "+ActionValidator.Validate(e.Snapshot(),i));e.Submit(i);e.AdvanceTo(e.WorldTimeSeconds!.Value);Check(e.Snapshot().Time!.ActionRuntime!.Actions.ContainsKey(i.Id),"Command rejected");}
     private static void Finish(SimulationEngine e)=>e.AdvanceTo(e.WorldTimeSeconds!.Value+600);
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("R07 manual orders can override a stock goal, while later goals do not cancel accepted orders", () =>
+        {
+            var engine = new SimulationEngine(Fresh());
+            const string actor = "player";
+            var order = Post("manual-stock-goal", actor, false, 6, quantity: 2);
+            long stock = Inventory.Balance(engine.Snapshot(), actor, "herb");
+            var goal = new[] { new InventoryGoal(InventoryGoalHorizon.Long, "herb", stock) };
+            var priorities = AutonomousPriority.Preset();
+            engine.SavePlayerStrategy(actor, priorities, goal);
+            var planned = engine.Snapshot();
+            Check(ActionValidator.ValidateDecision(planned, order, planned.Characters.ToDictionary(item => item.Id), null)?
+                .Contains("庫存目標", StringComparison.Ordinal) == true && ActionValidator.Validate(planned, order) is null,
+                "The stock goal did not distinguish player autonomy from a manual order.");
+            Start(engine, order);
+            engine.SavePlayerStrategy(actor, priorities, [goal[0] with { Quantity = stock + 1 }]);
+            Finish(engine);
+            var settled = WorldCodec.Clone(engine.Snapshot());
+            Check(settled.Time!.MarketOrders!.Orders[order.Id] is { Phase: MarketOrderPhase.Open, Remaining: 2 } &&
+                Inventory.Balance(settled, actor, "herb") == stock - 2,
+                "Changing the goal canceled or repeated an already reserved order.");
+        }),
         ("G01 only actual personal market fills grow each counterparty's familiarity", () =>
         {
             var world = Fresh();

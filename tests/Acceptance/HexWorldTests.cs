@@ -1572,6 +1572,15 @@ internal static class HexWorldTests
             Check(MarketOrderDecisions.LocalMaterialOrder(stockGoal, plannedSeller, DecisionSource.Npc) is
                 { Kind: ActionKind.PlaceMarketSell, Quantity: 1 },
                 "The local sale spent stock reserved by the larger goal or counted the same inventory twice");
+            var delayedSale = new SimulationEngine(stockGoal);
+            delayedSale.Submit(order!);
+            delayedSale.AdvanceTo(MarketOrders.Now(stockGoal) + DiscreteTime.SecondsPerStep(stockGoal));
+            var rejectedSale = delayedSale.Snapshot();
+            Check(!rejectedSale.Time!.MarketOrders!.Orders.ContainsKey(order!.Id) &&
+                rejectedSale.Events.Any(entry => entry.ActionId == order.Id && entry.Kind == "Rejected" &&
+                    entry.Detail.Contains("庫存目標", StringComparison.Ordinal)) &&
+                Inventory.Balance(rejectedSale, smithId, item) == heldForWork + 1,
+                "A previously selected autonomous sale ignored the later inventory goal at admission.");
             var delivery = WorldCodec.Clone(observed);
             delivery.Characters[index] = distant;
             var deliveryMarket = delivery.Time!.MarketOrders!;

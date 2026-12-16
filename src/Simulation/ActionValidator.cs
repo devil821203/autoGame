@@ -51,6 +51,9 @@ public static class ActionValidator
         if (actor is null) return "Unknown actor";
         if (EquipmentProtection.Blocks(actor, intent, autonomous || intent.Source == DecisionSource.Npc))
             return "裝備已鎖定，請手動解鎖後再更換或移轉。";
+        if ((autonomous || intent.Source == DecisionSource.Npc) && world.Time?.CompletingActionId != intent.Id &&
+            WouldSpendPersonalTradeReserve(world, actor, intent))
+            return "自主交易須保留目前的個人庫存目標。";
         if (DemoStoragePouchActions.BlocksOutbound(world, intent)) return "須先取出袋內物品，再移轉最後一個儲物袋。";
         if (DemoNaturalDeath.IsDead(actor)) return "角色已壽終，無法行動。";
         if(EquipmentRepairActions.Busy(world,intent.ActorId))return "Actor awaiting equipment repair";
@@ -138,6 +141,23 @@ public static class ActionValidator
         if (EquipmentSlots.Contains(actor, intent.ResourceId)) return "Unequip item before transferring it";
         if (!InventoryCapacity.CanReceive(world, intent.TargetId, intent.ResourceId, intent.Quantity)) return "Recipient capacity exceeded";
         return null;
+    }
+
+    private static bool WouldSpendPersonalTradeReserve(WorldState world, CharacterState actor, ActionIntent intent)
+    {
+        if (actor.InventoryGoals is not { Count: > 0 } || intent.OrganizationId is not null) return false;
+        var (item, quantity) = intent.Kind switch
+        {
+            ActionKind.Sell or ActionKind.PlaceMarketSell or ActionKind.SettlementSell or ActionKind.ExternalMarketSell =>
+                (intent.ResourceId, intent.Quantity),
+            ActionKind.SettlementBarter when intent.BarterPayment is { } payment => (payment.Item, payment.Quantity),
+            _ => (null, 0L)
+        };
+        if (item is null || quantity <= 0) return false;
+        long reserve = InventoryGoal.MinimumHeld(actor, item);
+        if (reserve <= 0) return false;
+        long balance = Inventory.Balance(world, actor.Id, item);
+        return balance < reserve || quantity > balance - reserve;
     }
 }
 
