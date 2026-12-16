@@ -13,10 +13,10 @@ public static class MarketMaterialDiagnostics
         string? VenueId, int Health, bool SeverelyInjured, bool Hostile, long SpendableMoney,
         MoneyFlow[] MoneyFlows, Material[] Materials, ActionIntent? ImmediateMarketAction);
 
-    public static IEnumerable<Specialist> Inspect(WorldState world)
+    public static IEnumerable<Specialist> Inspect(WorldState world, bool includeControlled = false)
     {
         if (world.Time is not { MarketOrders: { } market, DiscreteEvents: { } time } || world.LifeSystem is not { } life) yield break;
-        var specialists = world.Characters.Where(actor => actor.Id != world.ControlledCharacterId &&
+        var specialists = world.Characters.Where(actor => (includeControlled || actor.Id != world.ControlledCharacterId) &&
             actor.TestProfession is TestProfession.Physician or TestProfession.Pharmacist or TestProfession.Smith)
             .OrderBy(actor => actor.Id, StringComparer.Ordinal).ToArray();
         var moneyByActor = specialists.ToDictionary(actor => actor.Id,
@@ -46,7 +46,7 @@ public static class MarketMaterialDiagnostics
                 }).ToArray();
             yield return new(actor.Id, actor.TestProfession.ToString(), actor.RegionId, actor.DemoLocationId, venue?.Id,
                 actor.Health, actor.SeverelyInjured, actor.Hostile, money, flows, materials,
-                MarketOrderDecisions.LocalMaterialOrder(world, actor, DecisionSource.Npc, observe: false));
+                actor.Id == world.ControlledCharacterId ? null : MarketOrderDecisions.LocalMaterialOrder(world, actor, DecisionSource.Npc, observe: false));
         }
     }
 

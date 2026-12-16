@@ -217,24 +217,18 @@ public static class DemoSoakAudit
                 Phase = group.Key.Phase.ToString(), Orders = group.Count(), Quantity = group.Sum(o => o.Quantity),
                 LastCreatedSeconds = group.Max(o => o.CreatedAt) });
         const string money = "spirit-stone";
-        var cashRows = world.Ledger.Where(entry => entry.ResourceId == money).ToArray();
-        var incoming = cashRows.ToLookup(entry => entry.To, StringComparer.Ordinal);
-        var outgoing = cashRows.ToLookup(entry => entry.From, StringComparer.Ordinal);
+        var specialists = MarketMaterialDiagnostics.Inspect(world, includeControlled: true).ToArray();
         var purchasesByOwner = book.Orders.Values.Where(order => order.Side == MarketOrderSide.Buy)
             .ToLookup(order => order.OwnerId, StringComparer.Ordinal);
-        var providers = world.Characters.Where(c => c.TestProfession is TestProfession.Physician or TestProfession.Pharmacist)
-            .OrderBy(c => c.Id, StringComparer.Ordinal)
+        var providers = specialists.Where(specialist => specialist.Profession is nameof(TestProfession.Physician) or nameof(TestProfession.Pharmacist))
             .Select(c => new
             {
-                c.Id, c.RegionId, c.DemoLocationId, Profession = c.TestProfession.ToString(),
-                c.Health, c.SeverelyInjured, Money = Inventory.Balance(world, c.Id, money),
-                Herbs = Inventory.Balance(world, c.Id, "herb"), Ointment = Inventory.Balance(world, c.Id, "ointment"),
-                CashHeldForOrders = purchasesByOwner[c.Id].Sum(order => order.EscrowRemaining),
-                CashPaidOnOrders = purchasesByOwner[c.Id].Sum(order => order.Consumed),
-                CashFlow = incoming[c.Id].Select(entry => (entry.Reason, In: entry.Quantity, Out: 0L))
-                    .Concat(outgoing[c.Id].Select(entry => (entry.Reason, In: 0L, Out: entry.Quantity)))
-                    .GroupBy(entry => entry.Reason, StringComparer.Ordinal).OrderBy(group => group.Key, StringComparer.Ordinal)
-                    .Select(group => new { Reason = group.Key, Received = group.Sum(entry => entry.In), Paid = group.Sum(entry => entry.Out) })
+                Id = c.ActorId, c.RegionId, DemoLocationId = c.Location, c.Profession,
+                c.Health, c.SeverelyInjured, Money = c.SpendableMoney,
+                Herbs = Inventory.Balance(world, c.ActorId, "herb"), Ointment = Inventory.Balance(world, c.ActorId, "ointment"),
+                CashHeldForOrders = purchasesByOwner[c.ActorId].Sum(order => order.EscrowRemaining),
+                CashPaidOnOrders = purchasesByOwner[c.ActorId].Sum(order => order.Consumed),
+                CashFlow = c.MoneyFlows.Select(flow => new { flow.Reason, Received = flow.Credits, Paid = flow.Debits })
             });
         long now = world.Time!.DiscreteEvents!.WorldTime;
         var activeOrders = book.Orders.Values.Where(order => order.Phase == MarketOrderPhase.Open &&
@@ -415,7 +409,7 @@ public static class DemoSoakAudit
             Seed = world.HexMap?.Regional?.Seed, WorldSeconds = now,
             Orders = orders, Providers = providers, StockByMarket = stockByMarket, MarketCoverage = marketCoverage,
             ActiveBids = activeBids,
-            SpecialistMaterialDemand = MarketMaterialDiagnostics.Inspect(world).Select(specialist => new
+            SpecialistMaterialDemand = specialists.Where(specialist => specialist.ActorId != world.ControlledCharacterId).Select(specialist => new
             {
                 specialist.ActorId, specialist.Profession, specialist.RegionId, specialist.Location, specialist.VenueId,
                 specialist.Health, specialist.SeverelyInjured, specialist.Hostile, specialist.SpendableMoney, specialist.MoneyFlows, specialist.Materials,
