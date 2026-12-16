@@ -698,3 +698,9 @@ economy/playable-demo-frontier-commerce.json 以分區群系配置開局幣60、
 
 - `life/playable-demo-clinic.json`。選用公共、私人與組織診療來源仍共用既有付費醫療。公共診所受現地獨立聚落控制權限及公共資產約束，私人診所由具資格的承租醫者支付既有施工貨幣及材料，服務停用時保留資產與退款流程。舊快照缺少新增選項沿用原行為。
 - `organizations/playable-demo-relationships.json` 的 `LearnFromPaidServices`。布林值，新候選啟用。直接參與者在一次成功結算後，沿同檔 `FamiliarityPerInteraction` 的單次增量及衰減規則更新熟悉度。過往已建立世界保留原快照，缺欄位時停用。
+
+### 2026-12-16 調整02 藥物、狩獵與村落人力
+
+- `life/playable-demo-medicine-shortcuts.json` 設定可玩 Demo 的藥物快捷格數量。候選為 3，接受 1～8；舊快照沒有欄位時不啟用。快捷格只保存已持有的合法藥品參照，使用沿正常用藥並扣除實持庫存。
+- `world/playable-demo-wild-hunting.json` 的 `Senses` 使用有效五感，相對參考 10，每多 2 點提高成功機率 1 個百分點，上限 10 個百分點，總機率最多 100%。此為 Demo 試驗值。缺省舊快照保留原棲地豐度機率。
+- `organizations/labor.json` 原有招募費、薪資、宿舍容量及 AP 為共用來源。新可玩 Demo 設定用既有聚落人口與閒置成人供組織僱用，沿已知的至少 10 日薪資門檻。同版快照內的 `RecruitFromDemographics` 選項缺省時保留舊來源。
