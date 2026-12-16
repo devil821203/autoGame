@@ -23,6 +23,54 @@ internal static class HexWorldTests
         new(id, actor, at.ToString(), "spirit-stone", w.HexMap!.BuildingDefinitions[0].Cost, 0, source,
             ActionKind.ConstructBuilding, MissionId: w.HexMap.BuildingDefinitions[0].Id, OrganizationId: "sect");
 
+    private static void VerifyHostedClanBuilding(WorldState founded, OrganizationState organization, string founder)
+    {
+        var world = WorldCodec.Clone(founded);
+        var map = world.HexMap!;
+        var village = map.Sites.First(site => site.Kind == SiteKind.Village &&
+            RegionGeometry.At(map, site.Anchor)?.Id == organization.RegionId);
+        var settlement = world.Settlements.Single(item => item.SiteId == village.Id);
+        int actor = world.Characters.FindIndex(member => member.Id == founder);
+        world.Characters[actor] = world.Characters[actor] with
+        {
+            HexPosition = village.Anchor,
+            DemoLocationId = RegionGeometry.LocalPlace(map, village.Anchor)
+        };
+        var siteRules = world.OrganizationSiteRules!;
+        long otherInfluence = checked(settlement.AutonomousInfluence + settlement.Influence.Values.Sum());
+        long points = world.SettlementRules!.MaterialInfluence;
+        long support = checked(4 * otherInfluence / points + 2);
+        world.Ledger.Add(new(world.NextSequence++, 0, "clan-branch-setup-cash", "$genesis", organization.Id,
+            "spirit-stone", siteRules.ConstructionStones, "Genesis"));
+        world.Ledger.Add(new(world.NextSequence++, 0, "clan-branch-setup-wood", "$genesis", organization.Id,
+            "wood", checked(siteRules.ConstructionWood + support), "Genesis"));
+        var branch = new ActionIntent("clan-hosted-branch", founder, settlement.Id, "Branch", 1, 0,
+            DecisionSource.Player, ActionKind.CreateOrganizationSite, OrganizationId: organization.Id);
+        Check(ActionValidator.Validate(world, branch)?.Contains("permission", StringComparison.OrdinalIgnoreCase) == true,
+            "A clan could build inside an independent village before gaining local permission.");
+        var engine = new SimulationEngine(world);
+        var permit = engine.ExecutePlayerActivity(branch with { Id = "clan-hosted-support", Kind = ActionKind.SupportSettlement,
+            ResourceId = "wood", Quantity = support });
+        Check(permit.Accepted, permit.Reason);
+        var allowed = engine.Snapshot();
+        var before = allowed.Settlements.Single(item => item.Id == settlement.Id);
+        Check(SettlementInfluenceShare.Read(before).Any(share => share.OrganizationId == organization.Id && share.MeetsPolicyThreshold),
+            "Real material support did not establish the existing policy threshold.");
+        var opened = engine.ExecutePlayerActivity(branch);
+        Check(opened.Accepted, opened.Reason);
+        var saved = WorldCodec.Clone(engine.Snapshot());
+        var hosted = saved.OrganizationSites.Single(site => site.OrganizationId == organization.Id && site.SettlementId == settlement.Id);
+        WorldIntegrity.Validate(saved);
+        Check(hosted.Kind == OrganizationSiteKind.Branch &&
+            saved.OrganizationSiteReceipts.Count(receipt => receipt.SiteId == hosted.Id) == 1 &&
+            saved.Ledger.Count(row => row.ActionId == branch.Id && row.From == organization.Id && row.To == "consumed") == 2 &&
+            saved.Settlements.Single(item => item.Id == settlement.Id).OrganizationId == settlement.OrganizationId &&
+            saved.HexMap!.Sites.Count == map.Sites.Count &&
+            saved.HexMap.Sites.Count(site => site.Kind == SiteKind.Clan && site.OrganizationId == organization.Id) == 1 &&
+            saved.Characters.Count == world.Characters.Count,
+            "The paid village branch became a second independent center, changed village ownership, or added population.");
+    }
+
     private static void CheckClanPopulationRecruitment(WorldState founded, OrganizationState organization, string founder, string parent)
     {
         const string residentId = "abstract-household-child";
@@ -300,6 +348,7 @@ internal static class HexWorldTests
             Check(family.Surname == "林" && lineage.Single().CharacterId == founder && organization.CreedIds!.SequenceEqual([creedId]) &&
                 founded.HexMap!.Sites.Single(site => site.OrganizationId == organization.Id).Kind == SiteKind.Clan,
                 "The founder did not establish a unique lineage at the registered site.");
+            VerifyHostedClanBuilding(founded, organization, founder);
             var unrelated = new ActionIntent("same-name-unrelated", founder, locals[0].Id, "social", 1, 0,
                 DecisionSource.Player, ActionKind.InviteRecruit);
             Check(ActionValidator.Validate(founded, unrelated)?.Contains("同族父母", StringComparison.Ordinal) == true,
