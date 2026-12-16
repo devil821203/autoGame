@@ -60,6 +60,8 @@ public sealed record DemoVillageRecruitmentAttempt(string Id, string SettlementI
 
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public int? OpeningSettlementLevel { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? ClanPersonId { get; init; }
 }
 
 public sealed class DemoVillageRecruitmentState

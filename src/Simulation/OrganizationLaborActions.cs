@@ -127,7 +127,9 @@ public static class OrganizationLaborActions
             string region=RegionGeometry.At(w.HexMap!,anchor)?.Id ?? recruiter.RegionId;
             string location=w.HexMap!.Regional is null ? anchor.ToString() : RegionGeometry.LocalPlace(w.HexMap,anchor);
             string id="recruited:"+i.Id;var t=rules.Template;
-            var character=t with{Id=id,Name=rules.Options.MemberName+" "+(w.MemberRecruitments.Count+1),OrganizationId=org,Position=OrganizationPosition.Member,
+            string? surname = attempt?.ClanPersonId is { } residentId
+                ? w.ClanPeople!.Single(person => person.Id == residentId).Surname : null;
+            var character=t with{Id=id,Name=surname+rules.Options.MemberName+" "+(w.MemberRecruitments.Count+1),OrganizationId=org,Position=OrganizationPosition.Member,
                 RegionId=region,DemoLocationId=location,HexPosition=anchor,TestProfession=TestProfession.None,
                 DemoAppearanceId=DemoNpcAppearance.Select(w,id),
                 Stamina=w.StaminaRules is { } stamina?new(stamina.Maximum):null,Mindset=w.MindsetRules?.Initial,
@@ -141,6 +143,7 @@ public static class OrganizationLaborActions
                 character = character with { MortalCultivation = cultivation with { DemoLife = new(birthYear, lifespan, 0, lifespan) } };
             }
             w.Characters.Add(character);
+            if (attempt?.ClanPersonId is { } personId) DemoClanLineage.MaterializeResident(w, personId, id);
             ulong before=w.RandomState;var stock=InitialStock(rules.Options,before,out ulong after);w.RandomState=after;
             if (attempt is not null)
                 stock = stock.ToDictionary(row => row.Key, row => Math.Min(row.Value,

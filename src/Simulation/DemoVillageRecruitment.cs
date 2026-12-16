@@ -23,7 +23,11 @@ public static class DemoVillageRecruitment
             DemoAttributeCalculator.Value(world, actor, senses).EffectiveValue >= assessment.ExactPerception;
         bool medicallyTrained = world.LifeSkillRules is { } lifeRules && actor.LifeSkills is { } skills &&
             LifeSkillCalculator.Level(skills, LifeSkillKind.Medicine, lifeRules) >= assessment.ExactMedicineLevel;
-        var (age, _) = Candidate(world, settlement, ages, Window(world, world.Clock.Tick), slots.Used);
+        long window = Window(world, world.Clock.Tick);
+        var resident = owner.ClanIdentity is null ? null : DemoClanLineage.FindResidentCandidate(world, owner, settlement, ages, window);
+        if (owner.ClanIdentity is not null && resident is null) return null;
+        int age = resident is null ? Candidate(world, settlement, ages, window, slots.Used).Age :
+            DemoClanLineage.ResidentAge(world, resident, settlement.Id, world.Clock.Tick)!.Value;
         if (perceptive || medicallyTrained) return (age, age);
         int lower = ages.WorkingAge + (age - ages.WorkingAge) / assessment.AgeBandYears * assessment.AgeBandYears;
         return (lower, Math.Min(ages.RetirementAge - 1, lower + assessment.AgeBandYears - 1));
@@ -72,16 +76,18 @@ public static class DemoVillageRecruitment
     internal static string? ValidateOrder(WorldState world, ActionIntent intent)
     {
         if (intent.Quantity != 1 || intent.DurationTicks != 0 || intent.MissionId is not null || intent.ResourceId != "recruit" ||
-            intent.OrganizationId is not { } owner || !world.Organizations.Any(org => org.Id == owner && org.LeaderId == intent.ActorId))
+            intent.OrganizationId is not { } owner || world.Organizations.SingleOrDefault(org =>
+                org.Id == owner && org.LeaderId == intent.ActorId) is not { } organization)
             return "需由現任組織首領提出一次招募。";
-        if (world.Organizations.Any(org => org.Id == owner && org.ClanIdentity is not null))
-            return "世家只邀請已有可核對血脈的當地候選人。";
         var settlement = world.Settlements.SingleOrDefault(town => town.Id == intent.TargetId);
         if (settlement is null || LocalSlots(world, intent.ActorId, settlement) is not { } slots)
             return "須親自抵達聚落。";
         if (slots.Used >= slots.Total || !SettlementDemographics.HasIdleWorker(settlement))
             return "此聚落目前沒有可用的共同招募名額。";
         if (!HasAvailableQuota(world, settlement, owner)) return "本組織目前沒有可用的村落招募配額。";
+        if (organization.ClanIdentity is not null && (world.SettlementDailyEconomy?.Ages is not { } ages ||
+            DemoClanLineage.FindResidentCandidate(world, organization, settlement, ages, Window(world, world.Clock.Tick)) is null))
+            return "此聚落目前沒有符合家姓、親代及人口資格的世家候選人。";
         int members = world.Characters.Count(actor => actor.OrganizationId == owner);
         if (members >= OrganizationCapacity.MemberLimit(world, owner) ||
             world.OrganizationPolicies.Any(policy => policy.OrganizationId == owner && members >= policy.MaximumMembers))
@@ -102,14 +108,21 @@ public static class DemoVillageRecruitment
         int slot = latest is null ? 0 : latest.Slot + 1;
         int opening = latest?.IdleWorkersAtOpening ?? Idle(settlement);
         int reputation = (int)Math.Clamp(recruiter.Reputation, -20, 20);
-        var (age, roll) = Candidate(world, settlement, ages, window, slot);
+        var organization = world.Organizations.Single(org => org.Id == intent.OrganizationId);
+        var resident = organization.ClanIdentity is null ? null :
+            DemoClanLineage.FindResidentCandidate(world, organization, settlement, ages, window) ??
+                throw new InvalidDataException("Validated clan recruitment lost its resident candidate.");
+        var (age, roll) = resident is null ? Candidate(world, settlement, ages, window, slot) :
+            (DemoClanLineage.ResidentAge(world, resident, settlement.Id, world.Clock.Tick)!.Value,
+                ConsentRoll(world, settlement.Id, window, slot));
         var attempt = new DemoVillageRecruitmentAttempt(intent.Id, settlement.Id, intent.OrganizationId!, recruiter.Id,
             world.Clock.Tick, world.NextSequence, window, slot, latest?.SlotsAtOpening ?? Slots(rules, opening, settlement.Level), opening, age,
             reputation, Consent(rules, reputation), roll, settlement.Population,
             world.SettlementPopulationGrowth.Any(row => row.SettlementId == settlement.Id && row.Tick == world.Clock.Tick))
         {
             OpeningInfluence = rules.AllocateByInfluence && slot == 0 ? ReadInfluence(settlement) : null,
-            OpeningSettlementLevel = rules.ExtraSlotsPerSettlementLevel > 0 && slot == 0 ? settlement.Level : null
+            OpeningSettlementLevel = rules.ExtraSlotsPerSettlementLevel > 0 && slot == 0 ? settlement.Level : null,
+            ClanPersonId = resident?.Id
         };
         world.DemoVillageRecruitment.Attempts.Add(attempt);
         if (attempt.Accepted)
@@ -138,6 +151,7 @@ public static class DemoVillageRecruitment
         }
 
         var towns = world.Settlements.ToDictionary(settlement => settlement.Id, StringComparer.Ordinal);
+        var organizations = world.Organizations.ToDictionary(organization => organization.Id, StringComparer.Ordinal);
         var expectedActions = state.Attempts.Select(attempt => attempt.Id).ToHashSet(StringComparer.Ordinal);
         var processed = world.ProcessedIntentIds.Where(expectedActions.Contains).ToHashSet(StringComparer.Ordinal);
         var joined = world.MemberRecruitments.ToDictionary(receipt => receipt.Id, StringComparer.Ordinal);
@@ -147,6 +161,7 @@ public static class DemoVillageRecruitment
         foreach (var window in state.Attempts.GroupBy(row => (row.SettlementId, row.Window)))
         {
             int slot = 0;
+            var offeredClanResidents = new HashSet<string>(StringComparer.Ordinal);
             var first = window.First();
             int opening = first.IdleWorkersAtOpening;
             if (!towns.TryGetValue(first.SettlementId, out var town) ||
@@ -167,16 +182,18 @@ public static class DemoVillageRecruitment
             }
             foreach (var row in window)
             {
-                var random = CandidateRandom(world, row.SettlementId, row.Window, row.Slot);
                 if (opening <= 0 || row.IdleWorkersAtOpening != opening || row.SlotsAtOpening != openingSlots ||
                     row.Slot != 0 && row.OpeningSettlementLevel is not null ||
                     (row.Slot != 0 || quota is null) && row.OpeningInfluence is not null || quota?.TryUse(row.OrganizationId) == false ||
                     !attempts.Add(row.Id) || !processed.Contains(row.Id) ||
-                    !world.Characters.Any(actor => actor.Id == row.RecruiterId) || !world.Organizations.Any(org => org.Id == row.OrganizationId) ||
+                    !world.Characters.Any(actor => actor.Id == row.RecruiterId) ||
+                    !organizations.TryGetValue(row.OrganizationId, out var organization) ||
+                    row.ClanPersonId is { } personId && !offeredClanResidents.Add(personId) ||
+                    !DemoClanLineage.MatchesResidentOffer(world, organization, row, joined.GetValueOrDefault(row.Id)) ||
                     row.Tick < 0 || row.Tick > world.Clock.Tick || row.Window != Window(world, row.Tick) ||
                     row.Slot != slot++ || row.Slot >= row.SlotsAtOpening || !SettlementDemographics.IsWorkingAge(ages, row.Age) ||
                     row.PopulationBefore <= 0 || row.Reputation is < -20 or > 20 || row.ConsentPercent != Consent(state.Rules, row.Reputation) ||
-                    row.Roll != (int)((ulong)random.NextUInt32() * 100 >> 32) ||
+                    row.Roll != ConsentRoll(world, row.SettlementId, row.Window, row.Slot) ||
                     events[row.Id].Count() != 1 || !events[row.Id].Any(item => item.Tick == row.Tick && item.Sequence == row.Sequence &&
                         item.Detail == row.SettlementId && item.Kind == (row.Accepted ? "VillageRecruitmentAccepted" : "VillageRecruitmentDeclined")) ||
                     (row.Accepted ? !joined.Remove(row.Id, out var receipt) || receipt.SettlementId != row.SettlementId ||
@@ -235,6 +252,8 @@ public static class DemoVillageRecruitment
 
     private static int Consent(DemoVillageRecruitmentRules rules, int reputation) =>
         Math.Clamp(rules.BaseConsentPercent + reputation, 5, 95);
+    private static int ConsentRoll(WorldState world, string town, long window, int slot) =>
+        (int)((ulong)CandidateRandom(world, town, window, slot).NextUInt32() * 100 >> 32);
 
     private static long Window(WorldState world, long tick) => tick /
         ((long)world.Time!.Rules.TicksPerDay * world.DemoVillageRecruitment!.Rules.DaysPerWindow);

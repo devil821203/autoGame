@@ -22,6 +22,72 @@ internal static class HexWorldTests
     private static ActionIntent Build(WorldState w, string id, HexCoord at, string actor = "player", DecisionSource source = DecisionSource.Player) =>
         new(id, actor, at.ToString(), "spirit-stone", w.HexMap!.BuildingDefinitions[0].Cost, 0, source,
             ActionKind.ConstructBuilding, MissionId: w.HexMap.BuildingDefinitions[0].Id, OrganizationId: "sect");
+
+    private static void CheckClanPopulationRecruitment(WorldState founded, OrganizationState organization, string founder, string parent)
+    {
+        const string residentId = "abstract-household-child";
+        var baseWorld = WorldCodec.Clone(founded);
+        var map = baseWorld.HexMap!;
+        var region = map.Regional!.Regions[0];
+        var site = map.Sites.Single(item => item.Anchor == region.Town && item.Kind is SiteKind.Village or SiteKind.Town);
+        var settlement = baseWorld.Settlements.Single(town => town.SiteId == site.Id);
+        int index = baseWorld.Characters.FindIndex(actor => actor.Id == founder);
+        baseWorld.Characters[index] = baseWorld.Characters[index] with
+        {
+            HexPosition = site.Anchor, RegionId = region.Id, DemoLocationId = RegionGeometry.LocalPlace(map, site.Anchor), Reputation = 0
+        };
+        var staffed = settlement.Buildings.First(building => building.EmployeeCount > 0);
+        settlement.Buildings[settlement.Buildings.IndexOf(staffed)] = staffed with { EmployeeCount = 0 };
+        baseWorld.Ledger.Add(new(baseWorld.NextSequence++, baseWorld.Clock.Tick, "family-fixture-funds", "$genesis",
+            organization.Id, "spirit-stone", 200, "Genesis"));
+        var invite = new ActionIntent("family-recruit-candidate", founder, settlement.Id, "recruit", 1, 0,
+            DecisionSource.Player, ActionKind.RecruitOrganizationMember, OrganizationId: organization.Id);
+        Check(ActionValidator.Validate(baseWorld, invite)?.Contains("世家候選人", StringComparison.Ordinal) == true,
+            "A clan order accepted generic unregistered population");
+
+        var ages = baseWorld.SettlementDailyEconomy!.Ages!;
+        int age = settlement.ResidentsByAge!.First(group => SettlementDemographics.IsWorkingAge(ages, group.Key)).Key;
+        long birthYear = CalendarCalculator.Year(baseWorld.Clock.Tick, baseWorld.Time!.Rules) - age;
+        var family = organization.ClanIdentity!;
+        baseWorld.ClanPeople!.Add(new(residentId, family.FamilyId, family.Surname, 1, FirstParentId: parent)
+        {
+            Residence = new(settlement.Id, birthYear)
+        });
+
+        foreach (bool consent in new[] { false, true })
+        {
+            var fixture = WorldCodec.Clone(baseWorld);
+            fixture.DemoVillageRecruitment = new()
+            {
+                Rules = fixture.DemoVillageRecruitment!.Rules with { BaseConsentPercent = consent ? 95 : 5 }
+            };
+            var engine = new SimulationEngine(fixture);
+            Check(ActionValidator.Validate(engine.Snapshot(), invite) is null,
+                ActionValidator.Validate(engine.Snapshot(), invite) ?? "The proven local resident was unavailable");
+            engine.Submit(invite);
+            for (int step = 0; step < 5 && engine.Snapshot().DemoVillageRecruitment!.Attempts.Count == 0; step++)
+                engine.AdvanceTo(engine.WorldTimeSeconds!.Value + DiscreteTime.SecondsPerStep(fixture));
+            var saved = WorldCodec.Deserialize(WorldCodec.Serialize(engine.Snapshot()));
+            WorldIntegrity.Validate(saved);
+            var result = saved.DemoVillageRecruitment!.Attempts.Single();
+            var village = saved.Settlements.Single(town => town.Id == settlement.Id);
+            var person = saved.ClanPeople!.Single(item => item.Id == residentId);
+            int converted = consent ? 1 : 0;
+            Check(result.Accepted == consent && result.ClanPersonId == residentId && result.Age == age &&
+                village.Population == settlement.Population - converted &&
+                village.ResidentsByAge!.GetValueOrDefault(age) == settlement.ResidentsByAge!.GetValueOrDefault(age) - converted &&
+                saved.Characters.Count == fixture.Characters.Count + converted &&
+                saved.Ledger.Count(entry => entry.ActionId == invite.Id && entry.Reason == "MemberRecruitmentFee") == converted,
+                $"Clan offer did not move population and collect fees exactly once at roll {result.Roll}");
+            Check(consent ? person.CharacterId == saved.MemberRecruitments.Single().MemberId : person.CharacterId is null,
+                "A declined candidate spawned an actor or the accepted candidate lost its lineage");
+            Check(ActionValidator.Validate(saved, invite with { Id = "repeat-family-candidate" }) is not null,
+                "The same resident qualified twice during a single window");
+            saved.DemoVillageRecruitment.Attempts[0] = result with { ClanPersonId = parent };
+            Reject(saved);
+        }
+    }
+
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[]
     {
         ("QT-H02 only the managed Demo organization has a dedicated courtyard", () =>
@@ -221,6 +287,7 @@ internal static class HexWorldTests
             lineage.Add(new(parent, family.FamilyId, family.Surname, 0));
             lineage.Add(new("named-child-lineage", family.FamilyId, family.Surname, 1,
                 CharacterId: locals[1].Id, SecondParentId: parent));
+            CheckClanPopulationRecruitment(founded, organization, founder, parent);
             var invite = unrelated with { Id = "clan-recruitment", TargetId = locals[1].Id };
             engine = new SimulationEngine(founded);
             engine.Submit(invite);
