@@ -8,6 +8,8 @@ namespace Cultivation.Presentation;
 
 public partial class Main
 {
+    private Task<(double ElapsedMs, long Seconds, TickDiagnostics? Diagnostics)>? performanceAdvance;
+
     private async void MeasureDemoPerformance(DemoStartingRole role)
     {
         try
@@ -18,6 +20,9 @@ public partial class Main
             int residents = options.Contains("--stress-1000") ? 1000 : 500;
             int multiplier = options.Contains("--demo-performance-4x") ? 4 : 1;
             bool realTimePacing = options.Contains("--demo-performance-real-time");
+            bool worker = options.Contains("--demo-performance-worker");
+            if (worker && !realTimePacing)
+                throw new ArgumentException("The worker probe requires real-time pacing for a comparable workload.");
             var world = PlayableDemoScenario.CreatePerformanceFixture(73419,role,residents);
             if (world.Characters.Count(actor => actor.Id != world.ControlledCharacterId && actor.MonsterKind == MonsterKind.None) != residents)
                 throw new InvalidOperationException("Unexpected benchmark population");
@@ -63,26 +68,46 @@ public partial class Main
             long last = Stopwatch.GetTimestamp(), measureStart = last;
             using var process = Process.GetCurrentProcess();
             TimeSpan initialCpu = process.TotalProcessorTime;
+            int workStartedAtFrame = 0;
+            var simulation = engine;
+            (double ElapsedMs, long Seconds, TickDiagnostics? Diagnostics) Advance()
+            {
+                long start = Stopwatch.GetTimestamp();
+                simulation.AdvanceTo(simulation.WorldTimeSeconds!.Value + 600L * multiplier, autonomous: true);
+                return (Stopwatch.GetElapsedTime(start).TotalMilliseconds,
+                    simulation.WorldTimeSeconds!.Value, simulation.LastDiagnostics);
+            }
+            void RecordUpdate(int frame, (double ElapsedMs, long Seconds, TickDiagnostics? Diagnostics) result)
+            {
+                updates.Add(result.ElapsedMs);
+                if (result.Diagnostics is not { } diagnostic) return;
+                samples.Add((frame, result.Seconds, diagnostic));
+                transactionClones.Add(diagnostic.CloneMilliseconds);
+                validations.Add(diagnostic.ValidationMilliseconds);
+            }
             while (realTimePacing
                 ? updates.Count < steps || Stopwatch.GetElapsedTime(measureStart, last).TotalSeconds < steps * secondsPerUpdate
                 : frames.Count < frameBudget)
             {
                 int frame = frames.Count;
+                if (performanceAdvance is { IsCompleted: true } completed)
+                {
+                    performanceAdvance = null;
+                    RecordUpdate(workStartedAtFrame, completed.GetAwaiter().GetResult());
+                }
                 bool shouldAdvance = realTimePacing
-                    ? updates.Count < steps && Stopwatch.GetElapsedTime(measureStart, last).TotalSeconds >= updates.Count * secondsPerUpdate
+                    ? performanceAdvance is null && updates.Count < steps &&
+                        Stopwatch.GetElapsedTime(measureStart, last).TotalSeconds >= updates.Count * secondsPerUpdate
                     : frame % (frameBudget / steps) == 0;
                 if (shouldAdvance)
                 {
-                    long start = Stopwatch.GetTimestamp();
-                    if (updates.Count == 0 && frontierTrip is not null) engine.Submit(frontierTrip);
-                    engine.AdvanceTo(engine.WorldTimeSeconds!.Value + 600L * multiplier, autonomous:true);
-                    updates.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
-                    if(engine.LastDiagnostics is { } diagnostic)
+                    if (updates.Count == 0 && frontierTrip is not null) simulation.Submit(frontierTrip);
+                    if (worker)
                     {
-                        samples.Add((frame, engine.WorldTimeSeconds!.Value, diagnostic));
-                        transactionClones.Add(diagnostic.CloneMilliseconds);
-                        validations.Add(diagnostic.ValidationMilliseconds);
+                        workStartedAtFrame = frame;
+                        performanceAdvance = Task.Run(Advance);
                     }
+                    else RecordUpdate(frame, Advance());
                 }
                 await ToSignal(tree,SceneTree.SignalName.ProcessFrame);
                 long now = Stopwatch.GetTimestamp();
@@ -110,7 +135,7 @@ public partial class Main
             GD.Print(FormattableString.Invariant($"D11_DISPLAY refresh_hz={DisplayServer.ScreenGetRefreshRate(GetWindow().CurrentScreen):F2} vsync={DisplayServer.WindowGetVsyncMode()} max_fps={Engine.MaxFps}"));
             GD.Print($"D11_WINDOW focused_frames={focusedFrames} sampled_frames={frames.Count} drawn_frames={drawnFrames} mode={GetWindow().Mode}");
             GD.Print($"D11_MAP cells={finalMap.Tiles.Count} frontier_chunks={published} simulation_multiplier={multiplier}");
-            GD.Print(FormattableString.Invariant($"D11_PACING mode={(realTimePacing ? "real-time" : "frames")} updates={updates.Count} elapsed_ms={Stopwatch.GetElapsedTime(measureStart,last).TotalMilliseconds:F2}"));
+            GD.Print(FormattableString.Invariant($"D11_PACING mode={(realTimePacing ? "real-time" : "frames")} execution={(worker ? "worker-probe" : "main")} updates={updates.Count} elapsed_ms={Stopwatch.GetElapsedTime(measureStart,last).TotalMilliseconds:F2}"));
             if (realTimePacing) GD.Print($"D11_PACING_DIGEST {WorldCodec.Digest(finalWorld)}");
             GD.Print(FormattableString.Invariant($"D11_FRAME_COST renders={renderSamples.Count} render_sum_ms={renderSamples.Sum():F2} render_snapshot_sum_ms={renderSnapshotSamples.Sum():F2} simulation_clone_sum_ms={transactionClones.Sum():F2} validation_sum_ms={validations.Sum():F2}"));
             GD.Print(FormattableString.Invariant($"D11_MEASURE residents={residents} seed=73419 resolution=1920x1080 renderer={RenderingServer.GetVideoAdapterName()} frames={frames.Count} avg_fps={1000/frames.Average():F2} p99_frame_ms={frames[(int)Math.Ceiling(frames.Count*0.99)-1]:F2} max_frame_ms={frames[^1]:F2} simulation_mean_ms={updates.Average():F2} simulation_max_ms={updates.Max():F2} world_seconds={engine.WorldTimeSeconds} peak_working_bytes={process.PeakWorkingSet64}"));

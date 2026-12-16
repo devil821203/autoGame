@@ -1288,6 +1288,7 @@ public partial class Main : Control
 
     public override void _Process(double delta)
     {
+        if (performanceAdvance is { IsCompleted: false }) return;
         AdvanceSimulation(delta);
         refreshElapsed += delta;
         if (refreshElapsed >= 0.2) { refreshElapsed = 0; Render(visiblePanelsOnly: true); }
