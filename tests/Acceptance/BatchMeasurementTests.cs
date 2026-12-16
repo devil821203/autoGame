@@ -201,6 +201,7 @@ internal static class BatchMeasurementTests
             string corruptReport = Path.Combine(corruptSeed, replayName);
             string corruptCheckpoint = Path.Combine(corruptSeed, "d11-current.sqlite");
             byte[] checkpointBeforeReplay = File.ReadAllBytes(corruptCheckpoint);
+            string checkpointHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(checkpointBeforeReplay));
             const string firstResource = "\"Resources\":[{";
             Check(publishedReport.Contains(firstResource, StringComparison.Ordinal), "Replayed report must include resource totals");
             foreach (string invalidReport in new[]
@@ -223,7 +224,25 @@ internal static class BatchMeasurementTests
                         File.ReadAllBytes(corruptCheckpoint).SequenceEqual(checkpointBeforeReplay) &&
                         !File.Exists(Path.Combine(corruptSeed, $"day-{startDay + 2:D6}.json")),
                         "A conflicting report was overwritten or advanced the checkpoint or daily reports");
+                    string originalHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(corruptReport)));
+                    var evidence = Directory.EnumerateFiles(corruptSeed, "d11-replay-failure-*.json")
+                        .Select(file => JsonNode.Parse(File.ReadAllText(file))!)
+                        .SingleOrDefault(record => (string?)record["PublishedReportSha256"] == originalHash);
+                    Check(evidence is not null && (long?)evidence["CheckpointDay"] == startDay &&
+                        (string?)evidence["CheckpointSha256"] == checkpointHash && (string?)evidence["PublishedReport"] == replayName &&
+                        JsonNode.DeepEquals(evidence["ReplayedReport"], JsonNode.Parse(publishedReport)),
+                        "A rejected replay did not preserve its exact reproduction report and checkpoint identity");
                 }
+            }
+            try
+            {
+                Cultivation.Headless.DemoSoak.Run(corrupt, seed, 1, checkpointDays: 3);
+                throw new Exception("The same inconsistent replay was accepted on retry");
+            }
+            catch (InvalidDataException error) when (error.Message.Contains("Replayed day differs", StringComparison.Ordinal))
+            {
+                Check(Directory.EnumerateFiles(corruptSeed, "d11-replay-failure-*.json").Count() == 4,
+                    "Retrying the same replay failure created another copy of the evidence");
             }
             Cultivation.Headless.DemoSoak.Run(sparse, seed, 1, checkpointDays: 3);
             foreach (var report in Directory.EnumerateFiles(baselineSeed, "day-*.json"))
@@ -265,6 +284,19 @@ internal static class BatchMeasurementTests
                 throw new Exception("Resume audit accepted an edited report for the saved day");
             }
             catch (InvalidDataException error) when (error.Message.Contains("Checkpoint report mismatch")) { }
+            try
+            {
+                Cultivation.Headless.DemoSoak.Run(importedRun, seed, 1, stopAfterDay: pauseDay);
+                throw new Exception("Resume accepted an edited report for the saved day");
+            }
+            catch (InvalidDataException error) when (error.Message.Contains("Replayed day differs", StringComparison.Ordinal))
+            {
+                string recorded = Directory.EnumerateFiles(importedSeed, "d11-replay-failure-*.json").Single();
+                var evidence = JsonNode.Parse(File.ReadAllText(recorded))!;
+                Check((long?)evidence["CheckpointDay"] == pauseDay &&
+                    JsonNode.DeepEquals(evidence["ReplayedReport"], JsonNode.Parse(File.ReadAllText(Path.Combine(pausedSeed, matchingReport)))),
+                    "A saved-day mismatch did not preserve the report regenerated directly from the checkpoint");
+            }
 
             File.Copy(pausedCheckpoint, Path.Combine(otherSeed, "d11-current.sqlite"));
             try

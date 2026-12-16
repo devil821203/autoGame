@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cultivation.Domain;
@@ -65,6 +67,7 @@ public static class DemoSoak
         long end = stopAfterDay is { } stopDay ? checked(dayLength * stopDay) : horizon;
         if (stopAfterDay.HasValue && end < time)
             throw new InvalidOperationException("Requested stop day precedes the current checkpoint");
+        long checkpointDay = time / dayLength;
         bool observingAfterDeath = false;
         var resources = new DemoResourceRollup();
         resources.Append(world.Ledger);
@@ -86,7 +89,7 @@ public static class DemoSoak
             string payload = SerializeDailyReport(seed, savedDay, time, sample, resources.Report(sample.Tick));
             if (File.Exists(savedReport))
             {
-                VerifyDailyReport(savedReport, payload);
+                VerifyReplayReport(savedReport, payload, checkpoint, checkpointDay);
             }
             else
             {
@@ -137,17 +140,7 @@ public static class DemoSoak
             string report = Path.Combine(root, $"day-{day:D6}.json");
             string payload = SerializeDailyReport(seed, day, time, sample, resources.Report(sample.Tick));
             bool alreadyReported = File.Exists(report);
-            if (alreadyReported)
-            {
-                try
-                {
-                    VerifyDailyReport(report, payload);
-                }
-                catch (InvalidDataException error)
-                {
-                    throw new InvalidDataException($"Replayed day differs from its published report: {report}", error);
-                }
-            }
+            if (alreadyReported) VerifyReplayReport(report, payload, checkpoint, checkpointDay);
             meter?.ReportFinished(reportStarted);
             var counters = meter is null ? null : engine.CaptureDemoSoakCounters();
 
@@ -159,6 +152,7 @@ public static class DemoSoak
                 var verified = PublishCheckpoint(store, ref snapshot, checkpoint,
                     milestone ? Path.Combine(root, $"year-{day / daysPerYear}.sqlite") : null,
                     level?.CompressCheckpoints == true);
+                checkpointDay = day;
                 if (time < end && !pauseAtBoundary && verified is not null)
                     engine = new SimulationEngine(verified, captureEventTimings: diagnostics);
                 meter?.CheckpointFinished(checkpointStarted);
@@ -203,6 +197,50 @@ public static class DemoSoak
         finally
         {
             File.Delete(staged);
+        }
+    }
+
+    private static void VerifyReplayReport(string report, string payload, string checkpoint, long checkpointDay)
+    {
+        try
+        {
+            VerifyDailyReport(report, payload);
+        }
+        catch (InvalidDataException mismatch)
+        {
+            try
+            {
+                string directory = Path.GetDirectoryName(report)!;
+                string Hash(string path)
+                {
+                    using var bytes = File.OpenRead(path);
+                    return Convert.ToHexString(SHA256.HashData(bytes));
+                }
+
+                string manifest = Path.Combine(directory, DemoSoakLevel.ManifestName);
+                using var replayed = JsonDocument.Parse(payload);
+                string evidence = JsonSerializer.Serialize(new
+                {
+                    PublishedReport = Path.GetFileName(report),
+                    PublishedReportSha256 = Hash(report),
+                    CheckpointDay = checkpointDay,
+                    CheckpointSha256 = File.Exists(checkpoint) ? Hash(checkpoint) : null,
+                    ManifestSha256 = File.Exists(manifest) ? Hash(manifest) : null,
+                    Failure = mismatch.Message,
+                    ReplayedReport = replayed.RootElement
+                });
+                string evidenceId = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(evidence)));
+                string path = Path.Combine(directory, $"d11-replay-failure-{evidenceId}.json");
+                if (File.Exists(path)) VerifyDailyReport(path, evidence);
+                else PublishDailyReport(path, evidence);
+                Console.Error.WriteLine($"D11_REPLAY_EVIDENCE {path}");
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                throw new InvalidDataException($"Replayed day differs from its published report and evidence could not be saved: {report}",
+                    new AggregateException(mismatch, error));
+            }
+            throw new InvalidDataException($"Replayed day differs from its published report: {report}", mismatch);
         }
     }
 
