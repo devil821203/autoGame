@@ -8,6 +8,33 @@ public partial class Main
 {
     private Window? autonomousPrioritiesWindow;
 
+    private static string PlayerAutonomousStatus(WorldState world)
+    {
+        if (world.Time is not { EventDecisions: { } decisions, DiscreteEvents: { } events }) return "";
+        string actorId = world.ControlledCharacterId;
+        var plan = world.Plans.FirstOrDefault(item => item.ActorId == actorId && item.ExpiresTick > world.Clock.Tick);
+        string status = plan is null ? "" : $"\n目前計畫：{plan.Goal}";
+        if (decisions.Traces.TryGetValue(actorId, out var trace))
+        {
+            string? reason = trace.SelectedAction is not null ? trace.Detail : trace.Detail switch
+            {
+                "No action selected; scheduled retry" => "目前沒有符合條件的自主行動",
+                "Actor unavailable; scheduled retry" => "主角目前無法接受新行動",
+                _ => null
+            };
+            if (!string.IsNullOrWhiteSpace(reason)) status += $"\n最近評估：{reason}";
+        }
+        if (!world.PlayerAutoSchedule) return status + "\n一般自主已暫停";
+        if (decisions.Ready.ContainsKey(actorId)) return status + "\n下次評估：已排入佇列";
+        long? retry = events.Pending.Where(item => item.Kind == SimulationEventKind.DecisionRetry &&
+            item.ActorId == actorId && item.DueAt >= events.WorldTime &&
+            events.Versions.GetValueOrDefault(item.CorrelationId, -1) == item.Version)
+            .Min(item => (long?)item.DueAt);
+        return status + (retry is { } due
+            ? $"\n下次評估：{due - events.WorldTime} 遊戲秒後，狀態變化可提前"
+            : "\n下次評估：行動完成或狀態變化時");
+    }
+
     private partial class PriorityDragHandle : Label
     {
         internal Control Row { get; set; } = null!;
@@ -33,6 +60,28 @@ public partial class Main
 
     private void VerifyAutonomousPrioritiesControls()
     {
+        var statusWorld = engine.Snapshot();
+        statusWorld.PlayerAutoSchedule = true;
+        var decisions = statusWorld.Time!.EventDecisions!;
+        var events = statusWorld.Time.DiscreteEvents!;
+        string controlled = statusWorld.ControlledCharacterId;
+        decisions.Ready.Remove(controlled);
+        var scheduler = new EventScheduler(events);
+        foreach (string key in events.Pending.Where(item => item.Kind == SimulationEventKind.DecisionRetry &&
+            item.ActorId == controlled).Select(item => item.CorrelationId).Distinct(StringComparer.Ordinal))
+            scheduler.Cancel(key);
+        const string invalidated = "smoke-obsolete-self-decision";
+        scheduler.Schedule(events.WorldTime + 1, SimulationEventKind.DecisionRetry, invalidated, controlled);
+        scheduler.Cancel(invalidated);
+        scheduler.Schedule(events.WorldTime + 2, SimulationEventKind.DecisionRetry, "smoke-private-npc-decision",
+            statusWorld.Characters.First(actor => actor.Id != controlled).Id);
+        scheduler.Schedule(events.WorldTime + 3, SimulationEventKind.DecisionRetry, "smoke-valid-self-decision", controlled);
+        if (!PlayerAutonomousStatus(statusWorld).Contains("下次評估：3 遊戲秒後", StringComparison.Ordinal))
+            throw new InvalidOperationException("Player status showed an invalidated or other actor's decision time.");
+        Render();
+        if (!actorDetails.Text.Contains("下次評估：", StringComparison.Ordinal) &&
+            !actorDetails.Text.Contains("一般自主已暫停", StringComparison.Ordinal))
+            throw new InvalidOperationException("Player autonomy status is absent from the visible character summary.");
         OpenAutonomousPriorities();
         var window = autonomousPrioritiesWindow!;
         var levels = window.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>()

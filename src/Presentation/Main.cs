@@ -738,7 +738,7 @@ public partial class Main : Control
             engine = replacement; pump = new(engine, TimeSpan.FromMilliseconds(250), autonomous: true);
             paused = true; developer.ResetHistory(); actors.Clear();
             foreach (var actor in engine.Snapshot().Characters) actors.AddItem(actor.Name);
-            notice.Text = "玩家自動排程Demo：推進Tick即可自主行動；手動指令優先，忙碌工作不重開。優先級排序介面待確認。"; Render();
+            notice.Text = "玩家自動排程 Demo 已啟用。可在自主策略調整優先級，手動指令優先。"; Render();
         }
         catch (Exception error) { notice.Text = "建立自動排程失敗：" + error.Message; }
     }
@@ -1762,9 +1762,7 @@ public partial class Main : Control
             actorDetails.Text = $"{actor.Name}｜志向 {aspiration}｜生命 {actor.Health}｜體力 {actor.Stamina?.Current.ToString() ?? "未啟用"} {condition}｜修為 {actor.Cultivation}\n" +
                 $"{funds}｜藥材 {Inventory.Balance(snapshot,actor.Id,"herb")}｜聲望 {actor.Reputation}";
             if (actor.DemoRole is { } role) actorDetails.Text += $"\n目前目標：{role.ActiveGoal}";
-            if (snapshot.Time?.EventDecisions?.Traces.TryGetValue(actor.Id,out var ownDecision)==true &&
-                ownDecision.SelectedAction is not null)
-                actorDetails.Text += $"\n最近行動原因：{ownDecision.Detail}";
+            actorDetails.Text += PlayerAutonomousStatus(snapshot);
             return;
         }
         var needs = CharacterDevelopment.Needs(actor, Inventory.Balance(snapshot, actor.Id, "spirit-stone"), Inventory.Balance(snapshot, actor.Id, "herb"), Inventory.Balance(snapshot, actor.Id, "pill"), snapshot.Rules);
