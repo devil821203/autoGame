@@ -40,6 +40,8 @@ public partial class Main
             var mapRect = hexMap.Canvas.GetGlobalRect();
             if (Math.Min(mapRect.End.Y, GetViewportRect().End.Y) - Math.Max(mapRect.Position.Y, 0) < 240)
                 throw new InvalidOperationException($"目前視窗沒有足夠的地圖區域：{mapRect}");
+            if (GetViewportRect().Size.Y >= 1080 && mapRect.Size.Y < 500)
+                throw new InvalidOperationException($"大視窗的地圖未填滿可用高度：{mapRect}");
             if (FindChildren("*", "Button", true, false).OfType<Button>().Any(button => button.IsVisibleInTree() &&
                 button.Text is "玩家採藥" or "旅行至選取地塊" or "重新建立選定情境"))
                 throw new InvalidOperationException("正常介面露出直接操作或測試情境。");
@@ -88,6 +90,11 @@ public partial class Main
                 throw new InvalidOperationException($"正常世界缺少時間、NPC 決策、資產或事件變化。時間 {engine.WorldTimeSeconds}；事件 {initial.Events.Count}→{advanced.Events.Count}；帳本 {initial.Ledger.Count}→{advanced.Ledger.Count}");
 
             Press(ControlButton("暫停／繼續"));
+            tabs.CurrentTab = tabs.GetTabIdxFromControl(journal);
+            await Layout();
+            if (!journal.DisplayText.Contains("新的一日開始") || !journal.DisplayText.Contains("修練完成"))
+                throw new InvalidOperationException("世界事件介面沒有顯示經過的曆日與本人實際完成的修練。");
+            tabs.CurrentTab = tabs.GetTabIdxFromControl(hexMap);
             Press(ControlButton("儲存進度"));
             var save = lastSave ?? throw new InvalidOperationException("正常遊戲沒有寫入存檔。");
             string saved = WorldCodec.Digest(engine.Snapshot());

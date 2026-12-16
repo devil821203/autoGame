@@ -18,12 +18,15 @@ public partial class EventJournalPanel : VBoxContainer
     private string[] knownKinds = [];
     public event Action<HexCoord>? LocationRequested;
     public bool PlayerKnowledgeOnly { get; init; }
+    public bool IncludePlaySessionEvents { get; init; }
     public void OnlyPlayerNotifications(bool value) { mine.ButtonPressed = PlayerKnowledgeOnly || value; Refresh(); }
     public string DisplayText => entries.Text;
     public void Filter(string kind, string query) { eventKind = kind; search.Text = query; Refresh(); }
     public override void _Ready()
     {
-        mine = new() { Text = PlayerKnowledgeOnly ? "我的通知與抵達紀錄" : "只看玩家實際收到的世界通知" }; AddChild(mine); mine.Toggled += _ => Refresh();
+        mine = new() { Text = IncludePlaySessionEvents ? "曆日、本人行動與已收到的通知" :
+            PlayerKnowledgeOnly ? "我的通知與抵達紀錄" : "只看玩家實際收到的世界通知" };
+        AddChild(mine); mine.Toggled += _ => Refresh();
         mine.SetPressedNoSignal(PlayerKnowledgeOnly);
         mine.Disabled = PlayerKnowledgeOnly;
         kinds = new() { Name = "EventKindChoices", TooltipText = "依目前可讀的事件類型篩選" };
@@ -59,6 +62,11 @@ public partial class EventJournalPanel : VBoxContainer
         string arrivalPrefix = actorPrefix + "hex:";
         bool OwnArrival(WorldEvent e) => e.Kind == "HexArrived" && e.Detail.StartsWith(arrivalPrefix, StringComparison.Ordinal) &&
             e.Detail.LastIndexOf(":hex:", StringComparison.Ordinal) == world.ControlledCharacterId.Length;
+        var ownActions = IncludePlaySessionEvents ? world.Time?.ActionRuntime?.Actions.Values
+            .Where(action => action.ActorId == world.ControlledCharacterId || action.WorkerId == world.ControlledCharacterId)
+            .Select(action => action.Id).ToHashSet(StringComparer.Ordinal) : null;
+        bool IsPlaySessionEvent(WorldEvent e) => IncludePlaySessionEvents &&
+            (e.Kind == "DayStarted" || ownActions?.Contains(e.ActionId) == true && GameEventName(e.Kind) != e.Kind);
 
         string query = search.Text;
         int matchCount = 0;
@@ -67,7 +75,8 @@ public partial class EventJournalPanel : VBoxContainer
         for (int index = world.Events.Count - 1; index >= 0; index--)
         {
             var entry = world.Events[index];
-            if (received is not null && !received.Contains(entry.Sequence) && !(PlayerKnowledgeOnly && OwnArrival(entry))) continue;
+            if (received is not null && !received.Contains(entry.Sequence) && !(PlayerKnowledgeOnly && OwnArrival(entry)) &&
+                !IsPlaySessionEvent(entry)) continue;
             recognizedKinds.Add(entry.Kind);
             if (eventKind.Length > 0 && !entry.Kind.Equals(eventKind, StringComparison.OrdinalIgnoreCase) ||
                 query.Length > 0 && !(entry.ActionId + " " + entry.Detail).Contains(query, StringComparison.OrdinalIgnoreCase))
@@ -81,13 +90,16 @@ public partial class EventJournalPanel : VBoxContainer
             knownKinds = options;
             kinds.Clear();
             kinds.AddItem("全部事件");
-            foreach (string kind in knownKinds) kinds.AddItem(kind == "HexArrived" ? "抵達地塊" : kind);
+            foreach (string kind in knownKinds) kinds.AddItem(IncludePlaySessionEvents ? GameEventName(kind) :
+                kind == "HexArrived" ? "抵達地塊" : kind);
         }
         int selectedKind = Array.FindIndex(knownKinds, kind => kind.Equals(eventKind, StringComparison.OrdinalIgnoreCase));
         kinds.Select(eventKind.Length == 0 ? 0 : selectedKind < 0 ? -1 : selectedKind + 1);
         shown.Reverse();
         entries.Text = $"符合 {matchCount} 筆，顯示最近{DisplayLimit}筆\n" + string.Join("\n", shown.Select(e => PlayerKnowledgeOnly && OwnArrival(e)
-            ? $"[{e.Tick}] 抵達地塊 ({e.Detail[arrivalPrefix.Length..].Replace(':', ',')})" : $"[{e.Tick}] {e.Kind} {e.ActionId}: {e.Detail}"));
+            ? $"[{e.Tick}] 抵達地塊 ({e.Detail[arrivalPrefix.Length..].Replace(':', ',')})"
+            : IncludePlaySessionEvents && IsPlaySessionEvent(e) ? $"[{e.Tick}] {GameEventName(e.Kind)}"
+            : $"[{e.Tick}] {e.Kind} {e.ActionId}: {e.Detail}"));
 
         latestLocation = null;
         if (world.HexMap is { } map)
@@ -107,4 +119,17 @@ public partial class EventJournalPanel : VBoxContainer
         }
         locate.Disabled = latestLocation is null;
     }
+
+    private static string GameEventName(string kind) => kind switch
+    {
+        "DayStarted" => "新的一日開始",
+        "HexArrived" => "抵達地塊",
+        "TravelCompleted" => "旅行完成",
+        "MortalTrainingStarted" => "開始修練",
+        "MortalTrainingCompleted" or "MethodTrainingCompleted" => "修練完成",
+        "MedicalTreatmentCompleted" => "治療完成",
+        "PaidServiceCompleted" => "委託已結算",
+        "LifeCrafted" => "製作完成",
+        _ => kind
+    };
 }

@@ -170,6 +170,7 @@ public partial class HexMapPanel : VBoxContainer
         canvas = new HexMapCanvas();
         if (ObservationOnly)
         {
+            canvas.SizeFlagsVertical = SizeFlags.ExpandFill;
             AddChild(canvas);
             var plot = new FoldableContainer { Title = "地塊資訊" };
             AddChild(plot);

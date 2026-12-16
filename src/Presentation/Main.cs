@@ -284,7 +284,9 @@ public partial class Main : Control
         organizationLabor.Requested+=intent=>{SubmitTracked(intent);if (!engine.ActionDrivenTimeEnabled) notice.Text="人口／組織人力指令已排隊。";};
         externalMarket.Requested+=intent=>{SubmitTracked(intent);if (!engine.ActionDrivenTimeEnabled) notice.Text="額外市場交易已排隊，推進Tick結算。";};
         settlements.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "聚落指令已排隊，推進Tick查看結果。"; };
-        journal = new EventJournalPanel { Name = "事件查詢", ReadWorld = () => engine.Snapshot(), PlayerKnowledgeOnly = playerView }; tabs.AddChild(journal);
+        journal = new EventJournalPanel { Name = "事件查詢", ReadWorld = () => engine.Snapshot(),
+            PlayerKnowledgeOnly = playerView, IncludePlaySessionEvents = normalGame };
+        tabs.AddChild(journal);
         journal.LocationRequested += cell =>
         {
             if (hexMap.Locate(cell)) tabs.CurrentTab = tabs.GetTabIdxFromControl(hexMap);
