@@ -38,26 +38,41 @@ internal static class BatchMeasurementTests
     private static void VerifySoakLevelIdentity()
     {
         const ulong seed = 73419;
+        var demo = Cultivation.Headless.DemoSoakLevel.Parse("L3");
+        var formal = Cultivation.Headless.DemoSoakLevel.Parse("L4");
+        Check(Enumerable.Range(1, 1200).Where(day => Cultivation.Headless.DemoSoak.IsMilestone(day, 120, demo))
+            .SequenceEqual(Enumerable.Range(1, 10).Select(year => 120 * year)), "Demo must retain all ten annual milestone snapshots");
+        Check(!Cultivation.Headless.DemoSoak.IsMilestone(240, 120, formal) &&
+            Cultivation.Headless.DemoSoak.IsMilestone(6000, 120, formal), "Legacy extended-run milestone policy changed");
         string root = Directory.CreateTempSubdirectory("d11-level-identity-").FullName;
         string seedDirectory = Path.Combine(root, $"seed-{seed}");
         try
         {
-            Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 1);
+            using var stop = new CancellationTokenSource();
+            stop.Cancel();
+            Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 3, checkpointDays: 2,
+                cancellationToken: stop.Token);
             try
             {
-                Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L1", stopAfterDay: 2);
+                Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L1", stopAfterDay: 2, checkpointDays: 2);
                 throw new Exception("A different soak level was allowed to take over the same run");
             }
             catch (InvalidDataException) { }
             try
             {
-                Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 2, compactDecisions: true);
+                Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 2, compactDecisions: true, checkpointDays: 2);
                 throw new Exception("A different decision details mode was allowed to take over the same run");
+            }
+            catch (InvalidDataException) { }
+            try
+            {
+                Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 2, checkpointDays: 1);
+                throw new Exception("A different checkpoint cadence was allowed to take over the same run");
             }
             catch (InvalidDataException) { }
             Check(Cultivation.Headless.DemoSoakAudit.VerifyResumeCheckpoint(root, seed).Day == 1,
                 "A rejected configuration changed the durable stop");
-            Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 2, diagnostics: true);
+            Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 2, diagnostics: true, checkpointDays: 2);
             Check(Cultivation.Headless.DemoSoakAudit.VerifyResumeCheckpoint(root, seed).Day == 2,
                 "The recorded level did not resume or the independent full-ledger report differs");
         }

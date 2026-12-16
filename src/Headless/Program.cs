@@ -99,6 +99,8 @@ try
     if (args.Length >= 4 && args[0] == "--demo-soak-level")
     {
         var flags = args[4..];
+        int? cadenceOverride = flags is ["--checkpoint-days", var explicitCadence, ..] ? int.Parse(explicitCadence) : null;
+        if (cadenceOverride.HasValue) flags = flags[2..];
         bool compactDecisions = flags.LastOrDefault() == "--compact-decisions";
         if (compactDecisions) flags = flags[..^1];
         bool diagnostics = flags is ["--diagnostics"] or ["--stop-after-day", _, "--diagnostics"];
@@ -107,9 +109,20 @@ try
             [] or ["--diagnostics"] => null,
             ["--stop-after-day", var day] => int.Parse(day),
             ["--stop-after-day", var day, "--diagnostics"] => int.Parse(day),
-            _ => throw new ArgumentException("Expected [--stop-after-day <day>] [--diagnostics] [--compact-decisions].")
+            _ => throw new ArgumentException("Expected [--checkpoint-days <1-120>] [--stop-after-day <day>] [--diagnostics] [--compact-decisions].")
         };
-        DemoSoak.RunLevel(args[1], ulong.Parse(args[2]), args[3], limit, diagnostics, compactDecisions);
+        using var stop = new CancellationTokenSource();
+        ConsoleCancelEventHandler stopAtCheckpoint = (_, signal) =>
+        {
+            signal.Cancel = true;
+            stop.Cancel();
+        };
+        Console.CancelKeyPress += stopAtCheckpoint;
+        try
+        {
+            DemoSoak.RunLevel(args[1], ulong.Parse(args[2]), args[3], limit, diagnostics, compactDecisions, cadenceOverride, stop.Token);
+        }
+        finally { Console.CancelKeyPress -= stopAtCheckpoint; }
         return 0;
     }
     if (args.Length == 4 && args[0] == "--demo-soak")

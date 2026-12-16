@@ -10,19 +10,22 @@ namespace Cultivation.Headless;
 public static class DemoSoak
 {
     public static void Run(string output, ulong seed, int years, int checkpointDays = 1, int? stopAfterDay = null)
-        => Run(output, seed, years, checkpointDays, stopAfterDay, level: null, diagnostics: false, compactDecisions: false);
+        => Run(output, seed, years, checkpointDays, stopAfterDay, level: null, diagnostics: false, compactDecisions: false,
+            cancellationToken: default);
 
     public static void RunLevel(string output, ulong seed, string name, int? stopAfterDay = null, bool diagnostics = false,
-        bool compactDecisions = false)
+        bool compactDecisions = false, int? checkpointDays = null, CancellationToken cancellationToken = default)
     {
         var level = DemoSoakLevel.Parse(name);
+        if (checkpointDays is int cadence) level = level with { CheckpointDays = cadence };
         if (level.DayLimit is int maximum && stopAfterDay > maximum)
             throw new ArgumentOutOfRangeException(nameof(stopAfterDay));
-        Run(output, seed, level.Years, level.CheckpointDays, stopAfterDay ?? level.DayLimit, level, diagnostics, compactDecisions);
+        Run(output, seed, level.Years, level.CheckpointDays, stopAfterDay ?? level.DayLimit, level, diagnostics,
+            compactDecisions, cancellationToken);
     }
 
     private static void Run(string output, ulong seed, int years, int checkpointDays, int? stopAfterDay,
-        DemoSoakLevel? level, bool diagnostics, bool compactDecisions)
+        DemoSoakLevel? level, bool diagnostics, bool compactDecisions, CancellationToken cancellationToken)
     {
         if (years is not (1 or 10 or 50 or 100)) throw new ArgumentOutOfRangeException(nameof(years));
         if (checkpointDays is < 1 or > 120) throw new ArgumentOutOfRangeException(nameof(checkpointDays));
@@ -122,8 +125,9 @@ public static class DemoSoak
             } while (progress.Reason != AdvanceStopReason.TargetReached);
             meter?.AdvanceFinished();
             long day = time/dayLength;
-            bool milestone = day % daysPerYear == 0 && day / daysPerYear is 1 or 10 or 50 or 100;
-            bool needsCheckpoint = milestone || day % checkpointDays == 0 || time == end;
+            bool milestone = IsMilestone(day, daysPerYear, level);
+            bool pauseAtBoundary = cancellationToken.IsCancellationRequested;
+            bool needsCheckpoint = milestone || day % checkpointDays == 0 || time == end || pauseAtBoundary;
             long snapshotStarted = meter is not null && needsCheckpoint ? Stopwatch.GetTimestamp() : 0;
             var snapshot = needsCheckpoint ? engine.Snapshot() : null;
             if (snapshotStarted != 0) meter!.SnapshotFinished(snapshotStarted);
@@ -151,10 +155,10 @@ public static class DemoSoak
             {
                 long checkpointStarted = meter is null ? 0 : Stopwatch.GetTimestamp();
                 // Release the live state before verifying a milestone by deserializing the entire world.
-                if (milestone || time == end) engine = null;
+                if (milestone || time == end || pauseAtBoundary) engine = null;
                 var verified = PublishCheckpoint(store, ref snapshot, checkpoint,
                     milestone ? Path.Combine(root, $"year-{day / daysPerYear}.sqlite") : null);
-                if (time < end && verified is not null)
+                if (time < end && !pauseAtBoundary && verified is not null)
                     engine = new SimulationEngine(verified, captureEventTimings: diagnostics);
                 meter?.CheckpointFinished(checkpointStarted);
             }
@@ -167,11 +171,16 @@ public static class DemoSoak
             if (meter is not null)
                 meter.Complete(day, counters!, payload, needsCheckpoint ? checkpoint : null);
             Console.WriteLine($"D11_DAY seed={seed} day={day} world_seconds={time}");
+            if (pauseAtBoundary) break;
         }
         meter?.Finish();
-        if (end < horizon)
+        if (time < horizon)
             Console.WriteLine($"D11_PAUSED seed={seed} day={time / dayLength} world_seconds={time}");
     }
+
+    internal static bool IsMilestone(long day, int daysPerYear, DemoSoakLevel? level) =>
+        day > 0 && day % daysPerYear == 0 &&
+        (level?.Name == "L3" || day / daysPerYear is 1 or 10 or 50 or 100);
 
     private static WorldState? PublishCheckpoint(SqliteWorldStore store, ref WorldState? sample, string checkpoint,
         string? milestone)
