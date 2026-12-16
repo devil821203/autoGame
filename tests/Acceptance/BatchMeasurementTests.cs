@@ -360,10 +360,15 @@ internal static class BatchMeasurementTests
                 else
                 {
                     var sect = world.SectFacilities!;
+                    var owner = world.Organizations.Single(org => org.Id == sect.OrganizationId);
+                    var leader = world.Characters.Single(actor => actor.Id == owner.LeaderId);
                     Check(facility!["OrganizationId"]!.GetValue<string>() == sect.OrganizationId &&
                         facility["ReservedHerbs"]!.GetValue<long>() == sect.ReservedHerbs &&
-                        facility["TreasuryHerbs"]!.GetValue<long>() == Inventory.Balance(world, sect.OrganizationId, "herb"),
-                        "Sect treasury and reserved herbs were not independently reported");
+                        facility["TreasuryHerbs"]!.GetValue<long>() == Inventory.Balance(world, sect.OrganizationId, "herb") &&
+                        facility["Leader"]!["Id"]!.GetValue<string>() == leader.Id &&
+                        facility["Leader"]!["AtVenue"]!.GetValue<bool>() == MarketOrders.IsAtVenue(world, leader, venue) &&
+                        facility["OwnSellOrders"]!.GetValue<int>() == 0 && facility["LastSellOrderSeconds"] is null,
+                        "The market report conflated treasury stock, leader access or actual sales");
                 }
             }
             Check(herb["ResidentsAtVenue"]!.GetValue<int>() == local.Length &&

@@ -4,6 +4,29 @@ namespace Cultivation.Simulation;
 
 internal static class DemoMarketTransport
 {
+    internal static ActionIntent? SectHerbMarketVisit(WorldState world, CharacterState actor, DecisionSource source,
+        MarketOrderState market, MarketVenue venue)
+    {
+        if (!market.Settings.Rules.DemoSectHerbMarketVisits || actor.SeverelyInjured ||
+            !world.Organizations.Any(org => org.Id == actor.OrganizationId && org.LeaderId == actor.Id) ||
+            market.Knowledge.GetValueOrDefault(actor.Id)?.GetValueOrDefault(venue.Id + ":herb") is not { } prior ||
+            !SectHerbSurveyDue(world, market, prior) || LocalDuty(world, actor, source))
+            return null;
+        return Trip(world, actor, source, venue.LocationId, "前往曾造訪的本區市集詢問宗門餘藥行情");
+    }
+
+    internal static void RememberSectHerbSurvey(WorldState world, CharacterState actor, MarketOrderState market, MarketVenue venue)
+    {
+        if (!market.Settings.Rules.DemoSectHerbMarketVisits) return;
+        var prior = market.Knowledge.GetValueOrDefault(actor.Id)?.GetValueOrDefault(venue.Id + ":herb");
+        if (prior is null || SectHerbSurveyDue(world, market, prior))
+            MarketOrders.Observe(world, actor.Id, venue.Id, "herb");
+    }
+
+    private static bool SectHerbSurveyDue(WorldState world, MarketOrderState market, KnownOrderBook prior) =>
+        MarketOrders.Now(world) - prior.ObservedAt >=
+        checked((long)market.Settings.Rules.DefaultExpiryDays * world.Time!.Rules.TicksPerDay * DiscreteTime.SecondsPerStep(world));
+
     internal static ActionIntent? Choose(WorldState world, CharacterState actor, DecisionSource source)
     {
         if (world.Time?.MarketOrders is not { } market ||

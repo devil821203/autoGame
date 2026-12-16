@@ -843,6 +843,34 @@ internal static class HexWorldTests
                 Inventory.Balance(traded, owner, "herb") == held && Inventory.Balance(traded, owner, "spirit-stone") == cash + 3 * price &&
                 Inventory.Balance(traded, buyer, "herb") == buyerStock + 3 && book.Orders[bid.Id].Remaining == 2,
                 "The funded sale did not conserve held reserves, buyer goods, and selling revenue");
+
+            var journeyWorld = WorldCodec.Clone(market);
+            journeyWorld.Characters[sellerIndex] = leader with { HexPosition = region.Resource, DemoLocationId = "grove" };
+            var traveler = journeyWorld.Characters[sellerIndex];
+            Check(MarketOrderDecisions.SectHerbOrder(journeyWorld, traveler, DecisionSource.Npc) is null,
+                "A fresh visit did not delay another survey");
+            var journey = new SimulationEngine(journeyWorld);
+            long step = DiscreteTime.SecondsPerStep(journeyWorld);
+            long revisit = duration + step * journeyWorld.Time!.Rules.TicksPerDay *
+                journeyWorld.Time.MarketOrders!.Settings.Rules.DefaultExpiryDays + step;
+            journey.AdvanceTo(revisit);
+            var ready = journey.Snapshot();
+            traveler = ready.Characters[sellerIndex];
+            var visit = MarketOrderDecisions.SectHerbOrder(ready, traveler, DecisionSource.Npc);
+            Check(visit is { Kind: ActionKind.Travel, TargetId: "town", OrganizationId: null } &&
+                ready.Time!.MarketOrders!.Orders[bid.Id].Phase == MarketOrderPhase.Expired &&
+                ready.Time.MarketOrders.Fills.Count == 0,
+                "The seller did not visit the historically known market without reading fresh remote demand");
+            journey.Submit(visit!);
+            long travel = HexNavigation.Duration(ready, traveler, visit!.TargetId);
+            journey.AdvanceTo(revisit + (travel + 2) * step);
+            var arrived = journey.Snapshot();
+            traveler = arrived.Characters[sellerIndex];
+            Check(traveler.HexPosition == region.Town &&
+                MarketOrderDecisions.SectHerbOrder(arrived, traveler, DecisionSource.Npc) is null &&
+                arrived.Time!.MarketOrders!.Knowledge[traveler.Id][region.MarketOwner + ":herb"].Bids.Length == 0 &&
+                Inventory.Balance(arrived, owner, "herb") >= held && arrived.Time.MarketOrders.Fills.Count == 0,
+                "An actual trip into an empty market invented a buy order or moved reserved herbs");
         }),
         ("S07 a local buyer funds an observed wildlife hunt and the resulting hide trades once", () =>
         {

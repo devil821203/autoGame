@@ -309,6 +309,13 @@ public static class DemoSoakAudit
         var herbSources = topology?.Regions.Select(region =>
         {
             var facility = region.Id == topology.Regions[0].Id ? world.SectFacilities : null;
+            var owner = facility is null ? null : world.Organizations.FirstOrDefault(org => org.Id == facility.OrganizationId);
+            var leader = owner?.LeaderId is { } id ? world.Characters.FirstOrDefault(actor => actor.Id == id) : null;
+            var venue = book.Settings.Rules.Venues.FirstOrDefault(item => item.Id == region.MarketOwner);
+            var sales = owner is null ? [] : book.Orders.Values.Where(order => order.OwnerId == owner.Id &&
+                order.VenueId == region.MarketOwner && order.ResourceId == "herb" && order.Side == MarketOrderSide.Sell).ToArray();
+            string? arrival = leader is null ? null : $"{leader.Id}:{region.Town}";
+            var lastArrival = arrival is null ? null : world.Events.LastOrDefault(item => item.Kind == "HexArrived" && item.Detail == arrival);
             return new
             {
                 RegionId = region.Id,
@@ -319,7 +326,18 @@ public static class DemoSoakAudit
                 {
                     facility.OrganizationId,
                     TreasuryHerbs = Inventory.Balance(world, facility.OrganizationId, "herb"),
-                    facility.ReservedHerbs
+                    facility.ReservedHerbs,
+                    Leader = leader is null ? null : new
+                    {
+                        leader.Id, leader.RegionId, leader.DemoLocationId, Position = leader.HexPosition?.ToString(),
+                        IsPlayer = leader.Id == world.ControlledCharacterId,
+                        AtVenue = venue is not null && MarketOrders.IsAtVenue(world, leader, venue),
+                        LastVenueArrivalTick = lastArrival?.Tick,
+                        LastHerbQuoteSeconds = book.Knowledge.GetValueOrDefault(leader.Id)
+                            ?.GetValueOrDefault(region.MarketOwner + ":herb")?.ObservedAt
+                    },
+                    OwnSellOrders = sales.Length,
+                    LastSellOrderSeconds = sales.Select(order => (long?)order.CreatedAt).Max()
                 }
             };
         }).ToArray();

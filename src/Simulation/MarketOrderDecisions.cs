@@ -11,22 +11,31 @@ internal static class MarketOrderDecisions
     {
         if (source != DecisionSource.Npc || actor.Position != OrganizationPosition.Leader || actor.Hostile ||
             actor.Health <= 0 || world.SectFacilities is not { } sect || actor.OrganizationId != sect.OrganizationId ||
-            world.Time?.MarketOrders is not { Settings.Rules: { DemoSectHerbSales: true, DemoSurplusBidRatio: decimal ratio } } market ||
-            market.Settings.Rules.Venues.FirstOrDefault(venue => MarketOrders.IsAtVenue(world, actor, venue)) is not { } local)
+            world.Time?.MarketOrders is not { Settings.Rules: { DemoSectHerbSales: true, DemoSurplusBidRatio: decimal ratio } } market)
             return null;
         const string herbs = "herb";
         long available = MarketOrders.SellableStock(world, sect.OrganizationId, herbs);
+        if (available <= 0) return null;
+        var here = market.Settings.Rules.Venues.FirstOrDefault(venue => MarketOrders.IsAtVenue(world, actor, venue));
+        var local = here ?? market.Settings.Rules.Venues.FirstOrDefault(venue => venue.RegionId == actor.RegionId && venue.LocationId == "town");
+        if (local is null) return null;
         long now = MarketOrders.Now(world);
-        if (available <= 0 || market.Orders.Values.Any(order => order.OwnerId == sect.OrganizationId &&
+        if (market.Orders.Values.Any(order => order.OwnerId == sect.OrganizationId &&
             order.VenueId == local.Id && order.ResourceId == herbs && order.Side == MarketOrderSide.Sell &&
             order.Phase is MarketOrderPhase.Open or MarketOrderPhase.Submitting))
             return null;
+        if (here is null)
+            return DemoMarketTransport.SectHerbMarketVisit(world, actor, source, market, local);
         decimal minimum = MarketOrders.Reference(world, local.Id, herbs) * ratio;
         var bid = market.Orders.Values.Where(order => order.OwnerId != sect.OrganizationId && order.VenueId == local.Id &&
             order.ResourceId == herbs && order.Side == MarketOrderSide.Buy && order.Phase == MarketOrderPhase.Open &&
             order.ExpiresAt > now && order.LimitPrice >= minimum)
             .OrderByDescending(order => order.LimitPrice).ThenBy(order => order.Sequence).FirstOrDefault();
-        if (bid is null || minimum <= 0) return null;
+        if (bid is null || minimum <= 0)
+        {
+            DemoMarketTransport.RememberSectHerbSurvey(world, actor, market, local);
+            return null;
+        }
         var intent = new ActionIntent($"sect-herb-surplus:{actor.Id}:{world.NextSequence}", actor.Id, local.Id, herbs,
             Math.Min(available, bid.Remaining), 0, source, ActionKind.PlaceMarketSell,
             "依現地有資金的掛單出售宗門自有藥材，保留兌換庫存", OrganizationId: sect.OrganizationId, LimitPrice: bid.LimitPrice);
