@@ -71,24 +71,32 @@ public static class DemoSoakAudit
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
         long InPouches = 0);
     private sealed record DaySpan(int FirstDay, int LastDay);
+    private sealed record PeriodResourceFlow(string Item, long OpeningCirculating, Dictionary<string, long> Issued,
+        Dictionary<string, long> Consumed);
     private sealed record PeriodReport(string Period, int FirstDay, int LastDay, bool Complete, long Decisions,
         int DaysWithOrderFills, int DaysWithPositiveEcologyGroup, int ClosingResidents, int ClosingPopulation,
         PeriodStock[] ClosingResources, int WildlifeReportedDays, int DaysWithSmallGame,
-        int? ClosingActiveDens, int? ClosingRankedWolves, int? MaximumWolfRank);
+        int? ClosingActiveDens, int? ClosingRankedWolves, int? MaximumWolfRank,
+        int ClosingWorkers, int LongestDaysWithoutOrderFills, bool IncludesOpeningIssuance, PeriodResourceFlow[] ResourceFlows);
 
     private sealed class PeriodWindow(string period, int days)
     {
         private int firstDay = 1, tradingDays, ecologyDays;
+        private int noTradeStreak, longestNoTradeStreak;
         private int wildlifeDays, smallGameDays;
         private int? maximumWolfRank;
         private long decisions;
+        private IReadOnlyDictionary<string, DemoResourceAudit.ResourceTotals> openingResources =
+            new Dictionary<string, DemoResourceAudit.ResourceTotals>(StringComparer.Ordinal);
         internal List<PeriodReport> Reports { get; } = [];
 
         internal void Append(int day, int lastDay, long evaluationDelta, bool traded, bool ecology, int residents,
-            int population, IEnumerable<DemoResourceAudit.ResourceTotals> resources, DemoDailyWildlife? wildlife)
+            int population, int workers, IReadOnlyDictionary<string, DemoResourceAudit.ResourceTotals> resources, DemoDailyWildlife? wildlife)
         {
             decisions += evaluationDelta;
             if (traded) tradingDays++;
+            noTradeStreak = traded ? 0 : noTradeStreak + 1;
+            longestNoTradeStreak = Math.Max(longestNoTradeStreak, noTradeStreak);
             if (ecology) ecologyDays++;
             if (wildlife is not null)
             {
@@ -99,15 +107,29 @@ public static class DemoSoakAudit
             bool complete = day % days == 0;
             if (!complete && day != lastDay) return;
             Reports.Add(new(period, firstDay, day, complete, decisions, tradingDays, ecologyDays, residents,
-                population, resources.Select(row => new PeriodStock(row.Item, row.Available, row.Reserved, row.Circulating,
+                population, resources.Values.Select(row => new PeriodStock(row.Item, row.Available, row.Reserved, row.Circulating,
                     row.InPrivateStorage, row.InPouches)).ToArray(),
-                wildlifeDays, smallGameDays, wildlife?.ActiveDens, wildlife?.RankedWolves, maximumWolfRank));
+                wildlifeDays, smallGameDays, wildlife?.ActiveDens, wildlife?.RankedWolves, maximumWolfRank,
+                workers, longestNoTradeStreak, firstDay == 1, resources.Values.Select(ResourceFlow).ToArray()));
+            openingResources = resources;
             firstDay = day + 1;
             decisions = 0;
             tradingDays = ecologyDays = 0;
+            noTradeStreak = longestNoTradeStreak = 0;
             wildlifeDays = smallGameDays = 0;
             maximumWolfRank = null;
         }
+
+        private PeriodResourceFlow ResourceFlow(DemoResourceAudit.ResourceTotals current)
+        {
+            var opening = openingResources.GetValueOrDefault(current.Item);
+            return new(current.Item, opening?.Circulating ?? 0,
+                Difference(current.Sources, opening?.Sources), Difference(current.Consumed, opening?.Consumed));
+        }
+
+        private static Dictionary<string, long> Difference(Dictionary<string, long> closing, Dictionary<string, long>? opening) =>
+            closing.Select(entry => (entry.Key, Delta: entry.Value - (opening?.GetValueOrDefault(entry.Key) ?? 0)))
+                .Where(entry => entry.Delta != 0).ToDictionary(entry => entry.Key, entry => entry.Delta, StringComparer.Ordinal);
     }
 
     private static DemoDailyWildlife? ReadWildlife(JsonElement row, string path)
@@ -516,7 +538,7 @@ public static class DemoSoakAudit
             if (actors < 0 || residents < 0 || residents > actors)
                 throw new InvalidDataException($"Invalid living population: {path}");
             if (legacy) legacyDays++;
-            int population = 0;
+            int population = 0, totalWorkers = 0;
             foreach (var settlement in row.GetProperty("Settlements").EnumerateArray())
             {
                 int localPopulation = settlement.GetProperty("Population").GetInt32();
@@ -524,6 +546,7 @@ public static class DemoSoakAudit
                 if (workers < 0 || workers > localPopulation)
                     throw new InvalidDataException($"Invalid settlement population: {path}");
                 population = checked(population + localPopulation);
+                totalWorkers = checked(totalWorkers + workers);
             }
             minimumPopulation = Math.Min(minimumPopulation, population);
             maximumPopulation = Math.Max(maximumPopulation, population);
@@ -645,7 +668,7 @@ public static class DemoSoakAudit
             if (periods is not null)
                 foreach (var period in periods)
                     period.Append(day, days, evaluationDelta, tradedToday, hasPositivePopulation, residents, population,
-                        resources.Values, wildlife);
+                        totalWorkers, resources, wildlife);
         }
         var summary = new {
             Seed=seed, Days=days, WorldSeconds=previousSeconds, Decisions=previousDecisions, DaysWithoutDecisions=daysWithoutDecisions,

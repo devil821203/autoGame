@@ -529,7 +529,12 @@ internal static class BatchMeasurementTests
                           "ActiveDens":1,"RankedWolves":1,"MaximumWolfRank":2
                         }
                         """);
-                    if (day == 3) report["Wildlife"]!["SmallGame"]![0]!["CellsWithGame"] = 0;
+                    if (day == 3)
+                    {
+                        report["Wildlife"]!["SmallGame"]![0]!["CellsWithGame"] = 0;
+                        report["Resources"]![0]!["Sources"]!["$gather"] = 5;
+                        report["Resources"]![0]!["Consumed"]!["used"] = 7;
+                    }
                 }
                 File.WriteAllText(Path.Combine(reports, $"day-{day:D6}.json"), report.ToJsonString());
             }
@@ -558,6 +563,19 @@ internal static class BatchMeasurementTests
                 annual[1]!["FirstDay"]!.GetValue<int>() == 3 && !annual[1]!["Complete"]!.GetValue<bool>() &&
                 annual[1]!["Decisions"]!.GetValue<long>() == 1 && annual[1]!["DaysWithSmallGame"]!.GetValue<int>() == 0,
                 "Periodic reporting duplicated decisions or marked a partial year complete");
+            var initial = annual[0]!["ResourceFlows"]!.AsArray().Single()!;
+            var later = annual[1]!["ResourceFlows"]!.AsArray().Single()!;
+            Check(annual[0]!["IncludesOpeningIssuance"]!.GetValue<bool>() &&
+                !annual[1]!["IncludesOpeningIssuance"]!.GetValue<bool>() &&
+                initial["OpeningCirculating"]!.GetValue<long>() == 0 && initial["Issued"]!["$genesis"]!.GetValue<long>() == 12 &&
+                initial["Consumed"]!["used"]!.GetValue<long>() == 2 && later["OpeningCirculating"]!.GetValue<long>() == 10 &&
+                later["Issued"]!.AsObject().Count == 1 && later["Issued"]!["$gather"]!.GetValue<long>() == 5 &&
+                later["Consumed"]!["used"]!.GetValue<long>() == 5 &&
+                annual[1]!["ClosingResources"]![0]!["Circulating"]!.GetValue<long>() == 10 &&
+                annual[1]!["ClosingWorkers"]!.GetValue<int>() == 3 &&
+                annual[0]!["LongestDaysWithoutOrderFills"]!.GetValue<int>() == 2 &&
+                annual[1]!["LongestDaysWithoutOrderFills"]!.GetValue<int>() == 1,
+                "Periodic resource flows must reconcile with stock without counting past issuance, and report workers and gaps within each period");
 
             string middle = Path.Combine(reports, "day-000002.json");
             string valid = File.ReadAllText(middle);
