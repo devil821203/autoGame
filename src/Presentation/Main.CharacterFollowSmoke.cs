@@ -64,20 +64,25 @@ public partial class Main
 	{
 		var history = engine.Snapshot();
 		string actor = history.ControlledCharacterId;
+		string other = history.Characters.First(person => person.Id != actor).Id;
 		const int historySize = 120000;
 		for (int index = 0; index < historySize; index++)
 		{
 			history.Events.Add(new(history.NextSequence++, 0, "history-fixture", "Historical", actor + ":old-fixture"));
 			history.Ledger.Add(new(history.NextSequence++, 0, "history-fixture", "$genesis", actor, "herb", 1, "old-fixture"));
+			history.Time!.Charges.Add(new("old-charge", other, 0, 0, 1));
 		}
+		history.Time!.Charges.Add(new("initial-personal-charge", actor, 0, 0, 1));
 		history.Events.Reverse();
 		history.Ledger.Reverse();
 		var identity = new object();
 		characterJournal.Observe(history, identity);
 		if (characterJournal.DisplayText.Contains("old-fixture")) throw new InvalidOperationException("Historical state was replayed on opening");
 
-		string other = history.Characters.First(person => person.Id != actor).Id;
 		history.Events.Add(new(history.NextSequence++, history.Clock.Tick, "unrelated-action", "ForeignMarker", other));
+		history.Events.Add(new(history.NextSequence++, history.Clock.Tick, "initial-personal-charge", "InitialChargeSettled", "settled"));
+		history.Time.Charges.Add(new("new-personal-charge", actor, history.Clock.Tick, 0, 1));
+		history.Events.Add(new(history.NextSequence++, history.Clock.Tick, "new-personal-charge", "NewChargeSettled", "settled"));
 		history.Events.Add(new(history.NextSequence++, history.Clock.Tick, "own-history-probe", "FirstMarker", actor));
 		history.Ledger.Add(new(history.NextSequence++, history.Clock.Tick, "own-history-probe", "$genesis", actor, "herb", 1, "follow-window-probe"));
 		history.Events.Add(new(history.NextSequence++, history.Clock.Tick, "own-history-probe", "SecondMarker", actor));
@@ -85,6 +90,7 @@ public partial class Main
 		string expected = characterJournal.DisplayText;
 		int first = expected.IndexOf("FirstMarker", StringComparison.Ordinal);
 		if (first < 0 || expected.IndexOf("SecondMarker", StringComparison.Ordinal) <= first ||
+			!expected.Contains("InitialChargeSettled") || !expected.Contains("NewChargeSettled") ||
 			!expected.Contains("follow-window-probe") || expected.Contains("ForeignMarker") || expected.Contains("old-fixture"))
 			throw new InvalidOperationException("Ordered personal events or ledger entries were lost");
 
@@ -99,7 +105,7 @@ public partial class Main
 		if (!characterJournal.DisplayText.StartsWith(expected, StringComparison.Ordinal) ||
 			!characterJournal.DisplayText.EndsWith("AfterPruneMarker｜" + actor, StringComparison.Ordinal))
 			throw new InvalidOperationException("Pruning and appending caused a missed or repeated event");
-		GD.Print(FormattableString.Invariant($"CHARACTER_JOURNAL_HISTORY_REFRESH_PASS historical_rows={historySize * 2} refreshes={repetitions} ms={stopwatch.Elapsed.TotalMilliseconds:F2}"));
+		GD.Print(FormattableString.Invariant($"CHARACTER_JOURNAL_HISTORY_REFRESH_PASS historical_rows={historySize * 2} charges={history.Time.Charges.Count} refreshes={repetitions} ms={stopwatch.Elapsed.TotalMilliseconds:F2}"));
 	}
 
 	private void VerifyJournalFullPageRefresh()

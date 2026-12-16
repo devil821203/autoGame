@@ -15,6 +15,7 @@ public partial class CharacterJournalWindow : Window
         public List<string> Lines = [];
         public HashSet<string> Actions = new(StringComparer.Ordinal);
         public Dictionary<string, string> Previous = [];
+        public int ObservedCharges;
         public long NextSequence;
         public long Revision;
         public long? LastDecisionAt;
@@ -85,7 +86,14 @@ public partial class CharacterJournalWindow : Window
         var journal = journals[actor.Id];
         Title = $"角色紀錄 — {actor.Name}";
         foreach (var intent in w.Pending.Select(p => p.Intent).Concat(w.Scheduled.Select(s => s.Intent))) Track(intent, actor.Id);
-        foreach (var charge in w.Time?.Charges.Where(c => c.ActorId == actor.Id) ?? []) actions.Add(charge.ActionId);
+        if (w.Time?.Charges is { } charges)
+        {
+            // AP charges are appended during a session. A new session starts its own journal and scans the seed history once.
+            int firstCharge = journal.ObservedCharges <= charges.Count ? journal.ObservedCharges : 0;
+            for (int index = firstCharge; index < charges.Count; index++)
+                if (charges[index].ActorId == actor.Id) actions.Add(charges[index].ActionId);
+            journal.ObservedCharges = charges.Count;
+        }
         var battles = w.Combats.Where(c => c.InitiatorId == actor.Id || c.DefenderId == actor.Id || c.Allies?.Contains(actor.Id) == true).Select(c => c.Id).ToHashSet();
         if (w.BoardBattle is { } board && board.Fighters.Any(f => f.ActorId == actor.Id)) battles.Add(board.Id);
         foreach (var entry in NewSince(w.Ledger, nextSequence, static entry => entry.Sequence))
