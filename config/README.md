@@ -704,3 +704,9 @@ economy/playable-demo-frontier-commerce.json 以分區群系配置開局幣60、
 - `life/playable-demo-medicine-shortcuts.json` 設定可玩 Demo 的藥物快捷格數量。候選為 3，接受 1～8；舊快照沒有欄位時不啟用。快捷格只保存已持有的合法藥品參照，使用沿正常用藥並扣除實持庫存。
 - `world/playable-demo-wild-hunting.json` 的 `Senses` 使用有效五感，相對參考 10，每多 2 點提高成功機率 1 個百分點，上限 10 個百分點，總機率最多 100%。此為 Demo 試驗值。缺省舊快照保留原棲地豐度機率。
 - `organizations/labor.json` 原有招募費、薪資、宿舍容量及 AP 為共用來源。新可玩 Demo 設定用既有聚落人口與閒置成人供組織僱用，沿已知的至少 10 日薪資門檻。同版快照內的 `RecruitFromDemographics` 選項缺省時保留舊來源。
+
+### 2026-12-16 第二批組織待遇與組織交易
+
+- `organizations/playable-demo-member-treatment.json` 分開計算成員的滿意度及忠誠，起始各 50。實際領薪提高滿意度 2。實際未領薪降低滿意度 8、忠誠 2。實際福利提高滿意度 5、忠誠 1。共同上下限 0～100，已有世界缺欄時沿用原規則。更新的最近來源由實際帳本或各人成員欠薪事件核對。
+- `economy/playable-demo-sect-herb-sales.json` 為 Demo 布林開關。宗門首領在實際市集可出售自有且未保留的藥材，成交需另一方有實際擔保買單，價格沿既有有效買價比例。舊世界缺少選項維持原下單規則。
+- `settlements/taxes.json` 的既有實物生產稅率 30% 接到可玩 Demo 的有權組織自有設施，保存小數餘額，工人只有實付薪資後才可貢獻產出。原公共建築的居民、工班、淡水、維護及礦量仍走原流程，舊快照缺少稅率時保持原產出行為。
