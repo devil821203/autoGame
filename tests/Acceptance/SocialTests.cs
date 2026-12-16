@@ -97,6 +97,70 @@ internal static class SocialTests
             Check(resumed.WorldTimeSeconds == end && !NonAggressionPacts.Active(resumed.Snapshot(), player.OrganizationId, neighbor.OrganizationId) &&
                 ActionValidator.Validate(resumed.Snapshot(), engage) is null, "An expired treaty blocked a normal action");
         }),
+        ("QT-G04 NPC leaders independently propose and respond to local non-aggression agreements", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "sect-leader");
+            var world = PlayableDemoScenario.Create("自主外交驗收", 73419, role, config);
+            var player = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
+            var candidates = world.Characters.Where(actor => actor.Id != player.Id && !actor.Hostile &&
+                actor.OrganizationId is null && actor.MonsterKind == MonsterKind.None).Take(2).ToArray();
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                var candidate = candidates[i] with
+                {
+                    OrganizationId = $"pact-autonomy-{i}", Position = OrganizationPosition.Leader,
+                    RegionId = player.RegionId, DemoLocationId = player.DemoLocationId, HexPosition = player.HexPosition,
+                    Health = 100, AutonomousPriorities = null
+                };
+                world.Characters[world.Characters.FindIndex(actor => actor.Id == candidate.Id)] = candidate;
+                world.Organizations.Add(new(candidate.OrganizationId!, $"外交測試方{i}", candidate.Id, RegionId: player.RegionId));
+                candidates[i] = candidate;
+            }
+            var proposer = candidates[0];
+            var recipient = candidates[1];
+            world.Relationships.Add(new(proposer.Id, recipient.Id, Trust: 25));
+            world.Relationships.Add(new(recipient.Id, proposer.Id, Trust: 25));
+            var planner = new UtilityPlanner();
+            long step = DiscreteTime.SecondsPerStep(world);
+            var legacy = WorldCodec.Clone(world);
+            legacy.SocialRules = legacy.SocialRules! with { AutonomousNonAggression = false };
+            AutonomousDecisions.Queue(legacy, planner, requestedActors: [proposer.Id]);
+            Check(!legacy.Pending.Any(item => item.Intent.Kind == ActionKind.InviteNonAggression),
+                "An older rule set acquired autonomous pact proposals");
+            AutonomousDecisions.Queue(world, planner, requestedActors: [proposer.Id]);
+            var outgoing = world.Pending.Single(item => item.Intent.ActorId == proposer.Id).Intent;
+            Check(outgoing.Kind == ActionKind.InviteNonAggression && outgoing.TargetId == recipient.Id,
+                "The NPC did not invite the known local leader");
+            var engine = new SimulationEngine(world);
+            engine.AdvanceTo(step);
+            var pending = engine.Snapshot();
+            Check(pending.SocialOffers.Single(item => item.Id == outgoing.Id).Status == SocialOfferStatus.Pending,
+                "The proposal was not executed through the actual action queue");
+            var duplicate = Act("reciprocal-pact", recipient.Id, proposer.Id, ActionKind.InviteNonAggression);
+            Check(ActionValidator.Validate(pending, duplicate)?.Contains("仍待回覆", StringComparison.Ordinal) == true,
+                "Two leaders could open simultaneous proposals instead of replying");
+
+            foreach (bool accepts in new[] { false, true })
+            {
+                var responseWorld = WorldCodec.Clone(pending);
+                if (!accepts)
+                {
+                    responseWorld.Relationships.RemoveAll(item => item.FromId == recipient.Id && item.ToId == proposer.Id);
+                    responseWorld.Relationships.Add(new(recipient.Id, proposer.Id, Trust: 25, Grudge: 30));
+                }
+                AutonomousDecisions.Queue(responseWorld, planner, requestedActors: [recipient.Id]);
+                var response = responseWorld.Pending.Single(item => item.Intent.ActorId == recipient.Id).Intent;
+                Check(response.SocialOfferId == outgoing.Id && response.Kind ==
+                    (accepts ? ActionKind.AcceptSocialOffer : ActionKind.DeclineSocialOffer),
+                    "The recipient did not compare its own trust and grudge");
+                var resolving = new SimulationEngine(responseWorld);
+                resolving.AdvanceTo(2 * step);
+                var resolved = WorldCodec.Deserialize(WorldCodec.Serialize(resolving.Snapshot()));
+                Check(NonAggressionPacts.Active(resolved, proposer.OrganizationId, recipient.OrganizationId) == accepts,
+                    "Consent and persisted binding status disagreed");
+            }
+        }),
         ("QT-G01 a voluntary apprenticeship records distinct familiarity and awe once", () =>
         {
             var world = SocialScenario.Create();

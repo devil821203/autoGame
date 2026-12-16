@@ -10,6 +10,8 @@ public sealed record SocialRules(long OfferLifetimeTicks = 30, long CooldownTick
     public DemoRelationshipRules? RelationshipDetails { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public int? NonAggressionDays { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AutonomousNonAggression { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public OrganizationMemberTreatmentRules? MemberTreatment { get; init; }
 }

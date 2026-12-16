@@ -44,7 +44,13 @@ internal static class SocialActions
         }
         var kind = OfferKind(i.Kind);
         if (w.SocialOffers.Any(o => o.FromId == a.Id && o.ToId == b.Id && o.Kind == kind && o.Status == SocialOfferStatus.Pending)) return "Duplicate pending social offer";
-        if (kind == SocialOfferKind.NonAggression) return NonAggressionPacts.ValidateSigners(w, a, b);
+        if (kind == SocialOfferKind.NonAggression)
+        {
+            if (w.SocialRules.AutonomousNonAggression && w.SocialOffers.Any(o => o.Kind == kind &&
+                o.FromId == b.Id && o.ToId == a.Id && o.Status == SocialOfferStatus.Pending))
+                return "對方的互不侵犯提議仍待回覆。";
+            return NonAggressionPacts.ValidateSigners(w, a, b);
+        }
         string? organization = kind is SocialOfferKind.Recruitment or SocialOfferKind.Succession ? w.Organizations.FirstOrDefault(o => o.LeaderId == a.Id)?.Id : null;
         if (kind == SocialOfferKind.Recruitment && DemoAttachedVillages.RecruitmentVillage(w, b, organization) is { } attached &&
             DemoAttachedVillages.ValidateRecruitment(w, attached, a, b, opening: true) is { } error) return error;

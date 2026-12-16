@@ -6,6 +6,46 @@ public static class NonAggressionPacts
 {
     public const string ConfigurationPath = "organizations/playable-demo-nonaggression-days.json";
 
+    internal static ActionIntent? Choose(WorldState world, CharacterState actor, DecisionSource source,
+        IEnumerable<CharacterState> nearby, IEnumerable<SocialOffer> received, Func<string, RelationshipState?> relationship)
+    {
+        if (world.SocialRules is not { AutonomousNonAggression: true, NonAggressionDays: not null } || source != DecisionSource.Npc ||
+            world.Time?.DiscreteEvents is not { } time ||
+            actor.Position != OrganizationPosition.Leader || actor.OrganizationId is not { } organization ||
+            actor.HexPosition is null || actor.Hostile || actor.Health <= 0 || actor.SocialCooldownUntil > world.Clock.Tick)
+            return null;
+
+        var neighbors = nearby.Where(other => other.OrganizationId is not null && other.OrganizationId != organization &&
+            other.Position == OrganizationPosition.Leader && other.HexPosition == actor.HexPosition && other.Health > 0 && !other.Hostile)
+            .OrderBy(other => other.Id, StringComparer.Ordinal).ToArray();
+        if (neighbors.Length == 0) return null;
+
+        bool Willing(CharacterState other) => relationship(other.Id) is { Trust: > 0 } contact &&
+            contact.Trust > contact.Grudge && actor.Health >= (world.CombatRules?.MinimumEngageHealth ?? 1);
+        foreach (var offer in received.Where(offer => offer.Kind == SocialOfferKind.NonAggression &&
+                         (offer.ExpiresAtSeconds is long end ? end > time.WorldTime : offer.ExpiresTick > world.Clock.Tick))
+                     .OrderBy(offer => offer.ExpiresTick).ThenBy(offer => offer.Id, StringComparer.Ordinal))
+        {
+            var proposer = neighbors.FirstOrDefault(other => other.Id == offer.FromId);
+            if (proposer is null || ValidateSigners(world, proposer, actor, offer.NonAggression) is not null) continue;
+            bool willing = Willing(proposer);
+            return Intent(proposer, willing ? ActionKind.AcceptSocialOffer : ActionKind.DeclineSocialOffer,
+                willing ? "信任高於仇恨，同意現地簽署互不侵犯協議" : "目前的信任或身體狀態不足，拒絕簽署互不侵犯協議", offer.Id);
+        }
+
+        foreach (var other in neighbors)
+            if (Willing(other) && ValidateSigners(world, actor, other) is null &&
+                !world.SocialOffers.Any(offer => offer.Kind == SocialOfferKind.NonAggression &&
+                    (offer.FromId == actor.Id && offer.ToId == other.Id || offer.FromId == other.Id && offer.ToId == actor.Id) &&
+                    (offer.Status == SocialOfferStatus.Pending || offer.ExpiresTick > world.Clock.Tick)))
+                return Intent(other, ActionKind.InviteNonAggression, "與有信任基礎的現地組織協商互不侵犯");
+        return null;
+
+        ActionIntent Intent(CharacterState other, ActionKind kind, string reason, string? offerId = null) =>
+            new($"pact:{actor.Id}:{world.Clock.Tick}", actor.Id, other.Id, "social", 1, 0, source, kind,
+                SocialOfferId: offerId, DecisionDetail: reason);
+    }
+
     public static bool Active(WorldState world, string? first, string? second)
     {
         if (first is null || second is null || first == second || world.Time?.DiscreteEvents is not { } time) return false;
@@ -37,7 +77,8 @@ public static class NonAggressionPacts
 
     internal static void ValidateHistory(WorldState world, IReadOnlySet<string> processed)
     {
-        if (world.SocialRules?.NonAggressionDays is { } days && (days is < 1 or > 120 || world.Time?.DiscreteEvents is null))
+        if (world.SocialRules is { AutonomousNonAggression: true, NonAggressionDays: null } ||
+            world.SocialRules?.NonAggressionDays is { } days && (days is < 1 or > 120 || world.Time?.DiscreteEvents is null))
             throw new InvalidDataException($"{ConfigurationPath}: invalid agreement duration or clock.");
         var accepted = new HashSet<string>(StringComparer.Ordinal);
         ILookup<string, WorldEvent>? signatures = null;

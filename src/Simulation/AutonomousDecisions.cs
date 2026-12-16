@@ -128,6 +128,10 @@ internal static class AutonomousDecisions
                 Offer(new(repair, 0, "Repair damaged equipment"));
                 if (priorities is null) continue;
             }
+            if (actor.Position == OrganizationPosition.Leader &&
+                NonAggressionPacts.Choose(w, actor, source, localActors, invitations[actor.Id], id => RelationshipTo(actor.Id, id)) is { } diplomacy &&
+                Offer(new(diplomacy, 0, diplomacy.DecisionDetail!)))
+                continue;
             var development = priorities is null
                 ? LocalConstruction.ChooseScheduledWork(w, actor) ?? ExternalMarketDecisions.Choose(w, actor) ??
                     OrganizationMemberTreatmentActions.ChooseVoluntaryExit(w, actor, source) ??
@@ -230,7 +234,8 @@ internal static class AutonomousDecisions
                 w.Advancement, w.Advancement is null ? 0 : EquipmentDurabilityActions.LegacyStock(w,actor.Id,w.Advancement.WeaponId), w.CombatRules,
                 (w.DemoMapEnabled ? localActors : spatial.ByRegion[actor.RegionId]).Where(c => c.Id != actor.Id && c.Hostile && c.Health >= (w.CombatRules?.MinimumEngageHealth ?? 30)).Take(3).Select(Observe).ToArray(), battleObservation,
                 w.SocialRules,
-                invitations[actor.Id].Where(i => byId[i.FromId].RegionId == actor.RegionId).Select(i =>
+                invitations[actor.Id].Where(i => byId[i.FromId].RegionId == actor.RegionId &&
+                    (i.Kind != SocialOfferKind.NonAggression || source == DecisionSource.Player || w.SocialRules?.AutonomousNonAggression != true)).Select(i =>
                 {
                     var relation = RelationshipTo(actor.Id, i.FromId);
                     return new ReceivedSocialOffer(i.Id, i.FromId, i.Kind, i.ExpiresTick, relation?.Trust ?? 0, relation?.Grudge ?? 0, "invitation:" + actor.Id, w.Clock.Tick);
