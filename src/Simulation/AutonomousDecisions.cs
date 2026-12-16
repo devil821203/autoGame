@@ -130,6 +130,7 @@ internal static class AutonomousDecisions
             }
             var development = priorities is null
                 ? LocalConstruction.ChooseScheduledWork(w, actor) ?? ExternalMarketDecisions.Choose(w, actor) ??
+                    OrganizationMemberTreatmentActions.ChooseVoluntaryExit(w, actor, source) ??
                     OrganizationLaborDecisions.Choose(w, actor) ?? OrganizationDevelopmentDecisions.Choose(w, actor)
                 : null;
             if (development is not null)
@@ -149,6 +150,7 @@ internal static class AutonomousDecisions
                 ActionIntent?[] options =
                 [
                     LocalConstruction.ChooseScheduledWork(w, actor), ExternalMarketDecisions.Choose(w, actor),
+                    OrganizationMemberTreatmentActions.ChooseVoluntaryExit(w, actor, source),
                     OrganizationLaborDecisions.Choose(w, actor), OrganizationDevelopmentDecisions.Choose(w, actor),
                     MarketOrderDecisions.SectHerbOrder(w, actor, source), MarketOrderDecisions.LocalMaterialOrder(w, actor, source),
                     MarketOrderDecisions.RestockHerbs(w, actor, source),

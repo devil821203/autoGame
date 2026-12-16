@@ -5,5 +5,9 @@
   "MissedSalarySatisfaction": 8,
   "MissedSalaryLoyalty": 2,
   "BenefitSatisfaction": 5,
-  "BenefitLoyalty": 1
+  "BenefitLoyalty": 1,
+  "VoluntaryExit": {
+    "MaximumLoyalty": 20,
+    "MaximumSatisfaction": 20
+  }
 }

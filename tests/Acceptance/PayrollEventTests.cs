@@ -1,6 +1,7 @@
 using Cultivation.Domain;
 using Cultivation.Simulation;
 using Cultivation.Persistence;
+using Cultivation.AI;
 
 internal static class PayrollEventTests
 {
@@ -57,6 +58,51 @@ internal static class PayrollEventTests
             var e=new SimulationEngine(w);e.AdvanceTo(1800);w=e.Snapshot();
             Check(w.Events.Count(x=>x.Kind=="DutyExpelled")==members.Length&&!w.Ledger.Any(x=>x.Reason=="SectSalary"),"Expelled members received salary");
             Check(w.Events.Count(x=>x.Kind=="SectPayrollResolved")==1,"Payroll event missing");
+        }),
+        ("QT-G02 a solvent dissatisfied member can leave voluntarily through the real NPC decision queue", () =>
+        {
+            var world = World();
+            var payroll = world.SectPayroll!;
+            world.SectPayroll = payroll with { StonesPerMember = Inventory.Balance(world, payroll.OrganizationId, "spirit-stone") + 1 };
+            var treatments = GameConfiguration.Find().Read<OrganizationMemberTreatmentRules>(OrganizationMemberTreatmentRules.ConfigurationPath);
+            world.SocialRules = (world.SocialRules ?? new()) with
+            {
+                MemberTreatment = treatments with { VoluntaryExit = new(48, 40) }
+            };
+            string memberId = world.Characters.First(actor => actor.Id != world.ControlledCharacterId &&
+                actor.Position == OrganizationPosition.Member && actor.OrganizationId == payroll.OrganizationId &&
+                Inventory.Balance(world, actor.Id, "contribution") == 0).Id;
+            world.Ledger.Add(new(world.NextSequence++, 0, "fixture-independent-livelihood",
+                "$genesis", memberId, "spirit-stone", 20, "Genesis"));
+            var engine = new SimulationEngine(world);
+            engine.AdvanceTo(3600);
+            var after = engine.Snapshot();
+            var member = after.Characters.Single(actor => actor.Id == memberId);
+            var organization = after.Organizations.Single(owner => owner.Id == payroll.OrganizationId);
+            var venue = after.Time!.MarketOrders!.Settings.Rules.Venues.Single(item =>
+                item.RegionId == organization.RegionId && item.LocationId == "town");
+            var anchor = after.HexMap?.Regional?.Regions.SingleOrDefault(item => item.Id == venue.RegionId)?.Town;
+            int index = after.Characters.FindIndex(actor => actor.Id == member.Id);
+            member = member with
+            {
+                RegionId = venue.RegionId, DemoLocationId = venue.LocationId, HexPosition = anchor,
+                Health = 100, Aspiration = Aspiration.Wealth, DesiredStones = 10
+            };
+            after.Characters[index] = member;
+            long cash = Inventory.Balance(after, member.Id, "spirit-stone");
+            Check(OrganizationMemberTreatmentActions.ChooseVoluntaryExit(after, member, DecisionSource.Player) is null,
+                "The player was treated as an NPC departure candidate");
+            AutonomousDecisions.Queue(after, new UtilityPlanner(), requestedActors: [member.Id]);
+            var departure = after.Pending.Single(item => item.Intent.ActorId == member.Id).Intent;
+            Check(departure.Kind == ActionKind.LeaveOrganization && departure.Source == DecisionSource.Npc,
+                "A qualified unhappy resident did not select the real voluntary exit");
+            engine = new SimulationEngine(after);
+            engine.AdvanceTo(4200);
+            var finished = engine.Snapshot();
+            Check(finished.Characters[index] is { OrganizationId: null, Position: OrganizationPosition.None, MemberExperience: null } &&
+                Inventory.Balance(finished, member.Id, "spirit-stone") == cash &&
+                finished.Events.Any(row => row.ActionId == departure.Id && row.Kind == "Governance"),
+                "Normal exit did not settle once and retain the real personal assets");
         }),
         ("Payroll seconds boundary interruption and latest stores do not repay salaries",()=>{
             var e=new SimulationEngine(World());e.ScheduleWorldSignal(1800,"salary-boundary","stop",true);Check(e.AdvanceTo(5400).Reason==AdvanceStopReason.ImportantEvent,"No boundary stop");

@@ -20,6 +20,8 @@ public sealed record OrganizationMemberTreatmentRules(int StartingSatisfaction, 
     int PaidSalarySatisfaction, int MissedSalarySatisfaction, int MissedSalaryLoyalty, int BenefitSatisfaction, int BenefitLoyalty)
 {
     public const string ConfigurationPath = "organizations/playable-demo-member-treatment.json";
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public OrganizationVoluntaryExitRules? VoluntaryExit { get; init; }
 
     public (int Satisfaction, int Loyalty) Apply(OrganizationMemberTreatment treatment, int satisfaction, int loyalty)
     {
@@ -34,6 +36,7 @@ public sealed record OrganizationMemberTreatmentRules(int StartingSatisfaction, 
     }
 }
 
+public sealed record OrganizationVoluntaryExitRules(int MaximumLoyalty, int MaximumSatisfaction);
 public sealed record OrganizationMemberExperience(string OrganizationId, int Satisfaction, int Loyalty,
     int PriorSatisfaction, int PriorLoyalty, string SourceId, long Tick, OrganizationMemberTreatment Treatment);
 
