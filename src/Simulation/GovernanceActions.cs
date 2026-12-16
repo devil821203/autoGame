@@ -53,6 +53,7 @@ internal static class GovernanceActions
         {
             bool money = i.ResourceId == "spirit-stone";
             ActionExecutor.Transfer(w, i, i.OrganizationId!, i.TargetId, money ? "OrganizationReward" : "OrganizationWelfare");
+            OrganizationMemberTreatmentActions.Record(w, i.TargetId, i.OrganizationId!, i.Id, OrganizationMemberTreatment.Benefit);
             if (money) SocialActions.Adjust(w, i.TargetId, i.ActorId, 2, 2, 0, actionId: i.Id, kind: RelationshipInteractionKind.Reward);
         }
         else
@@ -63,7 +64,8 @@ internal static class GovernanceActions
             w.Characters[index] = i.Kind switch
             {
                 ActionKind.ApplyToOrganization => a with { OrganizationId = i.TargetId, Position = OrganizationPosition.Member },
-                ActionKind.LeaveOrganization or ActionKind.ExpelMember => a with { OrganizationId = null, Position = OrganizationPosition.None },
+                ActionKind.LeaveOrganization or ActionKind.ExpelMember => a with { OrganizationId = null,
+                    Position = OrganizationPosition.None, MemberExperience = null },
                 ActionKind.PromoteMember => a with { Position = OrganizationPosition.Elder },
                 _ => a with { Position = OrganizationPosition.Member }
             };

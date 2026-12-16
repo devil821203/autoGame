@@ -22,7 +22,7 @@ public partial class CharacterAttributesWindow : Window
     internal string? PortraitPath => portrait.Texture?.ResourcePath;
     public string? SelectedActorId => selectedId;
     private static readonly (string Title, string Fields)[] Groups = [
-        ("身分與位置", "Id:角色ID|Name:姓名|DemoAppearanceId:外觀識別碼|Identity:身分|TestProfession:測試專職|Aspiration:志向|RegionId:區域|DemoLocationId:目前據點|HexPosition:六角座標|OrganizationId:組織|Position:職位|MentorId:師父|MonsterKind:怪物類型|Hostile:敵對"),
+        ("身分與位置", "Id:角色ID|Name:姓名|DemoAppearanceId:外觀識別碼|Identity:身分|TestProfession:測試專職|Aspiration:志向|RegionId:區域|DemoLocationId:目前據點|HexPosition:六角座標|OrganizationId:組織|Position:職位|MemberExperience:組織待遇|MentorId:師父|MonsterKind:怪物類型|Hostile:敵對"),
         ("生命與狀態", "SeverelyInjured:重傷|Health:生命|Mindset:心境|Stamina:體力狀態"),
         ("養成、天賦與裝備", "MortalCultivation:凡人修為|CraftedWeaponId:鍛造武器|EquippedArmorId:防具|EquipmentAttackBonus:裝備攻擊加成|EquipmentDefenseBonus:裝備防禦加成|LifeSkills:生活技藝資料|Realm:境界|Cultivation:修為|MethodId:功法|MethodExperience:功法熟練|AlchemyTalent:煉丹天賦倍率|AlchemyChance:基礎煉丹成功率|AlchemyExperience:煉丹熟練|GatheringExperience:採集熟練|CombatExperience:戰鬥熟練|EquippedWeaponId:裝備武器|BaseAttack:基礎攻擊|BaseDefense:基礎防禦|Reputation:聲望"),
         ("性格、需求與決策參數", "WealthWeight:財富權重|GrowthWeight:成長權重|Caution:謹慎|SocialWeight:社交權重|MarketAffinity:市場偏好|SectAffinity:宗門偏好|CombatDrive:戰鬥動機|DesiredStones:期望錢財|DesiredCultivation:期望修為|DesiredReputation:期望聲望|SocialCooldownUntil:社交冷卻截止Tick")
@@ -94,6 +94,7 @@ public partial class CharacterAttributesWindow : Window
         string Value(object? value) => value switch {
             MortalCultivationState => "見下方凡人修為明細",
             LifeSkills life => $"醫術熟練 {life.MedicineExperience}／製藥熟練 {life.PharmacyExperience}／鍛造熟練 {life.SmithingExperience}",
+            OrganizationMemberExperience member => $"滿意度 {member.Satisfaction}/100｜忠誠 {member.Loyalty}/100",
             null => "無／未啟用", bool flag => flag ? "是" : "否",
             double number => number.ToString("0.####",CultureInfo.InvariantCulture),
             StaminaState s => $"{s.Current}／{w.StaminaRules?.Maximum.ToString() ?? "未啟用"}；休息：{(s.Resting?"是":"否")}；昏厥：{(s.Unconscious?"是":"否")}；住處：{s.HomeLocationId??"無"}；有床：{(s.HasBed?"是":"否")}",
@@ -111,7 +112,12 @@ public partial class CharacterAttributesWindow : Window
             foreach(var field in group.Fields.Split('|'))
             {
                 var parts=field.Split(':'); var p=properties.Single(p=>p.Name==parts[0]); displayed.Add(p.Name);
-                lines.Add($"{parts[1]}：{Value(p.GetValue(a))}");
+                string text = p.Name == nameof(CharacterState.MemberExperience) && a.MemberExperience is null &&
+                    a.Position is OrganizationPosition.Member or OrganizationPosition.Elder &&
+                    w.SocialRules?.MemberTreatment is { } initialTreatment
+                    ? $"滿意度 {initialTreatment.StartingSatisfaction}/100｜忠誠 {initialTreatment.StartingLoyalty}/100"
+                    : Value(p.GetValue(a));
+                lines.Add($"{parts[1]}：{text}");
             }
         }
         // New persisted character fields remain visible even before their translated labels are added.

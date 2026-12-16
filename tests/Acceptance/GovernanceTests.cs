@@ -56,6 +56,18 @@ internal static class GovernanceTests
             copy.Submit(grant);
             copy.AdvanceTo(copy.WorldTimeSeconds!.Value);
             var restored = copy.Snapshot();
+            var treated = restored.Characters.Single(actor => actor.Id == member.Id);
+            var treatmentRules = world.SocialRules!.MemberTreatment!;
+            Check(treated.MemberExperience is { Treatment: OrganizationMemberTreatment.Benefit } experience &&
+                experience.SourceId == grant.Id && experience.Satisfaction == treatmentRules.StartingSatisfaction + treatmentRules.BenefitSatisfaction &&
+                experience.Loyalty == treatmentRules.StartingLoyalty + treatmentRules.BenefitLoyalty &&
+                treated.Mindset == member.Mindset, "A real benefit did not separately update satisfaction and loyalty once");
+            var forged = WorldCodec.Clone(restored);
+            forged.Characters[memberIndex] = treated with { MemberExperience = treated.MemberExperience! with { SourceId = "missing-benefit" } };
+            bool refused = false;
+            try { WorldIntegrity.Validate(forged); }
+            catch (InvalidDataException) { refused = true; }
+            Check(refused, "The saved treatment accepted a source without an actual transfer.");
             Check(Inventory.Balance(restored, organization.Id, "food") == orgFood - 1 &&
                 Inventory.Balance(restored, member.Id, "food") == memberFood + 1 &&
                 restored.Ledger.Count(entry => entry.ActionId == grant.Id && entry.Reason == "OrganizationWelfare" &&

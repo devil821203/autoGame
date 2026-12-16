@@ -35,7 +35,8 @@ public static class PlayableDemoScenario
         {
             MemberWelfareItems = config.Read<string[]>("organizations/playable-demo-member-welfare.json"),
             RelationshipDetails = config.Read<DemoRelationshipRules>(DemoRelationshipRules.ConfigurationPath),
-            NonAggressionDays = config.Read<int>(NonAggressionPacts.ConfigurationPath)
+            NonAggressionDays = config.Read<int>(NonAggressionPacts.ConfigurationPath),
+            MemberTreatment = config.Read<OrganizationMemberTreatmentRules>(OrganizationMemberTreatmentRules.ConfigurationPath)
         };
         world.DemoAttributes = config.Read<DemoAttributeRules>(DemoAttributeRules.ConfigurationPath);
         world.MindsetRules = world.MindsetRules! with

@@ -1,0 +1,9 @@
+{
+  "StartingSatisfaction": 50,
+  "StartingLoyalty": 50,
+  "PaidSalarySatisfaction": 2,
+  "MissedSalarySatisfaction": 8,
+  "MissedSalaryLoyalty": 2,
+  "BenefitSatisfaction": 5,
+  "BenefitLoyalty": 1
+}

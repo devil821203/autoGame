@@ -38,7 +38,7 @@ internal static class SectDuties
             if (misses >= r.MissLimit)
             {
                 int index = w.Characters.FindIndex(c => c.Id == member.Id);
-                w.Characters[index] = member with { OrganizationId = null, Position = OrganizationPosition.None };
+                w.Characters[index] = member with { OrganizationId = null, Position = OrganizationPosition.None, MemberExperience = null };
                 SectFacilityActions.ClearMembership(w, member.Id, "duty-expel:" + w.Clock.Tick);
                 w.Plans.RemoveAll(p => p.ActorId == member.Id);
                 ActionExecutor.Emit(w, member.Id, "DutyExpelled", $"{org.Id}:{misses} consecutive missed reviews");

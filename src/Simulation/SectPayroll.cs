@@ -16,11 +16,21 @@ internal static class SectPayroll
         if (members.Length > available / r.StonesPerMember || members.Any(c => !InventoryCapacity.CanReceive(w, c.Id, "spirit-stone", r.StonesPerMember)))
         {
             ActionExecutor.Emit(w, id, "PayrollSkipped", "Insufficient available funds or recipient capacity; no partial payment");
+            if (w.SocialRules?.MemberTreatment is not null)
+                foreach (var member in members)
+                {
+                    string source = id + ":" + member.Id;
+                    ActionExecutor.Emit(w, source, "MemberSalaryMissed", member.Id);
+                    OrganizationMemberTreatmentActions.Record(w, member.Id, r.OrganizationId, source, OrganizationMemberTreatment.MissedSalary);
+                }
             return;
         }
         foreach (var member in members)
+        {
             ActionExecutor.Transfer(w, new(id + ":" + member.Id, member.Id, r.OrganizationId, "spirit-stone", r.StonesPerMember, 0, DecisionSource.Npc),
                 r.OrganizationId, member.Id, "SectSalary");
+            OrganizationMemberTreatmentActions.Record(w, member.Id, r.OrganizationId, id + ":" + member.Id, OrganizationMemberTreatment.PaidSalary);
+        }
         ActionExecutor.Emit(w, id, "PayrollPaid", $"{members.Length}x{r.StonesPerMember}");
     }
 }

@@ -19,18 +19,34 @@ internal static class PayrollEventTests
         }),
         ("Payroll seconds pay eligible members once per due period and exclude leader",()=>{
             var w=World();var r=w.SectPayroll!;string leader=w.Organizations.Single(o=>o.Id==r.OrganizationId).LeaderId!;
+            var rules=GameConfiguration.Find().Read<OrganizationMemberTreatmentRules>(OrganizationMemberTreatmentRules.ConfigurationPath);
+            w.SocialRules=(w.SocialRules??new()) with { MemberTreatment=rules };
             var ids=w.Characters.Where(c=>c.OrganizationId==r.OrganizationId&&c.Id!=leader&&c.Position is OrganizationPosition.Member or OrganizationPosition.Elder).Select(c=>c.Id).ToArray();
             Check(ids.Length>0,"Empty payroll test");var e=new SimulationEngine(w);e.AdvanceTo(1799);Check(!e.Snapshot().Ledger.Any(x=>x.Reason=="SectSalary"),"Early salary");
             e.AdvanceTo(1800);var after=e.Snapshot();Check(after.Ledger.Count(x=>x.Reason=="SectSalary")==ids.Length,"Missing or duplicate payment");
             foreach(string id in ids)Check(Inventory.Balance(after,id,"spirit-stone")==Inventory.Balance(w,id,"spirit-stone")+r.StonesPerMember,"Wrong salary");
+            Check(after.Characters.Where(actor=>ids.Contains(actor.Id)).All(actor=>actor.MemberExperience is
+                { Treatment: OrganizationMemberTreatment.PaidSalary } experience &&
+                experience.Satisfaction==rules.StartingSatisfaction+rules.PaidSalarySatisfaction &&
+                experience.Loyalty==rules.StartingLoyalty), "A paid salary did not improve satisfaction independently.");
             Check(!after.Ledger.Any(x=>x.Reason=="SectSalary"&&x.To==leader),"Leader paid");
             Check(Inventory.Balance(after,r.OrganizationId,"spirit-stone")==Inventory.Balance(w,r.OrganizationId,"spirit-stone")-ids.Length*r.StonesPerMember,"Funds not conserved");
             e.AdvanceTo(3600);Check(e.Snapshot().Events.Count(x=>x.Kind=="SectPayrollResolved")==2,"Period lost or duplicated");
         }),
         ("Payroll seconds insufficient funds skip whole batch but schedule next period",()=>{
             var w=World();w.SectPayroll=w.SectPayroll! with{StonesPerMember=Inventory.Balance(w,w.SectPayroll!.OrganizationId,"spirit-stone")+1};
+            var rules=GameConfiguration.Find().Read<OrganizationMemberTreatmentRules>(OrganizationMemberTreatmentRules.ConfigurationPath);
+            w.SocialRules=(w.SocialRules??new()) with { MemberTreatment=rules };
+            var members=w.Characters.Where(actor=>actor.OrganizationId==w.SectPayroll.OrganizationId &&
+                actor.Position is OrganizationPosition.Member or OrganizationPosition.Elder).Select(actor=>actor.Id).ToHashSet();
             var e=new SimulationEngine(w);e.AdvanceTo(3600);w=e.Snapshot();
             Check(!w.Ledger.Any(x=>x.Reason=="SectSalary")&&w.Events.Count(x=>x.Kind=="PayrollSkipped")==2&&w.Time!.SectPayrollDueSeconds==5400,"Partial payment or missing retry");
+            Check(w.Events.Count(row=>row.Kind=="MemberSalaryMissed")==2*members.Count &&
+                w.Characters.Where(actor=>members.Contains(actor.Id)).All(actor=>actor.MemberExperience is
+                    { Treatment: OrganizationMemberTreatment.MissedSalary } experience &&
+                    experience.Satisfaction==rules.StartingSatisfaction-2*rules.MissedSalarySatisfaction &&
+                    experience.Loyalty==rules.StartingLoyalty-2*rules.MissedSalaryLoyalty),
+                "Two genuine missed payments did not affect each treated member exactly once.");
         }),
         ("Payroll seconds same-time duty expulsion precedes salary",()=>{
             var w=World();w.SectDuty=LifeEventScenario.Create().SectDuty! with{ReviewIntervalTicks=3,MissLimit=1};

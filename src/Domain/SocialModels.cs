@@ -10,7 +10,32 @@ public sealed record SocialRules(long OfferLifetimeTicks = 30, long CooldownTick
     public DemoRelationshipRules? RelationshipDetails { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public int? NonAggressionDays { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public OrganizationMemberTreatmentRules? MemberTreatment { get; init; }
 }
+
+public enum OrganizationMemberTreatment { PaidSalary, MissedSalary, Benefit }
+
+public sealed record OrganizationMemberTreatmentRules(int StartingSatisfaction, int StartingLoyalty,
+    int PaidSalarySatisfaction, int MissedSalarySatisfaction, int MissedSalaryLoyalty, int BenefitSatisfaction, int BenefitLoyalty)
+{
+    public const string ConfigurationPath = "organizations/playable-demo-member-treatment.json";
+
+    public (int Satisfaction, int Loyalty) Apply(OrganizationMemberTreatment treatment, int satisfaction, int loyalty)
+    {
+        var change = treatment switch
+        {
+            OrganizationMemberTreatment.PaidSalary => (PaidSalarySatisfaction, 0),
+            OrganizationMemberTreatment.MissedSalary => (-MissedSalarySatisfaction, -MissedSalaryLoyalty),
+            OrganizationMemberTreatment.Benefit => (BenefitSatisfaction, BenefitLoyalty),
+            _ => throw new ArgumentOutOfRangeException(nameof(treatment))
+        };
+        return (Math.Clamp(satisfaction + change.Item1, 0, 100), Math.Clamp(loyalty + change.Item2, 0, 100));
+    }
+}
+
+public sealed record OrganizationMemberExperience(string OrganizationId, int Satisfaction, int Loyalty,
+    int PriorSatisfaction, int PriorLoyalty, string SourceId, long Tick, OrganizationMemberTreatment Treatment);
 
 public sealed record DemoRelationshipRules(int FamiliarityPerInteraction, int RespectForMentor)
 {

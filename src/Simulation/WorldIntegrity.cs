@@ -405,6 +405,7 @@ public static class WorldIntegrity
         AdvancementIntegrity.Validate(world);
         CombatIntegrity.Validate(world);
         SocialIntegrity.Validate(world);
+        OrganizationMemberTreatmentActions.Validate(world, loadLedgerByAction);
         NonAggressionPacts.ValidateHistory(world, processedIntents);
     }
 
