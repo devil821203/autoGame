@@ -142,6 +142,9 @@ internal static class MarketOrderDecisions
         if (market.Settings.Rules.DemoContinueTradeAfterSavings &&
             DemoMarketTransport.OwnedHerbReserve(w, actor, source, market) is { } herbReserve)
             materials.TryAdd("herb", herbReserve);
+        if (DemoSmallGameDecisions.VoluntaryHideReserve(w, actor, source, market) is { } hideReserve &&
+            Inventory.Balance(w, actor.Id, DemoWildHuntingActions.Hide) > 0)
+            materials.TryAdd(DemoWildHuntingActions.Hide, hideReserve);
         int? pharmacyReserve = skill == LifeSkillKind.Pharmacy ? market.Settings.Rules.DemoMedicineOfferReserve : null;
         bool mayListSpareMedicine = market.Settings.Rules.DemoPharmacistSurplusListings &&
             source == DecisionSource.Npc && actor.TestProfession == TestProfession.Pharmacist && pharmacyReserve is not null;

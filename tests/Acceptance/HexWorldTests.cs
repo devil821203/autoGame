@@ -804,6 +804,18 @@ internal static class HexWorldTests
             engine.AdvanceTo(command);
 
             var present = engine.Snapshot();
+            var savedHunter = hunter with { DesiredStones = Inventory.Balance(present, hunter.Id, "spirit-stone") };
+            var oldEconomy = WorldCodec.Clone(present);
+            oldEconomy.Characters[position] = savedHunter;
+            var oldBook = oldEconomy.Time!.MarketOrders!;
+            oldBook.Settings = oldBook.Settings with
+            {
+                Rules = oldBook.Settings.Rules with { DemoContinueTradeAfterSavings = false }
+            };
+            Check(DemoSmallGameDecisions.Choose(oldEconomy, savedHunter, DecisionSource.Npc) is null,
+                "Legacy hunting behavior at the savings threshold changed");
+            hunter = savedHunter;
+            present.Characters[position] = hunter;
             var trip = DemoSmallGameDecisions.Choose(present, hunter, DecisionSource.Npc);
             Check(trip is { Kind: ActionKind.Travel } && present.Time!.MarketOrders!.Knowledge[hunter.Id].ContainsKey(town.MarketOwner + ":beast-hide"),
                 "The NPC did not record demand and pick an adjacent known hunting plot");

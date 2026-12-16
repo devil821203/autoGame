@@ -6,11 +6,12 @@ internal static class DemoSmallGameDecisions
 {
     internal static ActionIntent? Choose(WorldState world, CharacterState actor, DecisionSource source)
     {
-        if (source != DecisionSource.Npc || actor.Aspiration != Aspiration.Wealth || actor.TestProfession != TestProfession.None ||
-            actor.Hostile || actor.OrganizationId is not null || actor.Health < 50 || actor.HexPosition is not { } cell ||
+        if (!IsIndependentHunter(actor, source) || actor.HexPosition is not { } cell ||
             world.HexMap is not { DemoWildHunting.Rules: { HideYield: > 0 } hunting, Regional.Frontier: not null } map ||
-            world.Time?.MarketOrders is not { Settings.Rules.DemoSurplusBidRatio: decimal ratio } market ||
-            Inventory.Balance(world, actor.Id, "spirit-stone") >= actor.DesiredStones)
+            world.Time?.MarketOrders is not { Settings.Rules.DemoSurplusBidRatio: decimal ratio } market)
+            return null;
+        long? personalReserve = VoluntaryHideReserve(world, actor, source, market);
+        if (personalReserve is null && Inventory.Balance(world, actor.Id, "spirit-stone") >= actor.DesiredStones)
             return null;
 
         var venue = market.Settings.Rules.Venues.FirstOrDefault(item => item.RegionId == actor.RegionId && item.LocationId == "town");
@@ -18,6 +19,8 @@ internal static class DemoSmallGameDecisions
             return null;
 
         const string hide = DemoWildHuntingActions.Hide;
+        long ownedHides = Inventory.Balance(world, actor.Id, hide);
+        long reserve = personalReserve.GetValueOrDefault();
         string key = venue.Id + ":" + hide;
         string outing = "hide-hunt-trip:" + venue.Id + ":";
         long now = MarketOrders.Now(world);
@@ -27,7 +30,7 @@ internal static class DemoSmallGameDecisions
             if (personal is null) return null;
             int abundance = DemoWildHuntingActions.Abundance(world, actor.Id, cell) ?? 0;
             bool worthHunting = personal.ExpiresAt > now && personal.Bids.Any(bid => bid.Price >= personal.ReferencePrice * ratio) &&
-                Inventory.Balance(world, actor.Id, hide) == 0 && abundance >= (hunting.MarketMinimumAbundance ?? 1);
+                ownedHides <= reserve && abundance >= (hunting.MarketMinimumAbundance ?? 1);
             if (worthHunting)
             {
                 var intent = new ActionIntent($"hide-hunt:{actor.Id}:{world.NextSequence}", actor.Id, cell.ToString(),
@@ -37,7 +40,7 @@ internal static class DemoSmallGameDecisions
             return Trip("hide-hunt-return:", town, "返回自己已到訪的市集。");
         }
 
-        if (Inventory.Balance(world, actor.Id, hide) > 0 || !MarketOrders.IsAtVenue(world, actor, venue) ||
+        if (ownedHides > reserve || !MarketOrders.IsAtVenue(world, actor, venue) ||
             world.Pending.Any(pending => pending.Intent.Id.StartsWith(outing, StringComparison.Ordinal)) ||
             world.Scheduled.Any(task => task.Intent.Id.StartsWith(outing, StringComparison.Ordinal)))
             return null;
@@ -64,4 +67,20 @@ internal static class DemoSmallGameDecisions
             return ActionValidator.Validate(world, request) is null ? request : null;
         }
     }
+
+    internal static long? VoluntaryHideReserve(WorldState world, CharacterState actor, DecisionSource source,
+        MarketOrderState market)
+    {
+        if (!market.Settings.Rules.DemoContinueTradeAfterSavings ||
+            world.HexMap?.DemoWildHunting?.Rules.HideYield is not > 0 || !IsIndependentHunter(actor, source))
+            return null;
+        return actor.EquippedArmorId is not null ? world.Time?.EquipmentRepair?.Rules.MaterialQuantity ?? 0 : 0;
+    }
+
+    private static bool IsIndependentHunter(CharacterState actor, DecisionSource source) =>
+        source == DecisionSource.Npc && actor is
+        {
+            Aspiration: Aspiration.Wealth, TestProfession: TestProfession.None,
+            Hostile: false, OrganizationId: null, Health: >= 50
+        };
 }
