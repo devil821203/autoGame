@@ -358,6 +358,39 @@ internal static class BatchMeasurementTests
         }
     }
 
+    private static void VerifySoakBudgetPause()
+    {
+        const ulong seed = 73419;
+        string root = Directory.CreateTempSubdirectory("d11-budget-").FullName;
+        string directory = Path.Combine(root, $"seed-{seed}");
+        var budget = new Cultivation.Headless.DemoSoakBudget(OutputBytes: 1);
+        try
+        {
+            Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 3, checkpointDays: 3, budget: budget);
+            Check(Cultivation.Headless.DemoSoakAudit.VerifyResumeCheckpoint(root, seed).Day == 1,
+                "Budget stop must publish a complete day outside the scheduled cadence");
+            string checkpoint = Path.Combine(directory, "d11-current.sqlite");
+            string manifest = Path.Combine(directory, "d11-run.json");
+            byte[] paused = File.ReadAllBytes(checkpoint);
+            byte[] identity = File.ReadAllBytes(manifest);
+            Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 3, checkpointDays: 3, budget: budget);
+            Check(File.ReadAllBytes(checkpoint).SequenceEqual(paused) && !File.Exists(Path.Combine(directory, "day-000002.json")),
+                "A resume already beyond its output budget must keep the last durable day");
+            Cultivation.Headless.DemoSoak.RunLevel(root, seed, "L0", stopAfterDay: 2, checkpointDays: 3);
+            Check(Cultivation.Headless.DemoSoakAudit.VerifyResumeCheckpoint(root, seed).Day == 2 &&
+                File.ReadAllBytes(manifest).SequenceEqual(identity), "Changing the budget must not change the run identity or prevent continuation");
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+            {
+                foreach (string file in Directory.EnumerateFiles(directory)) File.Delete(file);
+                Directory.Delete(directory);
+            }
+            Directory.Delete(root);
+        }
+    }
+
     private static void VerifySmallGameCoverage()
     {
         var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
@@ -731,6 +764,7 @@ internal static class BatchMeasurementTests
         Clean(node);return node.ToJsonString();
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new(string,Action)[]{
+        ("D11 output budget pauses at a verified boundary and permits continuation with a new budget", VerifySoakBudgetPause),
         ("D11 read-only L0 checkpoint replays preserve the source and produce the same world", () =>
         {
             var config = GameConfiguration.Find();

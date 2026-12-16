@@ -127,6 +127,18 @@ try
         var flags = args[4..];
         int? cadenceOverride = flags is ["--checkpoint-days", var explicitCadence, ..] ? int.Parse(explicitCadence) : null;
         if (cadenceOverride.HasValue) flags = flags[2..];
+        TimeSpan? wallBudget = null;
+        long? outputBudget = null;
+        while (flags is ["--wall-budget-seconds" or "--output-budget-mib", var budgetValue, ..])
+        {
+            long value = long.Parse(budgetValue);
+            if (value <= 0) throw new ArgumentOutOfRangeException(nameof(budgetValue));
+            if (flags[0] == "--wall-budget-seconds" && wallBudget is null) wallBudget = TimeSpan.FromSeconds(value);
+            else if (flags[0] == "--output-budget-mib" && outputBudget is null) outputBudget = checked(value * 1024 * 1024);
+            else throw new ArgumentException($"Duplicate soak budget option: {flags[0]}");
+            flags = flags[2..];
+        }
+        var budget = wallBudget is not null || outputBudget is not null ? new DemoSoakBudget(wallBudget, outputBudget) : null;
         bool compressCheckpoints = flags.LastOrDefault() == "--compress-checkpoints";
         if (compressCheckpoints) flags = flags[..^1];
         bool compactDecisions = flags.LastOrDefault() == "--compact-decisions";
@@ -137,11 +149,11 @@ try
             [] or ["--diagnostics"] => null,
             ["--stop-after-day", var day] => int.Parse(day),
             ["--stop-after-day", var day, "--diagnostics"] => int.Parse(day),
-            _ => throw new ArgumentException("Expected [--checkpoint-days <1-120>] [--stop-after-day <day>] [--diagnostics] [--compact-decisions] [--compress-checkpoints].")
+            _ => throw new ArgumentException("Expected [--checkpoint-days <1-120>] [--wall-budget-seconds <seconds>] [--output-budget-mib <MiB>] [--stop-after-day <day>] [--diagnostics] [--compact-decisions] [--compress-checkpoints].")
         };
         if (args[0] == "--demo-soak-resume-identity")
         {
-            if (limit is not null || diagnostics)
+            if (limit is not null || diagnostics || budget is not null)
                 throw new ArgumentException("Identity audit accepts only the original level, cadence and storage flags.");
             ulong identitySeed = ulong.Parse(args[2]);
             string root = Path.Combine(Path.GetFullPath(args[1]), $"seed-{identitySeed}");
@@ -162,7 +174,7 @@ try
         Console.CancelKeyPress += stopAtCheckpoint;
         try
         {
-            DemoSoak.RunLevel(args[1], ulong.Parse(args[2]), args[3], limit, diagnostics, compactDecisions, cadenceOverride, stop.Token, compressCheckpoints);
+            DemoSoak.RunLevel(args[1], ulong.Parse(args[2]), args[3], limit, diagnostics, compactDecisions, cadenceOverride, stop.Token, compressCheckpoints, budget);
         }
         finally { Console.CancelKeyPress -= stopAtCheckpoint; }
         return 0;

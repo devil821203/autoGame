@@ -17,23 +17,25 @@ public static class DemoSoak
 
     public static void RunLevel(string output, ulong seed, string name, int? stopAfterDay = null, bool diagnostics = false,
         bool compactDecisions = false, int? checkpointDays = null, CancellationToken cancellationToken = default,
-        bool compressCheckpoints = false)
+        bool compressCheckpoints = false, DemoSoakBudget? budget = null)
     {
         var level = DemoSoakLevel.ForRun(name, checkpointDays, compressCheckpoints);
         if (level.DayLimit is int maximum && stopAfterDay > maximum)
             throw new ArgumentOutOfRangeException(nameof(stopAfterDay));
         Run(output, seed, level.Years, level.CheckpointDays, stopAfterDay ?? level.DayLimit, level, diagnostics,
-            compactDecisions, cancellationToken);
+            compactDecisions, cancellationToken, budget);
     }
 
     private static void Run(string output, ulong seed, int years, int checkpointDays, int? stopAfterDay,
-        DemoSoakLevel? level, bool diagnostics, bool compactDecisions, CancellationToken cancellationToken)
+        DemoSoakLevel? level, bool diagnostics, bool compactDecisions, CancellationToken cancellationToken, DemoSoakBudget? budget = null)
     {
         if (years is not (1 or 10 or 50 or 100)) throw new ArgumentOutOfRangeException(nameof(years));
         if (checkpointDays is < 1 or > 120) throw new ArgumentOutOfRangeException(nameof(checkpointDays));
+        if (budget?.OutputBytes <= 0 || budget?.WallTime <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(budget));
         string root = Path.Combine(Path.GetFullPath(output), $"seed-{seed}");
         Directory.CreateDirectory(root);
         using var writerLock = new FileStream(Path.Combine(root,"d11.lock"),FileMode.OpenOrCreate,FileAccess.Write,FileShare.None);
+        var budgetMonitor = budget is null ? null : new DemoSoakBudgetMonitor(budget, seed, root);
         string checkpoint = Path.Combine(root,"d11-current.sqlite");
         var store = new SqliteWorldStore();
         var config = GameConfiguration.Find();
@@ -41,6 +43,7 @@ public static class DemoSoak
         if (level is null && File.Exists(Path.Combine(root, DemoSoakLevel.ManifestName)))
             throw new InvalidDataException("Use the same level to continue this soak.");
         string? expectedContent = level?.VerifyManifest(root, seed, config, hasCheckpoint, compactDecisions);
+        if (level is not null) budgetMonitor?.Published(Path.Combine(root, DemoSoakLevel.ManifestName));
         var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(role => role.Id == "wanderer");
         long loadStarted = diagnostics ? Stopwatch.GetTimestamp() : 0;
         var world = hasCheckpoint ? store.Load(checkpoint) : level?.Name is "L2" or "L3"
@@ -94,8 +97,14 @@ public static class DemoSoak
             else
             {
                 PublishDailyReport(savedReport, payload);
+                budgetMonitor?.Published(savedReport);
                 Console.WriteLine($"D11_REPORT_RESTORED seed={seed} day={savedDay} world_seconds={time}");
             }
+        }
+        if (hasCheckpoint && time < end && budgetMonitor?.ShouldPause(checkpointDay) == true)
+        {
+            budgetMonitor.Paused(checkpointDay);
+            engine = null;
         }
         while (time < end && engine is not null)
         {
@@ -129,11 +138,6 @@ public static class DemoSoak
             meter?.AdvanceFinished();
             long day = time/dayLength;
             bool milestone = IsMilestone(day, daysPerYear, level);
-            bool pauseAtBoundary = cancellationToken.IsCancellationRequested;
-            bool needsCheckpoint = milestone || day % checkpointDays == 0 || time == end || pauseAtBoundary;
-            long snapshotStarted = meter is not null && needsCheckpoint ? Stopwatch.GetTimestamp() : 0;
-            var snapshot = needsCheckpoint ? engine.Snapshot() : null;
-            if (snapshotStarted != 0) meter!.SnapshotFinished(snapshotStarted);
             long reportStarted = meter is null ? 0 : Stopwatch.GetTimestamp();
             var sample = engine.CaptureDemoDailySample(resources.Cursor);
             resources.Append(sample.Ledger);
@@ -142,6 +146,13 @@ public static class DemoSoak
             bool alreadyReported = File.Exists(report);
             if (alreadyReported) VerifyReplayReport(report, payload, checkpoint, checkpointDay);
             meter?.ReportFinished(reportStarted);
+            int reportBytes = !alreadyReported && budget?.OutputBytes is not null ? Encoding.UTF8.GetByteCount(payload) : 0;
+            bool budgetReached = time < end && budgetMonitor?.ShouldPause(day, reportBytes) == true;
+            bool pauseAtBoundary = cancellationToken.IsCancellationRequested || budgetReached;
+            bool needsCheckpoint = milestone || day % checkpointDays == 0 || time == end || pauseAtBoundary;
+            long snapshotStarted = meter is not null && needsCheckpoint ? Stopwatch.GetTimestamp() : 0;
+            var snapshot = needsCheckpoint ? engine.Snapshot() : null;
+            if (snapshotStarted != 0) meter!.SnapshotFinished(snapshotStarted);
             var counters = meter is null ? null : engine.CaptureDemoSoakCounters();
 
             if (snapshot is not null)
@@ -149,10 +160,11 @@ public static class DemoSoak
                 long checkpointStarted = meter is null ? 0 : Stopwatch.GetTimestamp();
                 // Release the live state before verifying a milestone by deserializing the entire world.
                 if (milestone || time == end || pauseAtBoundary) engine = null;
-                var verified = PublishCheckpoint(store, ref snapshot, checkpoint,
-                    milestone ? Path.Combine(root, $"year-{day / daysPerYear}.sqlite") : null,
-                    level?.CompressCheckpoints == true);
+                string? milestonePath = milestone ? Path.Combine(root, $"year-{day / daysPerYear}.sqlite") : null;
+                var verified = PublishCheckpoint(store, ref snapshot, checkpoint, milestonePath, level?.CompressCheckpoints == true);
                 checkpointDay = day;
+                budgetMonitor?.Published(checkpoint);
+                if (milestonePath is not null) budgetMonitor?.Published(milestonePath);
                 if (time < end && !pauseAtBoundary && verified is not null)
                     engine = new SimulationEngine(verified, captureEventTimings: diagnostics);
                 meter?.CheckpointFinished(checkpointStarted);
@@ -161,12 +173,15 @@ public static class DemoSoak
             {
                 reportStarted = meter is null ? 0 : Stopwatch.GetTimestamp();
                 PublishDailyReport(report, payload);
+                budgetMonitor?.Published(report);
                 meter?.ReportFinished(reportStarted);
             }
             if (meter is not null)
                 meter.Complete(day, counters!, payload, needsCheckpoint ? checkpoint : null);
             Console.WriteLine($"D11_DAY seed={seed} day={day} world_seconds={time}");
-            if (pauseAtBoundary) break;
+            budgetReached |= needsCheckpoint && time < end && budgetMonitor?.ShouldPause(day) == true;
+            if (budgetReached) budgetMonitor!.Paused(day);
+            if (pauseAtBoundary || budgetReached) break;
         }
         meter?.Finish();
         if (time < horizon)
