@@ -43,6 +43,7 @@ internal static class SqlitePersistenceTests
         string checkpoint = Path.Combine(root, "d11-current.sqlite");
         string firstReport = Path.Combine(root, "day-000001.json");
         string secondReport = Path.Combine(root, "day-000002.json");
+        var preservedEvidence = new HashSet<string>(StringComparer.Ordinal);
 
         try
         {
@@ -121,6 +122,13 @@ internal static class SqlitePersistenceTests
                     Reject(() => DemoSoak.Run(files.DirectoryPath, seed, 1), "Soak resumed with a mismatched report");
                     Check(File.ReadAllText(secondReport) == wrongReport &&
                         File.ReadAllBytes(checkpoint).SequenceEqual(checkpointBefore), "Resume rewrote rejected history");
+                    string newEvidence = Directory.EnumerateFiles(root, "d11-replay-failure-*.json")
+                        .Single(path => !preservedEvidence.Contains(path));
+                    var evidence = JsonNode.Parse(File.ReadAllText(newEvidence))!;
+                    Check(evidence["PublishedReport"]!.GetValue<string>() == Path.GetFileName(secondReport) &&
+                        evidence["CheckpointDay"]!.GetValue<long>() == 2 && JsonNode.DeepEquals(evidence["ReplayedReport"], correctDay),
+                        "The intentionally preserved replay evidence does not describe the blocked report");
+                    preservedEvidence.Add(newEvidence);
                 }
             }
             finally
@@ -152,7 +160,7 @@ internal static class SqlitePersistenceTests
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
 
                 Check(Directory.Exists(destination), "Soak modified the publication obstacle");
-                Check(Directory.EnumerateFiles(root).All(file =>
+                Check(Directory.EnumerateFiles(root).All(file => preservedEvidence.Contains(file) ||
                     Path.GetFileName(file) is "d11.lock" or "d11-current.sqlite" or "day-000001.json" or "day-000002.json" or "first-checkpoint.sqlite"),
                     "Soak left a staged checkpoint or report");
             }

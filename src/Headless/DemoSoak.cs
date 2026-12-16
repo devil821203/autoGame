@@ -261,7 +261,7 @@ public static class DemoSoak
                 string path = Path.Combine(directory, $"d11-replay-failure-{evidenceId}.json");
                 if (File.Exists(path)) VerifyDailyReport(path, evidence);
                 else PublishDailyReport(path, evidence);
-                Console.Error.WriteLine($"D11_REPLAY_EVIDENCE {path}");
+                Console.WriteLine($"D11_REPLAY_EVIDENCE {path}");
             }
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
             {
