@@ -693,3 +693,8 @@ economy/playable-demo-frontier-commerce.json 以分區群系配置開局幣60、
 - `organizations/playable-demo-regional-reputation.json` 本地聲望候選上限100，真實掛單成交、完成專職服務及委託交付各增加1。各地區與本人、組織實際交易方分開，缺配置不另計。
 - `economy/playable-demo-frontier-commerce.json` 中 `TransitLossPercent` 路途事故貨損候選15%，向上取整至整件，耗用實際在途預留，剩餘貨物與貨款照既有退回。舊世界預設0。
 - `life/playable-demo-exceptional-ointment.json` 的選用 `Outcome` 設定極品藥膏基礎成功候選90%，每級技能增加2百分點，上限100%；自行製作失敗耗用候選50%材料。受託製作依既有承諾退還材料及費用。
+
+### 2026-12-16 調整02 候選設定索引
+
+- `life/playable-demo-clinic.json`。選用公共、私人與組織診療來源仍共用既有付費醫療。公共診所受現地獨立聚落控制權限及公共資產約束，私人診所由具資格的承租醫者支付既有施工貨幣及材料，服務停用時保留資產與退款流程。舊快照缺少新增選項沿用原行為。
+- `organizations/playable-demo-relationships.json` 的 `LearnFromPaidServices`。布林值，新候選啟用。直接參與者在一次成功結算後，沿同檔 `FamiliarityPerInteraction` 的單次增量及衰減規則更新熟悉度。過往已建立世界保留原快照，缺欄位時停用。
