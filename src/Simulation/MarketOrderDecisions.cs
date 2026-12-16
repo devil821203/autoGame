@@ -154,7 +154,7 @@ internal static class MarketOrderDecisions
             long shortage=needed-Inventory.Balance(w,actor.Id,item);
             if (shortage<=0 || !market.Settings.BasePrices.ContainsKey(item)) continue;
             long price=checked((long)decimal.Ceiling(MarketOrders.Reference(w,venue.Id,item)));
-            if (price <= 0 || cash <= 0) continue;
+            if (price <= 0) continue;
             if (item == "iron-material" && actor.TestProfession == TestProfession.Smith &&
                 life.Recipes.SingleOrDefault(recipe => recipe.Id == "refine-iron") is { } refine &&
                 refine.Inputs.TryGetValue("mineral", out long oreUnits))
@@ -175,6 +175,8 @@ internal static class MarketOrderDecisions
             {
                 var localOre = BuySettlementOre(w, actor, source);
                 if (localOre is not null) return localOre;
+                if (cash < price && BarterForMaterial(w, actor, source, item, materials) is { } oreBarter)
+                    return oreBarter;
                 continue;
             }
             if (cash < price)
@@ -184,7 +186,11 @@ internal static class MarketOrderDecisions
                     order.Side == MarketOrderSide.Sell && order.Phase == MarketOrderPhase.Open && order.ExpiresAt > now &&
                     order.OwnerId != actor.Id && order.LimitPrice <= cash)
                     .OrderBy(order => order.LimitPrice).ThenBy(order => order.Sequence).FirstOrDefault();
-                if (lowAsk is null) continue;
+                if (lowAsk is null)
+                {
+                    if (BarterForMaterial(w, actor, source, item, materials) is { } barter) return barter;
+                    continue;
+                }
                 price = lowAsk.LimitPrice;
                 shortage = Math.Min(shortage, lowAsk.Remaining);
             }
@@ -295,6 +301,48 @@ internal static class MarketOrderDecisions
             var intent = new ActionIntent($"ore-shop:{actor.Id}:{world.NextSequence}", actor.Id, settlement.Id,
                 "mineral", 1, 0, source, ActionKind.SettlementBuy, "向同地聚落購買已有庫存的礦料。");
             if (ActionValidator.Validate(world, intent) is null) return intent;
+        }
+        return null;
+    }
+
+    private static ActionIntent? BarterForMaterial(WorldState world, CharacterState actor, DecisionSource source,
+        string item, IReadOnlyDictionary<string, long> reserves)
+    {
+        if (source != DecisionSource.Npc || world.SettlementRules is not { BarterEnabled: true } rules ||
+            rules.Prices.SingleOrDefault(price => price.Item == item) is not { Sell: > 0 } requested)
+            return null;
+        var map = world.HexMap!;
+        var position = HexNavigation.Position(map, actor);
+        var offers = rules.Prices.Where(price => price.Item != item && price.Buy > 0 && price.Item is not
+                ("food" or "spirit-stone" or "spirit-crystal" or "contribution" or "pill"))
+            .Select(price =>
+            {
+                long reserve = Math.Max(reserves.GetValueOrDefault(price.Item), InventoryGoal.MinimumHeld(actor, price.Item));
+                if (price.Item == "ointment")
+                    reserve = Math.Max(reserve, world.Time!.MarketOrders?.Settings.Rules.DemoMedicineOfferReserve ?? 1);
+                long payment = (requested.Sell - 1) / price.Buy + 1;
+                return (price.Item, Payment: payment, Value: (Int128)payment * price.Buy,
+                    Surplus: Inventory.Balance(world, actor.Id, price.Item) - reserve);
+            })
+            .Where(offer => offer.Surplus >= offer.Payment)
+            .OrderBy(offer => offer.Value).ThenBy(offer => offer.Payment).ThenBy(offer => offer.Item, StringComparer.Ordinal)
+            .ToArray();
+        foreach (var site in SceneSites.At(world, position))
+        {
+            var settlement = world.Settlements.SingleOrDefault(town => town.SiteId == site.Id);
+            if (settlement is null) continue;
+            foreach (var offer in offers)
+            foreach (var shop in settlement.Buildings.Where(building => building.Kind == SettlementBuildingKind.Shop)
+                .OrderBy(building => building.Id, StringComparer.Ordinal))
+            {
+                var intent = new ActionIntent($"trade-material-barter:{actor.Id}:{world.NextSequence}", actor.Id,
+                    settlement.Id, item, 1, 0, source, ActionKind.SettlementBarter, "現金不足時，以自用保留之外的實物換取一份缺料。",
+                    SettlementShopId: shop.Id)
+                {
+                    BarterPayment = new(offer.Item, offer.Payment)
+                };
+                if (ActionValidator.Validate(world, intent) is null) return intent;
+            }
         }
         return null;
     }

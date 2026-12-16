@@ -18,6 +18,46 @@ internal static class SettlementEconomyTests
     private static void Grant(WorldState w, string owner, string item, long quantity) =>
         w.Ledger.Add(new(w.NextSequence++, 0, "fixture:" + w.NextSequence, "$genesis", owner, item, quantity, "Genesis"));
     public static IEnumerable<(string Name, Action Body)> Cases => new (string, Action)[] {
+        ("QT-F04 a cash-poor smith exchanges only true local surplus for missing ore", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(entry => entry.Id == "wanderer");
+            var world = PlayableDemoScenario.Create("專業者缺料易物", 73419, role, config);
+            var map = world.HexMap!;
+            var region = map.Regional!.Regions[0];
+            var settlement = world.Settlements.Single(place => map.Sites.Single(site => site.Id == place.SiteId).Anchor == region.Town);
+            var shop = settlement.Buildings.First(building => building.Kind == SettlementBuildingKind.Shop);
+            string owner = SettlementOperations.Owner(world, settlement, shop);
+            int index = world.Characters.FindIndex(actor => actor.Id == "npc:07");
+            var specialist = world.Characters[index] with { HexPosition = region.Town, DemoLocationId = "town" };
+            world.Characters[index] = specialist;
+            world.Ledger.RemoveAll(entry => entry.From == "$genesis" && entry.To == specialist.Id && entry.ResourceId == "spirit-stone");
+            world.Ledger.RemoveAll(entry => entry.From == "$genesis" && entry.To == specialist.Id && entry.ResourceId == "mineral");
+            Grant(world, owner, "mineral", 3);
+            Grant(world, specialist.Id, "food", 100);
+            Check(MarketOrderDecisions.LocalMaterialOrder(world, specialist, DecisionSource.Npc, observe: false) is null,
+                "Travel provisions were offered as payment.");
+            Grant(world, specialist.Id, "wood", 5);
+            var order = MarketOrderDecisions.LocalMaterialOrder(world, specialist, DecisionSource.Npc, observe: false);
+            Check(order is { Kind: ActionKind.SettlementBarter, ResourceId: "mineral", Quantity: 1, BarterPayment.Item: "wood" } &&
+                order.SettlementShopId == shop.Id, "Qualified NPC could not propose physical barter for a shortage.");
+            var elsewhere = WorldCodec.Clone(world);
+            elsewhere.Characters[index] = specialist with { HexPosition = region.Resource, DemoLocationId = "grove" };
+            Check(MarketOrderDecisions.LocalMaterialOrder(elsewhere, elsewhere.Characters[index], DecisionSource.Npc, observe: false) is null,
+                "Barter preview exchanged goods with a remote shop.");
+            var engine = new SimulationEngine(world);
+            engine.Submit(order!);
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value);
+            var accepted = engine.Snapshot();
+            var task = accepted.Time!.Deferred.Single(work => work.Intent.Id == order!.Id);
+            var resumed = new SimulationEngine(WorldCodec.Clone(accepted));
+            resumed.AdvanceTo(task.DueAtSeconds ?? task.DueTick * DiscreteTime.SecondsPerStep(accepted));
+            var postings = resumed.Snapshot().Ledger.Where(entry => entry.ActionId == order!.Id).ToArray();
+            Check(postings.Length == 2 && postings.Any(entry => entry.From == specialist.Id && entry.To == owner &&
+                    entry.ResourceId == "wood" && entry.Quantity == order!.BarterPayment!.Quantity) &&
+                postings.Any(entry => entry.From == owner && entry.To == specialist.Id && entry.ResourceId == "mineral" && entry.Quantity == 1),
+                "NPC barter did not atomically exchange existing goods after reload.");
+        }),
         ("S06 Demo settlement barter exchanges two real stocks atomically at published prices", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
