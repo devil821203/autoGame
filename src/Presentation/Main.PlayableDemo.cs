@@ -259,7 +259,7 @@ public partial class Main
             foreach (var actor in world.Characters) actors.AddItem(actor.Name);
             OpenPlayableDemoFirstGoal(role);
             playableDemoMenu!.Hide();
-            notice.Text = $"{role.Name}｜{role.ActiveGoal}";
+            notice.Text = normalGame ? "" : $"{role.Name}｜{role.ActiveGoal}";
             Render();
         }
         catch (Exception error)

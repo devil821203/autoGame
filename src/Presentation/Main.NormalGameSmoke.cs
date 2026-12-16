@@ -37,6 +37,9 @@ public partial class Main
             CheckReachable(rate);
             CheckReachable(tabs.GetTabBar());
             CheckReachable(ControlButton("儲存進度"));
+            var mapRect = hexMap.Canvas.GetGlobalRect();
+            if (Math.Min(mapRect.End.Y, GetViewportRect().End.Y) - Math.Max(mapRect.Position.Y, 0) < 240)
+                throw new InvalidOperationException($"目前視窗沒有足夠的地圖區域：{mapRect}");
             if (FindChildren("*", "Button", true, false).OfType<Button>().Any(button => button.IsVisibleInTree() &&
                 button.Text is "玩家採藥" or "旅行至選取地塊" or "重新建立選定情境"))
                 throw new InvalidOperationException("正常介面露出直接操作或測試情境。");
@@ -53,21 +56,33 @@ public partial class Main
                 !priorities.Any(item => level.Name.ToString() == "AutonomyLevel" + item.Category && item.Level == changed))
                 throw new InvalidOperationException("策略沒有寫入角色。");
 
+            tabs.CurrentTab = tabs.GetTabIdxFromControl(gameInventory.GetParent<Control>());
+            await Layout();
+            Render();
+            if (!gameInventory.IsVisibleInTree() || string.IsNullOrWhiteSpace(gameInventory.Text))
+                throw new InvalidOperationException("背包沒有呈現目前的存量。");
+            tabs.CurrentTab = tabs.GetTabIdxFromControl(gameRelations.GetParent<Control>());
+            await Layout();
+            Render();
+            if (!gameRelations.IsVisibleInTree() || string.IsNullOrWhiteSpace(gameRelations.Text))
+                throw new InvalidOperationException("關係與勢力沒有呈現目前的資訊。");
+            tabs.CurrentTab = tabs.GetTabIdxFromControl(hexMap);
             rate.Select(2);
             rate.EmitSignal(OptionButton.SignalName.ItemSelected, 2L);
             long firstSecond = engine.WorldTimeSeconds ?? 0;
+            long target = firstSecond + initial.Time!.ActionDriven!.MinutesPerDay!.Value * 60L;
             WorldState advanced = engine.Snapshot();
-            for (int attempt = 0; attempt < 80; attempt++)
+            for (int attempt = 0; attempt < 220; attempt++)
             {
                 await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
                 advanced = engine.Snapshot();
-                if (engine.WorldTimeSeconds >= firstSecond + 3600 && advanced.Events.Count > initial.Events.Count &&
+                if (engine.WorldTimeSeconds >= target && advanced.Events.Count > initial.Events.Count &&
                     advanced.Ledger.Count > initial.Ledger.Count &&
                     advanced.Time!.EventDecisions!.Traces.Keys.Any(id => id != initial.ControlledCharacterId))
                     break;
                 if (paused) throw new InvalidOperationException("正常世界提前停住：" + notice.Text);
             }
-            if (engine.WorldTimeSeconds < firstSecond + 3600 || advanced.Events.Count <= initial.Events.Count ||
+            if (engine.WorldTimeSeconds < target || advanced.Events.Count <= initial.Events.Count ||
                 advanced.Ledger.Count <= initial.Ledger.Count ||
                 !advanced.Time!.EventDecisions!.Traces.Keys.Any(id => id != initial.ControlledCharacterId))
                 throw new InvalidOperationException($"正常世界缺少時間、NPC 決策、資產或事件變化。時間 {engine.WorldTimeSeconds}；事件 {initial.Events.Count}→{advanced.Events.Count}；帳本 {initial.Ledger.Count}→{advanced.Ledger.Count}");
@@ -76,7 +91,7 @@ public partial class Main
             Press(ControlButton("儲存進度"));
             var save = lastSave ?? throw new InvalidOperationException("正常遊戲沒有寫入存檔。");
             string saved = WorldCodec.Digest(engine.Snapshot());
-            Press(ControlButton("選取存檔…"));
+            Press(ControlButton("讀取存檔…"));
             if (!savePicker.Visible) throw new InvalidOperationException("正常讀檔視窗沒有開啟。");
             savePicker.EmitSignal(FileDialog.SignalName.FileSelected, save);
             savePicker.Hide();

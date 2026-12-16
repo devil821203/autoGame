@@ -165,9 +165,26 @@ public partial class HexMapPanel : VBoxContainer
         transferDecline = Add(transferRow, "拒絕移交", () => Respond(false));
         definitions = new OptionButton(); row.AddChild(definitions); definitions.ItemSelected += _ => Refresh(ReadWorld());
         build = Add(row, "宗門興建", Build); cancel = Add(row, "取消選取地塊施工", Cancel);
-        details = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart }; AddChild(details);
-        reason = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart }; AddChild(reason);
-        canvas = new HexMapCanvas(); AddChild(canvas); canvas.Selected += Select;
+        details = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        reason = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        canvas = new HexMapCanvas();
+        if (ObservationOnly)
+        {
+            AddChild(canvas);
+            var plot = new FoldableContainer { Title = "地塊資訊" };
+            AddChild(plot);
+            plot.AddChild(details);
+            plot.Fold();
+            AddChild(reason);
+            reason.Hide();
+        }
+        else
+        {
+            AddChild(details);
+            AddChild(reason);
+            AddChild(canvas);
+        }
+        canvas.Selected += Select;
     }
     private static Button Add(Container row, string text, Action action)
     { var button = new Button { Text = text }; row.AddChild(button); button.Pressed += action; return button; }

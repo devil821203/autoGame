@@ -89,7 +89,8 @@ public partial class CharacterAttributesWindow : Window
         if (PlayerKnowledgeOnly && a.Id!=w.ControlledCharacterId)
         {
             Title="觀察角色 — "+a.Name;
-            details.Text=$"{a.Name}｜{(a.Hostile?"敵對":"非敵對")}\n所在位置：{a.HexPosition?.ToString() ?? a.DemoLocationId}";
+            details.Text=$"{a.Name}｜{(a.Hostile?"敵對":"非敵對")}\n所在位置：{a.HexPosition?.ToString() ?? a.DemoLocationId}" +
+                Main.GameActivity(w, a.Id, includeResult: false);
             return;
         }
         string Value(object? value) => value switch {

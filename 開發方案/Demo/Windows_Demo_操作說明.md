@@ -1,4 +1,4 @@
-﻿# 自主修仙世界 Windows x64 測試版
+﻿# 自主修仙世界 Windows x64 可玩候選版
 
 將整個 ZIP 解壓至可寫入的資料夾，保留 CultivationDemo.exe、CultivationDemo.pck 與 data_CultivationGame_windows_x86_64 資料夾的相對位置，雙擊 CultivationDemo.exe。資料夾已內含 .NET 8 執行階段。
 

@@ -79,14 +79,23 @@ public partial class Main : Control
             AddChild(demoSound);
         }
         pump = new(engine, TimeSpan.FromMilliseconds(250), autonomous: true);
+        if (normalGame) StyleNormalGame();
         var scroll = new ScrollContainer { HorizontalScrollMode = normalGame ? ScrollContainer.ScrollMode.Disabled : ScrollContainer.ScrollMode.Auto };
         AddChild(scroll); scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var panel = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        if (normalGame) panel.SizeFlagsVertical = SizeFlags.ExpandFill;
-        scroll.AddChild(panel);
-        panel.AddChild(new Label { Text = playerView ? "自主修仙世界" : "自主修仙世界｜模擬與開發者觀察" });
+        if (normalGame)
+        {
+            var margin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
+            foreach (string edge in new[] { "left", "right", "top", "bottom" })
+                margin.AddThemeConstantOverride("margin_" + edge, 12);
+            scroll.AddChild(margin);
+            margin.AddChild(panel);
+        }
+        else scroll.AddChild(panel);
+        if (!normalGame)
+            panel.AddChild(new Label { Text = playerView ? "自主修仙世界" : "自主修仙世界｜模擬與開發者觀察" });
         var settingsButton=new DisplaySettingsButton { SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
-        panel.AddChild(settingsButton);
+        if (!normalGame) panel.AddChild(settingsButton);
         if (demoSound is {} sound && launchOptions.Contains("--demo-sound-smoke"))
             Callable.From(()=>sound.Verify(settingsButton)).CallDeferred();
         AddPlayableDemoGuide(panel);
@@ -101,8 +110,8 @@ public partial class Main : Control
         settlementWindow.TickRequested+=()=>StepTicks(1);
         var buttons = new HFlowContainer();
         panel.AddChild(buttons);
-        AddButton(buttons, "角色完整屬性", () => characterAttributes.PopupCentered());
-        AddButton(buttons, "角色紀錄視窗", () => { ObserveCharacter(); characterJournal.PopupCentered(); });
+        AddButton(buttons, normalGame ? "人物" : "角色完整屬性", () => characterAttributes.PopupCentered());
+        AddButton(buttons, normalGame ? "人物紀錄" : "角色紀錄視窗", () => { ObserveCharacter(); characterJournal.PopupCentered(); });
         AddButton(buttons, "暫停／繼續", TogglePause);
         waitOneButton = AddButton(buttons, "等待／前進一步", () => StepTicks(1));
         AddButton(buttons, "另存新檔", Save).Visible = !normalGame;
@@ -112,7 +121,8 @@ public partial class Main : Control
         newSave.Visible = !normalGame;
         AddButton(buttons, "讀取本次存檔", Load).Visible = !normalGame;
         if (normalGame) AddButton(buttons, "返回主選單", ConfirmReturnToGameMenu);
-        AddButton(buttons, "選取存檔…", () => { savePicker.CurrentDir = ProjectSettings.GlobalizePath("user://saves"); savePicker.PopupCentered(new Vector2I(800, 500)); });
+        AddButton(buttons, normalGame ? "讀取存檔…" : "選取存檔…", () => { savePicker.CurrentDir = ProjectSettings.GlobalizePath("user://saves"); savePicker.PopupCentered(new Vector2I(800, 500)); });
+        if (normalGame) buttons.AddChild(settingsButton);
         savePicker = new FileDialog { Visible = false, FileMode = FileDialog.FileModeEnum.OpenFile, Access = FileDialog.AccessEnum.Filesystem, Filters = new[] { "*.json ; JSON世界存檔", "*.sqlite ; SQLite世界存檔", "*.db ; SQLite世界存檔" }, Title = "選取世界存檔" };
         AddChild(savePicker);
         AddSavePreview(savePicker);
@@ -136,6 +146,7 @@ public partial class Main : Control
         buttons.AddChild(rate);
         status = new Label(); panel.AddChild(status);
         notice = new Label { Text = playerView ? "世界已暫停" : "初始暫停｜凡人專職測試：醫師、藥師、鍛造師與性／命／炁修練者各1位；到青雲宗可委託有償服務。" }; panel.AddChild(notice);
+        if (normalGame) notice.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         actors = new OptionButton(); panel.AddChild(actors);
         foreach (var actor in engine.Snapshot().Characters) actors.AddItem(actor.Name);
         actors.ItemSelected += _ => Render();
@@ -1619,7 +1630,7 @@ public partial class Main : Control
             foreach (var actor in engine.Snapshot().Characters) actors.AddItem(actor.Name);
             paused = true;
             lastSave = path;
-            notice.Text = "已載入並暫停：" + path;
+            notice.Text = normalGame ? "已讀取存檔，世界已暫停。" : "已載入並暫停：" + path;
             return true;
         }
         catch (Exception error) { notice.Text = "讀檔失敗：" + error.Message; return false; }

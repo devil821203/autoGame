@@ -9,6 +9,19 @@ public partial class Main
     private Label gameInventory = null!;
     private Label gameRelations = null!;
 
+    private void StyleNormalGame()
+    {
+        var background = new ColorRect { Color = new Color("#152321"), MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(background);
+        background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var theme = new Theme();
+        theme.SetStylebox("normal", "Button", new StyleBoxFlat { BgColor = new Color("#293e38"), ContentMarginLeft = 10, ContentMarginRight = 10 });
+        theme.SetStylebox("hover", "Button", new StyleBoxFlat { BgColor = new Color("#3c5449"), ContentMarginLeft = 10, ContentMarginRight = 10 });
+        theme.SetStylebox("pressed", "Button", new StyleBoxFlat { BgColor = new Color("#4d5941"), ContentMarginLeft = 10, ContentMarginRight = 10 });
+        theme.SetColor("font_color", "Label", new Color("#e8e6d7"));
+        Theme = theme;
+    }
+
     private static SimulationEngine CreateInitialGame()
     {
         var config = GameConfiguration.Find();
@@ -102,15 +115,15 @@ public partial class Main
             DecisionSource.Player, ActionKind.SetBoardAutoCombat));
     }
 
-    private static string GameActivity(WorldState world, string actorId)
+    internal static string GameActivity(WorldState world, string actorId, bool includeResult = true)
     {
         if (world.BoardBattle is { Phase: BoardBattlePhase.Active } battle &&
             battle.Fighters.Any(fighter => fighter.ActorId == actorId))
             return $"\n目前行動：交戰中｜第 {battle.Round} 回合";
 
-        var action = world.Time?.ActionRuntime?.Actions.Values
-            .Where(item => item.WorkerId == actorId)
-            .MaxBy(item => item.Transitions.LastOrDefault()?.AtSeconds ?? item.StartedAt);
+        var actions = world.Time?.ActionRuntime?.Actions.Values;
+        var action = actions?.Where(item => item.WorkerId == actorId && (includeResult || item.Phase == ActionPhase.Running))
+            .MaxBy(item => (item.Phase == ActionPhase.Running, item.Transitions.LastOrDefault()?.AtSeconds ?? item.StartedAt));
         if (action is null) return "";
         var activity = action.Kind switch
         {

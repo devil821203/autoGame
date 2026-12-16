@@ -18,7 +18,8 @@ public partial class Main
         try
         {
             string path=ProjectSettings.GlobalizePath("user://saves/world-"+Guid.NewGuid().ToString("N")+".sqlite");
-            WorldStores.ForPath(path).Save(path,engine.Snapshot());lastSave=path;notice.Text="已儲存SQLite："+path;
+            WorldStores.ForPath(path).Save(path,engine.Snapshot());lastSave=path;
+            notice.Text=normalGame ? "進度已儲存。" : "已儲存SQLite："+path;
         }
         catch(Exception error){notice.Text="SQLite存檔失敗，原存檔保留："+error.Message;}
     }

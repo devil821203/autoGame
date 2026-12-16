@@ -110,7 +110,7 @@ public partial class HexMapCanvas : Control
     }
     public override void _Ready()
     {
-        CustomMinimumSize = new(850, 430);
+        CustomMinimumSize = GetParent() is HexMapPanel { ObservationOnly: true } ? new(0, 315) : new(850, 430);
         ClipContents = true;
         MouseFilter = MouseFilterEnum.Stop;
         VisibilityChanged += () =>
