@@ -145,7 +145,7 @@ try {
         $options += '--' + $name
         Invoke-WindowCase -Name $name -Resolution $resolution -Marker $cases[$name] -Options $options
     }
-    foreach ($resolution in @('1280x720', '1600x900', '1920x1080')) {
+    foreach ($resolution in @('1280x720', '1366x768', '1600x900', '1920x1080')) {
         $name = 'world-toolbar-' + $resolution
         $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox ('profile-' + $name))).FullName
         Invoke-WindowCase -Name $name -Resolution $resolution -Marker @(
