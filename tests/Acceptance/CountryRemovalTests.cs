@@ -9,9 +9,16 @@ internal static class CountryRemovalTests
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
         ("E26 extends organizations to six approved kinds and still excludes country territory",()=>{
             var w=SettlementScenario.Create();
-            Check(Enum.GetValues<OrganizationKind>().SequenceEqual([OrganizationKind.Sect, OrganizationKind.Gang,
-                OrganizationKind.Stronghold, OrganizationKind.MerchantGuild, OrganizationKind.School, OrganizationKind.Clan]) &&
-                Enum.GetValues<SiteKind>().Length == 6 && !Enum.IsDefined((OrganizationKind)0), "Unapproved organization or country enum");
+            var approvedOrganizations = new[] { OrganizationKind.Sect, OrganizationKind.Gang, OrganizationKind.Stronghold,
+                OrganizationKind.MerchantGuild, OrganizationKind.School, OrganizationKind.Clan };
+            var allowedSites = new[] { SiteKind.Sect, SiteKind.Gang, SiteKind.Stronghold, SiteKind.Village, SiteKind.Town,
+                SiteKind.City, SiteKind.MerchantGuild, SiteKind.School, SiteKind.Clan };
+            Check(Enum.GetValues<OrganizationKind>().SequenceEqual(approvedOrganizations) &&
+                Enum.GetValues<SiteKind>().SequenceEqual(allowedSites) &&
+                !Enum.IsDefined((OrganizationKind)0) && !Enum.IsDefined((SiteKind)0), "Unapproved organization or country enum");
+            Check(allowedSites.Select(kind => (int)kind).SequenceEqual(Enumerable.Range(1, 9)) &&
+                allowedSites.Select(SceneSites.OrganizationType).OfType<OrganizationKind>().SequenceEqual(approvedOrganizations),
+                "Site mappings or serialized identifiers changed");
             Check(w.Organizations.All(o=>(int)o.Kind!=0)&&w.HexMap!.Sites.All(s=>(int)s.Kind!=0),"Country instance remains");
             Check(w.HexMap!.Tiles.Any(t=>t.LocalOrganizationId=="sect")&&w.Settlements.Count==1,"Local organization or settlement lost");
             var json=JsonNode.Parse(WorldCodec.Serialize(w))!;
