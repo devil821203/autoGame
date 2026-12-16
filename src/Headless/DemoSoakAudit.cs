@@ -418,7 +418,7 @@ public static class DemoSoakAudit
             SpecialistMaterialDemand = MarketMaterialDiagnostics.Inspect(world).Select(specialist => new
             {
                 specialist.ActorId, specialist.Profession, specialist.RegionId, specialist.Location, specialist.VenueId,
-                specialist.Health, specialist.SeverelyInjured, specialist.Hostile, specialist.SpendableMoney, specialist.Materials,
+                specialist.Health, specialist.SeverelyInjured, specialist.Hostile, specialist.SpendableMoney, specialist.MoneyFlows, specialist.Materials,
                 ImmediateMarketAction = specialist.ImmediateMarketAction is { } action ? new
                 {
                     Kind = action.Kind.ToString(), action.ResourceId, action.Quantity, action.TargetId, action.LimitPrice

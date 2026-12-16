@@ -358,6 +358,9 @@ internal static class BatchMeasurementTests
             demand.All(specialist => specialist.Materials.All(material => material.BestLocalAsk is null &&
                 !material.CanAffordAnAsk && material.Deficit == Math.Max(0, material.Required - material.Held))) &&
             WorldCodec.Digest(world) == original, "The reported material demand omitted an existing target or changed the world");
+        Check(demand.Any(specialist => specialist.MoneyFlows.Any(flow => flow.Credits > 0)) &&
+            demand.All(specialist => specialist.MoneyFlows.Sum(flow => flow.Credits - flow.Debits) == specialist.SpendableMoney),
+            "Specialists' reported money flows did not reconcile with their actual cash.");
         decimal expectedPrice = decimal.Ceiling(MarketOrders.Reference(world, venue.Id, "herb"));
         var temp = Directory.CreateTempSubdirectory("d11-market-coverage-");
         string path = Path.Combine(temp.FullName, "world.sqlite");
@@ -380,6 +383,8 @@ internal static class BatchMeasurementTests
             Check(result["MarketCoverage"] is JsonArray, "Market audit omitted quiet venues");
             Check(result["SpecialistMaterialDemand"]!.AsArray().Count == demand.Length,
                 "Empty order book concealed current specialist material demand");
+            Check(result["SpecialistMaterialDemand"]!.AsArray().All(row => row?["MoneyFlows"] is JsonArray),
+                "The SQLite market audit omitted the currency flow evidence.");
             var supply = result["CommercialHideSupply"]!;
             Check(supply["Sites"]!.AsArray().Count == 0 &&
                 supply["MinimumAbundance"]!.GetValue<int>() == world.HexMap!.DemoWildHunting!.Rules.MarketMinimumAbundance,
