@@ -1,5 +1,7 @@
 # Git 版本管理
 
+Git 管理依 [2026-12-16 五階段規格](../../document/開發管理/Git五階段分支管理-20261216/01_Git分支管理規格.md) 接續。dev 階段驗證後普通 Push；SIT 通過候選必要自動化後自動晉升 UAT；指定 UAT 驗收與正式 Prod 發行分別取得使用者核准。遊戲需求及原驗收門檻沿原規格。
+
 ## 現行階段式流程
 
 2026-12-13 起依[根目錄 AGENTS.md](../../AGENTS.md)執行。開工前核對 `git status --short --branch`、`git rev-parse HEAD`、`git branch -vv` 及遠端對應。以 `dev`／`origin/dev` 為預設，分批暫存相關變更並用 `git diff --cached` 及 `git diff --cached --check` 核對。未測試、部分通過或失敗亦可本地保存。以繁體中文提交，格式為 `[需求調整批次][工作包][修改類型][測試狀態] 修改摘要`，Body 交代範圍、相容性、實測結果與缺口。
