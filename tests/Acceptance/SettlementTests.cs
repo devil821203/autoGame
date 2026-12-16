@@ -202,6 +202,12 @@ internal static class SettlementTests
                 ActionValidator.Validate(housed, store with { Id = "visitor-takes-private-stock",
                     Kind = ActionKind.TakeFromHome, ActorId = member.Id, Source = DecisionSource.Npc }) is not null,
                 "Stored stock was double-counted, or a second character could take it");
+            var directRows = DemoHomeStorage.ItemsAt(housed, player.Id, attached.BuildingId).ToArray();
+            Inventory.BeginFrame(housed);
+            Check(directRows.SequenceEqual(DemoHomeStorage.ItemsAt(housed, player.Id, attached.BuildingId)) &&
+                DemoHomeStorage.Stored(housed, player.Id, attached.BuildingId) == 2,
+                "Indexed home storage did not match the carried and stored balances from the ledger");
+            Inventory.EndFrame(housed);
             engine = new(housed);
             var leaving = engine.ExecutePlayerActivity(housing with { Id = "leave-attached-village", Quantity = 0 });
             Check(leaving.Accepted && DemoAttachedVillages.Residents(engine.Snapshot(), attached) == 0,

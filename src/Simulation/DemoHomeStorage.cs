@@ -15,15 +15,17 @@ public static class DemoHomeStorage
     public static IEnumerable<(ItemDefinition Item, long Carried, long Stored)> ItemsAt(WorldState world, string actorId, string villageId)
     {
         string account = PrivateHomeStorage.Account(actorId, villageId);
-        var carried = new Dictionary<string, long>(StringComparer.Ordinal);
-        var stored = new Dictionary<string, long>(StringComparer.Ordinal);
-        foreach (var entry in world.Ledger)
-        {
-            if (entry.From == actorId) carried[entry.ResourceId] = carried.GetValueOrDefault(entry.ResourceId) - entry.Quantity;
-            if (entry.To == actorId) carried[entry.ResourceId] = carried.GetValueOrDefault(entry.ResourceId) + entry.Quantity;
-            if (entry.From == account) stored[entry.ResourceId] = stored.GetValueOrDefault(entry.ResourceId) - entry.Quantity;
-            if (entry.To == account) stored[entry.ResourceId] = stored.GetValueOrDefault(entry.ResourceId) + entry.Quantity;
-        }
+        var balances = Inventory.IndexedAccountBalances(world, actorId, account);
+        var carried = balances?[actorId] ?? new Dictionary<string, long>(StringComparer.Ordinal);
+        var stored = balances?[account] ?? new Dictionary<string, long>(StringComparer.Ordinal);
+        if (balances is null)
+            foreach (var entry in world.Ledger)
+            {
+                if (entry.From == actorId) carried[entry.ResourceId] = carried.GetValueOrDefault(entry.ResourceId) - entry.Quantity;
+                if (entry.To == actorId) carried[entry.ResourceId] = carried.GetValueOrDefault(entry.ResourceId) + entry.Quantity;
+                if (entry.From == account) stored[entry.ResourceId] = stored.GetValueOrDefault(entry.ResourceId) - entry.Quantity;
+                if (entry.To == account) stored[entry.ResourceId] = stored.GetValueOrDefault(entry.ResourceId) + entry.Quantity;
+            }
         return world.Items.Where(item => item.Id != "contribution" &&
                 (carried.GetValueOrDefault(item.Id) > 0 || stored.GetValueOrDefault(item.Id) > 0))
             .Select(item => (item, carried.GetValueOrDefault(item.Id), stored.GetValueOrDefault(item.Id)));
@@ -62,8 +64,9 @@ public static class DemoHomeStorage
             deposit ? DepositReason : WithdrawalReason);
     }
 
-    private static long Total(WorldState world, string account) => world.Ledger.Sum(entry =>
-        entry.To == account ? entry.Quantity : entry.From == account ? -entry.Quantity : 0);
+    private static long Total(WorldState world, string account) =>
+        Inventory.IndexedAccountBalances(world, account)?[account].Values.Sum() ??
+        world.Ledger.Sum(entry => entry.To == account ? entry.Quantity : entry.From == account ? -entry.Quantity : 0);
 
     internal static long EquipmentHeld(WorldState world, string itemId)
     {

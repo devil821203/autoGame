@@ -281,6 +281,15 @@ public static class Inventory
         }
         return balance;
     }
+
+    public static IReadOnlyDictionary<string, Dictionary<string, long>>? IndexedAccountBalances(WorldState world, params string[] owners)
+    {
+        if (world.BalanceIndex is not { } index || !owners.All(LedgerBalanceIndex.Supports)) return null;
+        var selected = owners.Distinct(StringComparer.Ordinal).ToDictionary(owner => owner,
+            _ => new Dictionary<string, long>(StringComparer.Ordinal), StringComparer.Ordinal);
+        index.CopySelectedAccounts(world.Ledger, selected);
+        return selected;
+    }
 }
 
 

@@ -12,6 +12,19 @@ internal sealed class LedgerBalanceIndex(List<LedgerEntry> ledger)
 
     internal long Balance(List<LedgerEntry> rows, string owner, string item)
     {
+        Accumulate(rows);
+        return balances.GetValueOrDefault((owner, item));
+    }
+
+    internal void CopySelectedAccounts(List<LedgerEntry> rows, Dictionary<string, Dictionary<string, long>> selected)
+    {
+        Accumulate(rows);
+        foreach (var ((owner, item), balance) in balances)
+            if (selected.TryGetValue(owner, out var account)) account.Add(item, balance);
+    }
+
+    private void Accumulate(List<LedgerEntry> rows)
+    {
         if (!ReferenceEquals(rows, source) || rows.Count < cursor) throw new InvalidOperationException("Transaction ledger must remain append-only");
         while (cursor < rows.Count)
         {
@@ -20,6 +33,5 @@ internal sealed class LedgerBalanceIndex(List<LedgerEntry> ledger)
                 balances[(e.From, e.ResourceId)] = checked(balances.GetValueOrDefault((e.From, e.ResourceId)) - e.Quantity);
             balances[(e.To, e.ResourceId)] = checked(balances.GetValueOrDefault((e.To, e.ResourceId)) + e.Quantity);
         }
-        return balances.GetValueOrDefault((owner, item));
     }
 }
