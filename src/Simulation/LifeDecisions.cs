@@ -19,6 +19,8 @@ internal static class LifeDecisions
         {
             GradedOintments = life.GradedOintments, TrueQiTonic = life.TrueQiTonic, SpiritTonic = life.SpiritTonic,
             UnavailableRecipeId = canPrepareSeeds ? null : cropRules?.SeedPreparation.Id,
+            ProcessingStockTargets = w.HexMap?.Regional?.Frontier is not null && a.TestProfession == TestProfession.Smith
+                ? DemoMarketTransport.MaterialRequirements(w, a, life) : null,
             TrueQiCapacity = life.TrueQiTonic is not null && a.MortalCultivation?.DemoLife?.TrueQi is not null
                 ? LifeActions.ResourceCapacity(w, a, DemoAttribute.TrueQi) : 0,
             SpiritCapacity = life.SpiritTonic is not null && a.MortalCultivation?.DemoLife?.SpiritEnergy is not null

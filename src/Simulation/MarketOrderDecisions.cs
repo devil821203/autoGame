@@ -145,16 +145,33 @@ internal static class MarketOrderDecisions
         var materials = DemoMarketTransport.MaterialRequirements(w, actor, life);
         long cash=Inventory.Balance(w,actor.Id,"spirit-stone");
         if (materials.Count > 0) DemoMarketTransport.RememberSurvey(w, actor, market, venue, materials);
+        bool HasAffordableAsk(string resource, long budget) => market.Orders.Values.Any(order =>
+            order.VenueId == venue.Id && order.ResourceId == resource && order.Side == MarketOrderSide.Sell &&
+            order.Phase == MarketOrderPhase.Open && order.ExpiresAt > MarketOrders.Now(w) &&
+            order.OwnerId != actor.Id && order.LimitPrice <= budget);
         foreach (var (item,needed) in materials.OrderBy(pair=>pair.Key,StringComparer.Ordinal))
         {
             long shortage=needed-Inventory.Balance(w,actor.Id,item);
             if (shortage<=0 || !market.Settings.BasePrices.ContainsKey(item)) continue;
             long price=checked((long)decimal.Ceiling(MarketOrders.Reference(w,venue.Id,item)));
             if (price <= 0 || cash <= 0) continue;
+            if (item == "iron-material" && actor.TestProfession == TestProfession.Smith &&
+                life.Recipes.SingleOrDefault(recipe => recipe.Id == "refine-iron") is { } refine &&
+                refine.Inputs.TryGetValue("mineral", out long oreUnits))
+            {
+                if (Inventory.Balance(w, actor.Id, "mineral") >= oreUnits)
+                {
+                    var processing = new ActionIntent($"smith-owned-ore:{actor.Id}:{w.NextSequence}", actor.Id, actor.Id,
+                        refine.Id, 1, 0, source, ActionKind.CraftLifeItem);
+                    if (ActionValidator.Validate(w, processing) is null) continue;
+                }
+                else if (actor.DemoLocationId == refine.RequiredLocation &&
+                    !HasAffordableAsk(item, Math.Min(price, cash)) &&
+                    BuySettlementOre(w, actor, source) is { } localOre)
+                    return localOre;
+            }
             if (item == "mineral" && w.SettlementDailyEconomy?.Mines is not null &&
-                !market.Orders.Values.Any(order => order.VenueId == venue.Id && order.ResourceId == item &&
-                    order.Side == MarketOrderSide.Sell && order.Phase == MarketOrderPhase.Open && order.ExpiresAt > MarketOrders.Now(w) &&
-                    order.OwnerId != actor.Id && order.LimitPrice <= Math.Min(price, cash)))
+                !HasAffordableAsk(item, Math.Min(price, cash)))
             {
                 var localOre = BuySettlementOre(w, actor, source);
                 if (localOre is not null) return localOre;

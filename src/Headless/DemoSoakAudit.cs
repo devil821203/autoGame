@@ -306,6 +306,32 @@ public static class DemoSoakAudit
                 group.VenueId, group.ResourceId, group.OpenBuyUnits, group.OpenSellUnits,
                 group.ResidentStockAtVenue, group.ResidentStockAway
             });
+        var activeBids = marketCoverage.Where(group => group.OpenBuyUnits > 0).Select(group =>
+        {
+            var venue = book.Settings.Rules.Venues.Single(item => item.Id == group.VenueId);
+            return new
+            {
+                group.VenueId, group.ResourceId, group.ReferencePrice,
+                Bids = activeOrders[(group.VenueId, group.ResourceId)].Where(order => order.Side == MarketOrderSide.Buy)
+                    .OrderBy(order => order.Sequence)
+                    .Select(order => new { order.ActorId, order.OwnerId, order.Remaining, order.LimitPrice,
+                        order.EscrowRemaining, order.CreatedAt, order.ExpiresAt }),
+                Holders = world.Characters.Where(actor => actor.RegionId == venue.RegionId && actor.Health > 0 &&
+                        !actor.Hostile && actor.MonsterKind == MonsterKind.None)
+                    .Select(actor => (Actor: actor, Stock: Inventory.Balance(world, actor.Id, group.ResourceId)))
+                    .Where(person => person.Stock > 0)
+                    .OrderBy(person => person.Actor.Id, StringComparer.Ordinal)
+                    .Select(person => new
+                    {
+                        person.Actor.Id, person.Stock, Profession = person.Actor.TestProfession.ToString(),
+                        AtVenue = MarketOrders.IsAtVenue(world, person.Actor, venue),
+                        Money = Inventory.Balance(world, person.Actor.Id, money), person.Actor.DesiredStones,
+                        Locked = EquipmentProtection.IsProtected(person.Actor, group.ResourceId),
+                        InventoryGoal = person.Actor.InventoryGoals?.Where(goal => goal.ResourceId == group.ResourceId)
+                            .Select(goal => goal.Quantity).DefaultIfEmpty(0).Max() ?? 0
+                    })
+            };
+        });
         var topology = world.HexMap?.Regional;
         var herbSources = topology?.Regions.Select(region =>
         {
@@ -387,6 +413,7 @@ public static class DemoSoakAudit
         {
             Seed = world.HexMap?.Regional?.Seed, WorldSeconds = now,
             Orders = orders, Providers = providers, StockByMarket = stockByMarket, MarketCoverage = marketCoverage,
+            ActiveBids = activeBids,
             HerbSources = herbSources,
             ExecutedByMarketAndResource = completed.Values,
             CommercialHideSupply = hunting is null ? null : new

@@ -1285,6 +1285,29 @@ internal static class HexWorldTests
                 Inventory.Balance(finished, smith.Id, "iron-material") == ironBefore + 1 &&
                 finished.LifeSystem!.Receipts.Count(item => item.ActionId == refine.Id) == 1, "Paid ore did not fund exactly one normal batch");
 
+            var stalled = WorldCodec.Clone(supplied);
+            long stockFloor = stalled.LifeSystem!.Recipes.Single(recipe => recipe.Id == "refine-iron").DesiredStock!.Value;
+            long excess = Inventory.Balance(stalled, smith.Id, "iron-material") - stockFloor;
+            Check(excess > 0, "The regression needs below-target iron and existing ore");
+            stalled.Ledger.Add(new(stalled.NextSequence++, stalled.Clock.Tick, "fixture-leftover-iron", smith.Id,
+                "consumed", "iron-material", excess, "FixtureTransfer"));
+            Check(MarketOrderDecisions.LocalMaterialOrder(stalled, smith, DecisionSource.Npc)?.ResourceId != "iron-material",
+                "A smith with existing ore continued issuing iron buy orders");
+            var processing = LifeDecisions.Evaluate(stalled, smith, DecisionSource.Npc)
+                .SingleOrDefault(choice => choice.Intent.Kind == ActionKind.CraftLifeItem && choice.Intent.ResourceId == "refine-iron");
+            Check(processing is not null && ActionValidator.Validate(stalled, processing.Intent) is null,
+                "The standalone refinement target blocked ore processing below the required smithing reserve");
+            var resumed = new SimulationEngine(stalled);
+            resumed.Submit(processing!.Intent);
+            resumed.AdvanceTo(resumed.WorldTimeSeconds!.Value);
+            var active = resumed.Snapshot().LifeSystem!.Work.Single(item => item.Intent.Id == processing.Intent.Id);
+            resumed.AdvanceTo(active.DueAtSeconds ?? active.DueTick * DiscreteTime.SecondsPerStep(stalled));
+            var outputs = resumed.Snapshot();
+            Check(Inventory.Balance(outputs, smith.Id, "mineral") == 0 &&
+                Inventory.Balance(outputs, smith.Id, "iron-material") == stockFloor + 1 &&
+                outputs.LifeSystem!.Receipts.Count(item => item.ActionId == processing.Intent.Id) == 1,
+                "The autonomous refinement candidate did not consume exactly one paid ore and deliver its regular output");
+
             void Seed(string owner, string item, long quantity)
             {
                 if (quantity > 0) world.Ledger.Add(new(world.NextSequence++, 0, $"ore-fixture:{owner}:{item}", "$genesis", owner, item, quantity, "Genesis"));

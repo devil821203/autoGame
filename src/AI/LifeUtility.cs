@@ -13,6 +13,7 @@ public sealed record LifeObservation(CharacterState Actor,long Tick,DecisionSour
     public ResourceMedicine? SpiritTonic { get; init; }
     public decimal SpiritCapacity { get; init; }
     public string? UnavailableRecipeId { get; init; }
+    public IReadOnlyDictionary<string, long>? ProcessingStockTargets { get; init; }
 }
 public static class LifeUtility
 {
@@ -71,10 +72,13 @@ public static class LifeUtility
             if ((graded || qiMedicine || spiritMedicine) &&
                 o.Stock.GetValueOrDefault("ointment") < (o.Recipes.FirstOrDefault(recipe => recipe.Output == "ointment")?.DesiredStock ?? 2))
                 continue;
+            long stockTarget = r.DesiredStock ?? (r.Output == "ointment" ? 2 : 1);
+            if (r.DesiredStock is not null)
+                stockTarget = Math.Max(stockTarget, o.ProcessingStockTargets?.GetValueOrDefault(r.Output) ?? 0);
             bool need=r.Slot=="weapon"?a.EquippedWeaponId is null&&a.CraftedWeaponId is null&&!o.OwnedEquipment.Any(g=>g.Slot=="weapon"):
                 r.Slot=="armor"?a.EquippedArmorId is null&&!o.OwnedEquipment.Any(g=>g.Slot=="armor"):
                 r.Slot is { } slot ? SlotAvailable(slot) && !o.OwnedEquipment.Any(g => g.Slot == slot) :
-                o.Stock.GetValueOrDefault(r.Output)<(r.DesiredStock ?? (r.Output=="ointment"?2:1));
+                o.Stock.GetValueOrDefault(r.Output) < stockTarget;
             if(!need||r.Inputs.Any(p=>o.Stock.GetValueOrDefault(p.Key)<p.Value))continue;
             double benefit=r.Slot is not null?(4*a.CombatDrive+a.GrowthWeight):(2*a.Caution+a.GrowthWeight);
             string reason = r.DesiredStock is null ? "依自身備藥／裝備缺口、材料、風險及工期評估生活製作" :
