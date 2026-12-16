@@ -13,6 +13,27 @@ internal static class BatchMeasurementTests
     }
     static void Check(bool ok,string message){if(!ok)throw new Exception(message);}
 
+    private static void VerifySnapshotFootprint()
+    {
+        const string entries = """[{"Detail":"市集"},null,["木材",2]]""";
+        string time = $$"""{"DecisionTraces":{{entries}},"WorldTime":123,"ActionRuntime":{"Instances":{{entries}}} }""";
+        string json = $$"""{"Events":{{entries}},"Time":{{time}},"Skills":[],"Other":true}""";
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
+        var fields = Cultivation.Headless.DemoSnapshotFootprint.Measure(stream, bufferSize: 5).ToDictionary(field => field.Path);
+        int EntryBytes(string value) => System.Text.Encoding.UTF8.GetByteCount(value);
+        Check(fields.Count == 8 && fields["Events"] is { Depth: 1, Elements: 3 } eventField &&
+            eventField.Bytes == EntryBytes(entries) && fields["Time"].Bytes == EntryBytes(time) &&
+            fields["Time.DecisionTraces"] is { Depth: 2, Elements: 3 } nested && nested.Bytes == eventField.Bytes &&
+            fields["Time.ActionRuntime.Instances"] is { Depth: 3, Elements: 3 } instances && instances.Bytes == eventField.Bytes &&
+            fields["Time.WorldTime"] is { Bytes: 3, Elements: null } && fields["Skills"] is { Bytes: 2, Elements: 0 } &&
+            fields["Other"] is { Bytes: 4, Elements: null },
+            "The streaming footprint lost nested, empty or UTF-8 fields across buffer boundaries.");
+        using var duplicate = new MemoryStream("""{"Time":{"WorldTime":0,"WorldTime":1}}"""u8.ToArray());
+        try { Cultivation.Headless.DemoSnapshotFootprint.Measure(duplicate); }
+        catch (InvalidDataException) { return; }
+        throw new Exception("The footprint accepted a duplicate measured field.");
+    }
+
     private static void VerifyResourceRollup()
     {
         var rollup = new Cultivation.Headless.DemoResourceRollup();
@@ -573,6 +594,7 @@ internal static class BatchMeasurementTests
         Clean(node);return node.ToJsonString();
     }
     public static IEnumerable<(string Name,Action Body)> Cases=>new(string,Action)[]{
+        ("D11 streamed snapshot footprint measures actual UTF-8 field bytes and record counts", VerifySnapshotFootprint),
         ("S10 cumulative resource totals match a full ledger scan across batches and account changes", VerifyResourceRollup),
         ("S10 a recorded test level resumes with matching identity and rejects another level", VerifySoakLevelIdentity),
         ("S10 sparse long-run checkpoints preserve daily replay and reject a conflicting prepublished report", VerifySoakCheckpointCadence),

@@ -197,6 +197,50 @@ internal static class SqlitePersistenceTests
     }
 
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("S01 opt-in checkpoint repacking preserves the exact segmented payload and all live work", () =>
+        {
+            using var files = new Files();
+            var world = SegmentedWorld();
+            var store = new SqliteWorldStore();
+            string original = files.PathFor("original.sqlite");
+            string compact = files.PathFor("compact.sqlite");
+            string plain = files.PathFor("plain.sqlite");
+            store.Save(original, world);
+            long originalBytes = new FileInfo(original).Length;
+            var expected = SqliteWorldStore.VerifySegmentedPayload(original);
+            Check(store.RepackSegmented(original, compact, compress: true) == expected &&
+                SqliteWorldStore.VerifySegmentedPayload(compact) == expected &&
+                new FileInfo(compact).Length < originalBytes, "The new container did not preserve and compact the source bytes");
+            using (var db = new NativeSqlite(compact, true))
+                Check(db.Scalar("PRAGMA user_version;") == "3" &&
+                    db.Scalar("SELECT codec FROM snapshot_segments WHERE sequence=0;") == "1",
+                    "The opt-in copy did not record its format and compression codec");
+            Check(store.RepackSegmented(compact, plain, compress: false) == expected &&
+                SqliteWorldStore.VerifySegmentedPayload(plain) == expected &&
+                WorldCodec.Digest(store.Load(compact)) == WorldCodec.Digest(store.Load(plain)) &&
+                WorldCodec.Digest(world) == WorldCodec.Digest(store.Load(compact)),
+                "Repacked containers changed the restored active action or world history");
+
+            var baseline = new SimulationEngine(store.Load(original));
+            var restored = new SimulationEngine(store.Load(compact));
+            baseline.AdvanceTo(3600, autonomous: true);
+            restored.AdvanceTo(3600, autonomous: true);
+            Check(WorldCodec.Digest(baseline.Snapshot()) == WorldCodec.Digest(restored.Snapshot()), "The active action diverged after resume");
+            string interrupted = files.PathFor("interrupted.sqlite");
+            var failing = new SqliteWorldStore(label =>
+            {
+                if (label == "AfterFirstSegment") throw new IOException("Injected interrupted copy");
+            });
+            try { failing.RepackSegmented(original, interrupted, compress: true); throw new Exception("Interrupted copy unexpectedly succeeded"); }
+            catch (IOException) { }
+            Check(!File.Exists(interrupted) && new FileInfo(original).Length == originalBytes &&
+                SqliteWorldStore.VerifySegmentedPayload(original) == expected, "An interrupted repack damaged or replaced recoverable data");
+            using (var db = new NativeSqlite(compact, false))
+                db.Exec("UPDATE snapshot_segments SET data=zeroblob(length(data)) WHERE sequence=0;");
+            Reject(() => store.Load(compact), "A damaged compressed segment was accepted");
+            Reject(() => store.RepackSegmented(compact, interrupted, compress: false), "Damaged compressed data was republished");
+            Check(!File.Exists(interrupted), "Repacking corrupted data exposed an incomplete file");
+        }),
         ("S01 segmented SQLite preserves the JSON payload and resumes live work", () =>
         {
             using var files = new Files();

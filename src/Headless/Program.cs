@@ -38,6 +38,17 @@ try
         DemoSnapshotBenchmark.Storage(storageSnapshot, storageScratch);
         return 0;
     }
+    if (args is ["--demo-storage-footprint", var footprintSnapshot])
+    {
+        DemoSnapshotFootprint.Run(footprintSnapshot);
+        return 0;
+    }
+    if (args is ["--demo-repack-checkpoint", var repackSource, var repackDestination, "compressed" or "plain"])
+    {
+        var (payloadBytes, sha256) = new SqliteWorldStore().RepackSegmented(repackSource, repackDestination, args[3] == "compressed");
+        Console.WriteLine($"D11_REPACK_PASS bytes={payloadBytes} sha256={sha256}");
+        return 0;
+    }
     if (args is ["--demo-danger-benchmark", var dangerSnapshot])
     {
         DemoSnapshotBenchmark.Danger(dangerSnapshot);

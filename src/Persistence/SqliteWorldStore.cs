@@ -18,6 +18,13 @@ public sealed class SqliteWorldStore:IWorldStore
     {
         WorldIntegrity.Validate(snapshot);
         var content=snapshot.Time?.Content??throw new InvalidOperationException("SQLite新存檔需要R4內容版本；請建立R4新情境，舊檔不轉換");
+        WriteNewFile(path, content.ContentVersion, ContentProfile.Fingerprint(content),
+            payload => SaveMigration.Write(payload, snapshot));
+    }
+
+    private void WriteNewFile(string path, string contentVersion, string contentHash, Action<Stream> write,
+        bool compress = false, (long Size, string Hash)? expected = null)
+    {
         string full = Path.GetFullPath(path);
         string directory = Path.GetDirectoryName(full)!;
         // SQLite also appends "-journal" to this name. Keep it independent of the destination filename.
@@ -33,14 +40,16 @@ public sealed class SqliteWorldStore:IWorldStore
             {
                 db.Exec("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; BEGIN IMMEDIATE;");
                 db.Exec("PRAGMA application_id="+ApplicationId+";");
-                using (var payload = new SqliteSnapshotSegments.Writer(db, checkpoint))
+                using (var payload = new SqliteSnapshotSegments.Writer(db, checkpoint, compress))
                 {
-                    SaveMigration.Write(payload, snapshot);
-                    payload.Complete(content.ContentVersion, ContentProfile.Fingerprint(content), ProviderVersion);
+                    write(payload);
+                    payload.Complete(contentVersion, contentHash, ProviderVersion);
                 }
                 checkpoint?.Invoke("BeforeCommit");db.Exec("COMMIT;");checkpoint?.Invoke("AfterCommit");
             }
             using(var file=new FileStream(temporary,FileMode.Open,FileAccess.Write,FileShare.None))file.Flush(true);
+            if (expected is { } payloadIdentity && VerifySegmentedPayload(temporary) != payloadIdentity)
+                throw new InvalidDataException("Repacked SQLite payload differs from its source");
             File.Move(temporary,full,overwrite:false);
         }
         finally
@@ -53,6 +62,21 @@ public sealed class SqliteWorldStore:IWorldStore
             }
         }
     }
+
+    internal (long PayloadBytes, string Sha256) RepackSegmented(string source, string destination, bool compress)
+    {
+        using var db = OpenReadTransaction(source, out string format);
+        if (format == "1") throw new InvalidDataException("Repacking requires an already segmented SQLite checkpoint.");
+        using var row = db.Prepare(SegmentedHeader);
+        if (!row.Row()) throw new InvalidDataException("SQLite snapshot missing");
+        string version = row.Text(0), contentHash = row.Text(1), hash = row.Text(3);
+        long size = ReadSegmentedSize(db, row);
+        using var segments = OpenSegments(db, format);
+        using var payload = new SqliteSnapshotSegments.Reader(segments, size, hash, compressedFormat: format == "3");
+        WriteNewFile(destination, version, contentHash, output => payload.CopyTo(output), compress, (size, hash));
+        return (size, hash);
+    }
+
     public WorldState Load(string path)
     {
         using var db = OpenReadTransaction(path, out string format);
@@ -68,8 +92,8 @@ public sealed class SqliteWorldStore:IWorldStore
         else
         {
             long size = ReadSegmentedSize(db, row);
-            using var segments = db.Prepare("SELECT sequence, data FROM snapshot_segments ORDER BY sequence;");
-            using var payload = new SqliteSnapshotSegments.Reader(segments, size, payloadHash);
+            using var segments = OpenSegments(db, format);
+            using var payload = new SqliteSnapshotSegments.Reader(segments, size, payloadHash, compressedFormat: format == "3");
             world = SaveMigration.ReadSegmented(payload);
             if (payload.ReadByte() != -1) throw new InvalidDataException("Unexpected SQLite snapshot data");
         }
@@ -84,13 +108,13 @@ public sealed class SqliteWorldStore:IWorldStore
     internal static (long PayloadBytes, string Sha256) InspectSegmentedPayload(string path, Action<Stream> inspect)
     {
         using var db = OpenReadTransaction(path, out string format);
-        if (format != "2") throw new InvalidDataException("Expected a segmented SQLite snapshot.");
+        if (format == "1") throw new InvalidDataException("Expected a segmented SQLite snapshot.");
         using var row = db.Prepare(SegmentedHeader);
         if (!row.Row()) throw new InvalidDataException("SQLite snapshot missing");
         string hash = row.Text(3);
         long size = ReadSegmentedSize(db, row);
-        using (var segments = db.Prepare("SELECT sequence, data FROM snapshot_segments ORDER BY sequence;"))
-        using (var payload = new SqliteSnapshotSegments.Reader(segments, size, hash))
+        using (var segments = OpenSegments(db, format))
+        using (var payload = new SqliteSnapshotSegments.Reader(segments, size, hash, compressedFormat: format == "3"))
         {
             inspect(payload);
             if (payload.ReadByte() != -1)
@@ -100,6 +124,10 @@ public sealed class SqliteWorldStore:IWorldStore
         return (size, hash);
     }
 
+    private static NativeSqlite.Statement OpenSegments(NativeSqlite db, string format) => db.Prepare(format == "3"
+        ? "SELECT sequence, data, codec FROM snapshot_segments ORDER BY sequence;"
+        : "SELECT sequence, data FROM snapshot_segments ORDER BY sequence;");
+
     private static NativeSqlite OpenReadTransaction(string path, out string format)
     {
         var db = new NativeSqlite(Path.GetFullPath(path), true);
@@ -107,7 +135,7 @@ public sealed class SqliteWorldStore:IWorldStore
         {
             db.Exec("PRAGMA query_only=ON; BEGIN;");
             format = db.Scalar("PRAGMA user_version;");
-            if (db.Scalar("PRAGMA application_id;") != ApplicationId || format is not ("1" or "2"))
+            if (db.Scalar("PRAGMA application_id;") != ApplicationId || format is not ("1" or "2" or "3"))
                 throw new InvalidDataException("Unsupported SQLite save schema/application");
             if (db.Scalar("PRAGMA quick_check;") != "ok")
                 throw new InvalidDataException("SQLite save failed integrity check");

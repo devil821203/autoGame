@@ -52,9 +52,13 @@ internal sealed class NativeSqlite:IDisposable
             Marshal.Copy(text, bytes, 0, bytes.Length);
             return bytes;
         }
+        internal int BlobSize(int index) => Api.sqlite3_column_type(handle, index) == 4
+            ? Api.sqlite3_column_bytes(handle, index)
+            : throw new InvalidDataException("Invalid SQLite snapshot segment type");
+
         internal void CopyBlob(int index, byte[] buffer, int length)
         {
-            if (Api.sqlite3_column_type(handle,index) != 4 || Api.sqlite3_column_bytes(handle,index) != length)
+            if (BlobSize(index) != length)
                 throw new InvalidDataException("Invalid SQLite snapshot segment length or type");
             IntPtr data = Api.sqlite3_column_blob(handle,index);
             if (data == IntPtr.Zero) throw new InvalidDataException("Missing SQLite snapshot segment data");
