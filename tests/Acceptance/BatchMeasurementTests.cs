@@ -34,6 +34,26 @@ internal static class BatchMeasurementTests
         throw new Exception("The footprint accepted a duplicate measured field.");
     }
 
+    private static void VerifyStreamedActionHistory()
+    {
+        const string target = "發放:1";
+        const string entry = """{"Sequence":1,"Detail":"領取藥材：發放一份","ActionId":"\u767c\u653e:1"}""";
+        const string ledger = """{"Sequence":2,"ActionId":"發放:1","Quantity":4,"Reason":"原始結算"}""";
+        const string other = """{"ActionId":"發放:10","Detail":"發放:1"}""";
+        string json = $$"""{"Events":[{{other}},{{entry}}],"Other":{"Events":[{{entry}}]},"Ledger":[{{ledger}},{{other}}]}""";
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
+        var rows = Cultivation.Headless.DemoActionHistory.Read(stream, target, bufferSize: 3);
+        Check(rows.Events.Single().GetRawText() == entry && rows.Ledger.Single().GetRawText() == ledger,
+            "The streaming history query changed UTF-8 rows or included a prefix or nested match.");
+        stream.Position = 0;
+        var absent = Cultivation.Headless.DemoActionHistory.Read(stream, "unknown");
+        Check(absent.Events.Count == 0 && absent.Ledger.Count == 0, "Missing action ID produced history.");
+        using var ambiguous = new MemoryStream("""{"Ledger":[],"Events":[{"ActionId":"a","ActionId":"b"}]}"""u8.ToArray());
+        try { Cultivation.Headless.DemoActionHistory.Read(ambiguous, "a"); }
+        catch (InvalidDataException) { return; }
+        throw new Exception("Ambiguous action ID was accepted.");
+    }
+
     private static void VerifyResourceRollup()
     {
         var rollup = new Cultivation.Headless.DemoResourceRollup();
@@ -677,6 +697,7 @@ internal static class BatchMeasurementTests
             finally { File.Delete(path); }
         }),
         ("D11 streamed snapshot footprint measures actual UTF-8 field bytes and record counts", VerifySnapshotFootprint),
+        ("QT-A04 streaming action queries return the exact original ledger and event rows", VerifyStreamedActionHistory),
         ("S10 cumulative resource totals match a full ledger scan across batches and account changes", VerifyResourceRollup),
         ("S10 a recorded test level resumes with matching identity and rejects another level", VerifySoakLevelIdentity),
         ("S10 sparse long-run checkpoints preserve daily replay and reject a conflicting prepublished report", VerifySoakCheckpointCadence),

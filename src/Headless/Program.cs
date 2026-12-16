@@ -43,6 +43,11 @@ try
         DemoSnapshotFootprint.Run(footprintSnapshot);
         return 0;
     }
+    if (args is ["--demo-action-history", var historySnapshot, var historyActionId])
+    {
+        Console.WriteLine(DemoActionHistory.Inspect(historySnapshot, historyActionId));
+        return 0;
+    }
     if (args is ["--demo-repack-checkpoint", var repackSource, var repackDestination, "compressed" or "plain"])
     {
         var (payloadBytes, sha256) = new SqliteWorldStore().RepackSegmented(repackSource, repackDestination, args[3] == "compressed");
