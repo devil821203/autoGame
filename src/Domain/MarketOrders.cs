@@ -26,6 +26,8 @@ public sealed record OrderBookRules(string Priority,string ExecutionPrice,bool A
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool DemoContinueTradeAfterSavings { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DemoSectHerbSales { get; init; }
 }
 public sealed record OrderBookSettings(OrderBookRules Rules,Dictionary<string,long> BasePrices);
 public sealed record MarketCommand(ActionIntent Intent,long DueAt);

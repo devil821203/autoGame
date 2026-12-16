@@ -787,6 +787,63 @@ internal static class HexWorldTests
                 Inventory.Balance(traded, buyer.Id, "herb") == Inventory.Balance(world, buyer.Id, "herb") + 1,
                 "The buyer did not receive the cultivated herb at the first real trade");
         }),
+        ("QT-F03 a sect leader sells only stocked surplus to a real local herbal buyer", () =>
+        {
+            var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
+                .Single(item => item.Id == "merchant");
+            var world = PlayableDemoScenario.Create("Sect herb surplus", 73419, role);
+            var facilities = world.SectFacilities!;
+            var region = world.HexMap!.Regional!.Regions[0];
+            string owner = facilities.OrganizationId;
+            string buyer = world.ControlledCharacterId;
+            string seller = world.Organizations.Single(item => item.Id == owner).LeaderId!;
+            int buyerIndex = world.Characters.FindIndex(actor => actor.Id == buyer);
+            int sellerIndex = world.Characters.FindIndex(actor => actor.Id == seller);
+            var leader = world.Characters[sellerIndex] with
+            {
+                RegionId = region.Id, HexPosition = region.Resource, DemoLocationId = "grove"
+            };
+            world.Characters[sellerIndex] = leader;
+            world.Characters[buyerIndex] = world.Characters[buyerIndex] with
+            {
+                RegionId = region.Id, HexPosition = region.Town, DemoLocationId = "town"
+            };
+            long held = Inventory.Balance(world, owner, "herb");
+            world.SectFacilities = facilities with { ReservedHerbs = checked((int)held) };
+            world.Ledger.Add(new(world.NextSequence++, 0, "surplus-herb-fixture", "$genesis", owner, "herb", 3, "Genesis"));
+            long price = (long)decimal.Ceiling(MarketOrders.Reference(world, region.MarketOwner, "herb"));
+            world.Ledger.Add(new(world.NextSequence++, 0, "surplus-herb-buyer-funds", "$genesis", buyer, "spirit-stone", 5 * price, "Genesis"));
+            var bid = new ActionIntent("funded-sect-herb-bid", buyer, region.MarketOwner, "herb", 5, 0,
+                DecisionSource.Player, ActionKind.PlaceMarketBuy, LimitPrice: price);
+            long duration = MarketOrders.Duration(world);
+            var engine = new SimulationEngine(world);
+            engine.Submit(bid);
+            engine.AdvanceTo(duration);
+            var market = engine.Snapshot();
+            Check(MarketOrderDecisions.SectHerbOrder(market, leader, DecisionSource.Npc) is null,
+                "The leader saw a market bid without visiting the venue");
+            market.Characters[sellerIndex] = leader = leader with { HexPosition = region.Town, DemoLocationId = "town" };
+            var offer = MarketOrderDecisions.SectHerbOrder(market, leader, DecisionSource.Npc);
+            Check(offer is { Kind: ActionKind.PlaceMarketSell, Quantity: 3 } && offer.OrganizationId == owner &&
+                ActionValidator.Validate(market, offer with { Quantity = 4 }) is not null,
+                "The listing did not restrict quantity to the sect's unreserved stock");
+            var legacy = WorldCodec.Clone(market);
+            var legacyBook = legacy.Time!.MarketOrders!;
+            legacyBook.Settings = legacyBook.Settings with { Rules = legacyBook.Settings.Rules with { DemoSectHerbSales = false } };
+            Check(MarketOrderDecisions.SectHerbOrder(legacy, leader, DecisionSource.Npc) is null,
+                "The surplus policy was retroactively enabled in an older order book.");
+            long cash = Inventory.Balance(market, owner, "spirit-stone");
+            long buyerStock = Inventory.Balance(market, buyer, "herb");
+            engine = new SimulationEngine(market);
+            engine.Submit(offer!);
+            engine.AdvanceTo(2 * duration);
+            var traded = engine.Snapshot();
+            var book = traded.Time!.MarketOrders!;
+            Check(book.Fills.Single(row => row.BuyOrderId == bid.Id && row.SellOrderId == offer!.Id).Quantity == 3 &&
+                Inventory.Balance(traded, owner, "herb") == held && Inventory.Balance(traded, owner, "spirit-stone") == cash + 3 * price &&
+                Inventory.Balance(traded, buyer, "herb") == buyerStock + 3 && book.Orders[bid.Id].Remaining == 2,
+                "The funded sale did not conserve held reserves, buyer goods, and selling revenue");
+        }),
         ("S07 a local buyer funds an observed wildlife hunt and the resulting hide trades once", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)

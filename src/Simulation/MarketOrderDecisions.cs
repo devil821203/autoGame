@@ -7,6 +7,34 @@ internal static class MarketOrderDecisions
 {
     private const string MedicineListingPrefix = "medicine-listing:";
 
+    internal static ActionIntent? SectHerbOrder(WorldState world, CharacterState actor, DecisionSource source)
+    {
+        if (source != DecisionSource.Npc || actor.Position != OrganizationPosition.Leader || actor.Hostile ||
+            actor.Health <= 0 || world.SectFacilities is not { } sect || actor.OrganizationId != sect.OrganizationId ||
+            world.Time?.MarketOrders is not { Settings.Rules: { DemoSectHerbSales: true, DemoSurplusBidRatio: decimal ratio } } market ||
+            market.Settings.Rules.Venues.FirstOrDefault(venue => MarketOrders.IsAtVenue(world, actor, venue)) is not { } local)
+            return null;
+        const string herbs = "herb";
+        long available = MarketOrders.SellableStock(world, sect.OrganizationId, herbs);
+        long now = MarketOrders.Now(world);
+        if (available <= 0 || market.Orders.Values.Any(order => order.OwnerId == sect.OrganizationId &&
+            order.VenueId == local.Id && order.ResourceId == herbs && order.Side == MarketOrderSide.Sell &&
+            order.Phase is MarketOrderPhase.Open or MarketOrderPhase.Submitting))
+            return null;
+        decimal minimum = MarketOrders.Reference(world, local.Id, herbs) * ratio;
+        var bid = market.Orders.Values.Where(order => order.OwnerId != sect.OrganizationId && order.VenueId == local.Id &&
+            order.ResourceId == herbs && order.Side == MarketOrderSide.Buy && order.Phase == MarketOrderPhase.Open &&
+            order.ExpiresAt > now && order.LimitPrice >= minimum)
+            .OrderByDescending(order => order.LimitPrice).ThenBy(order => order.Sequence).FirstOrDefault();
+        if (bid is null || minimum <= 0) return null;
+        var intent = new ActionIntent($"sect-herb-surplus:{actor.Id}:{world.NextSequence}", actor.Id, local.Id, herbs,
+            Math.Min(available, bid.Remaining), 0, source, ActionKind.PlaceMarketSell,
+            "依現地有資金的掛單出售宗門自有藥材，保留兌換庫存", OrganizationId: sect.OrganizationId, LimitPrice: bid.LimitPrice);
+        if (ActionValidator.Validate(world, intent) is not null) return null;
+        MarketOrders.Observe(world, actor.Id, local.Id, herbs);
+        return intent;
+    }
+
     internal static ActionIntent? RestockHerbs(WorldState w,CharacterState actor,DecisionSource source)
     {
         if (actor.TestProfession!=TestProfession.None || actor.Hostile || actor.Health<=0 ||

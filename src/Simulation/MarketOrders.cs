@@ -18,6 +18,14 @@ public static class MarketOrders
     internal static string ExpiryKey(string id)=>"$market-expiry:"+id;
     internal static long Now(WorldState w)=>w.Time!.DiscreteEvents!.WorldTime;
     public static bool Handles(ActionKind k)=>k is ActionKind.PlaceMarketBuy or ActionKind.PlaceMarketSell or ActionKind.CancelMarketOrder;
+    internal static long SellableStock(WorldState world, string owner, string item)
+    {
+        long held = Inventory.Balance(world, owner, item);
+        return item == "herb" && world.Time?.MarketOrders?.Settings.Rules.DemoSectHerbSales == true &&
+            world.SectFacilities is { } sect && sect.OrganizationId == owner
+            ? Math.Max(0, held - sect.ReservedHerbs)
+            : held;
+    }
     public static void EnableFresh(WorldState w,GameConfiguration? configuration=null)
     {
         if(w.Time?.Content is null||w.Time.MarketOrders is not null||Now(w)!=0||w.Time.Charges.Count!=0||w.Pending.Count!=0)throw new InvalidOperationException("R5 requires a fresh R4 world; no old save conversion");
@@ -57,7 +65,9 @@ public static class MarketOrders
         var error=Eligibility(w,i,venue);if(error is not null)return error;
         try{
             long amount=i.Kind==ActionKind.PlaceMarketBuy?checked(i.Quantity*i.LimitPrice.Value):i.Quantity;
-            if(Inventory.Balance(w,i.OrganizationId??i.ActorId,i.Kind==ActionKind.PlaceMarketBuy?"spirit-stone":i.ResourceId)<amount)return "Insufficient unreserved order assets";
+            string owner = i.OrganizationId ?? i.ActorId;
+            long spendable = i.Kind == ActionKind.PlaceMarketBuy ? Inventory.Balance(w, owner, "spirit-stone") : SellableStock(w, owner, i.ResourceId);
+            if(spendable<amount)return "Insufficient unreserved order assets";
             _=checked(Now(w)+Duration(w)+checked(market.Settings.Rules.DefaultExpiryDays*w.Time.Rules.TicksPerDay*DiscreteTime.SecondsPerStep(w)));
         }catch(OverflowException){return "Order value or expiry overflow";}
         return null;

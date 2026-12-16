@@ -73,6 +73,7 @@ public static class PlayableDemoScenario
             DemoMedicineReprice = config.Read<bool>("economy/playable-demo-medicine-reprice.json"),
             DemoOrdinaryHerbHaul = config.Read<bool>("economy/playable-demo-ordinary-herb-haul.json"),
             DemoContinueTradeAfterSavings = config.Read<bool>("economy/playable-demo-continue-trade-after-savings.json"),
+            DemoSectHerbSales = config.Read<bool>("economy/playable-demo-sect-herb-sales.json"),
             DemoPharmacistSurplusListings = config.Read<bool>("economy/playable-demo-pharmacist-surplus-listings.json")
         }};
         topology.Frontier = new() { Rules = config.Read<FrontierRules>(RegionalFrontierGeneration.RulesPath) };

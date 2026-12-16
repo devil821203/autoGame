@@ -150,14 +150,15 @@ internal static class AutonomousDecisions
                 [
                     LocalConstruction.ChooseScheduledWork(w, actor), ExternalMarketDecisions.Choose(w, actor),
                     OrganizationLaborDecisions.Choose(w, actor), OrganizationDevelopmentDecisions.Choose(w, actor),
-                    MarketOrderDecisions.LocalMaterialOrder(w, actor, source), MarketOrderDecisions.RestockHerbs(w, actor, source),
+                    MarketOrderDecisions.SectHerbOrder(w, actor, source), MarketOrderDecisions.LocalMaterialOrder(w, actor, source),
+                    MarketOrderDecisions.RestockHerbs(w, actor, source),
                     DemoMarketTransport.Choose(w, actor, source), DemoMarketTransport.Survey(w, actor, source),
                     DemoSmallGameDecisions.Choose(w, actor, source)
                 ];
                 foreach (var option in options.OfType<ActionIntent>())
                     Offer(new(option, 0, option.DecisionDetail ?? "Autonomous work"));
             }
-            else if ((MarketOrderDecisions.LocalMaterialOrder(w, actor, source) ??
+            else if ((MarketOrderDecisions.SectHerbOrder(w, actor, source) ?? MarketOrderDecisions.LocalMaterialOrder(w, actor, source) ??
                 MarketOrderDecisions.RestockHerbs(w, actor, source) ?? DemoMarketTransport.Choose(w, actor, source) ??
                 DemoMarketTransport.Survey(w, actor, source) ?? DemoSmallGameDecisions.Choose(w, actor, source)) is { } materialOrder &&
                 Offer(new(materialOrder, 0, materialOrder.DecisionDetail!)))
