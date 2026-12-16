@@ -180,6 +180,9 @@ public static class WorldIntegrity
         bool villageRecruitment = world.DemoVillageRecruitment is not null;
         var villageRecruitmentIds = villageRecruitment && world.MemberRecruitments.Count > 0
             ? world.MemberRecruitments.Select(receipt => receipt.Id).ToHashSet(StringComparer.Ordinal) : null;
+        bool demographicLabor = world.OrganizationLaborRules?.RecruitFromDemographics == true;
+        Dictionary<string, LaborRecruitmentReceipt>? laborHires = null;
+        HashSet<string>? laborWages = null;
         bool KnownAccount(string owner) => ownerSet.Contains(owner) || owner.StartsWith("$escrow:", StringComparison.Ordinal) ||
             orderAndMissionAccounts.Contains(owner) || PrivateHomeStorage.IsAccount(owner);
         HashSet<(string, string, bool)>? frontierPostings = null;
@@ -224,6 +227,22 @@ public static class WorldIntegrity
             if ((entry.Reason == "RecruitHouseholdStock" || villageRecruitment && entry.Reason == "MemberRecruitmentFee") &&
                 villageRecruitmentIds?.Contains(entry.ActionId) != true)
                 throw new InvalidDataException("Unbacked village recruitment money or household assets");
+            if (demographicLabor && entry.Reason is "LaborRecruitmentFee" or OrganizationLaborActions.HouseholdTransfer)
+            {
+                laborHires ??= world.LaborRecruitments.ToDictionary(receipt => receipt.Id, StringComparer.Ordinal);
+                if (!laborHires.TryGetValue(entry.ActionId, out var hire) || hire.Source is not { } source)
+                    throw new InvalidDataException("Missing demographic labor recruitment.");
+                var settlement = world.Settlements.Single(town => town.Id == hire.SettlementId);
+                long held = balances.GetValueOrDefault((settlement.ResidentsAccountId, "spirit-stone"));
+                long atHiring = entry.Reason == OrganizationLaborActions.HouseholdTransfer ? held : checked(held + source.HouseholdMoney);
+                if (source.HouseholdMoney != atHiring / source.PopulationBefore)
+                    throw new InvalidDataException("Invalid hired household money.");
+            }
+            if (demographicLabor && entry.Reason == "OrganizationLaborWages")
+            {
+                laborWages ??= world.LaborPayroll.Select(receipt => receipt.Id).ToHashSet(StringComparer.Ordinal);
+                if (!laborWages.Contains(entry.ActionId)) throw new InvalidDataException("Unbacked organization wages.");
+            }
             if (entry.Reason == "TravelRationConsumed" && (world.Time?.TravelRations is null || !characters.Contains(entry.From) ||
                 entry.To != "consumed" || entry.ResourceId != "food" || entry.Quantity != 1))
                 throw new InvalidDataException("Invalid travel ration consumption");

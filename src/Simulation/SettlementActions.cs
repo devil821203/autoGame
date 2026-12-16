@@ -186,6 +186,7 @@ internal static class SettlementActions
         if (w.SettlementRules is not { } r || w.Time is null || w.Clock.Tick == 0) return;
         int? shift=w.SettlementDailyEconomy?.Ages?.HoursPerShift;
         if (shift.HasValue && w.Clock.Tick % w.Time.Rules.TicksPerDay != 0) return;
+        if (w.OrganizationLaborRules?.RecruitFromDemographics == true) OrganizationLaborActions.PayDaily(w);
         bool advanced = false;
         foreach (var s in w.Settlements.OrderBy(s => s.Id, StringComparer.Ordinal))
         {

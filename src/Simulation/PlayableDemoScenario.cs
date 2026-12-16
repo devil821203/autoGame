@@ -98,6 +98,7 @@ public static class PlayableDemoScenario
         PopulateRegions(world, config, performanceResidents, role);
         PopulateSettlements(world,config);
         DemoFrontierCommerceActions.EnableFresh(world, config);
+        OrganizationLaborActions.EnableFresh(world, config, finitePopulation: true);
         DemoVillageRecruitment.EnableFresh(world, config);
         world.HexMap.TravelLoadRules = config.Read<DemoTravelLoadRules>(DemoTravelLoadRules.ConfigurationPath);
         world.Time.TravelRations = new() { Rules = config.Read<DemoTravelRationRules>(DemoTravelRationRules.ConfigurationPath) };
@@ -271,6 +272,7 @@ public static class PlayableDemoScenario
         };
         world.SettlementBuildingRules = SettlementIntegrity.ReadRules(config);
         world.SettlementConstructionRules = config.Read<List<SettlementConstructionRule>>("settlements/construction.json");
+        world.OrganizationSiteRules = config.Read<OrganizationSiteRules>("settlements/organization-sites.json");
         foreach (var item in config.Read<List<ItemDefinition>>("settlements/items.json"))
             if (!world.Items.Any(existing => existing.Id == item.Id)) world.Items.Add(item);
         world.SettlementMigrations = [];

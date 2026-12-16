@@ -6,10 +6,12 @@ public static class OrganizationLaborActions
 {
     private const int MinimumPayrollDays = 10;
     internal const string RecruitSource="$recruitment";
+    internal const string HouseholdTransfer = "LaborHouseholdMigration";
     public static bool Handles(ActionKind k)=>k is ActionKind.RecruitOrganizationLabor or ActionKind.RecruitOrganizationMember or ActionKind.SetOrganizationLabor;
-    internal static void EnableFresh(WorldState w,GameConfiguration config)
+    internal static void EnableFresh(WorldState w,GameConfiguration config, bool finitePopulation = false)
     {
         w.OrganizationLaborRules=config.Read<OrganizationLaborRules>("organizations/labor.json");
+        if (finitePopulation) w.OrganizationLaborRules = w.OrganizationLaborRules with { RecruitFromDemographics = true };
         EnableMembers(w,config);
     }
     internal static void EnableMembers(WorldState w,GameConfiguration config)
@@ -36,15 +38,19 @@ public static class OrganizationLaborActions
         }
         if(i.Quantity!=1||i.ResourceId!="recruit")return "Recruit one person per order";
         if(i.Kind==ActionKind.RecruitOrganizationLabor&&OrganizationCapacity.LaborCount(w,i.OrganizationId)>=OrganizationCapacity.LaborLimit(w,i.OrganizationId))return "Labor dormitory capacity reached";
+        if (i.Kind == ActionKind.RecruitOrganizationLabor && r.RecruitFromDemographics &&
+            (w.SettlementDailyEconomy?.Ages is null || !SettlementDemographics.HasIdleWorker(s)))
+            return "聚落沒有可受僱的閒置成年居民";
         if(i.Kind==ActionKind.RecruitOrganizationMember&&w.Characters.Count(c=>c.OrganizationId==i.OrganizationId)>=OrganizationCapacity.MemberLimit(w,i.OrganizationId))return "Organization member capacity reached";
         if(i.Kind==ActionKind.RecruitOrganizationMember&&w.OrganizationPolicies.Any(p=>p.OrganizationId==i.OrganizationId&&w.Characters.Count(c=>c.OrganizationId==i.OrganizationId)>=p.MaximumMembers))return "Organization policy member capacity reached";
         long cost=i.Kind==ActionKind.RecruitOrganizationLabor?r.RecruitmentCost:w.MemberRecruitmentRules.Options.MemberCost;
         long treasury = Inventory.Balance(w, i.OrganizationId, "spirit-stone");
         if (treasury < cost) return "Insufficient organization recruitment money";
-        if (w.LaborAutonomy is { } policy && i.Kind == ActionKind.RecruitOrganizationLabor &&
+        int salaryReserveDays = Math.Max(MinimumPayrollDays, w.LaborAutonomy?.SalaryReserveDays ?? 0);
+        if ((w.LaborAutonomy is not null || r.RecruitFromDemographics) && i.Kind == ActionKind.RecruitOrganizationLabor &&
             !CanFundPayroll(treasury, cost, OrganizationCapacity.LaborCount(w, i.OrganizationId) + 1L,
-                r.DailySalary, policy.SalaryReserveDays))
-            return $"招募後須保留所有受僱勞工至少 {Math.Max(MinimumPayrollDays, policy.SalaryReserveDays)} 日的薪資";
+                r.DailySalary, salaryReserveDays))
+            return $"招募後須保留所有受僱勞工至少 {salaryReserveDays} 日的薪資";
         return null;
     }
 
@@ -70,8 +76,24 @@ public static class OrganizationLaborActions
                 w.OrganizationLabor.Add(new(org,account,0));n=w.OrganizationLabor.Count-1;
             }
             var labor=w.OrganizationLabor[n];
+            LaborSettlementSource? source = null;
+            if (w.OrganizationLaborRules!.RecruitFromDemographics)
+            {
+                var settlement = w.Settlements.Single(item => item.Id == i.TargetId);
+                var ages = w.SettlementDailyEconomy!.Ages!;
+                int age = settlement.ResidentsByAge!.Keys.First(year => SettlementDemographics.IsWorkingAge(ages, year));
+                long cash = Inventory.Balance(w, settlement.ResidentsAccountId, "spirit-stone") / settlement.Population;
+                source = new(age, settlement.Population, w.NextSequence, cash,
+                    w.SettlementPopulationGrowth.Any(row => row.SettlementId == settlement.Id && row.Tick == w.Clock.Tick),
+                    w.LaborPayroll.Any(row => row.OrganizationId == org && row.Tick == w.Clock.Tick));
+                SettlementDemographics.RemoveIdleWorker(settlement, ages, age);
+                if (cash > 0)
+                    w.Ledger.Add(new(w.NextSequence++, w.Clock.Tick, i.Id, settlement.ResidentsAccountId, labor.PayrollAccountId,
+                        "spirit-stone", cash, HouseholdTransfer));
+                EventDecisions.SettlementPlanningChanged(w, settlement);
+            }
             w.Ledger.Add(new(w.NextSequence++,w.Clock.Tick,i.Id,org,"consumed","spirit-stone",w.OrganizationLaborRules!.RecruitmentCost,"LaborRecruitmentFee"));
-            w.LaborRecruitments.Add(new(i.Id,org,i.TargetId,w.Clock.Tick,labor.Count));
+            w.LaborRecruitments.Add(new(i.Id,org,i.TargetId,w.Clock.Tick,labor.Count) { Source = source });
             w.OrganizationLabor[n]=labor with{Count=checked(labor.Count+1)};
         }
         else

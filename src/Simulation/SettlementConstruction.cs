@@ -35,7 +35,9 @@ internal static class SettlementConstruction
             if(OrganizationSiteCapacity.Used(w,site)>=OrganizationSiteCapacity.Limit(siteRules,site))return "Organization site building capacity reached";
         }
         var tile = w.HexMap!.Tiles.SingleOrDefault(t => t.Coord == coord);
-        if (tile is null || !s.Territory.Contains(coord) || !publicClinic && tile.LocalOrganizationId != s.OrganizationId ||
+        bool hasLandPermission = tile?.LocalOrganizationId == s.OrganizationId ||
+            tile?.LocalOrganizationId is null && w.OrganizationLaborRules?.RecruitFromDemographics == true;
+        if (tile is null || !s.Territory.Contains(coord) || !publicClinic && !hasLandPermission ||
             !SettlementPlacement.Allows(w.SettlementBuildingRules!.Single(r => r.Kind == kind), tile) ||
             w.HexMap.Buildings.Any(b => b.Coord == coord && b.Status is BuildingStatus.Complete or BuildingStatus.Constructing))
             return "Invalid building terrain or unavailable settlement land";
@@ -66,8 +68,10 @@ internal static class SettlementConstruction
             w.Ledger.Add(new(w.NextSequence++,w.Clock.Tick,actionId,sponsor,"consumed",item,amount,"SettlementConstruction"));
         string buildingId="settlement-building:"+actionId;
         bool staffed=w.SettlementBuildingRules!.Single(r=>r.Kind==kind).RequiresEmployees;
+        bool recordsOwner = w.SettlementOperationRules is not null ||
+            kind == SettlementBuildingKind.Dormitory && w.OrganizationLaborRules?.RecruitFromDemographics == true;
         s.Buildings.Add(new(buildingId,kind,position,0,staffed ? w.SettlementRules!.EmployeeLimit : 0)
-            { PaidThroughTick=w.Clock.Tick,OwnerOrganizationId=w.SettlementOperationRules is null?null:sponsor,
+            { PaidThroughTick=w.Clock.Tick,OwnerOrganizationId=recordsOwner?sponsor:null,
                 Level=w.SettlementOperationRules?.InitialBuildingLevel,
                 OreRemaining = kind == SettlementBuildingKind.Mine ? w.SettlementDailyEconomy?.Mines?.OrePerDeposit : null });
         if(kind==SettlementBuildingKind.Housing) s.PopulationCapacity=checked(s.PopulationCapacity+w.SettlementRules!.HousingCapacity);
@@ -119,7 +123,9 @@ public static class SettlementConstructionIntegrity
                 w.HexMap!.Sites.Single(site => site.Id == s.SiteId).Anchor == r.Position;
             bool publicWork = publicHousing || publicClinic;
             if(s is null||b is null||cost is null||b.Kind!=r.Kind||b.Position!=r.Position||r.Tick<=0||r.Tick>w.Clock.Tick||
-                w.SettlementOperationRules is not null&&b.OwnerOrganizationId!=r.SponsorId||
+                (w.SettlementOperationRules is not null ||
+                    r.Kind == SettlementBuildingKind.Dormitory && w.OrganizationLaborRules?.RecruitFromDemographics == true) &&
+                    b.OwnerOrganizationId!=r.SponsorId||
                 r.Stones!=cost.Stones||r.Wood!=cost.Wood||r.Points!=(publicWork?0:w.SettlementRules.BuildingInfluence)||
                 !publicWork&&r.SponsorId==s.OrganizationId||!w.Organizations.Any(o=>o.Id==r.SponsorId)||
                 w.Ledger.Count(e=>e.ActionId==r.Id&&e.Tick==r.Tick&&e.From==r.SponsorId&&e.To=="consumed"&&

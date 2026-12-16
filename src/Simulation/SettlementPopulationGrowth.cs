@@ -85,6 +85,8 @@ internal static class SettlementPopulationGrowth
         var moves=SettlementMigrationActions.Validate(w);
         var recruits = (w.DemoVillageRecruitment?.Attempts ?? []).Where(attempt => attempt.Accepted)
             .ToLookup(attempt => attempt.SettlementId);
+        var labor = w.LaborRecruitments.Where(recruitment => recruitment.Source is not null)
+            .ToLookup(recruitment => recruitment.SettlementId);
         foreach(var s in w.Settlements)
         {
             long progress=rules.InitialValue;int? population=null;
@@ -94,6 +96,8 @@ internal static class SettlementPopulationGrowth
                         After: checked(row.PopulationBefore + row.AddedPopulation), AfterDailySettlement: false))
                     .Concat(recruits[s.Id].Select(row => (row.Tick, row.Sequence, Before: row.PopulationBefore,
                         After: row.PopulationBefore - 1, row.AfterDailySettlement)))
+                    .Concat(labor[s.Id].Select(row => (row.Tick, row.Source!.Sequence, Before: row.Source.PopulationBefore,
+                        After: row.Source.PopulationBefore - 1, row.Source.AfterDailySettlement)))
                     .OrderBy(row => row.Tick).ThenBy(row => row.AfterDailySettlement).ThenBy(row => row.Sequence));
             void CheckChange()
             {

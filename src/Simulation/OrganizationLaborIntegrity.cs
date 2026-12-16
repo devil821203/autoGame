@@ -21,16 +21,23 @@ internal static class OrganizationLaborIntegrity
             return;
         }
         var o = ValidateMemberRules(w);
-        if(w.SettlementRules is null||w.Time is null||w.SettlementOperationRules is null||r.RecruitmentCost<=0||r.DailySalary<=0||
+        if(w.SettlementRules is null||w.Time is null||w.SettlementOperationRules is null && !r.RecruitFromDemographics||r.RecruitmentCost<=0||r.DailySalary<=0||
             r.DailySalary>long.MaxValue/int.MaxValue||r.DormitoryBaseCapacity<=0||r.DormitoryCapacityPerLevel<=0||r.BaseMemberCapacity<=0||r.SeniorDormitoryCapacityPerLevel<=0||r.ActionPoints is <1 or >30)
             throw new InvalidDataException("config/organizations/labor.json or recruitment.json: invalid costs, capacity, salary, AP, fixed member template or random stock ranges");
+        if (r.RecruitFromDemographics && w.SettlementDailyEconomy is not { Ages: not null, PopulationGrowth: not null })
+            throw new InvalidDataException("Demographic labor needs settlement cohorts and population growth.");
         DemoVillageRecruitment.ValidateHistory(w);
-        if(w.LaborAutonomy is { } auto&&(w.SettlementOrganizationDemo is null||auto.TargetLaborers<0||auto.TargetMembers<1||auto.SalaryReserveDays<1||auto.DormitoryTargetLevel<w.SettlementOperationRules.InitialBuildingLevel))
+        if(w.LaborAutonomy is { } auto&&(w.SettlementOrganizationDemo is null||w.SettlementOperationRules is not { } operation||
+            auto.TargetLaborers<0||auto.TargetMembers<1||auto.SalaryReserveDays<1||auto.DormitoryTargetLevel<operation.InitialBuildingLevel))
             throw new InvalidDataException("config/organizations/labor-autonomy.json: invalid target count, salary reserve or dormitory level");
         if(w.OrganizationLabor.Select(l=>l.OrganizationId).Distinct().Count()!=w.OrganizationLabor.Count||
             w.LaborRecruitments.Select(l=>l.Id).Distinct().Count()!=w.LaborRecruitments.Count||w.MemberRecruitments.Select(l=>l.Id).Distinct().Count()!=w.MemberRecruitments.Count||
             w.LaborPayroll.Select(p=>(p.OrganizationId,p.Tick)).Distinct().Count()!=w.LaborPayroll.Count)
             throw new InvalidDataException("Duplicate organization labor state or receipts");
+        if (w.OrganizationLabor.Count == 0 && w.LaborRecruitments.Count == 0 && w.LaborPayroll.Count == 0 &&
+            w.MemberRecruitments.Count == 0 && !w.Settlements.SelectMany(settlement => settlement.Buildings).Any(building => building.LaborCount != 0) &&
+            r.RecruitFromDemographics)
+            return;
         var entries = loadLedgerByAction();
         foreach(var labor in w.OrganizationLabor)
         {
@@ -39,8 +46,12 @@ internal static class OrganizationLaborIntegrity
             int count=0;
             foreach(var hire in w.LaborRecruitments.Where(h=>h.OrganizationId==labor.OrganizationId))
             {
-                if(hire.CountBefore!=count++||hire.Tick<=0||hire.Tick>w.Clock.Tick||!processedIntents.Contains(hire.Id)||!w.Settlements.Any(s=>s.Id==hire.SettlementId)||
-                    entries[hire.Id].Count()!=1||!entries[hire.Id].Any(e=>e.Tick==hire.Tick&&e.From==labor.OrganizationId&&e.To=="consumed"&&e.ResourceId=="spirit-stone"&&e.Quantity==r.RecruitmentCost&&e.Reason=="LaborRecruitmentFee"))
+                var settlement = w.Settlements.SingleOrDefault(item => item.Id == hire.SettlementId);
+                var postings = entries[hire.Id];
+                if(hire.CountBefore!=count++||hire.Tick<=0||hire.Tick>w.Clock.Tick||!processedIntents.Contains(hire.Id)||settlement is null||
+                    postings.Count() != (hire.Source is { HouseholdMoney: > 0 } ? 2 : 1) ||
+                    !postings.Any(e=>e.Tick==hire.Tick&&e.From==labor.OrganizationId&&e.To=="consumed"&&e.ResourceId=="spirit-stone"&&e.Quantity==r.RecruitmentCost&&e.Reason=="LaborRecruitmentFee") ||
+                    !ValidSource(w, r, hire, settlement, labor, postings))
                     throw new InvalidDataException("Unbacked labor recruitment");
             }
             if(count!=labor.Count||OrganizationCapacity.Assigned(w,labor.OrganizationId)>count)throw new InvalidDataException("Labor headcount or assignment mismatch");
@@ -52,7 +63,8 @@ internal static class OrganizationLaborIntegrity
         foreach(var p in w.LaborPayroll)
         {
             var labor=w.OrganizationLabor.SingleOrDefault(l=>l.OrganizationId==p.OrganizationId);
-            long count=w.LaborRecruitments.Count(h=>h.OrganizationId==p.OrganizationId&&h.Tick<=p.Tick);
+            long count=w.LaborRecruitments.Count(h=>h.OrganizationId==p.OrganizationId&&
+                (h.Tick<p.Tick||h.Tick==p.Tick&&h.Source?.AfterPayroll!=true));
             if(labor is null||p.Tick<=0||p.Tick>w.Clock.Tick||p.Tick%w.Time.Rules.TicksPerDay!=0||p.Count!=count||p.Required!=checked(count*r.DailySalary)||
                 entries[p.Id].Count()!=(p.Paid&&p.Required>0?1:0)||p.Paid&&p.Required>0&&!entries[p.Id].Any(e=>e.Tick==p.Tick&&e.From==p.OrganizationId&&e.To==labor.PayrollAccountId&&e.ResourceId=="spirit-stone"&&e.Quantity==p.Required&&e.Reason=="OrganizationLaborWages"))
                 throw new InvalidDataException("Invalid labor daily salary receipt");
@@ -63,9 +75,24 @@ internal static class OrganizationLaborIntegrity
         ValidateMembers(w, o, entries, processedIntents);
         var hired=w.LaborRecruitments.Select(r=>r.Id).ToHashSet();var paid=w.LaborPayroll.Select(r=>r.Id).ToHashSet();var joined=w.MemberRecruitments.Select(r=>r.Id).ToHashSet();
         if(w.LaborRecruitments.Any(h=>!w.OrganizationLabor.Any(l=>l.OrganizationId==h.OrganizationId))||w.Ledger.Any(e=>
-            e.Reason=="LaborRecruitmentFee"&&!hired.Contains(e.ActionId)||e.Reason=="OrganizationLaborWages"&&!paid.Contains(e.ActionId)||
+            (e.Reason is "LaborRecruitmentFee" or OrganizationLaborActions.HouseholdTransfer)&&!hired.Contains(e.ActionId)||e.Reason=="OrganizationLaborWages"&&!paid.Contains(e.ActionId)||
             (e.From==OrganizationLaborActions.RecruitSource||e.Reason=="MemberRecruitmentFee")&&!joined.Contains(e.ActionId)))
             throw new InvalidDataException("Unbacked organization recruitment or salary ledger");
+    }
+
+    private static bool ValidSource(WorldState world, OrganizationLaborRules rules, LaborRecruitmentReceipt hire,
+        SettlementState settlement, OrganizationLaborState labor, IEnumerable<LedgerEntry> postings)
+    {
+        if (hire.Source is not { } source) return !rules.RecruitFromDemographics;
+        if (!rules.RecruitFromDemographics || world.SettlementDailyEconomy?.Ages is not { } ages ||
+            !SettlementDemographics.IsWorkingAge(ages, source.Age) || source.PopulationBefore <= 0 || source.HouseholdMoney < 0 ||
+            source.Sequence != postings.Min(entry => entry.Sequence) ||
+            source.AfterDailySettlement && !world.SettlementPopulationGrowth.Any(row => row.SettlementId == hire.SettlementId && row.Tick == hire.Tick) ||
+            source.AfterPayroll && !world.LaborPayroll.Any(row => row.OrganizationId == hire.OrganizationId && row.Tick == hire.Tick))
+            return false;
+        return source.HouseholdMoney == 0 || postings.Any(entry => entry.Sequence == source.Sequence && entry.Tick == hire.Tick &&
+            entry.From == settlement.ResidentsAccountId && entry.To == labor.PayrollAccountId && entry.ResourceId == "spirit-stone" &&
+            entry.Quantity == source.HouseholdMoney && entry.Reason == OrganizationLaborActions.HouseholdTransfer);
     }
 
     private static MemberRecruitmentOptions ValidateMemberRules(WorldState w)

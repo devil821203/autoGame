@@ -9,9 +9,11 @@ internal static class OrganizationSiteActions
     {
         if(w.OrganizationSiteRules is not { } rules||i.Quantity!=1)return "Organization site rules unavailable or invalid quantity";
         bool create=i.Kind==ActionKind.CreateOrganizationSite;
+        bool permittedByPolicy = w.OrganizationLaborRules?.RecruitFromDemographics == true &&
+            SettlementInfluenceShare.Read(s).Any(share => share.MeetsPolicyThreshold && share.OrganizationId == i.OrganizationId);
         if(i.OrganizationId is null||i.OrganizationId==s.OrganizationId||
             !w.Organizations.Any(o=>o.Id==i.OrganizationId&&o.LeaderId==i.ActorId)||
-            create&&!w.Organizations.Any(o=>o.Id==s.OrganizationId&&o.LeaderId==i.ActorId))return "Sponsor and settlement management permission required";
+            create&&!permittedByPolicy&&!w.Organizations.Any(o=>o.Id==s.OrganizationId&&o.LeaderId==i.ActorId))return "Sponsor and settlement management permission required";
         var site=w.OrganizationSites.SingleOrDefault(site=>site.SettlementId==s.Id&&site.OrganizationId==i.OrganizationId);
         if(create)
         {
@@ -96,7 +98,9 @@ public static class OrganizationSiteIntegrity
                     e.ResourceId=="wood"&&e.Quantity==r.Wood&&e.Reason=="OrganizationSitePayment")!=1)
                 throw new InvalidDataException("Invalid organization site payment receipt");
         }
-        if(w.SettlementConstruction.Any(c=>!w.OrganizationSites.Any(s=>s.OrganizationId==c.SponsorId&&s.SettlementId==c.SettlementId)))
+        var treasuries = w.Settlements.ToDictionary(settlement => settlement.Id, settlement => settlement.OrganizationId);
+        if(w.SettlementConstruction.Any(c=>treasuries.GetValueOrDefault(c.SettlementId) != c.SponsorId &&
+            !w.OrganizationSites.Any(s=>s.OrganizationId==c.SponsorId&&s.SettlementId==c.SettlementId)))
             throw new InvalidDataException("Settlement construction without organization site");
     }
 }

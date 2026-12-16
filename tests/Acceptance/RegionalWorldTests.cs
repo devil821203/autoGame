@@ -537,6 +537,7 @@ internal static class RegionalWorldTests
                 world.SettlementMigrations=null;
                 world.DemoVillageRecruitment=null;
                 world.MemberRecruitmentRules=null;
+                world.OrganizationLaborRules=null;
                 foreach(var settlement in world.Settlements)
                 {
                     settlement.PopulationIncome=null;

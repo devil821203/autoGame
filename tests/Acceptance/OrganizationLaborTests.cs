@@ -29,6 +29,96 @@ internal static class OrganizationLaborTests
     }
     private static void AdvanceTo(SimulationEngine e,long tick){while(e.Snapshot().Clock.Tick<tick)e.Step();}
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("QT-E02 a funded employer hires one idle adult from the actual village without duplicating population", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "sect-leader");
+            var world = PlayableDemoScenario.Create("村民受僱驗收", 73419, role, config);
+            var map = world.HexMap!;
+            var town = world.Settlements.Single(settlement => map.Sites.Single(site => site.Id == settlement.SiteId).Anchor ==
+                map.Regional!.Regions[0].Town);
+            var anchor = map.Sites.Single(site => site.Id == town.SiteId).Anchor;
+            string player = world.ControlledCharacterId;
+            int playerIndex = world.Characters.FindIndex(actor => actor.Id == player);
+            var leader = world.Characters[playerIndex];
+            string organization = leader.OrganizationId!;
+            world.Characters[playerIndex] = leader with { HexPosition = anchor, DemoLocationId = "town" };
+            var farm = town.Buildings.First(building => building.EmployeeCount > 1);
+            town.Buildings[town.Buildings.IndexOf(farm)] = farm with { EmployeeCount = farm.EmployeeCount - 2 };
+            world.Ledger.Add(new(world.NextSequence++, 0, "hire-funds", "$genesis", organization, "spirit-stone", 5000, "Genesis"));
+            world.Ledger.Add(new(world.NextSequence++, 0, "hire-wood", "$genesis", organization, "wood", 2000, "Genesis"));
+            world.Ledger.Add(new(world.NextSequence++, 0, "hire-household", "$genesis", town.ResidentsAccountId, "spirit-stone",
+                town.Population * 10L, "Genesis"));
+            var engine = new SimulationEngine(world);
+            ActionIntent Order(ActionKind kind, string item, long quantity = 1, HexCoord? position = null) =>
+                new($"demo-labor-{kind}:{engine.Snapshot().NextSequence}", player, town.Id, item, quantity, 0,
+                    DecisionSource.Player, kind, OrganizationId: organization, SettlementBuildPosition: position);
+            void Execute(ActionIntent intent)
+            {
+                var result = engine.ExecutePlayerActivity(intent);
+                Check(result.Accepted, $"{intent.Kind}: {result.Reason}");
+            }
+            var site = Order(ActionKind.CreateOrganizationSite, "Branch");
+            Check(ActionValidator.Validate(engine.Snapshot(), site) is not null, "A leader without settlement authority could create a site");
+            long support = 1 + 4 * (town.AutonomousInfluence + town.Influence.Values.Sum()) / world.SettlementRules!.MaterialInfluence;
+            Execute(Order(ActionKind.SupportSettlement, "wood", support));
+            Execute(Order(ActionKind.CreateOrganizationSite, "Branch"));
+            var definition = world.SettlementBuildingRules!.Single(rule => rule.Kind == SettlementBuildingKind.Dormitory);
+            var plot = map.Tiles.First(tile => (tile.LocalOrganizationId is null || tile.LocalOrganizationId == town.OrganizationId) &&
+                town.Territory.Contains(tile.Coord) &&
+                SettlementPlacement.Allows(definition, tile));
+            Execute(Order(ActionKind.BuildSettlement, "Dormitory", position: plot.Coord));
+
+            var before = engine.Snapshot();
+            var beforeTown = before.Settlements.Single(settlement => settlement.Id == town.Id);
+            var hire = Order(ActionKind.RecruitOrganizationLabor, "recruit");
+            var allEmployed = WorldCodec.Clone(before);
+            var employed = allEmployed.Settlements.Single(settlement => settlement.Id == town.Id);
+            employed.WorkingPopulation = employed.Buildings.Sum(building => building.EmployeeCount);
+            Check(ActionValidator.Validate(allEmployed, hire)?.Contains("閒置", StringComparison.Ordinal) == true,
+                "An employer could hire the last already-employed villager");
+            var underfunded = WorldCodec.Clone(before);
+            var laborRules = underfunded.OrganizationLaborRules!;
+            long shortfall = Inventory.Balance(underfunded, organization, "spirit-stone") -
+                (laborRules.RecruitmentCost + laborRules.DailySalary * 10 - 1);
+            Check(shortfall > 0, "The fixture has no payroll reserve to reduce.");
+            underfunded.Ledger.Add(new(underfunded.NextSequence++, underfunded.Clock.Tick, "fixture-payroll-shortfall",
+                organization, "consumed", "spirit-stone", shortfall, "FixtureTransfer"));
+            Check(ActionValidator.Validate(underfunded, hire)?.Contains("10 日", StringComparison.Ordinal) == true,
+                "An employer hired without the ten-day wage budget");
+            Execute(hire);
+            var after = engine.Snapshot();
+            var hired = after.LaborRecruitments.Single(item => item.Id == hire.Id);
+            var actualTown = after.Settlements.Single(settlement => settlement.Id == town.Id);
+            var payroll = after.OrganizationLabor.Single(item => item.OrganizationId == organization);
+            Check(hired.Source is { } source && source.PopulationBefore == beforeTown.Population &&
+                source.HouseholdMoney == Inventory.Balance(before, town.ResidentsAccountId, "spirit-stone") / beforeTown.Population &&
+                actualTown.Population == beforeTown.Population - 1 && actualTown.WorkingPopulation == beforeTown.WorkingPopulation - 1 &&
+                after.Characters.Count == before.Characters.Count && payroll.Count == 1 &&
+                Inventory.Balance(after, payroll.PayrollAccountId, "spirit-stone") == source.HouseholdMoney,
+                "Real hiring did not transfer exactly one idle adult and their household funds");
+
+            string path = Path.Combine(Path.GetTempPath(), $"demo-labor-source-{Guid.NewGuid():N}.sqlite");
+            try
+            {
+                var store = new SqliteWorldStore();
+                store.Save(path, after);
+                engine = new SimulationEngine(store.Load(path));
+                long day = after.Time!.Rules.TicksPerDay * DiscreteTime.SecondsPerStep(after);
+                engine.AdvanceTo(day);
+                var paid = engine.Snapshot();
+                Check(paid.LaborPayroll.Single(item => item.OrganizationId == organization) is { Count: 1, Paid: true } &&
+                    Inventory.Balance(paid, payroll.PayrollAccountId, "spirit-stone") ==
+                    hired.Source!.HouseholdMoney + after.OrganizationLaborRules!.DailySalary,
+                    "Reloaded household worker was not paid exactly once");
+                paid.LaborRecruitments[0] = hired with { Source = null };
+                bool rejected = false;
+                try { WorldIntegrity.Validate(paid); }
+                catch (InvalidDataException) { rejected = true; }
+                Check(rejected, "Removing a demographic source receipt passed integrity validation.");
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
+        }),
         ("S05 villages share recruitment slots and only accepted offers move population into NPCs", () =>
         {
             var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
@@ -97,6 +187,7 @@ internal static class OrganizationLaborTests
             var legacy = WorldCodec.Clone(world);
             legacy.DemoVillageRecruitment = null;
             legacy.MemberRecruitmentRules = null;
+            legacy.OrganizationLaborRules = null;
             Check(ActionValidator.Validate(new SimulationEngine(legacy).Snapshot(), invite) is not null,
                 "An older Demo began using new village recruitment rules");
 
