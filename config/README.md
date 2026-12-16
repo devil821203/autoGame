@@ -718,3 +718,7 @@ economy/playable-demo-frontier-commerce.json 以分區群系配置開局幣60、
 - `economy/playable-demo-sect-herb-replenishment-batch.json`。Demo 候選 3 份，允許 1～10。宗門有親自取得且仍有效的合理買盤時，宗主可按原宗門工作、權限和體力從實地補足可售餘量。既有保留庫存、一般資源來源及成交通過原驗證，舊快照缺參數時不另補貨。
 
 - `organizations/playable-demo-regional-reputation.json` 的 `PerWitnessedHostileAttack` 為 Demo 候選 1 分，允許 0～100，缺欄或 0 沿用舊局。實際敵對人類向非敵對人類開戰，同格有獨立活人目擊時才記入事件所在區惡名。怪物、無目擊、全局名聲與村落控制權分開。
+
+### 調整02 世家信條候選
+
+`organizations/playable-demo-creeds.json` 定義 Demo 可選信條、適用模板、容量成本、資格、互斥與效果上限。初始放入世家「血脈傳承」候選，提升幅度重用當前社交設定的單次互動好感量，僅用於同族關係的有效值，原始關係記錄可供核對。新 Demo 在開局快照固定字典和參數。舊檔缺少規則時沿既有社交計算。正式商會議價倍率、其他職業信條及認同／忠誠數值另待確認與校準。
