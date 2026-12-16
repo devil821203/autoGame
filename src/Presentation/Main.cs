@@ -1290,26 +1290,25 @@ public partial class Main : Control
     {
         refreshElapsed += delta;
         if (performanceAdvance is { IsCompleted: false }) return;
-        AdvanceSimulation(delta);
-        if (refreshElapsed >= 0.2) { refreshElapsed = 0; Render(visiblePanelsOnly: true); }
+        var observed = AdvanceSimulation(delta);
+        if (refreshElapsed >= 0.2) { refreshElapsed = 0; Render(visiblePanelsOnly: true, observed: observed); }
     }
 
-    private void AdvanceSimulation(double delta)
+    private WorldState? AdvanceSimulation(double delta)
     {
-        if(engine.RequiresControlSelection){paused=true;return;}
-        if (engine.WaitsForPlayerAction) { paused = true; return; }
-        if (!paused)
+        if (engine.RequiresControlSelection || engine.WaitsForPlayerAction) { paused = true; return null; }
+        if (paused) return null;
+
+        WorldState? observed = null;
+        for (int step = 0; step < 32; step++)
         {
-            int count = pump.Advance(TimeSpan.FromSeconds(delta * speed), maxSteps: 1);
-            if (count > 0) ObserveCharacter();
-              if (count > 0 && PauseOnEventStop()) return;
-            for (int n = 1; count > 0 && n < 32; n++)
-            {
-                count = pump.Advance(TimeSpan.Zero, maxSteps: 1);
-                if (count > 0) ObserveCharacter();
-                  if (count > 0 && PauseOnEventStop()) return;
-            }
+            TimeSpan elapsed = step == 0 ? TimeSpan.FromSeconds(delta * speed) : TimeSpan.Zero;
+            if (pump.Advance(elapsed, maxSteps: 1) == 0) break;
+            observed = engine.Snapshot();
+            ObserveCharacter(observed);
+            if (PauseOnEventStop()) break;
         }
+        return observed;
     }
     private void TogglePause()
     {
@@ -1682,16 +1681,15 @@ public partial class Main : Control
     }
     private void Render() => Render(visiblePanelsOnly: false);
 
-    private void Render(bool visiblePanelsOnly)
+    private void Render(bool visiblePanelsOnly, WorldState? observed = null)
     {
         ulong start = renderSamples is null ? 0 : Time.GetTicksUsec();
-        RefreshWorldPanels(visiblePanelsOnly);
+        RefreshWorldPanels(visiblePanelsOnly, observed ?? RenderSnapshot());
         if (renderSamples is { } samples) samples.Add((Time.GetTicksUsec() - start) / 1000d);
     }
 
-    private void RefreshWorldPanels(bool visiblePanelsOnly)
+    private void RefreshWorldPanels(bool visiblePanelsOnly, WorldState snapshot)
     {
-        var snapshot = RenderSnapshot();
         demoSound?.Observe(snapshot,engine);
         Inventory.BeginFrame(snapshot);
         RefreshPlayableDemoGuide(snapshot);

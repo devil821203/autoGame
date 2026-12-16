@@ -32,8 +32,13 @@ public partial class Main
             CreateDiscreteEventWorld();
             engine.ScheduleWorldSignal(1020, "pump-stop", "停止自動快進", blocking: true);
             engine.SetPlayerAutonomy(true); paused = false;
-            AdvanceSimulation(1);
+            var observed = AdvanceSimulation(1);
             if (!paused || engine.WorldTimeSeconds != 1020) throw new Exception("Frame pump ignored important stop");
+            if (observed is null || WorldCodec.Digest(observed) != WorldCodec.Digest(engine.Snapshot()))
+                throw new InvalidOperationException("Presentation did not receive the exact last observed simulation snapshot.");
+            Render(visiblePanelsOnly: true, observed: observed);
+            if (!status.Text.Contains("事件時間 1020秒") || WorldCodec.Digest(observed) != WorldCodec.Digest(engine.Snapshot()))
+                throw new InvalidOperationException("Reusing the frame snapshot hid the blocking event or changed the world.");
             GD.Print("DISCRETE_EVENTS_UI_SMOKE_PASS: second clock, exact blocker, real batch, snapshot resume");
             GetTree().Quit();
         }
