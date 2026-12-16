@@ -57,6 +57,8 @@ internal static class SocialTests
             world.Characters[index] = neighbor;
             world.Organizations.Add(new(neighboringOrganization, "鄰方組織", neighbor.Id, RegionId: player.RegionId));
             var offer = Act("pact-proposal", player.Id, neighbor.Id, ActionKind.InviteNonAggression);
+            Check(NonAggressionPacts.ValidateSigners(world, player with { HexPosition = null }, neighbor with { HexPosition = null }) is not null,
+                "Missing positions counted as a face-to-face meeting.");
             var engine = new SimulationEngine(world);
             engine.Submit(offer);
             long step = DiscreteTime.SecondsPerStep(world);
@@ -66,6 +68,10 @@ internal static class SocialTests
                 !NonAggressionPacts.Active(pending, player.OrganizationId, neighbor.OrganizationId), "An invitation immediately became a binding pact");
 
             var response = Act("pact-acceptance", neighbor.Id, player.Id, ActionKind.AcceptSocialOffer, offer.Id);
+            var traveling = WorldCodec.Clone(pending);
+            traveling.HexMap!.Journeys.Add(new(player.Id, "pact-proposer-traveling", "sect", []));
+            Check(ActionValidator.Validate(traveling, response)?.Contains("同地", StringComparison.Ordinal) == true,
+                "A moving leader could sign when crossing a matching waypoint.");
             var declining = new SimulationEngine(pending);
             declining.Submit(response with { Id = "pact-declined", Kind = ActionKind.DeclineSocialOffer });
             declining.AdvanceTo(2 * step);
@@ -82,6 +88,24 @@ internal static class SocialTests
             var terms = signed.SocialOffers.Single(item => item.Id == offer.Id).NonAggression!;
             Check(terms.AcceptanceId == response.Id && terms.EndsAt - terms.SignedAt == NonAggressionPacts.Duration(signed) &&
                 NonAggressionPacts.Active(signed, neighbor.OrganizationId, player.OrganizationId), "Both signatures were not recorded across readback");
+            var overlapping = WorldCodec.Clone(signed);
+            const string duplicate = "pact-overlapping-proposal", duplicateSignature = "pact-overlapping-signature";
+            var proposal = overlapping.SocialOffers.Single(item => item.Id == offer.Id);
+            overlapping.SocialOffers.Add(proposal with
+            {
+                Id = duplicate, FromId = neighbor.Id, ToId = player.Id,
+                NonAggression = terms with { ProposerOrganizationId = terms.RecipientOrganizationId,
+                    RecipientOrganizationId = terms.ProposerOrganizationId, AcceptanceId = duplicateSignature }
+            });
+            var signature = overlapping.Events.Single(item => item.ActionId == response.Id && item.Kind == "NonAggressionSigned");
+            overlapping.Events.Add(signature with { Sequence = overlapping.NextSequence++, ActionId = duplicateSignature, Detail = duplicate });
+            var processed = overlapping.ProcessedIntentIds.ToHashSet(StringComparer.Ordinal);
+            processed.Add(duplicate);
+            processed.Add(duplicateSignature);
+            bool rejectedOverlap = false;
+            try { NonAggressionPacts.ValidateHistory(overlapping, processed); }
+            catch (InvalidDataException error) when (error.Message.Contains("overlap", StringComparison.Ordinal)) { rejectedOverlap = true; }
+            Check(rejectedOverlap, "A reverse-direction agreement with an overlapping signed term passed historical validation.");
             var repeated = new SimulationEngine(signed);
             repeated.Submit(response);
             repeated.AdvanceTo(3 * step);

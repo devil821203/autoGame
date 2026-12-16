@@ -60,7 +60,9 @@ public static class NonAggressionPacts
         if (world.SocialRules?.NonAggressionDays is null || world.Time?.DiscreteEvents is not { } time)
             return "此世界尚未啟用互不侵犯協議。";
         if (proposer.OrganizationId is not { } first || recipient.OrganizationId is not { } second || first == second ||
-            !IsLeader(world, proposer, first) || !IsLeader(world, recipient, second) || proposer.HexPosition != recipient.HexPosition ||
+            !IsLeader(world, proposer, first) || !IsLeader(world, recipient, second) ||
+            proposer.HexPosition is null || proposer.HexPosition != recipient.HexPosition ||
+            world.HexMap?.Journeys.Any(journey => journey.ActorId == proposer.Id || journey.ActorId == recipient.Id) == true ||
             terms is not null && (terms.ProposerOrganizationId != first || terms.RecipientOrganizationId != second))
             return "須由兩個組織的現任首領同地確認。";
         if (Active(world, first, second)) return "雙方已有生效的互不侵犯協議。";
@@ -81,6 +83,7 @@ public static class NonAggressionPacts
             world.SocialRules?.NonAggressionDays is { } days && (days is < 1 or > 120 || world.Time?.DiscreteEvents is null))
             throw new InvalidDataException($"{ConfigurationPath}: invalid agreement duration or clock.");
         var accepted = new HashSet<string>(StringComparer.Ordinal);
+        var termsByPair = new Dictionary<(string First, string Second), List<(long Start, long End)>>();
         ILookup<string, WorldEvent>? signatures = null;
         foreach (var offer in world.SocialOffers)
         {
@@ -106,9 +109,23 @@ public static class NonAggressionPacts
                 if (signatures[id].Count() != 1 || !signatures[id].Any(item => item.Detail == offer.Id &&
                     item.Tick == start / DiscreteTime.SecondsPerStep(world)))
                     throw new InvalidDataException("Non-aggression agreement lacks its resolved signature event.");
+                var pair = string.CompareOrdinal(terms.ProposerOrganizationId, terms.RecipientOrganizationId) < 0
+                    ? (terms.ProposerOrganizationId, terms.RecipientOrganizationId)
+                    : (terms.RecipientOrganizationId, terms.ProposerOrganizationId);
+                if (!termsByPair.TryGetValue(pair, out var periods)) termsByPair.Add(pair, periods = []);
+                periods.Add((start, end));
             }
             else if (terms.AcceptanceId is not null || terms.SignedAt is not null || terms.EndsAt is not null)
                 throw new InvalidDataException("Unsigned non-aggression proposal carries an accepted term.");
+        }
+        foreach (var periods in termsByPair.Values)
+        {
+            long previousEnd = 0;
+            foreach (var period in periods.OrderBy(period => period.Start))
+            {
+                if (period.Start < previousEnd) throw new InvalidDataException("Non-aggression agreement terms overlap.");
+                previousEnd = period.End;
+            }
         }
     }
 }
