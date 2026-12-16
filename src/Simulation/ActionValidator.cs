@@ -73,6 +73,9 @@ public static class ActionValidator
         if (world.LifeSystem?.Work.Any(t => t.Service?.ClientId == intent.ActorId) == true) return "Actor awaiting commissioned service";
         if (intent.Kind != ActionKind.RequestLifeService && (intent.ServiceMaterials is not null || intent.ClinicId is not null)) return "Unexpected service payload";
         if (!world.AlchemyEnabled && (intent.Kind is ActionKind.Brew or ActionKind.SectBrew || intent.Kind == ActionKind.AcceptSectWork && intent.ResourceId == "pill")) return "Alchemy disabled in this test world";
+        if (intent.Kind == ActionKind.CraftLifeItem && (autonomous || intent.Source == DecisionSource.Npc) &&
+            world.LifeSystem?.Recipes.Any(recipe => recipe.Id == intent.ResourceId && recipe.ManualOnly) == true)
+            return "此配方須由本人選擇製作。";
         if (intent.BoardTurn is not null) return "Unexpected board order payload";
         if (BoardBattleActions.Participant(world, intent.ActorId)) return "Actor in board battle";
         var timeError = TimeActions.Validate(world, intent, budgets);

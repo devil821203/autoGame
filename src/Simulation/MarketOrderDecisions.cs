@@ -209,8 +209,8 @@ internal static class MarketOrderDecisions
         {
             bool residentMedicine = actor.TestProfession == TestProfession.None && bid.ResourceId == "ointment";
             if (!residentMedicine && !(surplusBidRatio is not null && materials.ContainsKey(bid.ResourceId)) &&
-                !life.Recipes.Any(recipe=>recipe.Inputs.ContainsKey(bid.ResourceId) ||
-                recipe.Skill==skill && recipe.Output==bid.ResourceId)) continue;
+                !life.Recipes.Any(recipe => !recipe.ManualOnly &&
+                    (recipe.Inputs.ContainsKey(bid.ResourceId) || recipe.Skill == skill && recipe.Output == bid.ResourceId))) continue;
             long reserve = residentMedicine ? 1 : materials.GetValueOrDefault(bid.ResourceId);
             if (bid.ResourceId == "herb" && market.Settings.Rules.DemoContinueTradeAfterSavings &&
                 actor is { TestProfession: TestProfession.None, LifeSkills: not null, Health: < 80 })
