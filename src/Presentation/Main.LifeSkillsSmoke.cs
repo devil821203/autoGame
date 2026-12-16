@@ -111,14 +111,17 @@ public partial class Main
         demo.Ledger.Add(new(demo.NextSequence++, 0, "pouch-ui-hide", "$genesis", actorId, "beast-hide", 1, "Genesis"));
         demo.Ledger.Add(new(demo.NextSequence++, 0, "pouch-ui-wood", "$genesis", actorId, "wood", 1, "Genesis"));
         engine = new(demo);
+        var tabs = lifeSkills.GetParent<TabContainer>();
+        tabs.CurrentTab = tabs.GetTabIdxFromControl(lifeSkills);
         Render();
         var row = (HFlowContainer)lifeSkills.FindChild("StoragePouch", true, false);
         if (row.Visible) throw new InvalidOperationException("Pouch controls appeared without the physical item.");
         var setup = config.Read<DemoStoragePouchSetup>(DemoStoragePouchSetup.ConfigurationPath);
         lifeSkills.SelectRecipe(setup.Recipe.Id);
         lifeSkills.Command(ActionKind.CraftLifeItem);
+        Render();
         if (!row.Visible || Inventory.Balance(engine.Snapshot(), actorId, setup.Item.Id) != 1)
-            throw new InvalidOperationException("The real crafting action did not expose the pouch controls.");
+            throw new InvalidOperationException($"The real crafting action did not expose the pouch controls: {notice.Text}");
         var items = (OptionButton)lifeSkills.FindChild("PouchItems", true, false);
         var deposit = (Button)lifeSkills.FindChild("PouchDeposit", true, false);
         var withdraw = (Button)lifeSkills.FindChild("PouchWithdrawal", true, false);
@@ -127,6 +130,7 @@ public partial class Main
         items.EmitSignal(OptionButton.SignalName.ItemSelected, wood);
         if (deposit.Disabled || !withdraw.Disabled) throw new InvalidOperationException("Empty pouch controls did not reflect custody.");
         deposit.EmitSignal(BaseButton.SignalName.Pressed);
+        Render();
         if (withdraw.Disabled || DemoStoragePouchActions.Stored(engine.Snapshot(), actorId) != 1)
             throw new InvalidOperationException("The pouch button did not record a real deposit.");
         string digest = WorldCodec.Digest(engine.Snapshot());
@@ -134,6 +138,7 @@ public partial class Main
         if (!row.Visible || WorldCodec.Digest(engine.Snapshot()) != digest)
             throw new InvalidOperationException("The pouch controls or deposit did not survive save/load.");
         withdraw.EmitSignal(BaseButton.SignalName.Pressed);
+        Render();
         if (DemoStoragePouchActions.Stored(engine.Snapshot(), actorId) != 0 || !withdraw.Disabled)
             throw new InvalidOperationException("The pouch button did not record a real withdrawal.");
         GD.Print("LIFE_STORAGE_POUCH_PASS");
