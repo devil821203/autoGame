@@ -54,15 +54,18 @@ public static class DemoSnapshotBenchmark
         string digest = WorldCodec.Digest(world);
         Record("IntegrityValidation", () => WorldIntegrity.Validate(world));
         Record("SerializeWithoutFileIo", () => SaveMigration.Write(Stream.Null, world));
-        RecordRoundTrip("SQLite", new SqliteWorldStore(), ".sqlite");
-        RecordRoundTrip("JSON", new JsonWorldStore(), ".json");
+        var sqlite = new SqliteWorldStore();
+        RecordRoundTrip("SQLite", ".sqlite", sqlite.Save, sqlite.Load);
+        RecordRoundTrip("SQLiteCompressed", ".sqlite", sqlite.SaveCompressedCheckpoint, sqlite.Load);
+        var json = new JsonWorldStore();
+        RecordRoundTrip("JSON", ".json", json.Save, json.Load);
         Console.WriteLine("D11_STORAGE_PROFILE " + JsonSerializer.Serialize(new
         {
             Seed = world.HexMap?.Regional?.Seed, WorldSeconds = world.Time?.DiscreteEvents?.WorldTime,
             Digest = digest, Measurements = results
         }));
 
-        void RecordRoundTrip(string format, IWorldStore store, string extension)
+        void RecordRoundTrip(string format, string extension, Action<string, WorldState> save, Func<string, WorldState> load)
         {
             string path = Path.Combine(scratch, $"d11-storage-{Guid.NewGuid():N}{extension}");
             bool created = false;
@@ -70,11 +73,11 @@ public static class DemoSnapshotBenchmark
             {
                 Record(format + "SaveIncludingValidation", () =>
                 {
-                    store.Save(path, world);
+                    save(path, world);
                     created = true;
                 }, path);
                 WorldState? loaded = null;
-                Record(format + "LoadIncludingValidation", () => loaded = store.Load(path), path);
+                Record(format + "LoadIncludingValidation", () => loaded = load(path), path);
                 if (WorldCodec.Digest(loaded!) != digest)
                     throw new InvalidDataException($"{format} storage benchmark failed the round-trip digest check.");
             }
