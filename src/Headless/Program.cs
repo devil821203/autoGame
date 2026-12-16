@@ -33,6 +33,11 @@ try
         DemoSnapshotBenchmark.Run(snapshotPath,validateOnly:args[0]=="--demo-validation-benchmark");
         return 0;
     }
+    if (args is ["--demo-storage-benchmark", var storageSnapshot, var storageScratch])
+    {
+        DemoSnapshotBenchmark.Storage(storageSnapshot, storageScratch);
+        return 0;
+    }
     if (args is ["--demo-ecology-audit", var ecologySnapshot])
     {
         DemoSoakAudit.EcologySnapshot(ecologySnapshot);

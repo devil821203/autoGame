@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Cultivation.Domain;
 using Cultivation.Persistence;
 using Cultivation.Simulation;
 
@@ -7,6 +8,10 @@ namespace Cultivation.Headless;
 
 public static class DemoSnapshotBenchmark
 {
+    private sealed record Measurement(string Operation, double Milliseconds, double CpuMilliseconds,
+        long AllocatedBytes, long WorkingSetBytes, long ProcessPeakBytes, double GcPauseMilliseconds,
+        long? FileBytes);
+
     public static void Run(string path, bool validateOnly = false)
     {
         var world = WorldStores.ForPath(path).Load(path);
@@ -36,5 +41,63 @@ public static class DemoSnapshotBenchmark
             MedianMilliseconds = (elapsed[measured/2-1] + elapsed[measured/2])/2,
             MeanAllocatedBytes = bytes/measured
         }));
+    }
+
+    public static void Storage(string snapshot, string scratch)
+    {
+        Directory.CreateDirectory(scratch);
+        var results = new List<Measurement>();
+        using var process = Process.GetCurrentProcess();
+        WorldState? input = null;
+        Record("InputLoad", () => input = WorldStores.ForPath(snapshot).Load(snapshot), snapshot);
+        var world = input!;
+        string digest = WorldCodec.Digest(world);
+        Record("IntegrityValidation", () => WorldIntegrity.Validate(world));
+        Record("SerializeWithoutFileIo", () => SaveMigration.Write(Stream.Null, world));
+        RecordRoundTrip("SQLite", new SqliteWorldStore(), ".sqlite");
+        RecordRoundTrip("JSON", new JsonWorldStore(), ".json");
+        Console.WriteLine("D11_STORAGE_PROFILE " + JsonSerializer.Serialize(new
+        {
+            Seed = world.HexMap?.Regional?.Seed, WorldSeconds = world.Time?.DiscreteEvents?.WorldTime,
+            Digest = digest, Measurements = results
+        }));
+
+        void RecordRoundTrip(string format, IWorldStore store, string extension)
+        {
+            string path = Path.Combine(scratch, $"d11-storage-{Guid.NewGuid():N}{extension}");
+            bool created = false;
+            try
+            {
+                Record(format + "SaveIncludingValidation", () =>
+                {
+                    store.Save(path, world);
+                    created = true;
+                }, path);
+                WorldState? loaded = null;
+                Record(format + "LoadIncludingValidation", () => loaded = store.Load(path), path);
+                if (WorldCodec.Digest(loaded!) != digest)
+                    throw new InvalidDataException($"{format} storage benchmark failed the round-trip digest check.");
+            }
+            finally
+            {
+                if (created) File.Delete(path);
+            }
+        }
+
+        void Record(string phase, Action action, string? file = null)
+        {
+            process.Refresh();
+            var initialCpu = process.TotalProcessorTime;
+            var initialAllocated = GC.GetTotalAllocatedBytes(precise: true);
+            var initialPause = GC.GetTotalPauseDuration();
+            long start = Stopwatch.GetTimestamp();
+            action();
+            double elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            process.Refresh();
+            results.Add(new(phase, elapsed, (process.TotalProcessorTime - initialCpu).TotalMilliseconds,
+                GC.GetTotalAllocatedBytes(precise: true) - initialAllocated, process.WorkingSet64,
+                process.PeakWorkingSet64, (GC.GetTotalPauseDuration() - initialPause).TotalMilliseconds,
+                file is null ? null : new FileInfo(file).Length));
+        }
     }
 }
