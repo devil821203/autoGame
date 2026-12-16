@@ -33,14 +33,16 @@ public partial class Main
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (WorldCodec.Digest(engine.Snapshot()) != digest) throw new InvalidOperationException("Drawing advanced simulation");
             await VerifyVisibleTravelRisk();
-            VerifyIndependentOrganizationFounding(tabs);
+            VerifyIndependentOrganizationFounding(tabs, OrganizationKind.MerchantGuild, "商會", "青溪商會");
+            VerifyIndependentOrganizationFounding(tabs, OrganizationKind.Clan, "世家", "清河世家", "林");
             GD.Print("HEX_WORLD_UI_SMOKE_PASS: map, tile selection, travel, internal scene, construction/refund, save/load, draw without Tick advancement");
             GetTree().Quit();
         }
         catch (Exception error) { GD.PrintErr("HEX_WORLD_UI_SMOKE_FAIL: " + error); GetTree().Quit(1); }
     }
 
-    private void VerifyIndependentOrganizationFounding(TabContainer tabs)
+    private void VerifyIndependentOrganizationFounding(TabContainer tabs, OrganizationKind kind, string label,
+        string organizationName, string? clanSurname = null)
     {
         var role = GameConfiguration.Find().Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath)
             .Single(item => item.Id == "wanderer");
@@ -63,24 +65,46 @@ public partial class Main
         hexMap.Select(cell);
         var type = (OptionButton)hexMap.FindChild("FoundingOrganizationType", true, false);
         var name = (LineEdit)hexMap.FindChild("FoundingOrganizationName", true, false);
+        var surname = (LineEdit)hexMap.FindChild("FoundingClanSurname", true, false);
         var submit = (Button)hexMap.FindChild("FoundIndependentOrganization", true, false);
-        int merchants = Enumerable.Range(0, type.ItemCount).Single(choice => type.GetItemText(choice) == "商會");
-        type.Select(merchants);
-        type.EmitSignal(OptionButton.SignalName.ItemSelected, merchants);
+        name.Text = string.Empty;
+        surname.Text = string.Empty;
+        int selected = Enumerable.Range(0, type.ItemCount).Single(choice => type.GetItemText(choice) == label);
+        type.Select(selected);
+        type.EmitSignal(OptionButton.SignalName.ItemSelected, selected);
         if (!submit.IsVisibleInTree() || !submit.Disabled)
             throw new InvalidOperationException("A valid home cell did not expose founding with a name requirement.");
-        name.Text = "青溪商會";
+        name.Text = organizationName;
         name.EmitSignal(LineEdit.SignalName.TextChanged, name.Text);
-        if (submit.Disabled) throw new InvalidOperationException("The funded independent guild could not be founded.");
+        if (surname.IsVisibleInTree() != (clanSurname is not null))
+            throw new InvalidOperationException("The surname field did not follow organization template selection.");
+        if (clanSurname is not null)
+        {
+            if (!submit.Disabled) throw new InvalidOperationException("The clan allowed founding with an empty surname.");
+            surname.Text = clanSurname;
+            surname.EmitSignal(LineEdit.SignalName.TextChanged, surname.Text);
+        }
+        if (submit.Disabled) throw new InvalidOperationException("The funded independent organization could not be founded.");
         submit.EmitSignal(Button.SignalName.Pressed);
         var created = engine.Snapshot();
         var organization = created.Organizations.Single(item => item.Founding is not null);
-        if (organization.Kind != OrganizationKind.MerchantGuild || organization.LeaderId != founder ||
+        if (organization.Kind != kind || organization.LeaderId != founder ||
             SceneSites.PlayerManagedSite(created)?.Anchor != cell || submit.IsVisibleInTree() ||
             Inventory.Balance(created, founder, "spirit-stone") != Inventory.Balance(world, founder, "spirit-stone") - costs.ConstructionStones ||
             Inventory.Balance(created, founder, "wood") != Inventory.Balance(world, founder, "wood") - costs.ConstructionWood)
-            throw new InvalidOperationException("The map foundation did not establish the chosen guild or disable repeat founding.");
-        GD.Print("HEX_FOUND_INDEPENDENT_PASS kind=MerchantGuild real_site=true paid=true");
+            throw new InvalidOperationException("The map foundation did not establish the chosen organization or disable repeat founding.");
+        if (clanSurname is not null)
+        {
+            Save();
+            Load();
+            var restored = engine.Snapshot();
+            var lineage = restored.ClanPeople?.Single();
+            if (restored.Organizations.Single(item => item.Id == organization.Id).ClanIdentity?.Surname != clanSurname ||
+                lineage?.Surname != clanSurname || lineage.CharacterId != founder)
+                throw new InvalidOperationException("The clan surname and founder's lineage did not survive a save round trip.");
+            GD.Print("HEX_FOUND_CLAN_PASS paid=true lineage_roundtrip=true");
+        }
+        GD.Print($"HEX_FOUND_INDEPENDENT_PASS kind={kind} real_site=true paid=true");
     }
 
     private async Task VerifyVisibleTravelRisk()
