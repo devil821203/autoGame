@@ -1,6 +1,6 @@
 namespace Cultivation.Domain;
 
-public enum SettlementBuildingKind { TownHall, Housing, Farm, Forestry, Mine, Smithy, Pharmacy, Shop, Dormitory, SeniorDormitory }
+public enum SettlementBuildingKind { TownHall, Housing, Farm, Forestry, Mine, Smithy, Pharmacy, Shop, Dormitory, SeniorDormitory, Clinic }
 public enum SettlementTerrainRequirement { Land, Plains, Forest, Mountain }
 public sealed record SettlementBuildingRule(SettlementBuildingKind Kind,
     SettlementTerrainRequirement Terrain, bool RequiresEmployees);

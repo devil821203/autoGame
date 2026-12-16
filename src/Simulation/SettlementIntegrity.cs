@@ -11,9 +11,11 @@ public static class SettlementIntegrity
         return rules;
     }
 
-    public static void ValidateRules(List<SettlementBuildingRule> rules)
+    public static void ValidateRules(List<SettlementBuildingRule> rules, bool enableClinic = false)
     {
-        if (rules.Count is not (8 or 10) || !Enum.GetValues<SettlementBuildingKind>().Take(8).All(k=>rules.Any(r=>r.Kind==k)) ||
+        int baseCount = rules.Count - (enableClinic ? 1 : 0);
+        if (baseCount is not (8 or 10) || rules.Any(rule => rule.Kind == SettlementBuildingKind.Clinic) != enableClinic ||
+            !Enum.GetValues<SettlementBuildingKind>().Take(8).All(k=>rules.Any(r=>r.Kind==k)) ||
             rules.Select(r => r.Kind).Distinct().Count() != rules.Count ||
             rules.Any(r => !Enum.IsDefined(r.Kind) || !Enum.IsDefined(r.Terrain)))
             throw new InvalidDataException("config/settlements/buildings.json: Kind/Terrain must define each building exactly once");
@@ -24,7 +26,7 @@ public static class SettlementIntegrity
         if (w.Settlements.Count == 0 && w.SettlementBuildingRules is null) return;
         if (w.SettlementBuildingRules is null || w.HexMap is null)
             throw new InvalidDataException("Settlements require a hex map and a building rules snapshot");
-        ValidateRules(w.SettlementBuildingRules);
+        ValidateRules(w.SettlementBuildingRules, w.HexMap.DemoClinic?.EnableSettlementClinics == true);
         if (w.Settlements.Count == 0) return;
         if (w.Settlements.Select(s => s.Id).Distinct().Count() != w.Settlements.Count ||
             w.Settlements.Select(s => s.OrganizationId).Distinct().Count() != w.Settlements.Count ||

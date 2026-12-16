@@ -7,6 +7,8 @@ public sealed record DemoClinicRules(BuildingDefinition Building, int TreatmentS
 {
     public const string ConfigurationPath = "life/playable-demo-clinic.json";
     public const string BuildingId = "organization-clinic";
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool EnableSettlementClinics { get; init; }
 }
 public sealed record PaidServiceContract(string ClientId, string ProviderId, ServiceMaterialSource MaterialSource,
     string ServiceId, long Fee, long StartedTick, string LocationId, HexCoord? Position)

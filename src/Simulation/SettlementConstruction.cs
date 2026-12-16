@@ -11,25 +11,40 @@ internal static class SettlementConstruction
             w.SettlementConstructionRules.SingleOrDefault(r => r.Kind == kind) is not { } cost ||
             i.Quantity != 1 || i.SettlementBuildPosition is not { } coord)
             return "Invalid settlement building kind, quantity or position";
-        if (i.OrganizationId is null || i.OrganizationId == s.OrganizationId ||
+        bool publicClinic = kind == SettlementBuildingKind.Clinic && i.OrganizationId == s.OrganizationId &&
+            w.HexMap?.DemoClinic?.EnableSettlementClinics == true;
+        if (publicClinic)
+        {
+            var actor = w.Characters.Single(person => person.Id == i.ActorId);
+            bool authorized = SettlementInfluenceShare.Read(s).Any(share =>
+                share.MeetsPolicyThreshold && share.OrganizationId == actor.OrganizationId) &&
+                w.Organizations.Any(owner => owner.Id == actor.OrganizationId && owner.LeaderId == actor.Id);
+            if (!authorized || s.Buildings.Any(building => building.Kind == SettlementBuildingKind.Clinic))
+                return "須具有聚落政策權且尚無公共醫館。";
+            if (w.HexMap!.Sites.Single(site => site.Id == s.SiteId).Anchor != coord)
+                return "公共醫館須設於聚落中心。";
+        }
+        else if (i.OrganizationId is null || i.OrganizationId == s.OrganizationId || kind == SettlementBuildingKind.Clinic ||
             !w.Organizations.Any(o => o.Id == i.OrganizationId && o.LeaderId == i.ActorId) ||
             w.OrganizationSiteRules is null&&!w.Organizations.Any(o => o.Id == s.OrganizationId && o.LeaderId == i.ActorId))
             return "Sponsor and settlement management permission required";
-        if(w.OrganizationSiteRules is { } siteRules)
+        if(!publicClinic && w.OrganizationSiteRules is { } siteRules)
         {
             var site=w.OrganizationSites.SingleOrDefault(site=>site.OrganizationId==i.OrganizationId&&site.SettlementId==s.Id);
             if(site is null)return "Organization site required before settlement construction";
             if(OrganizationSiteCapacity.Used(w,site)>=OrganizationSiteCapacity.Limit(siteRules,site))return "Organization site building capacity reached";
         }
         var tile = w.HexMap!.Tiles.SingleOrDefault(t => t.Coord == coord);
-        if (tile is null || !s.Territory.Contains(coord) || tile.LocalOrganizationId != s.OrganizationId ||
+        if (tile is null || !s.Territory.Contains(coord) || !publicClinic && tile.LocalOrganizationId != s.OrganizationId ||
             !SettlementPlacement.Allows(w.SettlementBuildingRules!.Single(r => r.Kind == kind), tile) ||
             w.HexMap.Buildings.Any(b => b.Coord == coord && b.Status is BuildingStatus.Complete or BuildingStatus.Constructing))
             return "Invalid building terrain or unavailable settlement land";
-        if (Inventory.Balance(w, i.OrganizationId, "spirit-stone") < cost.Stones ||
-            Inventory.Balance(w, i.OrganizationId, "wood") < cost.Wood) return "Insufficient sponsor construction assets";
-        if (s.Influence.GetValueOrDefault(i.OrganizationId) > long.MaxValue-w.SettlementRules!.BuildingInfluence ||
-            kind == SettlementBuildingKind.Housing && s.PopulationCapacity > int.MaxValue-w.SettlementRules.HousingCapacity)
+        long Available(string item) => publicClinic ? SettlementDailyEconomy.Available(w, s, s.OrganizationId, item) :
+            Inventory.Balance(w, i.OrganizationId!, item);
+        if (Available("spirit-stone") < cost.Stones || Available("wood") < cost.Wood) return "Insufficient sponsor construction assets";
+        var runtime = w.SettlementRules!;
+        if (!publicClinic && s.Influence.GetValueOrDefault(i.OrganizationId!) > long.MaxValue-runtime.BuildingInfluence ||
+            kind == SettlementBuildingKind.Housing && s.PopulationCapacity > int.MaxValue-runtime.HousingCapacity)
             return "Building influence or capacity overflow";
         return null;
     }
@@ -70,12 +85,14 @@ internal static class SettlementConstruction
 
 public static class SettlementConstructionIntegrity
 {
-    public static void ValidateRules(List<SettlementConstructionRule> rules)
+    public static void ValidateRules(List<SettlementConstructionRule> rules, bool enableClinic = false)
     {
         var allowed=new[] { SettlementBuildingKind.Housing,SettlementBuildingKind.Farm,SettlementBuildingKind.Forestry,
             SettlementBuildingKind.Mine,SettlementBuildingKind.Shop,SettlementBuildingKind.Dormitory,SettlementBuildingKind.SeniorDormitory };
-        if(rules.Count is not (5 or 7)||!allowed.Take(5).All(k=>rules.Any(r=>r.Kind==k)) || rules.Select(r=>r.Kind).Distinct().Count()!=rules.Count ||
-            rules.Any(r=>!allowed.Contains(r.Kind)||r.Stones<=0||r.Wood<=0))
+        int baseCount = rules.Count - (enableClinic ? 1 : 0);
+        if(baseCount is not (5 or 7)||!allowed.Take(5).All(k=>rules.Any(r=>r.Kind==k)) || rules.Select(r=>r.Kind).Distinct().Count()!=rules.Count ||
+            rules.Any(rule => rule.Kind == SettlementBuildingKind.Clinic) != enableClinic ||
+            rules.Any(r=>!allowed.Contains(r.Kind) && r.Kind != SettlementBuildingKind.Clinic || r.Stones<=0||r.Wood<=0))
             throw new InvalidDataException("config/settlements/construction.json: Kind must cover five enabled types, Stones/Wood must be positive");
     }
     public static void Validate(WorldState w)
@@ -85,7 +102,8 @@ public static class SettlementConstructionIntegrity
             if(w.SettlementConstruction.Count>0) throw new InvalidDataException("Construction receipts without rules");
             return;
         }
-        ValidateRules(rules);
+        bool settlementClinics = w.HexMap?.DemoClinic?.EnableSettlementClinics == true;
+        ValidateRules(rules, settlementClinics);
         if(w.SettlementRules is null || w.SettlementConstruction.Select(r=>r.Id).Distinct().Count()!=w.SettlementConstruction.Count ||
             w.SettlementConstruction.Select(r=>r.BuildingId).Distinct().Count()!=w.SettlementConstruction.Count)
             throw new InvalidDataException("Invalid settlement construction state");
@@ -97,16 +115,19 @@ public static class SettlementConstructionIntegrity
             bool publicHousing = w.SettlementRules.RankProgression is not null && s is not null && s.OrganizationId == r.SponsorId &&
                 r.Kind == SettlementBuildingKind.Housing && r.Id == SettlementRankProgression.HousingActionId(s.Id) &&
                 w.HexMap!.Sites.Single(site => site.Id == s.SiteId).Anchor == r.Position;
+            bool publicClinic = settlementClinics && r.Kind == SettlementBuildingKind.Clinic && s is not null && s.OrganizationId == r.SponsorId &&
+                w.HexMap!.Sites.Single(site => site.Id == s.SiteId).Anchor == r.Position;
+            bool publicWork = publicHousing || publicClinic;
             if(s is null||b is null||cost is null||b.Kind!=r.Kind||b.Position!=r.Position||r.Tick<=0||r.Tick>w.Clock.Tick||
                 w.SettlementOperationRules is not null&&b.OwnerOrganizationId!=r.SponsorId||
-                r.Stones!=cost.Stones||r.Wood!=cost.Wood||r.Points!=(publicHousing?0:w.SettlementRules.BuildingInfluence)||
-                !publicHousing&&r.SponsorId==s.OrganizationId||!w.Organizations.Any(o=>o.Id==r.SponsorId)||
+                r.Stones!=cost.Stones||r.Wood!=cost.Wood||r.Points!=(publicWork?0:w.SettlementRules.BuildingInfluence)||
+                !publicWork&&r.SponsorId==s.OrganizationId||!w.Organizations.Any(o=>o.Id==r.SponsorId)||
                 w.Ledger.Count(e=>e.ActionId==r.Id&&e.Tick==r.Tick&&e.From==r.SponsorId&&e.To=="consumed"&&
                     e.ResourceId=="spirit-stone"&&e.Quantity==r.Stones&&e.Reason=="SettlementConstruction")!=1||
                 w.Ledger.Count(e=>e.ActionId==r.Id&&e.Tick==r.Tick&&e.From==r.SponsorId&&e.To=="consumed"&&
                     e.ResourceId=="wood"&&e.Quantity==r.Wood&&e.Reason=="SettlementConstruction")!=1||
                 w.SettlementInfluence.Count(d=>d.Id==r.Id&&d.SettlementId==s.Id&&d.OrganizationId==r.SponsorId&&
-                    d.ResourceId=="building:"+b.Id&&d.Quantity==1&&d.Points==r.Points)!=(publicHousing?0:1))
+                    d.ResourceId=="building:"+b.Id&&d.Quantity==1&&d.Points==r.Points)!=(publicWork?0:1))
                 throw new InvalidDataException("Invalid settlement construction source/ownership/influence");
         }
     }

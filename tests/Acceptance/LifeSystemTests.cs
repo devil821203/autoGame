@@ -11,6 +11,67 @@ internal static class LifeSystemTests
     static void Begin(SimulationEngine e,ActionIntent i){e.Submit(i);var r=e.Step(false);Check(r.Single(x=>x.IntentId==i.Id).Accepted,"Rejected "+i.Kind+": "+r.Single(x=>x.IntentId==i.Id).Reason);}
     static void Stock(WorldState w,string owner,string item,long qty)=>w.Ledger.Add(new(w.NextSequence++,0,"test-stock:"+w.NextSequence,"$genesis",owner,item,qty,"Genesis"));
     public static IEnumerable<(string Name,Action Body)> Cases=>new (string,Action)[]{
+        ("QT-D03 a village clinic uses policy authority and the actual public account for care", () =>
+        {
+            var config = GameConfiguration.Find();
+            var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "sect-leader");
+            var world = PlayableDemoScenario.Create("聚落公共醫館", 73419, role, config);
+            var map = world.HexMap!;
+            var firstRegion = map.Regional!.Regions[0];
+            var town = world.Settlements.Single(settlement => map.Sites.Single(site => site.Id == settlement.SiteId).Anchor == firstRegion.Town);
+            int patientIndex = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+            var patient = world.Characters[patientIndex];
+            string sponsor = patient.OrganizationId!;
+            world.Characters[patientIndex] = patient with { HexPosition = firstRegion.Town, DemoLocationId = "town" };
+            town.AutonomousInfluence = 1;
+            Stock(world, sponsor, "wood", 30);
+            Stock(world, town.OrganizationId, "wood", 100);
+            Stock(world, town.OrganizationId, "spirit-stone", 300);
+            Stock(world, patient.Id, "spirit-stone", 100);
+            string physician = world.Characters.First(actor => actor.TestProfession == TestProfession.Physician &&
+                actor.RegionId == firstRegion.Id).Id;
+            Stock(world, physician, "herb", 20);
+            var support = new ActionIntent("village-clinic-support", patient.Id, town.Id, "wood", 10, 0,
+                DecisionSource.Player, ActionKind.SupportSettlement, OrganizationId: sponsor);
+            var project = new ActionIntent("village-clinic-build", patient.Id, town.Id, SettlementBuildingKind.Clinic.ToString(), 1, 0,
+                DecisionSource.Player, ActionKind.BuildSettlement, OrganizationId: town.OrganizationId, SettlementBuildPosition: firstRegion.Town);
+            Check(ActionValidator.Validate(world, project)?.Contains("政策權", StringComparison.Ordinal) == true,
+                "A private visitor could spend the public treasury without local policy authority");
+            var engine = new SimulationEngine(world);
+            var supported = engine.ExecutePlayerActivity(support);
+            Check(supported.Accepted, supported.Reason);
+            var authorized = engine.Snapshot();
+            long privateFunds = Inventory.Balance(authorized, sponsor, "spirit-stone");
+            var built = engine.ExecutePlayerActivity(project);
+            Check(built.Accepted, built.Reason);
+            var operating = WorldCodec.Clone(engine.Snapshot());
+            var build = operating.SettlementConstruction.Single(item => item.Id == project.Id);
+            Check(build.SponsorId == town.OrganizationId && build.Points == 0 &&
+                Inventory.Balance(operating, sponsor, "spirit-stone") == privateFunds &&
+                operating.Ledger.Count(entry => entry.ActionId == project.Id && entry.From == town.OrganizationId &&
+                    entry.Reason == "SettlementConstruction") == 2, "Public construction drew private funds or granted new control");
+            int providerIndex = operating.Characters.FindIndex(actor => actor.Id == physician);
+            var provider = operating.Characters[providerIndex] with
+            {
+                HexPosition = firstRegion.Town, DemoLocationId = "town"
+            };
+            operating.Characters[providerIndex] = provider;
+            operating.Characters[patientIndex] = operating.Characters[patientIndex] with { Health = 65 };
+            Check(DemoClinicActions.AtPhysician(operating, provider)?.SettlementId == town.Id,
+                "An actual village physician could not operate the funded public clinic");
+            const ServiceMaterialSource source = ServiceMaterialSource.Provider;
+            var request = new ActionIntent("public-clinic-care", patient.Id, provider.Id, "medical", 1, 0, DecisionSource.Player,
+                ActionKind.RequestLifeService, LimitPrice: PaidLifeServices.Quote(operating, "medical", source), ServiceMaterials: source)
+                { ClinicId = build.BuildingId };
+            engine = new(operating);
+            var treated = engine.ExecutePlayerActivity(request);
+            Check(treated.Accepted, treated.Reason);
+            var receipt = WorldCodec.Clone(engine.Snapshot());
+            Check(receipt.PaidServiceReceipts.Single(item => item.ActionId == request.Id).Success &&
+                receipt.Ledger.Count(entry => entry.ActionId == request.Id && entry.From == town.OrganizationId &&
+                    entry.Reason == DemoClinicActions.OperatingReason) == 1,
+                "Public care did not use genuine town operating supplies exactly once");
+        }),
         ("QT-D03 funded clinic admits a real physician, uses supplies and refunds interrupted patient contracts", () =>
         {
             var config = GameConfiguration.Find();
