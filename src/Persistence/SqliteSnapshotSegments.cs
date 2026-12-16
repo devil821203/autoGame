@@ -9,9 +9,8 @@ internal static class SqliteSnapshotSegments
     // Part of the container format. Individual rows stay well below SQLite's value limit.
     internal const int SegmentSize = 4 * 1024 * 1024;
 
-    internal sealed class Writer(NativeSqlite db, Action<string>? checkpoint, bool compress = false) : PayloadStream
+    internal sealed class Writer(NativeSqlite db, Action<string>? checkpoint, bool compress = false) : PayloadStream(compress)
     {
-        private readonly byte[]? compressed = compress ? new byte[SegmentSize] : null;
         private NativeSqlite.Statement? insert;
         private long sequence;
         public override bool CanWrite => true;
@@ -20,6 +19,7 @@ internal static class SqliteSnapshotSegments
 
         public override void Write(ReadOnlySpan<byte> source)
         {
+            ThrowIfDisposed();
             while (!source.IsEmpty)
             {
                 if (Buffered == SegmentSize) WriteSegment();
@@ -35,14 +35,15 @@ internal static class SqliteSnapshotSegments
         {
             if (insert is null)
             {
-                db.Exec(compress
+                db.Exec(CompressionBuffer is not null
                     ? "PRAGMA user_version=3; CREATE TABLE snapshot_segments (sequence INTEGER PRIMARY KEY CHECK(sequence>=0), data BLOB NOT NULL, codec INTEGER NOT NULL CHECK(codec IN (0,1)));"
                     : "PRAGMA user_version=2; CREATE TABLE snapshot_segments (sequence INTEGER PRIMARY KEY CHECK(sequence>=0), data BLOB NOT NULL);");
-                insert = db.Prepare(compress ? "INSERT INTO snapshot_segments VALUES(?1,?2,?3);" : "INSERT INTO snapshot_segments VALUES(?1,?2);");
+                insert = db.Prepare(CompressionBuffer is not null ? "INSERT INTO snapshot_segments VALUES(?1,?2,?3);" : "INSERT INTO snapshot_segments VALUES(?1,?2);");
             }
             Hash.AppendData(Buffer, 0, Buffered);
             insert.Bind(1, sequence++);
-            if (compressed is not null && BrotliEncoder.TryCompress(Buffer.AsSpan(0, Buffered), compressed, out int size, quality: 1, window: 22) &&
+            if (CompressionBuffer is { } compressed &&
+                BrotliEncoder.TryCompress(Buffer.AsSpan(0, Buffered), compressed.AsSpan(0, SegmentSize), out int size, quality: 1, window: 22) &&
                 size < Buffered)
             {
                 insert.BindBlob(2, compressed, size);
@@ -51,7 +52,7 @@ internal static class SqliteSnapshotSegments
             else
             {
                 insert.BindBlob(2, Buffer, Buffered);
-                if (compress) insert.Bind(3, 0);
+                if (CompressionBuffer is not null) insert.Bind(3, 0);
             }
             if (insert.Row()) throw new InvalidDataException("Unexpected SQLite segment insert result");
             insert.Reset();
@@ -61,6 +62,7 @@ internal static class SqliteSnapshotSegments
 
         internal void Complete(string version, string contentHash, string provider)
         {
+            ThrowIfDisposed();
             bool segmented = insert is not null;
             if (segmented)
             {
@@ -84,14 +86,20 @@ internal static class SqliteSnapshotSegments
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) insert?.Dispose();
-            base.Dispose(disposing);
+            try
+            {
+                if (disposing) insert?.Dispose();
+            }
+            finally
+            {
+                insert = null;
+                base.Dispose(disposing);
+            }
         }
     }
 
-    internal sealed class Reader(NativeSqlite.Statement rows, long expectedSize, string expectedHash, bool compressedFormat = false) : PayloadStream
+    internal sealed class Reader(NativeSqlite.Statement rows, long expectedSize, string expectedHash, bool compressedFormat = false) : PayloadStream(compressedFormat)
     {
-        private readonly byte[]? compressed = compressedFormat ? new byte[SegmentSize] : null;
         private long sequence;
         private int offset;
         private bool finished;
@@ -101,6 +109,7 @@ internal static class SqliteSnapshotSegments
 
         public override int Read(Span<byte> destination)
         {
+            ThrowIfDisposed();
             if (destination.IsEmpty || finished) return 0;
             if (offset == Buffered)
             {
@@ -127,6 +136,7 @@ internal static class SqliteSnapshotSegments
 
         private void ReadSegment()
         {
+            var compressed = CompressionBuffer;
             long codec = compressed is null ? 0 : rows.Integer(2);
             if (codec == 0)
             {
@@ -138,18 +148,20 @@ internal static class SqliteSnapshotSegments
                 throw new InvalidDataException("Invalid compressed SQLite snapshot segment descriptor");
             rows.CopyBlob(1, compressed!, size);
             using var decoder = new BrotliDecoder();
-            var status = decoder.Decompress(compressed.AsSpan(0, size), Buffer.AsSpan(0, Buffered), out int consumed, out int decoded);
+            var status = decoder.Decompress(compressed!.AsSpan(0, size), Buffer.AsSpan(0, Buffered), out int consumed, out int decoded);
             if (status != OperationStatus.Done || consumed != size || decoded != Buffered)
                 throw new InvalidDataException("Invalid compressed SQLite snapshot segment data");
         }
     }
 
-    internal abstract class PayloadStream : Stream
+    internal abstract class PayloadStream(bool compress) : Stream
     {
-        protected readonly byte[] Buffer = new byte[SegmentSize];
         protected readonly IncrementalHash Hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        protected readonly byte[] Buffer = ArrayPool<byte>.Shared.Rent(SegmentSize);
+        protected readonly byte[]? CompressionBuffer = compress ? ArrayPool<byte>.Shared.Rent(SegmentSize) : null;
         protected int Buffered;
         protected long Size;
+        private bool disposed;
         public override bool CanRead => false;
         public override bool CanSeek => false;
         public override bool CanWrite => false;
@@ -160,9 +172,16 @@ internal static class SqliteSnapshotSegments
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();
+        protected void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(disposed, this);
         protected override void Dispose(bool disposing)
         {
-            if (disposing) Hash.Dispose();
+            if (disposing && !disposed)
+            {
+                disposed = true;
+                Hash.Dispose();
+                ArrayPool<byte>.Shared.Return(Buffer, clearArray: true);
+                if (CompressionBuffer is not null) ArrayPool<byte>.Shared.Return(CompressionBuffer, clearArray: true);
+            }
             base.Dispose(disposing);
         }
     }
