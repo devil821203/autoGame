@@ -321,6 +321,36 @@ internal static class EventDecisionTests
             var resumed=new SimulationEngine(WorldCodec.Clone(w),new EmptyPlanner());e.AdvanceTo(600,true);resumed.AdvanceTo(600,true);
             Check(WorldCodec.Digest(e.Snapshot())==WorldCodec.Digest(resumed.Snapshot()),"Independent deferred continuation differs");
         }),
+        ("R02 an earlier ready NPC replaces the later decision wake exactly once across save continuation", () =>
+        {
+            var world = LifeEventScenario.Create();
+            var time = world.Time!.DiscreteEvents!;
+            world.Time.EventDecisions!.Ready.Clear();
+            const string actor = "npc:00", drain = "$decision-drain";
+            long now = time.WorldTime;
+            var scheduler = new EventScheduler(time);
+            var late = scheduler.Schedule(now + 1, SimulationEventKind.DecisionDrain, drain);
+            EventDecisions.Request(world, actor, DecisionTrigger.KnownNotification);
+            var planner = new EmptyPlanner();
+            var engine = new SimulationEngine(world, planner);
+            Check(engine.AdvanceTo(now, true).Reason == AdvanceStopReason.TargetReached && planner.Actors.SequenceEqual(new[] { actor }),
+                "The earlier notification did not wake its actor exactly once.");
+            var saved = WorldCodec.Clone(engine.Snapshot());
+            Check(saved.Time!.DiscreteEvents!.Versions[drain] > late.Version,
+                "The later decision wake remained live after an earlier notification.");
+            var resumed = new SimulationEngine(saved, planner);
+            var expired = resumed.AdvanceTo(late.DueAt, true);
+            Check(expired.Discarded == 1 && planner.Actors.SequenceEqual(new[] { actor }) &&
+                resumed.Snapshot().Time!.DiscreteEvents!.ConsumedEventIds.Contains(late.EventId),
+                "The later wake was lost, handled twice or unexpectedly ran after restoring the snapshot.");
+
+            var duplicate = scheduler.Schedule(now + 2, SimulationEventKind.DecisionDrain, drain);
+            var olderSave = new SimulationEngine(WorldCodec.Clone(world), new EmptyPlanner());
+            olderSave.AdvanceTo(now, true);
+            Check(olderSave.AdvanceTo(duplicate.DueAt, true).Discarded == 2 &&
+                olderSave.Snapshot().Time!.DiscreteEvents!.ConsumedEventIds.Contains(duplicate.EventId),
+                "Previously saved duplicate waits were not retired before resuming decisions.");
+        }),
         ("R3 targeted notification invalidates idle retry without duplicating it",()=>{
             var w=Fresh();var p=new EmptyPlanner();var e=new SimulationEngine(w,p);e.AdvanceTo(0,true);w=e.Snapshot();
             string id=p.Actors[0];var events=w.Time!.DiscreteEvents!;

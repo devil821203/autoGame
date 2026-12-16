@@ -171,17 +171,25 @@ public sealed partial class SimulationEngine
     }
     private void ScheduleReadyDecisions(EventScheduler queue, bool autonomous)
     {
-
+        const string drainId = "$decision-drain";
         var events = state.Time!.DiscreteEvents!;
         var decisions = state.Time.EventDecisions;
         if (decisions is null || decisions.Ready.Count == 0 ||
             !autonomous && !state.PlayerAutoSchedule &&
             !state.Characters.Any(actor => AutonomousDecisions.RequiresManualPlayerCare(state, actor))) return;
-        var pending=events.Pending.SingleOrDefault(e=>e.CorrelationId=="$decision-drain"&&e.Version==events.Versions[e.CorrelationId]);
+        long version = events.Versions.GetValueOrDefault(drainId);
+        long? pendingAt = null;
+        bool duplicate = false;
+        foreach (var scheduled in events.Pending)
+        {
+            if (scheduled.CorrelationId != drainId || scheduled.Version != version) continue;
+            duplicate |= pendingAt.HasValue;
+            pendingAt = Math.Min(pendingAt ?? scheduled.DueAt, scheduled.DueAt);
+        }
         long now = events.WorldTime;
         long earliest = decisions.BudgetTick == state.Clock.Tick && decisions.BudgetUsed >= state.Rules.DecisionBudget
             ? Math.Max(now,checked((state.Clock.Tick + 1) * DiscreteTime.SecondsPerStep(state))) : now;
-        if (pending is not null && pending.DueAt <= earliest) return;
+        if (!duplicate && pendingAt <= earliest) return;
         var actors = state.Characters.ToDictionary(actor => actor.Id, StringComparer.Ordinal);
         var readiness = new EventDecisions.Readiness(state, autonomous);
         long? due = null;
@@ -191,9 +199,14 @@ public sealed partial class SimulationEngine
             if (due is null || candidate < due.Value) due = candidate;
             if (due == earliest) break;
         }
-        // A completion can make an older request ready before a previously queued budget wake.
-        if (due is null || pending is not null && pending.DueAt <= due.Value) return;
-        queue.Schedule(due.Value, SimulationEventKind.DecisionDrain, "$decision-drain");
+        if (!duplicate && (due is null || pendingAt <= due)) return;
+        // Replace a later wake when work becomes ready early, including schedules saved with duplicate wakes.
+        if (pendingAt is { } oldDue)
+        {
+            queue.Cancel(drainId);
+            due = Math.Min(due ?? oldDue, oldDue);
+        }
+        queue.Schedule(due!.Value, SimulationEventKind.DecisionDrain, drainId);
     }
 
     private void SyncTrainingEvents(EventScheduler queue)
