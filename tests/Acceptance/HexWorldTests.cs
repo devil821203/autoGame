@@ -845,10 +845,11 @@ internal static class HexWorldTests
                 "The funded sale did not conserve held reserves, buyer goods, and selling revenue");
 
             var journeyWorld = WorldCodec.Clone(market);
+            journeyWorld.SectFacilities = journeyWorld.SectFacilities! with { ReservedHerbs = checked((int)held + 1) };
             journeyWorld.Characters[sellerIndex] = leader with { HexPosition = region.Resource, DemoLocationId = "grove" };
             var traveler = journeyWorld.Characters[sellerIndex];
             Check(MarketOrderDecisions.SectHerbOrder(journeyWorld, traveler, DecisionSource.Npc) is null,
-                "A fresh visit did not delay another survey");
+                "A fresh visit with too little surplus did not delay another survey");
             var journey = new SimulationEngine(journeyWorld);
             long step = DiscreteTime.SecondsPerStep(journeyWorld);
             long revisit = duration + step * journeyWorld.Time!.Rules.TicksPerDay *
@@ -871,6 +872,38 @@ internal static class HexWorldTests
                 arrived.Time!.MarketOrders!.Knowledge[traveler.Id][region.MarketOwner + ":herb"].Bids.Length == 0 &&
                 Inventory.Balance(arrived, owner, "herb") >= held && arrived.Time.MarketOrders.Fills.Count == 0,
                 "An actual trip into an empty market invented a buy order or moved reserved herbs");
+
+            var supply = WorldCodec.Clone(traded);
+            var home = RegionGeometry.Resolve(supply.HexMap!, leader, "sect")!.Value;
+            supply.Characters[sellerIndex] = leader = supply.Characters[sellerIndex] with { HexPosition = home, DemoLocationId = "sect" };
+            var acceptance = DemoMarketTransport.SectHerbReplenishment(supply, leader, DecisionSource.Npc);
+            Check(acceptance is { Kind: ActionKind.AcceptSectWork }, "A depleted treasury with known demand did not start normal sect work");
+            var supplyEngine = new SimulationEngine(supply);
+            supplyEngine.Submit(acceptance!);
+            supplyEngine.AdvanceTo(2 * duration + 2 * step);
+            var work = supplyEngine.Snapshot();
+            leader = work.Characters[sellerIndex];
+            var toGrove = DemoMarketTransport.SectHerbReplenishment(work, leader, DecisionSource.Npc);
+            Check(toGrove is { Kind: ActionKind.Travel, TargetId: "grove" } &&
+                work.SectWorkAssignments.Any(item => item.ActorId == leader.Id && item.ProductId == "herb"),
+                "Replenishment travel bypassed the paid work assignment");
+            supplyEngine.Submit(toGrove!);
+            long workTravel = HexNavigation.Duration(work, leader, toGrove!.TargetId);
+            supplyEngine.AdvanceTo(2 * duration + (workTravel + 4) * step);
+            var atGrove = supplyEngine.Snapshot();
+            leader = atGrove.Characters[sellerIndex];
+            var gather = DemoMarketTransport.SectHerbReplenishment(atGrove, leader, DecisionSource.Npc);
+            Check(leader.HexPosition == region.Resource && gather is { Kind: ActionKind.SectGather },
+                "Arrival did not use the real local herbal work command");
+            supplyEngine.Submit(gather!);
+            supplyEngine.AdvanceTo(supplyEngine.WorldTimeSeconds!.Value + (atGrove.Rules.GatherTicks + 2) * step);
+            var replenished = supplyEngine.Snapshot();
+            Check(replenished.SectWorkReceipts.Any(row => row.Id == gather!.Id && row.Success) &&
+                Inventory.Balance(replenished, owner, "herb") == held + 1 &&
+                Inventory.Balance(replenished, region.ResourceOwner, "herb") ==
+                    Inventory.Balance(atGrove, region.ResourceOwner, "herb") - 1 &&
+                replenished.Time!.MarketOrders!.Fills.Count == 1,
+                "The new work generated inventory without depleting the actual grove or created a sale before returning");
         }),
         ("S07 a local buyer funds an observed wildlife hunt and the resulting hide trades once", () =>
         {

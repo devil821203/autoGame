@@ -19,6 +19,8 @@ public static class MarketOrderIntegrity
             throw new InvalidDataException("economy/playable-demo-surplus-bid-ratio.json: expected ratio above zero through 10");
         if (r?.DemoMarketSurveyBatches is < 1 or > 10)
             throw new InvalidDataException("economy/playable-demo-market-survey-batches.json: expected 1 through 10 surplus batches");
+        if (r?.DemoSectHerbReplenishmentBatch is < 1 or > 10)
+            throw new InvalidDataException("economy/playable-demo-sect-herb-replenishment-batch.json: expected 1 through 10 herbs");
         if (r?.DemoMedicineOfferReserve is < 1 or > 100)
             throw new InvalidDataException("economy/playable-demo-medicine-offer-reserve.json: expected 1 through 100 doses");
         if (r?.DemoMedicineOfferIntervalDays is < 1 or > 120 ||

@@ -25,7 +25,7 @@ internal static class MarketOrderDecisions
             order.Phase is MarketOrderPhase.Open or MarketOrderPhase.Submitting))
             return null;
         if (here is null)
-            return DemoMarketTransport.SectHerbMarketVisit(world, actor, source, market, local);
+            return DemoMarketTransport.SectHerbMarketVisit(world, actor, source, market, local, available);
         decimal minimum = MarketOrders.Reference(world, local.Id, herbs) * ratio;
         var bid = market.Orders.Values.Where(order => order.OwnerId != sect.OrganizationId && order.VenueId == local.Id &&
             order.ResourceId == herbs && order.Side == MarketOrderSide.Buy && order.Phase == MarketOrderPhase.Open &&

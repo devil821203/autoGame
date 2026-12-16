@@ -714,3 +714,5 @@ economy/playable-demo-frontier-commerce.json 以分區群系配置開局幣60、
 - `settlements/playable-demo-attached-village.json` 的 `HouseHiredWorkers` 是布林設定，新 Demo 啟用，舊快照缺欄時停用。合格成人受僱且宿舍沒有空位時，可入住同組織已完成附屬村落，床位依原 `PopulationCapacity` 與具名住戶共用。以實際招募來源、薪資帳及居住收據保存，沿原僱用費及至少 10 日薪資門檻。
 
 - `economy/playable-demo-sect-herb-market-visits.json` 為 Demo 布林設定，新世界啟用。持有未保留餘料的宗門首領可在既有掛單到期天數後，再訪已知同區市集詢價，實際抵達才讀有效買盤。既有掛單、工作責任與正常旅途條件仍有效，舊快照缺開關時保留原行為。
+
+- `economy/playable-demo-sect-herb-replenishment-batch.json`。Demo 候選 3 份，允許 1～10。宗門有親自取得且仍有效的合理買盤時，宗主可按原宗門工作、權限和體力從實地補足可售餘量。既有保留庫存、一般資源來源及成交通過原驗證，舊快照缺參數時不另補貨。

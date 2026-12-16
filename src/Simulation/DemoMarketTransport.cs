@@ -5,12 +5,14 @@ namespace Cultivation.Simulation;
 internal static class DemoMarketTransport
 {
     internal static ActionIntent? SectHerbMarketVisit(WorldState world, CharacterState actor, DecisionSource source,
-        MarketOrderState market, MarketVenue venue)
+        MarketOrderState market, MarketVenue venue, long surplus = 0)
     {
         if (!market.Settings.Rules.DemoSectHerbMarketVisits || actor.SeverelyInjured ||
             !world.Organizations.Any(org => org.Id == actor.OrganizationId && org.LeaderId == actor.Id) ||
             market.Knowledge.GetValueOrDefault(actor.Id)?.GetValueOrDefault(venue.Id + ":herb") is not { } prior ||
-            !SectHerbSurveyDue(world, market, prior) || LocalDuty(world, actor, source))
+            (!SectHerbSurveyDue(world, market, prior) &&
+                !(market.Settings.Rules.DemoSectHerbReplenishmentBatch is int batch && surplus >= batch &&
+                  UsefulSectHerbQuote(world, market.Settings.Rules, prior))) || LocalDuty(world, actor, source))
             return null;
         return Trip(world, actor, source, venue.LocationId, "前往曾造訪的本區市集詢問宗門餘藥行情");
     }
@@ -26,6 +28,44 @@ internal static class DemoMarketTransport
     private static bool SectHerbSurveyDue(WorldState world, MarketOrderState market, KnownOrderBook prior) =>
         MarketOrders.Now(world) - prior.ObservedAt >=
         checked((long)market.Settings.Rules.DefaultExpiryDays * world.Time!.Rules.TicksPerDay * DiscreteTime.SecondsPerStep(world));
+
+    internal static ActionIntent? SectHerbReplenishment(WorldState world, CharacterState actor, DecisionSource source)
+    {
+        if (source != DecisionSource.Npc || actor is not { Position: OrganizationPosition.Leader, Hostile: false,
+                Health: >= 30, SeverelyInjured: false } ||
+            world.SectFacilities is not { } sect || sect.OrganizationId != actor.OrganizationId ||
+            world.Time?.MarketOrders is not { Settings.Rules: { DemoSectHerbSales: true, DemoSectHerbReplenishmentBatch: int batch } rules } market ||
+            world.HexMap?.Regional?.Regions.FirstOrDefault() is not { } region || region.Id != actor.RegionId ||
+            !world.Organizations.Any(org => org.Id == sect.OrganizationId && org.LeaderId == actor.Id) ||
+            Inventory.Balance(world, region.ResourceOwner, "herb") <= 0)
+            return null;
+        long surplus = MarketOrders.SellableStock(world, sect.OrganizationId, "herb");
+        if (surplus >= batch || LocalDuty(world, actor, source) ||
+            market.Settings.Rules.Venues.FirstOrDefault(venue => venue.Id == region.MarketOwner) is not { } local)
+            return null;
+
+        var prior = market.Knowledge.GetValueOrDefault(actor.Id)?.GetValueOrDefault(local.Id + ":herb");
+        if (MarketOrders.IsAtVenue(world, actor, local) && (prior is null || SectHerbSurveyDue(world, market, prior)))
+            prior = MarketOrders.Observe(world, actor.Id, local.Id, "herb");
+        if (prior is null || !UsefulSectHerbQuote(world, rules, prior))
+            return surplus == 0 && !MarketOrders.IsAtVenue(world, actor, local)
+                ? SectHerbMarketVisit(world, actor, source, market, local) : null;
+
+        bool assigned = world.SectWorkAssignments.Any(work => work.ActorId == actor.Id &&
+            work.OrganizationId == sect.OrganizationId && work.ProductId == "herb");
+        var kind = assigned ? ActionKind.SectGather : ActionKind.AcceptSectWork;
+        var action = new ActionIntent($"sect-herb-restock:{actor.Id}:{world.NextSequence}", actor.Id,
+            assigned ? "grove" : sect.OrganizationId, "herb", 1, 0, source, kind,
+            "依親自取得的有效藥材買盤，透過宗門採藥補充有限餘料");
+        if (ActionValidator.Validate(world, action) is null) return action;
+        return ActionValidator.ValidateForTravel(world, action) is null
+            ? Trip(world, actor, source, assigned ? "grove" : "sect", action.DecisionDetail!)
+            : null;
+    }
+
+    private static bool UsefulSectHerbQuote(WorldState world, OrderBookRules rules, KnownOrderBook prior) =>
+        prior.ExpiresAt > MarketOrders.Now(world) && prior.ReferencePrice > 0 && rules.DemoSurplusBidRatio is { } ratio &&
+        prior.Bids.Any(bid => bid.Quantity > 0 && bid.Price >= prior.ReferencePrice * ratio);
 
     internal static ActionIntent? Choose(WorldState world, CharacterState actor, DecisionSource source)
     {
