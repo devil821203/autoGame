@@ -46,21 +46,25 @@ public static class PlayableDemoScenario
                 world.Ledger.Add(new(world.NextSequence++, 0, settlement.Id + ":opening-food", "$genesis",
                     settlement.OrganizationId, "food", rules.InitialSettlementFood, "Genesis"));
         if (!oldSave && rules.CooksPerTown > 0 && world.HexMap?.Regional is { } regional)
+        {
+            const string residentPrefix = "demo-resident:";
+            int profiledResidents = checked(regional.Regions.Count *
+                configuration.Read<PopulationSetup>("characters/playable-demo-population.json").TownHouseholds.Length);
             foreach (var town in regional.Regions.Select(region => region.Town))
                 for (int hired = 0; hired < rules.CooksPerTown; hired++)
                 {
-                    int index = world.Characters.FindIndex(actor => actor.Id.StartsWith("demo-resident:", StringComparison.Ordinal) &&
-                        actor.HexPosition == town && actor.TestProfession == TestProfession.None && actor.LifeSkills is not null);
+                    int index = world.Characters.FindIndex(actor => actor.HexPosition == town &&
+                        actor is { TestProfession: TestProfession.None, OrganizationId: null, Hostile: false, LifeSkills: not null } &&
+                        actor.Id.StartsWith(residentPrefix, StringComparison.Ordinal) &&
+                        int.TryParse(actor.Id.AsSpan(residentPrefix.Length), out int residentNumber) && residentNumber >= profiledResidents);
                     if (index < 0) break;
                     var cook = world.Characters[index] with { TestProfession = TestProfession.Cook };
                     world.Characters[index] = cook;
-                    var site = world.HexMap.Sites.FirstOrDefault(site => site.Anchor == town && site.Kind is SiteKind.Town or SiteKind.City);
-                    if (site is null || world.Settlements.SingleOrDefault(settlement => settlement.SiteId == site.Id) is not { } settlement) continue;
-                    long allocation = Math.Min(rules.CookWorkingCapital, Inventory.Balance(world, settlement.OrganizationId, "spirit-stone"));
-                    if (allocation > 0)
-                        world.Ledger.Add(new(world.NextSequence++, 0, $"cook-capital:{cook.Id}", settlement.OrganizationId,
-                            cook.Id, "spirit-stone", allocation, "CookWorkingCapital"));
+                    if (rules.CookWorkingCapital > 0)
+                        world.Ledger.Add(new(world.NextSequence++, 0, $"cook-capital:{cook.Id}", "$genesis",
+                            cook.Id, "spirit-stone", rules.CookWorkingCapital, "Genesis"));
                 }
+        }
     }
 
     private static WorldState CreateWorld(string name, ulong? seed, DemoStartingRole role, GameConfiguration config,

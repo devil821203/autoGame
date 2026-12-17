@@ -64,7 +64,8 @@ internal static class SpecialistServiceTests
         ("Six specialists replace active alchemists without changing population or legacy saves", () =>
         {
             var old = TimeScenario.Create(); int count = old.Characters.Count; var w = MedicineOnlyProfile.ApplyFresh(old);
-            foreach (var role in Enum.GetValues<TestProfession>().Where(r => r != TestProfession.None)) Check(w.Characters.Count(c => c.TestProfession == role) == 1, "Role count wrong " + role);
+            foreach (var role in Enum.GetValues<TestProfession>().Where(role => role is not (TestProfession.None or TestProfession.Cook)))
+                Check(w.Characters.Count(c => c.TestProfession == role) == 1, "Role count wrong " + role);
             Check(w.Characters.Count == count && w.Characters.All(c => c.Aspiration != Aspiration.Alchemy && c.Identity != CharacterIdentity.Alchemist) && !w.Aspirations.Any(a => a.Id == Aspiration.Alchemy), "Active alchemist retained/population changed");
             var restored = WorldCodec.Clone(w); Check(restored.SpecialistRules is not null && restored.PaidServiceRules is not null, "Service snapshot lost");
             Check(TimeScenario.Create().Characters.Any(c => c.Aspiration == Aspiration.Alchemy), "Legacy fixture was overwritten");

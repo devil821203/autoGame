@@ -11,7 +11,7 @@ public partial class Main
         try
         {
             CreateMortalCultivationWorld(); var w = engine.Snapshot();
-            foreach (var role in Enum.GetValues<TestProfession>().Where(r => r != TestProfession.None))
+            foreach (var role in Enum.GetValues<TestProfession>().Where(role => role is not (TestProfession.None or TestProfession.Cook)))
                 if (w.Characters.Count(a => a.TestProfession == role) != 1) throw new Exception("Missing specialist " + role);
             var doctor = w.Characters.Single(a => a.TestProfession == TestProfession.Physician);
             w.PlayerAutoSchedule = false;

@@ -9,7 +9,8 @@ internal static class DemoEssenceTests
         ("ES eating caps essence, debits inventory once and survives serialization", EatOnce),
         ("ES earliest legacy upgrade installs rules without awarding stock or essence", Upgrade),
         ("ES cooking the same recipe at two skill levels settles real ingredients and grades", Quality),
-        ("ES a town cook purchases ingredients and sells the produced dish", TownCook)
+        ("ES a town cook purchases ingredients and sells the produced dish", TownCook),
+        ("ES meal speed and conversion remain separate across an active-work reload", TrainingEffect)
     ];
 
     private static WorldState Opening()
@@ -28,7 +29,7 @@ internal static class DemoEssenceTests
         {
             world.Characters[index] = world.Characters[index] with { DemoEssence = amount };
             var intent = new ActionIntent("essence-test-train", world.ControlledCharacterId, world.ControlledCharacterId,
-                "Physique", 1, 0, DecisionSource.Player, ActionKind.TrainMortalAttribute);
+                nameof(MortalAttribute.Strength), 1, 0, DecisionSource.Player, ActionKind.TrainMortalAttribute);
             if (ActionValidator.Validate(world, intent)?.Contains("精元不足") != true)
                 throw new InvalidOperationException("Training did not explain the essence shortfall.");
         }
@@ -117,5 +118,50 @@ internal static class DemoEssenceTests
             !after.Ledger.Any(row => cooks.Contains(row.To) && row.ResourceId == recipe.Output && row.Reason == "LifeProduced") ||
             !after.Ledger.Any(row => cooks.Contains(row.From) && row.ResourceId == recipe.Output && row.Reason == "SettlementShopGoods"))
             throw new InvalidOperationException("The town cook did not complete the stocked, paid supply chain.");
+    }
+
+    private static void TrainingEffect()
+    {
+        var plain = Train(null);
+        var speed = Train(new(0, 1800, 1.2m, 1));
+        var efficient = Train(new(0, 1800, 1, 1.2m));
+        if (speed.Duration >= plain.Duration || speed.Gain != plain.Gain || efficient.Duration != plain.Duration ||
+            efficient.Gain != plain.Gain * 1.2m)
+            throw new InvalidOperationException("Speed modified experience or conversion modified work duration.");
+
+        static (long Duration, decimal Gain) Train(DemoMealEffect? effect)
+        {
+            var world = Opening();
+            string player = world.ControlledCharacterId;
+            int index = world.Characters.FindIndex(actor => actor.Id == player);
+            var rules = world.Time!.DemoEssence!;
+            if (effect is not null)
+            {
+                rules.Effects["herb-soup"] = effect;
+                world.Characters[index] = world.Characters[index] with { DemoMeal = new("herb-soup", effect.Seconds, effect) };
+            }
+            var engine = new SimulationEngine(world);
+            engine.Submit(new("essence-training-effects", player, player, nameof(MortalAttribute.Strength),
+                1, 0, DecisionSource.Player, ActionKind.TrainMortalAttribute));
+            engine.AdvanceTo(0);
+            var running = engine.Snapshot();
+            long due = running.MortalTrainingWork.Single(work => work.Intent.ActorId == player).DueAtSeconds!.Value;
+            var resumed = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(running)));
+            engine.AdvanceTo(due);
+            resumed.AdvanceTo(due);
+            var completed = engine.Snapshot();
+            var actor = completed.Characters[index];
+            if (actor.DemoEssence != rules.Initial - rules.TrainingCost ||
+                WorldCodec.Digest(completed) != WorldCodec.Digest(resumed.Snapshot()))
+                throw new InvalidOperationException("Training essence charged incorrectly after reloading active work.");
+            if (effect is not null)
+            {
+                resumed.AdvanceTo(effect.Seconds);
+                var expired = resumed.Snapshot();
+                if (DemoActiveMeal.At(expired, expired.Characters[index]) is not null)
+                    throw new InvalidOperationException("Meal effect remained active after its world deadline.");
+            }
+            return (due, actor.MortalCultivation!.Experience.GetValueOrDefault(MortalAttribute.Strength));
+        }
     }
 }
