@@ -7,6 +7,7 @@ namespace Cultivation.Presentation;
 public partial class GovernancePanel : VBoxContainer
 {
     public bool PlayerKnowledgeOnly { get; init; }
+    public bool PolicyOnly { get; init; }
     internal string DisplayText => details.Text;
     internal string RewardStatus => rewardStatus.Text;
     public Func<WorldState> ReadWorld { get; set; } = null!;
@@ -20,9 +21,12 @@ public partial class GovernancePanel : VBoxContainer
     private string[] rewardIds = [];
     private OrganizationCreedDefinition[] creedChoices = [];
     private string? creedOrganization;
+    private string? editedPolicyOrganization;
+
+    internal void BeginPolicyEdit() => editedPolicyOrganization = null;
     public override void _Ready()
     {
-        AddChild(new Label { Text = "在社交情境使用。政策僅由領導者設定；任務限制於發布時生效。" });
+        AddChild(new Label { Text = PolicyOnly ? "所屬組織的招募及任務政策" : "在社交情境使用。政策僅由領導者設定；任務限制於發布時生效。" });
         organizations = new OptionButton(); AddChild(organizations);
         organizations.ItemSelected += _ => Refresh(ReadWorld());
         applications = new CheckBox { Text = "開放主動申請（NPC 自主評估）" }; AddChild(applications);
@@ -33,8 +37,11 @@ public partial class GovernancePanel : VBoxContainer
         AddChild(creeds);
         var policies = new HFlowContainer(); AddChild(policies);
         Button(policies, "套用政策", ActionKind.SetOrganizationPolicy);
-        Button(policies, "玩家申請加入", ActionKind.ApplyToOrganization);
-        Button(policies, "玩家退出", ActionKind.LeaveOrganization);
+        if (!PolicyOnly)
+        {
+            Button(policies, "玩家申請加入", ActionKind.ApplyToOrganization);
+            Button(policies, "玩家退出", ActionKind.LeaveOrganization);
+        }
         members = new OptionButton(); AddChild(members);
         rewardGoods = new OptionButton { Name = "MemberWelfareGoods", Visible = false };
         AddChild(rewardGoods);
@@ -45,6 +52,12 @@ public partial class GovernancePanel : VBoxContainer
         Button(actions, "任命長老", ActionKind.PromoteMember); Button(actions, "降為成員", ActionKind.DemoteMember);
         Button(actions, "逐出組織", ActionKind.ExpelMember); Button(actions, "發放獎勵／福利", ActionKind.RewardMember);
         Button(actions, "提名繼任者（須對方同意）", ActionKind.InviteSuccessor);
+        if (PolicyOnly)
+        {
+            members.Hide();
+            reward.GetParent<Control>().Hide();
+            actions.Hide();
+        }
         rewardStatus = new Label { Visible = false, AutowrapMode = TextServer.AutowrapMode.WordSmart };
         AddChild(rewardStatus);
         foreach (var picker in new[] { organizations, members, rewardGoods })
@@ -121,7 +134,7 @@ public partial class GovernancePanel : VBoxContainer
     public void Refresh(WorldState w)
     {
         var actor = w.Characters.Single(c => c.Id == w.ControlledCharacterId);
-        var local = w.Organizations.Where(o => o.RegionId == actor.RegionId).ToArray();
+        var local = w.Organizations.Where(o => o.RegionId == actor.RegionId && (!PolicyOnly || o.LeaderId == actor.Id)).ToArray();
         var ids = local.Select(o => o.Id).ToArray();
         if (!ids.SequenceEqual(orgIds))
         {
@@ -135,6 +148,17 @@ public partial class GovernancePanel : VBoxContainer
         string? org = organizations.Selected >= 0 && organizations.Selected < orgIds.Length ? orgIds[organizations.Selected] : null;
         var selectedOrganization = local.SingleOrDefault(organization => organization.Id == org);
         bool manages = selectedOrganization?.LeaderId == actor.Id;
+        if (PolicyOnly && editedPolicyOrganization != org)
+        {
+            editedPolicyOrganization = org;
+            if (w.OrganizationPolicies.SingleOrDefault(policy => policy.OrganizationId == org) is { } current)
+            {
+                applications.ButtonPressed = current.OpenApplications;
+                privateMissions.ButtonPressed = current.MissionsMembersOnly;
+                capacity.Value = current.MaximumMembers;
+                reputation.Value = current.MinimumReputation;
+            }
+        }
         var eligible = manages && selectedOrganization is { Founding: not null } owner
             ? w.DemoCreeds?.Eligible(owner.Kind, actor.Reputation).ToArray() ?? [] : [];
         if (creedOrganization != org || !creedChoices.Select(item => item.Id).SequenceEqual(eligible.Select(item => item.Id)))
@@ -166,7 +190,7 @@ public partial class GovernancePanel : VBoxContainer
             foreach (string item in goods) rewardGoods.AddItem(ItemName(w, item));
             rewardGoods.Select(Math.Max(0, Array.IndexOf(rewardIds, selected)));
         }
-        rewardGoods.Visible = goods.Length > 1;
+        rewardGoods.Visible = !PolicyOnly && goods.Length > 1;
         bool canSeeMembers = !PlayerKnowledgeOnly || manages || actor.OrganizationId == org;
         var peers = canSeeMembers && org is not null
             ? w.Characters.Where(c => c.OrganizationId == org && c.Id != actor.Id).ToArray()

@@ -17,6 +17,7 @@ public partial class Main
     private Label hudEquipment = null!, hudMissions = null!, hudOrganization = null!;
     private Button hudGearPolicy = null!;
     private Button hudBattle = null!;
+    private Button hudGovernance = null!;
     private KnownWorldOverview hudWorld = null!;
     private Label hudScene = null!;
     private Window hudSettings = null!;
@@ -134,6 +135,12 @@ public partial class Main
         AddButton(navigation, "任務", () => ShowHudPage(hudMissions.GetParent<Control>()));
         AddButton(navigation, "關係", () => ShowHudPage(gameRelations.GetParent<Control>()));
         AddButton(navigation, "宗門", () => ShowHudPage(hudOrganization.GetParent<Control>()));
+        hudGovernance = AddButton(navigation, "治理政策", () =>
+        {
+            governancePanel.BeginPolicyEdit();
+            ShowHudPage(governancePanel);
+        });
+        hudGovernance.Hide();
         hudBattle = AddButton(navigation, "本人戰況", () => ShowHudPage(boardBattlePanel));
         hudBattle.Hide();
         AddButton(navigation, "紀事", () => { ObserveCharacter(); characterJournal.PopupCentered(); });
@@ -257,6 +264,9 @@ public partial class Main
         }
         hudGearPolicy.Visible = hudEquipment.IsVisibleInTree();
         hudBattle.Visible = world.BoardBattle?.Fighters.Any(fighter => fighter.ActorId == player.Id) == true;
+        hudGovernance.Visible = world.Organizations.Any(organization => organization.Id == player.OrganizationId &&
+            organization.RegionId == player.RegionId && organization.LeaderId == player.Id);
+        if (!hudGovernance.Visible && governancePanel.IsVisibleInTree()) ShowHudPage(hexMap, refresh: false);
         if (!hudBattle.Visible && boardBattlePanel.IsVisibleInTree())
             ShowHudPage(hexMap, refresh: false);
         if (hudMissions.IsVisibleInTree())

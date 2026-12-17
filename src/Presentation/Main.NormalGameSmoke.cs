@@ -102,6 +102,28 @@ public partial class Main
                 Press(ControlButton("區域"));
                 if (!hexMap.IsVisibleInTree() || before != WorldCodec.Digest(engine.Snapshot()))
                     throw new InvalidOperationException("場景切換改變了正式局世界。");
+                string organization = opening.Characters.Single(actor => actor.Id == opening.ControlledCharacterId).OrganizationId!;
+                var currentPolicy = opening.OrganizationPolicies.Single(policy => policy.OrganizationId == organization);
+                Press(ControlButton("治理政策"));
+                await Layout();
+                var openApplications = governancePanel.FindChildren("*", "CheckBox", true, false).OfType<CheckBox>()
+                    .Single(check => check.Text.StartsWith("開放主動申請", StringComparison.Ordinal));
+                if (!governancePanel.IsVisibleInTree() || openApplications.ButtonPressed != currentPolicy.OpenApplications)
+                    throw new InvalidOperationException("宗主治理應顯示本宗門現行招募政策。");
+                openApplications.ButtonPressed = !currentPolicy.OpenApplications;
+                ulong applyDeadline = Time.GetTicksMsec() + 8_000;
+                while (true)
+                {
+                    Press(ControlButton("套用政策"));
+                    if (engine.Snapshot().OrganizationPolicies.Single(policy => policy.OrganizationId == organization).OpenApplications !=
+                        currentPolicy.OpenApplications) break;
+                    if (Time.GetTicksMsec() >= applyDeadline)
+                        throw new InvalidOperationException($"正式治理政策沒有生效：{governancePanel.RewardStatus} {notice.Text}");
+                    if (paused) Press(ControlButton("播放"));
+                    await ToSignal(GetTree().CreateTimer(.5), SceneTreeTimer.SignalName.Timeout);
+                    if (!paused) Press(ControlButton("暫停"));
+                }
+                GD.Print($"NORMAL_SECT_POLICY_PASS organization={organization} open_applications={openApplications.ButtonPressed}");
                 GD.Print($"UI_SCENE_PASS role=sect-leader viewport={GetViewportRect().Size}");
                 GetTree().Quit();
                 return;

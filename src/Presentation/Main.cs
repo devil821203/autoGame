@@ -319,7 +319,8 @@ public partial class Main : Control
         boardBattlePanel.AdvanceRound += () => StepTicks(1);
         boardBattlePanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "戰場指令已排隊，推進Tick結算本輪。"; };
         socialPanel = new SocialPanel { Name = "社交與招募", PlayerKnowledgeOnly = playerView, ReadWorld = () => engine.Snapshot() }; tabs.AddChild(socialPanel);
-        governancePanel = new GovernancePanel { Name = "組織治理", PlayerKnowledgeOnly = playerView, ReadWorld = () => engine.Snapshot() }; tabs.AddChild(governancePanel);
+        governancePanel = new GovernancePanel { Name = "組織治理", PlayerKnowledgeOnly = playerView,
+            PolicyOnly = normalGame, ReadWorld = () => engine.Snapshot() }; tabs.AddChild(governancePanel);
         governancePanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "治理指令已排隊，推進 Tick 查看結果。"; };
         socialPanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "已排隊：" + intent.Kind + "；推進 Tick 後查看社交結果，NPC 不會被強制接受。"; };
         if (normalGame) ConfigureGameHud(panel, buttons, tabs);
@@ -1693,7 +1694,7 @@ public partial class Main : Control
     private DemoSoundscape? demoSound;
     private void SubmitTracked(ActionIntent intent)
     {
-        if (normalGame) return;
+        if (normalGame && intent.Kind != ActionKind.SetOrganizationPolicy) return;
         demoSound?.Operate();
         var world = engine.Snapshot();
         hexMap.Canvas.ClearSettledWork();
@@ -1708,7 +1709,8 @@ public partial class Main : Control
         try { result = engine.ExecutePlayerActivity(intent); }
         catch (Exception e) { paused = true; notice.Text = "活動未執行：" + e.Message; return; }
         paused = true;
-        notice.Text = result.Accepted ? "指令已執行，請查看結果並下達下一個指令。" : result.Reason;
+        notice.Text = result.Accepted && normalGame ? "宗門政策已套用。" :
+            result.Accepted ? "指令已執行，請查看結果並下達下一個指令。" : result.Reason;
         var after = engine.Snapshot();
         ObserveCharacter(after);
         if (result.Accepted) PresentWorkSettlement(world, after, intent);
