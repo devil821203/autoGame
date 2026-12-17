@@ -88,6 +88,7 @@ public partial class HexMapCanvas : Control
     }
     public bool FollowPlayer { get; set; } = true;
     private bool PlayerMap => GetParent() is HexMapPanel { ObservationOnly: true };
+    private int SightRadius => PlayerMap ? HexMapPanel.NormalSightRadius : 1;
     public IReadOnlySet<HexCoord>? KnownCells { get; set; }
     public bool ShowControl { get; set; } = true;
     public Dictionary<HexCoord, string> SettlementInfluence { get; } = new();
@@ -464,7 +465,7 @@ public partial class HexMapCanvas : Control
         {
             var p = Center(tile.Coord);
             SetPolygon(p);
-            bool inSight = KnownCells is null || position.DistanceTo(tile.Coord) <= 1;
+            bool inSight = KnownCells is null || position.DistanceTo(tile.Coord) <= SightRadius;
             var color = !IsKnown(tile.Coord) ? new Color("27302e") : !inSight || !ShowTerrain ? new Color("53605c") :
                 TerrainColor(tile,daylight);
             if (ShowSpiritField && IsKnown(tile.Coord) && inSight &&
@@ -495,7 +496,7 @@ public partial class HexMapCanvas : Control
             if (ShowTerrain && map.Regional?.Frontier?.Rules.Rivers is not null)
                 foreach (var next in tile.Coord.Neighbors())
                 {
-                    if (!IsKnown(next) || KnownCells is not null && position.DistanceTo(next) > 1 ||
+                    if (!IsKnown(next) || KnownCells is not null && position.DistanceTo(next) > SightRadius ||
                         !tilesByCell.ContainsKey(next) || !RegionGeometry.HasRiverEdge(map,tile.Coord,next)) continue;
                     var offset = Center(next) - p;
                     var middle = p + offset / 2;
@@ -505,7 +506,7 @@ public partial class HexMapCanvas : Control
             if (ShowRoutes && RegionGeometry.HasRoad(map,tile))
                 foreach (var next in tile.Coord.Neighbors())
                 {
-                    if (!IsKnown(next) || KnownCells is not null && position.DistanceTo(next) > 1 ||
+                    if (!IsKnown(next) || KnownCells is not null && position.DistanceTo(next) > SightRadius ||
                         !tilesByCell.TryGetValue(next,out var adjacent) ||
                         !RegionGeometry.HasRoad(map,adjacent) || !RegionGeometry.Allows(map,tile.Coord,next)) continue;
                     DrawLine(p,(p + Center(next)) / 2,new Color("bbac87"),2 * zoom,true);
@@ -568,7 +569,7 @@ public partial class HexMapCanvas : Control
         }
         if (ShowMonsters)
             foreach (var (cell, wolfPresent) in monsterMarkers)
-                if (IsKnown(cell) && (KnownCells is null || position.DistanceTo(cell) <= 1))
+                if (IsKnown(cell) && (KnownCells is null || position.DistanceTo(cell) <= SightRadius))
                     DrawMonster(wolfPresent, Center(cell));
         var trip = map.Journeys.SingleOrDefault(t => t.ActorId == player.Id);
         if (ShowRoutes && trip is not null)
@@ -578,7 +579,7 @@ public partial class HexMapCanvas : Control
         }
         if (ShowRoutes && map.Regional is { } topology)
             foreach (var route in topology.Routes.Where(r => IsKnown(r.From) && IsKnown(r.To) &&
-                (KnownCells is null || position.DistanceTo(r.From) <= 1 && position.DistanceTo(r.To) <= 1)))
+                (KnownCells is null || position.DistanceTo(r.From) <= SightRadius && position.DistanceTo(r.To) <= SightRadius)))
                 DrawLine(Center(route.From), Center(route.To), route.Open ? Colors.Gold : Colors.Red, 4, true);
         if (world.MortalTrainingWork.Any(work => work.Intent.ActorId == player.Id))
         {

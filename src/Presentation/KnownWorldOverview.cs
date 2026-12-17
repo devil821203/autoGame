@@ -13,7 +13,7 @@ public partial class KnownWorldOverview : Control
 
     public void Refresh(WorldState world, CharacterState player)
     {
-        var known = HexTravelKnowledge.Observe(world, player.Id);
+        var known = HexTravelKnowledge.Observe(world, player.Id, HexMapPanel.NormalSightRadius);
         var topology = world.HexMap?.Regional;
         regions = topology?.Regions.Where(region => known.Contains(region.Town)).ToArray() ?? [];
         var ids = regions.Select(region => region.Id).ToHashSet(StringComparer.Ordinal);

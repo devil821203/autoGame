@@ -36,6 +36,27 @@ public partial class Main
             if (playableDemoMenu!.Visible || paused || !initial.PlayerAutoSchedule || initial.HexMap is null ||
                 initial.Characters.All(person => person.Id == initial.ControlledCharacterId) || !hexMap.IsVisibleInTree())
                 throw new InvalidOperationException("正式新局沒有建立自主運作的世界。");
+            Press(ControlButton("暫停"));
+            var opening = engine.Snapshot();
+            var origin = HexNavigation.Position(opening.HexMap!,
+                opening.Characters.Single(person => person.Id == opening.ControlledCharacterId));
+            var known = hexMap.Canvas.KnownCells ?? throw new InvalidOperationException("正式新局沒有可見範圍。");
+            if (!opening.HexMap!.Tiles.Any(tile => origin.DistanceTo(tile.Coord) == 3) ||
+                opening.HexMap.Tiles.Any(tile => known.Contains(tile.Coord) != (origin.DistanceTo(tile.Coord) <= 3)))
+                throw new InvalidOperationException("正式新局地圖須揭露三格內的地塊，並遮蔽以外的地塊。");
+            var town = opening.HexMap.Sites.Where(site => (site.Kind is SiteKind.Town or SiteKind.City) && known.Contains(site.Anchor))
+                .OrderBy(site => origin.DistanceTo(site.Anchor)).ThenBy(site => site.Id, StringComparer.Ordinal).First();
+            var townButton = hexMap.FindChild("NearestKnownTown", owned: false) as Button ??
+                throw new InvalidOperationException("正式新局未顯示最近城鎮。");
+            CheckReachable(townButton);
+            var beforeTown = WorldCodec.Digest(opening);
+            Press(townButton);
+            if (townButton.Disabled || !townButton.Text.Contains(town.Name) || hexMap.Selection != town.Anchor ||
+                beforeTown != WorldCodec.Digest(engine.Snapshot()))
+                throw new InvalidOperationException("最近城鎮定位須選取最近已知城鎮並保持世界狀態。");
+            hexMap.ResetObservation(opening);
+            Press(ControlButton("播放"));
+            GD.Print($"NORMAL_MAP_DISCOVERY_PASS role={opening.Characters.Single(person => person.Id == opening.ControlledCharacterId).DemoRole?.Id} visible={known.Count} town={town.Name}");
             if (sceneCase)
             {
                 Press(ControlButton("暫停"));

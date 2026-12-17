@@ -6,6 +6,7 @@ namespace Cultivation.Presentation;
 
 public partial class HexMapPanel : VBoxContainer
 {
+    internal const int NormalSightRadius = 3;
     public Func<WorldState> ReadWorld { get; set; } = null!;
     public Func<WorldState, IReadOnlySet<HexCoord>>? ReadKnownCells { get; set; }
     public event Action<ActionIntent>? Requested;
@@ -61,12 +62,25 @@ public partial class HexMapPanel : VBoxContainer
     private List<string> definitionIds = [];
     private FoldableContainer? observedTile;
     private HFlowContainer layerControls = null!;
+    private Button? nearestTown;
+    private HexCoord? nearestTownCell;
     public HexMapCanvas Canvas => canvas;
     public override void _Ready()
     {
         AddChild(new Label { Text = ObservationOnly
             ? "區域地圖｜左鍵查看、滾輪縮放｜解除跟隨後可中鍵拖曳"
             : "六角世界｜左鍵選地塊、滾輪縮放、中鍵拖曳｜青／橙／紅：宗門／幫派／山寨" });
+        if (ObservationOnly)
+        {
+            var orientation = new HBoxContainer();
+            AddChild(orientation);
+            nearestTown = Add(orientation, "附近沒有已知城鎮", () =>
+            {
+                if (nearestTownCell is { } cell && Locate(cell)) observedTile?.Expand();
+            });
+            nearestTown.Name = "NearestKnownTown";
+            nearestTown.TooltipText = "選取城鎮並將地圖置中";
+        }
         var transferRow = new HFlowContainer();
         AddChild(transferRow);
         var row = new HFlowContainer(); AddChild(row);
@@ -363,14 +377,16 @@ public partial class HexMapPanel : VBoxContainer
     }
     private string Target(WorldState w) => Target(w, Selection!.Value);
     private static string Target(WorldState w, HexCoord cell) => w.HexMap!.Regional is not null ? cell.ToString() : w.HexMap.Tiles.Single(t => t.Coord == cell).PlaceId ?? cell.ToString();
-    private IReadOnlySet<HexCoord>? KnownCells(WorldState world) => ReadKnownCells?.Invoke(world) ??
+    private IReadOnlySet<HexCoord>? KnownCells(WorldState world) => ObservationOnly
+        ? HexTravelKnowledge.Observe(world, world.ControlledCharacterId, NormalSightRadius) : ReadKnownCells?.Invoke(world) ??
         (world.Characters.Any(actor => actor.DemoRole is not null) || knowledgeBox.ButtonPressed
             ? HexTravelKnowledge.Observe(world, world.ControlledCharacterId) : null);
     private bool IsKnown(WorldState world, HexCoord cell) => KnownCells(world)?.Contains(cell) ?? true;
     private bool CanInspect(WorldState world, HexCoord cell) => CanInspect(world, cell, KnownCells(world));
-    private static bool CanInspect(WorldState world, HexCoord cell, IReadOnlySet<HexCoord>? known) =>
+    private bool CanInspect(WorldState world, HexCoord cell, IReadOnlySet<HexCoord>? known) =>
         known is null || known.Contains(cell) && world.HexMap is { } map &&
-            HexNavigation.Position(map,world.Characters.Single(a => a.Id == world.ControlledCharacterId)).DistanceTo(cell) <= 1;
+            HexNavigation.Position(map,world.Characters.Single(a => a.Id == world.ControlledCharacterId)).DistanceTo(cell)
+                <= (ObservationOnly ? NormalSightRadius : 1);
     private string? KnownTravelTarget(WorldState world, HexCoord destination, IReadOnlySet<HexCoord>? known)
     {
         if (known is not null)
@@ -595,6 +611,18 @@ public partial class HexMapPanel : VBoxContainer
         requireTravelRations.Visible = map is not null && w.Time?.TravelRations is not null;
         knowledgeBox.Visible = !w.Characters.Any(actor => actor.DemoRole is not null);
         canvas.KnownCells = KnownCells(w);
+        if (nearestTown is not null)
+        {
+            var player = w.Characters.Single(character => character.Id == w.ControlledCharacterId);
+            var here = map is null ? default : HexNavigation.Position(map, player);
+            var town = map?.Sites.Where(site => (site.Kind is SiteKind.Town or SiteKind.City) &&
+                    canvas.KnownCells?.Contains(site.Anchor) == true)
+                .OrderBy(site => here.DistanceTo(site.Anchor)).ThenBy(site => site.Id, StringComparer.Ordinal).FirstOrDefault();
+            nearestTownCell = town?.Anchor;
+            nearestTown.Disabled = town is null;
+            nearestTown.Text = town is null ? "附近沒有已知城鎮" :
+                $"最近城鎮｜{town.Name} ({town.Anchor.Q}, {town.Anchor.R})｜{(here == town.Anchor ? "目前所在地" : $"相距 {here.DistanceTo(town.Anchor)} 格")}";
+        }
         canvas.SettlementInfluence.Clear();
         if (map is not null && canvas.ShowInfluence)
         {

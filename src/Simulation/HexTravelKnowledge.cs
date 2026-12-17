@@ -61,15 +61,15 @@ public static class HexTravelKnowledge
         }
         return null;
     }
-    public static IReadOnlySet<HexCoord> Observe(WorldState world, string actorId)
+    public static IReadOnlySet<HexCoord> Observe(WorldState world, string actorId, int radius = 1)
     {
         if (world.HexMap is not { } map ||
             world.Characters.SingleOrDefault(actor => actor.Id == actorId) is not { } observer)
             return new HashSet<HexCoord>();
 
         var position = HexNavigation.Position(map, observer);
-        var known = position.Neighbors().ToHashSet();
-        known.Add(position);
+        var known = radius == 1 ? position.Neighbors().Append(position).ToHashSet() :
+            map.Tiles.Where(tile => position.DistanceTo(tile.Coord) <= radius).Select(tile => tile.Coord).ToHashSet();
         string prefix = actorId + ":hex:";
         foreach (var entry in world.Events)
             if (Arrival(entry, prefix) is { } cell) known.Add(cell);
