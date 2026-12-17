@@ -1,0 +1,81 @@
+using Cultivation.Domain;
+
+namespace Cultivation.Simulation;
+
+internal static class DemoEssenceActions
+{
+    internal static string? Validate(WorldState world, CharacterState actor, ActionIntent intent)
+    {
+        if (world.Time?.DemoEssence is not { } rules || !rules.Food.ContainsKey(intent.ResourceId) ||
+            intent.TargetId != actor.Id || intent.Quantity != 1 || intent.DurationTicks != 0 ||
+            intent.MissionId is not null || intent.OrganizationId is not null)
+            return "沒有可食用的物品或食用行動無效。";
+        if (Inventory.Balance(world, actor.Id, intent.ResourceId) < 1) return "背包沒有這項食物。";
+        return rules.Current(actor) >= rules.Maximum ? "精元已滿。" : null;
+    }
+
+    internal static void Eat(WorldState world, ActionIntent intent)
+    {
+        var rules = world.Time!.DemoEssence!;
+        int index = world.Characters.FindIndex(person => person.Id == intent.ActorId);
+        var actor = world.Characters[index];
+        int gained = Math.Min(rules.Maximum - rules.Current(actor), rules.Food[intent.ResourceId]);
+        var active = DemoActiveMeal.At(world, actor);
+        var effect = rules.Effects.GetValueOrDefault(intent.ResourceId);
+        if (effect is not null && (active is null || effect.TrainingSpeed > active.Effect.TrainingSpeed ||
+            effect.TrainingSpeed == active.Effect.TrainingSpeed && effect.ConversionEfficiency >= active.Effect.ConversionEfficiency))
+            active = new(intent.ResourceId, checked((world.Time.DiscreteEvents?.WorldTime ?? 0) + effect.Seconds), effect);
+        world.Characters[index] = actor with
+        {
+            DemoEssence = rules.Current(actor) + gained,
+            DemoEnjoyment = Math.Min(100, actor.DemoEnjoyment + (effect?.Enjoyment ?? 0)),
+            DemoMeal = active
+        };
+        ActionExecutor.Transfer(world, intent, actor.Id, "consumed", "FoodEaten");
+        string name = world.Items.Single(item => item.Id == intent.ResourceId).Name;
+        ActionExecutor.Emit(world, intent.Id, "FoodEaten", $"{actor.Id}:食用{name}，精元 +{gained}");
+        EventDecisions.Request(world, actor.Id, DecisionTrigger.StateChanged);
+    }
+
+    internal static IEnumerable<ActionIntent> Replenish(WorldState world, CharacterState actor, DecisionSource source)
+    {
+        if (world.Time?.DemoEssence is not { } rules || actor.MortalCultivation is not { Stage: CultivationStage.Mortal } ||
+            rules.Current(actor) >= rules.TrainingCost || actor.AutonomousPriorities?.Any(priority =>
+                priority.Category == AutonomousActionCategory.Cultivation && !priority.Enabled) == true)
+            yield break;
+
+        foreach (var recipe in world.LifeSystem?.Recipes.Where(recipe => recipe.Skill == LifeSkillKind.Cooking &&
+                     Inventory.Balance(world, actor.Id, recipe.Output) == 0) ?? [])
+            yield return Intent(ActionKind.CraftLifeItem, actor.Id, recipe.Id, "精元不足，將現有食材製作成料理。");
+
+        foreach (var item in rules.Food.OrderByDescending(item => Math.Min(rules.Maximum - rules.Current(actor), item.Value))
+                     .ThenBy(item => item.Key, StringComparer.Ordinal))
+            if (Inventory.Balance(world, actor.Id, item.Key) > 0)
+                yield return Intent(ActionKind.EatFood, actor.Id, item.Key, "精元不足，食用背包內的食物。");
+
+        if (world.HexMap is not { } map) yield break;
+        var here = HexNavigation.Position(map, actor);
+        foreach (var site in map.Sites.Where(site => site.Anchor == here))
+            if (world.Settlements.SingleOrDefault(settlement => settlement.SiteId == site.Id) is { } settlement)
+                yield return Intent(ActionKind.SettlementBuy, settlement.Id, "food", "精元不足，向所在地商舖購買食物。");
+
+        yield return Intent(ActionKind.GatherWildFood, here.ToString(), "food", "精元不足，在當前地塊尋找可食用食物。");
+        yield return Intent(ActionKind.HuntSmallGame, here.ToString(), DemoWildHuntingActions.Resource, "精元不足，在當前地塊狩獵食材。");
+
+        int radius = source == DecisionSource.Player ? 3 : 1;
+        var nearby = map.Tiles.Where(tile => here.DistanceTo(tile.Coord) <= radius).ToArray();
+        var known = nearby.Select(tile => tile.Coord).ToHashSet();
+        int burden = DemoTravelLoad.For(world, actor)?.Burden?.StepTicks ?? 0;
+        foreach (var tile in nearby.Where(tile => tile.Coord != here && tile.Forest)
+                     .OrderBy(tile => here.DistanceTo(tile.Coord)).ThenBy(tile => tile.Coord.Q).ThenBy(tile => tile.Coord.R))
+        {
+            if (DemoForageActions.RemainingAt(world, tile) is not > 0 ||
+                HexTravelKnowledge.Waypoint(map, here, tile.Coord, known, burden) is not { } waypoint || waypoint == here)
+                continue;
+            yield return Intent(ActionKind.Travel, waypoint.ToString(), "travel", "前往可見林地採集食物以補充精元。");
+        }
+
+        ActionIntent Intent(ActionKind kind, string target, string item, string reason) =>
+            new($"essence:{actor.Id}:{world.NextSequence}:{kind}:{target}:{item}", actor.Id, target, item, 1, 0, source, kind, reason);
+    }
+}

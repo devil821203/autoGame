@@ -9,15 +9,21 @@ public static class DemoForageActions
 
     public static int? Available(WorldState world, string actorId, HexCoord cell)
     {
-        if (world.HexMap is not { DemoForage: { } forage } map || world.Time is not { } time ||
+        if (world.HexMap is not { DemoForage: not null } map || world.Time is null ||
             world.Characters.SingleOrDefault(actor => actor.Id == actorId)?.HexPosition != cell ||
             map.Tiles.FirstOrDefault(tile => tile.Coord == cell) is not { } ground)
             return null;
+        return RemainingAt(world, ground);
+    }
+
+    internal static int? RemainingAt(WorldState world, HexTile ground)
+    {
+        if (world.HexMap is not { DemoForage: { } forage } map || world.Time is not { } time) return 0;
         int limit = Capacity(map, ground, forage.Rules);
         if (limit == 0) return null;
         long firstTick = world.Clock.Tick / time.Rules.TicksPerDay * time.Rules.TicksPerDay;
         for (int index = forage.Harvests.Count - 1; index >= 0 && forage.Harvests[index].Tick >= firstTick; index--)
-            if (forage.Harvests[index].Site == cell) limit--;
+            if (forage.Harvests[index].Site == ground.Coord) limit--;
         return Math.Max(0, limit);
     }
 

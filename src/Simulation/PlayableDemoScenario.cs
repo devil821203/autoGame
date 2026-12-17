@@ -19,6 +19,26 @@ public static class PlayableDemoScenario
     public static WorldState CreateSoakBaseline(ulong seed, DemoStartingRole role, GameConfiguration configuration) =>
         CreateWorld("長期觀察", seed, role, configuration, 500, null);
 
+    public static void EnableEssence(WorldState world, GameConfiguration configuration, bool oldSave = false)
+    {
+        if (world is not { LifeSystem: { } life, Time: { DemoEssence: null } time }) return;
+        var rules = configuration.Read<DemoEssenceRules>(DemoEssenceRules.ConfigurationPath);
+        var cooking = configuration.Read<DemoCookingSetup>(DemoCookingSetup.ConfigurationPath);
+        if (cooking.Recipe.Skill != LifeSkillKind.Cooking || cooking.Recipe.Output != cooking.Item.Id ||
+            cooking.Price.Item != cooking.Item.Id || cooking.Price.Buy <= 0 || cooking.Price.Sell < cooking.Price.Buy)
+            throw new InvalidDataException($"{DemoCookingSetup.ConfigurationPath}: 料理配方與交易品項不符。");
+        world.Items.Add(cooking.Item);
+        life.Recipes.Add(cooking.Recipe);
+        if (world.SettlementRules is { } shops)
+            shops.Prices.Add(cooking.Price);
+        time.DemoEssence = oldSave ? rules with { Initial = 0 } : rules;
+        time.DemoEssence.Validate(world);
+        if (!oldSave && rules.InitialSettlementFood > 0)
+            foreach (var settlement in world.Settlements)
+                world.Ledger.Add(new(world.NextSequence++, 0, settlement.Id + ":opening-food", "$genesis",
+                    settlement.OrganizationId, "food", rules.InitialSettlementFood, "Genesis"));
+    }
+
     private static WorldState CreateWorld(string name, ulong? seed, DemoStartingRole role, GameConfiguration config,
         int? performanceResidents, string? appearanceId)
     {
@@ -110,6 +130,7 @@ public static class PlayableDemoScenario
         world.HexMap.TravelLoadRules = config.Read<DemoTravelLoadRules>(DemoTravelLoadRules.ConfigurationPath);
         DemoStoragePouchActions.EnableFresh(world, config);
         world.Time.TravelRations = new() { Rules = config.Read<DemoTravelRationRules>(DemoTravelRationRules.ConfigurationPath) };
+        EnableEssence(world, config);
         var forage = config.Read<DemoForageRules>(DemoForageRules.ConfigurationPath);
         world.HexMap.DemoForage = new() { Rules = forage };
         world.Time.Costs[ActionKind.GatherWildFood] = forage.ActionPoints;

@@ -9,6 +9,7 @@ public partial class Main
     private TextureRect hudPortrait = null!;
     private Label hudIdentity = null!, hudLocation = null!, hudActivity = null!, hudVitals = null!;
     private ProgressBar hudHealth = null!;
+    private ProgressBar hudEssence = null!;
     private Button hudPause = null!, hudPlay = null!;
     private FoldableContainer hudMessages = null!;
     private TabContainer hudTabs = null!;
@@ -52,6 +53,9 @@ public partial class Main
         hudHealth = new ProgressBar { MinValue = 0, MaxValue = 100, ShowPercentage = false, CustomMinimumSize = new(0, 7) };
         hudHealth.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = new Color("#c76c64") });
         identity.AddChild(hudHealth);
+        hudEssence = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new(0, 5), TooltipText = "精元" };
+        hudEssence.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = new Color("#d3b66e") });
+        identity.AddChild(hudEssence);
 
         var time = new VBoxContainer { CustomMinimumSize = new(285, 0) };
         top.AddChild(time);
@@ -122,6 +126,7 @@ public partial class Main
         AddButton(navigation, "裝備", () => ShowHudPage(hudEquipment.GetParent<Control>()));
         hudGearPolicy = AddButton(navigation, "裝備鎖定", OpenEquipmentPolicy);
         AddButton(navigation, "功法", () => ShowHudPage(mortalCultivation));
+        AddButton(navigation, "仙廚", () => ShowHudPage(lifeSkills));
         AddButton(navigation, "自主策略", OpenAutonomousPriorities);
         AddButton(navigation, "任務", () => ShowHudPage(hudMissions.GetParent<Control>()));
         AddButton(navigation, "關係", () => ShowHudPage(gameRelations.GetParent<Control>()));
@@ -220,6 +225,13 @@ public partial class Main
         if (training?.DemoLife?.TrueQi is decimal qi) vitals.Add($"真元 {qi:0.##}");
         if (DemoBreakthroughActions.Life(world, player) is { } life) vitals.Add($"壽元剩餘 {life.RemainingLife} 年");
         if (player.SeverelyInjured) vitals.Add("重傷");
+        hudEssence.Visible = world.Time?.DemoEssence is not null;
+        if (world.Time?.DemoEssence is { } essence)
+        {
+            vitals.Add($"精元 {essence.Current(player)}/{essence.Maximum}");
+            hudEssence.MaxValue = essence.Maximum;
+            hudEssence.Value = essence.Current(player);
+        }
         hudVitals.Text = string.Join("　", vitals);
         hudLocation.Text = world.HexMap is { } map ? HexMapPanel.DescribePlace(world, HexNavigation.Position(map, player)) : "地點未知";
         var activity = GameActivity(world, player.Id);

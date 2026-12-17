@@ -1,0 +1,11 @@
+{
+  "Maximum": 100,
+  "Initial": 24,
+  "TrainingCost": 4,
+  "ConversionRate": 1,
+  "InitialSettlementFood": 80,
+  "Food": { "food": 15, "herb-soup": 35 },
+  "Effects": {
+    "herb-soup": { "Enjoyment": 8, "Seconds": 14400, "TrainingSpeed": 1.1, "ConversionEfficiency": 1 }
+  }
+}

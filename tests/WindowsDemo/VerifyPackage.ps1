@@ -152,6 +152,11 @@ try {
     Copy-Item -LiteralPath $sceneCapture.FullName -Destination (Join-Path $logs 'ui-v1-scene.png')
     $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox 'profile-ui-v1-rates')).FullName
     Invoke-WindowCase -Name 'ui-v1-rates' -Resolution '1920x1080' -Marker 'UI_RATE_PASS' -Options @('--normal-game-smoke', '--ui-v1-rates')
+    $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox 'profile-ui-essence')).FullName
+    Invoke-WindowCase -Name 'ui-essence' -Resolution '1280x720' -Marker 'NORMAL_ESSENCE_PASS' -Options @('--normal-game-smoke', '--ui-essence-check')
+    $essenceCapture = Get-ChildItem -LiteralPath $env:APPDATA -Recurse -Filter 'essence-ui.png' | Select-Object -First 1
+    if (!$essenceCapture) { throw 'Missing normal cooking screenshot' }
+    Copy-Item -LiteralPath $essenceCapture.FullName -Destination (Join-Path $logs 'ui-essence.png')
     foreach ($name in $cases.Keys) {
         $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox ('profile-' + $name))).FullName
         $developerCase = $name -in @('event-decisions-smoke', 'market-orders-smoke', 'external-market-smoke', 'settlement-smoke', 'regional-world-smoke', 'player-control-smoke', 'method-smoke', 'board-battle-smoke', 'phase2-smoke', 'settlement-management-smoke', 'organization-labor-smoke', 'w8-construction-smoke', 'specialists-smoke', 'social-smoke', 'governance-smoke', 'sect-facility-smoke', 'combat-smoke', 'character-follow-smoke', 'character-attributes-smoke', 'life-skills-smoke')

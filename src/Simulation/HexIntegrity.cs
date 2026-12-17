@@ -66,6 +66,7 @@ internal static class HexIntegrity
         map.TravelLoadRules?.Validate(w.Items);
         map.DemoStoragePouch?.Validate(w.Items);
         DemoTravelMeals.Validate(w);
+        w.Time?.DemoEssence?.Validate(w);
         if (map.Bridges is { } bridges)
         {
             var directions = new HashSet<(HexCoord, HexCoord)>();

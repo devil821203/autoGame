@@ -10,6 +10,8 @@ internal static class MortalTrainingActions
     {
         if (w.MortalActionRules is null || w.MortalTrainingRules is null || w.Time is null) return "Mortal cultivation not enabled";
         var a = w.Characters.Single(c => c.Id == i.ActorId);
+        if (w.Time.DemoEssence is { } essence && essence.Current(a) < essence.TrainingCost)
+            return "精元不足，須取得並食用食物。";
         if (a.MortalCultivation is { Stage: not CultivationStage.Mortal })
             return "突破後保留凡人根基，停止凡人修練";
         if (a.MortalCultivation is null || a.Health <= 0 || CombatActions.Active(w, a.Id) is not null || w.MortalActionRules.BlockSevereInjury && a.SeverelyInjured ||
@@ -86,9 +88,10 @@ internal static class MortalTrainingActions
             w.MortalTrainingWork.Remove(work);
             var methodRules = MethodTraining.IsMethod(i) ? w.Methods!.Catalog.TrainingRules : null;
             int staminaCost = methodRules?.StaminaCost ?? w.MortalTrainingRules!.StaminaCostPerAction;
+            var essence = w.Time?.DemoEssence;
             if (methodRules is not null && MethodTraining.Validate(w,i) is not null ||
                 a.Health <= 0 || a.SeverelyInjured || BoardBattleActions.Participant(w, a.Id) || CombatActions.Active(w, a.Id) is not null ||
-                a.Stamina!.Current < staminaCost)
+                a.Stamina!.Current < staminaCost || essence is not null && essence.Current(a) < essence.TrainingCost)
             { ReleaseBusyTime(w, a.Id); Finish(w, i, ActionPhase.Interrupted, "結算資格失效"); ActionExecutor.Emit(w, i.Id, "MortalTrainingInterrupted", a.Id); continue; }
             decimal energyGrowth = 1;
             if (i.Kind == ActionKind.MeditateQi && !DemoSpiritField.PayMeditation(w, a, i.Id, out energyGrowth))
@@ -104,6 +107,12 @@ internal static class MortalTrainingActions
             if (w.Time?.DemoVitalityRules is { } vitality && DemoBreakthroughActions.Life(w, a) is { } lifespan)
                 multiplier *= vitality.TrainingMultiplier(lifespan);
             decimal gain = checked((methodRules?.BaseCultivationExperience ?? r.ExperiencePerAction) * multiplier);
+            if (essence is not null)
+            {
+                a = a with { DemoEssence = essence.Current(a) - essence.TrainingCost };
+                gain *= essence.ConversionRate * (DemoActiveMeal.At(w, a)?.Effect.ConversionEfficiency ?? 1);
+                ActionExecutor.Emit(w, i.Id, "TrainingEssenceSpent", $"{a.Id}:精元 -{essence.TrainingCost}｜剩餘 {a.DemoEssence}");
+            }
             if (i.Kind == ActionKind.TrainMortalAttribute)
                 s = MortalCultivationCalculator.GainAttributeExperience(s, Enum.Parse<MortalAttribute>(MethodTraining.Target(w, i)), gain, r);
             else if (s.Awakening == QiAwakeningStage.Unaware)
@@ -162,7 +171,11 @@ internal static class MortalTrainingActions
                 DemoMindsetActions.CompleteWork(w, n, i.Id, training: true);
             ActionLifecycle.Checkpoint(w,i.Id,staminaCost);
             if (work.RemainingIterations > 1) {
-                if (stamina < staminaCost || stamina == 0) {
+                if (essence is not null && essence.Current(a) < essence.TrainingCost) {
+                    ReleaseBusyTime(w, a.Id);
+                    Finish(w, i, ActionPhase.Interrupted, "精元不足，已完成段落保留。");
+                    ActionExecutor.Emit(w, i.Id, "MortalTrainingInterrupted", $"{a.Id}:精元不足，中止剩餘修練");
+                } else if (stamina < staminaCost || stamina == 0) {
                     ReleaseBusyTime(w, a.Id);
                     Finish(w, i, ActionPhase.Interrupted, "體力不足，已付AP不退");
                     ActionExecutor.Emit(w, i.Id, "MortalTrainingInterrupted", $"{a.Id}:體力不足，中止剩餘{work.RemainingIterations - 1}次，已付AP不退");
@@ -186,9 +199,16 @@ internal static class MortalTrainingActions
     {
         if (w.Time?.DiscreteEvents is not { } events) return new(intent, checked(w.Clock.Tick + duration), remaining);
         long step = DiscreteTime.SecondsPerStep(w);
-        long due = checked(events.WorldTime + duration * step);
+        long due = checked(events.WorldTime + SegmentSeconds(w, intent.ActorId, duration));
         long projected = checked(due / step + (due % step == 0 ? 0 : 1));
         return new(intent, projected, remaining, due);
+    }
+
+    internal static long SegmentSeconds(WorldState world, string actorId, int ticks)
+    {
+        var actor = world.Characters.Single(person => person.Id == actorId);
+        decimal speed = DemoActiveMeal.At(world, actor)?.Effect.TrainingSpeed ?? 1;
+        return checked((long)decimal.Ceiling(ticks * DiscreteTime.SecondsPerStep(world) / speed));
     }
 
     internal static IEnumerable<ScoredAction> Evaluate(WorldState w, CharacterState a, DecisionSource source)

@@ -7,6 +7,7 @@ namespace Cultivation.Presentation;
 public partial class LifeSkillPanel : VBoxContainer
 {
     public Func<WorldState> ReadWorld { get; set; } = null!;
+    public bool CookingOnly { get; init; }
     public event Action<ActionIntent>? Requested;
     public event Action<string, string, bool>? EquipmentProtectionChanged;
     public event Action<string, int, string?>? MedicineShortcutChanged;
@@ -30,9 +31,34 @@ public partial class LifeSkillPanel : VBoxContainer
     private OptionButton pouchItems = null!;
     private Button pouchDeposit = null!, pouchWithdrawal = null!;
     private readonly List<(Button Button,ActionKind Kind)> controls=[];
+    private OptionButton foods = null!;
+    private Button eatFood = null!;
+    private readonly List<string> foodIds = [];
     public string DisplayText=>info.Text+"\n"+status.Text;
     public override void _Ready()
     {
+        if (CookingOnly)
+        {
+            info = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            AddChild(info);
+            var cookingRow = new HFlowContainer();
+            AddChild(cookingRow);
+            recipes = new OptionButton();
+            cookingRow.AddChild(recipes);
+            Add(cookingRow, "製作選中料理", ActionKind.CraftLifeItem);
+            var meals = new HFlowContainer();
+            AddChild(meals);
+            foods = new OptionButton();
+            meals.AddChild(foods);
+            eatFood = new Button { Text = "食用" };
+            meals.AddChild(eatFood);
+            eatFood.Pressed += () => Command(ActionKind.EatFood, foodIds[foods.Selected]);
+            status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            AddChild(status);
+            recipes.ItemSelected += _ => Refresh(ReadWorld());
+            foods.ItemSelected += _ => Refresh(ReadWorld());
+            return;
+        }
         AddChild(new Label {Text="醫術／製藥／鍛造｜先建立「生活技能測試」；玩家僅操作本人。普通製作不耗靈力。"});
         info=new Label {AutowrapMode=TextServer.AutowrapMode.WordSmart};AddChild(info);
         var medical=new HFlowContainer();AddChild(medical);patients=new OptionButton();medical.AddChild(patients);
@@ -165,6 +191,11 @@ public partial class LifeSkillPanel : VBoxContainer
     public void Refresh(WorldState w)
     {
         if(info is null)return;
+        if (CookingOnly)
+        {
+            RefreshCooking(w);
+            return;
+        }
         if(w.LifeSystem is not {} life){info.Text="此情境尚未啟用生活技能，請建立生活技能測試。";foreach(var c in controls)c.Button.Disabled=true;exceptionalOintment.Hide();gradedOintments.Hide();useGradedOintment.Hide();qiTonic.Hide();spiritTonic.Hide();equipmentLock.Hide();replacementSlots.Hide();replaceEquipment.Hide();shortcutFold.Hide();pouchControls.Hide();return;}
         var a=w.Characters.Single(c=>c.Id==w.ControlledCharacterId);var s=a.LifeSkills??new();var r=w.LifeSkillRules!;
         RefreshPouch(w);
@@ -223,6 +254,34 @@ public partial class LifeSkillPanel : VBoxContainer
         RefreshEquipmentReplacements(w, life, a);
         status.Text="工作："+string.Join("；",life.Work.Where(t=>t.Intent.ActorId==a.Id).Select(t=>$"{t.Intent.Kind} 剩"+(t.DueAtSeconds is {} due?$"{Math.Max(0,due-w.Time!.DiscreteEvents!.WorldTime)}秒":GameTimeDisplay.Duration(w,t.DueTick-w.Clock.Tick))))+"\n藥效："+
             string.Join("；",life.Effects.Where(e=>e.ActorId==a.Id).Select(e=>$"下次回復{e.NextHealing(r)}，剩{e.Remaining}次（{(e.NextAtSeconds is {} next?$"下次還有{Math.Max(0,next-w.Time!.DiscreteEvents!.WorldTime)}秒":e.BattleId is null?GameTimeDisplay.Duration(w,1):"戰鬥輪末")}）"));
+    }
+
+    private void RefreshCooking(WorldState world)
+    {
+        var player = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId);
+        var rules = world.Time?.DemoEssence;
+        info.Text = rules is null ? "此世界尚未啟用精元與仙廚。" :
+            $"仙廚熟練 {player.LifeSkills?.CookingExperience ?? 0}｜精元 {rules.Current(player)}/{rules.Maximum}｜娛樂 {player.DemoEnjoyment}/100";
+        Bind(recipes, recipeIds, (world.LifeSystem?.Recipes ?? []).Where(recipe => recipe.Skill == LifeSkillKind.Cooking)
+            .Select(recipe => (recipe.Id, $"{NameOf(recipe.Output)}／{GameTimeDisplay.Duration(world, recipe.Ticks)}／" +
+                string.Join("、", recipe.Inputs.Select(input => $"{NameOf(input.Key)}×{input.Value}")))));
+        Bind(foods, foodIds, (rules?.Food ?? []).Where(food => Inventory.Balance(world, player.Id, food.Key) > 0)
+            .Select(food => (food.Key, $"{NameOf(food.Key)} ×{Inventory.Balance(world, player.Id, food.Key)}｜精元 +{food.Value}" +
+                (rules!.Effects.GetValueOrDefault(food.Key) is { } effect
+                    ? $"｜娛樂 +{effect.Enjoyment}｜修練速度 {effect.TrainingSpeed:P0}，持續 {effect.Seconds / 3600m:0.##} 小時" : ""))));
+        string? foodError = foods.Selected < 0 ? "背包沒有可選食物。" :
+            ActionValidator.Validate(world, Intent(world, ActionKind.EatFood, foodIds[foods.Selected]));
+        eatFood.Disabled = foodError is not null;
+        eatFood.TooltipText = foodError ?? "消耗一份食物。";
+        var craft = controls.Single();
+        string? recipeError = ActionValidator.Validate(world, Intent(world, craft.Kind));
+        craft.Button.Disabled = recipeError is not null;
+        craft.Button.TooltipText = recipeError ?? "依配方消耗材料與遊戲時間。";
+        status.Text = DemoActiveMeal.At(world, player) is { } active
+            ? $"目前料理效果 {NameOf(active.FoodId)}｜剩 {active.Until - (world.Time?.DiscreteEvents?.WorldTime ?? 0)} 世界秒"
+            : "";
+
+        string NameOf(string id) => world.Items.Single(item => item.Id == id).Name;
     }
 
     private void RefreshEquipmentReplacements(WorldState world, LifeSystemState life, CharacterState actor)

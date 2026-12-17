@@ -33,7 +33,7 @@ internal static class LifeSkillIntegrity
         if (r.ExperiencePerLevel <= 0 || r.TreatmentHerbs <= 0 || r.OintmentHerbs <= 0 ||
             r.TreatmentHealing is < 1 or > 100 || r.OintmentHealing is < 1 or > 100 || r.BleedingPowderHealing is < 1 or > 100 ||
             r.BleedingPowderRounds is < 1 or > 100 || !double.IsFinite(r.HealingBonusPerLevel) || r.HealingBonusPerLevel is < 0 or > 1 ||
-            w.Characters.Any(c => c.LifeSkills is { } s && (s.MedicineExperience < 0 || s.PharmacyExperience < 0 || s.SmithingExperience < 0)))
+            w.Characters.Any(c => c.LifeSkills is { } s && (s.MedicineExperience < 0 || s.PharmacyExperience < 0 || s.SmithingExperience < 0 || s.CookingExperience < 0)))
             throw new InvalidDataException("Invalid life skill rules or experience");
     }
 }

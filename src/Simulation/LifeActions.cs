@@ -281,7 +281,7 @@ internal static class LifeActions
     {
         int n=w.Characters.FindIndex(c=>c.Id==id);var a=w.Characters[n];var s=a.LifeSkills??new();
         long value=CharacterDevelopment.GainExperience(LifeSkillCalculator.Experience(s,kind),CharacterGrowthCalculator.Growth(w,a,w.LifeSystem!.Options.ExperiencePerCompletion));
-        w.Characters[n]=a with {LifeSkills=kind switch {LifeSkillKind.Medicine=>s with {MedicineExperience=value},LifeSkillKind.Pharmacy=>s with {PharmacyExperience=value},_=>s with {SmithingExperience=value}}};
+        w.Characters[n]=a with {LifeSkills=kind switch {LifeSkillKind.Medicine=>s with {MedicineExperience=value},LifeSkillKind.Pharmacy=>s with {PharmacyExperience=value},LifeSkillKind.Cooking=>s with {CookingExperience=value},_=>s with {SmithingExperience=value}}};
     }
     internal static List<(ActionIntent Intent, bool Succeeded)> Complete(WorldState w,string? eventActionId=null)
     {

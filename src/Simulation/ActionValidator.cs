@@ -96,6 +96,7 @@ public static class ActionValidator
         if (CombatActions.Handles(intent.Kind)) return CombatActions.Validate(world, intent);
         if (CombatActions.Active(world, intent.ActorId) is not null) return "Actor in combat";
         if (world.Scheduled.Any(t => t.Intent.ActorId == intent.ActorId && t.Intent.Kind == ActionKind.Travel)) return "Actor traveling";
+        if (intent.Kind == ActionKind.EatFood) return DemoEssenceActions.Validate(world, actor, intent);
         if (intent.Kind == ActionKind.FirstRealmBreakthrough) return DemoBreakthroughActions.Validate(world, intent);
         if (intent.Kind == ActionKind.HuntSmallGame) return DemoWildHuntingActions.Validate(world, intent);
         if (intent.Kind == ActionKind.GatherWildFood) return DemoForageActions.Validate(world, intent);

@@ -57,6 +57,12 @@ public partial class Main
             hexMap.ResetObservation(opening);
             Press(ControlButton("播放"));
             GD.Print($"NORMAL_MAP_DISCOVERY_PASS role={opening.Characters.Single(person => person.Id == opening.ControlledCharacterId).DemoRole?.Id} visible={known.Count} town={town.Name}");
+            if (OS.GetCmdlineUserArgs().Contains("--ui-essence-check"))
+            {
+                await VerifyEssenceCycle(ControlButton, Press);
+                GetTree().Quit();
+                return;
+            }
             if (sceneCase)
             {
                 Press(ControlButton("暫停"));
@@ -102,7 +108,7 @@ public partial class Main
                 GetTree().Quit();
                 return;
             }
-            foreach (string button in new[] { "人物", "背包", "裝備", "功法", "自主策略", "任務", "關係", "宗門", "紀事", "設定",
+            foreach (string button in new[] { "人物", "背包", "裝備", "功法", "仙廚", "自主策略", "任務", "關係", "宗門", "紀事", "設定",
                 "暫停", "播放", "1×", "2×", "4×", "世界", "區域", "場景", "跟隨角色" })
                 CheckReachable(ControlButton(button));
             var mapRect = hexMap.Canvas.GetGlobalRect();
@@ -231,5 +237,51 @@ public partial class Main
             GD.PushError(error.ToString());
             GetTree().Quit(1);
         }
+    }
+
+    private async Task VerifyEssenceCycle(Func<string, Button> button, Action<Button> press)
+    {
+        press(button("4×"));
+        var start = engine.Snapshot();
+        string actor = start.ControlledCharacterId;
+        string prefix = actor + ":";
+        WorldState world = start;
+        bool Eat(WorldEvent entry) => entry.Kind == "FoodEaten" && entry.Detail.StartsWith(prefix, StringComparison.Ordinal);
+        bool Train(WorldEvent entry) => entry.Kind == "TrainingEssenceSpent" && entry.Detail.StartsWith(prefix, StringComparison.Ordinal);
+        for (int attempt = 0; attempt < 240 && !world.Events.Any(Eat); attempt++)
+        {
+            await ToSignal(GetTree().CreateTimer(.5), SceneTreeTimer.SignalName.Timeout);
+            world = engine.Snapshot();
+        }
+        long meal = world.Events.FirstOrDefault(Eat)?.Sequence ?? throw new InvalidOperationException("正常新局未取得並食用補給。");
+        for (int attempt = 0; attempt < 160 && !world.Events.Any(entry => Train(entry) && entry.Sequence > meal); attempt++)
+        {
+            await ToSignal(GetTree().CreateTimer(.5), SceneTreeTimer.SignalName.Timeout);
+            world = engine.Snapshot();
+        }
+        if (!world.Events.Any(entry => Train(entry) && entry.Sequence < meal) ||
+            !world.Events.Any(entry => Train(entry) && entry.Sequence > meal) ||
+            !world.Ledger.Any(entry => entry.From == actor && entry.Reason == "FoodEaten") ||
+            !world.Events.Any(entry => entry.Kind == "LifeCrafted" && entry.Detail == prefix + "herb-soup"))
+            throw new InvalidOperationException("正常新局未形成修練、料理、食用與再修練的循環。");
+
+        press(button("暫停"));
+        press(button("仙廚"));
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (!lifeSkills.IsVisibleInTree() || !lifeSkills.DisplayText.Contains("精元"))
+            throw new InvalidOperationException("正常仙廚面板未呈現角色的實際精元。");
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        if (GetViewport().GetTexture().GetImage().SavePng(ProjectSettings.GlobalizePath("user://essence-ui.png")) != Error.Ok)
+            throw new InvalidOperationException("無法保存正常仙廚面板畫面。");
+
+        press(button("設定"));
+        press(button("儲存進度"));
+        string saved = WorldCodec.Digest(engine.Snapshot());
+        press(button("讀取存檔…"));
+        savePicker.EmitSignal(FileDialog.SignalName.FileSelected, lastSave!);
+        savePicker.Hide();
+        if (saved != WorldCodec.Digest(engine.Snapshot()))
+            throw new InvalidOperationException("精元、食物或料理效果未正確讀回。");
+        GD.Print($"NORMAL_ESSENCE_PASS world_seconds={engine.WorldTimeSeconds} own_training={world.Events.Count(Train)} own_meals={world.Events.Count(Eat)}");
     }
 }

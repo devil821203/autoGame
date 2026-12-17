@@ -201,6 +201,13 @@ public partial class CharacterAttributesWindow : Window
         else if (a.MortalCultivation is null)
             lines.Add("\n精神力、靈力與性命炁屬性未在此情境啟用。");
         if (a.MortalCultivation is not null) lines.Add("\n【凡人修為】\n" + MortalCultivationPanel.Describe(w, a, showActionDiagnostics: !PlayerKnowledgeOnly));
+        if (w.Time?.DemoEssence is { } essence)
+        {
+            var meal = DemoActiveMeal.At(w, a);
+            lines.Add($"精元 {essence.Current(a)}/{essence.Maximum}｜娛樂 {a.DemoEnjoyment}/100｜修練速度 {meal?.Effect.TrainingSpeed ?? 1:P0}｜轉化倍率 {meal?.Effect.ConversionEfficiency ?? 1:P0}");
+            if (meal is not null)
+                lines.Add($"料理增益 {w.Items.Single(item => item.Id == meal.FoodId).Name}｜剩 {meal.Until - (w.Time?.DiscreteEvents?.WorldTime ?? 0)} 世界秒");
+        }
         lines.Add("\n【普通裝備】");
         foreach (var slot in Enum.GetValues<EquipmentSlot>())
         {

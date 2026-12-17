@@ -90,6 +90,12 @@ public static class HexTravelKnowledge
         return false;
     }
 
+    internal static bool HasArrived(WorldState world, string actorId, HexCoord target)
+    {
+        string prefix = actorId + ":hex:";
+        return world.Events.Any(entry => Arrival(entry, prefix) == target);
+    }
+
     private static HexCoord? Arrival(WorldEvent entry, string prefix)
     {
         if (entry.Kind != "HexArrived" || !entry.Detail.StartsWith(prefix, StringComparison.Ordinal)) return null;

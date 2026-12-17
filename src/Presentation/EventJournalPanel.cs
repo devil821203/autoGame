@@ -72,8 +72,10 @@ public partial class EventJournalPanel : VBoxContainer
         var ownActions = IncludePlaySessionEvents ? world.Time?.ActionRuntime?.Actions.Values
             .Where(action => action.ActorId == world.ControlledCharacterId || action.WorkerId == world.ControlledCharacterId)
             .Select(action => action.Id).ToHashSet(StringComparer.Ordinal) : null;
+        bool OwnEssenceEvent(WorldEvent e) => (e.Kind is "FoodEaten" or "TrainingEssenceSpent") &&
+            e.Detail.StartsWith(actorPrefix, StringComparison.Ordinal);
         bool IsPlaySessionEvent(WorldEvent e) => IncludePlaySessionEvents &&
-            (e.Kind == "DayStarted" || ownActions?.Contains(e.ActionId) == true && GameEventName(e.Kind) != e.Kind);
+            (e.Kind == "DayStarted" || OwnEssenceEvent(e) || ownActions?.Contains(e.ActionId) == true && GameEventName(e.Kind) != e.Kind);
 
         string query = search.Text;
         int matchCount = 0;
@@ -114,6 +116,7 @@ public partial class EventJournalPanel : VBoxContainer
         }
         string content = $"符合 {matchCount} 筆，顯示最近{DisplayLimit}筆\n" + string.Join("\n", shown.Select(e => PlayerKnowledgeOnly && OwnArrival(e)
             ? $"[{(IncludePlaySessionEvents ? EventTime(e) : e.Tick.ToString())}] 抵達地塊 ({e.Detail[arrivalPrefix.Length..].Replace(':', ',')})"
+            : IncludePlaySessionEvents && OwnEssenceEvent(e) ? $"[{EventTime(e)}] {e.Detail[actorPrefix.Length..]}"
             : IncludePlaySessionEvents && IsPlaySessionEvent(e) ? $"[{EventTime(e)}] {GameEventName(e.Kind)}"
             : IncludePlaySessionEvents ? $"[{EventTime(e)}] {GameCategory(e.Kind)}通知　{e.Detail}"
             : $"[{e.Tick}] {e.Kind} {e.ActionId}: {e.Detail}"));

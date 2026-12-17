@@ -10,6 +10,7 @@ public static class AutonomousActionCategories
 {
     public static AutonomousActionCategory For(ActionKind action) => action switch
     {
+        ActionKind.EatFood => AutonomousActionCategory.Survival,
         ActionKind.Heal or ActionKind.CombatHeal or ActionKind.MedicalTreatment or
             ActionKind.TreatSevereInjury or ActionKind.UseMedicine or ActionKind.UseCombatMedicine or
             ActionKind.RequestLifeService => AutonomousActionCategory.Treatment,

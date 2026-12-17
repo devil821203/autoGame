@@ -110,6 +110,8 @@ internal static class AutonomousDecisions
             }
             evaluated++;
             AiLodScheduling.Mark(w, actor, controlled);
+            if (DemoEssenceActions.Replenish(w, actor, source).Any(intent => QueuePriority(intent, intent.DecisionDetail!)))
+                continue;
             var priorities = actor.AutonomousPriorities?.ToDictionary(priority => priority.Category);
             string? inventoryTarget = actor.InventoryGoals?.OrderBy(goal => goal.Horizon)
                 .FirstOrDefault(goal => Inventory.Balance(w, actor.Id, goal.ResourceId) < goal.Quantity)?.ResourceId;
@@ -301,6 +303,9 @@ internal static class AutonomousDecisions
                     .OrderByDescending(candidate => candidate.Score).ThenBy(candidate => candidate.Intent.Kind).ToArray();
             if (additionalCandidates is not null)
                 candidates = [.. additionalCandidates.Concat(candidates)];
+            var exploration = DemoSettlementExploration.Evaluate(w, actor, source).ToArray();
+            if (exploration.Length > 0)
+                candidates = [.. candidates.Concat(exploration).OrderByDescending(candidate => candidate.Score)];
             var checkedCandidates = candidates.Select(c => (Candidate: c, Rejection:
                 priorities is not null && !Eligible(c) ? "Autonomous category disabled" : ValidateCandidate(c.Intent))).ToArray();
             var feasible = checkedCandidates.Where(c => c.Rejection is null).Select(c => c.Candidate);

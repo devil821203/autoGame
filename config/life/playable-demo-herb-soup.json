@@ -1,0 +1,13 @@
+{
+  "Item": { "Id": "herb-soup", "Name": "青露草湯", "Category": "料理" },
+  "Price": { "Item": "herb-soup", "Buy": 5, "Sell": 8 },
+  "Recipe": {
+    "Id": "cook-herb-soup",
+    "Skill": "Cooking",
+    "Inputs": { "food": 1, "herb": 1 },
+    "Output": "herb-soup",
+    "Ticks": 2,
+    "DesiredStock": 1,
+    "RequiredLocation": "town"
+  }
+}

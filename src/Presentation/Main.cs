@@ -269,7 +269,7 @@ public partial class Main : Control
         mortalCultivation.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "修練指令已排隊，推進Tick結算。"; };
         paidServices = new PaidServicePanel { Name = "有償服務", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(paidServices);
         paidServices.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "服務委託已排隊，請推進Tick結算；成功才付款交付。"; };
-        lifeSkills = new LifeSkillPanel {Name="生活技能",ReadWorld=()=>engine.Snapshot()}; tabs.AddChild(lifeSkills);
+        lifeSkills = new LifeSkillPanel {Name="生活技能", CookingOnly = normalGame, ReadWorld=()=>engine.Snapshot()}; tabs.AddChild(lifeSkills);
         lifeSkills.EquipmentProtectionChanged += (actorId, equipment, protect) =>
         {
             notice.Text = engine.SetPlayerEquipmentProtection(actorId, equipment, protect) ??
@@ -1627,6 +1627,8 @@ public partial class Main : Control
         try
         {
             var world = WorldStores.ForPath(path).Load(path);
+            if (normalGame && world is { DemoAttributes: not null, Time.DemoEssence: null })
+                PlayableDemoScenario.EnableEssence(world, GameConfiguration.Find(), oldSave: true);
             if (normalGame && (world.Time?.ActionDriven is null ||
                 !world.Characters.Any(actor => actor.Id == world.ControlledCharacterId && actor.DemoRole is not null)))
                 throw new InvalidOperationException("此世界需在開發者沙盒中讀取。請選擇從正常遊戲建立的存檔。");

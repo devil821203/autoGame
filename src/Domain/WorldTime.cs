@@ -31,6 +31,8 @@ public sealed class WorldTimeState
     public DemoVitalityRules? DemoVitalityRules { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DemoTravelRations? TravelRations { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DemoEssenceRules? DemoEssence { get; set; }
     public bool IndependentLifeEvents { get; set; }
     public bool IndependentScheduledEvents { get; set; }
     public bool IndependentRecoveryEvents { get; set; }

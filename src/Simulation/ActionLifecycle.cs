@@ -31,6 +31,8 @@ public static class ActionLifecycle
         if(i.Kind==ActionKind.ConstructBuilding && HexBuildingActions.IsDemoOrder(w,i.Id))
             duration=w.HexMap!.BuildingDefinitions.Single(d=>d.Id==i.MissionId).Ticks;
         long due = checked(now + checked(duration * DiscreteTime.SecondsPerStep(w)));
+        if (MortalTrainingActions.Handles(i.Kind))
+            due = checked(now + MortalTrainingActions.SegmentSeconds(w, i.ActorId, checked((int)(duration / i.Quantity))) * i.Quantity);
         if(i.Kind==ActionKind.RepairEquipment)due=checked(now+w.Time.EquipmentRepair!.Rules.DurationMinutes*60L);
         var action = new ActionInstance(i.Id, i.ActorId, job.ActorId, i.Kind, now, due,
             MortalTrainingActions.Handles(i.Kind) ? checked((int)i.Quantity) : 1)

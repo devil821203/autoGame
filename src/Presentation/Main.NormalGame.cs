@@ -87,6 +87,9 @@ public partial class Main
         {
             var items = world.Items.Select(item => (item.Name, Count: Inventory.Balance(world, player.Id, item.Id)))
                 .Where(item => item.Count > 0).Select(item => $"{item.Name}　{item.Count}");
+            if (world.Time?.DemoEssence is { } essence)
+                items = items.Concat(essence.Food.Where(food => Inventory.Balance(world, player.Id, food.Key) > 0)
+                    .Select(food => $"{world.Items.Single(item => item.Id == food.Key).Name} 每份回復 {food.Value} 精元"));
             gameInventory.Text = FormatGameList(items, "背包是空的。");
         }
 
