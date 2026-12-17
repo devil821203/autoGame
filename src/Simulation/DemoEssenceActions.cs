@@ -131,8 +131,12 @@ internal static class DemoEssenceActions
         var town = map.Sites.FirstOrDefault(site => site.Anchor == here && site.Kind is SiteKind.Village or SiteKind.Town or SiteKind.City);
         if (town is null || world.Settlements.SingleOrDefault(settlement => settlement.SiteId == town.Id) is not { } shop)
             return null;
+        var sale = Intent(ActionKind.SettlementSell, shop.Id, staple.Output, 1, "將仙廚做好的料理販售給當地商舖。");
+        if (staple.DesiredStock is { } target && SettlementOperations.Shop(world, shop, sale) is { } market &&
+            Inventory.Balance(world, SettlementOperations.Owner(world, shop, market), staple.Output) >= target)
+            return null;
         if (Inventory.Balance(world, actor.Id, staple.Output) > 0)
-            return Intent(ActionKind.SettlementSell, shop.Id, staple.Output, 1, "將仙廚做好的料理販售給城鎮商舖。");
+            return sale;
         foreach (var input in staple.Inputs)
         {
             long missing = input.Value - Inventory.Balance(world, actor.Id, input.Key);

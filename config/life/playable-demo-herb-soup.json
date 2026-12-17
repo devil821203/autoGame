@@ -27,6 +27,7 @@
     "Inputs": { "food": 2 },
     "Output": "millet-porridge",
     "Ticks": 2,
+    "DesiredStock": 8,
     "RequiredLocation": "town"
   }
 }

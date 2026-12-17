@@ -122,6 +122,20 @@ internal static class DemoEssenceTests
             site.Kind == SiteKind.Village && site.Anchor == actor.HexPosition)).Select(actor => actor.Id).ToHashSet();
         if (!after.Ledger.Any(row => villageCooks.Contains(row.From) && row.ResourceId == recipe.Output && row.Reason == "SettlementShopGoods"))
             throw new InvalidOperationException("A regional village cook must be able to sell to the local shop.");
+
+        var cook = world.Characters.First(actor => villageCooks.Contains(actor.Id));
+        var site = world.HexMap!.Sites.Single(site => site.Kind == SiteKind.Village && site.Anchor == cook.HexPosition);
+        var shop = world.Settlements.Single(settlement => settlement.SiteId == site.Id);
+        if (recipe.DesiredStock is not { } target || DemoEssenceActions.CookForShop(world, cook, DecisionSource.Npc) is null)
+            throw new InvalidOperationException("An empty shop must create a cooking supply candidate.");
+        world.Ledger.Add(new(world.NextSequence++, 0, "fixture-meal-stock", "$genesis", shop.OrganizationId,
+            recipe.Output, target, "Genesis"));
+        if (DemoEssenceActions.CookForShop(world, cook, DecisionSource.Npc) is not null)
+            throw new InvalidOperationException("A stocked shop must not commission additional production.");
+        world.Ledger.Add(new(world.NextSequence++, 0, "fixture-meal-purchase", shop.OrganizationId, world.ControlledCharacterId,
+            recipe.Output, 1, "SettlementShopGoods"));
+        if (DemoEssenceActions.CookForShop(world, cook, DecisionSource.Npc) is null)
+            throw new InvalidOperationException("Production must resume when existing stock is bought.");
     }
 
     private static void TrainingEffect()
