@@ -10,6 +10,7 @@ public partial class Main
     private Label hudIdentity = null!, hudLocation = null!, hudActivity = null!, hudVitals = null!;
     private ProgressBar hudHealth = null!;
     private ProgressBar hudEssence = null!;
+    private Label hudEssenceLabel = null!;
     private Button hudPause = null!, hudPlay = null!;
     private FoldableContainer hudMessages = null!;
     private TabContainer hudTabs = null!;
@@ -54,6 +55,7 @@ public partial class Main
         hudHealth = new ProgressBar { MinValue = 0, MaxValue = 100, ShowPercentage = false, CustomMinimumSize = new(0, 7) };
         hudHealth.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = new Color("#c76c64") });
         identity.AddChild(hudHealth);
+        hudEssenceLabel = AddHudText(identity);
         hudEssence = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new(0, 5), TooltipText = "精元" };
         hudEssence.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = new Color("#d3b66e") });
         identity.AddChild(hudEssence);
@@ -229,9 +231,10 @@ public partial class Main
         if (DemoBreakthroughActions.Life(world, player) is { } life) vitals.Add($"壽元剩餘 {life.RemainingLife} 年");
         if (player.SeverelyInjured) vitals.Add("重傷");
         hudEssence.Visible = world.Time?.DemoEssence is not null;
+        hudEssenceLabel.Visible = hudEssence.Visible;
         if (world.Time?.DemoEssence is { } essence)
         {
-            vitals.Add($"精元 {essence.Current(player)}/{essence.Maximum}");
+            hudEssenceLabel.Text = $"精元 {essence.Current(player)}/{essence.Maximum}　娛樂 {player.DemoEnjoyment}/100";
             hudEssence.MaxValue = essence.Maximum;
             hudEssence.Value = essence.Current(player);
         }

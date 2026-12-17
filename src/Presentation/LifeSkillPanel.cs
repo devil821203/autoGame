@@ -271,15 +271,25 @@ public partial class LifeSkillPanel : VBoxContainer
                     ? $"｜娛樂 +{effect.Enjoyment}｜修練速度 {effect.TrainingSpeed:P0}，持續 {effect.Seconds / 3600m:0.##} 小時" : ""))));
         string? foodError = foods.Selected < 0 ? "背包沒有可選食物。" :
             ActionValidator.Validate(world, Intent(world, ActionKind.EatFood, foodIds[foods.Selected]));
+        foods.Visible = eatFood.Visible = foods.ItemCount > 0;
         eatFood.Disabled = foodError is not null;
         eatFood.TooltipText = foodError ?? "消耗一份食物。";
         var craft = controls.Single();
         string? recipeError = ActionValidator.Validate(world, Intent(world, craft.Kind));
         craft.Button.Disabled = recipeError is not null;
         craft.Button.TooltipText = recipeError ?? "依配方消耗材料與遊戲時間。";
-        status.Text = DemoActiveMeal.At(world, player) is { } active
+        var selectedRecipe = recipes.Selected < 0 ? null : world.LifeSystem?.Recipes
+            .SingleOrDefault(recipe => recipe.Id == recipeIds[recipes.Selected]);
+        var availableEffects = selectedRecipe is null || rules is null ? [] :
+            (selectedRecipe.CookingGrades?.Select(grade => grade.ItemId) ?? []).Prepend(selectedRecipe.Output)
+                .Select(id => rules.Effects.TryGetValue(id, out var effect)
+                    ? $"{NameOf(id)}｜精元 +{rules.Food[id]}｜娛樂 +{effect.Enjoyment}｜修練速度 {effect.TrainingSpeed:P0}，{effect.Seconds / 3600m:0.##} 小時"
+                    : "").Where(text => text.Length > 0).ToArray();
+        string effectStatus = DemoActiveMeal.At(world, player) is { } active
             ? $"目前料理效果 {NameOf(active.FoodId)}｜剩 {active.Until - (world.Time?.DiscreteEvents?.WorldTime ?? 0)} 世界秒"
-            : "";
+            : "目前沒有生效的料理效果。";
+        status.Text = string.Join("\n", availableEffects.Append(effectStatus)
+            .Append(foods.Visible ? "" : "背包沒有可食用的物品。"));
 
         string NameOf(string id) => world.Items.Single(item => item.Id == id).Name;
     }
