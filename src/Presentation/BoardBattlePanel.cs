@@ -7,6 +7,7 @@ namespace Cultivation.Presentation;
 public partial class BoardBattlePanel : VBoxContainer
 {
     public Func<WorldState> ReadWorld { get; set; } = null!;
+    public bool ObservationOnly { get; init; }
     public event Action<ActionIntent>? Requested;
     public event Action? AdvanceRound;
     private Label guidance = null!;
@@ -65,7 +66,7 @@ public partial class BoardBattlePanel : VBoxContainer
         LoadWolfFrames();
         LoadWandererFrames();
         guidance = new Label(); AddChild(guidance);
-        var strategy = new HFlowContainer(); AddChild(strategy);
+        var strategy = new HFlowContainer { Visible = !ObservationOnly }; AddChild(strategy);
         autoCombat = new CheckButton { Text = "玩家自動戰鬥", TooltipText = "啟用後每輪自動移動與普攻，手動提交的當輪指令優先；仍需推進Tick。" };
         strategy.AddChild(autoCombat); autoCombat.Toggled += SetAutoCombat;
         manualBattle = new CheckButton { Name = "BoardManualOrders", Text = "手動下令", Visible = false };
@@ -264,6 +265,7 @@ public partial class BoardBattlePanel : VBoxContainer
     }
     private void Click(BattleSide side, BattleCell cell)
     {
+        if (ObservationOnly) return;
         var w = ReadWorld(); if (w.BoardBattle is not { } b) return;
         var player = b.Fighters.SingleOrDefault(f => f.ActorId == w.ControlledCharacterId); if (player is null) return;
         if (choosingEarthStep)
@@ -464,9 +466,10 @@ public partial class BoardBattlePanel : VBoxContainer
         if (!manualBattle.Visible || displayedBattleId != w.BoardBattle?.Id)
             manualBattle.SetPressedNoSignal(false);
         bool canSetManualOrder = activePlayer && manualBattle.ButtonPressed;
-        guidance.Text = playable ? "觀看下一回合，或切換手動下令。" : "選擇攻擊目標，可先選移動。提交後推進 Tick 結算。";
-        manualOrders.Visible = !playable || canSetManualOrder;
-        nextRound.Visible = playable;
+        guidance.Text = ObservationOnly ? "播放時角色依戰鬥策略行動。暫停可查看戰況。" :
+            playable ? "觀看下一回合，或切換手動下令。" : "選擇攻擊目標，可先選移動。提交後推進 Tick 結算。";
+        manualOrders.Visible = !ObservationOnly && (!playable || canSetManualOrder);
+        nextRound.Visible = !ObservationOnly && playable;
         nextRound.Disabled = w.BoardBattle?.Phase != BoardBattlePhase.Active || player is null;
         retreat.Visible = player is not null && w.BoardBattle is { Phase: BoardBattlePhase.Active, Fighters.Count: 2 } &&
             w.CombatRules?.DemoChannels?.Retreat is not null;

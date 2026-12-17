@@ -315,7 +315,7 @@ public partial class Main : Control
             else if (intent.Kind == ActionKind.Engage && engine.Snapshot().BoardBattle is { Phase: BoardBattlePhase.Active } battle &&
                 battle.Id == intent.Id) tabs.CurrentTab = tabs.GetTabIdxFromControl(boardBattlePanel);
         };
-        boardBattlePanel = new BoardBattlePanel { Name = "雙陣地戰鬥", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(boardBattlePanel);
+        boardBattlePanel = new BoardBattlePanel { Name = "雙陣地戰鬥", ObservationOnly = normalGame, ReadWorld = () => engine.Snapshot() }; tabs.AddChild(boardBattlePanel);
         boardBattlePanel.AdvanceRound += () => StepTicks(1);
         boardBattlePanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "戰場指令已排隊，推進Tick結算本輪。"; };
         socialPanel = new SocialPanel { Name = "社交與招募", PlayerKnowledgeOnly = playerView, ReadWorld = () => engine.Snapshot() }; tabs.AddChild(socialPanel);

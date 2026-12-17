@@ -67,6 +67,11 @@ public partial class Main
             {
                 Press(ControlButton("暫停"));
                 string before = WorldCodec.Digest(engine.Snapshot());
+                Press(ControlButton("宗門"));
+                await Layout();
+                if (!hudOrganization.IsVisibleInTree() || !hudOrganization.Text.Contains("領地") ||
+                    !hudOrganization.Text.Contains("互不侵犯協議") || before != WorldCodec.Digest(engine.Snapshot()))
+                    throw new InvalidOperationException("正式宗門面板未顯示領地與協議，或觀察改動了世界。");
                 Press(ControlButton("場景"));
                 await Layout();
                 if (!siteScene.IsVisibleInTree() || siteScene.ActiveSiteId is null)

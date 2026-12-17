@@ -9,7 +9,9 @@ public static class NonAggressionPacts
     internal static ActionIntent? Choose(WorldState world, CharacterState actor, DecisionSource source,
         IEnumerable<CharacterState> nearby, IEnumerable<SocialOffer> received, Func<string, RelationshipState?> relationship)
     {
-        if (world.SocialRules is not { AutonomousNonAggression: true, NonAggressionDays: not null } || source != DecisionSource.Npc ||
+        if (world.SocialRules is not { AutonomousNonAggression: true, NonAggressionDays: not null } ||
+            source == DecisionSource.Player && (!world.PlayerAutoSchedule ||
+                actor.AutonomousPriorities?.Any(priority => priority.Category == AutonomousActionCategory.Social && priority.Enabled) != true) ||
             world.Time?.DiscreteEvents is not { } time ||
             actor.Position != OrganizationPosition.Leader || actor.OrganizationId is not { } organization ||
             actor.HexPosition is null || actor.Hostile || actor.Health <= 0 || actor.SocialCooldownUntil > world.Clock.Tick)

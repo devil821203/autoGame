@@ -15,6 +15,7 @@ public partial class Main
     private TabContainer hudTabs = null!;
     private Label hudEquipment = null!, hudMissions = null!, hudOrganization = null!;
     private Button hudGearPolicy = null!;
+    private Button hudBattle = null!;
     private KnownWorldOverview hudWorld = null!;
     private Label hudScene = null!;
     private Window hudSettings = null!;
@@ -131,6 +132,8 @@ public partial class Main
         AddButton(navigation, "任務", () => ShowHudPage(hudMissions.GetParent<Control>()));
         AddButton(navigation, "關係", () => ShowHudPage(gameRelations.GetParent<Control>()));
         AddButton(navigation, "宗門", () => ShowHudPage(hudOrganization.GetParent<Control>()));
+        hudBattle = AddButton(navigation, "本人戰況", () => ShowHudPage(boardBattlePanel));
+        hudBattle.Hide();
         AddButton(navigation, "紀事", () => { ObserveCharacter(); characterJournal.PopupCentered(); });
         hudSettings = new Window { Title = "設定與存檔", Transient = true, Visible = false };
         AddChild(hudSettings);
@@ -250,6 +253,9 @@ public partial class Main
                 $"{item.Slot}　{world.Items.FirstOrDefault(definition => definition.Id == item.Id)?.Name ?? item.Id}"), "目前沒有裝備。");
         }
         hudGearPolicy.Visible = hudEquipment.IsVisibleInTree();
+        hudBattle.Visible = world.BoardBattle?.Fighters.Any(fighter => fighter.ActorId == player.Id) == true;
+        if (!hudBattle.Visible && boardBattlePanel.IsVisibleInTree())
+            ShowHudPage(hexMap, refresh: false);
         if (hudMissions.IsVisibleInTree())
             hudMissions.Text = FormatGameList(world.Missions.Where(mission => mission.IsAcceptedBy(player.Id))
                 .Select(mission => $"{world.Items.FirstOrDefault(item => item.Id == mission.ResourceId)?.Name ?? mission.ResourceId}　{mission.Delivered}/{mission.Required}"), "目前沒有已接受的任務。");
@@ -260,6 +266,22 @@ public partial class Main
                 $"{organization.Name}\n{(player.Id == organization.LeaderId ? "首領" : "成員")}\n" +
                 FormatGameList(world.HexMap?.Sites.Where(site => site.OrganizationId == organization.Id)
                     .Select(site => $"{SiteCourtyard.KindName(site.Kind)}　{site.Name}") ?? [], "目前沒有據點。");
+            if (organization is not null)
+            {
+                long now = world.Time?.DiscreteEvents?.WorldTime ?? 0;
+                var agreements = world.SocialOffers.Where(offer => offer.Status == SocialOfferStatus.Accepted)
+                    .Select(offer => offer.NonAggression).OfType<NonAggressionTerms>()
+                    .Where(terms => terms.SignedAt <= now && terms.EndsAt > now &&
+                        (terms.ProposerOrganizationId == organization.Id || terms.RecipientOrganizationId == organization.Id))
+                    .Select(terms =>
+                    {
+                        string other = terms.ProposerOrganizationId == organization.Id ? terms.RecipientOrganizationId : terms.ProposerOrganizationId;
+                        string name = world.Organizations.FirstOrDefault(item => item.Id == other)?.Name ?? other;
+                        return $"{name}｜互不侵犯剩 {terms.EndsAt - now} 世界秒";
+                    });
+                int held = world.HexMap?.Tiles.Count(tile => tile.LocalOrganizationId == organization.Id) ?? 0;
+                hudOrganization.Text += $"\n領地 {held} 格\n\n" + FormatGameList(agreements, "目前沒有生效的互不侵犯協議。");
+            }
         }
         if (hudWorld.IsVisibleInTree()) hudWorld.Refresh(world, player);
     }

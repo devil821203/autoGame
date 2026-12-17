@@ -152,6 +152,21 @@ internal static class SocialTests
             AutonomousDecisions.Queue(legacy, planner, requestedActors: [proposer.Id]);
             Check(!legacy.Pending.Any(item => item.Intent.Kind == ActionKind.InviteNonAggression),
                 "An older rule set acquired autonomous pact proposals");
+            var policyWorld = WorldCodec.Clone(world);
+            var knownLeader = new RelationshipState(player.Id, proposer.Id, Trust: 25);
+            policyWorld.Relationships.Add(knownLeader);
+            policyWorld.PlayerAutoSchedule = true;
+            Check(NonAggressionPacts.Choose(policyWorld, player, DecisionSource.Player, candidates, [],
+                _ => knownLeader) is null, "A player leader agreed to negotiate before saving social strategy");
+            int playerIndex = policyWorld.Characters.FindIndex(actor => actor.Id == player.Id);
+            policyWorld.Characters[playerIndex] = player with
+            {
+                AutonomousPriorities = AutonomousPriority.Preset([AutonomousActionCategory.Social])
+            };
+            AutonomousDecisions.Queue(policyWorld, planner, requestedActors: [player.Id]);
+            Check(policyWorld.Pending.Any(item => item.Intent is { Kind: ActionKind.InviteNonAggression, Source: DecisionSource.Player } &&
+                item.Intent.ActorId == player.Id && item.Intent.TargetId == proposer.Id),
+                "Saved social strategy did not use the shared, eligible pact candidate");
             AutonomousDecisions.Queue(world, planner, requestedActors: [proposer.Id]);
             var outgoing = world.Pending.Single(item => item.Intent.ActorId == proposer.Id).Intent;
             Check(outgoing.Kind == ActionKind.InviteNonAggression && outgoing.TargetId == recipient.Id,
