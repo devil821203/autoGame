@@ -1,0 +1,105 @@
+using Cultivation.Domain;
+using Cultivation.Simulation;
+
+internal static class DemoEssenceTests
+{
+    internal static readonly (string Name, Action Body)[] Cases =
+    [
+        ("ES zero or insufficient essence rejects training without spending", Insufficient),
+        ("ES eating caps essence, debits inventory once and survives serialization", EatOnce),
+        ("ES earliest legacy upgrade installs rules without awarding stock or essence", Upgrade),
+        ("ES cooking the same recipe at two skill levels settles real ingredients and grades", Quality)
+    ];
+
+    private static WorldState Opening()
+    {
+        var config = GameConfiguration.Find();
+        var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "mortal");
+        return PlayableDemoScenario.Create("行者", 12345, role, config);
+    }
+
+    private static void Insufficient()
+    {
+        var world = Opening();
+        int index = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+        int cost = world.Time!.DemoEssence!.TrainingCost;
+        foreach (int amount in new[] { 0, cost - 1 })
+        {
+            world.Characters[index] = world.Characters[index] with { DemoEssence = amount };
+            var intent = new ActionIntent("essence-test-train", world.ControlledCharacterId, world.ControlledCharacterId,
+                "Physique", 1, 0, DecisionSource.Player, ActionKind.TrainMortalAttribute);
+            if (ActionValidator.Validate(world, intent)?.Contains("精元不足") != true)
+                throw new InvalidOperationException("Training did not explain the essence shortfall.");
+        }
+    }
+
+    private static void EatOnce()
+    {
+        var world = Opening();
+        int index = world.Characters.FindIndex(actor => actor.Id == world.ControlledCharacterId);
+        string player = world.ControlledCharacterId;
+        int maximum = world.Time!.DemoEssence!.Maximum;
+        world.Characters[index] = world.Characters[index] with { DemoEssence = maximum - 1 };
+        world.Ledger.Add(new(world.NextSequence++, 0, "essence-test-food", "$genesis", player, "food", 1, "Genesis"));
+        var engine = new SimulationEngine(world);
+        var intent = new ActionIntent("essence-test-eat", player, player, "food", 1, 0, DecisionSource.Player, ActionKind.EatFood);
+        engine.Submit(intent);
+        engine.Step();
+        var after = engine.Snapshot();
+        var restored = new SimulationEngine(WorldCodec.Deserialize(WorldCodec.Serialize(after)));
+        restored.Submit(intent);
+        restored.Step();
+        var repeat = restored.Snapshot();
+        if (repeat.Characters[index].DemoEssence != maximum || Inventory.Balance(repeat, player, "food") != 0 ||
+            repeat.Ledger.Count(row => row.ActionId == intent.Id && row.Reason == "FoodEaten") != 1)
+            throw new InvalidOperationException("Food was lost, granted twice, or exceeded the cap.");
+    }
+
+    private static void Upgrade()
+    {
+        var world = Opening();
+        // Simulate an otherwise unchanged world written before the optional fields existed.
+        world.Time!.DemoEssence = null;
+        world.LifeSystem!.Recipes.RemoveAll(recipe => recipe.Skill == LifeSkillKind.Cooking);
+        world.Items.RemoveAll(item => item.Category == "料理");
+        world.SettlementRules!.Prices.RemoveAll(price => price.Item.StartsWith("herb-soup", StringComparison.Ordinal));
+        int ledgerCount = world.Ledger.Count;
+        var config = GameConfiguration.Find();
+        PlayableDemoScenario.EnableEssence(world, config, oldSave: true);
+        string digest = WorldCodec.Digest(world);
+        PlayableDemoScenario.EnableEssence(world, config, oldSave: true);
+        if (world.Time.DemoEssence!.Initial != 0 || world.Ledger.Count != ledgerCount || WorldCodec.Digest(world) != digest)
+            throw new InvalidOperationException("Legacy initialization granted resources or ran again.");
+    }
+
+    private static void Quality()
+    {
+        foreach (bool experienced in new[] { false, true })
+        {
+            var world = Opening();
+            string player = world.ControlledCharacterId;
+            int index = world.Characters.FindIndex(actor => actor.Id == player);
+            var actor = world.Characters[index];
+            world.Characters[index] = actor with { LifeSkills = (actor.LifeSkills ?? new()) with
+                { CookingExperience = experienced ? world.LifeSkillRules!.ExperiencePerLevel : 0 } };
+            world.Ledger.Add(new(world.NextSequence++, 0, "essence-test-ingredients", "$genesis", player, "food", 1, "Genesis"));
+            var recipe = world.LifeSystem!.Recipes.Single(item => item.Skill == LifeSkillKind.Cooking);
+            string item = experienced ? recipe.CookingGrades!.Single().ItemId : recipe.Output;
+            var engine = new SimulationEngine(world);
+            engine.Submit(new("essence-test-cook", player, player, recipe.Id, 1, 0, DecisionSource.Player, ActionKind.CraftLifeItem));
+            for (int step = 0; step <= recipe.Ticks; step++) engine.Step();
+            var cooked = engine.Snapshot();
+            if (Inventory.Balance(cooked, player, item) != 1 ||
+                Inventory.Balance(cooked, player, "food") != 0 || Inventory.Balance(cooked, player, "herb") != 0)
+                throw new InvalidOperationException("Recipe did not settle its actual ingredients and configured quality.");
+            engine.Submit(new("essence-test-taste", player, player, item, 1, 0, DecisionSource.Player, ActionKind.EatFood));
+            engine.Step();
+            var eaten = engine.Snapshot();
+            var effects = eaten.Time!.DemoEssence!.Effects[item];
+            var eater = eaten.Characters[index];
+            if (eater.DemoEnjoyment != effects.Enjoyment || DemoActiveMeal.At(eaten, eater)?.Effect != effects ||
+                eater.DemoEssence != eaten.Time.DemoEssence.Initial + eaten.Time.DemoEssence.Food[item])
+                throw new InvalidOperationException("The meal did not apply its configured grade effects.");
+        }
+    }
+}

@@ -118,11 +118,16 @@ public sealed partial class SimulationEngine
         => SavePlayerStrategy(actorId, priorities, goals: null);
 
     public void SavePlayerStrategy(string actorId, IReadOnlyList<AutonomousPriority> priorities, IReadOnlyList<InventoryGoal>? goals)
+        => SavePlayerStrategy(actorId, priorities, goals, foodPreference: null);
+
+    public void SavePlayerStrategy(string actorId, IReadOnlyList<AutonomousPriority> priorities,
+        IReadOnlyList<InventoryGoal>? goals, DemoFoodPreference? foodPreference)
     {
         ArgumentNullException.ThrowIfNull(priorities);
         var settings = priorities.ToArray();
         AutonomousPriority.Validate(settings);
         var targets = goals?.OrderBy(goal => goal?.Horizon).ToArray();
+        if (foodPreference is { } choice && !Enum.IsDefined(choice)) throw new ArgumentOutOfRangeException(nameof(foodPreference));
         lock (gate)
         {
             if (!PlayerControl.IsControlled(state, actorId) || PlayerControl.NeedsSelection(state))
@@ -130,7 +135,8 @@ public sealed partial class SimulationEngine
             if (targets is not null) InventoryGoal.Validate(targets, state.Items);
             int index = state.Characters.FindIndex(actor => actor.Id == actorId);
             var actor = state.Characters[index];
-            state.Characters[index] = actor with { AutonomousPriorities = settings, InventoryGoals = targets ?? actor.InventoryGoals };
+            state.Characters[index] = actor with { AutonomousPriorities = settings, InventoryGoals = targets ?? actor.InventoryGoals,
+                FoodPreference = foodPreference ?? actor.FoodPreference };
             if (state.PlayerAutoSchedule)
                 EventDecisions.Request(state, actorId, DecisionTrigger.PlayerAutonomy);
         }

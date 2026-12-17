@@ -148,6 +148,19 @@ public partial class Main
         var presets = new HBoxContainer();
         form.AddChild(presets);
         var goalOptions = AddInventoryGoals(form, world, actor);
+        OptionButton? food = null;
+        if (world.Time?.DemoEssence is not null)
+        {
+            var meals = new HBoxContainer();
+            form.AddChild(meals);
+            meals.AddChild(new Label { Text = "食物偏好" });
+            food = new OptionButton();
+            meals.AddChild(food);
+            food.AddItem("節省資源");
+            food.AddItem("較高精元");
+            food.AddItem("修練料理");
+            food.Select((int)actor.FoodPreference);
+        }
         var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         form.AddChild(scroll);
         var list = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -196,7 +209,7 @@ public partial class Main
                 var goals = goalOptions.Where(option => option.Items.Selected > 0)
                     .Select(option => new InventoryGoal(option.Horizon,
                         option.Items.GetItemMetadata(option.Items.Selected).AsString(), (long)option.Quantity.Value)).ToArray();
-                currentEngine.SavePlayerStrategy(actor.Id, settings, goals);
+                currentEngine.SavePlayerStrategy(actor.Id, settings, goals, food is null ? null : (DemoFoodPreference)food.Selected);
                 notice.Text = "已儲存主角自主策略。";
                 Close();
             }

@@ -1,5 +1,7 @@
 namespace Cultivation.Domain;
 
+public enum DemoFoodPreference { Economy, HighEssence, TrainingMeal }
+
 public sealed record DemoEssenceRules(int Maximum, int Initial, int TrainingCost, decimal ConversionRate,
     Dictionary<string, int> Food)
 {
@@ -17,6 +19,7 @@ public sealed record DemoEssenceRules(int Maximum, int Initial, int TrainingCost
                 item.Value > Maximum || !world.Items.Any(definition => definition.Id == item.Key)) ||
             Effects is null || Effects.Any(pair => !Food.ContainsKey(pair.Key) || !pair.Value.Valid) ||
             world.Characters.Any(actor => actor.DemoEssence is { } value && (value < 0 || value > Maximum) ||
+                !Enum.IsDefined(actor.FoodPreference) ||
                 actor.DemoEnjoyment is < 0 or > 100 || actor.DemoMeal is { } meal &&
                 (meal.Until < 0 || !Effects.TryGetValue(meal.FoodId, out var effect) || meal.Effect != effect)))
             throw new InvalidDataException($"{ConfigurationPath}: 精元上限、修練成本或食物資料不合法。");

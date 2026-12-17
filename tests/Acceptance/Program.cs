@@ -688,6 +688,9 @@ if (!args.Any(a => a.EndsWith("-only", StringComparison.Ordinal)))
     allTests = [.. allTests, .. HexIntegrationTests.Cases, HexSandboxTests.ScheduledConstructionNpc];
 if (!args.Any(a => a.EndsWith("-only", StringComparison.Ordinal)))
     allTests = allTests.Concat([HexSandboxTests.Ecology, HexSandboxTests.EcologySchedule, HexSandboxTests.Nodes, HexSandboxTests.SiteClosure, HexSandboxTests.Territory, HexSandboxTests.TerritoryTransfer, HexSandboxTests.DemoTerritoryTransfer, HexSandboxTests.TravelKnowledge, HexSandboxTests.Construction, HexSandboxTests.ConstructionNpc]).ToArray();
+if (!args.Any(a => a.EndsWith("-only", StringComparison.Ordinal)))
+    allTests = allTests.Concat(DemoEssenceTests.Cases).ToArray();
+if (args.Contains("--essence-only")) allTests = DemoEssenceTests.Cases;
 if (args.Contains("--w9-current-saves"))
 {
     var migrations = PersistenceMigrationTests.Cases.Select(t => t.Name).ToHashSet(StringComparer.Ordinal);

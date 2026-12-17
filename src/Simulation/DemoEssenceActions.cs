@@ -41,7 +41,7 @@ internal static class DemoEssenceActions
     {
         if (world.Time?.DemoEssence is not { } rules || actor.MortalCultivation is not { Stage: CultivationStage.Mortal } ||
             rules.Current(actor) >= rules.TrainingCost || actor.AutonomousPriorities?.Any(priority =>
-                priority.Category == AutonomousActionCategory.Cultivation && !priority.Enabled) == true)
+                (priority.Category is AutonomousActionCategory.Cultivation or AutonomousActionCategory.Survival) && !priority.Enabled) == true)
             yield break;
 
         foreach (var recipe in world.LifeSystem?.Recipes.Where(recipe => recipe.Skill == LifeSkillKind.Cooking &&
@@ -49,7 +49,7 @@ internal static class DemoEssenceActions
                      recipe.CookingGrades?.Any(grade => Inventory.Balance(world, actor.Id, grade.ItemId) > 0) != true) ?? [])
             yield return Intent(ActionKind.CraftLifeItem, actor.Id, recipe.Id, "精元不足，將現有食材製作成料理。");
 
-        foreach (var item in rules.Food.OrderByDescending(item => Math.Min(rules.Maximum - rules.Current(actor), item.Value))
+        foreach (var item in rules.Food.OrderByDescending(item => Benefit(item.Key))
                      .ThenBy(item => item.Key, StringComparer.Ordinal))
             if (Inventory.Balance(world, actor.Id, item.Key) > 0)
                 yield return Intent(ActionKind.EatFood, actor.Id, item.Key, "精元不足，食用背包內的食物。");
@@ -59,7 +59,8 @@ internal static class DemoEssenceActions
         foreach (var site in map.Sites.Where(site => site.Anchor == here))
             if (world.Settlements.SingleOrDefault(settlement => settlement.SiteId == site.Id) is { } settlement)
                 foreach (var quote in (world.SettlementRules?.Prices ?? []).Where(quote => rules.Food.ContainsKey(quote.Item))
-                             .OrderBy(quote => quote.Sell / (decimal)rules.Food[quote.Item]).ThenBy(quote => quote.Sell))
+                             .OrderByDescending(quote => actor.FoodPreference == DemoFoodPreference.Economy
+                                 ? Benefit(quote.Item) / quote.Sell : Benefit(quote.Item)).ThenBy(quote => quote.Sell))
                     yield return Intent(ActionKind.SettlementBuy, settlement.Id, quote.Item, "精元不足，向所在地商舖購買食物。");
 
         yield return Intent(ActionKind.GatherWildFood, here.ToString(), "food", "精元不足，在當前地塊尋找可食用食物。");
@@ -80,6 +81,15 @@ internal static class DemoEssenceActions
 
         ActionIntent Intent(ActionKind kind, string target, string item, string reason) =>
             new($"essence:{actor.Id}:{world.NextSequence}:{kind}:{target}:{item}", actor.Id, target, item, 1, 0, source, kind, reason);
+
+        decimal Benefit(string item)
+        {
+            int effective = Math.Min(rules.Maximum - rules.Current(actor), rules.Food[item]);
+            return actor.FoodPreference == DemoFoodPreference.TrainingMeal &&
+                rules.Effects.GetValueOrDefault(item) is { } effect
+                ? effective * effect.TrainingSpeed * effect.ConversionEfficiency + rules.Maximum
+                : effective;
+        }
     }
 
     internal static ActionIntent? SellSurplus(WorldState world, CharacterState actor, DecisionSource source)

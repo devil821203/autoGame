@@ -44,6 +44,8 @@ public sealed record CharacterState(string Id, string Name)
     public int DemoEnjoyment { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DemoActiveMeal? DemoMeal { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public DemoFoodPreference FoodPreference { get; init; }
     public StaminaState? Stamina { get; init; }
     public HexCoord? HexPosition { get; init; }
     public string RegionId { get; init; } = "valley";
