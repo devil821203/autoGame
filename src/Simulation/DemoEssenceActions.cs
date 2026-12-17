@@ -76,7 +76,7 @@ internal static class DemoEssenceActions
             if (DemoForageActions.RemainingAt(world, tile) is not > 0 ||
                 HexTravelKnowledge.Waypoint(map, here, tile.Coord, known, burden) is not { } waypoint || waypoint == here)
                 continue;
-            yield return Intent(ActionKind.Travel, waypoint.ToString(), "前往可見且有可採食物的野地補充精元。");
+            yield return Intent(ActionKind.Travel, waypoint.ToString(), "travel", "前往可見且有可採食物的野地補充精元。");
         }
 
         if (source == DecisionSource.Player && Inventory.Balance(world, actor.Id, "spirit-stone") > 0)
