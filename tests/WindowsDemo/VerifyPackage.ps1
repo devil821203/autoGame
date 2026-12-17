@@ -101,9 +101,10 @@ function Invoke-WindowCase {
     $log = Join-Path $logs ($Name + '.log')
     if (Test-Path -LiteralPath $log) { throw "測試證據已存在，請指定新的輸出目錄：$log" }
     $arguments = @('--log-file', ('"' + $log + '"'), '--resolution', $Resolution)
-    # Daylight owns its exit and verifies recorded frame sequences. The process timeout below bounds the case.
-    if ($Name -like 'normal-game-*') { $arguments += @('--quit-after', '9000') }
-    elseif ($Name -ne 'map-daylight-smoke') { $arguments += @('--quit-after', '1800') }
+    # Scripted normal play and daylight quit when their checks finish. The process timeout bounds each case.
+    if ($Options -notcontains '--normal-game-smoke' -and $Name -ne 'map-daylight-smoke') {
+        $arguments += @('--quit-after', '1800')
+    }
     $arguments += @('--') + $Options
     $process = Start-Process -FilePath $exe -WorkingDirectory $sandbox -ArgumentList $arguments -PassThru -WindowStyle Hidden
     if (!$process.WaitForExit(300000)) {
