@@ -70,7 +70,15 @@ public partial class Main
             button.SetPressedNoSignal(multiplier == 1);
         }
 
-        root.MoveChild(tabs, -1);
+        var view = new ScrollContainer
+        {
+            CustomMinimumSize = new(0, 260),
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
+        };
+        root.AddChild(view);
+        tabs.Reparent(view, false);
+        tabs.SizeFlagsHorizontal = tabs.SizeFlagsVertical = SizeFlags.ExpandFill;
         tabs.Show();
         var lower = new HBoxContainer();
         root.AddChild(lower);

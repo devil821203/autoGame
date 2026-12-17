@@ -44,6 +44,8 @@ public partial class Main
                 await Layout();
                 if (!siteScene.IsVisibleInTree() || siteScene.ActiveSiteId is null)
                     throw new InvalidOperationException("宗門正常開局未能進入真實場景。");
+                CheckReachable(ControlButton("設定"));
+                CheckReachable(ControlButton("區域"));
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 if (GetViewport().GetTexture().GetImage().SavePng(ProjectSettings.GlobalizePath("user://scene-ui.png")) != Error.Ok)
                     throw new InvalidOperationException("無法保存場景視窗。");
