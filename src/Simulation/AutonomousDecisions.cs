@@ -306,9 +306,10 @@ internal static class AutonomousDecisions
                     .OrderByDescending(candidate => candidate.Score).ThenBy(candidate => candidate.Intent.Kind).ToArray();
             if (additionalCandidates is not null)
                 candidates = [.. additionalCandidates.Concat(candidates)];
-            var exploration = DemoSettlementExploration.Evaluate(w, actor, source).ToArray();
-            if (exploration.Length > 0)
-                candidates = [.. candidates.Concat(exploration).OrderByDescending(candidate => candidate.Score)];
+            var roleActions = DemoSettlementExploration.Evaluate(w, actor, source)
+                .Concat(SectDuties.MemberDeliveries(w, actor, source).Select(candidate => RouteCandidate(actor, candidate))).ToArray();
+            if (roleActions.Length > 0)
+                candidates = [.. candidates.Concat(roleActions).OrderByDescending(candidate => candidate.Score)];
             var checkedCandidates = candidates.Select(c => (Candidate: c, Rejection:
                 priorities is not null && !Eligible(c) ? "Autonomous category disabled" : ValidateCandidate(c.Intent))).ToArray();
             var feasible = checkedCandidates.Where(c => c.Rejection is null).Select(c => c.Candidate);

@@ -160,6 +160,8 @@ public partial class EventJournalPanel : VBoxContainer
         "DayStarted" => "新的一日開始",
         "HexArrived" => "抵達地塊",
         "TravelCompleted" => "旅行完成",
+        "MissionAccepted" => "接受任務",
+        "MissionDelivered" => "任務交付",
         "MortalTrainingStarted" => "開始修練",
         "MortalTrainingCompleted" or "MethodTrainingCompleted" => "修練完成",
         "MedicalTreatmentCompleted" => "治療完成",

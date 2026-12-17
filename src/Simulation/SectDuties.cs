@@ -156,4 +156,28 @@ internal static class SectDuties
                 (double)quantity*mission.UnitPrice*(actor.WealthWeight+actor.SocialWeight),reason);
         }
     }
+
+    internal static IEnumerable<ScoredAction> MemberDeliveries(WorldState world, CharacterState actor, DecisionSource source)
+    {
+        if (source != DecisionSource.Player || actor.DemoRole is null ||
+            actor.Position is not (OrganizationPosition.Member or OrganizationPosition.Elder) ||
+            actor.OrganizationId is not { } organization)
+            yield break;
+
+        foreach (var mission in world.Missions.Where(mission => mission.OrganizationId == organization &&
+                     mission.Status == MissionStatus.Active && ActorKnowledge.CanSeeMission(actor, mission))
+                     .OrderBy(mission => mission.DeadlineTick).ThenBy(mission => mission.Id, StringComparer.Ordinal))
+        {
+            long held = Inventory.Balance(world, actor.Id, mission.ResourceId);
+            long deliverable = Math.Min(mission.Required - mission.Delivered,
+                held - InventoryGoal.MinimumHeld(actor, mission.ResourceId));
+            if (deliverable <= 0) continue;
+            bool accepted = mission.IsAcceptedBy(actor.Id);
+            var action = accepted ? ActionKind.DeliverMission : ActionKind.AcceptMission;
+            string reason = $"同宗任務要求的物品已備妥，可交付 {deliverable} 份。";
+            yield return new(new ActionIntent($"member-delivery:{actor.Id}:{world.NextSequence}:{mission.Id}", actor.Id,
+                organization, mission.ResourceId, accepted ? deliverable : 1, 0, source, action, reason, MissionId: mission.Id),
+                deliverable * (double)mission.UnitPrice * (actor.WealthWeight + actor.SocialWeight), reason);
+        }
+    }
 }

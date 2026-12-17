@@ -248,7 +248,11 @@ public partial class Main
         {
             var world = PlayableDemoScenario.Create(characterName.Trim(), seed, role, appearanceId: appearanceId);
             var replacement = new SimulationEngine(world);
-            if (normalGame) replacement.SetPlayerAutonomy(true);
+            if (normalGame)
+            {
+                replacement.SavePlayerStrategy(world.ControlledCharacterId, AutonomousPriority.Preset(role.PriorityFocus), null);
+                replacement.SetPlayerAutonomy(true);
+            }
             pump = new(replacement, TimeSpan.FromMilliseconds(250), autonomous: true);
             engine = replacement;
             hexMap.Canvas.ResetAvatarPosition();

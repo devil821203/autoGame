@@ -162,6 +162,8 @@ try {
     $wideEssenceCapture = Get-ChildItem -LiteralPath $env:APPDATA -Recurse -Filter 'essence-ui.png' | Select-Object -First 1
     if (!$wideEssenceCapture) { throw 'Missing 1080p cooking screenshot' }
     Copy-Item -LiteralPath $wideEssenceCapture.FullName -Destination (Join-Path $logs 'ui-essence-1920x1080.png')
+    $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox 'profile-ui-role-disciple')).FullName
+    Invoke-WindowCase -Name 'ui-role-disciple' -Resolution '1280x720' -Marker 'NORMAL_DISCIPLE_PASS' -Options @('--normal-game-smoke', '--ui-role-disciple')
     foreach ($name in $cases.Keys) {
         $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox ('profile-' + $name))).FullName
         $developerCase = $name -in @('event-decisions-smoke', 'market-orders-smoke', 'external-market-smoke', 'settlement-smoke', 'regional-world-smoke', 'player-control-smoke', 'method-smoke', 'board-battle-smoke', 'phase2-smoke', 'settlement-management-smoke', 'organization-labor-smoke', 'w8-construction-smoke', 'specialists-smoke', 'social-smoke', 'governance-smoke', 'sect-facility-smoke', 'combat-smoke', 'character-follow-smoke', 'character-attributes-smoke', 'life-skills-smoke')

@@ -28,8 +28,11 @@ public partial class Main
             await Layout();
             CheckReachable(fixedWorld);
             bool sceneCase = OS.GetCmdlineUserArgs().Contains("--ui-v1-scene-check");
+            bool discipleCase = OS.GetCmdlineUserArgs().Contains("--ui-role-disciple");
             if (sceneCase)
                 roles.Select(Array.FindIndex(startingRoles, role => role.Id == "sect-leader"));
+            if (discipleCase)
+                roles.Select(Array.FindIndex(startingRoles, role => role.Id == "disciple"));
             Press(fixedWorld);
             await Layout();
             var initial = engine.Snapshot();
@@ -57,6 +60,12 @@ public partial class Main
             hexMap.ResetObservation(opening);
             Press(ControlButton("播放"));
             GD.Print($"NORMAL_MAP_DISCOVERY_PASS role={opening.Characters.Single(person => person.Id == opening.ControlledCharacterId).DemoRole?.Id} visible={known.Count} town={town.Name}");
+            if (discipleCase)
+            {
+                await VerifyDiscipleMission(ControlButton, Press);
+                GetTree().Quit();
+                return;
+            }
             if (OS.GetCmdlineUserArgs().Contains("--ui-essence-check"))
             {
                 await VerifyEssenceCycle(ControlButton, Press);
@@ -288,5 +297,26 @@ public partial class Main
         if (saved != WorldCodec.Digest(engine.Snapshot()))
             throw new InvalidOperationException("精元、食物或料理效果未正確讀回。");
         GD.Print($"NORMAL_ESSENCE_PASS world_seconds={engine.WorldTimeSeconds} own_training={world.Events.Count(Train)} own_meals={world.Events.Count(Eat)}");
+    }
+
+    private async Task VerifyDiscipleMission(Func<string, Button> button, Action<Button> press)
+    {
+        press(button("4×"));
+        var world = engine.Snapshot();
+        string actor = world.ControlledCharacterId;
+        for (int attempt = 0; attempt < 160 && !world.Deliveries.Any(delivery => delivery.ActorId == actor); attempt++)
+        {
+            await ToSignal(GetTree().CreateTimer(.25), SceneTreeTimer.SignalName.Timeout);
+            world = engine.Snapshot();
+        }
+        if (!world.Deliveries.Any(delivery => delivery.ActorId == actor && delivery.Quantity > 0) ||
+            !world.Ledger.Any(entry => entry.To == actor && entry.Reason == "MissionPayment"))
+            throw new InvalidOperationException("弟子正式新局未自主接單、交貨及領款。");
+        press(button("暫停"));
+        press(button("任務"));
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (!hudMissions.IsVisibleInTree() || !journal.DisplayText.Contains("任務交付"))
+            throw new InvalidOperationException("正式任務面板或紀事未呈現已完成的交付。");
+        GD.Print($"NORMAL_DISCIPLE_PASS world_seconds={engine.WorldTimeSeconds} own_deliveries={world.Deliveries.Count(delivery => delivery.ActorId == actor)}");
     }
 }
