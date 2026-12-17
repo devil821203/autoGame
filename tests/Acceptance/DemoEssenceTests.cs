@@ -10,6 +10,7 @@ internal static class DemoEssenceTests
         ("ES earliest legacy upgrade installs rules without awarding stock or essence", Upgrade),
         ("ES cooking the same recipe at two skill levels settles real ingredients and grades", Quality),
         ("ES a town cook purchases ingredients and sells the produced dish", TownCook),
+        ("ES the home cook resumes paid sales beyond the first week", TownCookWorkingCapital),
         ("ES meal speed and conversion remain separate across an active-work reload", TrainingEffect)
     ];
 
@@ -136,6 +137,34 @@ internal static class DemoEssenceTests
             recipe.Output, 1, "SettlementShopGoods"));
         if (DemoEssenceActions.CookForShop(world, cook, DecisionSource.Npc) is null)
             throw new InvalidOperationException("Production must resume when existing stock is bought.");
+    }
+
+    private static void TownCookWorkingCapital()
+    {
+        var world = Opening();
+        var home = world.HexMap!.Regional!.Regions[0].Town;
+        string cook = world.Characters.Single(actor => actor.TestProfession == TestProfession.Cook && actor.HexPosition == home).Id;
+        var role = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId).DemoRole!;
+        var engine = new SimulationEngine(world);
+        engine.SavePlayerStrategy(world.ControlledCharacterId, AutonomousPriority.Preset(role.PriorityFocus), null);
+        engine.SetPlayerAutonomy(true);
+        long daySeconds = world.Time!.ActionDriven!.MinutesPerDay!.Value * 60L;
+        int firstWeekSales = 0;
+        for (int day = 1; day <= 30; day++)
+        {
+            engine.AdvanceTo(daySeconds * day, autonomous: true);
+            if (day == 7) firstWeekSales = CountSales(engine.Snapshot());
+        }
+
+        var after = engine.Snapshot();
+        long ingredientCost = world.LifeSystem!.Recipes.Single(recipe => recipe.CookForShop).Inputs["food"] *
+            world.SettlementRules!.Prices.Single(price => price.Item == "food").Sell;
+        if (engine.WorldTimeSeconds != daySeconds * 30 || CountSales(after) <= firstWeekSales ||
+            Inventory.Balance(after, cook, "spirit-stone") < ingredientCost)
+            throw new InvalidOperationException("The home cook did not sustain sales and retain enough money for the next batch.");
+
+        int CountSales(WorldState state) => state.Ledger.Count(row => row.From == cook &&
+            row.ResourceId == "millet-porridge" && row.Reason == "SettlementShopGoods");
     }
 
     private static void TrainingEffect()

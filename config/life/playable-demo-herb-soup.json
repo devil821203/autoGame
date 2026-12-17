@@ -8,7 +8,7 @@
     },
     {
       "Item": { "Id": "millet-porridge", "Name": "青炊粥", "Category": "料理" },
-      "Price": { "Item": "millet-porridge", "Buy": 5, "Sell": 6 }
+      "Price": { "Item": "millet-porridge", "Buy": 6, "Sell": 7 }
     }
   ],
   "Recipe": {
