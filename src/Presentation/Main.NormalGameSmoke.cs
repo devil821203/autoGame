@@ -33,10 +33,9 @@ public partial class Main
             if (playableDemoMenu!.Visible || paused || !initial.PlayerAutoSchedule || initial.HexMap is null ||
                 initial.Characters.All(person => person.Id == initial.ControlledCharacterId) || !hexMap.IsVisibleInTree())
                 throw new InvalidOperationException("正式新局沒有建立自主運作的世界。");
-            var tabs = (TabContainer)hexMap.GetParent();
-            CheckReachable(rate);
-            CheckReachable(tabs.GetTabBar());
-            CheckReachable(ControlButton("儲存進度"));
+            foreach (string button in new[] { "人物", "背包", "裝備", "功法", "自主策略", "任務", "關係", "宗門", "紀事", "設定",
+                "暫停", "播放", "1×", "2×", "4×", "世界", "區域", "場景", "跟隨角色" })
+                CheckReachable(ControlButton(button));
             var mapRect = hexMap.Canvas.GetGlobalRect();
             if (Math.Min(mapRect.End.Y, GetViewportRect().End.Y) - Math.Max(mapRect.Position.Y, 0) < 240)
                 throw new InvalidOperationException($"目前視窗沒有足夠的地圖區域：{mapRect}");
@@ -58,19 +57,30 @@ public partial class Main
                 !priorities.Any(item => level.Name.ToString() == "AutonomyLevel" + item.Category && item.Level == changed))
                 throw new InvalidOperationException("策略沒有寫入角色。");
 
-            tabs.CurrentTab = tabs.GetTabIdxFromControl(gameInventory.GetParent<Control>());
+            Press(ControlButton("暫停"));
+            var fixedTime = engine.WorldTimeSeconds;
+            var beforeViews = WorldCodec.Digest(engine.Snapshot());
+            Press(ControlButton("4×"));
+            Press(ControlButton("世界"));
+            Press(ControlButton("場景"));
+            if (!hudScene.IsVisibleInTree() && !siteScene.IsVisibleInTree())
+                throw new InvalidOperationException("場景入口未呈現可用場景或說明。");
+            Press(ControlButton("區域"));
+            Press(ControlButton("背包"));
             await Layout();
             Render();
             if (!gameInventory.IsVisibleInTree() || string.IsNullOrWhiteSpace(gameInventory.Text))
                 throw new InvalidOperationException("背包沒有呈現目前的存量。");
-            tabs.CurrentTab = tabs.GetTabIdxFromControl(gameRelations.GetParent<Control>());
+            Press(ControlButton("關係"));
             await Layout();
             Render();
             if (!gameRelations.IsVisibleInTree() || string.IsNullOrWhiteSpace(gameRelations.Text))
                 throw new InvalidOperationException("關係與勢力沒有呈現目前的資訊。");
-            tabs.CurrentTab = tabs.GetTabIdxFromControl(hexMap);
-            rate.Select(2);
-            rate.EmitSignal(OptionButton.SignalName.ItemSelected, 2L);
+            Press(ControlButton("區域"));
+            if (!paused || speed != 4 || engine.WorldTimeSeconds != fixedTime ||
+                beforeViews != WorldCodec.Digest(engine.Snapshot()))
+                throw new InvalidOperationException("暫停期間切換視圖或速度改變了世界。");
+            Press(ControlButton("播放"));
             long firstSecond = engine.WorldTimeSeconds ?? 0;
             long target = firstSecond + initial.Time!.ActionDriven!.MinutesPerDay!.Value * 60L;
             WorldState advanced = engine.Snapshot();
@@ -89,12 +99,11 @@ public partial class Main
                 !advanced.Time!.EventDecisions!.Traces.Keys.Any(id => id != initial.ControlledCharacterId))
                 throw new InvalidOperationException($"正常世界缺少時間、NPC 決策、資產或事件變化。時間 {engine.WorldTimeSeconds}；事件 {initial.Events.Count}→{advanced.Events.Count}；帳本 {initial.Ledger.Count}→{advanced.Ledger.Count}");
 
-            Press(ControlButton("暫停／繼續"));
-            tabs.CurrentTab = tabs.GetTabIdxFromControl(journal);
+            Press(ControlButton("暫停"));
             await Layout();
             if (!journal.DisplayText.Contains("新的一日開始") || !journal.DisplayText.Contains("修練完成"))
                 throw new InvalidOperationException("世界事件介面沒有顯示經過的曆日與本人實際完成的修練。");
-            tabs.CurrentTab = tabs.GetTabIdxFromControl(hexMap);
+            Press(ControlButton("設定"));
             Press(ControlButton("儲存進度"));
             var save = lastSave ?? throw new InvalidOperationException("正常遊戲沒有寫入存檔。");
             string saved = WorldCodec.Digest(engine.Snapshot());
@@ -104,16 +113,48 @@ public partial class Main
             savePicker.Hide();
             if (!paused || saved != WorldCodec.Digest(engine.Snapshot()))
                 throw new InvalidOperationException("讀檔後的世界狀態有差異。");
+            hudSettings.Hide();
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             var picture = GetViewport().GetTexture().GetImage();
             if (picture.SavePng(ProjectSettings.GlobalizePath("user://normal-game.png")) != Error.Ok)
                 throw new InvalidOperationException("正常遊戲畫面無法留存。");
-            Press(ControlButton("暫停／繼續"));
+            Press(ControlButton("播放"));
             long reloaded = engine.WorldTimeSeconds ?? 0;
             for (int attempt = 0; attempt < 16 && engine.WorldTimeSeconds == reloaded; attempt++)
                 await ToSignal(GetTree().CreateTimer(0.25), SceneTreeTimer.SignalName.Timeout);
             if (engine.WorldTimeSeconds <= reloaded) throw new InvalidOperationException("讀檔後時間沒有恢復運作。");
             GD.Print($"NORMAL_GAME_PASS viewport={GetViewportRect().Size} seconds={engine.WorldTimeSeconds} events={advanced.Events.Count - initial.Events.Count} ledger={advanced.Ledger.Count - initial.Ledger.Count}");
+            if (OS.GetCmdlineUserArgs().Contains("--ui-v1-endurance"))
+            {
+                ulong elapsedFrom = Time.GetTicksMsec();
+                long worldFrom = engine.WorldTimeSeconds ?? 0;
+                long previous = worldFrom;
+                for (int minute = 1; minute <= 10; minute++)
+                {
+                    while (Time.GetTicksMsec() - elapsedFrom < (ulong)minute * 60_000)
+                    {
+                        await ToSignal(GetTree().CreateTimer(1), SceneTreeTimer.SignalName.Timeout);
+                        if (paused || speed != 4)
+                            throw new InvalidOperationException("長跑中正常遊戲停止推進：" + notice.Text);
+                    }
+                    long current = engine.WorldTimeSeconds ?? 0;
+                    if (current <= previous) throw new InvalidOperationException("長跑整分鐘未推進世界。");
+                    previous = current;
+                    Press(ControlButton("世界"));
+                    Press(ControlButton("區域"));
+                    GD.Print($"UI_ENDURANCE minute={minute} wall_ms={Time.GetTicksMsec() - elapsedFrom} world_delta={current - worldFrom}");
+                }
+                Press(ControlButton("暫停"));
+                Press(ControlButton("設定"));
+                Press(ControlButton("儲存進度"));
+                string endDigest = WorldCodec.Digest(engine.Snapshot());
+                Press(ControlButton("讀取存檔…"));
+                savePicker.EmitSignal(FileDialog.SignalName.FileSelected, lastSave!);
+                savePicker.Hide();
+                if (endDigest != WorldCodec.Digest(engine.Snapshot()))
+                    throw new InvalidOperationException("長跑存檔未恢復相同世界。");
+                GD.Print($"UI_ENDURANCE_PASS elapsed_ms={Time.GetTicksMsec() - elapsedFrom} world_delta={previous - worldFrom}");
+            }
             GetTree().Quit();
         }
         catch (Exception error)

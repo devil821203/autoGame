@@ -1,0 +1,70 @@
+using Cultivation.Domain;
+using Cultivation.Simulation;
+using Godot;
+
+namespace Cultivation.Presentation;
+
+public partial class KnownWorldOverview : Control
+{
+    private WorldRegion[] regions = [];
+    private RegionRoute[] routes = [];
+    private string? currentRegion;
+    public event Action<string>? RegionSelected;
+
+    public void Refresh(WorldState world, CharacterState player)
+    {
+        var known = HexTravelKnowledge.Observe(world, player.Id);
+        var topology = world.HexMap?.Regional;
+        regions = topology?.Regions.Where(region => known.Contains(region.Town)).ToArray() ?? [];
+        var ids = regions.Select(region => region.Id).ToHashSet(StringComparer.Ordinal);
+        routes = topology?.Routes.Where(route => ids.Contains(route.FromRegion) && ids.Contains(route.ToRegion) &&
+            known.Contains(route.From) && known.Contains(route.To)).ToArray() ?? [];
+        currentRegion = player.RegionId;
+        QueueRedraw();
+    }
+
+    public override void _Ready() => Resized += QueueRedraw;
+
+    private Dictionary<string, Vector2> LayoutPositions()
+    {
+        if (regions.Length == 0) return [];
+        var points = regions.ToDictionary(region => region.Id,
+            region => new Vector2(region.Town.Q + region.Town.R / 2f, region.Town.R * 0.866f));
+        var lo = new Vector2(points.Values.Min(point => point.X), points.Values.Min(point => point.Y));
+        var hi = new Vector2(points.Values.Max(point => point.X), points.Values.Max(point => point.Y));
+        var span = hi - lo;
+        float scale = Math.Min(Math.Max(1, Size.X - 160) / Math.Max(1, span.X), Math.Max(1, Size.Y - 105) / Math.Max(1, span.Y));
+        return points.ToDictionary(item => item.Key, item => Size / 2 + (item.Value - (lo + hi) / 2) * scale);
+    }
+
+    public override void _Draw()
+    {
+        DrawRect(new(Vector2.Zero, Size), new Color("#132825"));
+        var font = GetThemeDefaultFont();
+        var points = LayoutPositions();
+        DrawString(font, new(20, 30), points.Count == 0 ? "尚無已知區域" : "已知世界　點選聚落返回區域地圖", fontSize: 17,
+            modulate: new Color("#e8e6d7"));
+        foreach (var route in routes)
+            DrawDashedLine(points[route.FromRegion], points[route.ToRegion], new Color(route.Open ? "#91aa9d" : "#ad7970"), 2);
+        foreach (var region in regions)
+        {
+            var point = points[region.Id];
+            var color = new Color(region.Id == currentRegion ? "#89dbba" : "#e4c78a");
+            DrawCircle(point, 13, color);
+            DrawCircle(point, 8, new Color("#213e36"));
+            DrawString(font, point + new Vector2(18, 5), region.Name, fontSize: 17, modulate: color);
+        }
+    }
+
+    public override void _GuiInput(InputEvent input)
+    {
+        if (input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click) return;
+        foreach (var (region, point) in LayoutPositions())
+        {
+            if (click.Position.DistanceTo(point) > 22) continue;
+            RegionSelected?.Invoke(region);
+            AcceptEvent();
+            return;
+        }
+    }
+}

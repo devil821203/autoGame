@@ -193,7 +193,7 @@ public partial class Main : Control
         hexMap = new HexMapPanel { Name = "六角世界", ObservationOnly = normalGame, ReadWorld = () => engine.Snapshot() }; tabs.AddChild(hexMap);
         hexMap.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "六角地圖指令已排隊，請推進 Tick 查看結果。"; };
         hexMap.EnterSect += () => tabs.CurrentTab = tabs.GetTabIdxFromControl(sectScene);
-        siteScene = new SiteScenePanel { Name = "獨立場景", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(siteScene);
+        siteScene = new SiteScenePanel { Name = "獨立場景", ObservationOnly = normalGame, ReadWorld = () => engine.Snapshot() }; tabs.AddChild(siteScene);
         siteScene.ConstructionRequested += intent => SubmitTracked(intent);
         siteScene.ConstructionRegistered += layout => engine.SaveLocalConstruction(layout);
         siteScene.ConstructionOfferRequested += (site, offer) => engine.PublishConstructionOffer(site, engine.Snapshot().ControlledCharacterId, offer);
@@ -213,7 +213,11 @@ public partial class Main : Control
         hexMap.CloseSiteRequested += CloseSelectedHexSite;
         hexMap.TransferOffered += (cell, recipient) => { notice.Text = engine.OfferHexTransfer(cell, recipient) ?? "已提出移交，等待對方確認。"; Render(); };
         hexMap.TransferResponded += (cell, accepted) => { notice.Text = engine.RespondToHexTransfer(cell, accepted) ?? (accepted ? "領地已移交。" : "領地移交已拒絕。"); Render(); };
-        siteScene.BackToMap += () => tabs.CurrentTab = tabs.GetTabIdxFromControl(hexMap);
+        siteScene.BackToMap += () =>
+        {
+            if (normalGame) ShowHudPage(hexMap);
+            else tabs.CurrentTab = tabs.GetTabIdxFromControl(hexMap);
+        };
         siteScene.OpenService += id => tabs.CurrentTab = tabs.GetTabIdxFromControl(id switch
         { "missions" => missionPanel, "exchange" => sectFacilities, _ => gameplay });
         sectScene = new SectScenePanel { Name = "青雲宗場景", ReadWorld = () => engine.Snapshot() }; tabs.AddChild(sectScene);
@@ -242,7 +246,8 @@ public partial class Main : Control
             if (index >= 0) { actors.Select(index); Render(); }
         };
         log = new RichTextLabel { Name = "事件與帳本", CustomMinimumSize = new Vector2(0, 300) }; tabs.AddChild(log);
-        mortalCultivation = new MortalCultivationPanel { Name = "凡人修為", ShowActionDiagnostics = !playerView, ReadWorld = () => engine.Snapshot() }; tabs.AddChild(mortalCultivation);
+        mortalCultivation = new MortalCultivationPanel { Name = "凡人修為", ShowActionDiagnostics = !playerView,
+            StrategyOnly = normalGame, ReadWorld = () => engine.Snapshot() }; tabs.AddChild(mortalCultivation);
         mortalCultivation.BoardTechniquesChanged += (actorId, skills) =>
         {
             notice.Text = engine.SetPlayerBoardTechniques(actorId, skills) ?? "已更新招式配置";
@@ -289,7 +294,9 @@ public partial class Main : Control
         tabs.AddChild(journal);
         journal.LocationRequested += cell =>
         {
-            if (hexMap.Locate(cell)) tabs.CurrentTab = tabs.GetTabIdxFromControl(hexMap);
+            if (!hexMap.Locate(cell)) return;
+            if (normalGame) ShowHudPage(hexMap);
+            else tabs.CurrentTab = tabs.GetTabIdxFromControl(hexMap);
         };
         if (playerView)
         {
@@ -315,7 +322,7 @@ public partial class Main : Control
         governancePanel = new GovernancePanel { Name = "組織治理", PlayerKnowledgeOnly = playerView, ReadWorld = () => engine.Snapshot() }; tabs.AddChild(governancePanel);
         governancePanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "治理指令已排隊，推進 Tick 查看結果。"; };
         socialPanel.Requested += intent => { SubmitTracked(intent); if (!engine.ActionDrivenTimeEnabled) notice.Text = "已排隊：" + intent.Kind + "；推進 Tick 後查看社交結果，NPC 不會被強制接受。"; };
-        if (normalGame) ConfigureGameTabs(tabs);
+        if (normalGame) ConfigureGameHud(panel, buttons, tabs);
         Render();
         if (launchOptions.Contains("--journal-visibility-smoke"))
         {
@@ -1633,6 +1640,11 @@ public partial class Main : Control
             paused = true;
             lastSave = path;
             notice.Text = normalGame ? "已讀取存檔，世界已暫停。" : "已載入並暫停：" + path;
+            if (normalGame)
+            {
+                ShowHudPage(hexMap, refresh: false);
+                hexMap.ResetObservation(world);
+            }
             return true;
         }
         catch (Exception error) { notice.Text = "讀檔失敗：" + error.Message; return false; }
@@ -1836,7 +1848,7 @@ public partial class Main : Control
             if (normalGame)
             {
                 actorDetails.Text += GameActivity(snapshot, actor.Id);
-                RefreshGameObservations(snapshot, actor);
+                RefreshGameHud(snapshot, actor);
             }
             return;
         }

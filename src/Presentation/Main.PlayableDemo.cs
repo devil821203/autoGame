@@ -258,6 +258,7 @@ public partial class Main
             actors.Clear();
             foreach (var actor in world.Characters) actors.AddItem(actor.Name);
             OpenPlayableDemoFirstGoal(role);
+            if (normalGame) hexMap.ResetObservation(world);
             playableDemoMenu!.Hide();
             notice.Text = normalGame ? "" : $"{role.Name}｜{role.ActiveGoal}";
             Render();
@@ -318,7 +319,12 @@ public partial class Main
 
     private void OpenPlayableDemoFirstGoal(DemoStartingRole role)
     {
-        Control destination = normalGame ? hexMap : role.Id switch
+        if (normalGame)
+        {
+            ShowHudPage(hexMap, refresh: false);
+            return;
+        }
+        Control destination = role.Id switch
         {
             "mortal" => mortalCultivation,
             "disciple" => missionPanel,

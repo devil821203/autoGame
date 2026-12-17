@@ -7,6 +7,7 @@ namespace Cultivation.Presentation;
 public partial class SiteScenePanel : VBoxContainer
 {
     public Func<WorldState> ReadWorld { get; set; } = null!;
+    public bool ObservationOnly { get; init; }
     public event Action? BackToMap;
     public event Action<string>? OpenService;
     public event Action<ActionIntent>? ConstructionRequested;
@@ -62,7 +63,7 @@ public partial class SiteScenePanel : VBoxContainer
         };
         summary = new Label { Text = "請由世界地塊選單選擇場景，抵達入口後進入。", AutowrapMode = TextServer.AutowrapMode.WordSmart }; AddChild(summary);
         selection = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart }; AddChild(selection);
-        services = new HFlowContainer(); AddChild(services);
+        services = new HFlowContainer { Visible = !ObservationOnly }; AddChild(services);
         placementRow=new HFlowContainer { Visible=false };
         AddChild(placementRow);
         cellChoice.Name="RoomAnchor";
@@ -131,7 +132,7 @@ public partial class SiteScenePanel : VBoxContainer
         ActiveSiteId = id;
         var saved = SceneSites.ShowsDedicatedScene(world, id)
             ? world.HexMap?.LocalSites?.SingleOrDefault(layout => layout.SiteId == id) : null;
-        if(saved is not null)
+        if(saved is not null && !ObservationOnly)
         {
             if(world.HexMap?.Regional?.Frontier is not null)
             {

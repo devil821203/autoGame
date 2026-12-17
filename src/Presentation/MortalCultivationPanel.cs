@@ -8,6 +8,7 @@ public partial class MortalCultivationPanel : VBoxContainer
 {
     public Func<WorldState>? ReadWorld { get; set; }
     public bool ShowActionDiagnostics { get; init; } = true;
+    public bool StrategyOnly { get; init; }
     public event Action<ActionIntent>? Requested;
     public event Action<string, IReadOnlyList<string>>? BoardTechniquesChanged;
     public event Action<string, string?>? PrimaryTrainingMethodChanged;
@@ -36,17 +37,19 @@ public partial class MortalCultivationPanel : VBoxContainer
         MortalAttribute.QiSense => "氣感", MortalAttribute.Comprehension => "悟性", _ => "氣運" };
     public override void _Ready()
     {
-        AddChild(new Label { Text = "凡人修為｜手動指令優先，無指令時主角可自主排程" });
+        AddChild(new Label { Text = StrategyOnly ? "功法與修為｜可設定自主主修及戰鬥招式" : "凡人修為｜手動指令優先，無指令時主角可自主排程" });
         var batchRow = new HBoxContainer(); AddChild(batchRow); batchRow.AddChild(new Label { Text = "連續修練次數" }); batchRow.AddChild(repetitions); batchRow.AddChild(batchInfo);
         repetitions.ValueChanged += _ => { if (ReadWorld?.Invoke() is { } world) UpdateBatchInfo(world); };
         var row = new HBoxContainer(); AddChild(row); row.AddChild(targets);
         foreach (var a in choices) targets.AddItem(AttributeName(a));
         row.AddChild(train); row.AddChild(meditate); row.AddChild(stopTraining); AddChild(details);
+        batchRow.Visible = row.Visible = !StrategyOnly;
         stopTraining.Pressed += () =>
         {
             if (ReadWorld?.Invoke() is { } world) TrainingCancellationRequested?.Invoke(world.ControlledCharacterId);
         };
         var methodRow = new HBoxContainer(); AddChild(methodRow); methodRow.AddChild(methodSkills); methodRow.AddChild(methodTrain);
+        methodTrain.Visible = !StrategyOnly;
         methodRow.AddChild(primaryMethod); methodRow.AddChild(techniqueToggle); methodRow.AddChild(techniqueCapacity);
         methodSkills.ItemSelected += _ =>
         {
@@ -143,7 +146,7 @@ public partial class MortalCultivationPanel : VBoxContainer
         UpdateBatchInfo(w);
         var actor = w.Characters.Single(a => a.Id == w.ControlledCharacterId);
         train.Disabled = meditate.Disabled = w.MortalActionRules is null || actor.MortalCultivation?.Stage != CultivationStage.Mortal;
-        breakthrough.Visible = w.Time?.DemoLifeRules is not null && actor.MortalCultivation?.Stage == CultivationStage.Mortal;
+        breakthrough.Visible = !StrategyOnly && w.Time?.DemoLifeRules is not null && actor.MortalCultivation?.Stage == CultivationStage.Mortal;
         breakthrough.Disabled = !breakthrough.Visible ||
             ActionValidator.Validate(w, DemoBreakthroughActions.Intent(w, $"first-realm:{w.NextSequence}")) is not null;
         details.Text = Describe(w, actor, ShowActionDiagnostics);

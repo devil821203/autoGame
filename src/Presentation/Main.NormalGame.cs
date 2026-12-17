@@ -62,7 +62,6 @@ public partial class Main
 
         var mapIndex = tabs.GetTabIdxFromControl(hexMap);
         tabs.SetTabTitle(mapIndex, "地圖");
-        tabs.SetTabTitle(tabs.GetTabIdxFromControl(journal), "世界事件");
         gameInventory = AddGameObservation(tabs, "背包");
         gameRelations = AddGameObservation(tabs, "關係與勢力");
         tabs.CurrentTab = mapIndex;
@@ -140,7 +139,8 @@ public partial class Main
         };
         return action.Phase switch
         {
-            ActionPhase.Running => $"\n目前行動：{activity}",
+            ActionPhase.Running => $"\n目前行動：{activity}" +
+                (action.TotalSegments > 1 ? $" {action.CompletedSegments}/{action.TotalSegments}" : ""),
             ActionPhase.Completed => $"\n最近結果：{activity}已完成",
             ActionPhase.Interrupted or ActionPhase.Cancelled => $"\n最近結果：{activity}已中止",
             ActionPhase.Failed => $"\n最近結果：{activity}未完成",

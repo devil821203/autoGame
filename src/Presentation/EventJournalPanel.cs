@@ -27,18 +27,25 @@ public partial class EventJournalPanel : VBoxContainer
         mine = new() { Text = IncludePlaySessionEvents ? "曆日、本人行動與已收到的通知" :
             PlayerKnowledgeOnly ? "我的通知與抵達紀錄" : "只看玩家實際收到的世界通知" };
         AddChild(mine); mine.Toggled += _ => Refresh();
+        mine.Visible = !IncludePlaySessionEvents;
         mine.SetPressedNoSignal(PlayerKnowledgeOnly);
         mine.Disabled = PlayerKnowledgeOnly;
         kinds = new() { Name = "EventKindChoices", TooltipText = "依目前可讀的事件類型篩選" };
         kinds.AddItem("全部事件");
         kinds.ItemSelected += index => { eventKind = index == 0 ? "" : knownKinds[(int)index - 1]; Refresh(); };
-        AddChild(kinds);
-        search = new() { PlaceholderText = "搜尋角色ID、內容或行動ID" }; AddChild(search);
+        Container filters = this;
+        if (IncludePlaySessionEvents)
+        {
+            filters = new HFlowContainer();
+            AddChild(filters);
+        }
+        filters.AddChild(kinds);
+        search = new() { PlaceholderText = "搜尋內容" }; filters.AddChild(search);
         search.TextChanged += _ => Refresh();
         locate = new Button { Text = "在地圖查看最近地點", Disabled = true };
         locate.Pressed += LocateLatest;
-        AddChild(locate);
-        entries = new() { CustomMinimumSize = new(0, 330), SizeFlagsVertical = SizeFlags.ExpandFill }; AddChild(entries);
+        filters.AddChild(locate);
+        entries = new() { CustomMinimumSize = new(0, IncludePlaySessionEvents ? 82 : 330), SizeFlagsVertical = SizeFlags.ExpandFill }; AddChild(entries);
         VisibilityChanged += () => { if (IsVisibleInTree()) Refresh(); };
     }
     private void LocateLatest()
@@ -78,13 +85,15 @@ public partial class EventJournalPanel : VBoxContainer
             if (received is not null && !received.Contains(entry.Sequence) && !(PlayerKnowledgeOnly && OwnArrival(entry)) &&
                 !IsPlaySessionEvent(entry)) continue;
             recognizedKinds.Add(entry.Kind);
-            if (eventKind.Length > 0 && !entry.Kind.Equals(eventKind, StringComparison.OrdinalIgnoreCase) ||
+            if (eventKind.Length > 0 && !(IncludePlaySessionEvents ? GameCategory(entry.Kind) : entry.Kind)
+                .Equals(eventKind, StringComparison.OrdinalIgnoreCase) ||
                 query.Length > 0 && !(entry.ActionId + " " + entry.Detail).Contains(query, StringComparison.OrdinalIgnoreCase))
                 continue;
             matchCount++;
             if (shown.Count < DisplayLimit) shown.Add(entry);
         }
-        var options = recognizedKinds.Order(StringComparer.OrdinalIgnoreCase).ToArray();
+        var options = IncludePlaySessionEvents ? new[] { "角色", "修練", "戰鬥", "交易", "世界" }
+            : recognizedKinds.Order(StringComparer.OrdinalIgnoreCase).ToArray();
         if (!knownKinds.SequenceEqual(options, StringComparer.Ordinal))
         {
             knownKinds = options;
@@ -96,10 +105,32 @@ public partial class EventJournalPanel : VBoxContainer
         int selectedKind = Array.FindIndex(knownKinds, kind => kind.Equals(eventKind, StringComparison.OrdinalIgnoreCase));
         kinds.Select(eventKind.Length == 0 ? 0 : selectedKind < 0 ? -1 : selectedKind + 1);
         shown.Reverse();
-        entries.Text = $"符合 {matchCount} 筆，顯示最近{DisplayLimit}筆\n" + string.Join("\n", shown.Select(e => PlayerKnowledgeOnly && OwnArrival(e)
-            ? $"[{e.Tick}] 抵達地塊 ({e.Detail[arrivalPrefix.Length..].Replace(':', ',')})"
-            : IncludePlaySessionEvents && IsPlaySessionEvent(e) ? $"[{e.Tick}] {GameEventName(e.Kind)}"
+        string EventTime(WorldEvent entry)
+        {
+            if (world.Time is not { } time) return "";
+            var date = CalendarCalculator.Date(entry.Tick, time.Rules);
+            long seconds = date.TickOfDay * (long)world.Clock.SimulatedSecondsPerTick;
+            return $"第{date.Year}年 {date.Season}{date.Day}日 {seconds / 3600:00}:{seconds / 60 % 60:00}";
+        }
+        string content = $"符合 {matchCount} 筆，顯示最近{DisplayLimit}筆\n" + string.Join("\n", shown.Select(e => PlayerKnowledgeOnly && OwnArrival(e)
+            ? $"[{(IncludePlaySessionEvents ? EventTime(e) : e.Tick.ToString())}] 抵達地塊 ({e.Detail[arrivalPrefix.Length..].Replace(':', ',')})"
+            : IncludePlaySessionEvents && IsPlaySessionEvent(e) ? $"[{EventTime(e)}] {GameEventName(e.Kind)}"
             : $"[{e.Tick}] {e.Kind} {e.ActionId}: {e.Detail}"));
+        if (IncludePlaySessionEvents && world.Time?.EventDecisions?.Traces.TryGetValue(world.ControlledCharacterId, out var trace) == true &&
+            trace.SelectedAction is { } selectedId && world.Time.ActionRuntime?.Actions.GetValueOrDefault(selectedId) is { } action)
+        {
+            var decision = trace.Candidates.FirstOrDefault(candidate =>
+                candidate.Rejected is null && candidate.Kind == action.Kind && candidate.TargetId == action.TargetId);
+            if (!string.IsNullOrWhiteSpace(decision?.Reason))
+                content = $"最近自主決策｜{decision.Reason}\n" + content;
+        }
+        if (entries.Text != content)
+        {
+            var scrollbar = entries.GetVScrollBar();
+            double position = scrollbar.Value;
+            entries.Text = content;
+            scrollbar.Value = position;
+        }
 
         latestLocation = null;
         if (world.HexMap is { } map)
@@ -132,4 +163,14 @@ public partial class EventJournalPanel : VBoxContainer
         "LifeCrafted" => "製作完成",
         _ => kind
     };
+
+    private static string GameCategory(string kind)
+    {
+        if (kind.Contains("Training", StringComparison.Ordinal) || kind.Contains("Meditation", StringComparison.Ordinal)) return "修練";
+        if (kind.Contains("Battle", StringComparison.Ordinal) || kind.Contains("Combat", StringComparison.Ordinal) ||
+            kind.StartsWith("Board", StringComparison.Ordinal)) return "戰鬥";
+        if (kind.Contains("Trade", StringComparison.Ordinal) || kind.StartsWith("Market", StringComparison.Ordinal)) return "交易";
+        if (kind is "DayStarted" or "WorldSignal" || kind.StartsWith("Settlement", StringComparison.Ordinal)) return "世界";
+        return "角色";
+    }
 }

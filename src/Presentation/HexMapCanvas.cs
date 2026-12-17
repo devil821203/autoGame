@@ -87,6 +87,7 @@ public partial class HexMapCanvas : Control
         SetProcess(false);
     }
     public bool FollowPlayer { get; set; } = true;
+    private bool PlayerMap => GetParent() is HexMapPanel { ObservationOnly: true };
     public IReadOnlySet<HexCoord>? KnownCells { get; set; }
     public bool ShowControl { get; set; } = true;
     public Dictionary<HexCoord, string> SettlementInfluence { get; } = new();
@@ -455,6 +456,9 @@ public partial class HexMapCanvas : Control
         var position = HexNavigation.Position(map, player);
         var dayPhase = DayPhase(world);
         var daylight = TerrainDaylight(dayPhase);
+        bool playerMap = PlayerMap;
+        var sites = playerMap ? map.Sites.ToLookup(site => site.Anchor) : null;
+        var visiblePlaces = new List<(Vector2 Position, SceneSite Site)>();
         float mist = ShowWeather && dayPhase is { } progress ? MorningMistStrength(progress) : 0;
         foreach (var tile in TilesInRect(Vector2.Zero,Size))
         {
@@ -471,14 +475,18 @@ public partial class HexMapCanvas : Control
             }
             DrawColoredPolygon(polygon, color);
             DrawPolyline(outline, new Color("293e37"), 1, true);
-            if (selected == tile.Coord) DrawPolyline(outline, Colors.Gold, 3, true);
+            if (selected == tile.Coord && !playerMap) DrawPolyline(outline, Colors.Gold, 3, true);
             if (MapBookmarks.Contains(tile.Coord) && IsKnown(tile.Coord))
             {
                 var pin = p + new Vector2(-13, -10) * zoom;
                 DrawCircle(pin, 5 * zoom, new Color("123a36"));
                 DrawCircle(pin, 3 * zoom, new Color("8dedce"));
             }
-            if (!IsKnown(tile.Coord) || !inSight) continue;
+            if (!IsKnown(tile.Coord) || !inSight)
+            {
+                if (playerMap && selected == tile.Coord) DrawPolyline(outline, new Color("#e5ac63"), 2, true);
+                continue;
+            }
             if (mist > 0) DrawMorningMist(tile, p, mist, world.Time!.DiscreteEvents!.WorldTime);
             if (ShowTerrain && tile.Terrain == HexTerrain.Lake && world.Time?.DiscreteEvents is { } lakeClock)
                 DrawLakeRipples(tile.Coord, p, lakeClock.WorldTime, daylight);
@@ -515,7 +523,19 @@ public partial class HexMapCanvas : Control
             if (tile.PlaceId is "alchemy" or "dungeon") icon = tile.PlaceId == "alchemy" ? "丹" : "險";
             if (ShowResources && (tile.PlaceId == "grove" || regionalResourceMarkers.Contains(tile.Coord)))
                 icon = "藥";
-            if (icon.Length > 0) Text(p + new Vector2(-8, 5), icon, Colors.White);
+            if (sites is not null)
+            {
+                string terrain = tile.Terrain switch
+                {
+                    HexTerrain.Ocean => "海", HexTerrain.Lake => "水", HexTerrain.Desert => "砂",
+                    _ when tile.Mountain => "山", _ when tile.Forest => "林", _ => "草"
+                };
+                if (zoom >= .65f) Text(p + new Vector2(-15, 12) * zoom, terrain, new Color("#eef0c4"));
+                if (HexMapPanel.PrimaryPlace(sites[tile.Coord]) is { } site) visiblePlaces.Add((p, site));
+                if (ShowResources && (tile.PlaceId == "grove" || regionalResourceMarkers.Contains(tile.Coord)))
+                    DrawCircle(p + new Vector2(11, 10) * zoom, 3 * zoom, new Color("#b8d67f"));
+            }
+            else if (icon.Length > 0) Text(p + new Vector2(-8, 5), icon, Colors.White);
             if (ShowFreshWater)
             {
                 if (!freshWaterLevels.TryGetValue(tile.Coord, out var water))
@@ -532,6 +552,14 @@ public partial class HexMapCanvas : Control
             }
             foreach (var b in buildingMarkers![tile.Coord])
                 DrawRect(new(p + new Vector2(7, -17) * zoom, new Vector2(9, 9) * zoom), b.Status == BuildingStatus.Complete ? Colors.White : Colors.Yellow);
+            if (playerMap && selected == tile.Coord) DrawPolyline(outline, new Color("#e5ac63"), 2, true);
+        }
+        foreach (var (point, site) in visiblePlaces)
+        {
+            Vector2 marker = point + new Vector2(0, -13) * zoom;
+            DrawCircle(marker, 9 * zoom, new Color("#17312a"));
+            Text(marker + new Vector2(-7, 5) * zoom, SiteCourtyard.KindName(site.Kind)[..1], new Color("#ffd895"));
+            if (zoom >= .85f) Text(marker + new Vector2(12, 4) * zoom, site.Name, Colors.White);
         }
         if (ShowMonsters)
             foreach (var (cell, wolfPresent) in monsterMarkers)
@@ -541,7 +569,7 @@ public partial class HexMapCanvas : Control
         if (ShowRoutes && trip is not null)
         {
             var points = new[] { position }.Concat(trip.Remaining.TakeWhile(IsKnown)).Select(Center).ToArray();
-            if (points.Length > 1) DrawPolyline(points, Colors.Gold, 3, true);
+            if (points.Length > 1) DrawPolyline(points, playerMap ? new Color("#76c5eb") : Colors.Gold, 3, true);
         }
         if (ShowRoutes && map.Regional is { } topology)
             foreach (var route in topology.Routes.Where(r => IsKnown(r.From) && IsKnown(r.To) &&
@@ -552,6 +580,7 @@ public partial class HexMapCanvas : Control
             var feet = Center(position);
             DrawArc(feet, 15 * zoom, 0, Mathf.Tau, 36, new Color("74e2da99"), 3 * zoom, true);
         }
+        if (playerMap) DrawArc(Center(position), 14 * zoom, 0, Mathf.Tau, 28, new Color("#83dcb4"), 2, true);
         if (WorkProgress(world, player.Id) is { } work)
         {
             var bar = new Rect2(Center(position) + new Vector2(-13, 17) * zoom, new Vector2(26, 4) * zoom);

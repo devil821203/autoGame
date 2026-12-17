@@ -59,6 +59,8 @@ public partial class HexMapPanel : VBoxContainer
     private Button cancel = null!;
     private OptionButton definitions = null!;
     private List<string> definitionIds = [];
+    private FoldableContainer? observedTile;
+    private HFlowContainer layerControls = null!;
     public HexMapCanvas Canvas => canvas;
     public override void _Ready()
     {
@@ -66,6 +68,7 @@ public partial class HexMapPanel : VBoxContainer
         var transferRow = new HFlowContainer();
         AddChild(transferRow);
         var row = new HFlowContainer(); AddChild(row);
+        layerControls = row;
         var follow = new CheckBox { Text = "視角跟隨主角色（關閉後可中鍵拖曳）", ButtonPressed = true }; followBox=follow;row.AddChild(follow);
         follow.Toggled += enabled => { canvas.FollowPlayer = enabled; Refresh(ReadWorld()); };
         regions=new OptionButton();row.AddChild(regions);regions.ItemSelected+=index=>ChooseRegion(regionIds[(int)index]);
@@ -77,7 +80,7 @@ public partial class HexMapPanel : VBoxContainer
             check.Toggled += visible => { toggle(visible); canvas.QueueRedraw(); };
             return check;
         }
-        AddLayer("地形", visible => canvas.ShowTerrain = visible);
+        if (!ObservationOnly) AddLayer("地形", visible => canvas.ShowTerrain = visible);
         var freshwaterLayer = AddLayer("淡水", visible => canvas.ShowFreshWater = visible, enabled: false);
         freshwaterLayer.Name = "FreshWaterLayer";
         freshwaterLayer.TooltipText = "視野內的地塊淡水等級｜亮藍：充沛　紫藍：一般　褐灰：缺乏";
@@ -173,6 +176,7 @@ public partial class HexMapPanel : VBoxContainer
             canvas.SizeFlagsVertical = SizeFlags.ExpandFill;
             AddChild(canvas);
             var plot = new FoldableContainer { Title = "地塊資訊" };
+            observedTile = plot;
             AddChild(plot);
             plot.AddChild(details);
             plot.Fold();
@@ -189,7 +193,49 @@ public partial class HexMapPanel : VBoxContainer
     }
     private static Button Add(Container row, string text, Action action)
     { var button = new Button { Text = text }; row.AddChild(button); button.Pressed += action; return button; }
-    public void Select(HexCoord coord) { Selection = coord; Refresh(ReadWorld()); }
+    public void Select(HexCoord coord)
+    {
+        Selection = coord;
+        observedTile?.Expand();
+        Refresh(ReadWorld());
+    }
+
+    public void FocusControlledActor()
+    {
+        followBox.ButtonPressed = true;
+        canvas.FollowPlayer = true;
+        Refresh(ReadWorld());
+    }
+
+    public void AttachHudLayers(Container container) => layerControls.Reparent(container, false);
+
+    public void ResetObservation(WorldState world)
+    {
+        Selection = null;
+        observedTile?.Fold();
+        followBox.SetPressedNoSignal(true);
+        canvas.FollowPlayer = true;
+        Refresh(world);
+    }
+
+    internal static string DescribePlace(WorldState world, HexCoord cell)
+    {
+        if (world.HexMap is not { } map) return "地點未知";
+        var tile = map.Tiles.FirstOrDefault(item => item.Coord == cell);
+        if (tile is null) return "地點未知";
+        var site = PrimaryPlace(SceneSites.At(world, cell));
+        var area = RegionGeometry.At(map, cell)?.Name;
+        string terrain = tile.Terrain switch
+        {
+            HexTerrain.Ocean => "海洋", HexTerrain.Lake => "湖泊", HexTerrain.Desert => "沙漠",
+            _ when tile.Mountain => "山地", _ when tile.Forest => "森林", _ => "平原"
+        };
+        var place = site is null ? "野外" : $"{site.Name}（{SiteCourtyard.KindName(site.Kind)}）";
+        return $"{(area is null ? "" : area + "｜")}{place}｜{terrain}｜({cell.Q}, {cell.R})";
+    }
+
+    internal static SceneSite? PrimaryPlace(IEnumerable<SceneSite> sites) =>
+        sites.OrderByDescending(site => site.Kind is SiteKind.City or SiteKind.Town or SiteKind.Village).FirstOrDefault();
 
     private void RefreshFounding(WorldState world)
     {
@@ -638,6 +684,12 @@ public partial class HexMapPanel : VBoxContainer
             $"組織領地：{Org(tile.LocalOrganizationId)}｜玩家位置 {HexNavigation.Position(map, actor)}" +
             (trip is null ? "" : $"｜旅行剩餘 {trip.Remaining.Count} 格") + "\n建築：" +
             string.Join("、", buildings.Select(b => map.BuildingDefinitions.Single(d => d.Id == b.DefinitionId).Name + " " + StatusName(b.Status)));
+        if (ObservationOnly)
+        {
+            var people = w.Characters.Where(person => SceneSites.IsAt(map, person, tile.Coord)).Take(8)
+                .Select(person => person.Name + Main.GameActivity(w, person.Id, includeResult: false).Replace("\n", "　"));
+            details.Text = DescribePlace(w, tile.Coord) + "\n" + details.Text + "\n在場：" + string.Join("、", people);
+        }
         if (DemoWildlifeDanger.At(w, tile) is int danger) details.Text += $"\n地區危險度：{danger}/100";
         if (DemoSpiritField.At(w, tile.Coord) is { } spirit)
             details.Text += $"\n靈氣：有效 {spirit.EffectiveLevel} 階｜存量 {spirit.Available}/{spirit.Capacity}";
