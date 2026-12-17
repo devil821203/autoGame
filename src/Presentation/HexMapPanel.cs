@@ -686,9 +686,13 @@ public partial class HexMapPanel : VBoxContainer
             string.Join("、", buildings.Select(b => map.BuildingDefinitions.Single(d => d.Id == b.DefinitionId).Name + " " + StatusName(b.Status)));
         if (ObservationOnly)
         {
-            var people = w.Characters.Where(person => SceneSites.IsAt(map, person, tile.Coord)).Take(8)
-                .Select(person => person.Name + Main.GameActivity(w, person.Id, includeResult: false).Replace("\n", "　"));
-            details.Text = DescribePlace(w, tile.Coord) + "\n" + details.Text + "\n在場：" + string.Join("、", people);
+            details.Text = DescribePlace(w, tile.Coord) + "\n" + details.Text;
+            if (details.IsVisibleInTree())
+            {
+                var people = w.Characters.Where(person => SceneSites.IsAt(map, person, tile.Coord)).Take(8)
+                    .Select(person => person.Name + Main.GameActivity(w, person.Id, includeResult: false).Replace("\n", "　"));
+                details.Text += "\n在場：" + string.Join("、", people);
+            }
         }
         if (DemoWildlifeDanger.At(w, tile) is int danger) details.Text += $"\n地區危險度：{danger}/100";
         if (DemoSpiritField.At(w, tile.Coord) is { } spirit)

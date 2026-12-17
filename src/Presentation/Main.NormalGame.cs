@@ -46,6 +46,7 @@ public partial class Main
         confirmation.Confirmed += () =>
         {
             paused = true;
+            hudSettings.Hide();
             playableDemoMenu!.Show();
             resumeGameButton!.Show();
             confirmation.QueueFree();

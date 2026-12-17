@@ -6,7 +6,7 @@ namespace Cultivation.Presentation;
 
 public partial class Main
 {
-    private async void VerifyNormalGame(Button fixedWorld)
+    private async void VerifyNormalGame(Button fixedWorld, OptionButton roles, DemoStartingRole[] startingRoles)
     {
         try
         {
@@ -27,12 +27,58 @@ public partial class Main
 
             await Layout();
             CheckReachable(fixedWorld);
+            bool sceneCase = OS.GetCmdlineUserArgs().Contains("--ui-v1-scene-check");
+            if (sceneCase)
+                roles.Select(Array.FindIndex(startingRoles, role => role.Id == "sect-leader"));
             Press(fixedWorld);
             await Layout();
             var initial = engine.Snapshot();
             if (playableDemoMenu!.Visible || paused || !initial.PlayerAutoSchedule || initial.HexMap is null ||
                 initial.Characters.All(person => person.Id == initial.ControlledCharacterId) || !hexMap.IsVisibleInTree())
                 throw new InvalidOperationException("正式新局沒有建立自主運作的世界。");
+            if (sceneCase)
+            {
+                Press(ControlButton("暫停"));
+                string before = WorldCodec.Digest(engine.Snapshot());
+                Press(ControlButton("場景"));
+                await Layout();
+                if (!siteScene.IsVisibleInTree() || siteScene.ActiveSiteId is null)
+                    throw new InvalidOperationException("宗門正常開局未能進入真實場景。");
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                if (GetViewport().GetTexture().GetImage().SavePng(ProjectSettings.GlobalizePath("user://scene-ui.png")) != Error.Ok)
+                    throw new InvalidOperationException("無法保存場景視窗。");
+                Press(ControlButton("區域"));
+                if (!hexMap.IsVisibleInTree() || before != WorldCodec.Digest(engine.Snapshot()))
+                    throw new InvalidOperationException("場景切換改變了正式局世界。");
+                GD.Print($"UI_SCENE_PASS role=sect-leader viewport={GetViewportRect().Size}");
+                GetTree().Quit();
+                return;
+            }
+            if (OS.GetCmdlineUserArgs().Contains("--ui-v1-rates"))
+            {
+                Press(ControlButton("暫停"));
+                var speedsMeasured = new List<double>();
+                foreach (int multiplier in new[] { 1, 2, 4 })
+                {
+                    Press(ControlButton($"{multiplier}×"));
+                    long before = engine.WorldTimeSeconds ?? 0;
+                    ulong started = Time.GetTicksMsec();
+                    Press(ControlButton("播放"));
+                    while (Time.GetTicksMsec() - started < 4_000)
+                        await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
+                    Press(ControlButton("暫停"));
+                    long seconds = (engine.WorldTimeSeconds ?? 0) - before;
+                    ulong elapsed = Time.GetTicksMsec() - started;
+                    speedsMeasured.Add(1000d * seconds / elapsed);
+                    GD.Print($"UI_RATE multiplier={multiplier} wall_ms={elapsed} game_seconds={seconds}");
+                }
+                if (speedsMeasured[0] <= 0 || Math.Abs(speedsMeasured[1] / speedsMeasured[0] - 2) > .5 ||
+                    Math.Abs(speedsMeasured[2] / speedsMeasured[0] - 4) > 1)
+                    throw new InvalidOperationException("視窗等時觀察的世界時間倍率偏離預期。");
+                GD.Print("UI_RATE_PASS");
+                GetTree().Quit();
+                return;
+            }
             foreach (string button in new[] { "人物", "背包", "裝備", "功法", "自主策略", "任務", "關係", "宗門", "紀事", "設定",
                 "暫停", "播放", "1×", "2×", "4×", "世界", "區域", "場景", "跟隨角色" })
                 CheckReachable(ControlButton(button));

@@ -145,6 +145,13 @@ try {
         if (!$capture) { throw "無法取得正常遊戲畫面：$resolution" }
         Copy-Item -LiteralPath $capture.FullName -Destination (Join-Path $logs ($name + '.png'))
     }
+    $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox 'profile-ui-v1-scene')).FullName
+    Invoke-WindowCase -Name 'ui-v1-scene' -Resolution '1280x720' -Marker 'UI_SCENE_PASS' -Options @('--normal-game-smoke', '--ui-v1-scene-check')
+    $sceneCapture = Get-ChildItem -LiteralPath $env:APPDATA -Filter 'scene-ui.png' -File -Recurse | Select-Object -First 1
+    if (!$sceneCapture) { throw '無法取得宗門場景畫面' }
+    Copy-Item -LiteralPath $sceneCapture.FullName -Destination (Join-Path $logs 'ui-v1-scene.png')
+    $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox 'profile-ui-v1-rates')).FullName
+    Invoke-WindowCase -Name 'ui-v1-rates' -Resolution '1920x1080' -Marker 'UI_RATE_PASS' -Options @('--normal-game-smoke', '--ui-v1-rates')
     foreach ($name in $cases.Keys) {
         $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox ('profile-' + $name))).FullName
         $developerCase = $name -in @('event-decisions-smoke', 'market-orders-smoke', 'external-market-smoke', 'settlement-smoke', 'regional-world-smoke', 'player-control-smoke', 'method-smoke', 'board-battle-smoke', 'phase2-smoke', 'settlement-management-smoke', 'organization-labor-smoke', 'w8-construction-smoke', 'specialists-smoke', 'social-smoke', 'governance-smoke', 'sect-facility-smoke', 'combat-smoke', 'character-follow-smoke', 'character-attributes-smoke', 'life-skills-smoke')

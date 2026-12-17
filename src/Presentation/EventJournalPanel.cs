@@ -115,6 +115,7 @@ public partial class EventJournalPanel : VBoxContainer
         string content = $"符合 {matchCount} 筆，顯示最近{DisplayLimit}筆\n" + string.Join("\n", shown.Select(e => PlayerKnowledgeOnly && OwnArrival(e)
             ? $"[{(IncludePlaySessionEvents ? EventTime(e) : e.Tick.ToString())}] 抵達地塊 ({e.Detail[arrivalPrefix.Length..].Replace(':', ',')})"
             : IncludePlaySessionEvents && IsPlaySessionEvent(e) ? $"[{EventTime(e)}] {GameEventName(e.Kind)}"
+            : IncludePlaySessionEvents ? $"[{EventTime(e)}] {GameCategory(e.Kind)}通知　{e.Detail}"
             : $"[{e.Tick}] {e.Kind} {e.ActionId}: {e.Detail}"));
         if (IncludePlaySessionEvents && world.Time?.EventDecisions?.Traces.TryGetValue(world.ControlledCharacterId, out var trace) == true &&
             trace.SelectedAction is { } selectedId && world.Time.ActionRuntime?.Actions.GetValueOrDefault(selectedId) is { } action)

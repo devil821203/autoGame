@@ -233,7 +233,7 @@ public partial class Main
             Callable.From(() => PlayableDemoSmoke(characterName, seed, rolePicker, appearancePicker, portrait, playerGoal,
                 roles, fixedWorld, customWorld)).CallDeferred();
         if (OS.GetCmdlineUserArgs().Contains("--normal-game-smoke"))
-            Callable.From(() => VerifyNormalGame(fixedWorld)).CallDeferred();
+            Callable.From(() => VerifyNormalGame(fixedWorld, rolePicker, roles)).CallDeferred();
     }
 
     private void StartPlayableDemo(string characterName, ulong? seed, DemoStartingRole role, string? appearanceId = null)
