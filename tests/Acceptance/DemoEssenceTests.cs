@@ -118,6 +118,10 @@ internal static class DemoEssenceTests
             !after.Ledger.Any(row => cooks.Contains(row.To) && row.ResourceId == recipe.Output && row.Reason == "LifeProduced") ||
             !after.Ledger.Any(row => cooks.Contains(row.From) && row.ResourceId == recipe.Output && row.Reason == "SettlementShopGoods"))
             throw new InvalidOperationException("The town cook did not complete the stocked, paid supply chain.");
+        var villageCooks = world.Characters.Where(actor => cooks.Contains(actor.Id) && world.HexMap!.Sites.Any(site =>
+            site.Kind == SiteKind.Village && site.Anchor == actor.HexPosition)).Select(actor => actor.Id).ToHashSet();
+        if (!after.Ledger.Any(row => villageCooks.Contains(row.From) && row.ResourceId == recipe.Output && row.Reason == "SettlementShopGoods"))
+            throw new InvalidOperationException("A regional village cook must be able to sell to the local shop.");
     }
 
     private static void TrainingEffect()

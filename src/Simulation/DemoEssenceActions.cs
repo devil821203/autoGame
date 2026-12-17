@@ -108,7 +108,7 @@ internal static class DemoEssenceActions
         if (world.Time?.DemoEssence is not { } rules || actor.LifeSkills is not { CookingExperience: > 0 } ||
             world.HexMap is not { } map) return null;
         var here = HexNavigation.Position(map, actor);
-        var site = map.Sites.FirstOrDefault(site => site.Anchor == here && site.Kind is SiteKind.Town or SiteKind.City);
+        var site = map.Sites.FirstOrDefault(site => site.Anchor == here && site.Kind is SiteKind.Village or SiteKind.Town or SiteKind.City);
         var settlement = site is null ? null : world.Settlements.SingleOrDefault(settlement => settlement.SiteId == site.Id);
         if (settlement is null) return null;
         foreach (string item in rules.Effects.Keys.Order(StringComparer.Ordinal))
@@ -128,7 +128,7 @@ internal static class DemoEssenceActions
             world.LifeSystem?.Recipes.SingleOrDefault(recipe => recipe.CookForShop) is not { } staple)
             return null;
         var here = HexNavigation.Position(map, actor);
-        var town = map.Sites.FirstOrDefault(site => site.Anchor == here && site.Kind is SiteKind.Town or SiteKind.City);
+        var town = map.Sites.FirstOrDefault(site => site.Anchor == here && site.Kind is SiteKind.Village or SiteKind.Town or SiteKind.City);
         if (town is null || world.Settlements.SingleOrDefault(settlement => settlement.SiteId == town.Id) is not { } shop)
             return null;
         if (Inventory.Balance(world, actor.Id, staple.Output) > 0)
