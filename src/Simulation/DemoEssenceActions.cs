@@ -70,14 +70,25 @@ internal static class DemoEssenceActions
         var nearby = map.Tiles.Where(tile => here.DistanceTo(tile.Coord) <= radius).ToArray();
         var known = nearby.Select(tile => tile.Coord).ToHashSet();
         int burden = DemoTravelLoad.For(world, actor)?.Burden?.StepTicks ?? 0;
-        foreach (var tile in nearby.Where(tile => tile.Coord != here && tile.Forest)
+        foreach (var tile in nearby.Where(tile => tile.Coord != here && (tile.Forest || source == DecisionSource.Player))
                      .OrderBy(tile => here.DistanceTo(tile.Coord)).ThenBy(tile => tile.Coord.Q).ThenBy(tile => tile.Coord.R))
         {
             if (DemoForageActions.RemainingAt(world, tile) is not > 0 ||
                 HexTravelKnowledge.Waypoint(map, here, tile.Coord, known, burden) is not { } waypoint || waypoint == here)
                 continue;
-            yield return Intent(ActionKind.Travel, waypoint.ToString(), "travel", "前往可見林地採集食物以補充精元。");
+            yield return Intent(ActionKind.Travel, waypoint.ToString(), "前往可見且有可採食物的野地補充精元。");
         }
+
+        if (source == DecisionSource.Player && Inventory.Balance(world, actor.Id, "spirit-stone") > 0)
+            foreach (var site in map.Sites.Where(site => site.Anchor != here && known.Contains(site.Anchor) &&
+                         site.Kind is SiteKind.Village or SiteKind.Town or SiteKind.City)
+                     .OrderBy(site => here.DistanceTo(site.Anchor)).ThenBy(site => site.Id, StringComparer.Ordinal))
+            {
+                if (HexTravelKnowledge.HasArrived(world, actor.Id, site.Anchor) ||
+                    HexTravelKnowledge.Waypoint(map, here, site.Anchor, known, burden) is not { } waypoint || waypoint == here)
+                    continue;
+                yield return Intent(ActionKind.Travel, waypoint.ToString(), "travel", $"本地缺糧，前往已知聚落「{site.Name}」查找補給。");
+            }
 
         ActionIntent Intent(ActionKind kind, string target, string item, string reason) =>
             new($"essence:{actor.Id}:{world.NextSequence}:{kind}:{target}:{item}", actor.Id, target, item, 1, 0, source, kind, reason);
