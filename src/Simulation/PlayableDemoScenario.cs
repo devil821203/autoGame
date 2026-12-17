@@ -27,10 +27,15 @@ public static class PlayableDemoScenario
         if (cooking.Recipe.Skill != LifeSkillKind.Cooking || cooking.Recipe.Output != cooking.Item.Id ||
             cooking.Price.Item != cooking.Item.Id || cooking.Price.Buy <= 0 || cooking.Price.Sell < cooking.Price.Buy)
             throw new InvalidDataException($"{DemoCookingSetup.ConfigurationPath}: 料理配方與交易品項不符。");
-        world.Items.Add(cooking.Item);
+        var products = cooking.Products.Prepend(new(cooking.Item, cooking.Price));
+        foreach (var product in products)
+        {
+            if (product.Item.Id != product.Price.Item || product.Price.Buy <= 0 || product.Price.Sell < product.Price.Buy)
+                throw new InvalidDataException($"{DemoCookingSetup.ConfigurationPath}: 料理交易品項不符。");
+            world.Items.Add(product.Item);
+            world.SettlementRules?.Prices.Add(product.Price);
+        }
         life.Recipes.Add(cooking.Recipe);
-        if (world.SettlementRules is { } shops)
-            shops.Prices.Add(cooking.Price);
         time.DemoEssence = oldSave ? rules with { Initial = 0 } : rules;
         time.DemoEssence.Validate(world);
         if (!oldSave && rules.InitialSettlementFood > 0)

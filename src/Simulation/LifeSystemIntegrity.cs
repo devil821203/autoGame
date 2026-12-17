@@ -41,6 +41,13 @@ internal static class LifeSystemIntegrity
         if (s.Recipes.Any(recipe => recipe.Outcome is { } outcome && (outcome.SuccessPercent is < 0 or > 100 ||
             outcome.SuccessPercentPerSkillLevel is < 0 or > 100 || outcome.FailureMaterialLossPercent is < 0 or > 100)))
             throw new InvalidDataException("Invalid life recipe success or failure rules.");
+        if (s.Recipes.Any(recipe => recipe.CookingGrades is { } grades &&
+            (recipe.Skill != LifeSkillKind.Cooking || recipe.Slot is not null ||
+             grades.Select(grade => grade.MinimumLevel).Distinct().Count() != grades.Length ||
+             grades.Select(grade => grade.ItemId).Distinct(StringComparer.Ordinal).Count() != grades.Length ||
+             grades.Any(grade => grade.MinimumLevel < 1 || grade.ItemId == recipe.Output ||
+                 w.Time?.DemoEssence?.Food.ContainsKey(grade.ItemId) != true))))
+            throw new InvalidDataException("Invalid cooking quality definitions.");
 
         bool WorldSkillMissing(string skill) => w.Methods?.Catalog.Methods.SelectMany(method => method.Skills)
             .Any(item => item.Id == skill) != true;
@@ -86,7 +93,8 @@ internal static class LifeSystemIntegrity
                 .ToLookup(entry => entry.ActionId, StringComparer.Ordinal);
             if (s.Receipts.Select(r => r.ActionId).Distinct().Count() != s.Receipts.Count ||
                 s.Receipts.Any(r => r.Tick < 0 || r.Tick > w.Clock.Tick || !processed.Contains(r.ActionId) ||
-                    !s.Recipes.Any(d => d.Id == r.RecipeId && r.Output == (d.Slot is null ? d.Output : "gear:" + r.ActionId)) ||
+                    !s.Recipes.Any(d => d.Id == r.RecipeId && (r.Output == (d.Slot is null ? d.Output : "gear:" + r.ActionId) ||
+                        d.CookingGrades?.Any(grade => grade.ItemId == r.Output) == true)) ||
                     !w.Characters.Any(a => a.Id == r.ActorId) ||
                     production[r.ActionId].Count(entry => entry.To == r.ActorId && entry.ResourceId == r.Output &&
                         entry.Quantity == 1 && entry.Tick == r.Tick) != 1))

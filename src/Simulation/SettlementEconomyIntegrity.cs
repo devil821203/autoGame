@@ -4,7 +4,9 @@ namespace Cultivation.Simulation;
 
 public static class SettlementEconomyIntegrity
 {
-    public static void ValidateRules(SettlementRuntimeRules r)
+    public static void ValidateRules(SettlementRuntimeRules r) => ValidateRules(r, null);
+
+    private static void ValidateRules(SettlementRuntimeRules r, IReadOnlyDictionary<string, DemoMealEffect>? preparedFood)
     {
         if(r.DailyOutputOverrides is { } rates && rates.Any(p=>r.Outputs is null||!r.Outputs.ContainsKey(p.Key)||p.Value<=0||p.Value>long.MaxValue/int.MaxValue))
             throw new InvalidDataException("config/settlements/runtime.json: invalid DailyOutputOverrides kind or quantity");
@@ -19,8 +21,10 @@ public static class SettlementEconomyIntegrity
             !r.Outputs.TryGetValue(SettlementBuildingKind.Mine, out var mine) || mine != "mineral" ||
             r.Levels.Select(l => l.Level).Distinct().Count() != r.Levels.Count ||
             r.Levels.Any(l => l.Level <= r.InitialLevel || l.RequiredPopulation < 0 || l.Stones < 0 || l.Wood < 0) ||
-            r.Prices.Select(p => p.Item).Distinct().Count() != r.Prices.Count || r.Prices.Count != r.Outputs.Count ||
-            r.Prices.Any(p => !r.Outputs.ContainsValue(p.Item) || p.Buy <= 0 || p.Sell <= p.Buy))
+            r.Prices.Select(p => p.Item).Distinct().Count() != r.Prices.Count ||
+            r.Outputs.Values.Any(item => !r.Prices.Any(price => price.Item == item)) ||
+            r.Prices.Any(p => (!r.Outputs.ContainsValue(p.Item) && preparedFood?.ContainsKey(p.Item) != true) ||
+                p.Buy <= 0 || p.Sell <= p.Buy))
             throw new InvalidDataException("config/settlements/runtime.json: invalid initial values, capacity, wages, output, levels or prices");
     }
 
@@ -34,7 +38,7 @@ public static class SettlementEconomyIntegrity
             if (w.SettlementDays.Count > 0 || w.SettlementInfluence.Count > 0) throw new InvalidDataException("Settlement receipts without rules");
             return;
         }
-        ValidateRules(r);
+        ValidateRules(r, w.Time?.DemoEssence?.Effects);
         if (w.Time is null) throw new InvalidDataException("Settlement economy requires calendar");
         var mineRules = w.SettlementDailyEconomy?.Mines;
         mineRules?.Validate(r.EmployeeLimit);

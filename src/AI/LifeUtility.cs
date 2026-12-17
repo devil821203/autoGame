@@ -78,7 +78,7 @@ public static class LifeUtility
             bool need=r.Slot=="weapon"?a.EquippedWeaponId is null&&a.CraftedWeaponId is null&&!o.OwnedEquipment.Any(g=>g.Slot=="weapon"):
                 r.Slot=="armor"?a.EquippedArmorId is null&&!o.OwnedEquipment.Any(g=>g.Slot=="armor"):
                 r.Slot is { } slot ? SlotAvailable(slot) && !o.OwnedEquipment.Any(g => g.Slot == slot) :
-                o.Stock.GetValueOrDefault(r.Output) < stockTarget;
+                o.Stock.GetValueOrDefault(r.Output) + (r.CookingGrades?.Sum(grade => o.Stock.GetValueOrDefault(grade.ItemId)) ?? 0) < stockTarget;
             if(!need||r.Inputs.Any(p=>o.Stock.GetValueOrDefault(p.Key)<p.Value))continue;
             double benefit=r.Slot is not null?(4*a.CombatDrive+a.GrowthWeight):(2*a.Caution+a.GrowthWeight);
             string reason = r.DesiredStock is null ? "依自身備藥／裝備缺口、材料、風險及工期評估生活製作" :

@@ -112,6 +112,9 @@ internal static class AutonomousDecisions
             AiLodScheduling.Mark(w, actor, controlled);
             if (DemoEssenceActions.Replenish(w, actor, source).Any(intent => QueuePriority(intent, intent.DecisionDetail!)))
                 continue;
+            if (actor.AutonomousPriorities?.Any(priority => priority.Category == AutonomousActionCategory.Trade && !priority.Enabled) != true &&
+                DemoEssenceActions.SellSurplus(w, actor, source) is { } mealSale && QueuePriority(mealSale, mealSale.DecisionDetail!))
+                continue;
             var priorities = actor.AutonomousPriorities?.ToDictionary(priority => priority.Category);
             string? inventoryTarget = actor.InventoryGoals?.OrderBy(goal => goal.Horizon)
                 .FirstOrDefault(goal => Inventory.Balance(w, actor.Id, goal.ResourceId) < goal.Quantity)?.ResourceId;

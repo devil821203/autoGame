@@ -34,7 +34,10 @@ public sealed record LifeRecipe(string Id, LifeSkillKind Skill, Dictionary<strin
     public LifeRecipeOutcome? Outcome { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool ManualOnly { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public CookingGrade[]? CookingGrades { get; init; }
 }
+public sealed record CookingGrade(int MinimumLevel, string ItemId);
 public sealed record LifeRecipeOutcome(int SuccessPercent, int SuccessPercentPerSkillLevel, int FailureMaterialLossPercent);
 public sealed record LifeOptions(int TreatmentTicks = 2, int SevereTreatmentTicks = 5, int SevereHerbs = 3,
     int SevereOintment = 1, int SevereHealing = 20, int ExperiencePerCompletion = 10,

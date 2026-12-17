@@ -45,7 +45,8 @@ internal static class DemoEssenceActions
             yield break;
 
         foreach (var recipe in world.LifeSystem?.Recipes.Where(recipe => recipe.Skill == LifeSkillKind.Cooking &&
-                     Inventory.Balance(world, actor.Id, recipe.Output) == 0) ?? [])
+                     Inventory.Balance(world, actor.Id, recipe.Output) == 0 &&
+                     recipe.CookingGrades?.Any(grade => Inventory.Balance(world, actor.Id, grade.ItemId) > 0) != true) ?? [])
             yield return Intent(ActionKind.CraftLifeItem, actor.Id, recipe.Id, "精元不足，將現有食材製作成料理。");
 
         foreach (var item in rules.Food.OrderByDescending(item => Math.Min(rules.Maximum - rules.Current(actor), item.Value))
@@ -57,7 +58,9 @@ internal static class DemoEssenceActions
         var here = HexNavigation.Position(map, actor);
         foreach (var site in map.Sites.Where(site => site.Anchor == here))
             if (world.Settlements.SingleOrDefault(settlement => settlement.SiteId == site.Id) is { } settlement)
-                yield return Intent(ActionKind.SettlementBuy, settlement.Id, "food", "精元不足，向所在地商舖購買食物。");
+                foreach (var quote in (world.SettlementRules?.Prices ?? []).Where(quote => rules.Food.ContainsKey(quote.Item))
+                             .OrderBy(quote => quote.Sell / (decimal)rules.Food[quote.Item]).ThenBy(quote => quote.Sell))
+                    yield return Intent(ActionKind.SettlementBuy, settlement.Id, quote.Item, "精元不足，向所在地商舖購買食物。");
 
         yield return Intent(ActionKind.GatherWildFood, here.ToString(), "food", "精元不足，在當前地塊尋找可食用食物。");
         yield return Intent(ActionKind.HuntSmallGame, here.ToString(), DemoWildHuntingActions.Resource, "精元不足，在當前地塊狩獵食材。");
@@ -77,5 +80,24 @@ internal static class DemoEssenceActions
 
         ActionIntent Intent(ActionKind kind, string target, string item, string reason) =>
             new($"essence:{actor.Id}:{world.NextSequence}:{kind}:{target}:{item}", actor.Id, target, item, 1, 0, source, kind, reason);
+    }
+
+    internal static ActionIntent? SellSurplus(WorldState world, CharacterState actor, DecisionSource source)
+    {
+        if (world.Time?.DemoEssence is not { } rules || actor.LifeSkills is not { CookingExperience: > 0 } ||
+            world.HexMap is not { } map) return null;
+        var here = HexNavigation.Position(map, actor);
+        var site = map.Sites.FirstOrDefault(site => site.Anchor == here && site.Kind is SiteKind.Town or SiteKind.City);
+        var settlement = site is null ? null : world.Settlements.SingleOrDefault(settlement => settlement.SiteId == site.Id);
+        if (settlement is null) return null;
+        foreach (string item in rules.Effects.Keys.Order(StringComparer.Ordinal))
+        {
+            long held = Inventory.Balance(world, actor.Id, item);
+            if (held <= Math.Max(1, InventoryGoal.MinimumHeld(actor, item))) continue;
+            var intent = new ActionIntent($"meal-sale:{actor.Id}:{world.NextSequence}:{item}", actor.Id, settlement.Id,
+                item, 1, 0, source, ActionKind.SettlementSell, "把超過自用需求的料理售予所在地商舖。");
+            if (SettlementActions.Validate(world, intent, actor) is null) return intent;
+        }
+        return null;
     }
 }

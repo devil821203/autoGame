@@ -1,13 +1,20 @@
 {
   "Item": { "Id": "herb-soup", "Name": "青露草湯", "Category": "料理" },
   "Price": { "Item": "herb-soup", "Buy": 5, "Sell": 8 },
+  "Products": [
+    {
+      "Item": { "Id": "herb-soup-fine", "Name": "良好青露草湯", "Category": "料理" },
+      "Price": { "Item": "herb-soup-fine", "Buy": 6, "Sell": 10 }
+    }
+  ],
   "Recipe": {
     "Id": "cook-herb-soup",
     "Skill": "Cooking",
     "Inputs": { "food": 1, "herb": 1 },
     "Output": "herb-soup",
     "Ticks": 2,
-    "DesiredStock": 1,
+    "DesiredStock": 2,
+    "CookingGrades": [ { "MinimumLevel": 1, "ItemId": "herb-soup-fine" } ],
     "RequiredLocation": "town"
   }
 }

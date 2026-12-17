@@ -36,4 +36,6 @@ public sealed record DemoActiveMeal(string FoodId, long Until, DemoMealEffect Ef
 public sealed record DemoCookingSetup(ItemDefinition Item, LifeRecipe Recipe, SettlementShopPrice Price)
 {
     public const string ConfigurationPath = "life/playable-demo-herb-soup.json";
+    public DemoCookingProduct[] Products { get; init; } = [];
 }
+public sealed record DemoCookingProduct(ItemDefinition Item, SettlementShopPrice Price);

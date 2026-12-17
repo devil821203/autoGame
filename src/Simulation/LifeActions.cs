@@ -333,6 +333,11 @@ internal static class LifeActions
                 else
                 {
                     string output=recipe!.Output;
+                    if (recipe.CookingGrades is { } grades)
+                    {
+                        long level = LifeSkillCalculator.Level(a.LifeSkills ?? new(), LifeSkillKind.Cooking, w.LifeSkillRules!);
+                        output = grades.Where(grade => grade.MinimumLevel <= level).MaxBy(grade => grade.MinimumLevel)?.ItemId ?? output;
+                    }
                     if(recipe.Slot is not null)
                     {
                         long level=LifeSkillCalculator.Level(a.LifeSkills??new(),LifeSkillKind.Smithing,w.LifeSkillRules!);
