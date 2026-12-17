@@ -51,6 +51,7 @@ public static class RegionalWorldIntegrity
             }
             return goals.Count==0;
         }
+        ILookup<(string Owner, string Resource), LedgerEntry>? genesisByAsset = null;
         for(int index=0;index<t.Regions.Count;index++)
         {
             var r=t.Regions[index];var configured=t.Rules.Regions[index];
@@ -62,8 +63,12 @@ public static class RegionalWorldIntegrity
                 throw new InvalidDataException("Region lacks valid identity, settlement, resource or local access");
             if(index>0)
             {
-                if(w.Ledger.Where(e=>e.To==r.ResourceOwner&&e.From=="$genesis"&&e.ResourceId=="herb").Sum(e=>e.Quantity)!=t.InitialResourceHerbs||
-                    t.InitialMarketStock.Any(p=>w.Ledger.Where(e=>e.To==r.MarketOwner&&e.From=="$genesis"&&e.ResourceId==p.Key).Sum(e=>e.Quantity)!=p.Value))throw new InvalidDataException("Regional initial assets lack config-template provenance");
+                genesisByAsset ??= w.Ledger.Where(entry => entry.From == "$genesis")
+                    .ToLookup(entry => (entry.To, entry.ResourceId));
+                if (genesisByAsset[(r.ResourceOwner, "herb")].Sum(entry => entry.Quantity) != t.InitialResourceHerbs ||
+                    t.InitialMarketStock.Any(stock => genesisByAsset[(r.MarketOwner, stock.Key)]
+                        .Sum(entry => entry.Quantity) != stock.Value))
+                    throw new InvalidDataException("Regional initial assets lack config-template provenance");
             }
         }
         foreach (var route in t.Routes)
