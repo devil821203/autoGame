@@ -105,7 +105,7 @@ public partial class Main
         AddButton(viewButtons, "跟隨角色", () => { ShowHudPage(hexMap); hexMap.FocusControlledActor(); });
         var legend = new FoldableContainer { Title = "地圖圖例" };
         views.AddChild(legend);
-        legend.AddChild(new Label { Text = "草：平原　林：森林　山：山地　水／海：水域\n砂：沙漠　金框：選取　綠環：角色　藍線：旅程" });
+        legend.AddChild(new Label { Text = "草：平原　林：森林　山：山地　水／海：水域\n砂：沙漠　橙框：選取　綠環：角色　藍線：旅程\n勢力內框　青：宗門　紫：幫派　紅：其他" });
         legend.Fold();
         var layers = new FoldableContainer { Title = "圖層與地圖工具" };
         views.AddChild(layers);

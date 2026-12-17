@@ -64,7 +64,9 @@ public partial class HexMapPanel : VBoxContainer
     public HexMapCanvas Canvas => canvas;
     public override void _Ready()
     {
-        AddChild(new Label { Text = "六角世界｜左鍵選地塊、滾輪縮放、中鍵拖曳｜青／橙／紅：宗門／幫派／山寨" });
+        AddChild(new Label { Text = ObservationOnly
+            ? "區域地圖｜左鍵查看、滾輪縮放｜解除跟隨後可中鍵拖曳"
+            : "六角世界｜左鍵選地塊、滾輪縮放、中鍵拖曳｜青／橙／紅：宗門／幫派／山寨" });
         var transferRow = new HFlowContainer();
         AddChild(transferRow);
         var row = new HFlowContainer(); AddChild(row);

@@ -514,7 +514,12 @@ public partial class HexMapCanvas : Control
                 DrawCircle(p + new Vector2(-12, 11) * zoom, 4 * zoom, Colors.Violet);
             if (ShowControl && tile.LocalOrganizationId is not null)
             {
-                var border = tile.LocalOrganizationId switch { "sect" => Colors.Cyan, "gang" => Colors.Orange, _ => Colors.IndianRed };
+                var border = tile.LocalOrganizationId switch
+                {
+                    "sect" => playerMap ? new Color("#86dfdc") : Colors.Cyan,
+                    "gang" => playerMap ? new Color("#c3a4f4") : Colors.Orange,
+                    _ => Colors.IndianRed
+                };
                 DrawPolyline(polygon.Select(v => p + (v - p) * .83f).Append(p + (polygon[0] - p) * .83f).ToArray(), border, 2, true);
             }
             string icon = !ShowTerrain ? "" : tile.Terrain == HexTerrain.Ocean ? "海" : tile.Mountain ? "山" : tile.Terrain == HexTerrain.Lake ? "水" : tile.Forest ? "林" : "";
