@@ -29,10 +29,13 @@ public partial class Main
             CheckReachable(fixedWorld);
             bool sceneCase = OS.GetCmdlineUserArgs().Contains("--ui-v1-scene-check");
             bool discipleCase = OS.GetCmdlineUserArgs().Contains("--ui-role-disciple");
+            bool naturalBattleCase = OS.GetCmdlineUserArgs().Contains("--ui-natural-battle");
             if (sceneCase)
                 roles.Select(Array.FindIndex(startingRoles, role => role.Id == "sect-leader"));
             if (discipleCase)
                 roles.Select(Array.FindIndex(startingRoles, role => role.Id == "disciple"));
+            if (naturalBattleCase)
+                roles.Select(Array.FindIndex(startingRoles, role => role.Id == "wanderer"));
             Press(fixedWorld);
             await Layout();
             var initial = engine.Snapshot();
@@ -60,6 +63,12 @@ public partial class Main
             hexMap.ResetObservation(opening);
             Press(ControlButton("播放"));
             GD.Print($"NORMAL_MAP_DISCOVERY_PASS role={opening.Characters.Single(person => person.Id == opening.ControlledCharacterId).DemoRole?.Id} visible={known.Count} town={town.Name}");
+            if (naturalBattleCase)
+            {
+                await VerifyNaturalBattle(ControlButton, Press);
+                GetTree().Quit();
+                return;
+            }
             if (discipleCase)
             {
                 await VerifyDiscipleMission(ControlButton, Press);
@@ -251,6 +260,50 @@ public partial class Main
             GD.PushError(error.ToString());
             GetTree().Quit(1);
         }
+    }
+
+    private async Task VerifyNaturalBattle(Func<string, Button> button, Action<Button> press)
+    {
+        press(button("暫停"));
+        press(button("自主策略"));
+        var strategy = autonomousPrioritiesWindow ?? throw new InvalidOperationException("無法開啟自主策略。");
+        var combat = strategy.FindChild("AutonomyLevelCombat", true, false) as OptionButton ??
+            throw new InvalidOperationException("自主策略沒有戰鬥優先級。");
+        combat.Select(4);
+        press(strategy.FindChildren("*", "Button", true, false).OfType<Button>().Single(item => item.Text == "儲存策略"));
+        press(button("播放"));
+
+        string? battleId = null;
+        long? ended = null;
+        int rounds = 0;
+        ulong timeout = Time.GetTicksMsec() + 45_000;
+        while (Time.GetTicksMsec() < timeout)
+        {
+            await ToSignal(GetTree().CreateTimer(.1), SceneTreeTimer.SignalName.Timeout);
+            var world = engine.Snapshot();
+            if (world.BoardBattle is { } battle && battle.Fighters.Any(fighter => fighter.ActorId == world.ControlledCharacterId))
+            {
+                if (battleId is null)
+                {
+                    battleId = battle.Id;
+                    Render();
+                    press(button("本人戰況"));
+                    if (!boardBattlePanel.IsVisibleInTree() || !boardBattlePanel.ObservationOnly)
+                        throw new InvalidOperationException("正常本人戰況未顯示自然發生的戰鬥。");
+                }
+                if (battle.Id == battleId && battle.Phase == BoardBattlePhase.Finished)
+                {
+                    ended ??= engine.WorldTimeSeconds;
+                    rounds = battle.Round;
+                }
+            }
+            if (ended is { } settledAt && engine.WorldTimeSeconds >= settledAt + 3600 && rounds > 0)
+            {
+                GD.Print($"NORMAL_NATURAL_BATTLE_PASS id={battleId} rounds={rounds} ended={ended} continued={engine.WorldTimeSeconds}");
+                return;
+            }
+        }
+        throw new InvalidOperationException($"正常開局戰鬥未完整結算或未恢復模擬，戰鬥 {battleId}，結束 {ended}，世界時間 {engine.WorldTimeSeconds}。");
     }
 
     private async Task VerifyEssenceCycle(Func<string, Button> button, Action<Button> press)
