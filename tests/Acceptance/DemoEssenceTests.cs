@@ -8,7 +8,8 @@ internal static class DemoEssenceTests
         ("ES zero or insufficient essence rejects training without spending", Insufficient),
         ("ES eating caps essence, debits inventory once and survives serialization", EatOnce),
         ("ES earliest legacy upgrade installs rules without awarding stock or essence", Upgrade),
-        ("ES cooking the same recipe at two skill levels settles real ingredients and grades", Quality)
+        ("ES cooking the same recipe at two skill levels settles real ingredients and grades", Quality),
+        ("ES a town cook purchases ingredients and sells the produced dish", TownCook)
     ];
 
     private static WorldState Opening()
@@ -61,8 +62,9 @@ internal static class DemoEssenceTests
         // Simulate an otherwise unchanged world written before the optional fields existed.
         world.Time!.DemoEssence = null;
         world.LifeSystem!.Recipes.RemoveAll(recipe => recipe.Skill == LifeSkillKind.Cooking);
-        world.Items.RemoveAll(item => item.Category == "料理");
-        world.SettlementRules!.Prices.RemoveAll(price => price.Item.StartsWith("herb-soup", StringComparison.Ordinal));
+        var prepared = world.Items.Where(item => item.Category == "料理").Select(item => item.Id).ToHashSet();
+        world.Items.RemoveAll(item => prepared.Contains(item.Id));
+        world.SettlementRules!.Prices.RemoveAll(price => prepared.Contains(price.Item));
         int ledgerCount = world.Ledger.Count;
         var config = GameConfiguration.Find();
         PlayableDemoScenario.EnableEssence(world, config, oldSave: true);
@@ -83,7 +85,7 @@ internal static class DemoEssenceTests
             world.Characters[index] = actor with { LifeSkills = (actor.LifeSkills ?? new()) with
                 { CookingExperience = experienced ? world.LifeSkillRules!.ExperiencePerLevel : 0 } };
             world.Ledger.Add(new(world.NextSequence++, 0, "essence-test-ingredients", "$genesis", player, "food", 1, "Genesis"));
-            var recipe = world.LifeSystem!.Recipes.Single(item => item.Skill == LifeSkillKind.Cooking);
+            var recipe = world.LifeSystem!.Recipes.Single(item => item.CookingGrades is not null);
             string item = experienced ? recipe.CookingGrades!.Single().ItemId : recipe.Output;
             var engine = new SimulationEngine(world);
             engine.Submit(new("essence-test-cook", player, player, recipe.Id, 1, 0, DecisionSource.Player, ActionKind.CraftLifeItem));
@@ -101,5 +103,19 @@ internal static class DemoEssenceTests
                 eater.DemoEssence != eaten.Time.DemoEssence.Initial + eaten.Time.DemoEssence.Food[item])
                 throw new InvalidOperationException("The meal did not apply its configured grade effects.");
         }
+    }
+
+    private static void TownCook()
+    {
+        var world = Opening();
+        var cooks = world.Characters.Where(actor => actor.TestProfession == TestProfession.Cook).Select(actor => actor.Id).ToHashSet();
+        var recipe = world.LifeSystem!.Recipes.Single(item => item.CookForShop);
+        var engine = new SimulationEngine(world);
+        engine.AdvanceTo(86400, autonomous: true);
+        var after = engine.Snapshot();
+        if (!after.Ledger.Any(row => cooks.Contains(row.To) && row.ResourceId == "food" && row.Reason == "SettlementShopGoods") ||
+            !after.Ledger.Any(row => cooks.Contains(row.To) && row.ResourceId == recipe.Output && row.Reason == "LifeProduced") ||
+            !after.Ledger.Any(row => cooks.Contains(row.From) && row.ResourceId == recipe.Output && row.Reason == "SettlementShopGoods"))
+            throw new InvalidOperationException("The town cook did not complete the stocked, paid supply chain.");
     }
 }

@@ -41,6 +41,9 @@ internal static class LifeSystemIntegrity
         if (s.Recipes.Any(recipe => recipe.Outcome is { } outcome && (outcome.SuccessPercent is < 0 or > 100 ||
             outcome.SuccessPercentPerSkillLevel is < 0 or > 100 || outcome.FailureMaterialLossPercent is < 0 or > 100)))
             throw new InvalidDataException("Invalid life recipe success or failure rules.");
+        if (s.Recipes.Count(recipe => recipe.CookForShop) > 1 || s.Recipes.Any(recipe => recipe.CookForShop &&
+            (recipe.Skill != LifeSkillKind.Cooking || recipe.Slot is not null || recipe.RequiredLocation != "town")))
+            throw new InvalidDataException("Invalid shop cooking recipe.");
         if (s.Recipes.Any(recipe => recipe.CookingGrades is { } grades &&
             (recipe.Skill != LifeSkillKind.Cooking || recipe.Slot is not null ||
              grades.Select(grade => grade.MinimumLevel).Distinct().Count() != grades.Length ||

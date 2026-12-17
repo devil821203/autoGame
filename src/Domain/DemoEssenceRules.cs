@@ -9,11 +9,14 @@ public sealed record DemoEssenceRules(int Maximum, int Initial, int TrainingCost
 
     public int Current(CharacterState actor) => actor.DemoEssence ?? Initial;
     public int InitialSettlementFood { get; init; }
+    public int CooksPerTown { get; init; }
+    public int CookWorkingCapital { get; init; }
     public Dictionary<string, DemoMealEffect> Effects { get; init; } = [];
 
     public void Validate(WorldState world)
     {
         if (Maximum is < 1 or > 10000 || Initial < 0 || Initial > Maximum || InitialSettlementFood is < 0 or > 10000 ||
+            CooksPerTown is < 0 or > 10 || CookWorkingCapital is < 0 or > 1000 ||
             TrainingCost < 1 || TrainingCost > Maximum || ConversionRate is <= 0 or > 10 ||
             Food is null || Food.Count == 0 || Food.Any(item => item.Value < 1 ||
                 item.Value > Maximum || !world.Items.Any(definition => definition.Id == item.Key)) ||
@@ -40,5 +43,6 @@ public sealed record DemoCookingSetup(ItemDefinition Item, LifeRecipe Recipe, Se
 {
     public const string ConfigurationPath = "life/playable-demo-herb-soup.json";
     public DemoCookingProduct[] Products { get; init; } = [];
+    public LifeRecipe? ShopRecipe { get; init; }
 }
 public sealed record DemoCookingProduct(ItemDefinition Item, SettlementShopPrice Price);

@@ -110,6 +110,8 @@ internal static class AutonomousDecisions
             }
             evaluated++;
             AiLodScheduling.Mark(w, actor, controlled);
+            if (DemoEssenceActions.CookForShop(w, actor, source) is { } kitchen && QueuePriority(kitchen, kitchen.DecisionDetail!))
+                continue;
             if (DemoEssenceActions.Replenish(w, actor, source).Any(intent => QueuePriority(intent, intent.DecisionDetail!)))
                 continue;
             if (actor.AutonomousPriorities?.Any(priority => priority.Category == AutonomousActionCategory.Trade && !priority.Enabled) != true &&

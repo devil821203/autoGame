@@ -100,7 +100,7 @@ public partial class CharacterAttributesWindow : Window
             null => "無／未啟用", bool flag => flag ? "是" : "否",
             double number => number.ToString("0.####",CultureInfo.InvariantCulture),
             StaminaState s => $"{s.Current}／{w.StaminaRules?.Maximum.ToString() ?? "未啟用"}；休息：{(s.Resting?"是":"否")}；昏厥：{(s.Unconscious?"是":"否")}；住處：{s.HomeLocationId??"無"}；有床：{(s.HasBed?"是":"否")}",
-            TestProfession profession => profession switch { TestProfession.Physician => "醫師", TestProfession.Pharmacist => "藥師", TestProfession.Smith => "鍛造師", TestProfession.SpiritTraining => "性功修練者", TestProfession.BodyTraining => "命功修練者", TestProfession.QiTraining => "炁功修練者", _ => "無" },
+            TestProfession profession => profession switch { TestProfession.Physician => "醫師", TestProfession.Pharmacist => "藥師", TestProfession.Smith => "鍛造師", TestProfession.Cook => "仙廚", TestProfession.SpiritTraining => "性功修練者", TestProfession.BodyTraining => "命功修練者", TestProfession.QiTraining => "炁功修練者", _ => "無" },
             Aspiration aspiration => w.Aspirations.SingleOrDefault(d=>d.Id==aspiration)?.Name ?? aspiration.ToString(),
             CharacterIdentity identity => identity switch { CharacterIdentity.Player=>"玩家",CharacterIdentity.Alchemist=>"煉丹師",CharacterIdentity.Herbalist=>"採藥師",CharacterIdentity.Fighter=>"戰鬥者",_=>"散修" },
             OrganizationPosition position => position switch {OrganizationPosition.Leader=>"宗主／首領",OrganizationPosition.Elder=>"長老",OrganizationPosition.Member=>"成員",_=>"無"},

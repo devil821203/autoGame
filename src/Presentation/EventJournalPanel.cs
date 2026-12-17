@@ -75,7 +75,9 @@ public partial class EventJournalPanel : VBoxContainer
         bool OwnEssenceEvent(WorldEvent e) => (e.Kind is "FoodEaten" or "TrainingEssenceSpent") &&
             e.Detail.StartsWith(actorPrefix, StringComparison.Ordinal);
         bool IsPlaySessionEvent(WorldEvent e) => IncludePlaySessionEvents &&
-            (e.Kind == "DayStarted" || OwnEssenceEvent(e) || ownActions?.Contains(e.ActionId) == true && GameEventName(e.Kind) != e.Kind);
+            (e.Kind == "DayStarted" || OwnEssenceEvent(e) ||
+             (e.Kind is "MissionAccepted" or "MissionDelivered") && e.Detail.StartsWith(actorPrefix, StringComparison.Ordinal) ||
+             ownActions?.Contains(e.ActionId) == true && GameEventName(e.Kind) != e.Kind);
 
         string query = search.Text;
         int matchCount = 0;

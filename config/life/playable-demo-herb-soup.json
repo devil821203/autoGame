@@ -5,6 +5,10 @@
     {
       "Item": { "Id": "herb-soup-fine", "Name": "良好青露草湯", "Category": "料理" },
       "Price": { "Item": "herb-soup-fine", "Buy": 6, "Sell": 10 }
+    },
+    {
+      "Item": { "Id": "millet-porridge", "Name": "青炊粥", "Category": "料理" },
+      "Price": { "Item": "millet-porridge", "Buy": 5, "Sell": 6 }
     }
   ],
   "Recipe": {
@@ -15,6 +19,14 @@
     "Ticks": 2,
     "DesiredStock": 2,
     "CookingGrades": [ { "MinimumLevel": 1, "ItemId": "herb-soup-fine" } ],
+    "RequiredLocation": "town"
+  },
+  "ShopRecipe": {
+    "Id": "cook-millet-porridge",
+    "Skill": "Cooking",
+    "Inputs": { "food": 2 },
+    "Output": "millet-porridge",
+    "Ticks": 2,
     "RequiredLocation": "town"
   }
 }

@@ -121,4 +121,27 @@ internal static class DemoEssenceActions
         }
         return null;
     }
+
+    internal static ActionIntent? CookForShop(WorldState world, CharacterState actor, DecisionSource source)
+    {
+        if (source != DecisionSource.Npc || actor.TestProfession != TestProfession.Cook || world.HexMap is not { } map ||
+            world.LifeSystem?.Recipes.SingleOrDefault(recipe => recipe.CookForShop) is not { } staple)
+            return null;
+        var here = HexNavigation.Position(map, actor);
+        var town = map.Sites.FirstOrDefault(site => site.Anchor == here && site.Kind is SiteKind.Town or SiteKind.City);
+        if (town is null || world.Settlements.SingleOrDefault(settlement => settlement.SiteId == town.Id) is not { } shop)
+            return null;
+        if (Inventory.Balance(world, actor.Id, staple.Output) > 0)
+            return Intent(ActionKind.SettlementSell, shop.Id, staple.Output, 1, "將仙廚做好的料理販售給城鎮商舖。");
+        foreach (var input in staple.Inputs)
+        {
+            long missing = input.Value - Inventory.Balance(world, actor.Id, input.Key);
+            if (missing > 0)
+                return Intent(ActionKind.SettlementBuy, shop.Id, input.Key, missing, "向城鎮商舖採買今日料理需要的食材。");
+        }
+        return Intent(ActionKind.CraftLifeItem, actor.Id, staple.Id, 1, "以現有食材製作可販售的料理。");
+
+        ActionIntent Intent(ActionKind kind, string target, string item, long quantity, string reason) =>
+            new($"cooking-trade:{actor.Id}:{world.NextSequence}:{kind}", actor.Id, target, item, quantity, 0, source, kind, reason);
+    }
 }
