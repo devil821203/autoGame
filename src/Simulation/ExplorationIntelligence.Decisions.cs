@@ -283,6 +283,9 @@ public static partial class ExplorationIntelligence
         if (actor.HexPosition is not { } here || life.Recipes.FirstOrDefault(recipe => recipe.Id == "refine-iron") is not { } refinement ||
             !LifeActions.MeetsRecipeSkill(world, actor, refinement) ||
             !refinement.Inputs.TryGetValue("mineral", out long required)) yield break;
+        long outputTarget = Math.Max(refinement.DesiredStock ?? 0,
+            DemoMarketTransport.MaterialRequirements(world, actor, life).GetValueOrDefault(refinement.Output));
+        if (outputTarget > 0 && Inventory.Balance(world, actor.Id, refinement.Output) >= outputTarget) yield break;
         var ore = Known(world, actor.Id, here, IntelligenceField.Ore);
         long shortage = required - Inventory.Balance(world, actor.Id, "mineral");
         if (shortage <= 0) yield break;
@@ -301,6 +304,13 @@ public static partial class ExplorationIntelligence
                      fact.Amount > 0 && !IsStale(world, fact)).OrderBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
             if (TravelToward(world, actor, source, fact.Cell, "前往本人有礦料情報的聚落補足熔煉材料。") is { } trip)
                 yield return trip;
+
+        foreach (var market in Known(world, actor.Id, IntelligenceField.Geography)
+                     .Where(fact => fact.Cell != here && fact.Geography is { TerrainOnly: false, SiteKind: SiteKind.Town or SiteKind.City } &&
+                         (Known(world, actor.Id, fact.Cell, IntelligenceField.Ore) is not { } quote || IsStale(world, quote)))
+                     .OrderBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
+            if (TravelToward(world, actor, source, market.Cell, "缺礦時到本人已知的市集查問近期存量。") is { } surveyTrip)
+                yield return surveyTrip;
     }
 
     internal static ActionIntent? TravelToward(WorldState world, CharacterState actor, DecisionSource source,
