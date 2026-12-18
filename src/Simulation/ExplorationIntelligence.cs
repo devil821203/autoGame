@@ -6,7 +6,8 @@ namespace Cultivation.Simulation;
 
 public sealed record IntelligenceOffer(int Version, IntelligenceField Field, long ObservedAt, long Price,
     bool AlreadyKnown, IntelligenceObservation? PublicDetails);
-public sealed record IntelligenceReport(int Version, IntelligenceField Field, HexCoord Cell, long ObservedAt, long Reward);
+public sealed record IntelligenceReport(int Version, IntelligenceField Field, HexCoord Cell, long ObservedAt, long Reward,
+    bool UpdatesTownRecord);
 
 public static partial class ExplorationIntelligence
 {
@@ -145,7 +146,7 @@ public static partial class ExplorationIntelligence
             .Select(reference => state.Observations[reference.ObservationId - 1])
             .Where(fact => CanReport(world, state, actor.Id, centerId, fact))
             .OrderBy(fact => fact.Id).Select(fact => new IntelligenceReport(fact.Id, fact.Field, fact.Cell, fact.ObservedAt,
-                state.Policy.ReportReward)).ToArray();
+                state.Policy.ReportReward, state.Centers.GetValueOrDefault(centerId)?.ContainsKey(Key(fact.Cell, fact.Field)) == true)).ToArray();
     }
 
     private static int Price(ExplorationIntelligenceState state, IntelligenceObservation fact) =>

@@ -347,9 +347,25 @@ public partial class Main
                 row.ResourceId == "spirit-stone" && row.Quantity == receipt.Amount) != 1 ||
             !journal.DisplayText.Contains("已收受回報", StringComparison.Ordinal))
             throw new InvalidOperationException("探索回報未呈現紀事或正式的城鎮付款。");
+        var search = intelligenceCenter.GetNodeOrNull<LineEdit>("PersonalIntelligenceSearch") ??
+            intelligenceCenter.FindChild("PersonalIntelligenceSearch", true, false) as LineEdit ??
+            throw new InvalidOperationException("本人情報搜尋未出現。");
+        var facts = intelligenceCenter.GetNode<ItemList>("PersonalIntelligenceResults");
+        search.Text = "hex:2147483647:2147483647";
+        search.EmitSignal(LineEdit.SignalName.TextChanged, search.Text);
+        if (facts.ItemCount != 1 || facts.IsItemSelectable(0))
+            throw new InvalidOperationException("本人情報搜尋從未知地圖取得結果。");
+        search.Text = target.ToString();
+        search.EmitSignal(LineEdit.SignalName.TextChanged, search.Text);
+        int match = Enumerable.Range(0, facts.ItemCount).First(index => facts.GetItemText(index).StartsWith(search.Text + "｜", StringComparison.Ordinal));
+        facts.Select(match);
+        facts.EmitSignal(ItemList.SignalName.ItemSelected, (long)match);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         if (GetViewport().GetTexture().GetImage().SavePng(ProjectSettings.GlobalizePath("user://intelligence.png")) != Error.Ok)
             throw new InvalidOperationException("無法保存任務中心視窗。");
+        press(button("在地圖查看所選情報"));
+        if (hexMap.Selection != target || !hexMap.IsVisibleInTree())
+            throw new InvalidOperationException("本人情報未在正常地圖定位。");
         press(button("設定"));
         press(button("儲存進度"));
         string saved = WorldCodec.Digest(engine.Snapshot());

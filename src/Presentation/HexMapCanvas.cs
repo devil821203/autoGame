@@ -489,6 +489,7 @@ public partial class HexMapCanvas : Control
             DrawColoredPolygon(polygon, color);
             DrawPolyline(outline, new Color("293e37"), 1, true);
             if (selected == tile.Coord && !playerMap) DrawPolyline(outline, Colors.Gold, 3, true);
+            if (selected == tile.Coord && playerMap) DrawPolyline(outline, new Color("#e5ac63"), 2, true);
             if (MapBookmarks.Contains(tile.Coord) && IsKnown(tile.Coord))
             {
                 var pin = p + new Vector2(-13, -10) * zoom;
@@ -581,7 +582,6 @@ public partial class HexMapCanvas : Control
             if (!intelligenceView)
                 foreach (var b in buildingMarkers![tile.Coord])
                     DrawRect(new(p + new Vector2(7, -17) * zoom, new Vector2(9, 9) * zoom), b.Status == BuildingStatus.Complete ? Colors.White : Colors.Yellow);
-            if (playerMap && selected == tile.Coord) DrawPolyline(outline, new Color("#e5ac63"), 2, true);
         }
         foreach (var (point, kind, name) in visiblePlaces)
         {

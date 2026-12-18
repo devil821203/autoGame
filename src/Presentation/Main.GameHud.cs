@@ -134,6 +134,10 @@ public partial class Main
         intelligenceCenter = new IntelligenceCenterPanel { ReadWorld = () => engine.Snapshot() };
         missionSections.AddChild(intelligenceCenter);
         intelligenceCenter.Requested += intent => { SubmitTracked(intent); Render(); };
+        intelligenceCenter.Located += cell =>
+        {
+            if (hexMap.Locate(cell)) ShowHudPage(hexMap);
+        };
         hudOrganization = AddGameObservation(tabs, "宗門");
         AddButton(navigation, "裝備", () => ShowHudPage(hudEquipment.GetParent<Control>()));
         hudGearPolicy = AddButton(navigation, "裝備鎖定", OpenEquipmentPolicy);

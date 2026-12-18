@@ -316,7 +316,8 @@ public partial class HexMapPanel : VBoxContainer
     internal bool Locate(HexCoord cell) => Locate(ReadWorld(), cell);
     private bool Locate(WorldState world, HexCoord cell)
     {
-        if (world.HexMap?.Tiles.Any(tile => tile.Coord == cell) != true || !IsKnown(world, cell)) return false;
+        if (world.HexMap?.Tiles.Any(tile => tile.Coord == cell) != true ||
+            !IsKnown(world, cell) && !KnownDetails(world, cell).Any()) return false;
         followBox.SetPressedNoSignal(false);
         canvas.FollowPlayer = false;
         Selection = cell;
@@ -384,6 +385,13 @@ public partial class HexMapPanel : VBoxContainer
         (world.Characters.Any(actor => actor.DemoRole is not null) || knowledgeBox.ButtonPressed
             ? HexTravelKnowledge.Observe(world, world.ControlledCharacterId) : null);
     private bool IsKnown(WorldState world, HexCoord cell) => KnownCells(world)?.Contains(cell) ?? true;
+    private static IEnumerable<IntelligenceObservation> KnownDetails(WorldState world, HexCoord cell)
+    {
+        foreach (var field in Enum.GetValues<IntelligenceField>())
+            if (field != IntelligenceField.Geography &&
+                ExplorationIntelligence.Known(world, world.ControlledCharacterId, cell, field) is { } observation)
+                yield return observation;
+    }
     private bool CanInspect(WorldState world, HexCoord cell) => CanInspect(world, cell, KnownCells(world));
     private bool CanInspect(WorldState world, HexCoord cell, IReadOnlySet<HexCoord>? known) =>
         known is null || known.Contains(cell) && world.HexMap is { } map &&
@@ -665,22 +673,25 @@ public partial class HexMapPanel : VBoxContainer
         var tile = map.Tiles.Single(t => t.Coord == Selection);
         if (ObservationOnly && w.ExplorationIntelligence is not null)
         {
-            if (ExplorationIntelligence.Known(w, w.ControlledCharacterId, tile.Coord, IntelligenceField.Geography)?.Geography is { } geography)
+            var geography = ExplorationIntelligence.Known(w, w.ControlledCharacterId, tile.Coord, IntelligenceField.Geography)?.Geography;
+            if (geography is not null)
             {
                 string terrain = geography.Mountain ? "山地" : geography.Forest ? "森林" : geography.Terrain switch
                 {
                     HexTerrain.Ocean => "海洋", HexTerrain.Lake => "湖泊", HexTerrain.Desert => "沙漠", _ => "平原"
                 };
                 details.Text = $"{tile.Coord}｜{terrain}｜{geography.SiteName ?? (geography.TerrainOnly ? "地點未確認" : "野外")}";
+            }
+            else details.Text = $"選取 {tile.Coord}｜地形與地點未知";
+            var knownDetails = KnownDetails(w, tile.Coord).ToDictionary(fact => fact.Field);
+            if (geography is not null || knownDetails.Count > 0)
                 foreach (var (field, label) in new[] { (IntelligenceField.Food, "糧食"), (IntelligenceField.Wildlife, "怪物"),
                              (IntelligenceField.Herbs, "藥材"), (IntelligenceField.Spirit, "靈氣") })
                 {
                     if (field == IntelligenceField.Spirit && w.HexMap?.DemoSpiritField is null) continue;
-                    details.Text += "\n" + (ExplorationIntelligence.Known(w, w.ControlledCharacterId, tile.Coord, field) is { } fact
+                    details.Text += "\n" + (knownDetails.TryGetValue(field, out var fact)
                         ? IntelligenceCenterPanel.Describe(w, fact, w.ControlledCharacterId) : $"{label}：未知");
                 }
-            }
-            else details.Text = $"選取 {tile.Coord}｜未知";
             RefreshBookmarks(w, tile.Coord);
             reason.Text = "";
             canvas.Refresh(w, Selection);
