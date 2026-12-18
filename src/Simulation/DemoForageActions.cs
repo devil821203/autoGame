@@ -45,7 +45,8 @@ public static class DemoForageActions
         ActionExecutor.Emit(world, intent.Id, Reward, $"{intent.ActorId}:{cell}");
     }
 
-    internal static void ValidateHistory(WorldState world, IReadOnlySet<string> processedIntents)
+    internal static void ValidateHistory(WorldState world, IReadOnlySet<string> processedIntents,
+        IReadOnlyDictionary<HexCoord, HexTile> terrain)
     {
         if (world.HexMap is not { DemoForage: { } forage } map) return;
         forage.Rules.Validate();
@@ -54,7 +55,6 @@ public static class DemoForageActions
         if (forage.Harvests.Count == 0) return;
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var actors = world.Characters.Select(actor => actor.Id).ToHashSet(StringComparer.Ordinal);
-        var terrain = map.Tiles.ToDictionary(tile => tile.Coord);
         var awards = world.Ledger.Where(entry => entry.From == Source || entry.Reason == Reward).ToLookup(entry => entry.ActionId);
         var quantities = new Dictionary<(HexCoord Cell, long Day), int>();
         var capacities = new Dictionary<HexCoord, int>();

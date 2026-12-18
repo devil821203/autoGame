@@ -7,11 +7,23 @@ internal static class HexIntegrity
     internal static void Validate(WorldState w, IReadOnlySet<string> processedIntents)
     {
         var map = w.HexMap!;
+        var tilesByCell = new Dictionary<HexCoord, HexTile>(map.Tiles.Count);
+        var places = new Dictionary<string, HexTile>(StringComparer.Ordinal);
+        var organizations = w.Organizations.Select(org => org.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var tile in map.Tiles)
+        {
+            if (!tilesByCell.TryAdd(tile.Coord, tile) || !Enum.IsDefined(tile.Terrain) ||
+                map.Regional?.Frontier is null && (tile.Coord.Q is < -128 or > 128 || tile.Coord.R is < -128 or > 128) ||
+                tile.LocalOrganizationId is not null && !organizations.Contains(tile.LocalOrganizationId))
+                throw new InvalidDataException("Invalid hex territory");
+            if (tile.PlaceId is { } place && !places.TryAdd(place, tile))
+                throw new InvalidDataException("Invalid hex map or movement rules");
+        }
         if (map.Ecology is { } ecology)
         {
             _ = new HexEcology(ecology);
-            if (ecology.Populations.Any(p => !map.Tiles.Any(tile => tile.Coord == p.Cell)) ||
-                ecology.Individuals.Any(m => !map.Tiles.Any(tile => tile.Coord == m.Cell)))
+            if (ecology.Populations.Any(p => !tilesByCell.ContainsKey(p.Cell)) ||
+                ecology.Individuals.Any(m => !tilesByCell.ContainsKey(m.Cell)))
                 throw new InvalidDataException("Ecology references a missing cell.");
         }
         if (map.EcologyCombatants is { } combatants && (map.Ecology is null ||
@@ -22,7 +34,7 @@ internal static class HexIntegrity
         {
             _ = new HexWorldNodes(history);
             if (history.Any(node => node.CreatedAt > w.Clock.Tick || node.ClosedAt > w.Clock.Tick ||
-                !map.Tiles.Any(t => t.Coord == node.Anchor) ||
+                !tilesByCell.ContainsKey(node.Anchor) ||
                 node.Kind == HexWorldNodeKind.OrganizationSite && node.ClosedAt is null &&
                 !map.Sites.Any(site => site.Id == node.SourceId && site.Anchor == node.Anchor && site.OrganizationId == node.OwnerId)))
                 throw new InvalidDataException("Node history references missing world data.");
@@ -41,24 +53,18 @@ internal static class HexIntegrity
              offers.Any(o => string.IsNullOrWhiteSpace(o.Offer.Blueprint.Id) || !double.IsFinite(o.Offer.ExpectedBenefit) ||
                 map.LocalSites?.Any(s => s.SiteId == o.SiteId) != true ||
                 !map.BuildingDefinitions.Any(d => d.Id == o.Offer.Blueprint.DefinitionId) ||
-                !map.Tiles.Any(t => t.Coord == o.Offer.Blueprint.Worksite) ||
+                !tilesByCell.ContainsKey(o.Offer.Blueprint.Worksite) ||
                 map.Buildings.Any(b => b.IntentId == o.Offer.Blueprint.Id))))
             throw new InvalidDataException("Invalid construction offers.");
         SimulationEngine.ValidateEcologyEvents(w);
         map.DemoWildlifeDanger?.Validate();
-        DemoWildHuntingActions.ValidateHistory(w, processedIntents);
-        DemoForageActions.ValidateHistory(w, processedIntents);
+        DemoWildHuntingActions.ValidateHistory(w, processedIntents, tilesByCell);
+        DemoForageActions.ValidateHistory(w, processedIntents, tilesByCell);
         if (!w.DemoMapEnabled || map.Version != 1 || w.Organizations.Any(o => !Enum.IsDefined(o.Kind)) || map.Tiles.Count < 1 || (map.Regional?.Frontier is null && map.Tiles.Count > 16384) ||
-            map.Movement.PlainsTicks is < 1 or > 1000 || map.Movement.ForestTicks is < 1 or > 1000 || map.Movement.DesertTicks is < 1 or > 1000 ||
-            map.Tiles.Where(t => t.PlaceId is not null).Select(t => t.PlaceId).Distinct().Count() != map.Tiles.Count(t => t.PlaceId is not null))
+            map.Movement.PlainsTicks is < 1 or > 1000 || map.Movement.ForestTicks is < 1 or > 1000 || map.Movement.DesertTicks is < 1 or > 1000)
             throw new InvalidDataException("Invalid hex map or movement rules");
         foreach (var p in new[] { "town", "sect", "grove", "alchemy", "dungeon" })
-            if (map.Tiles.SingleOrDefault(t => t.PlaceId == p) is not { } tile || !HexNavigation.Passable(tile)) throw new InvalidDataException("Missing or blocked hex place");
-        var tilesByCell=new Dictionary<HexCoord,HexTile>(map.Tiles.Count);
-        foreach (var t in map.Tiles)
-            if (!tilesByCell.TryAdd(t.Coord,t) || !Enum.IsDefined(t.Terrain) || (map.Regional?.Frontier is null && (t.Coord.Q is < -128 or > 128 || t.Coord.R is < -128 or > 128)) ||
-                t.LocalOrganizationId is not null && !w.Organizations.Any(o => o.Id == t.LocalOrganizationId))
-                throw new InvalidDataException("Invalid hex territory");
+            if (!places.TryGetValue(p, out var tile) || !HexNavigation.Passable(tile)) throw new InvalidDataException("Missing or blocked hex place");
         DemoSpiritField.Validate(w, tilesByCell);
         DemoSpiritGenerators.Validate(w);
         DemoSpiritDeposits.Validate(w, tilesByCell);
@@ -77,16 +83,19 @@ internal static class HexIntegrity
                     !directions.Add((bridge.A, bridge.B)) || !directions.Add((bridge.B, bridge.A)))
                     throw new InvalidDataException("Invalid or duplicate hex river bridge");
         }
-        if (map.Journeys.Select(t => t.ActorId).Distinct().Count() != map.Journeys.Count) throw new InvalidDataException("Duplicate hex journeys");
+        var travelers = map.Journeys.Select(t => t.ActorId).ToHashSet(StringComparer.Ordinal);
+        if (travelers.Count != map.Journeys.Count) throw new InvalidDataException("Duplicate hex journeys");
+        HexCoord? Resolve(string id) => places.TryGetValue(id, out var place) ? place.Coord :
+            HexNavigation.ParseCoordinate(id) is { } cell && tilesByCell.ContainsKey(cell) ? cell : null;
         var logicalPlaces=new Dictionary<(string Region,string Place),HexCoord?>();
         foreach (var actor in w.Characters)
         {
-            var position = HexNavigation.Position(map, actor);
+            var position = actor.HexPosition ?? Resolve(actor.DemoLocationId) ?? throw new InvalidDataException("Missing hex position");
             if (!tilesByCell.TryGetValue(position,out var tile) || !HexNavigation.Passable(tile)) throw new InvalidDataException("Invalid actor hex");
-            if (map.Journeys.Any(j => j.ActorId == actor.Id)) continue;
+            if (travelers.Contains(actor.Id)) continue;
             var key=(actor.RegionId,actor.DemoLocationId);
             if (!logicalPlaces.TryGetValue(key,out var logical))
-                logicalPlaces[key]=logical=RegionGeometry.Resolve(map,actor,actor.DemoLocationId);
+                logicalPlaces[key]=logical=RegionGeometry.Resolve(map,actor,actor.DemoLocationId,Resolve);
             if (logical != position)
                 throw new InvalidDataException("Hex and logical location disagree");
         }
@@ -96,7 +105,7 @@ internal static class HexIntegrity
             var task = w.Scheduled.SingleOrDefault(t => t.Intent.Id == trip.IntentId && t.Intent.Kind == ActionKind.Travel);
             if (actor is null || task is null || task.Intent.ActorId != trip.ActorId || task.Intent.TargetId != trip.TargetId ||
                 task.Intent.ResourceId != "travel" || task.Intent.Quantity != 1 || task.Intent.DurationTicks != 0 ||
-                trip.Remaining.Count == 0 || HexNavigation.Resolve(map, trip.TargetId) != trip.Remaining[^1]) throw new InvalidDataException("Invalid hex itinerary");
+                trip.Remaining.Count == 0 || Resolve(trip.TargetId) != trip.Remaining[^1]) throw new InvalidDataException("Invalid hex itinerary");
             if (trip.Burden is { } load && (map.TravelLoadRules is not { } loadRules ||
                 load.StepTicks != loadRules.BurdenTicksPerStep || load.StepStamina != loadRules.BurdenStaminaPerStep))
                 throw new InvalidDataException("Invalid hex itinerary burden");
@@ -114,11 +123,11 @@ internal static class HexIntegrity
         {
             var organization = SceneSites.OrganizationType(site.Kind);
             if (string.IsNullOrWhiteSpace(site.Id) || string.IsNullOrWhiteSpace(site.Name) || string.IsNullOrWhiteSpace(site.MainBuilding) ||
-                !Enum.IsDefined(site.Kind) || site.MainLevel is < 1 or > 100 || !map.Tiles.Any(t => t.Coord == site.Anchor && HexNavigation.Passable(t)) ||
+                !Enum.IsDefined(site.Kind) || site.MainLevel is < 1 or > 100 || !tilesByCell.TryGetValue(site.Anchor, out var tile) || !HexNavigation.Passable(tile) ||
                 site.Slots.Count > 24 || site.Slots.Select(s => s.Id).Distinct().Count() != site.Slots.Count ||
                 site.Slots.Any(s => string.IsNullOrWhiteSpace(s.Id) || s.RequiredLevel is < 1 or > 100) ||
                 organization is { } kind && !w.Organizations.Any(o => o.Id == site.OrganizationId && o.Kind == kind) ||
-                organization is null && (site.OrganizationId is not null || !map.Tiles.Any(t => t.Coord == site.Anchor && t.Settlement is not null)))
+                organization is null && (site.OrganizationId is not null || tile.Settlement is null))
                 throw new InvalidDataException("Invalid scene site or slots");
         }
     }

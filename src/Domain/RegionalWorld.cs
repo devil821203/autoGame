@@ -114,7 +114,7 @@ public static class RegionGeometry
     public static HexCoord? Resolve(HexMapState map, CharacterState actor, string target) =>
         Resolve(map, actor, target, null);
 
-    internal static HexCoord? Resolve(HexMapState map, CharacterState actor, string target, Func<string, HexCoord?>? resolveLocal)
+    public static HexCoord? Resolve(HexMapState map, CharacterState actor, string target, Func<string, HexCoord?>? resolveLocal)
     {
         if(map.Regional is {} topology)
         {

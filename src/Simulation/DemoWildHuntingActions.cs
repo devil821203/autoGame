@@ -93,7 +93,8 @@ public static class DemoWildHuntingActions
         if (!caught) DemoPredatorEncounters.AfterFailedHunt(world, intent, actor, tile);
     }
 
-    internal static void ValidateHistory(WorldState world, IReadOnlySet<string> processedIntents)
+    internal static void ValidateHistory(WorldState world, IReadOnlySet<string> processedIntents,
+        IReadOnlyDictionary<HexCoord, HexTile> tiles)
     {
         if (world.HexMap is not { DemoWildHunting: { } state } map) return;
         state.Rules.Validate();
@@ -102,7 +103,6 @@ public static class DemoWildHuntingActions
         if (state.Hunts.Count == 0) return;
         var bySite = new Dictionary<HexCoord, DemoWildHuntReceipt>();
         var ids = new HashSet<string>(StringComparer.Ordinal);
-        var tiles = map.Tiles.ToDictionary(tile => tile.Coord);
         var actors = world.Characters.Select(actor => actor.Id).ToHashSet(StringComparer.Ordinal);
         var events = world.Events.Where(item => item.Kind is "WildHuntCaught" or "WildHuntMissed" or "WildHuntRareHide")
             .ToLookup(item => item.ActionId);

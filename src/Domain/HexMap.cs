@@ -162,7 +162,7 @@ public static class HexNavigation
         return ParseCoordinate(id) is { } cell && map.Tiles.Any(tile => tile.Coord == cell) ? cell : null;
     }
 
-    private static HexCoord? ParseCoordinate(string id)
+    public static HexCoord? ParseCoordinate(string id)
     {
         var parts = id.Split(':');
         return parts.Length == 3 && parts[0] == "hex" && int.TryParse(parts[1], out int q) && int.TryParse(parts[2], out int r)
@@ -211,21 +211,34 @@ public static class HexNavigation
             var start = tiles is null ? map.Tiles.FirstOrDefault(tile => tile.Coord == to) : tiles.GetValueOrDefault(to);
             return start is not null && Passable(start) ? 0 : long.MaxValue;
         }
+        var topology = map.Regional;
+        long minimumStep = topology?.Frontier?.Rules.Rivers?.CrossingTicks is not < 0
+            ? Math.Max(0L, (long)Math.Min(Math.Min(map.Movement.PlainsTicks, map.Movement.ForestTicks),
+                Math.Min(map.Movement.DesertTicks, topology?.Frontier?.Rules.RoadTicks ?? int.MaxValue)) + extraStepTicks)
+            : 0;
+        if (minimumStep > 0 && from.IsAdjacentTo(to) && avoid?.Contains(to) != true &&
+            (tiles?.GetValueOrDefault(to) ?? map.Tiles.Find(tile => tile.Coord == to)) is { } adjacent &&
+            Passable(adjacent) && (tiles?.ContainsKey(from) ?? map.Tiles.Exists(tile => tile.Coord == from)) &&
+            RegionGeometry.Allows(map, from, to))
+        {
+            int direct = checked(StepCost(map, from, adjacent) + extraStepTicks);
+            // A longer route needs at least two steps. Strict comparison preserves the established tie order.
+            if (direct < 2 * minimumStep)
+            {
+                if (previous is not null) previous[to] = from;
+                return direct;
+            }
+        }
         tiles ??= map.Tiles.ToDictionary(t => t.Coord);
         if (!tiles.ContainsKey(from) || !tiles.TryGetValue(to, out var goal) || !Passable(goal)) return long.MaxValue;
         var frontier = new PriorityQueue<HexCoord, (long Estimate, int Q, int R)>();
-        var topology = map.Regional;
         // The search never edits the topology, so keep each visited cell's region with its cost.
         var costs = new Dictionary<HexCoord, (long Cost, WorldRegion? Region)>
         {
             [from] = (0, topology is null ? null : RegionGeometry.At(map, from))
         };
         // Use a lower bound for estimation only. Recorded paths retain Dijkstra's tie order.
-        long minimumStep = previous is null && topology?.Frontier?.Rules.Rivers?.CrossingTicks is not < 0
-            ? Math.Max(0, Math.Min(Math.Min(map.Movement.PlainsTicks, map.Movement.ForestTicks),
-                Math.Min(map.Movement.DesertTicks, topology?.Frontier?.Rules.RoadTicks ?? int.MaxValue))) + extraStepTicks
-            : 0;
-        long Estimate(HexCoord cell, long cost) => minimumStep == 0
+        long Estimate(HexCoord cell, long cost) => previous is not null || minimumStep == 0
             ? cost : checked(cost + minimumStep * cell.DistanceTo(to));
         frontier.Enqueue(from, (Estimate(from, 0), from.Q, from.R));
         while (frontier.TryDequeue(out var at, out var priority))

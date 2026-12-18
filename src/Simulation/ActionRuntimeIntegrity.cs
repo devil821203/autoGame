@@ -42,6 +42,12 @@ internal static class ActionRuntimeIntegrity
             .Where(item => UsesDeferredWork(item.Intent.Kind))
             .Select(item => (item.Intent.Id, item.Intent.Kind))
             .ToHashSet();
+        var scheduledByAction = w.Scheduled.ToLookup(work => work.Intent.Id, StringComparer.Ordinal);
+        var deferredByAction = w.Time.Deferred.ToLookup(work => work.Intent.Id, StringComparer.Ordinal);
+        var deliveries = w.Deliveries.ToLookup(delivery => delivery.ActionId, StringComparer.Ordinal);
+        var trades = w.Trades.ToLookup(trade => trade.ActionId, StringComparer.Ordinal);
+        var organizations = w.Organizations.Select(organization => organization.Id).ToHashSet(StringComparer.Ordinal);
+        var itemIds = w.Items.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
         bool Owner(string id)=>owners.Contains(id);
         foreach(var pair in runtime.Actions)
         {
@@ -64,7 +70,7 @@ internal static class ActionRuntimeIntegrity
             if (action.Kind == ActionKind.Gather)
             {
                 var a = action;
-                var workItem = w.Scheduled.SingleOrDefault(t => t.Intent.Id == a.Id);
+                var workItem = scheduledByAction[a.Id].SingleOrDefault();
                 if (!runtime.Reservations.TryGetValue(a.Id + ":gather-resource", out var gather) ||
                     gather.ActionId != a.Id || gather.ResourceId != a.ResourceId || gather.Account != ActionExecutor.Escrow(a.Id) ||
                     a.Phase == ActionPhase.Running && (workItem is null || workItem.Intent.ActorId != a.ActorId || gather.Remaining != gather.Amount) ||
@@ -74,7 +80,7 @@ internal static class ActionRuntimeIntegrity
             if (action.Kind == ActionKind.SectGather)
             {
                 var a = action;
-                var task = w.Scheduled.SingleOrDefault(t => t.Intent.Id == a.Id);
+                var task = scheduledByAction[a.Id].SingleOrDefault();
                 if (!runtime.Reservations.TryGetValue(a.Id + ":sect-gather-resource", out var herbs) ||
                     herbs.ActionId != a.Id || herbs.OwnerId != "grove" || herbs.ResourceId != a.ResourceId ||
                     herbs.Account != ActionExecutor.Escrow(a.Id) ||
@@ -94,7 +100,7 @@ internal static class ActionRuntimeIntegrity
             if (action.Kind == ActionKind.LearnMethod)
             {
                 var a = action;
-                var task = w.Scheduled.SingleOrDefault(t => t.Intent.Id == a.Id);
+                var task = scheduledByAction[a.Id].SingleOrDefault();
                 if (!runtime.Reservations.TryGetValue(a.Id + ":advancement-resource", out var funds) || funds.ActionId != a.Id || funds.OwnerId != a.ActorId || funds.ResourceId != a.ResourceId || funds.Account != ActionExecutor.Escrow(a.Id) ||
                     a.Phase == ActionPhase.Running && (task is null || task.Intent.ActorId != a.ActorId || task.Intent.Kind != a.Kind || task.Intent.Quantity != funds.Amount || task.DueAtSeconds != a.DueAt || funds.Remaining != funds.Amount) ||
                     a.Phase == ActionPhase.Completed && funds.Consumed != funds.Amount)
@@ -103,7 +109,7 @@ internal static class ActionRuntimeIntegrity
             if (ActionLifecycle.EquipmentChange(action.Kind))
             {
                 var a = action;
-                var deferred=w.Time.Deferred.SingleOrDefault(t=>t.Intent.Id==a.Id);
+                var deferred=deferredByAction[a.Id].SingleOrDefault();
                 string eventKind=a.Kind is ActionKind.EquipCraftedItem or ActionKind.UnequipCraftedItem?"LifeEquipmentChanged":"Completed";
                 if(a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Failed) ||
                     a.Phase==ActionPhase.Running && (deferred is null || deferred.Intent.Kind!=a.Kind || deferred.Intent.ActorId!=a.ActorId || deferred.Intent.TargetId!=a.ActorId || deferred.Intent.ResourceId!=a.ResourceId || deferred.DueAtSeconds!=a.DueAt) ||
@@ -114,9 +120,9 @@ internal static class ActionRuntimeIntegrity
             if (action.Kind is ActionKind.PublishMission or ActionKind.AcceptMission or ActionKind.CancelMission)
             {
                 var a = action;
-                var deferred=w.Time.Deferred.SingleOrDefault(t=>t.Intent.Id==a.Id);
+                var deferred=deferredByAction[a.Id].SingleOrDefault();
                 string eventKind=a.Kind switch {ActionKind.PublishMission=>"MissionPublished",ActionKind.AcceptMission=>"MissionAccepted",_=>"MissionCancelled"};
-                if(a.TargetId is null || !w.Organizations.Any(o=>o.Id==a.TargetId) || a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Failed) ||
+                if(a.TargetId is null || !organizations.Contains(a.TargetId) || a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Failed) ||
                     a.Phase==ActionPhase.Running && (deferred is null || deferred.Intent.Kind!=a.Kind || deferred.Intent.ActorId!=a.ActorId || deferred.Intent.TargetId!=a.TargetId || deferred.Intent.ResourceId!=a.ResourceId || deferred.DueAtSeconds!=a.DueAt) ||
                     a.Phase==ActionPhase.Completed && actionEvents[a.Id].Count(e=>e.Kind==eventKind)!=1 ||
                     a.Phase==ActionPhase.Failed && actionEvents[a.Id].Any(e=>e.Kind==eventKind))
@@ -125,11 +131,11 @@ internal static class ActionRuntimeIntegrity
             if (action.Kind == ActionKind.DeliverMission)
             {
                 var a = action;
-                var deferred=w.Time.Deferred.SingleOrDefault(t=>t.Intent.Id==a.Id);
-                if(a.TargetId is null || !w.Organizations.Any(o=>o.Id==a.TargetId) || a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Failed) ||
+                var deferred=deferredByAction[a.Id].SingleOrDefault();
+                if(a.TargetId is null || !organizations.Contains(a.TargetId) || a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Failed) ||
                     a.Phase==ActionPhase.Running && (deferred is null || deferred.Intent.Kind!=a.Kind || deferred.Intent.ActorId!=a.ActorId || deferred.Intent.TargetId!=a.TargetId || deferred.Intent.ResourceId!=a.ResourceId || deferred.DueAtSeconds!=a.DueAt) ||
-                    a.Phase==ActionPhase.Completed && (w.Deliveries.Count(d=>d.ActionId==a.Id)!=1 || receiptsFor(a.Id).Count(e=>e.From==a.ActorId&&e.To==a.TargetId&&e.ResourceId==a.ResourceId&&e.Reason=="MissionDelivery")!=1 || receiptsFor(a.Id).Count(e=>e.To==a.ActorId&&e.Reason=="MissionPayment")!=1) ||
-                    a.Phase==ActionPhase.Failed && (w.Deliveries.Any(d=>d.ActionId==a.Id) || receiptsFor(a.Id).Any(e=>e.Reason is "MissionDelivery" or "MissionPayment")))
+                    a.Phase==ActionPhase.Completed && (deliveries[a.Id].Count()!=1 || receiptsFor(a.Id).Count(e=>e.From==a.ActorId&&e.To==a.TargetId&&e.ResourceId==a.ResourceId&&e.Reason=="MissionDelivery")!=1 || receiptsFor(a.Id).Count(e=>e.To==a.ActorId&&e.Reason=="MissionPayment")!=1) ||
+                    a.Phase==ActionPhase.Failed && (deliveries.Contains(a.Id) || receiptsFor(a.Id).Any(e=>e.Reason is "MissionDelivery" or "MissionPayment")))
                     throw new InvalidDataException("R2 mission delivery mismatch: "+a.Id);
             }
             if (action.Kind == ActionKind.Rest)
@@ -145,7 +151,7 @@ internal static class ActionRuntimeIntegrity
             if (ActionLifecycle.AdditionalDeferred(action.Kind))
             {
                 var a = action;
-                var deferred=w.Time.Deferred.SingleOrDefault(t=>t.Intent.Id==a.Id);
+                var deferred=deferredByAction[a.Id].SingleOrDefault();
                 if(a.TargetId is null || a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Failed) ||
                     a.Phase==ActionPhase.Running && (deferred is null || deferred.Intent.Kind!=a.Kind || deferred.Intent.ActorId!=a.ActorId || deferred.Intent.TargetId!=a.TargetId || deferred.Intent.ResourceId!=a.ResourceId || deferred.DueAtSeconds!=a.DueAt) ||
                     a.Phase==ActionPhase.Completed && (actionEvents[a.Id].Count(e=>e.Kind=="DeferredWorkResolved")!=1 || actionEvents[a.Id].Any(e=>e.Kind=="TimedCompletionRejected")) ||
@@ -155,7 +161,7 @@ internal static class ActionRuntimeIntegrity
             if (ActionLifecycle.PartyHuntCommand(action.Kind))
             {
                 var a = action;
-                var deferred=w.Time.Deferred.SingleOrDefault(t=>t.Intent.Id==a.Id);
+                var deferred=deferredByAction[a.Id].SingleOrDefault();
                 string eventKind=a.Kind==ActionKind.AcceptHunt?"HuntAccepted":a.Kind==ActionKind.WaitParty?"PartyWaiting":"Party"+a.Kind;
                 if(string.IsNullOrWhiteSpace(a.TargetId) || a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Failed) ||
                     a.Phase==ActionPhase.Running && (deferred is null || deferred.Intent.Kind!=a.Kind || deferred.Intent.ActorId!=a.ActorId || deferred.Intent.TargetId!=a.TargetId || deferred.Intent.ResourceId!=a.ResourceId || deferred.DueAtSeconds!=a.DueAt) ||
@@ -166,9 +172,9 @@ internal static class ActionRuntimeIntegrity
             if (ActionLifecycle.SectCommand(action.Kind))
             {
                 var a = action;
-                var deferred=w.Time.Deferred.SingleOrDefault(t=>t.Intent.Id==a.Id);
+                var deferred=deferredByAction[a.Id].SingleOrDefault();
                 string eventKind=a.Kind switch {ActionKind.AcceptSectWork=>"SectWorkAccepted",ActionKind.SetSectStockReservation=>"SectStockReservationChanged",_=>"ContributionExchange"};
-                if(a.TargetId is null || !w.Organizations.Any(o=>o.Id==a.TargetId) || a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Failed) ||
+                if(a.TargetId is null || !organizations.Contains(a.TargetId) || a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Failed) ||
                     a.Phase==ActionPhase.Running && (deferred is null || deferred.Intent.Kind!=a.Kind || deferred.Intent.ActorId!=a.ActorId || deferred.Intent.TargetId!=a.TargetId || deferred.Intent.ResourceId!=a.ResourceId || deferred.DueAtSeconds!=a.DueAt) ||
                     a.Phase==ActionPhase.Completed && actionEvents[a.Id].Count(e=>e.Kind==eventKind)!=1 ||
                     a.Phase==ActionPhase.Failed && actionEvents[a.Id].Any(e=>e.Kind==eventKind) ||
@@ -179,7 +185,7 @@ internal static class ActionRuntimeIntegrity
             if (action.Kind == ActionKind.UseMedicine)
             {
                 var a = action;
-                var deferred=w.Time.Deferred.SingleOrDefault(t=>t.Intent.Id==a.Id);
+                var deferred=deferredByAction[a.Id].SingleOrDefault();
                 if(a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Failed) ||
                     a.Phase==ActionPhase.Running && (deferred is null || deferred.Intent.Kind!=a.Kind || deferred.Intent.ActorId!=a.ActorId || deferred.Intent.TargetId!=a.ActorId || deferred.Intent.ResourceId!=a.ResourceId || deferred.DueAtSeconds!=a.DueAt) ||
                     a.Phase==ActionPhase.Completed && receiptsFor(a.Id).Count(e=>e.From==a.ActorId&&e.To=="consumed"&&e.ResourceId==a.ResourceId&&e.Quantity==1&&e.Reason=="MedicineConsumed")!=1 ||
@@ -189,18 +195,18 @@ internal static class ActionRuntimeIntegrity
             if (action.Kind is ActionKind.Buy or ActionKind.Sell)
             {
                 var a = action;
-                var deferred=w.Time.Deferred.SingleOrDefault(t=>t.Intent.Id==a.Id);
+                var deferred=deferredByAction[a.Id].SingleOrDefault();
                 if(a.TargetId!="market" || a.Phase is not (ActionPhase.Running or ActionPhase.Completed or ActionPhase.Failed) ||
                     a.Phase==ActionPhase.Running && (deferred is null || deferred.Intent.Kind!=a.Kind || deferred.Intent.ActorId!=a.ActorId || deferred.Intent.TargetId!=a.TargetId || deferred.Intent.ResourceId!=a.ResourceId || deferred.DueAtSeconds!=a.DueAt) ||
-                    a.Phase==ActionPhase.Completed && w.Trades.Count(t=>t.ActionId==a.Id&&t.ActorId==a.ActorId&&t.MarketId==a.TargetId&&t.Kind==a.Kind&&t.ResourceId==a.ResourceId)!=1 ||
-                    a.Phase==ActionPhase.Failed && w.Trades.Any(t=>t.ActionId==a.Id))
+                    a.Phase==ActionPhase.Completed && trades[a.Id].Count(t=>t.ActorId==a.ActorId&&t.MarketId==a.TargetId&&t.Kind==a.Kind&&t.ResourceId==a.ResourceId)!=1 ||
+                    a.Phase==ActionPhase.Failed && trades.Contains(a.Id))
                     throw new InvalidDataException("R2 deferred trade mismatch: "+a.Id);
             }
             if (action.Kind == ActionKind.Transfer)
             {
                 var a = action;
-                var scheduled = w.Scheduled.FirstOrDefault(t => t.Intent.Id == a.Id);
-                var deferred = w.Time.Deferred.SingleOrDefault(t => t.Intent.Id == a.Id);
+                var scheduled = scheduledByAction[a.Id].FirstOrDefault();
+                var deferred = deferredByAction[a.Id].SingleOrDefault();
                 bool isDeferred = !runtime.Reservations.ContainsKey(a.Id + ":transfer-resource");
                 if (isDeferred)
                 {
@@ -294,7 +300,7 @@ internal static class ActionRuntimeIntegrity
         {
             var r=pair.Value;
             if(pair.Key!=r.Id||string.IsNullOrWhiteSpace(r.Id)||!runtime.Actions.TryGetValue(r.ActionId,out var action)||!Owner(r.OwnerId)||
-                !r.Account.StartsWith("$escrow:",StringComparison.Ordinal)||!w.Items.Any(i=>i.Id==r.ResourceId)||
+                !r.Account.StartsWith("$escrow:",StringComparison.Ordinal)||!itemIds.Contains(r.ResourceId)||
                 r.Amount<=0||r.Consumed<0||r.Released<0||r.Consumed>r.Amount||r.Released>r.Amount-r.Consumed||r.Policy!=ConsumptionPolicy.EscrowRefundUnused)
                 throw new InvalidDataException("Invalid R2 reservation: "+pair.Key);
             if (ActionLifecycle.Terminal(action.Phase) && r.Remaining != 0)
