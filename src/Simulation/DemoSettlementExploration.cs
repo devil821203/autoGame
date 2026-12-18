@@ -12,6 +12,19 @@ internal static class DemoSettlementExploration
             yield break;
 
         var here = HexNavigation.Position(map, actor);
+        if (world.ExplorationIntelligence is not null)
+        {
+            foreach (var fact in ExplorationIntelligence.Known(world, actor.Id, IntelligenceField.Geography)
+                         .Where(fact => fact.Cell != here && fact.Geography?.SiteKind is SiteKind.Village or SiteKind.Town or SiteKind.City)
+                         .OrderBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
+            {
+                if (HexTravelKnowledge.HasArrived(world, actor.Id, fact.Cell)) continue;
+                string reason = $"前往已知聚落「{fact.Geography!.SiteName}」查訪可用的補給與交易。";
+                if (ExplorationIntelligence.Travel(world, actor, source, fact.Cell, reason) is { } trip)
+                    yield return new(trip, 3, reason);
+            }
+            yield break;
+        }
         var known = HexTravelKnowledge.Observe(world, actor.Id, radius: 3);
         int burden = DemoTravelLoad.For(world, actor)?.Burden?.StepTicks ?? 0;
         foreach (var site in map.Sites.Where(site => site.Kind is SiteKind.Village or SiteKind.Town or SiteKind.City)

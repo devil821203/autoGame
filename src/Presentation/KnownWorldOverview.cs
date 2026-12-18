@@ -8,15 +8,22 @@ public partial class KnownWorldOverview : Control
 {
     private WorldRegion[] regions = [];
     private RegionRoute[] routes = [];
+    private Dictionary<string, string> observedNames = new(StringComparer.Ordinal);
     private string? currentRegion;
     public event Action<string>? RegionSelected;
 
     public void Refresh(WorldState world, CharacterState player)
     {
-        var known = world.ExplorationIntelligence is null ? HexTravelKnowledge.Observe(world, player.Id, HexMapPanel.NormalSightRadius) :
-            ExplorationIntelligence.Known(world, player.Id, IntelligenceField.Geography).Select(fact => fact.Cell).ToHashSet();
+        var observations = world.ExplorationIntelligence is null ? null :
+            ExplorationIntelligence.Known(world, player.Id, IntelligenceField.Geography)
+                .Where(fact => fact.Geography is { SiteKind: SiteKind.Town or SiteKind.City, SiteName: not null })
+                .ToDictionary(fact => fact.Cell, fact => fact.Geography!.SiteName!);
+        var known = observations is null ? HexTravelKnowledge.Observe(world, player.Id, HexMapPanel.NormalSightRadius)
+            : observations.Keys.ToHashSet();
         var topology = world.HexMap?.Regional;
         regions = topology?.Regions.Where(region => known.Contains(region.Town)).ToArray() ?? [];
+        observedNames = observations is null ? new(StringComparer.Ordinal)
+            : regions.ToDictionary(region => region.Id, region => observations[region.Town], StringComparer.Ordinal);
         var ids = regions.Select(region => region.Id).ToHashSet(StringComparer.Ordinal);
         routes = world.ExplorationIntelligence is not null ? [] : topology?.Routes.Where(route => ids.Contains(route.FromRegion) && ids.Contains(route.ToRegion) &&
             known.Contains(route.From) && known.Contains(route.To)).ToArray() ?? [];
@@ -53,7 +60,8 @@ public partial class KnownWorldOverview : Control
             var color = new Color(region.Id == currentRegion ? "#89dbba" : "#e4c78a");
             DrawCircle(point, 13, color);
             DrawCircle(point, 8, new Color("#213e36"));
-            DrawString(font, point + new Vector2(18, 5), region.Name, fontSize: 17, modulate: color);
+            DrawString(font, point + new Vector2(18, 5), observedNames.GetValueOrDefault(region.Id, region.Name),
+                fontSize: 17, modulate: color);
         }
     }
 

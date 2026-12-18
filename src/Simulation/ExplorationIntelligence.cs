@@ -243,9 +243,17 @@ public static partial class ExplorationIntelligence
         IEnumerable<HexCoord> path)
     {
         var archive = state.Centers[centerId];
+        Dictionary<string, IntelligenceReference>? updated = null;
+        long acquiredAt = Now(world);
         foreach (var cell in path)
-            if (archive.TryGetValue(Key(cell, IntelligenceField.Geography), out int id) && state.Observations[id - 1] is { } geography &&
-                AddsKnowledge(world, actor, geography)) Remember(state, actor, geography, Now(world), IntelligenceSource.Public, centerId);
+        {
+            string key = Key(cell, IntelligenceField.Geography);
+            if (!archive.TryGetValue(key, out int id) || Find(state, id) is not { } geography ||
+                !AddsKnowledge(world, actor, geography)) continue;
+            updated ??= CopyKnowledge(state.People.GetValueOrDefault(actor));
+            updated[key] = new(id, acquiredAt, IntelligenceSource.Public, centerId);
+        }
+        if (updated is not null) state.People[actor] = updated;
     }
 
     internal static void ValidateSnapshot(WorldState world, IReadOnlySet<string> actors, IReadOnlySet<string> processed)
@@ -263,7 +271,8 @@ public static partial class ExplorationIntelligence
         {
             var fact = state.Observations[index];
             if (fact.Id != index + 1 || !Enum.IsDefined(fact.Field) || fact.ObservedAt < 0 || fact.ObservedAt > now ||
-                !cells.Contains(fact.Cell) || fact.SmallGame is < 0 || fact.SmallGame is not null && fact.Field != IntelligenceField.Food ||
+                !cells.Contains(fact.Cell) || fact.SmallGame is < 0 ||
+                fact.SmallGame is not null && fact.Field is not (IntelligenceField.Food or IntelligenceField.Wildlife) ||
                 (fact.Field == IntelligenceField.Geography ?
                     fact.Geography is null || fact.Amount is not null || fact.SurveyActionId is not null || !actors.Contains(fact.Observer) && !owners.Contains(fact.Observer) :
                     fact.Geography is not null || fact.Amount is not >= 0 || !actors.Contains(fact.Observer)))
@@ -273,6 +282,8 @@ public static partial class ExplorationIntelligence
                 throw new InvalidDataException("Missing direct survey evidence");
         }
 
+        var purchases = state.Receipts.Where(receipt => !receipt.Report && receipt.Amount > 0)
+            .Select(receipt => (receipt.ActorId, receipt.CenterId, receipt.ObservationId, receipt.SettledAt)).ToHashSet();
         foreach (var (actor, knowledge) in state.People)
         {
             if (!actors.Contains(actor)) throw new InvalidDataException("Unknown intelligence holder");
@@ -281,7 +292,9 @@ public static partial class ExplorationIntelligence
                     reference.AcquiredAt < fact.ObservedAt || reference.AcquiredAt > now || !Enum.IsDefined(reference.Source) ||
                     (reference.Source == IntelligenceSource.Direct ? reference.CenterId is not null ||
                         fact.Field != IntelligenceField.Geography && fact.Observer != actor :
-                        reference.CenterId is null || !centers.ContainsKey(reference.CenterId)))
+                        reference.CenterId is null || !centers.ContainsKey(reference.CenterId)) ||
+                    reference.Source == IntelligenceSource.Purchased &&
+                    !purchases.Contains((actor, reference.CenterId!, reference.ObservationId, reference.AcquiredAt)))
                     throw new InvalidDataException("Invalid personal intelligence reference");
         }
 

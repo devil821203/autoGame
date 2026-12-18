@@ -51,7 +51,8 @@ internal static class MarketOrderDecisions
         var region=topology.Regions.SingleOrDefault(r=>r.Id==actor.RegionId);
         if (region is null || (region.Id == topology.Regions[0].Id && w.SectFacilities is not null)) return null;
         var position=HexNavigation.Position(w.HexMap,actor);
-        if(position!=region.Town && position!=region.Resource) return null;
+        bool usesIntelligence = w.ExplorationIntelligence is not null;
+        if (!usesIntelligence && position != region.Town && position != region.Resource) return null;
         var previous=market.Fills.LastOrDefault(fill=>fill.ResourceId=="herb" && fill.VenueId==region.MarketOwner &&
             market.Orders[fill.SellOrderId].OwnerId==actor.Id);
         var observed = market.Knowledge.GetValueOrDefault(actor.Id)?.GetValueOrDefault(region.MarketOwner + ":herb");
@@ -66,8 +67,11 @@ internal static class MarketOrderDecisions
             ? w.LifeSkillRules?.TreatmentHerbs ?? 0
             : 0;
         long herbs=Inventory.Balance(w,actor.Id,"herb");
-        ActionIntent Travel(HexCoord destination,string reason)=>new($"herb-trip:{actor.Id}:{w.NextSequence}",
-            actor.Id,destination.ToString(),"travel",1,0,source,ActionKind.Travel,reason);
+        ActionIntent? Travel(HexCoord destination,string reason) =>
+            usesIntelligence
+                ? ExplorationIntelligence.Travel(w, actor, source, destination, reason)
+                : new($"herb-trip:{actor.Id}:{w.NextSequence}", actor.Id, destination.ToString(), "travel", 1, 0,
+                    source, ActionKind.Travel, reason);
         var gather = new ActionIntent($"herb-restock:{actor.Id}:{w.NextSequence}", actor.Id, "grove", "herb", 1, 0,
             source, ActionKind.Gather, "採集本區實有藥材，補足上次交貨量");
         if(position==region.Resource)
@@ -83,11 +87,29 @@ internal static class MarketOrderDecisions
                 ? Travel(region.Town, !quoteStillUseful ? "所見買單已失效，返回市集" : "本區藥材已耗盡，返回市集")
                 : null;
         }
+        if (usesIntelligence && position != region.Town)
+        {
+            if (observed is null && previous is null) return null;
+            if (herbs > reserve) return Travel(region.Town, "沿已知路線運送藥材回市集。");
+            var lead = ExplorationIntelligence.Known(w, actor.Id, region.Resource, IntelligenceField.Herbs);
+            return lead is { Amount: > 0 } && !ExplorationIntelligence.IsStale(w, lead) &&
+                (previous is not null || observed!.ExpiresAt > MarketOrders.Now(w))
+                ? Travel(lead.Cell, "沿已知路線前往本人有情報的藥地。")
+                : null;
+        }
         if(actor.DemoLocationId!="town" || herbs>reserve || savingsMet && !voluntarySupply ||
             !market.Orders.Values.Any(o=>o.VenueId==region.MarketOwner && o.Side==MarketOrderSide.Buy &&
                 o.ResourceId=="herb" && o.Phase==MarketOrderPhase.Open && o.ExpiresAt>MarketOrders.Now(w) && o.OwnerId!=actor.Id))
             return null;
         if ((previous is null || voluntarySupply) && !CanStartHerbSupply(w, market, actor, region)) return null;
+        if (usesIntelligence)
+        {
+            var lead = ExplorationIntelligence.Known(w, actor.Id, region.Resource, IntelligenceField.Herbs);
+            return lead is { Amount: > 0 } && !ExplorationIntelligence.IsStale(w, lead)
+                ? Travel(lead.Cell, "依本人掌握的近期藥材情報前往補貨。")
+                : ExplorationIntelligence.PurchaseCandidate(w, actor, source, IntelligenceField.Herbs,
+                    "本地市集有買單，先購買近期藥材情報。");
+        }
         return ActionValidator.ValidateForTravel(w, gather) is null
             ? Travel(region.Resource, "已在本地市集看見藥草需求，前往本區藥地補貨")
             : null;

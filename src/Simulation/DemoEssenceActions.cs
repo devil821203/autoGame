@@ -136,7 +136,20 @@ internal static class DemoEssenceActions
         var here = HexNavigation.Position(map, actor);
         var town = map.Sites.FirstOrDefault(site => site.Anchor == here && site.Kind is SiteKind.Village or SiteKind.Town or SiteKind.City);
         if (town is null || world.Settlements.SingleOrDefault(settlement => settlement.SiteId == town.Id) is not { } shop)
+        {
+            if (world.ExplorationIntelligence is not null && here is { } cell &&
+                ExplorationIntelligence.Known(world, actor.Id, cell, IntelligenceField.Geography) is { } &&
+                ExplorationIntelligence.Known(world, actor.Id, IntelligenceField.Geography)
+                    .Where(fact => fact.Geography?.SiteKind is SiteKind.Village or SiteKind.Town or SiteKind.City)
+                    .OrderBy(fact => cell.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id).FirstOrDefault() is { } knownShop)
+            {
+                if (Inventory.Balance(world, actor.Id, staple.Output) > 0 ||
+                    staple.Inputs.All(input => Inventory.Balance(world, actor.Id, input.Key) >= input.Value))
+                    return ExplorationIntelligence.Travel(world, actor, source, knownShop.Cell, "依已知路線返回聚落製作或販售料理。");
+                return FindFood();
+            }
             return null;
+        }
         var sale = Intent(ActionKind.SettlementSell, shop.Id, staple.Output, 1, "將仙廚做好的料理販售給當地商舖。");
         if (staple.DesiredStock is { } target && SettlementOperations.Shop(world, shop, sale) is { } market &&
             Inventory.Balance(world, SettlementOperations.Owner(world, shop, market), staple.Output) >= target)
@@ -147,11 +160,18 @@ internal static class DemoEssenceActions
         {
             long missing = input.Value - Inventory.Balance(world, actor.Id, input.Key);
             if (missing > 0)
-                return Intent(ActionKind.SettlementBuy, shop.Id, input.Key, missing, "向城鎮商舖採買今日料理需要的食材。");
+            {
+                var buy = Intent(ActionKind.SettlementBuy, shop.Id, input.Key, missing, "向城鎮商舖採買今日料理需要的食材。");
+                return world.ExplorationIntelligence is not null && input.Key == "food" &&
+                    SettlementActions.Validate(world, buy, actor) is not null ? FindFood() : buy;
+            }
         }
         return Intent(ActionKind.CraftLifeItem, actor.Id, staple.Id, 1, "以現有食材製作可販售的料理。");
 
         ActionIntent Intent(ActionKind kind, string target, string item, long quantity, string reason) =>
             new($"cooking-trade:{actor.Id}:{world.NextSequence}:{kind}", actor.Id, target, item, quantity, 0, source, kind, reason);
+
+        ActionIntent? FindFood() => ExplorationIntelligence.FoodCandidates(world, actor, source)
+            .FirstOrDefault(candidate => ActionValidator.Validate(world, candidate) is null);
     }
 }

@@ -64,7 +64,8 @@ internal static class ExplorationIntelligenceTests
             entry.From == center.OrganizationId && entry.To == actor.Id) == 1, "Report was not paid from the actual treasury");
         Require(after.ExplorationIntelligence.Centers.Where(pair => pair.Key != center.Id).All(pair =>
             !pair.Value.ContainsValue(receipt.ObservationId)), "A report was copied to another town");
-        var field = after.ExplorationIntelligence.Observations[receipt.ObservationId - 1].Field;
+        var reported = after.ExplorationIntelligence.Observations[receipt.ObservationId - 1];
+        var field = reported.Field;
 
         for (int step = 0; step < 24; step++)
         {
@@ -77,8 +78,9 @@ internal static class ExplorationIntelligenceTests
                 if (quote is null || quote.AlreadyKnown || quote.Price <= 0) continue;
                 Require(quote.PublicDetails is null && ExplorationIntelligence.Known(after, buyer.Id, target, field) is null,
                     "Another actor learned facts from the paid catalog preview");
-                var buy = ExplorationIntelligence.Intent(after, buyer, DecisionSource.Npc, ActionKind.AcquireIntelligence,
-                    center.Id, quote.Version.ToString(CultureInfo.InvariantCulture), quote.Price);
+                var buy = ExplorationIntelligence.PurchaseCandidate(after, buyer, DecisionSource.Npc, field,
+                    "依本鎮任務中心目錄查詢此類情報。");
+                if (buy is null || buy.ResourceId != quote.Version.ToString(CultureInfo.InvariantCulture)) continue;
                 if (ActionValidator.Validate(after, buy) is not null) continue;
                 engine.Submit(buy);
                 engine.AdvanceTo(engine.WorldTimeSeconds!.Value + 600, autonomous: true);
@@ -90,7 +92,11 @@ internal static class ExplorationIntelligenceTests
                 Require(ExplorationIntelligence.Validate(purchased, buyer, buy) is not null, "Duplicate purchase was allowed");
                 var resale = buy with { Kind = ActionKind.ReportIntelligence, LimitPrice = receipt.Amount };
                 Require(ExplorationIntelligence.Validate(purchased, buyer, resale) is not null, "Purchased report could be resold");
-                Console.WriteLine($"INT_COMMISSION_PASS seed=12345 source={actor.Id} buyer={buyer.Id} center={center.Id} version={quote.Version} paid={quote.Price} reward={receipt.Amount}");
+                var purchaser = purchased.Characters.Single(person => person.Id == buyer.Id);
+                Require(ExplorationIntelligence.Travel(purchased, purchaser, DecisionSource.Npc, reported.Cell,
+                    "沿已合法取得的路線前往調查地點。") is { } nextStep &&
+                    ActionValidator.Validate(purchased, nextStep) is null, "The acquired observation had no usable route");
+                Console.WriteLine($"INT_COMMISSION_PASS seed=12345 source={actor.Id} buyer={buyer.Id} center={center.Id} version={quote.Version} field={field} amount={reported.Amount} paid={quote.Price} reward={receipt.Amount}");
                 return;
             }
             engine.AdvanceTo(engine.WorldTimeSeconds!.Value + 600, autonomous: true);
@@ -129,21 +135,29 @@ internal static class ExplorationIntelligenceTests
             ActionKind.SurveyIntelligence, cell.ToString(), nameof(IntelligenceField.Food))).Accepted, "Local survey rejected");
         var observed = engine.Snapshot();
         var known = ExplorationIntelligence.Known(observed, actor.Id, cell, IntelligenceField.Food);
-        Require(known?.Amount == 0 && ExplorationIntelligence.Known(observed, actor.Id, cell, IntelligenceField.Wildlife) is null,
+        Require(known is { Amount: 0, SmallGame: null } &&
+            ExplorationIntelligence.Known(observed, actor.Id, cell, IntelligenceField.Wildlife) is null,
             "A negative food result discarded the distinction from an unobserved field");
         var detached = engine.Snapshot();
         detached.ExplorationIntelligence!.People.Clear();
         Require(ExplorationIntelligence.Known(engine.Snapshot(), actor.Id, cell, IntelligenceField.Food)?.Id == known!.Id,
             "Detached knowledge mutated the active simulation");
+        Require(engine.ExecutePlayerActivity(ExplorationIntelligence.Intent(observed, actor, DecisionSource.Player,
+            ActionKind.SurveyIntelligence, cell.ToString(), nameof(IntelligenceField.Wildlife))).Accepted, "Wildlife survey rejected");
+        var surveyed = engine.Snapshot();
+        Require(ExplorationIntelligence.Known(surveyed, actor.Id, cell, IntelligenceField.Wildlife) is
+                { Amount: >= 0, SmallGame: >= 0 } &&
+            ExplorationIntelligence.Known(surveyed, actor.Id, cell, IntelligenceField.Food)?.Id == known!.Id,
+            "Wildlife survey should update only its own field");
         foreach (string extension in new[] { ".json", ".sqlite" })
         {
             string path = Path.Combine(Path.GetTempPath(), $"int-test-{Guid.NewGuid():N}{extension}");
             var store = WorldStores.ForPath(path);
             try
             {
-                store.Save(path, observed);
+                store.Save(path, surveyed);
                 var restored = store.Load(path);
-                Require(WorldCodec.Digest(observed) == WorldCodec.Digest(restored), "Intelligence changed through " + extension);
+                Require(WorldCodec.Digest(surveyed) == WorldCodec.Digest(restored), "Intelligence changed through " + extension);
             }
             finally { if (File.Exists(path)) File.Delete(path); }
         }

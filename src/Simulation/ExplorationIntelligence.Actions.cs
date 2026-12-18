@@ -75,7 +75,7 @@ public static partial class ExplorationIntelligence
             };
             var fact = Add(state, new(state.Observations.Count + 1, cell, field, now, actor.Id, Amount: amount)
             {
-                SmallGame = field == IntelligenceField.Food ? DemoWildHuntingActions.Abundance(world, actor.Id, cell) ?? 0 : null,
+                SmallGame = field == IntelligenceField.Wildlife ? DemoWildHuntingActions.Abundance(world, actor.Id, cell) ?? 0 : null,
                 SurveyActionId = intent.Id
             });
             Remember(state, actor.Id, fact, now, IntelligenceSource.Direct);

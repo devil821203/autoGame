@@ -44,36 +44,36 @@ public static partial class ExplorationIntelligence
     internal static IEnumerable<ActionIntent> FoodCandidates(WorldState world, CharacterState actor, DecisionSource source)
     {
         if (actor.HexPosition is not { } here) yield break;
-        long now = Now(world);
         var current = Known(world, actor.Id, here, IntelligenceField.Food);
+        var wildlife = Known(world, actor.Id, here, IntelligenceField.Wildlife);
         var geography = Known(world, actor.Id, here, IntelligenceField.Geography)?.Geography;
-        if (current is not null && !IsStale(world, current))
-        {
-            if (current.Amount is > 0) yield return Intent(world, actor, source, ActionKind.GatherWildFood, here.ToString(), "food",
+        if (current is { Amount: > 0 } && !IsStale(world, current))
+            yield return Intent(world, actor, source, ActionKind.GatherWildFood, here.ToString(), "food",
                 reason: "依近期實地情報採集當地糧食。");
-            if (current.SmallGame is > 0) yield return Intent(world, actor, source, ActionKind.HuntSmallGame, here.ToString(), "food",
+        if (wildlife is { SmallGame: > 0 } && !IsStale(world, wildlife))
+            yield return Intent(world, actor, source, ActionKind.HuntSmallGame, here.ToString(), "food",
                 reason: "依近期實地情報在當地狩獵。");
-        }
         if (geography is { SiteName: null, Mountain: false, Terrain: not (HexTerrain.Ocean or HexTerrain.Lake) } &&
             (current is null || IsStale(world, current)))
             yield return Intent(world, actor, source, ActionKind.SurveyIntelligence, here.ToString(), nameof(IntelligenceField.Food),
                 reason: "實地查明目前能否取得糧食，不先猜測存量。");
 
-        var food = Known(world, actor.Id, IntelligenceField.Food).Where(fact => fact.Cell != here &&
-                (fact.Amount > 0 || fact.SmallGame > 0) && !IsStale(world, fact))
+        if (geography is { SiteName: null, Mountain: false, Terrain: not (HexTerrain.Ocean or HexTerrain.Lake) } &&
+            (wildlife is null || IsStale(world, wildlife)))
+            yield return Intent(world, actor, source, ActionKind.SurveyIntelligence, here.ToString(), nameof(IntelligenceField.Wildlife),
+                reason: "在當前地塊查找小型獵物與活動跡象。");
+
+        var food = Known(world, actor.Id, IntelligenceField.Food).Where(fact => fact.Amount > 0)
+            .Concat(Known(world, actor.Id, IntelligenceField.Wildlife).Where(fact => fact.SmallGame > 0))
+            .Where(fact => fact.Cell != here && !IsStale(world, fact))
             .OrderBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id).ToArray();
         foreach (var fact in food)
             if (Travel(world, actor, source, fact.Cell, "依本人掌握的近期糧食情報前往查找食材。") is { } trip)
                 yield return trip;
 
-        if (source == DecisionSource.Npc && LocalCenter(world, actor) is { } center && food.Length == 0)
-        {
-            var quote = Catalog(world, actor, center.Id).FirstOrDefault(entry => entry.Field == IntelligenceField.Food && !entry.AlreadyKnown &&
-                now - entry.ObservedAt < world.ExplorationIntelligence!.Policy.FreshnessSeconds);
-            if (quote is not null)
-                yield return Intent(world, actor, source, ActionKind.AcquireIntelligence, center.Id,
-                    quote.Version.ToString(CultureInfo.InvariantCulture), quote.Price, "缺少糧食線索，向本鎮任務中心查詢付費情報。");
-        }
+        if (food.Length == 0 && PurchaseCandidate(world, actor, source, IntelligenceField.Food,
+                "缺少糧食線索，向本鎮任務中心查詢付費情報。") is { } purchase)
+            yield return purchase;
 
         var destinations = Known(world, actor.Id, IntelligenceField.Geography).Where(fact => fact.Cell != here &&
             fact.Geography is { Mountain: false, Terrain: not (HexTerrain.Ocean or HexTerrain.Lake) });
@@ -88,7 +88,20 @@ public static partial class ExplorationIntelligence
                 yield return trip;
     }
 
-    private static ActionIntent? Travel(WorldState world, CharacterState actor, DecisionSource source, HexCoord destination, string reason)
+    internal static ActionIntent? PurchaseCandidate(WorldState world, CharacterState actor, DecisionSource source,
+        IntelligenceField field, string reason)
+    {
+        if (source != DecisionSource.Npc || world.ExplorationIntelligence is not { } state ||
+            LocalCenter(world, actor) is not { } center) return null;
+        long now = Now(world);
+        long balance = Inventory.Balance(world, actor.Id, "spirit-stone");
+        var quote = Catalog(world, actor, center.Id).FirstOrDefault(entry => entry.Field == field && !entry.AlreadyKnown &&
+            entry.Price <= balance && now - entry.ObservedAt < state.Policy.FreshnessSeconds);
+        return quote is null ? null : Intent(world, actor, source, ActionKind.AcquireIntelligence, center.Id,
+            quote.Version.ToString(CultureInfo.InvariantCulture), quote.Price, reason);
+    }
+
+    internal static ActionIntent? Travel(WorldState world, CharacterState actor, DecisionSource source, HexCoord destination, string reason)
     {
         if (world.HexMap is not { } map || actor.HexPosition is not { } here || destination == here) return null;
         var known = Known(world, actor.Id, IntelligenceField.Geography).Where(fact => CanWalk(fact.Geography))
