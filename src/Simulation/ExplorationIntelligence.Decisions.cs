@@ -39,18 +39,49 @@ public static partial class ExplorationIntelligence
             yield break;
         }
 
-        if (LocalCenter(world, actor) is { } center && source == DecisionSource.Npc)
-            foreach (var report in Reports(world, actor, center.Id).Take(1))
-                yield return Intent(world, actor, source, ActionKind.ReportIntelligence, center.Id,
+        bool reportWhileExploring = ControlsOwnSchedule(world, actor, source) && actor.DemoRole?.Id == "wanderer" &&
+            actor.AutonomousPriorities?.Any(priority =>
+                (priority.Category is AutonomousActionCategory.Trade or AutonomousActionCategory.Exploration) && !priority.Enabled) != true;
+        bool seekingReport = reportWhileExploring && (Inventory.Balance(world, actor.Id, "spirit-stone") < actor.DesiredStones ||
+            !state.Receipts.Any(receipt => receipt.ActorId == actor.Id && receipt.Report));
+        var local = LocalCenter(world, actor);
+        if (local is not null && (source == DecisionSource.Npc || reportWhileExploring))
+        {
+            foreach (var report in Reports(world, actor, local.Id).Take(1))
+                yield return Intent(world, actor, source, ActionKind.ReportIntelligence, local.Id,
                     report.Version.ToString(CultureInfo.InvariantCulture), report.Reward, "將探索途中實際取得的見聞回報任務中心。");
+        }
+        else if (seekingReport &&
+                 state.People.GetValueOrDefault(actor.Id)?.Values.Any(reference =>
+                     reference.Source == IntelligenceSource.Direct && state.Observations[reference.ObservationId - 1] is { } fact &&
+                     fact.Observer == actor.Id && (fact.Amount > 0 || fact.SmallGame > 0) && !IsStale(world, fact) &&
+                     !state.Receipts.Any(receipt => receipt.Report && receipt.ObservationId == fact.Id)) == true)
+        {
+            foreach (var settlement in Known(world, actor.Id, IntelligenceField.Geography)
+                         .Where(fact => fact.Geography?.SiteKind is SiteKind.Village or SiteKind.Town or SiteKind.City)
+                         .OrderBy(fact => fact.Cell.DistanceTo(here)).ThenBy(fact => fact.Id))
+                if (Travel(world, actor, source, settlement.Cell, "將有價值的親自調查帶到本人已知的聚落。") is { } trip)
+                {
+                    yield return trip;
+                    break;
+                }
+        }
+        else if (seekingReport && Known(world, actor.Id, here, IntelligenceField.Geography)?.Geography is
+                 { Forest: true, Mountain: false, Terrain: not (HexTerrain.Ocean or HexTerrain.Lake), SiteName: null })
+        {
+            foreach (var field in new[] { IntelligenceField.Wildlife, IntelligenceField.Food })
+                if (Known(world, actor.Id, here, field) is not { } current || IsStale(world, current))
+                    yield return Intent(world, actor, source, ActionKind.SurveyIntelligence, here.ToString(), field.ToString(),
+                        reason: "按探索策略調查已抵達的野地，取得能向聚落回報的實際見聞。");
+        }
 
         if (ControlsOwnSchedule(world, actor, source) && actor.DemoRole?.Id == "mortal" &&
             actor.AutonomousPriorities?.Any(priority => priority.Category == AutonomousActionCategory.Work && !priority.Enabled) != true &&
             now >= DiscreteTime.SecondsPerStep(world) * world.Time!.Rules.TicksPerDay &&
             (Inventory.Balance(world, actor.Id, "spirit-stone") < actor.DesiredStones ||
                 !state.Receipts.Any(receipt => receipt.ActorId == actor.Id && receipt.Report && receipt.Commission)) &&
-            LocalCenter(world, actor) is { } employer && CommissionTarget(world, employer.Id) is not null)
-            yield return Intent(world, actor, source, ActionKind.AcceptExplorationCommission, employer.Id,
+            local is not null && CommissionTarget(world, local.Id) is not null)
+            yield return Intent(world, actor, source, ActionKind.AcceptExplorationCommission, local.Id,
                 "intelligence", reason: "按工作策略承接所在地的有償調查，完成後向任務中心請款。");
     }
 
@@ -168,13 +199,32 @@ public static partial class ExplorationIntelligence
         var geography = Known(world, actor.Id, IntelligenceField.Geography).ToArray();
         var knownCells = geography.Select(fact => fact.Cell).ToHashSet();
         var publishedCells = PublishedPositions(map.Tiles);
-        foreach (var edge in geography.Where(fact => fact.Cell != here && fact.Geography is
-                     { Mountain: false, Terrain: not (HexTerrain.Ocean or HexTerrain.Lake) } &&
-                     (!preferHerbTrail || fact.Geography.HerbGroveTrail) &&
-                     fact.Cell.Neighbors().Any(neighbor => publishedCells.ContainsKey(neighbor) && !knownCells.Contains(neighbor)))
-                 .OrderByDescending(fact => fact.Geography!.HasRoad).ThenBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
-            if (Travel(world, actor, source, edge.Cell, reason) is { } trip) return trip;
-        return null;
+        var passable = geography.Where(fact => CanWalk(fact.Geography)).Select(fact => fact.Cell).ToHashSet();
+        var dangerous = Known(world, actor.Id, IntelligenceField.Wildlife)
+            .Where(fact => fact.Amount > 0 && !IsStale(world, fact) && fact.Cell != here)
+            .Select(fact => fact.Cell).ToHashSet();
+        var edges = geography.Where(fact => fact.Cell != here &&
+            (!preferHerbTrail || fact.Geography?.HerbGroveTrail == true) &&
+            fact.Cell.Neighbors().Any(neighbor => publishedCells.ContainsKey(neighbor) && !knownCells.Contains(neighbor) &&
+                RegionGeometry.Allows(map, fact.Cell, neighbor))).ToArray();
+        if (edges.Length == 0) return null;
+        if (dangerous.Count > 0)
+        {
+            var safe = passable.Where(cell => !dangerous.Contains(cell)).ToHashSet();
+            if (ReachableEdge(safe) is { } safeTrip) return safeTrip;
+        }
+        return ReachableEdge(passable);
+
+        ActionIntent? ReachableEdge(IReadOnlySet<HexCoord> ground)
+        {
+            var distance = new Dictionary<HexCoord, int>();
+            RouteTree(here, ground, (from, to) => RegionGeometry.Allows(map, from, to), distance);
+            // Rank by reachable route length so each move advances toward the same frontier until new information arrives.
+            foreach (var edge in edges.Where(fact => distance.ContainsKey(fact.Cell))
+                         .OrderByDescending(fact => fact.Geography!.HasRoad).ThenBy(fact => distance[fact.Cell]).ThenBy(fact => fact.Id))
+                if (Travel(world, actor, source, edge.Cell, reason) is { } trip) return trip;
+            return null;
+        }
     }
 
     internal static ActionIntent? SpecialistProcurement(WorldState world, CharacterState actor, DecisionSource source)

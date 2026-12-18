@@ -123,9 +123,10 @@ public static partial class ExplorationIntelligence
         field is IntelligenceField.Food or IntelligenceField.Herbs or IntelligenceField.Wildlife;
 
     private static Dictionary<HexCoord, HexCoord> RouteTree(HexCoord origin, IReadOnlySet<HexCoord> passable,
-        Func<HexCoord, HexCoord, bool>? allows = null)
+        Func<HexCoord, HexCoord, bool>? allows = null, Dictionary<HexCoord, int>? distances = null)
     {
         var previous = new Dictionary<HexCoord, HexCoord> { [origin] = origin };
+        distances?.Add(origin, 0);
         var todo = new Queue<HexCoord>();
         todo.Enqueue(origin);
         while (todo.TryDequeue(out var from))
@@ -134,6 +135,7 @@ public static partial class ExplorationIntelligence
                     (allows is null || allows(from, neighbor)))
                 {
                     previous.Add(neighbor, from);
+                    if (distances is not null) distances.Add(neighbor, distances[from] + 1);
                     todo.Enqueue(neighbor);
                 }
         return previous;

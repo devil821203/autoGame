@@ -13,6 +13,7 @@ internal static class ExplorationIntelligenceTests
         ("INT a normal town cook buys herbs from a resident, cooks soup and receives shop income", NaturalCookSupply),
         ("INT a normal mortal autonomously earns the town's investigation wage", NaturalMortalWork),
         ("INT a normal disciple completes the sect's paid starter work without manual actions", NaturalDiscipleWork),
+        ("INT the default merchant strategy avoids alternating between border gates", MerchantBorderTravel),
         ("INT route planning avoids known threats and advances toward lawful distant leads", RiskRoutes),
         ("INT free public map acquisition changes one character without currency or resource knowledge", PublicAccess),
         ("INT a town cannot post a reward using money reserved for its next level", CommissionReserve),
@@ -263,6 +264,31 @@ internal static class ExplorationIntelligenceTests
         Require(delivery is not null && after.Ledger.Count(row => row.ActionId == delivery.ActionId &&
             row.To == delivery.ActorId && row.Reason == "MissionPayment" && row.Quantity > 0) == 1,
             "The normally generated sect disciple did not receive the starter mission's payment");
+    }
+
+    private static void MerchantBorderTravel()
+    {
+        var world = Opening(seed: 73419, roleId: "merchant");
+        var engine = new SimulationEngine(world);
+        var role = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId).DemoRole!;
+        engine.SavePlayerStrategy(world.ControlledCharacterId, AutonomousPriority.Preset(role.PriorityFocus), null);
+        engine.SetPlayerAutonomy(true);
+        int daySeconds = world.Time!.ActionDriven!.MinutesPerDay!.Value * 60;
+        AdvanceNormalWorld(engine, 10L * daySeconds);
+        var after = engine.Snapshot();
+        var arrivals = HexTravelKnowledge.PastArrivals(after)
+            .Where(arrival => arrival.ActorId == world.ControlledCharacterId).Select(arrival => arrival.Cell).ToArray();
+        var border = after.HexMap!.Regional!.Routes.Single(route => route.FromRegion == "valley" && route.ToRegion == "greenland");
+        int repeated = 0;
+        for (int index = 1; index < arrivals.Length; index++)
+        {
+            bool crossing = arrivals[index - 1] == border.From && arrivals[index] == border.To ||
+                arrivals[index - 1] == border.To && arrivals[index] == border.From;
+            repeated = crossing ? repeated + 1 : 0;
+            Require(repeated < 5, "The merchant repeatedly crossed the same gate without advancing a goal");
+        }
+        Require(engine.WorldTimeSeconds == 10L * daySeconds && arrivals.Distinct().Count() > 29,
+            "The merchant failed to keep travelling beyond the former cycle within ten simulated days");
     }
 
     private static void CookPortfolio()
