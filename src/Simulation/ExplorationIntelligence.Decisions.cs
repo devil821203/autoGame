@@ -60,19 +60,31 @@ public static partial class ExplorationIntelligence
             foreach (var settlement in Known(world, actor.Id, IntelligenceField.Geography)
                          .Where(fact => fact.Geography?.SiteKind is SiteKind.Village or SiteKind.Town or SiteKind.City)
                          .OrderBy(fact => fact.Cell.DistanceTo(here)).ThenBy(fact => fact.Id))
-                if (Travel(world, actor, source, settlement.Cell, "將有價值的親自調查帶到本人已知的聚落。") is { } trip)
+                if (TravelToward(world, actor, source, settlement.Cell, "將有價值的親自調查帶到本人已知的聚落。") is { } trip)
                 {
                     yield return trip;
                     break;
                 }
         }
-        else if (seekingReport && Known(world, actor.Id, here, IntelligenceField.Geography)?.Geography is
-                 { Forest: true, Mountain: false, Terrain: not (HexTerrain.Ocean or HexTerrain.Lake), SiteName: null })
+        else if (seekingReport)
         {
-            foreach (var field in new[] { IntelligenceField.Wildlife, IntelligenceField.Food })
-                if (Known(world, actor.Id, here, field) is not { } current || IsStale(world, current))
-                    yield return Intent(world, actor, source, ActionKind.SurveyIntelligence, here.ToString(), field.ToString(),
+            foreach (var terrain in Known(world, actor.Id, IntelligenceField.Geography)
+                         .Where(fact => fact.Cell.DistanceTo(here) <= PlayerSight && fact.Geography is
+                             { Forest: true, Mountain: false, Terrain: not (HexTerrain.Ocean or HexTerrain.Lake), SiteName: null })
+                         .OrderBy(fact => fact.Cell.DistanceTo(here)).ThenBy(fact => fact.Id))
+            {
+                var field = NeedsSurvey(terrain.Cell, IntelligenceField.Wildlife) ? IntelligenceField.Wildlife :
+                    NeedsSurvey(terrain.Cell, IntelligenceField.Food) ? IntelligenceField.Food : (IntelligenceField?)null;
+                if (field is null) continue;
+                if (terrain.Cell == here)
+                    yield return Intent(world, actor, source, ActionKind.SurveyIntelligence, here.ToString(), field.Value.ToString(),
                         reason: "按探索策略調查已抵達的野地，取得能向聚落回報的實際見聞。");
+                else if (Travel(world, actor, source, terrain.Cell, "前往本人已看見但還未調查的附近林地。") is { } surveyTrip)
+                    yield return surveyTrip;
+            }
+
+            bool NeedsSurvey(HexCoord cell, IntelligenceField field) =>
+                Known(world, actor.Id, cell, field) is not { } current || IsStale(world, current);
         }
 
         if (ControlsOwnSchedule(world, actor, source) && actor.DemoRole?.Id == "mortal" &&
