@@ -12,6 +12,7 @@ internal static class ExplorationIntelligenceTests
         ("INT a cook meets demand for a second recipe and collects shop income", CookPortfolio),
         ("INT a normal town cook buys herbs from a resident, cooks soup and receives shop income", NaturalCookSupply),
         ("INT a normal mortal autonomously earns the town's investigation wage", NaturalMortalWork),
+        ("INT a normal disciple completes the sect's paid starter work without manual actions", NaturalDiscipleWork),
         ("INT route planning avoids known threats and advances toward lawful distant leads", RiskRoutes),
         ("INT free public map acquisition changes one character without currency or resource knowledge", PublicAccess),
         ("INT a town cannot post a reward using money reserved for its next level", CommissionReserve),
@@ -243,6 +244,21 @@ internal static class ExplorationIntelligenceTests
             return;
         }
         throw new InvalidOperationException("The ordinary mortal did not earn income from a town investigation in seven days");
+    }
+
+    private static void NaturalDiscipleWork()
+    {
+        var world = Opening(roleId: "disciple");
+        var engine = new SimulationEngine(world);
+        engine.SetPlayerAutonomy(true);
+        int daySeconds = world.Time!.ActionDriven!.MinutesPerDay!.Value * 60;
+        AdvanceNormalWorld(engine, daySeconds);
+        var after = engine.Snapshot();
+        var delivery = after.Deliveries.SingleOrDefault(receipt =>
+            receipt.ActorId == world.ControlledCharacterId && receipt.MissionId == "demo-starter-herbs");
+        Require(delivery is not null && after.Ledger.Count(row => row.ActionId == delivery.ActionId &&
+            row.To == delivery.ActorId && row.Reason == "MissionPayment" && row.Quantity > 0) == 1,
+            "The normally generated sect disciple did not receive the starter mission's payment");
     }
 
     private static void CookPortfolio()

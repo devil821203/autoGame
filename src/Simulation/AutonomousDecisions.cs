@@ -114,6 +114,11 @@ internal static class AutonomousDecisions
                 continue;
             if (ExplorationIntelligence.Candidates(w, actor, source).Any(intent => QueuePriority(intent, intent.DecisionDetail!)))
                 continue;
+            if (w.ExplorationIntelligence is not null && actor.DemoRole?.Id == "disciple" &&
+                actor.AutonomousPriorities?.Any(priority => priority.Category == AutonomousActionCategory.Work && !priority.Enabled) != true &&
+                SectDuties.MemberDeliveries(w, actor, source).Select(candidate => RouteCandidate(actor, candidate))
+                    .Any(candidate => QueuePriority(candidate.Intent, candidate.Reason, candidate.Score)))
+                continue;
             if (DemoEssenceActions.Replenish(w, actor, source).Any(intent => QueuePriority(intent, intent.DecisionDetail!)))
                 continue;
             if (actor.AutonomousPriorities?.Any(priority => priority.Category == AutonomousActionCategory.Trade && !priority.Enabled) != true &&
