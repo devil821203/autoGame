@@ -10,25 +10,31 @@ public partial class KnownWorldOverview : Control
     private RegionRoute[] routes = [];
     private Dictionary<string, string> observedNames = new(StringComparer.Ordinal);
     private string? currentRegion;
+    private bool usesIntelligence;
     public event Action<string>? RegionSelected;
 
     public void Refresh(WorldState world, CharacterState player)
     {
-        var observations = world.ExplorationIntelligence is null ? null :
+        usesIntelligence = world.ExplorationIntelligence is not null;
+        var observations = !usesIntelligence ? null :
             ExplorationIntelligence.Known(world, player.Id, IntelligenceField.Geography)
-                .Where(fact => fact.Geography is { SiteKind: SiteKind.Town or SiteKind.City, SiteName: not null })
-                .ToDictionary(fact => fact.Cell, fact => fact.Geography!.SiteName!);
+                .ToDictionary(fact => fact.Cell, fact => fact.Geography!);
         var known = observations is null ? HexTravelKnowledge.Observe(world, player.Id, HexMapPanel.NormalSightRadius)
-            : observations.Keys.ToHashSet();
+            : observations.Where(pair => pair.Value is
+                { SiteKind: SiteKind.Town or SiteKind.City or SiteKind.Village, SiteName: not null })
+                .Select(pair => pair.Key).ToHashSet();
         var topology = world.HexMap?.Regional;
         regions = topology?.Regions.Where(region => known.Contains(region.Town)).ToArray() ?? [];
         observedNames = observations is null ? new(StringComparer.Ordinal)
-            : regions.ToDictionary(region => region.Id, region => observations[region.Town], StringComparer.Ordinal);
+            : regions.ToDictionary(region => region.Id, region => observations[region.Town].SiteName!, StringComparer.Ordinal);
         var ids = regions.Select(region => region.Id).ToHashSet(StringComparer.Ordinal);
-        routes = world.ExplorationIntelligence is not null ? [] : topology?.Routes.Where(route => ids.Contains(route.FromRegion) && ids.Contains(route.ToRegion) &&
-            known.Contains(route.From) && known.Contains(route.To)).ToArray() ?? [];
+        routes = topology?.Routes.Where(route => ids.Contains(route.FromRegion) && ids.Contains(route.ToRegion) &&
+            KnowsRoad(route.From) && KnowsRoad(route.To)).ToArray() ?? [];
         currentRegion = player.RegionId;
         QueueRedraw();
+
+        bool KnowsRoad(HexCoord cell) => observations is null ? known.Contains(cell) :
+            observations.GetValueOrDefault(cell) is { HasRoad: true, TerrainOnly: false };
     }
 
     public override void _Ready() => Resized += QueueRedraw;
@@ -50,10 +56,13 @@ public partial class KnownWorldOverview : Control
         DrawRect(new(Vector2.Zero, Size), new Color("#132825"));
         var font = GetThemeDefaultFont();
         var points = LayoutPositions();
-        DrawString(font, new(20, 30), points.Count == 0 ? "尚無已知區域" : "已知世界　點選聚落返回區域地圖", fontSize: 17,
+        string heading = points.Count == 0 ? "尚無已知區域" : "已知世界　點選聚落返回區域地圖";
+        if (usesIntelligence && routes.Length > 0) heading += "　虛線為已觀察路段";
+        DrawString(font, new(20, 30), heading, fontSize: 17,
             modulate: new Color("#e8e6d7"));
         foreach (var route in routes)
-            DrawDashedLine(points[route.FromRegion], points[route.ToRegion], new Color(route.Open ? "#91aa9d" : "#ad7970"), 2);
+            DrawDashedLine(points[route.FromRegion], points[route.ToRegion],
+                new Color(usesIntelligence || route.Open ? "#91aa9d" : "#ad7970"), 2);
         foreach (var region in regions)
         {
             var point = points[region.Id];
