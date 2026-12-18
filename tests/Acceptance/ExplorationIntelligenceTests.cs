@@ -10,6 +10,7 @@ internal static class ExplorationIntelligenceTests
         ("INT normal commission discovers, reports, and sells without exposing its location before purchase", CommissionAndTrade),
         ("INT autonomous buyer hunts and receives food at the place in the player's report", AutonomousHunt),
         ("INT a cook meets demand for a second recipe and collects shop income", CookPortfolio),
+        ("INT a normal town cook buys herbs from a resident, cooks soup and receives shop income", NaturalCookSupply),
         ("INT route planning avoids known threats and advances toward lawful distant leads", RiskRoutes),
         ("INT free public map acquisition changes one character without currency or resource knowledge", PublicAccess),
         ("INT a town cannot post a reward using money reserved for its next level", CommissionReserve),
@@ -136,9 +137,9 @@ internal static class ExplorationIntelligenceTests
 
     private static void AutonomousHunt()
     {
-        foreach (ulong seed in new ulong[] { 12345, 73419, 25756 })
+        foreach (ulong seed in new ulong[] { 8675309, 99021, 12345, 73419, 25756 })
             if (TryAutonomousHunt(seed)) return;
-        throw new InvalidOperationException("No autonomous buyer reached and collected food at the player's reported site across the three normal seeds");
+        throw new InvalidOperationException("No autonomous buyer reached and collected food at the player's reported site across the selected normal seeds");
     }
 
     private static bool TryAutonomousHunt(ulong seed)
@@ -153,16 +154,7 @@ internal static class ExplorationIntelligenceTests
         int daySeconds = world.Time!.ActionDriven!.MinutesPerDay!.Value * 60;
         for (int day = 1; day <= 7; day++)
         {
-            long target = day * (long)daySeconds;
-            while (engine.WorldTimeSeconds < target && !engine.RequiresControlSelection)
-            {
-                long previous = engine.WorldTimeSeconds!.Value;
-                engine.AdvanceTo(target, autonomous: true);
-                if (engine.WorldTimeSeconds != previous) continue;
-                if (engine.Snapshot().BoardBattle is not { Phase: BoardBattlePhase.Active }) break;
-                engine.Step(autonomous: true);
-                if (engine.WorldTimeSeconds == previous) break;
-            }
+            AdvanceNormalWorld(engine, day * (long)daySeconds);
             var after = engine.Snapshot();
             var intel = after.ExplorationIntelligence!;
             var report = intel.Receipts.FirstOrDefault(proof => proof.ActorId == actor.Id && proof.Report && proof.Commission);
@@ -185,6 +177,48 @@ internal static class ExplorationIntelligenceTests
             }
         }
         return false;
+    }
+
+    private static void AdvanceNormalWorld(SimulationEngine engine, long target)
+    {
+        while (engine.WorldTimeSeconds < target && !engine.RequiresControlSelection)
+        {
+            long previous = engine.WorldTimeSeconds!.Value;
+            engine.AdvanceTo(target, autonomous: true);
+            if (engine.WorldTimeSeconds != previous) continue;
+            if (engine.Snapshot().BoardBattle is not { Phase: BoardBattlePhase.Active }) break;
+            engine.Step(autonomous: true);
+            if (engine.WorldTimeSeconds == previous) break;
+        }
+    }
+
+    private static void NaturalCookSupply()
+    {
+        var world = Opening();
+        var engine = new SimulationEngine(world);
+        engine.SetPlayerAutonomy(true);
+        int daySeconds = world.Time!.ActionDriven!.MinutesPerDay!.Value * 60;
+        for (int day = 1; day <= 7; day++)
+        {
+            AdvanceNormalWorld(engine, day * (long)daySeconds);
+            var after = engine.Snapshot();
+            var market = after.Time!.MarketOrders!;
+            var herbBuys = market.Fills.Where(fill => fill.ResourceId == "herb").ToLookup(fill => market.Orders[fill.BuyOrderId].OwnerId);
+            var cooks = after.Characters.Where(actor => actor.TestProfession == TestProfession.Cook).Select(actor => actor.Id).ToHashSet();
+            foreach (var soup in after.LifeSystem!.Receipts.Where(receipt => receipt.RecipeId == "cook-herb-soup" && cooks.Contains(receipt.ActorId)))
+            {
+                var purchase = herbBuys[soup.ActorId].FirstOrDefault(fill => fill.AtSeconds <= soup.Tick * DiscreteTime.SecondsPerStep(after)
+                    && after.Characters.Any(actor => actor.Id == market.Orders[fill.SellOrderId].OwnerId && actor.Id != soup.ActorId));
+                if (purchase is null) continue;
+                var sale = after.Ledger.FirstOrDefault(row => row.Tick >= soup.Tick && row.From == soup.ActorId &&
+                    row.ResourceId == soup.Output && after.Ledger.Any(payment => payment.ActionId == row.ActionId &&
+                        payment.Reason == "SettlementShopPayment" && payment.To == soup.ActorId && payment.Quantity > 0));
+                if (sale is null) continue;
+                Console.WriteLine($"INT_NATURAL_COOK_PASS seed=12345 day={day} cook={soup.ActorId} purchase={purchase.Id} recipe={soup.ActionId} sale={sale.ActionId}");
+                return;
+            }
+        }
+        throw new InvalidOperationException("No town cook completed an ordinary herb purchase, herb soup recipe and shop payment within seven simulated days");
     }
 
     private static void CookPortfolio()

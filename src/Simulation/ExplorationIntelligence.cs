@@ -264,8 +264,20 @@ public static partial class ExplorationIntelligence
             HasLandmark = tile.PlaceId is not null || site is not null,
             HasRoad = RegionGeometry.HasRoad(map, tile),
             HerbGroveLandmark = tile.Forest && tile.PlaceId is { } place &&
-                (place == "grove" || place.StartsWith("region:", StringComparison.Ordinal) && place.EndsWith(":grove", StringComparison.Ordinal))
+                (place == "grove" || place.StartsWith("region:", StringComparison.Ordinal) && place.EndsWith(":grove", StringComparison.Ordinal)),
+            HerbGroveTrail = IsOnHerbGroveTrail(map, tile)
         };
+    }
+
+    private static bool IsOnHerbGroveTrail(HexMapState map, HexTile tile)
+    {
+        if (!HexNavigation.Passable(tile) || RegionGeometry.At(map, tile.Coord) is not { } region) return false;
+        // Regional generation clears a corridor in Q first, then R, between the existing town and grove.
+        var cell = tile.Coord;
+        return cell.R == region.Town.R && Between(cell.Q, region.Town.Q, region.Resource.Q) ||
+            cell.Q == region.Resource.Q && Between(cell.R, region.Town.R, region.Resource.R);
+
+        static bool Between(int value, int first, int last) => value >= Math.Min(first, last) && value <= Math.Max(first, last);
     }
 
     private static IntelligenceObservation Geography(WorldState world, HexTile tile, string observer, ObservedGeography? details = null)
@@ -343,7 +355,9 @@ public static partial class ExplorationIntelligence
                 fact.SmallGame is not null && fact.Field is not (IntelligenceField.Food or IntelligenceField.Wildlife) ||
                 BadWildlifeBreakdown(fact) ||
                 (fact.Field == IntelligenceField.Geography ?
-                    fact.Geography is null || fact.Amount is not null || fact.SurveyActionId is not null || !actors.Contains(fact.Observer) && !owners.Contains(fact.Observer) :
+                    fact.Geography is null || fact.Geography is { HerbGroveLandmark: true } and ({ Forest: false } or { TerrainOnly: true }) ||
+                    fact.Geography is { HerbGroveTrail: true, TerrainOnly: true } ||
+                    fact.Amount is not null || fact.SurveyActionId is not null || !actors.Contains(fact.Observer) && !owners.Contains(fact.Observer) :
                     fact.Geography is not null || fact.Amount is not >= 0 || !actors.Contains(fact.Observer)))
                 throw new InvalidDataException("Invalid intelligence observation");
             if (fact.SurveyActionId is { } proof && (!processed.Contains(proof) || surveys[proof].Count() != 1 ||

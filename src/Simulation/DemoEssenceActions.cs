@@ -164,6 +164,11 @@ internal static class DemoEssenceActions
         var recipes = world.LifeSystem!.Recipes.Where(recipe => recipe.Skill == LifeSkillKind.Cooking && recipe.DesiredStock > 0)
             .OrderByDescending(recipe => recipe.CookForShop).ToArray();
         var portfolio = recipes.SelectMany(Products).Distinct(StringComparer.Ordinal).ToArray();
+        var market = world.Time?.MarketOrders;
+        var recentHerbOrder = market?.Orders.Values.Where(order => order.OwnerId == actor.Id &&
+            order.ResourceId == "herb" && order.Side == MarketOrderSide.Buy).MaxBy(order => order.Sequence);
+        bool awaitingHerbs = recentHerbOrder is { Phase: MarketOrderPhase.Submitting or MarketOrderPhase.Open } &&
+            recentHerbOrder.ExpiresAt > MarketOrders.Now(world);
         long Owned(string item) => Inventory.Balance(world, actor.Id, item);
         ActionIntent Make(ActionKind kind, string target, string item, long quantity, string reason) =>
             new($"cooking-trade:{actor.Id}:{world.NextSequence}:{kind}", actor.Id, target, item, quantity, 0, source, kind, reason);
@@ -184,6 +189,13 @@ internal static class DemoEssenceActions
                 ExplorationIntelligence.HerbCandidates(world, actor, source)
                     .FirstOrDefault(intent => intent.Kind == ActionKind.Gather && Feasible(intent)) is { } gather)
                 return gather;
+            if (recentHerbOrder is { Phase: MarketOrderPhase.Expired } &&
+                market!.Settings.Rules.Venues.FirstOrDefault(venue => venue.Id == recentHerbOrder.VenueId) is { } venue &&
+                world.HexMap?.Regional?.Regions.FirstOrDefault(region => region.Id == venue.RegionId) is { } marketRegion &&
+                ExplorationIntelligence.Known(world, actor.Id, marketRegion.Town, IntelligenceField.Geography) is not null &&
+                ExplorationIntelligence.TravelToward(world, actor, source, marketRegion.Town, "本人採購單已到期，返市重查食材供應。") is { } reopen &&
+                Feasible(reopen))
+                return reopen;
             if (portfolio.Any(product => Owned(product) > 0) || Owned("herb") > 0 ||
                 recipes.Any(recipe => recipe.Inputs.All(input => Owned(input.Key) >= input.Value)))
                 foreach (var town in ExplorationIntelligence.Known(world, actor.Id, IntelligenceField.Geography)
@@ -233,6 +245,7 @@ internal static class DemoEssenceActions
                 if (input.Key == "herb" && MarketOrderDecisions.BuyAvailableMaterial(world, actor, source, input.Key,
                         buy.Quantity, Math.Max(0, earnings - otherCosts) / buy.Quantity, postBid: true) is { } bid)
                     return bid;
+                if (input.Key == "herb" && awaitingHerbs) continue;
                 var candidates = input.Key switch
                 {
                     "food" => ExplorationIntelligence.FoodCandidates(world, actor, source),

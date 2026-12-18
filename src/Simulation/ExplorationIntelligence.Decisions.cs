@@ -97,7 +97,8 @@ public static partial class ExplorationIntelligence
     internal static ActionIntent? PurchaseCandidate(WorldState world, CharacterState actor, DecisionSource source,
         IntelligenceField field, string reason)
     {
-        if (source != DecisionSource.Npc || world.ExplorationIntelligence is not { } state ||
+        if (source != DecisionSource.Npc && !ControlsOwnSchedule(world, actor, source) ||
+            world.ExplorationIntelligence is not { } state ||
             LocalCenter(world, actor) is not { } center) return null;
         long now = Now(world);
         long balance = Inventory.Balance(world, actor.Id, "spirit-stone");
@@ -106,6 +107,9 @@ public static partial class ExplorationIntelligence
         return quote is null ? null : Intent(world, actor, source, ActionKind.AcquireIntelligence, center.Id,
             quote.Version.ToString(CultureInfo.InvariantCulture), quote.Price, reason);
     }
+
+    private static bool ControlsOwnSchedule(WorldState world, CharacterState actor, DecisionSource source) =>
+        source == DecisionSource.Player && world.PlayerAutoSchedule && actor.Id == world.ControlledCharacterId;
 
     internal static IEnumerable<ActionIntent> HerbCandidates(WorldState world, CharacterState actor, DecisionSource source)
     {
@@ -123,24 +127,33 @@ public static partial class ExplorationIntelligence
         if (PurchaseCandidate(world, actor, source, IntelligenceField.Herbs, "目前缺藥材，查詢本地任務中心的近況。") is { } purchase)
             yield return purchase;
 
-        foreach (var terrain in Known(world, actor.Id, IntelligenceField.Geography)
+        var forests = Known(world, actor.Id, IntelligenceField.Geography)
                      .Where(fact => fact.Geography is { Forest: true, Mountain: false } &&
                          (Known(world, actor.Id, fact.Cell, IntelligenceField.Herbs) is not { } known ||
                           IsStale(world, known)))
                      .OrderByDescending(fact => fact.Geography!.HerbGroveLandmark)
-                     .ThenBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
-        {
-            if (terrain.Cell == here)
-                yield return Intent(world, actor, source, ActionKind.SurveyIntelligence, here.ToString(), nameof(IntelligenceField.Herbs),
-                    reason: "在已抵達的林地調查是否有工作需要的藥材。");
-            else if (Travel(world, actor, source, terrain.Cell, "缺藥時前往已觀察、尚無近期藥材情報的林地調查。") is { } trip)
-                yield return trip;
-        }
+                     .ThenBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id);
+        const string trailReason = "沿親眼看到的藥林步道前往尚未調查的路段，實地確認藥材。";
+        foreach (var terrain in forests.Where(fact => fact.Geography!.HerbGroveLandmark))
+            if (ExploreForest(terrain) is { } landmark) yield return landmark;
+        if (ExploreFrontier(world, actor, source, trailReason, preferHerbTrail: true) is { } trail)
+            yield return trail;
+        foreach (var terrain in forests.Where(fact => !fact.Geography!.HerbGroveLandmark))
+            if (ExploreForest(terrain) is { } forest) yield return forest;
         if (ExploreFrontier(world, actor, source, "既有見聞沒有可用藥地，沿已知道路探索尚未觀察的鄰地。") is { } frontier)
             yield return frontier;
+
+        ActionIntent? ExploreForest(IntelligenceObservation terrain)
+        {
+            if (terrain.Cell == here)
+                return Intent(world, actor, source, ActionKind.SurveyIntelligence, here.ToString(), nameof(IntelligenceField.Herbs),
+                    reason: "在已抵達的林地調查是否有工作需要的藥材。");
+            return Travel(world, actor, source, terrain.Cell, "缺藥時前往已觀察、尚無近期藥材情報的林地調查。");
+        }
     }
 
-    internal static ActionIntent? ExploreFrontier(WorldState world, CharacterState actor, DecisionSource source, string reason)
+    internal static ActionIntent? ExploreFrontier(WorldState world, CharacterState actor, DecisionSource source, string reason,
+        bool preferHerbTrail = false)
     {
         if (actor.HexPosition is not { } here || world.HexMap is not { } map) return null;
         var geography = Known(world, actor.Id, IntelligenceField.Geography).ToArray();
@@ -148,6 +161,7 @@ public static partial class ExplorationIntelligence
         var publishedCells = PublishedPositions(map.Tiles);
         foreach (var edge in geography.Where(fact => fact.Cell != here && fact.Geography is
                      { Mountain: false, Terrain: not (HexTerrain.Ocean or HexTerrain.Lake) } &&
+                     (!preferHerbTrail || fact.Geography.HerbGroveTrail) &&
                      fact.Cell.Neighbors().Any(neighbor => publishedCells.ContainsKey(neighbor) && !knownCells.Contains(neighbor)))
                  .OrderByDescending(fact => fact.Geography!.HasRoad).ThenBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
             if (Travel(world, actor, source, edge.Cell, reason) is { } trip) return trip;
@@ -156,7 +170,7 @@ public static partial class ExplorationIntelligence
 
     internal static ActionIntent? SpecialistProcurement(WorldState world, CharacterState actor, DecisionSource source)
     {
-        if (world.ExplorationIntelligence is null || source != DecisionSource.Npc ||
+        if (world.ExplorationIntelligence is null || source != DecisionSource.Npc && !ControlsOwnSchedule(world, actor, source) ||
             world.LifeSystem is not { } life || actor.HexPosition is not { } here)
             return null;
         if (actor.TestProfession == TestProfession.Smith)
@@ -173,7 +187,7 @@ public static partial class ExplorationIntelligence
         foreach (var town in Known(world, actor.Id, IntelligenceField.Geography)
                      .Where(fact => fact.Geography?.SiteKind is SiteKind.Town or SiteKind.City or SiteKind.Village)
                      .OrderBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
-            if (Travel(world, actor, source, town.Cell, "把已備妥的藥材帶回可用的工作與交易地點。") is { } trip &&
+            if (TravelToward(world, actor, source, town.Cell, "把已備妥的藥材帶回可用的工作與交易地點。") is { } trip &&
                 ActionValidator.Validate(world, trip) is null) return trip;
         return null;
     }
