@@ -198,18 +198,24 @@ public static partial class ExplorationIntelligence
 
     private static IEnumerable<HexTile> VisibleTiles(List<HexTile> tiles, HexCoord at, int radius)
     {
-        var positions = SightIndexes.GetValue(tiles, static source => new(source));
-        positions.IncludePublishedTiles(tiles);
+        var positions = PublishedPositions(tiles);
         var sight = new List<int>();
         for (long q = (long)at.Q - radius; q <= (long)at.Q + radius; q++)
             for (long r = (long)at.R - radius; r <= (long)at.R + radius; r++)
             {
                 if (q is < int.MinValue or > int.MaxValue || r is < int.MinValue or > int.MaxValue) continue;
                 var candidate = new HexCoord((int)q, (int)r);
-                if (candidate.DistanceTo(at) <= radius && positions.ByCell.TryGetValue(candidate, out int index)) sight.Add(index);
+                if (candidate.DistanceTo(at) <= radius && positions.TryGetValue(candidate, out int index)) sight.Add(index);
             }
         sight.Sort();
         return sight.Select(index => tiles[index]);
+    }
+
+    internal static IReadOnlyDictionary<HexCoord, int> PublishedPositions(List<HexTile> tiles)
+    {
+        var index = SightIndexes.GetValue(tiles, static source => new(source));
+        index.IncludePublishedTiles(tiles);
+        return index.ByCell;
     }
 
     private sealed class TileSightIndex

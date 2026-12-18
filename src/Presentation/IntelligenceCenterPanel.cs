@@ -14,6 +14,7 @@ public partial class IntelligenceCenterPanel : VBoxContainer
     private LineEdit search = null!;
     private ItemList facts = null!;
     private Button locate = null!;
+    private Button surveyOre = null!;
     private Button accept = null!, surveyFood = null!, surveyWildlife = null!, surveyHerbs = null!, surveySpirit = null!, report = null!, acquire = null!;
     private OptionButton reports = null!, offers = null!;
     private (int Version, long Amount, string Text)[] reportOptions = [], offerOptions = [];
@@ -30,6 +31,7 @@ public partial class IntelligenceCenterPanel : VBoxContainer
         surveyWildlife = AddButton(actions, "調查本站怪物", () => Send(ActionKind.SurveyIntelligence, nameof(IntelligenceField.Wildlife)));
         surveyHerbs = AddButton(actions, "調查本站採集材料", () => Send(ActionKind.SurveyIntelligence, nameof(IntelligenceField.Herbs)));
         surveySpirit = AddButton(actions, "調查本站靈氣", () => Send(ActionKind.SurveyIntelligence, nameof(IntelligenceField.Spirit)));
+        surveyOre = AddButton(actions, "調查商舖礦料", () => Send(ActionKind.SurveyIntelligence, nameof(IntelligenceField.Ore)));
         var reportRow = new HFlowContainer();
         AddChild(reportRow);
         reports = new OptionButton { CustomMinimumSize = new(330, 0) };
@@ -78,6 +80,8 @@ public partial class IntelligenceCenterPanel : VBoxContainer
         surveyFood.Disabled = surveyWildlife.Disabled = surveyHerbs.Disabled = actor.HexPosition is null || world.HexMap?.Journeys.Any(trip => trip.ActorId == actor.Id) == true;
         surveySpirit.Visible = world.HexMap?.DemoSpiritField is not null;
         surveySpirit.Disabled = surveyFood.Disabled;
+        surveyOre.Visible = center is not null && world.SettlementRules?.Prices.Any(price => price.Item == "mineral") == true;
+        surveyOre.Disabled = surveyFood.Disabled;
         var submissions = center is null ? [] : ExplorationIntelligence.Reports(world, actor, center.Id);
         var catalog = center is null ? [] : ExplorationIntelligence.Catalog(world, actor, center.Id);
         Populate(reports, ref reportOptions, submissions.Select(entry => (entry.Version, entry.Reward,
@@ -162,7 +166,7 @@ public partial class IntelligenceCenterPanel : VBoxContainer
     private static string FieldName(IntelligenceField field) => field switch
     {
         IntelligenceField.Geography => "地理", IntelligenceField.Food => "糧食", IntelligenceField.Herbs => "藥材",
-        IntelligenceField.Spirit => "靈氣", _ => "怪物"
+        IntelligenceField.Spirit => "靈氣", IntelligenceField.Ore => "商舖礦料", _ => "怪物"
     };
 
     private static Button AddButton(Container parent, string text, Action pressed)

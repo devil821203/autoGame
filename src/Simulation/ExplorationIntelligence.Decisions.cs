@@ -122,14 +122,29 @@ public static partial class ExplorationIntelligence
         }
         if (PurchaseCandidate(world, actor, source, IntelligenceField.Herbs, "目前缺藥材，查詢本地任務中心的近況。") is { } purchase)
             yield return purchase;
+
+        foreach (var terrain in Known(world, actor.Id, IntelligenceField.Geography)
+                     .Where(fact => fact.Geography is { Forest: true, Mountain: false } &&
+                         (Known(world, actor.Id, fact.Cell, IntelligenceField.Herbs) is not { } known ||
+                          IsStale(world, known)))
+                     .OrderBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
+        {
+            if (terrain.Cell == here)
+                yield return Intent(world, actor, source, ActionKind.SurveyIntelligence, here.ToString(), nameof(IntelligenceField.Herbs),
+                    reason: "在已抵達的林地調查是否有工作需要的藥材。");
+            else if (Travel(world, actor, source, terrain.Cell, "缺藥時前往已觀察、尚無近期藥材情報的林地調查。") is { } trip)
+                yield return trip;
+        }
     }
 
     internal static ActionIntent? SpecialistProcurement(WorldState world, CharacterState actor, DecisionSource source)
     {
         if (world.ExplorationIntelligence is null || source != DecisionSource.Npc ||
-            actor.TestProfession is not (TestProfession.Pharmacist or TestProfession.Physician) ||
             world.LifeSystem is not { } life || actor.HexPosition is not { } here)
             return null;
+        if (actor.TestProfession == TestProfession.Smith)
+            return OreCandidates(world, actor, source, life).FirstOrDefault(intent => ActionValidator.Validate(world, intent) is null);
+        if (actor.TestProfession is not (TestProfession.Pharmacist or TestProfession.Physician)) return null;
         long outlinedNeed = DemoMarketTransport.MaterialRequirements(world, actor, life).GetValueOrDefault("herb");
         if (outlinedNeed <= 0) return null;
         long held = Inventory.Balance(world, actor.Id, "herb");
@@ -146,6 +161,31 @@ public static partial class ExplorationIntelligence
         return null;
     }
 
+    private static IEnumerable<ActionIntent> OreCandidates(WorldState world, CharacterState actor, DecisionSource source, LifeSystemState life)
+    {
+        if (actor.HexPosition is not { } here || life.Recipes.FirstOrDefault(recipe => recipe.Id == "refine-iron") is not { } refinement ||
+            !LifeActions.MeetsRecipeSkill(world, actor, refinement) ||
+            !refinement.Inputs.TryGetValue("mineral", out long required)) yield break;
+        var ore = Known(world, actor.Id, here, IntelligenceField.Ore);
+        long shortage = required - Inventory.Balance(world, actor.Id, "mineral");
+        if (shortage <= 0) yield break;
+        if (LocalCenter(world, actor) is { } center)
+        {
+            if (ore is null || IsStale(world, ore))
+                yield return Intent(world, actor, source, ActionKind.SurveyIntelligence, here.ToString(), nameof(IntelligenceField.Ore),
+                    reason: "熔煉缺少礦料，向現地商舖查詢實際存量。");
+            if (ore is { Amount: > 0 } && !IsStale(world, ore))
+                yield return new($"smith-known-ore:{actor.Id}:{world.NextSequence}", actor.Id, center.Id, "mineral",
+                    Math.Min(shortage, ore.Amount.Value), 0, source, ActionKind.SettlementBuy, "購買本人查見可供熔煉的礦料。");
+            if (PurchaseCandidate(world, actor, source, IntelligenceField.Ore, "熔煉材料不足，向任務中心詢問礦料商情。") is { } lead)
+                yield return lead;
+        }
+        foreach (var fact in Known(world, actor.Id, IntelligenceField.Ore).Where(fact => fact.Cell != here &&
+                     fact.Amount > 0 && !IsStale(world, fact)).OrderBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
+            if (TravelToward(world, actor, source, fact.Cell, "前往本人有礦料情報的聚落補足熔煉材料。") is { } trip)
+                yield return trip;
+    }
+
     internal static ActionIntent? TravelToward(WorldState world, CharacterState actor, DecisionSource source,
         HexCoord destination, string reason)
     {
@@ -156,8 +196,9 @@ public static partial class ExplorationIntelligence
             (from, to) => RegionGeometry.Allows(map, from, to));
         var dangerous = Known(world, actor.Id, IntelligenceField.Wildlife)
             .Where(fact => fact.Amount > 0 && !IsStale(world, fact)).Select(fact => fact.Cell).ToHashSet();
+        var published = PublishedPositions(map.Tiles);
         foreach (var boundary in reachable.Keys.Where(cell => cell != here && !dangerous.Contains(cell) &&
-                     cell.Neighbors().Any(neighbor => !local.ContainsKey(neighbor)))
+                     cell.Neighbors().Any(neighbor => published.ContainsKey(neighbor) && !local.ContainsKey(neighbor)))
                      .OrderBy(cell => cell.DistanceTo(destination)).ThenByDescending(cell => local[cell].Geography?.HasRoad == true)
                      .ThenBy(cell => cell.Q).ThenBy(cell => cell.R))
             if (Travel(world, actor, source, boundary, reason + " 先探查通往目的地的已知前沿。") is { } explore)

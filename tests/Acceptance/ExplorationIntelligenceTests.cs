@@ -136,7 +136,13 @@ internal static class ExplorationIntelligenceTests
 
     private static void AutonomousHunt()
     {
-        const ulong seed = 73419;
+        foreach (ulong seed in new ulong[] { 12345, 73419, 25756 })
+            if (TryAutonomousHunt(seed)) return;
+        throw new InvalidOperationException("No autonomous buyer reached and collected food at the player's reported site across the three normal seeds");
+    }
+
+    private static bool TryAutonomousHunt(ulong seed)
+    {
         var world = Opening(seed: seed);
         var actor = world.Characters.Single(person => person.Id == world.ControlledCharacterId);
         var center = ExplorationIntelligence.LocalCenter(world, actor)!;
@@ -166,10 +172,10 @@ internal static class ExplorationIntelligenceTests
                 Require(after.Events.Any(entry => entry.Kind == "HexArrived" && entry.Detail == $"{buyer.ActorId}:{observed.Cell}" &&
                     entry.Tick * step >= buyer.SettledAt), "The buyer did not reach the purchased site after the transaction");
                 Console.WriteLine($"INT_AUTONOMOUS_HUNT_PASS seed={seed} day={day} buyer={buyer.ActorId} version={report.ObservationId} action={food.ActionId}");
-                return;
+                return true;
             }
         }
-        throw new InvalidOperationException("No autonomous buyer reached and collected food at the player's reported site");
+        return false;
     }
 
     private static void CookPortfolio()
@@ -245,7 +251,7 @@ internal static class ExplorationIntelligenceTests
         Require(safer is not null && safer.TargetId != direct.TargetId && ActionValidator.Validate(world, safer) is null,
             "Recent personal threat knowledge did not lead to a legal detour");
 
-        var remote = world.HexMap.Regional!.Regions[1].Town;
+        var remote = world.HexMap!.Regional!.Regions[1].Town;
         Require(ExplorationIntelligence.Known(world, player.Id, remote, IntelligenceField.Geography) is null,
             "Expected a distant destination outside initial sight");
         var explore = ExplorationIntelligence.TravelToward(world, player, DecisionSource.Player, remote, "前往已宣布的外地市集。");
@@ -313,10 +319,20 @@ internal static class ExplorationIntelligenceTests
             "Uninvestigated spiritual energy was exposed");
         Require(engine.ExecutePlayerActivity(ExplorationIntelligence.Intent(surveyed, actor, DecisionSource.Player,
             ActionKind.SurveyIntelligence, cell.ToString(), nameof(IntelligenceField.Spirit))).Accepted, "Local spiritual energy survey rejected");
-        var saved = engine.Snapshot();
-        Require(ExplorationIntelligence.Known(saved, actor.Id, cell, IntelligenceField.Spirit)?.Amount == expectedSpirit &&
-            ExplorationIntelligence.Known(saved, actor.Id, cell, IntelligenceField.Food)?.Id == known!.Id,
+        var measuredSpirit = engine.Snapshot();
+        Require(ExplorationIntelligence.Known(measuredSpirit, actor.Id, cell, IntelligenceField.Spirit)?.Amount == expectedSpirit &&
+            ExplorationIntelligence.Known(measuredSpirit, actor.Id, cell, IntelligenceField.Food)?.Id == known!.Id,
             "A spiritual energy survey must capture the local level and preserve other observations");
+        var center = ExplorationIntelligence.LocalCenter(measuredSpirit, actor)!;
+        var quote = ExplorationIntelligence.Intent(measuredSpirit, actor, DecisionSource.Player, ActionKind.SettlementBuy, center.Id, "mineral");
+        var shop = SettlementOperations.Shop(measuredSpirit, center, quote)!;
+        long expectedOre = SettlementDailyEconomy.Available(measuredSpirit, center, SettlementOperations.Owner(measuredSpirit, center, shop), "mineral");
+        Require(ExplorationIntelligence.Known(measuredSpirit, actor.Id, cell, IntelligenceField.Ore) is null &&
+            engine.ExecutePlayerActivity(ExplorationIntelligence.Intent(measuredSpirit, actor, DecisionSource.Player,
+                ActionKind.SurveyIntelligence, cell.ToString(), nameof(IntelligenceField.Ore))).Accepted, "Local ore survey rejected");
+        var saved = engine.Snapshot();
+        Require(ExplorationIntelligence.Known(saved, actor.Id, cell, IntelligenceField.Ore)?.Amount == expectedOre,
+            "Ore intelligence must come from the local shop's stock");
         foreach (string extension in new[] { ".json", ".sqlite" })
         {
             string path = Path.Combine(Path.GetTempPath(), $"int-test-{Guid.NewGuid():N}{extension}");

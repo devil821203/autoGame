@@ -88,8 +88,6 @@ public partial class EventJournalPanel : VBoxContainer
         for (int index = world.Events.Count - 1; index >= 0; index--)
         {
             var entry = world.Events[index];
-            if (PlayerKnowledgeOnly && world.ExplorationIntelligence is not null && entry.Kind == "ResourceRegenerated")
-                continue;
             if (received is not null && !received.Contains(entry.Sequence) && !(PlayerKnowledgeOnly && OwnArrival(entry)) &&
                 !IsPlaySessionEvent(entry)) continue;
             recognizedKinds.Add(entry.Kind);

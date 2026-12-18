@@ -686,9 +686,11 @@ public partial class HexMapPanel : VBoxContainer
             var knownDetails = KnownDetails(w, tile.Coord).ToDictionary(fact => fact.Field);
             if (geography is not null || knownDetails.Count > 0)
                 foreach (var (field, label) in new[] { (IntelligenceField.Food, "糧食"), (IntelligenceField.Wildlife, "怪物"),
-                             (IntelligenceField.Herbs, "藥材"), (IntelligenceField.Spirit, "靈氣") })
+                             (IntelligenceField.Herbs, "藥材"), (IntelligenceField.Spirit, "靈氣"), (IntelligenceField.Ore, "商舖礦料") })
                 {
                     if (field == IntelligenceField.Spirit && w.HexMap?.DemoSpiritField is null) continue;
+                    if (field == IntelligenceField.Ore && geography?.SiteKind is not (SiteKind.Town or SiteKind.City or SiteKind.Village)
+                        && !knownDetails.ContainsKey(field)) continue;
                     details.Text += "\n" + (knownDetails.TryGetValue(field, out var fact)
                         ? IntelligenceCenterPanel.Describe(w, fact, w.ControlledCharacterId) : $"{label}：未知");
                 }

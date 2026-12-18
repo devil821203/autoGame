@@ -14,14 +14,32 @@ internal static class DemoSettlementExploration
         var here = HexNavigation.Position(map, actor);
         if (world.ExplorationIntelligence is not null)
         {
-            foreach (var fact in ExplorationIntelligence.Known(world, actor.Id, IntelligenceField.Geography)
+            var observed = ExplorationIntelligence.Known(world, actor.Id, IntelligenceField.Geography).ToArray();
+            bool foundSettlement = false;
+            foreach (var fact in observed
                          .Where(fact => fact.Cell != here && fact.Geography?.SiteKind is SiteKind.Village or SiteKind.Town or SiteKind.City)
                          .OrderBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
             {
                 if (HexTravelKnowledge.HasArrived(world, actor.Id, fact.Cell)) continue;
                 string reason = $"前往已知聚落「{fact.Geography!.SiteName}」查訪可用的補給與交易。";
                 if (ExplorationIntelligence.Travel(world, actor, source, fact.Cell, reason) is { } trip)
+                {
+                    foundSettlement = true;
                     yield return new(trip, 3, reason);
+                }
+            }
+            if (foundSettlement) yield break;
+            var knownCells = observed.Select(fact => fact.Cell).ToHashSet();
+            var publishedCells = ExplorationIntelligence.PublishedPositions(map.Tiles);
+            foreach (var edge in observed.Where(fact => fact.Cell != here && fact.Geography is
+                         { Mountain: false, Terrain: not (HexTerrain.Ocean or HexTerrain.Lake) } &&
+                         fact.Cell.Neighbors().Any(neighbor => publishedCells.ContainsKey(neighbor) && !knownCells.Contains(neighbor)))
+                     .OrderByDescending(fact => fact.Geography!.HasRoad).ThenBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
+            {
+                const string reason = "已知聚落已查訪，前往有未觀察鄰地的邊緣找新路線。";
+                if (ExplorationIntelligence.Travel(world, actor, source, edge.Cell, reason) is not { } trip) continue;
+                yield return new(trip, 1, trip.DecisionDetail ?? reason);
+                yield break;
             }
             yield break;
         }

@@ -36,8 +36,11 @@ internal static class DemoMarketTransport
             world.SectFacilities is not { } sect || sect.OrganizationId != actor.OrganizationId ||
             world.Time?.MarketOrders is not { Settings.Rules: { DemoSectHerbSales: true, DemoSectHerbReplenishmentBatch: int batch } rules } market ||
             world.HexMap?.Regional?.Regions.FirstOrDefault() is not { } region || region.Id != actor.RegionId ||
-            !world.Organizations.Any(org => org.Id == sect.OrganizationId && org.LeaderId == actor.Id) ||
-            Inventory.Balance(world, region.ResourceOwner, "herb") <= 0)
+            !world.Organizations.Any(org => org.Id == sect.OrganizationId && org.LeaderId == actor.Id))
+            return null;
+        var herbs = ExplorationIntelligence.Known(world, actor.Id, region.Resource, IntelligenceField.Herbs);
+        if (world.ExplorationIntelligence is null ? Inventory.Balance(world, region.ResourceOwner, "herb") <= 0 :
+            herbs is { Amount: 0 } && !ExplorationIntelligence.IsStale(world, herbs))
             return null;
         long surplus = MarketOrders.SellableStock(world, sect.OrganizationId, "herb");
         if (surplus >= batch || LocalDuty(world, actor, source) ||

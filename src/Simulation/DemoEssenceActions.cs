@@ -178,14 +178,19 @@ internal static class DemoEssenceActions
 
         if (ExplorationIntelligence.LocalCenter(world, actor) is not { } settlement)
         {
+            if (recipes.Any(HasOtherHerbIngredients) &&
+                ExplorationIntelligence.Known(world, actor.Id, here, IntelligenceField.Herbs) is { Amount: > 0 } herbs &&
+                !ExplorationIntelligence.IsStale(world, herbs) &&
+                ExplorationIntelligence.HerbCandidates(world, actor, source)
+                    .FirstOrDefault(intent => intent.Kind == ActionKind.Gather && Feasible(intent)) is { } gather)
+                return gather;
             if (portfolio.Any(product => Owned(product) > 0) || recipes.Any(recipe => recipe.Inputs.All(input => Owned(input.Key) >= input.Value)))
                 foreach (var town in ExplorationIntelligence.Known(world, actor.Id, IntelligenceField.Geography)
                              .Where(fact => fact.Geography?.SiteKind is SiteKind.Village or SiteKind.Town or SiteKind.City)
                              .OrderBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
                     if (ExplorationIntelligence.Travel(world, actor, source, town.Cell, "帶食材或成品回已知聚落製作、販售。") is { } trip && Feasible(trip))
                         return trip;
-            if (recipes.Any(recipe => recipe.Inputs.TryGetValue("herb", out long needed) && Owned("herb") < needed &&
-                    recipe.Inputs.Where(input => input.Key != "herb").All(input => Owned(input.Key) >= input.Value)) &&
+            if (recipes.Any(HasOtherHerbIngredients) &&
                 ExplorationIntelligence.HerbCandidates(world, actor, source).FirstOrDefault(Feasible) is { } herb)
                 return herb;
             return ExplorationIntelligence.FoodCandidates(world, actor, source).FirstOrDefault(Feasible);
@@ -224,6 +229,9 @@ internal static class DemoEssenceActions
                 if (MarketOrderDecisions.BuyAvailableMaterial(world, actor, source, input.Key, buy.Quantity,
                         Math.Max(0, earnings - otherCosts) / buy.Quantity) is { } marketBuy)
                     return marketBuy;
+                if (input.Key == "herb" && MarketOrderDecisions.BuyAvailableMaterial(world, actor, source, input.Key,
+                        buy.Quantity, Math.Max(0, earnings - otherCosts) / buy.Quantity, postBid: true) is { } bid)
+                    return bid;
                 var candidates = input.Key switch
                 {
                     "food" => ExplorationIntelligence.FoodCandidates(world, actor, source),
@@ -231,12 +239,13 @@ internal static class DemoEssenceActions
                     _ => []
                 };
                 if (candidates.FirstOrDefault(Feasible) is { } procurement) return procurement;
-                if (input.Key == "herb" && MarketOrderDecisions.BuyAvailableMaterial(world, actor, source, input.Key,
-                        buy.Quantity, Math.Max(0, earnings - otherCosts) / buy.Quantity, postBid: true) is { } bid)
-                    return bid;
             }
         }
         return null;
+
+        bool HasOtherHerbIngredients(LifeRecipe recipe) =>
+            recipe.Inputs.TryGetValue("herb", out long needed) && Owned("herb") < needed &&
+            recipe.Inputs.Where(input => input.Key != "herb").All(input => Owned(input.Key) >= input.Value);
 
         static IEnumerable<string> Products(LifeRecipe recipe) =>
             new[] { recipe.Output }.Concat(recipe.CookingGrades?.Select(grade => grade.ItemId) ?? []);

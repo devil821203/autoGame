@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Cultivation.Domain;
 
-public enum IntelligenceField { Geography, Food, Wildlife, Herbs, Spirit }
+public enum IntelligenceField { Geography, Food, Wildlife, Herbs, Spirit, Ore }
 public enum IntelligenceSource { Direct, Public, Purchased }
 
 public sealed record IntelligencePolicy(int FreshnessSeconds, int ReportReward, int DetailPrice)
