@@ -107,6 +107,64 @@ public static partial class ExplorationIntelligence
             quote.Version.ToString(CultureInfo.InvariantCulture), quote.Price, reason);
     }
 
+    internal static IEnumerable<ActionIntent> HerbCandidates(WorldState world, CharacterState actor, DecisionSource source)
+    {
+        if (actor.HexPosition is not { } here) yield break;
+        foreach (var fact in Known(world, actor.Id, IntelligenceField.Herbs)
+                     .Where(fact => fact.Amount > 0 && !IsStale(world, fact))
+                     .OrderBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
+        {
+            if (fact.Cell == here)
+                yield return Intent(world, actor, source, ActionKind.Gather, "grove", "herb",
+                    reason: "依本人所見在當地採集所需藥材。");
+            else if (Travel(world, actor, source, fact.Cell, "沿已知路線前往有近期藥材情報的地點。") is { } trip)
+                yield return trip;
+        }
+        if (PurchaseCandidate(world, actor, source, IntelligenceField.Herbs, "目前缺藥材，查詢本地任務中心的近況。") is { } purchase)
+            yield return purchase;
+    }
+
+    internal static ActionIntent? SpecialistProcurement(WorldState world, CharacterState actor, DecisionSource source)
+    {
+        if (world.ExplorationIntelligence is null || source != DecisionSource.Npc ||
+            actor.TestProfession is not (TestProfession.Pharmacist or TestProfession.Physician) ||
+            world.LifeSystem is not { } life || actor.HexPosition is not { } here)
+            return null;
+        long outlinedNeed = DemoMarketTransport.MaterialRequirements(world, actor, life).GetValueOrDefault("herb");
+        if (outlinedNeed <= 0) return null;
+        long held = Inventory.Balance(world, actor.Id, "herb");
+        if (held < outlinedNeed)
+            return HerbCandidates(world, actor, source).FirstOrDefault(intent => ActionValidator.Validate(world, intent) is null);
+        if (LocalCenter(world, actor) is not null ||
+            Known(world, actor.Id, here, IntelligenceField.Herbs) is null) return null;
+
+        foreach (var town in Known(world, actor.Id, IntelligenceField.Geography)
+                     .Where(fact => fact.Geography?.SiteKind is SiteKind.Town or SiteKind.City or SiteKind.Village)
+                     .OrderBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
+            if (Travel(world, actor, source, town.Cell, "把已備妥的藥材帶回可用的工作與交易地點。") is { } trip &&
+                ActionValidator.Validate(world, trip) is null) return trip;
+        return null;
+    }
+
+    internal static ActionIntent? TravelToward(WorldState world, CharacterState actor, DecisionSource source,
+        HexCoord destination, string reason)
+    {
+        if (Travel(world, actor, source, destination, reason) is { } trip) return trip;
+        if (world.HexMap is not { } map || actor.HexPosition is not { } here || here == destination) return null;
+        var local = Known(world, actor.Id, IntelligenceField.Geography).ToDictionary(fact => fact.Cell);
+        var reachable = RouteTree(here, local.Values.Where(fact => CanWalk(fact.Geography)).Select(fact => fact.Cell).ToHashSet(),
+            (from, to) => RegionGeometry.Allows(map, from, to));
+        var dangerous = Known(world, actor.Id, IntelligenceField.Wildlife)
+            .Where(fact => fact.Amount > 0 && !IsStale(world, fact)).Select(fact => fact.Cell).ToHashSet();
+        foreach (var boundary in reachable.Keys.Where(cell => cell != here && !dangerous.Contains(cell) &&
+                     cell.Neighbors().Any(neighbor => !local.ContainsKey(neighbor)))
+                     .OrderBy(cell => cell.DistanceTo(destination)).ThenByDescending(cell => local[cell].Geography?.HasRoad == true)
+                     .ThenBy(cell => cell.Q).ThenBy(cell => cell.R))
+            if (Travel(world, actor, source, boundary, reason + " 先探查通往目的地的已知前沿。") is { } explore)
+                return explore;
+        return null;
+    }
+
     internal static ActionIntent? Travel(WorldState world, CharacterState actor, DecisionSource source, HexCoord destination, string reason)
     {
         if (world.HexMap is not { } map || actor.HexPosition is not { } here || destination == here) return null;
@@ -114,16 +172,32 @@ public static partial class ExplorationIntelligence
             .Select(fact => fact.Cell).ToHashSet();
         known.Add(here);
         if (destination.IsAdjacentTo(here)) known.Add(destination);
-        var tree = RouteTree(here, known);
-        if (!tree.TryGetValue(destination, out var previous)) return null;
-        while (previous != here)
+        var hazards = Known(world, actor.Id, IntelligenceField.Wildlife).Where(fact => fact.Amount > 0 &&
+            !IsStale(world, fact) && fact.Cell != here && fact.Cell != destination).Select(fact => fact.Cell).ToHashSet();
+        if (hazards.Count > 0)
         {
-            destination = previous;
-            previous = tree[destination];
+            var safer = known.Where(cell => !hazards.Contains(cell)).ToHashSet();
+            if (NextStep(safer) is { } detour)
+                return Move(detour, reason + " 改走已知路線，避開近期觀察到的危險。");
         }
-        int burden = DemoTravelLoad.For(world, actor)?.Burden?.StepTicks ?? 0;
-        return HexTravelKnowledge.Waypoint(map, here, destination, known, burden) is { } step && step != here
-            ? new($"intel-travel:{actor.Id}:{world.NextSequence}:{step}", actor.Id, step.ToString(), "travel", 1, 0,
-                source, ActionKind.Travel, reason) : null;
+        return NextStep(known) is { } step ? Move(step, reason) : null;
+
+        HexCoord? NextStep(IReadOnlySet<HexCoord> passable)
+        {
+            var tree = RouteTree(here, passable, (from, to) => RegionGeometry.Allows(map, from, to));
+            if (!tree.TryGetValue(destination, out var previous)) return null;
+            var waypoint = destination;
+            while (previous != here)
+            {
+                waypoint = previous;
+                previous = tree[waypoint];
+            }
+            int burden = DemoTravelLoad.For(world, actor)?.Burden?.StepTicks ?? 0;
+            return HexTravelKnowledge.Waypoint(map, here, waypoint, passable, burden);
+        }
+
+        ActionIntent Move(HexCoord step, string detail) =>
+            new($"intel-travel:{actor.Id}:{world.NextSequence}:{step}", actor.Id, step.ToString(), "travel", 1, 0,
+                source, ActionKind.Travel, detail);
     }
 }

@@ -215,6 +215,12 @@ internal static class DemoMarketTransport
 
     private static ActionIntent? Trip(WorldState world, CharacterState actor, DecisionSource source, string destination, string reason)
     {
+        if (world.ExplorationIntelligence is not null && world.HexMap is { } map)
+        {
+            if (RegionGeometry.Resolve(map, actor, destination) is not { } cell) return null;
+            var planned = ExplorationIntelligence.TravelToward(world, actor, source, cell, reason);
+            return planned is not null && ActionValidator.Validate(world, planned) is null ? planned : null;
+        }
         var intent = new ActionIntent($"market-trip:{actor.Id}:{world.NextSequence}", actor.Id, destination,
             "travel", 1, 0, source, ActionKind.Travel, reason);
         return ActionValidator.Validate(world, intent) is null ? intent : null;

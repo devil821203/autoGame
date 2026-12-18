@@ -7,6 +7,27 @@ internal static class MarketOrderDecisions
 {
     private const string MedicineListingPrefix = "medicine-listing:";
 
+    internal static ActionIntent? BuyAvailableMaterial(WorldState world, CharacterState actor, DecisionSource source,
+        string item, long quantity, long unitLimit, bool postBid = false)
+    {
+        if (unitLimit <= 0 || world.Time?.MarketOrders is not { } market || !MarketOrders.Tradable(world, item) ||
+            market.Settings.Rules.Venues.FirstOrDefault(venue => MarketOrders.IsAtVenue(world, actor, venue)) is not { } local ||
+            market.Orders.Values.Any(order => order.OwnerId == actor.Id && order.VenueId == local.Id &&
+                order.ResourceId == item && order.Side == MarketOrderSide.Buy && order.Phase is MarketOrderPhase.Open or MarketOrderPhase.Submitting))
+            return null;
+        long cash = Inventory.Balance(world, actor.Id, "spirit-stone");
+        var ask = MarketOrders.Observe(world, actor.Id, local.Id, item)?.Asks.FirstOrDefault(offer =>
+            offer.Price > 0 && offer.Price <= Math.Min(unitLimit, cash));
+        if (ask is null && !postBid) return null;
+        long price = ask?.Price ?? Math.Min(Math.Min(unitLimit, cash),
+            checked((long)decimal.Ceiling(MarketOrders.Reference(world, local.Id, item))));
+        if (price <= 0) return null;
+        var buy = new ActionIntent($"work-material:{actor.Id}:{world.NextSequence}", actor.Id, local.Id, item,
+            Math.Min(Math.Min(quantity, ask?.Quantity ?? quantity), cash / price), 0, source, ActionKind.PlaceMarketBuy,
+            ask is null ? "按料理收益可支付的價格掛單收購缺少的材料。" : "以現地可成交的報價補齊本輪材料。", LimitPrice: price);
+        return ActionValidator.Validate(world, buy) is null ? buy : null;
+    }
+
     internal static ActionIntent? SectHerbOrder(WorldState world, CharacterState actor, DecisionSource source)
     {
         if (source != DecisionSource.Npc || actor.Position != OrganizationPosition.Leader || actor.Hostile ||

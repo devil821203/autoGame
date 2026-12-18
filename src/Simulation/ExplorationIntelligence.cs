@@ -122,14 +122,20 @@ public static partial class ExplorationIntelligence
     private static bool CommissionField(IntelligenceField field) =>
         field is IntelligenceField.Food or IntelligenceField.Herbs or IntelligenceField.Wildlife;
 
-    private static Dictionary<HexCoord, HexCoord> RouteTree(HexCoord origin, IReadOnlySet<HexCoord> passable)
+    private static Dictionary<HexCoord, HexCoord> RouteTree(HexCoord origin, IReadOnlySet<HexCoord> passable,
+        Func<HexCoord, HexCoord, bool>? allows = null)
     {
         var previous = new Dictionary<HexCoord, HexCoord> { [origin] = origin };
         var todo = new Queue<HexCoord>();
         todo.Enqueue(origin);
         while (todo.TryDequeue(out var from))
             foreach (var neighbor in from.Neighbors())
-                if (passable.Contains(neighbor) && previous.TryAdd(neighbor, from)) todo.Enqueue(neighbor);
+                if (passable.Contains(neighbor) && !previous.ContainsKey(neighbor) &&
+                    (allows is null || allows(from, neighbor)))
+                {
+                    previous.Add(neighbor, from);
+                    todo.Enqueue(neighbor);
+                }
         return previous;
     }
 

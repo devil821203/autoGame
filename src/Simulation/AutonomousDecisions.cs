@@ -173,6 +173,7 @@ internal static class AutonomousDecisions
                     MarketOrderDecisions.LocalMaterialOrder(w, actor, source),
                     MarketOrderDecisions.RestockHerbs(w, actor, source),
                     DemoMarketTransport.Choose(w, actor, source), DemoMarketTransport.Survey(w, actor, source),
+                    ExplorationIntelligence.SpecialistProcurement(w, actor, source),
                     DemoSmallGameDecisions.Choose(w, actor, source)
                 ];
                 foreach (var option in options.OfType<ActionIntent>())
@@ -181,7 +182,8 @@ internal static class AutonomousDecisions
             else if ((MarketOrderDecisions.SectHerbOrder(w, actor, source) ?? DemoMarketTransport.SectHerbReplenishment(w, actor, source) ??
                 MarketOrderDecisions.LocalMaterialOrder(w, actor, source) ??
                 MarketOrderDecisions.RestockHerbs(w, actor, source) ?? DemoMarketTransport.Choose(w, actor, source) ??
-                DemoMarketTransport.Survey(w, actor, source) ?? DemoSmallGameDecisions.Choose(w, actor, source)) is { } materialOrder &&
+                DemoMarketTransport.Survey(w, actor, source) ?? ExplorationIntelligence.SpecialistProcurement(w, actor, source) ??
+                DemoSmallGameDecisions.Choose(w, actor, source)) is { } materialOrder &&
                 Offer(new(materialOrder, 0, materialOrder.DecisionDetail!)))
             {
                 continue;

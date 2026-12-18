@@ -133,23 +133,12 @@ internal static class DemoEssenceActions
         if (source != DecisionSource.Npc || actor.TestProfession != TestProfession.Cook || world.HexMap is not { } map ||
             world.LifeSystem?.Recipes.SingleOrDefault(recipe => recipe.CookForShop) is not { } staple)
             return null;
+        if (world.ExplorationIntelligence is not null)
+            return CookWithIntelligence(world, actor, source);
         var here = HexNavigation.Position(map, actor);
         var town = map.Sites.FirstOrDefault(site => site.Anchor == here && site.Kind is SiteKind.Village or SiteKind.Town or SiteKind.City);
         if (town is null || world.Settlements.SingleOrDefault(settlement => settlement.SiteId == town.Id) is not { } shop)
-        {
-            if (world.ExplorationIntelligence is not null && here is { } cell &&
-                ExplorationIntelligence.Known(world, actor.Id, cell, IntelligenceField.Geography) is { } &&
-                ExplorationIntelligence.Known(world, actor.Id, IntelligenceField.Geography)
-                    .Where(fact => fact.Geography?.SiteKind is SiteKind.Village or SiteKind.Town or SiteKind.City)
-                    .OrderBy(fact => cell.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id).FirstOrDefault() is { } knownShop)
-            {
-                if (Inventory.Balance(world, actor.Id, staple.Output) > 0 ||
-                    staple.Inputs.All(input => Inventory.Balance(world, actor.Id, input.Key) >= input.Value))
-                    return ExplorationIntelligence.Travel(world, actor, source, knownShop.Cell, "依已知路線返回聚落製作或販售料理。");
-                return FindFood();
-            }
             return null;
-        }
         var sale = Intent(ActionKind.SettlementSell, shop.Id, staple.Output, 1, "將仙廚做好的料理販售給當地商舖。");
         if (staple.DesiredStock is { } target && SettlementOperations.Shop(world, shop, sale) is { } market &&
             Inventory.Balance(world, SettlementOperations.Owner(world, shop, market), staple.Output) >= target)
@@ -160,18 +149,96 @@ internal static class DemoEssenceActions
         {
             long missing = input.Value - Inventory.Balance(world, actor.Id, input.Key);
             if (missing > 0)
-            {
-                var buy = Intent(ActionKind.SettlementBuy, shop.Id, input.Key, missing, "向城鎮商舖採買今日料理需要的食材。");
-                return world.ExplorationIntelligence is not null && input.Key == "food" &&
-                    SettlementActions.Validate(world, buy, actor) is not null ? FindFood() : buy;
-            }
+                return Intent(ActionKind.SettlementBuy, shop.Id, input.Key, missing, "向城鎮商舖採買今日料理需要的食材。");
         }
         return Intent(ActionKind.CraftLifeItem, actor.Id, staple.Id, 1, "以現有食材製作可販售的料理。");
 
         ActionIntent Intent(ActionKind kind, string target, string item, long quantity, string reason) =>
             new($"cooking-trade:{actor.Id}:{world.NextSequence}:{kind}", actor.Id, target, item, quantity, 0, source, kind, reason);
 
-        ActionIntent? FindFood() => ExplorationIntelligence.FoodCandidates(world, actor, source)
-            .FirstOrDefault(candidate => ActionValidator.Validate(world, candidate) is null);
+    }
+
+    private static ActionIntent? CookWithIntelligence(WorldState world, CharacterState actor, DecisionSource source)
+    {
+        if (actor.HexPosition is not { } here) return null;
+        var recipes = world.LifeSystem!.Recipes.Where(recipe => recipe.Skill == LifeSkillKind.Cooking && recipe.DesiredStock > 0)
+            .OrderByDescending(recipe => recipe.CookForShop).ToArray();
+        var portfolio = recipes.SelectMany(Products).Distinct(StringComparer.Ordinal).ToArray();
+        long Owned(string item) => Inventory.Balance(world, actor.Id, item);
+        ActionIntent Make(ActionKind kind, string target, string item, long quantity, string reason) =>
+            new($"cooking-trade:{actor.Id}:{world.NextSequence}:{kind}", actor.Id, target, item, quantity, 0, source, kind, reason);
+        bool Feasible(ActionIntent intent) => ActionValidator.Validate(world, intent) is null;
+
+        if (world.Time?.DemoEssence is { } essence && essence.Current(actor) < essence.TrainingCost)
+            foreach (string product in portfolio.Where(product => Owned(product) > 0).OrderByDescending(product => essence.Food.GetValueOrDefault(product)))
+            {
+                var eat = Make(ActionKind.EatFood, actor.Id, product, 1, "仙廚食用已煮好的料理，補充精元後繼續工作。");
+                if (Feasible(eat)) return eat;
+            }
+
+        if (ExplorationIntelligence.LocalCenter(world, actor) is not { } settlement)
+        {
+            if (portfolio.Any(product => Owned(product) > 0) || recipes.Any(recipe => recipe.Inputs.All(input => Owned(input.Key) >= input.Value)))
+                foreach (var town in ExplorationIntelligence.Known(world, actor.Id, IntelligenceField.Geography)
+                             .Where(fact => fact.Geography?.SiteKind is SiteKind.Village or SiteKind.Town or SiteKind.City)
+                             .OrderBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
+                    if (ExplorationIntelligence.Travel(world, actor, source, town.Cell, "帶食材或成品回已知聚落製作、販售。") is { } trip && Feasible(trip))
+                        return trip;
+            if (recipes.Any(recipe => recipe.Inputs.TryGetValue("herb", out long needed) && Owned("herb") < needed &&
+                    recipe.Inputs.Where(input => input.Key != "herb").All(input => Owned(input.Key) >= input.Value)) &&
+                ExplorationIntelligence.HerbCandidates(world, actor, source).FirstOrDefault(Feasible) is { } herb)
+                return herb;
+            return ExplorationIntelligence.FoodCandidates(world, actor, source).FirstOrDefault(Feasible);
+        }
+
+        foreach (var recipe in recipes)
+        {
+            string product = LifeActions.RecipeOutput(world, actor, recipe);
+            var quote = Make(ActionKind.SettlementSell, settlement.Id, product, 1, "向當地商舖查詢料理需求。");
+            if (SettlementOperations.Shop(world, settlement, quote) is not { } shop) continue;
+            string account = SettlementOperations.Owner(world, settlement, shop);
+            if (Products(recipe).Sum(item => Inventory.Balance(world, account, item)) >= recipe.DesiredStock) continue;
+            foreach (string owned in Products(recipe).Where(item => Owned(item) > 0))
+            {
+                var sell = Make(ActionKind.SettlementSell, settlement.Id, owned, 1, "將實際完成的料理交給商舖並收取貨款。");
+                if (Feasible(sell)) return sell;
+            }
+            if (Products(recipe).Any(item => Owned(item) > 0)) continue;
+
+            var missing = recipe.Inputs.Where(input => Owned(input.Key) < input.Value).ToArray();
+            if (missing.Length == 0)
+            {
+                var craft = Make(ActionKind.CraftLifeItem, actor.Id, recipe.Id, 1, "依商舖庫存、食譜及已備齊的食材製作料理。");
+                if (Feasible(craft)) return craft;
+                continue;
+            }
+
+            foreach (var input in missing)
+            {
+                var buy = Make(ActionKind.SettlementBuy, settlement.Id, input.Key, input.Value - Owned(input.Key), "按本輪食譜缺料向商舖採買。");
+                if (Feasible(buy)) return buy;
+                long earnings = world.SettlementRules!.Prices.SingleOrDefault(price => price.Item == product)?.Buy ?? 0;
+                long otherCosts = missing.Where(other => other.Key != input.Key).Sum(other =>
+                    (world.SettlementRules.Prices.SingleOrDefault(price => price.Item == other.Key)?.Sell ?? 0) *
+                    (other.Value - Owned(other.Key)));
+                if (MarketOrderDecisions.BuyAvailableMaterial(world, actor, source, input.Key, buy.Quantity,
+                        Math.Max(0, earnings - otherCosts) / buy.Quantity) is { } marketBuy)
+                    return marketBuy;
+                var candidates = input.Key switch
+                {
+                    "food" => ExplorationIntelligence.FoodCandidates(world, actor, source),
+                    "herb" => ExplorationIntelligence.HerbCandidates(world, actor, source),
+                    _ => []
+                };
+                if (candidates.FirstOrDefault(Feasible) is { } procurement) return procurement;
+                if (input.Key == "herb" && MarketOrderDecisions.BuyAvailableMaterial(world, actor, source, input.Key,
+                        buy.Quantity, Math.Max(0, earnings - otherCosts) / buy.Quantity, postBid: true) is { } bid)
+                    return bid;
+            }
+        }
+        return null;
+
+        static IEnumerable<string> Products(LifeRecipe recipe) =>
+            new[] { recipe.Output }.Concat(recipe.CookingGrades?.Select(grade => grade.ItemId) ?? []);
     }
 }

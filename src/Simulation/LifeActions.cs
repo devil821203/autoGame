@@ -93,6 +93,12 @@ internal static class LifeActions
 
     internal static bool Handles(ActionKind k) => k is ActionKind.MedicalTreatment or ActionKind.TreatSevereInjury or ActionKind.CraftLifeItem or ActionKind.UseMedicine or ActionKind.UseCombatMedicine or ActionKind.EquipCraftedItem or ActionKind.UnequipCraftedItem;
     internal static bool IsWork(ActionKind k) => k is ActionKind.MedicalTreatment or ActionKind.TreatSevereInjury or ActionKind.CraftLifeItem;
+    internal static string RecipeOutput(WorldState world, CharacterState actor, LifeRecipe recipe)
+    {
+        if (recipe.CookingGrades is not { } grades) return recipe.Output;
+        long level = LifeSkillCalculator.Level(actor.LifeSkills ?? new(), LifeSkillKind.Cooking, world.LifeSkillRules!);
+        return grades.Where(grade => grade.MinimumLevel <= level).MaxBy(grade => grade.MinimumLevel)?.ItemId ?? recipe.Output;
+    }
     internal static int Cost(WorldState w, ActionIntent i) => i.Kind switch {
         ActionKind.MedicalTreatment => w.LifeSystem!.Options.TreatmentTicks,
         ActionKind.TreatSevereInjury => DemoInjuries.Grade(w, TreatmentFor(w, i))?.TreatmentTicks ?? w.LifeSystem!.Options.SevereTreatmentTicks,
@@ -332,13 +338,9 @@ internal static class LifeActions
                 }
                 else
                 {
-                    string output=recipe!.Output;
-                    if (recipe.CookingGrades is { } grades)
-                    {
-                        long level = LifeSkillCalculator.Level(a.LifeSkills ?? new(), LifeSkillKind.Cooking, w.LifeSkillRules!);
-                        output = grades.Where(grade => grade.MinimumLevel <= level).MaxBy(grade => grade.MinimumLevel)?.ItemId ?? output;
-                    }
-                    if(recipe.Slot is not null)
+                    var completedRecipe = recipe!;
+                    string output=RecipeOutput(w,a,completedRecipe);
+                    if(completedRecipe.Slot is not null)
                     {
                         long level=LifeSkillCalculator.Level(a.LifeSkills??new(),LifeSkillKind.Smithing,w.LifeSkillRules!);
                         var rng=new SeededRandom(w.RandomState);double roll=rng.NextUInt32()/((double)uint.MaxValue+1);w.RandomState=rng.State;
@@ -346,12 +348,12 @@ internal static class LifeActions
                         double fine=Math.Min(1-superior,life.Options.FineChance);
                         var quality=roll<superior?EquipmentQuality.Superior:roll<superior+fine?EquipmentQuality.Fine:EquipmentQuality.Ordinary;
                         double mult=quality==EquipmentQuality.Superior?life.Options.SuperiorMultiplier:quality==EquipmentQuality.Fine?life.Options.FineMultiplier:1;
-                        output="gear:"+i.Id;life.Equipment.Add(new(output,recipe.Id,quality,recipe.Slot,(int)Math.Floor(recipe.Attack*mult),(int)Math.Floor(recipe.Defense*mult),i.Id));
-                        w.Items.Add(new(output,$"{quality switch {EquipmentQuality.Superior=>"優秀",EquipmentQuality.Fine=>"精良",_=>"普通"}}{w.Items.Single(it=>it.Id==recipe.Output).Name}",
-                            EquipmentSlots.Destinations(recipe.Slot).Contains(EquipmentSlot.MainHand) ? "武器" : "防具"));
+                        output="gear:"+i.Id;life.Equipment.Add(new(output,completedRecipe.Id,quality,completedRecipe.Slot,(int)Math.Floor(completedRecipe.Attack*mult),(int)Math.Floor(completedRecipe.Defense*mult),i.Id));
+                        w.Items.Add(new(output,$"{quality switch {EquipmentQuality.Superior=>"優秀",EquipmentQuality.Fine=>"精良",_=>"普通"}}{w.Items.Single(it=>it.Id==completedRecipe.Output).Name}",
+                            EquipmentSlots.Destinations(completedRecipe.Slot).Contains(EquipmentSlot.MainHand) ? "武器" : "防具"));
                     }
-                    life.Receipts.Add(new(i.Id,a.Id,w.Clock.Tick,recipe.Id,output));
-                    ActionExecutor.Transfer(w,i with {ResourceId=output},"$life-production",a.Id,"LifeProduced");Gain(w,a.Id,recipe.Skill);
+                    life.Receipts.Add(new(i.Id,a.Id,w.Clock.Tick,completedRecipe.Id,output));
+                    ActionExecutor.Transfer(w,i with {ResourceId=output},"$life-production",a.Id,"LifeProduced");Gain(w,a.Id,completedRecipe.Skill);
                     ActionExecutor.Emit(w,i.Id,"LifeCrafted",$"{a.Id}:{output}");
                 }
                 DemoMindsetActions.CompleteWork(w, w.Characters.FindIndex(actor => actor.Id == a.Id), i.Id);

@@ -9,17 +9,19 @@ internal static class ExplorationIntelligenceTests
     [
         ("INT normal commission discovers, reports, and sells without exposing its location before purchase", CommissionAndTrade),
         ("INT autonomous buyer hunts and receives food at the place in the player's report", AutonomousHunt),
+        ("INT a cook meets demand for a second recipe and collects shop income", CookPortfolio),
+        ("INT route planning avoids known threats and advances toward lawful distant leads", RiskRoutes),
         ("INT free public map acquisition changes one character without currency or resource knowledge", PublicAccess),
         ("INT a town cannot post a reward using money reserved for its next level", CommissionReserve),
         ("INT observation and catalog references survive JSON and SQLite without exposing live values", SnapshotAndPersistence),
         ("INT legacy travel preserves visited terrain without exposing an unseen site's details", LegacyTravel)
     ];
 
-    private static WorldState Opening(bool enable = true)
+    private static WorldState Opening(bool enable = true, ulong seed = 12345)
     {
         var config = GameConfiguration.Find();
         var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
-        var world = PlayableDemoScenario.Create("行者", 12345, role, config);
+        var world = PlayableDemoScenario.Create("行者", seed, role, config);
         if (enable) ExplorationIntelligence.Enable(world, config);
         return world;
     }
@@ -134,7 +136,8 @@ internal static class ExplorationIntelligenceTests
 
     private static void AutonomousHunt()
     {
-        var world = Opening();
+        const ulong seed = 73419;
+        var world = Opening(seed: seed);
         var actor = world.Characters.Single(person => person.Id == world.ControlledCharacterId);
         var center = ExplorationIntelligence.LocalCenter(world, actor)!;
         var engine = new SimulationEngine(world);
@@ -162,11 +165,46 @@ internal static class ExplorationIntelligenceTests
                 if (food is null) continue;
                 Require(after.Events.Any(entry => entry.Kind == "HexArrived" && entry.Detail == $"{buyer.ActorId}:{observed.Cell}" &&
                     entry.Tick * step >= buyer.SettledAt), "The buyer did not reach the purchased site after the transaction");
-                Console.WriteLine($"INT_AUTONOMOUS_HUNT_PASS seed=12345 day={day} buyer={buyer.ActorId} version={report.ObservationId} action={food.ActionId}");
+                Console.WriteLine($"INT_AUTONOMOUS_HUNT_PASS seed={seed} day={day} buyer={buyer.ActorId} version={report.ObservationId} action={food.ActionId}");
                 return;
             }
         }
         throw new InvalidOperationException("No autonomous buyer reached and collected food at the player's reported site");
+    }
+
+    private static void CookPortfolio()
+    {
+        var world = Opening();
+        var player = world.Characters.Single(person => person.Id == world.ControlledCharacterId);
+        var cook = world.Characters.Single(person => person.HexPosition == player.HexPosition && person.TestProfession == TestProfession.Cook);
+        var center = ExplorationIntelligence.LocalCenter(world, cook)!;
+        var pantry = world.LifeSystem!.Recipes.Single(recipe => recipe.CookForShop);
+        var recipe = world.LifeSystem.Recipes.Single(item => item.Id == "cook-herb-soup");
+        var sale = new ActionIntent("portfolio-fixture", cook.Id, center.Id, pantry.Output, 1, 0, DecisionSource.Npc, ActionKind.SettlementSell);
+        string store = SettlementOperations.Owner(world, center, SettlementOperations.Shop(world, center, sale)!);
+        world.Ledger.Add(new(world.NextSequence++, 0, "portfolio-shelf", "$genesis", store, pantry.Output, pantry.DesiredStock!.Value, "Genesis"));
+        foreach (var input in recipe.Inputs)
+            world.Ledger.Add(new(world.NextSequence++, 0, "portfolio-pantry:" + input.Key, "$genesis", cook.Id, input.Key, input.Value * 4, "Genesis"));
+        var engine = new SimulationEngine(world);
+        for (int step = 1; step <= 180; step++)
+        {
+            engine.AdvanceTo(step * 600L, autonomous: true);
+            var state = engine.Snapshot();
+            var batches = state.LifeSystem!.Receipts.Where(row => row.ActorId == cook.Id && row.RecipeId == recipe.Id).ToArray();
+            if (batches.Length < 2) continue;
+            var products = batches.Select(batch => batch.Output).ToHashSet(StringComparer.Ordinal);
+            if (state.Ledger.Any(row => row.From == cook.Id && row.To == store && products.Contains(row.ResourceId) &&
+                    row.Reason == "SettlementShopGoods" && state.Ledger.Any(payment => payment.ActionId == row.ActionId &&
+                        payment.From == store && payment.To == cook.Id && payment.Reason == "SettlementShopPayment")))
+                return;
+        }
+        var last = engine.Snapshot();
+        var worker = last.Characters.Single(person => person.Id == cook.Id);
+        var trace = last.Time!.EventDecisions!.Traces.GetValueOrDefault(cook.Id);
+        throw new InvalidOperationException($"The cook did not replenish the second recipe and collect income: {trace?.Detail}; " +
+            $"food={Inventory.Balance(last, cook.Id, "food")}, herb={Inventory.Balance(last, cook.Id, "herb")}, " +
+            $"candidate={DemoEssenceActions.CookForShop(last, worker, DecisionSource.Npc)}, " +
+            $"batches={string.Join(",", last.LifeSystem!.Receipts.Where(row => row.ActorId == cook.Id).Select(row => row.Output))}");
     }
 
     private static void CommissionReserve()
@@ -187,6 +225,32 @@ internal static class ExplorationIntelligenceTests
             ExplorationIntelligence.Validate(world, actor, ExplorationIntelligence.Intent(world, actor, DecisionSource.Player,
                 ActionKind.AcceptExplorationCommission, center.Id, "intelligence")) is not null,
             "A town offered a reward funded only by its protected reserve");
+    }
+
+    private static void RiskRoutes()
+    {
+        var world = Opening();
+        var player = world.Characters.Single(person => person.Id == world.ControlledCharacterId);
+        var start = player.HexPosition!.Value;
+        var goal = new HexCoord(start.Q - 2, start.R);
+        var direct = ExplorationIntelligence.Travel(world, player, DecisionSource.Player, goal, "尋找前路。");
+        Require(direct is not null && HexNavigation.Resolve(world.HexMap!, direct.TargetId) is not null, "Expected a legal initial route");
+        var danger = HexNavigation.Resolve(world.HexMap!, direct!.TargetId)!.Value;
+        var intel = world.ExplorationIntelligence!;
+        var sighting = new IntelligenceObservation(intel.Observations.Count + 1, danger, IntelligenceField.Wildlife,
+            ExplorationIntelligence.Now(world), player.Id, Amount: 1);
+        intel.Observations.Add(sighting);
+        intel.People[player.Id][$"{danger}/{IntelligenceField.Wildlife}"] = new(sighting.Id, 0, IntelligenceSource.Direct);
+        var safer = ExplorationIntelligence.Travel(world, player, DecisionSource.Player, goal, "尋找前路。");
+        Require(safer is not null && safer.TargetId != direct.TargetId && ActionValidator.Validate(world, safer) is null,
+            "Recent personal threat knowledge did not lead to a legal detour");
+
+        var remote = world.HexMap.Regional!.Regions[1].Town;
+        Require(ExplorationIntelligence.Known(world, player.Id, remote, IntelligenceField.Geography) is null,
+            "Expected a distant destination outside initial sight");
+        var explore = ExplorationIntelligence.TravelToward(world, player, DecisionSource.Player, remote, "前往已宣布的外地市集。");
+        Require(explore is not null && explore.TargetId != remote.ToString() && ActionValidator.Validate(world, explore) is null,
+            "A distant lead failed to begin with a lawful frontier step");
     }
 
     private static void LegacyTravel()
