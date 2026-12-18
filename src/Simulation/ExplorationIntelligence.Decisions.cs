@@ -43,6 +43,15 @@ public static partial class ExplorationIntelligence
             foreach (var report in Reports(world, actor, center.Id).Take(1))
                 yield return Intent(world, actor, source, ActionKind.ReportIntelligence, center.Id,
                     report.Version.ToString(CultureInfo.InvariantCulture), report.Reward, "將探索途中實際取得的見聞回報任務中心。");
+
+        if (ControlsOwnSchedule(world, actor, source) && actor.DemoRole?.Id == "mortal" &&
+            actor.AutonomousPriorities?.Any(priority => priority.Category == AutonomousActionCategory.Work && !priority.Enabled) != true &&
+            now >= DiscreteTime.SecondsPerStep(world) * world.Time!.Rules.TicksPerDay &&
+            (Inventory.Balance(world, actor.Id, "spirit-stone") < actor.DesiredStones ||
+                !state.Receipts.Any(receipt => receipt.ActorId == actor.Id && receipt.Report && receipt.Commission)) &&
+            LocalCenter(world, actor) is { } employer && CommissionTarget(world, employer.Id) is not null)
+            yield return Intent(world, actor, source, ActionKind.AcceptExplorationCommission, employer.Id,
+                "intelligence", reason: "按工作策略承接所在地的有償調查，完成後向任務中心請款。");
     }
 
     internal static IEnumerable<ActionIntent> FoodCandidates(WorldState world, CharacterState actor, DecisionSource source)

@@ -11,6 +11,7 @@ internal static class ExplorationIntelligenceTests
         ("INT autonomous buyer hunts and receives food at the place in the player's report", AutonomousHunt),
         ("INT a cook meets demand for a second recipe and collects shop income", CookPortfolio),
         ("INT a normal town cook buys herbs from a resident, cooks soup and receives shop income", NaturalCookSupply),
+        ("INT a normal mortal autonomously earns the town's investigation wage", NaturalMortalWork),
         ("INT route planning avoids known threats and advances toward lawful distant leads", RiskRoutes),
         ("INT free public map acquisition changes one character without currency or resource knowledge", PublicAccess),
         ("INT a town cannot post a reward using money reserved for its next level", CommissionReserve),
@@ -18,10 +19,10 @@ internal static class ExplorationIntelligenceTests
         ("INT legacy travel preserves visited terrain without exposing an unseen site's details", LegacyTravel)
     ];
 
-    private static WorldState Opening(bool enable = true, ulong seed = 12345)
+    private static WorldState Opening(bool enable = true, ulong seed = 12345, string roleId = "wanderer")
     {
         var config = GameConfiguration.Find();
-        var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
+        var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == roleId);
         var world = PlayableDemoScenario.Create("行者", seed, role, config);
         if (enable) ExplorationIntelligence.Enable(world, config);
         return world;
@@ -219,6 +220,29 @@ internal static class ExplorationIntelligenceTests
             }
         }
         throw new InvalidOperationException("No town cook completed an ordinary herb purchase, herb soup recipe and shop payment within seven simulated days");
+    }
+
+    private static void NaturalMortalWork()
+    {
+        var world = Opening(roleId: "mortal");
+        var engine = new SimulationEngine(world);
+        engine.SetPlayerAutonomy(true);
+        int daySeconds = world.Time!.ActionDriven!.MinutesPerDay!.Value * 60;
+        for (int day = 1; day <= 7; day++)
+        {
+            AdvanceNormalWorld(engine, day * (long)daySeconds);
+            var after = engine.Snapshot();
+            var report = after.ExplorationIntelligence!.Receipts.FirstOrDefault(receipt =>
+                receipt.ActorId == world.ControlledCharacterId && receipt.Report && receipt.Commission && receipt.Amount > 0);
+            if (report is null) continue;
+            var town = after.Settlements.Single(center => center.Id == report.CenterId);
+            Require(after.Ledger.Count(row => row.ActionId == report.ActionId && row.From == town.OrganizationId &&
+                row.To == report.ActorId && row.Quantity == report.Amount && row.Reason == "IntelligenceReportReward") == 1,
+                "A completed autonomous investigation must settle one payment from the town");
+            Console.WriteLine($"INT_MORTAL_WORK_PASS seed=12345 day={day} center={town.Id} reward={report.Amount} action={report.ActionId}");
+            return;
+        }
+        throw new InvalidOperationException("The ordinary mortal did not earn income from a town investigation in seven days");
     }
 
     private static void CookPortfolio()
