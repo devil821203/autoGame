@@ -11,6 +11,7 @@ internal static class ExplorationIntelligenceTests
         ("INT autonomous buyer hunts and receives food at the place in the player's report", AutonomousHunt),
         ("INT a cook meets demand for a second recipe and collects shop income", CookPortfolio),
         ("INT a normal town cook buys herbs from a resident, cooks soup and receives shop income", NaturalCookSupply),
+        ("INT a normal pharmacist buys fresh material and completes further paid batches", NaturalPharmacistRefill),
         ("INT a normal mortal autonomously earns the town's investigation wage", NaturalMortalWork),
         ("INT a normal disciple completes the sect's paid starter work without manual actions", NaturalDiscipleWork),
         ("INT a normal wanderer autonomously discovers and sells an uncommissioned observation", NaturalWandererReport),
@@ -224,6 +225,34 @@ internal static class ExplorationIntelligenceTests
             }
         }
         throw new InvalidOperationException("No town cook completed an ordinary herb purchase, herb soup recipe and shop payment within seven simulated days");
+    }
+
+    private static void NaturalPharmacistRefill()
+    {
+        var world = Opening(seed: 73419, roleId: "pharmacist");
+        string id = world.ControlledCharacterId;
+        var role = world.Characters.Single(actor => actor.Id == id).DemoRole!;
+        var engine = new SimulationEngine(world);
+        engine.SavePlayerStrategy(id, AutonomousPriority.Preset(role.PriorityFocus), null);
+        engine.SetPlayerAutonomy(true);
+        int daySeconds = world.Time!.ActionDriven!.MinutesPerDay!.Value * 60;
+        AdvanceNormalWorld(engine, 7L * daySeconds);
+
+        var after = engine.Snapshot();
+        var market = after.Time!.MarketOrders!;
+        var purchase = market.Fills.FirstOrDefault(fill => fill.ResourceId == "herb" && market.Orders[fill.BuyOrderId].OwnerId == id);
+        Require(purchase is not null, "The pharmacist ran out of opening ingredients without buying new herbs");
+        var ledgerByAction = after.Ledger.ToLookup(entry => entry.ActionId);
+        var delivery = ledgerByAction[purchase!.Id].Single(entry => entry.To == id && entry.Reason == "OrderGoods");
+        Require(ledgerByAction[purchase.Id].Any(entry => entry.Reason == "OrderPayment" && entry.Quantity > 0),
+            "The refill did not pay the actual herb supplier");
+        var batches = after.LifeSystem!.Receipts.Where(receipt => receipt.ActorId == id && receipt.RecipeId == "bleeding-powder").ToArray();
+        int paidAfterRefill = batches.Count(receipt => ledgerByAction[receipt.ActionId].Any(entry => entry.To == id &&
+            entry.Reason == "PaidServicePayment" && entry.Sequence > delivery.Sequence && entry.Quantity > 0));
+        Require(batches.Length >= 3 && paidAfterRefill >= 2 &&
+            after.Characters.Single(actor => actor.Id == id).LifeSkills!.PharmacyExperience > 0,
+            "The pharmacist did not return to paid production and gain experience after buying herbs");
+        Console.WriteLine($"INT_PHARMACIST_REFILL_PASS seed=73419 batches={batches.Length} paid_after_refill={paidAfterRefill} purchase={purchase.Id}");
     }
 
     private static void NaturalMortalWork()
