@@ -12,6 +12,7 @@ internal static class ExplorationIntelligenceTests
         ("INT a cook meets demand for a second recipe and collects shop income", CookPortfolio),
         ("INT a normal town cook buys herbs from a resident, cooks soup and receives shop income", NaturalCookSupply),
         ("INT a normal pharmacist buys fresh material and completes further paid batches", NaturalPharmacistRefill),
+        ("INT a normal smith surveys local ore, buys it and returns to paid forging", NaturalSmithRefill),
         ("INT a normal mortal autonomously earns the town's investigation wage", NaturalMortalWork),
         ("INT a normal disciple completes the sect's paid starter work without manual actions", NaturalDiscipleWork),
         ("INT a normal wanderer autonomously discovers and sells an uncommissioned observation", NaturalWandererReport),
@@ -253,6 +254,37 @@ internal static class ExplorationIntelligenceTests
             after.Characters.Single(actor => actor.Id == id).LifeSkills!.PharmacyExperience > 0,
             "The pharmacist did not return to paid production and gain experience after buying herbs");
         Console.WriteLine($"INT_PHARMACIST_REFILL_PASS seed=73419 batches={batches.Length} paid_after_refill={paidAfterRefill} purchase={purchase.Id}");
+    }
+
+    private static void NaturalSmithRefill()
+    {
+        var world = Opening(seed: 73419, roleId: "smith");
+        string id = world.ControlledCharacterId;
+        var role = world.Characters.Single(actor => actor.Id == id).DemoRole!;
+        var engine = new SimulationEngine(world);
+        engine.SavePlayerStrategy(id, AutonomousPriority.Preset(role.PriorityFocus), null);
+        engine.SetPlayerAutonomy(true);
+        int daySeconds = world.Time!.ActionDriven!.MinutesPerDay!.Value * 60;
+        AdvanceNormalWorld(engine, 7L * daySeconds);
+
+        var after = engine.Snapshot();
+        var observation = after.ExplorationIntelligence!.Observations.FirstOrDefault(fact =>
+            fact.Observer == id && fact.Field == IntelligenceField.Ore && fact.SurveyActionId is not null);
+        Require(observation is not null, "The smith's autonomous survey never produced first-hand ore intelligence");
+        var survey = after.Events.Single(entry => entry.ActionId == observation!.SurveyActionId && entry.Kind == "IntelligenceSurveyed");
+        Require(observation!.Amount == 0 && survey.Detail == $"{id}:{observation.Cell}:Ore:0",
+            "The initial survey did not preserve the observed empty shop as a known zero");
+        var ore = after.Ledger.FirstOrDefault(entry => entry.To == id && entry.ResourceId == "mineral" &&
+            entry.Reason == "SettlementShopGoods" && entry.Sequence > survey.Sequence);
+        Require(ore is not null && after.Ledger.Any(entry => entry.ActionId == ore.ActionId && entry.From == id &&
+            entry.Reason == "SettlementShopPayment" && entry.Quantity > 0), "The smith did not buy ore after the shop replenished");
+        var refinery = after.LifeSystem!.Receipts.FirstOrDefault(receipt => receipt.ActorId == id &&
+            receipt.RecipeId == "refine-iron" && receipt.Tick > ore!.Tick);
+        Require(refinery is not null && after.LifeSystem.Receipts.Any(receipt => receipt.ActorId == id &&
+            receipt.RecipeId == "iron-sword" && receipt.Tick > refinery.Tick && after.Ledger.Any(entry =>
+                entry.ActionId == receipt.ActionId && entry.To == id && entry.Reason == "PaidServicePayment" && entry.Quantity > 0)),
+            "The smith did not refine the purchased ore and return to paid sword making");
+        Console.WriteLine($"INT_SMITH_REFILL_PASS seed=73419 survey={observation!.Id} purchase={ore!.ActionId} refine={refinery!.ActionId}");
     }
 
     private static void NaturalMortalWork()
