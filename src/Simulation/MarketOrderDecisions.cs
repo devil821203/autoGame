@@ -7,6 +7,43 @@ internal static class MarketOrderDecisions
 {
     private const string MedicineListingPrefix = "medicine-listing:";
 
+    internal static ActionIntent? LocalCombatEquipment(WorldState world, CharacterState actor, DecisionSource source)
+    {
+        if (source != DecisionSource.Npc || world.ExplorationIntelligence is not { } intelligence ||
+            actor is not { Aspiration: Aspiration.Combat, Health: >= 30, Hostile: false, SeverelyInjured: false } ||
+            world.LifeSystem?.Recipes.Any(recipe => recipe.Id == "iron-sword") != true ||
+            world.Advancement?.WeaponId is not { } weapon || world.PaidServiceRules?.LaborFees.ContainsKey("iron-sword") != true ||
+            !PaidLifeServices.Need(world, actor, "iron-sword"))
+            return null;
+        if (Inventory.Balance(world, actor.Id, weapon) == 0)
+        {
+            long limit = PaidLifeServices.Quote(world, "iron-sword", ServiceMaterialSource.Provider);
+            var purchase = BuyAvailableMaterial(world, actor, source, weapon, 1, limit);
+            if (purchase is not null) return purchase with
+            {
+                DecisionDetail = "目前沒有稱手武器，依所在市集的實際掛單採買。"
+            };
+            if (actor.Health < 50 || ExplorationIntelligence.LocalCenter(world, actor) is not { } center ||
+                intelligence.Commissions.Values.Any(assignment => assignment.CenterId == center.Id &&
+                    ExplorationIntelligence.Now(world) - assignment.AcceptedAt < intelligence.Policy.FreshnessSeconds) ||
+                world.Time?.MarketOrders is not { } market ||
+                market.Settings.Rules.Venues.FirstOrDefault(venue => MarketOrders.IsAtVenue(world, actor, venue)) is not { } local ||
+                market.Knowledge.GetValueOrDefault(actor.Id)?.GetValueOrDefault(local.Id + ":" + weapon) is not { } quote ||
+                quote.ObservedAt != MarketOrders.Now(world) ||
+                ExplorationIntelligence.CommissionTarget(world, center.Id) is null)
+                return null;
+            long available = Inventory.Balance(world, actor.Id, "spirit-stone");
+            return quote.Asks.Any(ask => ask.Price > available && ask.Price <= limit)
+                ? ExplorationIntelligence.Intent(world, actor, source, ActionKind.AcceptExplorationCommission,
+                    center.Id, "intelligence", reason: "看見需要的武器但預算不足，先承接所在地的調查工作。")
+                : null;
+        }
+
+        var equip = new ActionIntent($"market-equipment:{actor.Id}:{world.NextSequence}", actor.Id,
+            actor.Id, weapon, 1, 0, source, ActionKind.EquipWeapon, "裝備自有武器，供已選擇的戰鬥目標使用。");
+        return ActionValidator.Validate(world, equip) is null ? equip : null;
+    }
+
     internal static ActionIntent? BuyAvailableMaterial(WorldState world, CharacterState actor, DecisionSource source,
         string item, long quantity, long unitLimit, bool postBid = false)
     {
