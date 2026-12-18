@@ -40,6 +40,7 @@ public static class WorldIntegrity
         }
         var processedIntents = reuseAdvanceIndexes && world.ProcessedIntentIndex is { } intentIndex &&
             intentIndex.Count == world.ProcessedIntentIds.Count ? intentIndex : world.ProcessedIntentIds.ToHashSet(StringComparer.Ordinal);
+        if (!reuseAdvanceIndexes) ExplorationIntelligence.ValidateSnapshot(world, characters, processedIntents);
         ILookup<string, LedgerEntry>? ledgerIndex = null;
         ILookup<string, LedgerEntry> GetLedgerByAction() => ledgerIndex ??= world.Ledger.ToLookup(
             entry => entry.ActionId ?? throw new InvalidDataException("Missing ledger action ID."),

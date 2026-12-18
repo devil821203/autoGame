@@ -691,6 +691,8 @@ if (!args.Any(a => a.EndsWith("-only", StringComparison.Ordinal)))
 if (!args.Any(a => a.EndsWith("-only", StringComparison.Ordinal)))
     allTests = allTests.Concat(DemoEssenceTests.Cases).ToArray();
 if (args.Contains("--essence-only")) allTests = DemoEssenceTests.Cases;
+if (!args.Any(a => a.EndsWith("-only", StringComparison.Ordinal))) allTests = allTests.Concat(ExplorationIntelligenceTests.Cases).ToArray();
+if (args.Contains("--int-only")) allTests = ExplorationIntelligenceTests.Cases;
 if (args.Contains("--w9-current-saves"))
 {
     var migrations = PersistenceMigrationTests.Cases.Select(t => t.Name).ToHashSet(StringComparer.Ordinal);

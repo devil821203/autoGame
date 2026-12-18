@@ -1633,6 +1633,7 @@ public partial class Main : Control
             if (normalGame && (world.Time?.ActionDriven is null ||
                 !world.Characters.Any(actor => actor.Id == world.ControlledCharacterId && actor.DemoRole is not null)))
                 throw new InvalidOperationException("此世界需在開發者沙盒中讀取。請選擇從正常遊戲建立的存檔。");
+            if (normalGame) ExplorationIntelligence.Enable(world, GameConfiguration.Find());
             var restored = new SimulationEngine(world);
             engine = restored;
             hexMap.Canvas.ResetAvatarPosition();
@@ -1694,7 +1695,7 @@ public partial class Main : Control
     private DemoSoundscape? demoSound;
     private void SubmitTracked(ActionIntent intent)
     {
-        if (normalGame && intent.Kind != ActionKind.SetOrganizationPolicy) return;
+        if (normalGame && intent.Kind != ActionKind.SetOrganizationPolicy && !ExplorationIntelligence.Handles(intent.Kind)) return;
         demoSound?.Operate();
         var world = engine.Snapshot();
         hexMap.Canvas.ClearSettledWork();
@@ -1709,7 +1710,7 @@ public partial class Main : Control
         try { result = engine.ExecutePlayerActivity(intent); }
         catch (Exception e) { paused = true; notice.Text = "活動未執行：" + e.Message; return; }
         paused = true;
-        notice.Text = result.Accepted && normalGame ? "宗門政策已套用。" :
+        notice.Text = result.Accepted && normalGame ? (ExplorationIntelligence.Handles(intent.Kind) ? "情報操作已結算。" : "宗門政策已套用。") :
             result.Accepted ? "指令已執行，請查看結果並下達下一個指令。" : result.Reason;
         var after = engine.Snapshot();
         ObserveCharacter(after);

@@ -13,11 +13,12 @@ public partial class KnownWorldOverview : Control
 
     public void Refresh(WorldState world, CharacterState player)
     {
-        var known = HexTravelKnowledge.Observe(world, player.Id, HexMapPanel.NormalSightRadius);
+        var known = world.ExplorationIntelligence is null ? HexTravelKnowledge.Observe(world, player.Id, HexMapPanel.NormalSightRadius) :
+            ExplorationIntelligence.Known(world, player.Id, IntelligenceField.Geography).Select(fact => fact.Cell).ToHashSet();
         var topology = world.HexMap?.Regional;
         regions = topology?.Regions.Where(region => known.Contains(region.Town)).ToArray() ?? [];
         var ids = regions.Select(region => region.Id).ToHashSet(StringComparer.Ordinal);
-        routes = topology?.Routes.Where(route => ids.Contains(route.FromRegion) && ids.Contains(route.ToRegion) &&
+        routes = world.ExplorationIntelligence is not null ? [] : topology?.Routes.Where(route => ids.Contains(route.FromRegion) && ids.Contains(route.ToRegion) &&
             known.Contains(route.From) && known.Contains(route.To)).ToArray() ?? [];
         currentRegion = player.RegionId;
         QueueRedraw();

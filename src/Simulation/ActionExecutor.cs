@@ -38,6 +38,7 @@ internal static class ActionExecutor
         if (intent.Kind == ActionKind.HuntSmallGame) { DemoWildHuntingActions.Resolve(world, intent); return; }
         if (intent.Kind == ActionKind.GatherWildFood) { DemoForageActions.Resolve(world, intent); return; }
         if (intent.Kind == ActionKind.EatFood) { DemoEssenceActions.Eat(world, intent); return; }
+        if (ExplorationIntelligence.Handles(intent.Kind)) { ExplorationIntelligence.Execute(world, intent); return; }
         if (DemoCropActions.Handles(intent.Kind)) { DemoCropActions.Execute(world, intent); return; }
         if (intent.Kind == ActionKind.ChangeAttachedResidence) { DemoAttachedVillages.ChangeResidence(world, intent); return; }
         if (DemoHomeStorage.Handles(intent.Kind)) { DemoHomeStorage.Execute(world, intent); return; }

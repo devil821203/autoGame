@@ -30,11 +30,12 @@ public partial class Main
             bool sceneCase = OS.GetCmdlineUserArgs().Contains("--ui-v1-scene-check");
             bool discipleCase = OS.GetCmdlineUserArgs().Contains("--ui-role-disciple");
             bool naturalBattleCase = OS.GetCmdlineUserArgs().Contains("--ui-natural-battle");
+            bool intelligenceCase = OS.GetCmdlineUserArgs().Contains("--ui-intelligence");
             if (sceneCase)
                 roles.Select(Array.FindIndex(startingRoles, role => role.Id == "sect-leader"));
             if (discipleCase)
                 roles.Select(Array.FindIndex(startingRoles, role => role.Id == "disciple"));
-            if (naturalBattleCase)
+            if (naturalBattleCase || intelligenceCase)
                 roles.Select(Array.FindIndex(startingRoles, role => role.Id == "wanderer"));
             Press(fixedWorld);
             await Layout();
@@ -63,6 +64,12 @@ public partial class Main
             hexMap.ResetObservation(opening);
             Press(ControlButton("播放"));
             GD.Print($"NORMAL_MAP_DISCOVERY_PASS role={opening.Characters.Single(person => person.Id == opening.ControlledCharacterId).DemoRole?.Id} visible={known.Count} town={town.Name}");
+            if (intelligenceCase)
+            {
+                await VerifyIntelligence(ControlButton, Press);
+                GetTree().Quit();
+                return;
+            }
             if (naturalBattleCase)
             {
                 await VerifyNaturalBattle(ControlButton, Press);
@@ -282,6 +289,50 @@ public partial class Main
             GD.PushError(error.ToString());
             GetTree().Quit(1);
         }
+    }
+
+    private async Task VerifyIntelligence(Func<string, Button> button, Action<Button> press)
+    {
+        press(button("暫停"));
+        press(button("任務"));
+        var opening = engine.Snapshot();
+        string player = opening.ControlledCharacterId;
+        var actor = opening.Characters.Single(person => person.Id == player);
+        var center = ExplorationIntelligence.LocalCenter(opening, actor) ?? throw new InvalidOperationException("開局未到任務中心。");
+        var target = ExplorationIntelligence.CommissionTarget(opening, center.Id) ?? throw new InvalidOperationException("城鎮未發布探索委託。");
+        if (ExplorationIntelligence.Known(opening, player, target, IntelligenceField.Food) is not null)
+            throw new InvalidOperationException("探索委託曝光未取得的糧食情報。");
+        press(button("承接探索委託"));
+        if (!engine.Snapshot().ExplorationIntelligence!.Commissions.ContainsKey(player))
+            throw new InvalidOperationException("正式 UI 承接探索委託失敗。" + notice.Text);
+        press(button("4×"));
+        press(button("播放"));
+
+        IntelligenceReceipt? receipt = null;
+        for (int attempt = 0; attempt < 160 && receipt is null; attempt++)
+        {
+            await ToSignal(GetTree().CreateTimer(.25), SceneTreeTimer.SignalName.Timeout);
+            receipt = engine.Snapshot().ExplorationIntelligence!.Receipts.FirstOrDefault(row => row.ActorId == player && row.Commission);
+        }
+        if (receipt is null) throw new InvalidOperationException("正式新局沒有自行探索及返回回報。");
+        press(button("暫停"));
+        Render();
+        var result = engine.Snapshot();
+        if (result.Ledger.Count(row => row.ActionId == receipt.ActionId && row.From == center.OrganizationId && row.To == player &&
+                row.ResourceId == "spirit-stone" && row.Quantity == receipt.Amount) != 1 ||
+            !journal.DisplayText.Contains("已收受回報", StringComparison.Ordinal))
+            throw new InvalidOperationException("探索回報未呈現紀事或正式的城鎮付款。");
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        if (GetViewport().GetTexture().GetImage().SavePng(ProjectSettings.GlobalizePath("user://intelligence.png")) != Error.Ok)
+            throw new InvalidOperationException("無法保存任務中心視窗。");
+        press(button("設定"));
+        press(button("儲存進度"));
+        string saved = WorldCodec.Digest(engine.Snapshot());
+        press(button("讀取存檔…"));
+        savePicker.EmitSignal(FileDialog.SignalName.FileSelected, lastSave!);
+        savePicker.Hide();
+        if (saved != WorldCodec.Digest(engine.Snapshot())) throw new InvalidOperationException("回報與獎勵未正確讀回。");
+        GD.Print($"NORMAL_INTELLIGENCE_PASS center={center.Id} reward={receipt.Amount} elapsed={engine.WorldTimeSeconds}");
     }
 
     private async Task VerifyNaturalBattle(Func<string, Button> button, Action<Button> press)

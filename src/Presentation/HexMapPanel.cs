@@ -6,7 +6,7 @@ namespace Cultivation.Presentation;
 
 public partial class HexMapPanel : VBoxContainer
 {
-    internal const int NormalSightRadius = 3;
+    internal const int NormalSightRadius = ExplorationIntelligence.PlayerSight;
     public Func<WorldState> ReadWorld { get; set; } = null!;
     public Func<WorldState, IReadOnlySet<HexCoord>>? ReadKnownCells { get; set; }
     public event Action<ActionIntent>? Requested;
@@ -378,7 +378,9 @@ public partial class HexMapPanel : VBoxContainer
     private string Target(WorldState w) => Target(w, Selection!.Value);
     private static string Target(WorldState w, HexCoord cell) => w.HexMap!.Regional is not null ? cell.ToString() : w.HexMap.Tiles.Single(t => t.Coord == cell).PlaceId ?? cell.ToString();
     private IReadOnlySet<HexCoord>? KnownCells(WorldState world) => ObservationOnly
-        ? HexTravelKnowledge.Observe(world, world.ControlledCharacterId, NormalSightRadius) : ReadKnownCells?.Invoke(world) ??
+        ? world.ExplorationIntelligence is null ? HexTravelKnowledge.Observe(world, world.ControlledCharacterId, NormalSightRadius) :
+            ExplorationIntelligence.Known(world, world.ControlledCharacterId, IntelligenceField.Geography).Select(fact => fact.Cell).ToHashSet()
+        : ReadKnownCells?.Invoke(world) ??
         (world.Characters.Any(actor => actor.DemoRole is not null) || knowledgeBox.ButtonPressed
             ? HexTravelKnowledge.Observe(world, world.ControlledCharacterId) : null);
     private bool IsKnown(WorldState world, HexCoord cell) => KnownCells(world)?.Contains(cell) ?? true;
@@ -615,13 +617,17 @@ public partial class HexMapPanel : VBoxContainer
         {
             var player = w.Characters.Single(character => character.Id == w.ControlledCharacterId);
             var here = map is null ? default : HexNavigation.Position(map, player);
-            var town = map?.Sites.Where(site => (site.Kind is SiteKind.Town or SiteKind.City) &&
-                    canvas.KnownCells?.Contains(site.Anchor) == true)
-                .OrderBy(site => here.DistanceTo(site.Anchor)).ThenBy(site => site.Id, StringComparer.Ordinal).FirstOrDefault();
-            nearestTownCell = town?.Anchor;
-            nearestTown.Disabled = town is null;
-            nearestTown.Text = town is null ? "附近沒有已知城鎮" :
-                $"最近城鎮｜{town.Name} ({town.Anchor.Q}, {town.Anchor.R})｜{(here == town.Anchor ? "目前所在地" : $"相距 {here.DistanceTo(town.Anchor)} 格")}";
+            var towns = w.ExplorationIntelligence is not null
+                ? ExplorationIntelligence.Known(w, player.Id, IntelligenceField.Geography)
+                    .Where(fact => fact.Geography?.SiteKind is SiteKind.Town or SiteKind.City)
+                    .Select(fact => (Cell: fact.Cell, Name: fact.Geography!.SiteName!))
+                : (map?.Sites ?? []).Where(site => (site.Kind is SiteKind.Town or SiteKind.City) && canvas.KnownCells?.Contains(site.Anchor) == true)
+                    .Select(site => (Cell: site.Anchor, site.Name));
+            var town = towns.OrderBy(entry => here.DistanceTo(entry.Cell)).ThenBy(entry => entry.Name, StringComparer.Ordinal).FirstOrDefault();
+            nearestTownCell = town.Name is null ? null : town.Cell;
+            nearestTown.Disabled = town.Name is null;
+            nearestTown.Text = town.Name is null ? "附近沒有已知城鎮" :
+                $"最近城鎮｜{town.Name} ({town.Cell.Q}, {town.Cell.R})｜{(here == town.Cell ? "目前所在地" : $"相距 {here.DistanceTo(town.Cell)} 格")}";
         }
         canvas.SettlementInfluence.Clear();
         if (map is not null && canvas.ShowInfluence)
@@ -657,6 +663,25 @@ public partial class HexMapPanel : VBoxContainer
         }
         if (Selection is null || !map.Tiles.Any(t => t.Coord == Selection)) Selection = HexNavigation.Position(map, w.Characters.Single(c => c.Id == w.ControlledCharacterId));
         var tile = map.Tiles.Single(t => t.Coord == Selection);
+        if (ObservationOnly && w.ExplorationIntelligence is not null)
+        {
+            if (ExplorationIntelligence.Known(w, w.ControlledCharacterId, tile.Coord, IntelligenceField.Geography)?.Geography is { } geography)
+            {
+                string terrain = geography.Mountain ? "山地" : geography.Forest ? "森林" : geography.Terrain switch
+                {
+                    HexTerrain.Ocean => "海洋", HexTerrain.Lake => "湖泊", HexTerrain.Desert => "沙漠", _ => "平原"
+                };
+                details.Text = $"{tile.Coord}｜{terrain}｜{geography.SiteName ?? "野外"}";
+                foreach (var (field, label) in new[] { (IntelligenceField.Food, "糧食"), (IntelligenceField.Wildlife, "怪物") })
+                    details.Text += "\n" + (ExplorationIntelligence.Known(w, w.ControlledCharacterId, tile.Coord, field) is { } fact
+                        ? IntelligenceCenterPanel.Describe(w, fact) : $"{label}：未知");
+            }
+            else details.Text = $"選取 {tile.Coord}｜未知";
+            RefreshBookmarks(w, tile.Coord);
+            reason.Text = "";
+            canvas.Refresh(w, Selection);
+            return;
+        }
         RefreshBookmarks(w, tile.Coord);
         if (canvas.KnownCells?.Contains(tile.Coord) == false)
         {

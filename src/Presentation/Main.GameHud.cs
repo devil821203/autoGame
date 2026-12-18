@@ -15,6 +15,7 @@ public partial class Main
     private FoldableContainer hudMessages = null!;
     private TabContainer hudTabs = null!;
     private Label hudEquipment = null!, hudMissions = null!, hudOrganization = null!;
+    private IntelligenceCenterPanel intelligenceCenter = null!;
     private Button hudGearPolicy = null!;
     private Button hudBattle = null!;
     private Button hudGovernance = null!;
@@ -126,13 +127,20 @@ public partial class Main
         AddButton(navigation, "背包", () => ShowHudPage(gameInventory.GetParent<Control>()));
         hudEquipment = AddGameObservation(tabs, "裝備");
         hudMissions = AddGameObservation(tabs, "任務");
+        var missionPage = hudMissions.GetParent<Control>();
+        var missionSections = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        missionPage.AddChild(missionSections);
+        hudMissions.Reparent(missionSections);
+        intelligenceCenter = new IntelligenceCenterPanel { ReadWorld = () => engine.Snapshot() };
+        missionSections.AddChild(intelligenceCenter);
+        intelligenceCenter.Requested += intent => { SubmitTracked(intent); Render(); };
         hudOrganization = AddGameObservation(tabs, "宗門");
         AddButton(navigation, "裝備", () => ShowHudPage(hudEquipment.GetParent<Control>()));
         hudGearPolicy = AddButton(navigation, "裝備鎖定", OpenEquipmentPolicy);
         AddButton(navigation, "功法", () => ShowHudPage(mortalCultivation));
         AddButton(navigation, "仙廚", () => ShowHudPage(lifeSkills));
         AddButton(navigation, "自主策略", OpenAutonomousPriorities);
-        AddButton(navigation, "任務", () => ShowHudPage(hudMissions.GetParent<Control>()));
+        AddButton(navigation, "任務", () => ShowHudPage(missionPage));
         AddButton(navigation, "關係", () => ShowHudPage(gameRelations.GetParent<Control>()));
         AddButton(navigation, "宗門", () => ShowHudPage(hudOrganization.GetParent<Control>()));
         hudGovernance = AddButton(navigation, "治理政策", () =>
@@ -270,8 +278,11 @@ public partial class Main
         if (!hudBattle.Visible && boardBattlePanel.IsVisibleInTree())
             ShowHudPage(hexMap, refresh: false);
         if (hudMissions.IsVisibleInTree())
+        {
             hudMissions.Text = FormatGameList(world.Missions.Where(mission => mission.IsAcceptedBy(player.Id))
                 .Select(mission => $"{world.Items.FirstOrDefault(item => item.Id == mission.ResourceId)?.Name ?? mission.ResourceId}　{mission.Delivered}/{mission.Required}"), "目前沒有已接受的任務。");
+            intelligenceCenter.Refresh(world, player);
+        }
         if (hudOrganization.IsVisibleInTree())
         {
             var organization = world.Organizations.FirstOrDefault(item => item.Id == player.OrganizationId);

@@ -167,6 +167,14 @@ try {
     Invoke-WindowCase -Name 'ui-role-disciple' -Resolution '1280x720' -Marker 'NORMAL_DISCIPLE_PASS' -Options @('--normal-game-smoke', '--ui-role-disciple')
     $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox 'profile-ui-natural-battle')).FullName
     Invoke-WindowCase -Name 'ui-natural-battle' -Resolution '1280x720' -Marker 'NORMAL_NATURAL_BATTLE_PASS' -Options @('--normal-game-smoke', '--ui-natural-battle')
+    foreach ($resolution in @('1280x720', '1920x1080')) {
+        $case = "ui-intelligence-$resolution"
+        $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox "profile-$case")).FullName
+        Invoke-WindowCase -Name $case -Resolution $resolution -Marker 'NORMAL_INTELLIGENCE_PASS' -Options @('--normal-game-smoke', '--ui-intelligence')
+        $image = Get-ChildItem -LiteralPath $env:APPDATA -Filter 'intelligence.png' -File -Recurse | Select-Object -First 1
+        if (!$image) { throw "未保存情報介面截圖 $case" }
+        Copy-Item -LiteralPath $image.FullName -Destination (Join-Path $logs "$case.png")
+    }
     foreach ($name in $cases.Keys) {
         $env:APPDATA = (New-Item -ItemType Directory (Join-Path $sandbox ('profile-' + $name))).FullName
         $developerCase = $name -in @('event-decisions-smoke', 'market-orders-smoke', 'external-market-smoke', 'settlement-smoke', 'regional-world-smoke', 'player-control-smoke', 'method-smoke', 'board-battle-smoke', 'phase2-smoke', 'settlement-management-smoke', 'organization-labor-smoke', 'w8-construction-smoke', 'specialists-smoke', 'social-smoke', 'governance-smoke', 'sect-facility-smoke', 'combat-smoke', 'character-follow-smoke', 'character-attributes-smoke', 'life-skills-smoke')

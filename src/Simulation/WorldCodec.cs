@@ -59,7 +59,7 @@ public static class WorldCodec
             }
             if (info.Type != typeof(WorldState)) return;
             foreach (var property in info.Properties)
-                if (property.Name is nameof(WorldState.Events) or nameof(WorldState.Ledger) or nameof(WorldState.ProcessedIntentIds) or nameof(WorldState.Characters))
+                if (property.Name is nameof(WorldState.Events) or nameof(WorldState.Ledger) or nameof(WorldState.ProcessedIntentIds) or nameof(WorldState.Characters) or nameof(WorldState.ExplorationIntelligence))
                     property.ShouldSerialize = static (_,_) => false;
         });
         return new JsonSerializerOptions { TypeInfoResolver = resolver };
@@ -92,6 +92,22 @@ public static class WorldCodec
         WorldEventText.Share(world, clone);
         clone.Ledger = world.Ledger is null ? null! : new(world.Ledger);
         clone.ProcessedIntentIds = world.ProcessedIntentIds is null ? null! : new(world.ProcessedIntentIds);
+        if (world.ExplorationIntelligence is { } intelligence)
+        {
+            var copy = new ExplorationIntelligenceState
+            {
+                Policy = intelligence.Policy,
+                Observations = new(intelligence.Observations),
+                People = intelligence.People.ToDictionary(pair => pair.Key,
+                    pair => new Dictionary<string, IntelligenceReference>(pair.Value, StringComparer.Ordinal), StringComparer.Ordinal),
+                Centers = intelligence.Centers.ToDictionary(pair => pair.Key,
+                    pair => new Dictionary<string, int>(pair.Value, StringComparer.Ordinal), StringComparer.Ordinal),
+                Commissions = new(intelligence.Commissions, StringComparer.Ordinal),
+                Receipts = new(intelligence.Receipts)
+            };
+            foreach (var pair in intelligence.SharedGeography) copy.SharedGeography.Add(pair.Key, pair.Value);
+            clone.ExplorationIntelligence = copy;
+        }
 
         clone.Characters = world.Characters is null ? null! : world.Characters.Select(CloneCharacter).ToList();
         if (world.Time is { } time)

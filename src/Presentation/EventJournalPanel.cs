@@ -74,8 +74,10 @@ public partial class EventJournalPanel : VBoxContainer
             .Select(action => action.Id).ToHashSet(StringComparer.Ordinal) : null;
         bool OwnEssenceEvent(WorldEvent e) => (e.Kind is "FoodEaten" or "TrainingEssenceSpent") &&
             e.Detail.StartsWith(actorPrefix, StringComparison.Ordinal);
+        bool OwnIntelEvent(WorldEvent e) => (e.Kind is "IntelligenceSurveyed" or "IntelligenceReported" or "IntelligenceAcquired" or "ExplorationCommissionAccepted") &&
+            e.Detail.StartsWith(actorPrefix, StringComparison.Ordinal);
         bool IsPlaySessionEvent(WorldEvent e) => IncludePlaySessionEvents &&
-            (e.Kind == "DayStarted" || OwnEssenceEvent(e) ||
+            (e.Kind == "DayStarted" || OwnEssenceEvent(e) || OwnIntelEvent(e) ||
              (e.Kind is "MissionAccepted" or "MissionDelivered") && e.Detail.StartsWith(actorPrefix, StringComparison.Ordinal) ||
              ownActions?.Contains(e.ActionId) == true && GameEventName(e.Kind) != e.Kind);
 
@@ -96,7 +98,7 @@ public partial class EventJournalPanel : VBoxContainer
             matchCount++;
             if (shown.Count < DisplayLimit) shown.Add(entry);
         }
-        var options = IncludePlaySessionEvents ? new[] { "角色", "修練", "戰鬥", "交易", "世界" }
+        var options = IncludePlaySessionEvents ? new[] { "角色", "修練", "戰鬥", "交易", "情報", "世界" }
             : recognizedKinds.Order(StringComparer.OrdinalIgnoreCase).ToArray();
         if (!knownKinds.SequenceEqual(options, StringComparer.Ordinal))
         {
@@ -149,7 +151,9 @@ public partial class EventJournalPanel : VBoxContainer
                     entry.Kind == "ResourceRegenerated" && entry.Detail.StartsWith("grove:herb:", StringComparison.Ordinal)
                         ? map.HerbEnvironmentCell ?? HexNavigation.Resolve(map, "grove") : null;
                 if (cell is not { } location || PlayerKnowledgeOnly &&
-                    !(known ??= HexTravelKnowledge.Observe(world, world.ControlledCharacterId)).Contains(location)) continue;
+                    !(known ??= world.ExplorationIntelligence is null ? HexTravelKnowledge.Observe(world, world.ControlledCharacterId) :
+                        ExplorationIntelligence.Known(world, world.ControlledCharacterId, IntelligenceField.Geography)
+                            .Select(fact => fact.Cell).ToHashSet()).Contains(location)) continue;
                 latestLocation = location;
                 break;
             }
@@ -169,11 +173,16 @@ public partial class EventJournalPanel : VBoxContainer
         "MedicalTreatmentCompleted" => "治療完成",
         "PaidServiceCompleted" => "委託已結算",
         "LifeCrafted" => "製作完成",
+        "IntelligenceSurveyed" => "完成實地調查",
+        "IntelligenceReported" => "任務中心已收受回報並發放獎勵",
+        "IntelligenceAcquired" => "已取得城鎮情報",
+        "ExplorationCommissionAccepted" => "接受探索委託",
         _ => kind
     };
 
     private static string GameCategory(string kind)
     {
+        if (kind.StartsWith("Intelligence", StringComparison.Ordinal) || kind == "ExplorationCommissionAccepted") return "情報";
         if (kind.Contains("Training", StringComparison.Ordinal) || kind.Contains("Meditation", StringComparison.Ordinal)) return "修練";
         if (kind.Contains("Battle", StringComparison.Ordinal) || kind.Contains("Combat", StringComparison.Ordinal) ||
             kind.StartsWith("Board", StringComparison.Ordinal)) return "戰鬥";
