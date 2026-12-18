@@ -48,12 +48,21 @@ public static class WorldCodec
                         property.ShouldSerialize = static (_, _) => false;
                 return;
             }
+            if (info.Type == typeof(DemoWildHuntingState) || info.Type == typeof(DemoForageState))
+            {
+                string history = info.Type == typeof(DemoWildHuntingState) ? nameof(DemoWildHuntingState.Hunts) : nameof(DemoForageState.Harvests);
+                info.Properties.Single(property => property.Name == history).ShouldSerialize = static (_,_) => false;
+                return;
+            }
             if (info.Type == typeof(ActionRuntimeState) || info.Type == typeof(WorldTimeState))
             {
                 string collection = info.Type == typeof(ActionRuntimeState) ? nameof(ActionRuntimeState.Actions) : nameof(WorldTimeState.Charges);
                 info.Properties.Single(property => property.Name == collection).ShouldSerialize = static (_,_) => false;
                 if (info.Type == typeof(WorldTimeState))
                     info.Properties.Single(property => property.Name == nameof(WorldTimeState.Budgets))
+                        .ShouldSerialize = static (_,_) => false;
+                else
+                    info.Properties.Single(property => property.Name == nameof(ActionRuntimeState.Reservations))
                         .ShouldSerialize = static (_,_) => false;
                 return;
             }
@@ -142,12 +151,17 @@ public static class WorldCodec
                     } : null!, StringComparer.Ordinal)!;
             }
             if (time.ActionRuntime is { } runtime)
-                clone.Time.ActionRuntime!.Actions = runtime.Actions?.ToDictionary(pair => pair.Key, pair =>
+            {
+                var runtimeCopy = clone.Time.ActionRuntime!;
+                runtimeCopy.Actions = runtime.Actions?.ToDictionary(pair => pair.Key, pair =>
                 {
                     var action = pair.Value;
                     if (action is null || shareTerminalActions && ActionLifecycle.Terminal(action.Phase)) return action!;
                     return action with { Transitions = action.Transitions is null ? null! : new(action.Transitions) };
                 }, StringComparer.Ordinal)!;
+                runtimeCopy.Reservations = runtime.Reservations?.ToDictionary(pair => pair.Key,
+                    pair => pair.Value is { } reservation ? reservation with { } : null!, StringComparer.Ordinal)!;
+            }
             if (time.MarketOrders is { } market)
             {
                 var marketCopy = clone.Time.MarketOrders!;
@@ -159,6 +173,18 @@ public static class WorldCodec
         {
             clone.HexMap!.Tiles = map.Tiles is null ? null! : new(map.Tiles);
             clone.HexMap.RiverNetwork = map.RiverNetwork;
+            if (map.DemoWildHunting is { } hunting)
+                clone.HexMap.DemoWildHunting = new()
+                {
+                    Rules = clone.HexMap.DemoWildHunting!.Rules,
+                    Hunts = hunting.Hunts is null ? null! : new(hunting.Hunts)
+                };
+            if (map.DemoForage is { } forage)
+                clone.HexMap.DemoForage = new()
+                {
+                    Rules = clone.HexMap.DemoForage!.Rules,
+                    Harvests = forage.Harvests is null ? null! : new(forage.Harvests)
+                };
         }
         return clone;
     }
