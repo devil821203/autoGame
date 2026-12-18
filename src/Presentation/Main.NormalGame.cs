@@ -6,6 +6,12 @@ namespace Cultivation.Presentation;
 
 public partial class Main
 {
+    private static void ConfigureNormalGameWorld(WorldState world)
+    {
+        ExplorationIntelligence.Enable(world, GameConfiguration.Find());
+        if (world.Time is { } time) time.SummarizeDecisionDetails = true;
+    }
+
     private Label gameInventory = null!;
     private Label gameRelations = null!;
 

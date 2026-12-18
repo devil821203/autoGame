@@ -1640,7 +1640,7 @@ public partial class Main : Control
             if (normalGame && (world.Time?.ActionDriven is null ||
                 !world.Characters.Any(actor => actor.Id == world.ControlledCharacterId && actor.DemoRole is not null)))
                 throw new InvalidOperationException("此世界需在開發者沙盒中讀取。請選擇從正常遊戲建立的存檔。");
-            if (normalGame) ExplorationIntelligence.Enable(world, GameConfiguration.Find());
+            if (normalGame) ConfigureNormalGameWorld(world);
             var restored = new SimulationEngine(world);
             engine = restored;
             hexMap.Canvas.ResetAvatarPosition();

@@ -247,7 +247,7 @@ public partial class Main
         try
         {
             var world = PlayableDemoScenario.Create(characterName.Trim(), seed, role, appearanceId: appearanceId);
-            if (normalGame) ExplorationIntelligence.Enable(world, GameConfiguration.Find());
+            if (normalGame) ConfigureNormalGameWorld(world);
             var replacement = new SimulationEngine(world);
             if (normalGame)
             {

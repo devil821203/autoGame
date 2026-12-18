@@ -41,6 +41,7 @@ public partial class Main
             await Layout();
             var initial = engine.Snapshot();
             if (playableDemoMenu!.Visible || paused || !initial.PlayerAutoSchedule || initial.HexMap is null ||
+                initial.Time?.SummarizeDecisionDetails != true ||
                 initial.Characters.All(person => person.Id == initial.ControlledCharacterId) || !hexMap.IsVisibleInTree())
                 throw new InvalidOperationException("正式新局沒有建立自主運作的世界。");
             Press(ControlButton("暫停"));
