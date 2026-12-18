@@ -39,7 +39,7 @@ public static partial class ExplorationIntelligence
         if (intent.Kind == ActionKind.AcceptExplorationCommission)
             return intent.ResourceId != "intelligence" || state.Commissions.TryGetValue(actor.Id, out var accepted) &&
                 Now(world) - accepted.AcceptedAt < state.Policy.FreshnessSeconds ||
-                CommissionTarget(world, center.Id) is null || Inventory.Balance(world, center.OrganizationId, "spirit-stone") < state.Policy.ReportReward
+                CommissionTarget(world, center.Id) is null
                 ? "目前沒有可承接且有預算的探索委託。" : null;
 
         if (!int.TryParse(intent.ResourceId, NumberStyles.None, CultureInfo.InvariantCulture, out int id) || Find(state, id) is not { } fact)

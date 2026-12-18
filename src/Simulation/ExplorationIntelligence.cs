@@ -79,6 +79,10 @@ public static partial class ExplorationIntelligence
 
     public static HexCoord? CommissionTarget(WorldState world, string centerId)
     {
+        if (world.ExplorationIntelligence is not { } state ||
+            world.Settlements.FirstOrDefault(center => center.Id == centerId) is not { } center ||
+            SettlementDailyEconomy.Available(world, center, center.OrganizationId, "spirit-stone") < state.Policy.ReportReward)
+            return null;
         var path = CommissionPath(world, centerId);
         return path.Count == 0 ? null : path[^1];
     }

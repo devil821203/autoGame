@@ -10,6 +10,7 @@ internal static class ExplorationIntelligenceTests
         ("INT normal commission discovers, reports, and sells without exposing its location before purchase", CommissionAndTrade),
         ("INT autonomous buyer hunts and receives food at the place in the player's report", AutonomousHunt),
         ("INT free public map acquisition changes one character without currency or resource knowledge", PublicAccess),
+        ("INT a town cannot post a reward using money reserved for its next level", CommissionReserve),
         ("INT observation and catalog references survive JSON and SQLite without exposing live values", SnapshotAndPersistence),
         ("INT legacy travel preserves visited terrain without exposing an unseen site's details", LegacyTravel)
     ];
@@ -166,6 +167,26 @@ internal static class ExplorationIntelligenceTests
             }
         }
         throw new InvalidOperationException("No autonomous buyer reached and collected food at the player's reported site");
+    }
+
+    private static void CommissionReserve()
+    {
+        var world = Opening();
+        var actor = world.Characters.Single(person => person.Id == world.ControlledCharacterId);
+        var center = ExplorationIntelligence.LocalCenter(world, actor)!;
+        Require(ExplorationIntelligence.CommissionTarget(world, center.Id) is not null, "The normal town should have a funded commission");
+        long treasury = Inventory.Balance(world, center.OrganizationId, "spirit-stone");
+        var rules = world.SettlementRules!;
+        world.SettlementRules = rules with
+        {
+            Levels = rules.Levels.Select(level => level.Level == center.Level + 1 ? level with { Stones = treasury } : level).ToList()
+        };
+        Require(SettlementDailyEconomy.Available(world, center, center.OrganizationId, "spirit-stone") == 0,
+            "The reserve fixture should have a funded treasury with no available reward");
+        Require(ExplorationIntelligence.CommissionTarget(world, center.Id) is null &&
+            ExplorationIntelligence.Validate(world, actor, ExplorationIntelligence.Intent(world, actor, DecisionSource.Player,
+                ActionKind.AcceptExplorationCommission, center.Id, "intelligence")) is not null,
+            "A town offered a reward funded only by its protected reserve");
     }
 
     private static void LegacyTravel()
