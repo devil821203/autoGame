@@ -186,12 +186,19 @@ internal static class AutonomousDecisions
                     MarketOrderDecisions.SectHerbOrder(w, actor, source), DemoMarketTransport.SectHerbReplenishment(w, actor, source),
                     MarketOrderDecisions.LocalMaterialOrder(w, actor, source),
                     MarketOrderDecisions.RestockHerbs(w, actor, source),
-                    DemoMarketTransport.Choose(w, actor, source), DemoMarketTransport.Survey(w, actor, source),
-                    ExplorationIntelligence.SpecialistProcurement(w, actor, source),
-                    DemoSmallGameDecisions.Choose(w, actor, source)
+                    DemoMarketTransport.Choose(w, actor, source), DemoMarketTransport.Survey(w, actor, source)
                 ];
                 foreach (var option in options.OfType<ActionIntent>())
                     Offer(new(option, 0, option.DecisionDetail ?? "Autonomous work"));
+                if (ExplorationIntelligence.SpecialistProcurement(w, actor, source) is { } supplies)
+                {
+                    var purpose = supplies.Kind is ActionKind.Travel or ActionKind.SurveyIntelligence
+                        ? actor.TestProfession == TestProfession.Pharmacist ? AutonomousActionCategory.Gathering : AutonomousActionCategory.Work
+                        : AutonomousActionCategories.For(supplies.Kind);
+                    Offer(new ScoredAction(supplies, 0, supplies.DecisionDetail!) { RoutePurpose = purpose });
+                }
+                if (DemoSmallGameDecisions.Choose(w, actor, source) is { } hunt)
+                    Offer(new(hunt, 0, hunt.DecisionDetail ?? "Autonomous work"));
             }
             else if ((MarketOrderDecisions.SectHerbOrder(w, actor, source) ?? DemoMarketTransport.SectHerbReplenishment(w, actor, source) ??
                 MarketOrderDecisions.LocalMaterialOrder(w, actor, source) ??
