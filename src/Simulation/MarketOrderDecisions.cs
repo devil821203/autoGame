@@ -7,16 +7,17 @@ internal static class MarketOrderDecisions
 {
     private const string MedicineListingPrefix = "medicine-listing:";
 
-    internal static ActionIntent? LocalCombatEquipment(WorldState world, CharacterState actor, DecisionSource source)
+    internal static ActionIntent? LocalWeaponSupply(WorldState world, CharacterState actor, DecisionSource source)
     {
         if (source != DecisionSource.Npc || world.ExplorationIntelligence is not { } intelligence ||
-            actor is not { Aspiration: Aspiration.Combat, Health: >= 30, Hostile: false, SeverelyInjured: false } ||
+            actor is not { Health: >= 30, Hostile: false, SeverelyInjured: false, EquippedWeaponId: null, CraftedWeaponId: null } ||
             world.LifeSystem?.Recipes.Any(recipe => recipe.Id == "iron-sword") != true ||
             world.Advancement?.WeaponId is not { } weapon || world.PaidServiceRules?.LaborFees.ContainsKey("iron-sword") != true ||
             !PaidLifeServices.Need(world, actor, "iron-sword"))
             return null;
         if (Inventory.Balance(world, actor.Id, weapon) == 0)
         {
+            if (actor.DemoLocationId != "town") return null;
             long limit = PaidLifeServices.Quote(world, "iron-sword", ServiceMaterialSource.Provider);
             var purchase = BuyAvailableMaterial(world, actor, source, weapon, 1, limit);
             if (purchase is not null) return purchase with

@@ -121,7 +121,7 @@ internal static class AutonomousDecisions
                 continue;
             if (DemoEssenceActions.Replenish(w, actor, source).Any(intent => QueuePriority(intent, intent.DecisionDetail!)))
                 continue;
-            if (MarketOrderDecisions.LocalCombatEquipment(w, actor, source) is { } equipmentPurchase &&
+            if (MarketOrderDecisions.LocalWeaponSupply(w, actor, source) is { } equipmentPurchase &&
                 QueuePriority(equipmentPurchase, equipmentPurchase.DecisionDetail!))
                 continue;
             if (actor.AutonomousPriorities?.Any(priority => priority.Category == AutonomousActionCategory.Trade && !priority.Enabled) != true &&
