@@ -60,16 +60,22 @@ internal static class DemoMarketTransport
                     return trip;
                 continue;
             }
-            if (local is not null && currentQuote &&
-                MarketOrderDecisions.BuyAvailableMaterial(world, actor, source, quote.ResourceId, 1, bid.Price - 1) is { } buy)
-                return buy with { DecisionDetail = "依本人兩地見聞按價差採購一份貨物，再決定運送或保留。" };
-            if (local is not null && currentQuote && ExplorationIntelligence.LocalCenter(world, actor) is { } center &&
+            if (local is null) continue;
+            var pastSale = currentQuote ? null : market.Fills.LastOrDefault(fill => fill.VenueId == quote.VenueId &&
+                fill.ResourceId == quote.ResourceId && market.Orders[fill.SellOrderId].OwnerId == actor.Id);
+            long priceCeiling = currentQuote ? bid.Price - 1 : Math.Min(bid.Price - 1, (pastSale?.UnitPrice ?? 0) - 1);
+            if (priceCeiling <= 0) continue;
+            string purchaseReason = currentQuote ? "比較本人已查詢的兩地行情，按價差補進一份貨物。" :
+                "依本人過去的實際成交小量補貨，抵達市集後再確認目前售價。";
+            if (MarketOrderDecisions.BuyAvailableMaterial(world, actor, source, quote.ResourceId, 1, priceCeiling) is { } buy)
+                return buy with { DecisionDetail = purchaseReason };
+            if (ExplorationIntelligence.LocalCenter(world, actor) is { } center &&
                 world.SettlementRules?.Prices.FirstOrDefault(price => price.Item == quote.ResourceId) is { Sell: > 0 } shelfPrice)
             {
                 var shopBuy = new ActionIntent($"merchant-shop:{actor.Id}:{world.NextSequence}", actor.Id,
                     center.Id, quote.ResourceId, 1, 0, source, ActionKind.SettlementBuy,
-                    "比較已見的外地買單與本地商舖成本後補貨。");
-                if ((Int128)shelfPrice.Sell + (SettlementShopTaxes.PurchaseQuote(world, shopBuy)?.Tax ?? 0) < bid.Price &&
+                    purchaseReason);
+                if ((Int128)shelfPrice.Sell + (SettlementShopTaxes.PurchaseQuote(world, shopBuy)?.Tax ?? 0) <= priceCeiling &&
                     ActionValidator.Validate(world, shopBuy) is null)
                     return shopBuy;
             }
