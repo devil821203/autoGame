@@ -680,7 +680,8 @@ public partial class HexMapPanel : VBoxContainer
                 {
                     HexTerrain.Ocean => "海洋", HexTerrain.Lake => "湖泊", HexTerrain.Desert => "沙漠", _ => "平原"
                 };
-                details.Text = $"{tile.Coord}｜{terrain}｜{geography.SiteName ?? (geography.TerrainOnly ? "地點未確認" : "野外")}";
+                details.Text = $"{tile.Coord}｜{terrain}｜{geography.SiteName ??
+                    (geography.HerbGroveLandmark ? "藥林地標" : geography.TerrainOnly ? "地點未確認" : "野外")}";
             }
             else details.Text = $"選取 {tile.Coord}｜地形與地點未知";
             var knownDetails = KnownDetails(w, tile.Coord).ToDictionary(fact => fact.Field);

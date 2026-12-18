@@ -95,6 +95,8 @@ internal static class MarketOrderDecisions
                     source, ActionKind.Travel, reason);
         var gather = new ActionIntent($"herb-restock:{actor.Id}:{w.NextSequence}", actor.Id, "grove", "herb", 1, 0,
             source, ActionKind.Gather, "採集本區實有藥材，補足上次交貨量");
+        ActionIntent? SeekHerbs() => ExplorationIntelligence.HerbCandidates(w, actor, source)
+            .FirstOrDefault(intent => ActionValidator.Validate(w, intent) is null);
         if(position==region.Resource)
         {
             if (previous is null && observed is null) return null;
@@ -104,7 +106,10 @@ internal static class MarketOrderDecisions
             long target = voluntarySupply ? reserve + 1 : previous?.Quantity ?? 1;
             if (quoteStillUseful && herbs < target && ActionValidator.Validate(w, gather) is null) return gather;
             if (herbs > 0) return Travel(region.Town, "攜帶已採的藥材返回市集");
-            return !quoteStillUseful || Inventory.Balance(w, region.ResourceOwner, "herb") == 0
+            bool depleted = usesIntelligence
+                ? ExplorationIntelligence.Known(w, actor.Id, position, IntelligenceField.Herbs) is { Amount: 0 }
+                : Inventory.Balance(w, region.ResourceOwner, "herb") == 0;
+            return !quoteStillUseful || depleted
                 ? Travel(region.Town, !quoteStillUseful ? "所見買單已失效，返回市集" : "本區藥材已耗盡，返回市集")
                 : null;
         }
@@ -112,25 +117,16 @@ internal static class MarketOrderDecisions
         {
             if (observed is null && previous is null) return null;
             if (herbs > reserve) return Travel(region.Town, "沿已知路線運送藥材回市集。");
-            var lead = ExplorationIntelligence.Known(w, actor.Id, region.Resource, IntelligenceField.Herbs);
-            return lead is { Amount: > 0 } && !ExplorationIntelligence.IsStale(w, lead) &&
-                (previous is not null || observed!.ExpiresAt > MarketOrders.Now(w))
-                ? Travel(lead.Cell, "沿已知路線前往本人有情報的藥地。")
-                : null;
+            return previous is not null || observed!.ExpiresAt > MarketOrders.Now(w)
+                ? SeekHerbs()
+                : Travel(region.Town, "藥材報價已過期，回原市集更新所知需求。");
         }
         if(actor.DemoLocationId!="town" || herbs>reserve || savingsMet && !voluntarySupply ||
             !market.Orders.Values.Any(o=>o.VenueId==region.MarketOwner && o.Side==MarketOrderSide.Buy &&
                 o.ResourceId=="herb" && o.Phase==MarketOrderPhase.Open && o.ExpiresAt>MarketOrders.Now(w) && o.OwnerId!=actor.Id))
             return null;
         if ((previous is null || voluntarySupply) && !CanStartHerbSupply(w, market, actor, region)) return null;
-        if (usesIntelligence)
-        {
-            var lead = ExplorationIntelligence.Known(w, actor.Id, region.Resource, IntelligenceField.Herbs);
-            return lead is { Amount: > 0 } && !ExplorationIntelligence.IsStale(w, lead)
-                ? Travel(lead.Cell, "依本人掌握的近期藥材情報前往補貨。")
-                : ExplorationIntelligence.PurchaseCandidate(w, actor, source, IntelligenceField.Herbs,
-                    "本地市集有買單，先購買近期藥材情報。");
-        }
+        if (usesIntelligence) return SeekHerbs();
         return ActionValidator.ValidateForTravel(w, gather) is null
             ? Travel(region.Resource, "已在本地市集看見藥草需求，前往本區藥地補貨")
             : null;
@@ -245,6 +241,14 @@ internal static class MarketOrderDecisions
         if (market.Settings.Rules.DemoContinueTradeAfterSavings &&
             DemoMarketTransport.OwnedHerbReserve(w, actor, source, market) is { } herbReserve)
             materials.TryAdd("herb", herbReserve);
+        if (w.ExplorationIntelligence is not null && market.Settings.Rules.DemoOrdinaryHerbHaul &&
+            source == DecisionSource.Npc && !actor.Hostile && !actor.SeverelyInjured &&
+            actor.TestProfession == TestProfession.None)
+        {
+            long reserve = Math.Max(w.LifeSkillRules?.TreatmentHerbs ?? 0, InventoryGoal.MinimumHeld(actor, "herb"));
+            if (Inventory.Balance(w, actor.Id, "herb") > reserve)
+                materials.TryAdd("herb", reserve);
+        }
         if (DemoSmallGameDecisions.VoluntaryHideReserve(w, actor, source, market) is { } hideReserve &&
             Inventory.Balance(w, actor.Id, DemoWildHuntingActions.Hide) > 0)
             materials.TryAdd(DemoWildHuntingActions.Hide, hideReserve);

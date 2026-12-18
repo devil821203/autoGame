@@ -17,6 +17,7 @@ public sealed record ObservedGeography(HexTerrain Terrain, bool Mountain, bool F
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool HasLandmark { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool TerrainOnly { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool HasRoad { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool HerbGroveLandmark { get; init; }
 }
 public sealed record IntelligenceObservation(int Id, HexCoord Cell, IntelligenceField Field, long ObservedAt,
     string Observer, ObservedGeography? Geography = null, int? Amount = null)

@@ -127,7 +127,8 @@ public static partial class ExplorationIntelligence
                      .Where(fact => fact.Geography is { Forest: true, Mountain: false } &&
                          (Known(world, actor.Id, fact.Cell, IntelligenceField.Herbs) is not { } known ||
                           IsStale(world, known)))
-                     .OrderBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
+                     .OrderByDescending(fact => fact.Geography!.HerbGroveLandmark)
+                     .ThenBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
         {
             if (terrain.Cell == here)
                 yield return Intent(world, actor, source, ActionKind.SurveyIntelligence, here.ToString(), nameof(IntelligenceField.Herbs),
@@ -135,6 +136,22 @@ public static partial class ExplorationIntelligence
             else if (Travel(world, actor, source, terrain.Cell, "缺藥時前往已觀察、尚無近期藥材情報的林地調查。") is { } trip)
                 yield return trip;
         }
+        if (ExploreFrontier(world, actor, source, "既有見聞沒有可用藥地，沿已知道路探索尚未觀察的鄰地。") is { } frontier)
+            yield return frontier;
+    }
+
+    internal static ActionIntent? ExploreFrontier(WorldState world, CharacterState actor, DecisionSource source, string reason)
+    {
+        if (actor.HexPosition is not { } here || world.HexMap is not { } map) return null;
+        var geography = Known(world, actor.Id, IntelligenceField.Geography).ToArray();
+        var knownCells = geography.Select(fact => fact.Cell).ToHashSet();
+        var publishedCells = PublishedPositions(map.Tiles);
+        foreach (var edge in geography.Where(fact => fact.Cell != here && fact.Geography is
+                     { Mountain: false, Terrain: not (HexTerrain.Ocean or HexTerrain.Lake) } &&
+                     fact.Cell.Neighbors().Any(neighbor => publishedCells.ContainsKey(neighbor) && !knownCells.Contains(neighbor)))
+                 .OrderByDescending(fact => fact.Geography!.HasRoad).ThenBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
+            if (Travel(world, actor, source, edge.Cell, reason) is { } trip) return trip;
+        return null;
     }
 
     internal static ActionIntent? SpecialistProcurement(WorldState world, CharacterState actor, DecisionSource source)

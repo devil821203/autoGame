@@ -153,7 +153,16 @@ internal static class ExplorationIntelligenceTests
         int daySeconds = world.Time!.ActionDriven!.MinutesPerDay!.Value * 60;
         for (int day = 1; day <= 7; day++)
         {
-            engine.AdvanceTo(day * (long)daySeconds, autonomous: true);
+            long target = day * (long)daySeconds;
+            while (engine.WorldTimeSeconds < target && !engine.RequiresControlSelection)
+            {
+                long previous = engine.WorldTimeSeconds!.Value;
+                engine.AdvanceTo(target, autonomous: true);
+                if (engine.WorldTimeSeconds != previous) continue;
+                if (engine.Snapshot().BoardBattle is not { Phase: BoardBattlePhase.Active }) break;
+                engine.Step(autonomous: true);
+                if (engine.WorldTimeSeconds == previous) break;
+            }
             var after = engine.Snapshot();
             var intel = after.ExplorationIntelligence!;
             var report = intel.Receipts.FirstOrDefault(proof => proof.ActorId == actor.Id && proof.Report && proof.Commission);

@@ -262,7 +262,9 @@ public static partial class ExplorationIntelligence
         return new(tile.Terrain, tile.Mountain, tile.Forest, site?.Name, site?.Kind, site?.Id)
         {
             HasLandmark = tile.PlaceId is not null || site is not null,
-            HasRoad = RegionGeometry.HasRoad(map, tile)
+            HasRoad = RegionGeometry.HasRoad(map, tile),
+            HerbGroveLandmark = tile.Forest && tile.PlaceId is { } place &&
+                (place == "grove" || place.StartsWith("region:", StringComparison.Ordinal) && place.EndsWith(":grove", StringComparison.Ordinal))
         };
     }
 

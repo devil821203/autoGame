@@ -184,7 +184,8 @@ internal static class DemoEssenceActions
                 ExplorationIntelligence.HerbCandidates(world, actor, source)
                     .FirstOrDefault(intent => intent.Kind == ActionKind.Gather && Feasible(intent)) is { } gather)
                 return gather;
-            if (portfolio.Any(product => Owned(product) > 0) || recipes.Any(recipe => recipe.Inputs.All(input => Owned(input.Key) >= input.Value)))
+            if (portfolio.Any(product => Owned(product) > 0) || Owned("herb") > 0 ||
+                recipes.Any(recipe => recipe.Inputs.All(input => Owned(input.Key) >= input.Value)))
                 foreach (var town in ExplorationIntelligence.Known(world, actor.Id, IntelligenceField.Geography)
                              .Where(fact => fact.Geography?.SiteKind is SiteKind.Village or SiteKind.Town or SiteKind.City)
                              .OrderBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))

@@ -376,16 +376,32 @@ internal static class AutonomousDecisions
         {
             var intent = candidate.Intent;
             var destination = TravelActions.RequiredLocation(intent.Kind);
-            if (destination is null || destination == actor.DemoLocationId || HexBuildingActions.HasService(w, actor, destination) ||
-                ActionValidator.ValidateForTravel(w, intent) is not null) return candidate;
+            if (destination is null || destination == actor.DemoLocationId || HexBuildingActions.HasService(w, actor, destination))
+                return candidate;
+            ActionIntent? knownTrip = null;
+            if (w.ExplorationIntelligence is not null && w.HexMap is { } worldMap)
+            {
+                if (RegionGeometry.Resolve(worldMap, actor, destination) is not { } cell ||
+                    ExplorationIntelligence.Known(w, actor.Id, cell, IntelligenceField.Geography) is not { Geography.TerrainOnly: false })
+                    return candidate;
+                if (intent.Kind == ActionKind.Gather && intent.ResourceId == "herb" &&
+                    (ExplorationIntelligence.Known(w, actor.Id, cell, IntelligenceField.Herbs) is not { Amount: > 0 } herbs ||
+                        ExplorationIntelligence.IsStale(w, herbs)))
+                    return candidate;
+                knownTrip = ExplorationIntelligence.TravelToward(w, actor, intent.Source, cell,
+                    $"按本人所知前往可執行 {intent.Kind} 的地點。");
+                if (knownTrip is null) return candidate;
+            }
+            if (ActionValidator.ValidateForTravel(w, intent) is not null) return candidate;
+            string tripTarget = knownTrip?.TargetId ?? destination;
             travelTimes ??= new();
             int penalty = DemoTravelLoad.For(w, actor)?.Burden?.StepTicks ?? 0;
-            var trip = (actor.RegionId, actor.DemoLocationId, actor.HexPosition, destination, penalty);
+            var trip = (actor.RegionId, actor.DemoLocationId, actor.HexPosition, tripTarget, penalty);
             if (!travelTimes.TryGetValue(trip, out long ticks))
             {
                 ticks = w.HexMap is { } map
-                    ? (travelEstimator ??= new(map, recordPathTicks)).Estimate(actor, destination, penalty)
-                    : HexNavigation.Duration(w, actor, destination);
+                    ? (travelEstimator ??= new(map, recordPathTicks)).Estimate(actor, tripTarget, penalty)
+                    : HexNavigation.Duration(w, actor, tripTarget);
                 travelTimes.Add(trip, ticks);
             }
             if (ticks == long.MaxValue) return candidate;
@@ -394,8 +410,9 @@ internal static class AutonomousDecisions
                 long remaining = w.Missions.Single(mission => mission.Id == missionId).DeadlineTick - w.Clock.Tick;
                 if (remaining <= 2 || ticks >= remaining - 2) return candidate;
             }
-            return new ScoredAction(new(intent.Id, actor.Id, destination, "travel", 1, 0, intent.Source, ActionKind.Travel),
+            return new ScoredAction(knownTrip ?? new(intent.Id, actor.Id, destination, "travel", 1, 0, intent.Source, ActionKind.Travel),
                 candidate.Score / (1 + ticks / (double)w.Rules.PlanLifetimeTicks),
+                knownTrip?.DecisionDetail ??
                 $"為{intent.Kind}前往{destination}，旅行{ticks} Tick；依計畫期限折算旅行成本，抵達後重評。{candidate.Reason}")
                 { RoutePurpose = Category(candidate), RouteYield = InventoryYield(intent) };
         }
