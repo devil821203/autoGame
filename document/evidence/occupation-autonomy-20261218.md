@@ -54,9 +54,30 @@
 
 商人種子 73419 的 30 日早期結果是 167 次實際移動、29 不重複地塊。新增角色決策追蹤後重現交換 `hex:15:10` 與 `hex:16:10`。青雲谷一側評估探索，跨入青石原後舊的區域分支略過探索，改以曾見的獸皮買盤折返。本次續作修正跨區後評估的候選、依真實可達路徑選擇前沿，以及將運貨路線保留在玩家選定的交易策略內。待比對輸出在 `.tools/occupation-v2/roles/route-fix-73419.log`、`cross-region-73419.log`。
 
-### 續作
+正式種子 73419 的商人以第 7 日 SQLite 原存檔做同檔續跑，兩版起始摘要 `43F81A1DA08063A70756E28C42D7B8A7C8EF841886B016C58F7569B591ADFFDB` 相同。各前進 2 日、各 10 次旅行。舊版往返兩個關口格，新版依先前觀察的市況沿路返回商鎮，實際抵達 10 格。完整日誌 `.tools/occupation-v2/gate/before/replay.log`、`after/replay.log`。同一種子獨立新局完成 30 日後，商人由舊的 29 格提升至 136 格，成交從 1 筆增至 4 筆，收款合計 24 錢。成交仍集中在本區已到訪的市場。散修以同組種子跨至落霞境，30 日抵達 165 格。
 
-1. 核對 `.tools/occupation-v2/trail-core.log` 與 `supply/trail.log`。確認食用及出售後的後續生產、物資耗盡後補貨，以及未跑完的三種子各 30 日。
-2. 核對最新 Windows 候選的兩個正常解析度及必要封包回歸，重用 d280a51 已完成的正常 4× 十分鐘作對照。驗證後續快照排序修正及新職業工作與正常視窗一致。
-3. 八個起始身分與現有職業仍須分別取得正常新局的個人合法情報、旅行、有收入的工作／生產及實際成長證據。依個別缺口接線。目標機與人工感受獨立列管。
-4. 待階段必要測試通過且審完完整祖先範圍，再依五階段規則普通推送 `origin/dev`、建立 SIT 候選。目前記錄本地提交，遠端基準為 `0980d4e`。
+Windows `1c6fc35` 已完成封包自動化 62／62、核心 872／872，其中正常雙解析度、策略、情報和存讀檔均通過。包體 SHA-256 為 `D756DD118745CFB485DB5E41EA9D808BD15D54751D70BACDA832EBC964C9D9FA`。證據 `.tools/ui-v1/1c6fc35/verify.log`、`.tools/occupation-v2/rc-core.log`。
+
+`2325d18` 的完整核心為 873／873，含正式商人跨區防往返回歸。`4ac8b58` 補足散修對附近已見林地主動調查與返回已知聚落的行為。種子 12345 套正常散修預設，7 日有一份親見情報及 6 錢回報收入；30 日抵達 157 個不同地塊。對應專項增加該正常情境後為 13／13。證據 `.tools/occupation-v2/roles/cycle-final-wanderer.log`、`delivery-int.log`。
+
+正常模式改用既有精簡記錄路徑，留下真正選中的決策理由、事件與帳務。`ca5bb45` 以前期正常遊戲 SQLite 同檔各前進 2 日。新增事件兩組均為 14,481 筆，新增決策文字 749,095 → 96,083 bytes，SQLite 11,792,384 → 10,698,752 bytes。兩組各自存讀摘要一致，去除決策理由文字後的事件順序、角色、帳本及隨機狀態一致。`.tools/occupation-v2/gate/diagnostic-comparison.log` 保存實測。
+
+`4ac8b58` Windows 正常 4× 視窗跑了 602.864 秒、前進 3,714,600 世界秒，最後 60 筆平均 58.98 FPS。期末 SQLite 為 67,633,152 bytes，包含 242,741 筆事件及 8,479 筆帳本，存讀各為 957 ms，摘要相同。該版封包 62／62，ZIP SHA-256 為 `DAB6BE016DD40823307AE9BC99CDB05EF85F0D4B6856264590D335A67071C0F7`。證據 `.tools/ui-v1/4ac8b58/endurance-stdout.log`、`verify.log`。
+
+`cf3b085` 將商人自有餘貨掛入本人到訪市場，完整核心 874／874、Windows 封包 62／62。正常種子 2、14 選用自然生成且跨區口與城鎮較近的地形。兩組 30 日都實地造訪、在青石原市場貼出武器及藥品售單，多筆售單到期。市場需要相對應且具預算的買家。`f0ed7a5` 接入實際武器需求的買單、裝備以及資金不足時接正常城鎮調查的路徑。種子 2 的 45 日對照已有新的實際武器成交，該筆在青雲鎮入帳。第二市場成交仍須用最新接線觀察。證據在 `.tools/occupation-v2/sale-core.log`、`roles/catalog-merchant-2.log`、`roles/catalog-merchant-14.log`、`roles/demand-merchant-2.log`、`.tools/ui-v1/cf3b085/verify.log`。
+
+### 第二市場成交及各身分續作
+
+- `b09c659` 讓符合現有武器需求的在地 NPC 參與掛單，並依原裝備資格裝備。正常種子 2 的商人在第 27 日抵達青石原交易區後，以 20 錢售出自有鐵劍。`3243cc0` 由正式商人新局重現，驗證 `region:greenland:market` 真實成交、賣家收款、買家 `demo-resident:17` 收貨後裝備。本期 INT 專項 14／14，程式基準核心 874／874。證據 `.tools/occupation-v2/roles/buyer-merchant-2.log`、`buyer-core.log`、`cross-sale-int.log`。
+- 種子 73419 已用同一正式角色策略完成八身分各 1／7／30 日，共 24 筆紀錄。凡人有 6 錢調查收入，散修跨至青石原並有 6 錢回報收入，弟子收到 49 錢差事及 30 錢俸祿，掌門收到 15 錢差事，商人收到 28 錢成交貨款，醫師與藥師分別有 27 錢及 34 錢服務收入，鍛造師生產 14 次並收到 126 錢。醫師、藥師、鍛造師分別累計 30、20、130 職業經驗。該組三個專業身分尚未取得藥材或礦料情報。證據 `.tools/occupation-v2/roles/buyer-all-73419.log`。
+- `4ae1907` 讓專職補給的旅行和現地調查採醫師與鍛造師的工作策略、藥師的採集策略。實際買賣及採集仍使用既有分類。待核對新局在本地缺料時取得情報、到訪、補貨，再回到工作或生產的完整軌跡。
+- Windows `b09c659` 封包 62／62，含 1280×720、1920×1080 正常開局、情報、視圖、倍率及存讀檔。ZIP SHA-256 `CCFF6897C2CFE63B43980D0EEEA218D91E9A8C3AF4C5EC13878210ED5DAED961`。相同 500 NPC、1920×1080、4×、種子 73419 短測實得 59.70 FPS、P99 21.63 ms、模擬平均 70.34 ms，推進 19,200 世界秒，存讀摘要一致。視窗記錄與截圖在 `.tools/ui-v1/b09c659/verify/`，效能見 `performance-500-4x-worker-1080p.log`。
+- Windows `b09c659` 同期另完成 4× 正常長跑。牆鐘 603.780 秒，實際推進 3,678,600 世界秒，末 60 筆平均 59.10 FPS（41–60），41 次取樣中的工作集峰值 820,355,072 bytes。230,549 筆事件、8,366 筆帳目、6,873 份觀察、12,633 份個人參照。SQLite 64,356,352 bytes，存檔 1,018 ms、讀檔 992 ms，存讀摘要一致。證據同版 `endurance-stdout.log`、`endurance-process.csv`。
+- `4ae1907` 在種子 73419 讓醫師及藥師受正值藥材觀察吸引，在 `hex:5:3` 與 `hex:4:4` 反覆走 37 次。現場依原有規則需要宗門差事，所以無法採藥。`e5bb57c` 共用相同採集資格，讓專職優先利用在地商舖、合法的已知藥地或情報，並保留醫師的現場值勤。修正後同種子醫師第 1 日恢復 27 錢服務收入。藥師正常買入藥材，7 日製作 11 批止血散、收入 187 錢及 110 經驗，10 批在首筆補貨後收費。實際交割與收款由 `NaturalPharmacistRefill` 核對。證據 `roles/specialist-73419.log`、`roles/lawful-supply-physician.log`、`roles/lawful-supply-pharmacist.log` 及 `refill-int.log`。
+- 補貨修正版改變正常供需軌跡。相同 30 日，種子 2 仍跨區行走、在本地實際成交四筆，第二市場還未成交。種子 14 在正常新局第 25 日於青石原實際成交一把鐵劍，收款 20 錢。`roles/lawful-supply-merchant-2.log`、`roles/lawful-supply-merchant-14.log` 保存兩種子。同版單種子測試的原始失敗保留在 `lawful-supply-int.log`。回歸兩組都要實際跨區，完整付款、交割及買家裝備仍逐一驗證。新版套件待重跑。
+
+### Git 及續作檢查點
+
+- `31639eb` 補齊 19 個既有路徑的發行分類。`GitStages plan --target dev` 由 19 個未分類降至零，隔離的 `Test-GitStages.ps1` 共 12 組通過。待推歷史的獨立檔名與容量檢查共 3,059 個新增或修改路徑，限制檔名及超過 50 MiB 的 blob 均為零。完整內容與簽章仍由既有推送程序檢查。證據 `.tools/occupation-v2/git-stage-policy-plan.log`、`git-stage-fixtures.log`、`git-range-metadata.log`。
+- `origin/dev` 基準 `0980d4e` 仍為本地祖先。政策沒有已核准的機器金鑰指紋，缺綁定本次待推範圍的 `dev-result` RSA-PSS 簽章。遠端推送及 SIT／UAT 晉升保持待辦，需取得經確認的 CI 公鑰及其簽署產物。目標 Windows 實機及人工遊玩結果各自待驗。
+- 從 `e5bb57c` 後的 `src/Simulation/ExplorationIntelligence.Decisions.cs` 的鍛造補貨及 `tests/Acceptance/ExplorationIntelligenceTests.cs` 接續。核對 `.tools/occupation-v2/roles/ore-smith-73419.log` 與 `complete-cycle-{build,int,core}.log`。以正式種子確認新接的鍛造師缺料時到本人已知市集查詢、取得礦料及復工。醫藥補貨、跨區商人、仙廚週轉及已知危險繞行分別使用對應自然證據及驗收入口。
