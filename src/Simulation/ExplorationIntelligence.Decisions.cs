@@ -14,15 +14,22 @@ public static partial class ExplorationIntelligence
             world.Settlements.FirstOrDefault(item => item.Id == assignment.CenterId) is { } commissioningCenter &&
             map.Sites.FirstOrDefault(site => site.Id == commissioningCenter.SiteId) is { } commissioningSite)
         {
-            bool surveyed = new[] { IntelligenceField.Food, IntelligenceField.Herbs }.Any(field =>
+            IntelligenceObservation? OwnObservation(IntelligenceField field) =>
                 Known(world, actor.Id, assignment.Target, field) is { } fact &&
-                fact.Observer == actor.Id && fact.ObservedAt >= assignment.AcceptedAt);
+                fact.Observer == actor.Id && fact.ObservedAt >= assignment.AcceptedAt ? fact : null;
+            var food = OwnObservation(IntelligenceField.Food);
+            bool surveyed = OwnObservation(IntelligenceField.Herbs) is not null || food is { Amount: > 0 } ||
+                food is not null && OwnObservation(IntelligenceField.Wildlife) is not null;
             if (!surveyed && here == assignment.Target)
-                yield return Survey("抵達受委託地塊，實地調查糧食。");
+                yield return Intent(world, actor, source, ActionKind.SurveyIntelligence, here.ToString(),
+                    (food is null ? IntelligenceField.Food : IntelligenceField.Wildlife).ToString(),
+                    reason: "抵達委託地塊，實地調查補給或野生動物。");
             else if (surveyed && here == commissioningSite.Anchor)
             {
                 foreach (var report in Reports(world, actor, commissioningCenter.Id).Where(report =>
-                             report.Cell == assignment.Target && CommissionField(report.Field)))
+                             report.Cell == assignment.Target && CommissionField(report.Field))
+                             .OrderByDescending(report => OwnObservation(report.Field) is { } fact &&
+                                 (fact.Amount > 0 || fact.SmallGame > 0)).ThenBy(report => report.Version))
                     yield return Intent(world, actor, source, ActionKind.ReportIntelligence, commissioningCenter.Id,
                         report.Version.ToString(CultureInfo.InvariantCulture), report.Reward, "提交委託所需的親自調查結果。");
             }
@@ -36,9 +43,6 @@ public static partial class ExplorationIntelligence
             foreach (var report in Reports(world, actor, center.Id).Take(1))
                 yield return Intent(world, actor, source, ActionKind.ReportIntelligence, center.Id,
                     report.Version.ToString(CultureInfo.InvariantCulture), report.Reward, "將探索途中實際取得的見聞回報任務中心。");
-
-        ActionIntent Survey(string reason) => Intent(world, actor, source, ActionKind.SurveyIntelligence,
-            here.ToString(), nameof(IntelligenceField.Food), reason: reason);
     }
 
     internal static IEnumerable<ActionIntent> FoodCandidates(WorldState world, CharacterState actor, DecisionSource source)
@@ -71,8 +75,10 @@ public static partial class ExplorationIntelligence
             if (Travel(world, actor, source, fact.Cell, "依本人掌握的近期糧食情報前往查找食材。") is { } trip)
                 yield return trip;
 
-        if (food.Length == 0 && PurchaseCandidate(world, actor, source, IntelligenceField.Food,
-                "缺少糧食線索，向本鎮任務中心查詢付費情報。") is { } purchase)
+        if (food.Length == 0 && (PurchaseCandidate(world, actor, source, IntelligenceField.Wildlife,
+                "缺少糧食線索，向本鎮任務中心查詢狩獵情報。") ??
+            PurchaseCandidate(world, actor, source, IntelligenceField.Food,
+                "缺少糧食線索，向本鎮任務中心查詢付費情報。")) is { } purchase)
             yield return purchase;
 
         var destinations = Known(world, actor.Id, IntelligenceField.Geography).Where(fact => fact.Cell != here &&

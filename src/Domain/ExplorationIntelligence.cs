@@ -11,11 +11,17 @@ public sealed record IntelligencePolicy(int FreshnessSeconds, int ReportReward, 
     public int TownSurveyRadius { get; init; } = 1;
 }
 
-public sealed record ObservedGeography(HexTerrain Terrain, bool Mountain, bool Forest, string? SiteName, SiteKind? SiteKind, string? SiteId = null);
+public sealed record ObservedGeography(HexTerrain Terrain, bool Mountain, bool Forest, string? SiteName, SiteKind? SiteKind,
+    string? SiteId = null)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool HasLandmark { get; init; }
+}
 public sealed record IntelligenceObservation(int Id, HexCoord Cell, IntelligenceField Field, long ObservedAt,
     string Observer, ObservedGeography? Geography = null, int? Amount = null)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? SmallGame { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? Wolves { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? Bandits { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? SurveyActionId { get; init; }
 }
 public sealed record IntelligenceReference(int ObservationId, long AcquiredAt, IntelligenceSource Source, string? CenterId = null);

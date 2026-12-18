@@ -67,15 +67,20 @@ public static partial class ExplorationIntelligence
         {
             var cell = actor.HexPosition!.Value;
             var field = Enum.Parse<IntelligenceField>(intent.ResourceId);
+            var threats = field == IntelligenceField.Wildlife
+                ? world.Characters.Where(person => person.MonsterKind != MonsterKind.None && person.Health > 0 && person.HexPosition == cell).ToArray()
+                : [];
             int amount = field switch
             {
                 IntelligenceField.Food => DemoForageActions.Available(world, actor.Id, cell) ?? 0,
                 IntelligenceField.Herbs => HerbsAt(world, cell),
-                _ => world.Characters.Count(person => person.MonsterKind != MonsterKind.None && person.Health > 0 && person.HexPosition == cell)
+                _ => threats.Length
             };
             var fact = Add(state, new(state.Observations.Count + 1, cell, field, now, actor.Id, Amount: amount)
             {
                 SmallGame = field == IntelligenceField.Wildlife ? DemoWildHuntingActions.Abundance(world, actor.Id, cell) ?? 0 : null,
+                Wolves = field == IntelligenceField.Wildlife ? threats.Count(person => person.MonsterKind == MonsterKind.Wolf) : null,
+                Bandits = field == IntelligenceField.Wildlife ? threats.Count(person => person.MonsterKind == MonsterKind.Bandit) : null,
                 SurveyActionId = intent.Id
             });
             Remember(state, actor.Id, fact, now, IntelligenceSource.Direct);

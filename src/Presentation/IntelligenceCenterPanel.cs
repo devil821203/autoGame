@@ -49,7 +49,7 @@ public partial class IntelligenceCenterPanel : VBoxContainer
         if (assignment is not null && ExplorationIntelligence.Now(world) - assignment.AcceptedAt >= state.Policy.FreshnessSeconds)
             assignment = null;
         status.Text = site is null ? "探索情報｜回到聚落任務中心才能回報或取得城鎮情報。" : $"{site.Name}任務中心";
-        status.Text += assignment is not null ? $"\n進行中：調查 {assignment.Target} 的糧食或採集材料，完成後回原委託地回報。" :
+        status.Text += assignment is not null ? $"\n進行中：調查 {assignment.Target} 的糧食、野生動物或採集材料，完成後回原委託地回報。" :
             target is { } cell ? $"\n探索委託：前往 {cell} 調查可採集資源。資源與風險未知，合格回報可獲 {state.Policy.ReportReward} 錢財。" : "";
         accept.Disabled = assignment is not null || target is null;
         surveyFood.Disabled = surveyWildlife.Disabled = surveyHerbs.Disabled = actor.HexPosition is null || world.HexMap?.Journeys.Any(trip => trip.ActorId == actor.Id) == true;
@@ -82,6 +82,8 @@ public partial class IntelligenceCenterPanel : VBoxContainer
         };
         return $"{FieldName(observation.Field)}：{(observation.Amount == 0 ? "當時未發現" : $"當時觀察到 {observation.Amount}")}｜觀察第 {observation.ObservedAt} 世界秒" +
             (observation.SmallGame is int game ? $"｜小型獵物 {game}" : "") +
+            (observation.Wolves is > 0 ? $"｜狼 {observation.Wolves}" : "") +
+            (observation.Bandits is > 0 ? $"｜盜匪 {observation.Bandits}" : "") +
             (reference is null ? "" : $"｜{source}，取得第 {reference.AcquiredAt} 世界秒") +
             (ExplorationIntelligence.IsStale(world, observation) ? "｜可能過期" : "");
     }

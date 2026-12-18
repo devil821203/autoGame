@@ -1,5 +1,6 @@
 using Cultivation.Domain;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace Cultivation.Simulation;
 
@@ -12,6 +13,7 @@ public static partial class ExplorationIntelligence
     public const int PlayerSight = 3;
     internal const string ReportPayment = "IntelligenceReportReward";
     internal const string PurchasePayment = "IntelligencePurchase";
+    private static readonly ConditionalWeakTable<List<HexTile>, TileSightIndex> SightIndexes = new();
 
     public static void Enable(WorldState world, GameConfiguration configuration)
     {
@@ -86,12 +88,14 @@ public static partial class ExplorationIntelligence
             .Where(fact => fact.Field == IntelligenceField.Geography).ToArray();
         var passable = geography.Where(fact => CanWalk(fact.Geography)).Select(fact => fact.Cell).ToHashSet();
         var tree = RouteTree(site.Anchor, passable);
+        bool NeedsSurvey(HexCoord cell, IntelligenceField field) =>
+            !archive.TryGetValue(Key(cell, field), out int id) || IsStale(world, state.Observations[id - 1]);
         var destination = geography
             .Where(fact => fact.Geography is { Terrain: not (HexTerrain.Ocean or HexTerrain.Lake), Mountain: false, SiteName: null } &&
-                fact.Cell != site.Anchor && tree.ContainsKey(fact.Cell) && (!archive.TryGetValue(Key(fact.Cell, IntelligenceField.Food), out int report) ||
-                    IsStale(world, state.Observations[report - 1])) && (!archive.TryGetValue(Key(fact.Cell, IntelligenceField.Herbs), out int herbs) ||
-                    IsStale(world, state.Observations[herbs - 1])))
-            .OrderByDescending(fact => fact.Geography!.Forest).ThenBy(fact => fact.Cell.DistanceTo(site.Anchor))
+                fact.Cell != site.Anchor && tree.ContainsKey(fact.Cell) && NeedsSurvey(fact.Cell, IntelligenceField.Food) &&
+                NeedsSurvey(fact.Cell, IntelligenceField.Herbs) && NeedsSurvey(fact.Cell, IntelligenceField.Wildlife))
+            .OrderBy(fact => fact.Geography!.HasLandmark).ThenByDescending(fact => fact.Geography!.Forest)
+            .ThenBy(fact => fact.Cell.DistanceTo(site.Anchor))
             .ThenBy(fact => fact.Cell.Q).ThenBy(fact => fact.Cell.R).FirstOrDefault();
         if (destination is null) return [];
         return Path(site.Anchor, destination.Cell, tree);
@@ -107,7 +111,8 @@ public static partial class ExplorationIntelligence
     }
 
     private static bool CanWalk(ObservedGeography? geography) => geography is { Mountain: false, Terrain: not (HexTerrain.Ocean or HexTerrain.Lake) };
-    private static bool CommissionField(IntelligenceField field) => field is IntelligenceField.Food or IntelligenceField.Herbs;
+    private static bool CommissionField(IntelligenceField field) =>
+        field is IntelligenceField.Food or IntelligenceField.Herbs or IntelligenceField.Wildlife;
 
     private static Dictionary<HexCoord, HexCoord> RouteTree(HexCoord origin, IReadOnlySet<HexCoord> passable)
     {
@@ -147,7 +152,8 @@ public static partial class ExplorationIntelligence
         Known(world, actorId, fact.Cell, fact.Field) is not { } existing || existing.Id != fact.Id &&
         (existing.ObservedAt < fact.ObservedAt || existing.ObservedAt == fact.ObservedAt && existing.Id < fact.Id) &&
         (fact.Field == IntelligenceField.Geography ? existing.Geography != fact.Geography :
-            existing.Amount != fact.Amount || existing.SmallGame != fact.SmallGame || IsStale(world, existing));
+            existing.Amount != fact.Amount || existing.SmallGame != fact.SmallGame || existing.Wolves != fact.Wolves ||
+            existing.Bandits != fact.Bandits || IsStale(world, existing));
 
     private static bool CanReport(WorldState world, ExplorationIntelligenceState state, string actorId, string centerId,
         IntelligenceObservation fact)
@@ -157,7 +163,8 @@ public static partial class ExplorationIntelligence
             state.Receipts.Any(receipt => receipt.Report && receipt.ObservationId == fact.Id)) return false;
         return !state.Centers.TryGetValue(centerId, out var archive) || !archive.TryGetValue(Key(fact.Cell, fact.Field), out int id) ||
             state.Observations[id - 1] is { } prior && prior.ObservedAt < fact.ObservedAt &&
-            (prior.Amount != fact.Amount || prior.SmallGame != fact.SmallGame || IsStale(world, prior));
+            (prior.Amount != fact.Amount || prior.SmallGame != fact.SmallGame || prior.Wolves != fact.Wolves ||
+                prior.Bandits != fact.Bandits || IsStale(world, prior));
     }
 
     internal static void ObserveArrival(WorldState world, CharacterState actor)
@@ -165,13 +172,46 @@ public static partial class ExplorationIntelligence
         if (world.ExplorationIntelligence is null || world.HexMap is not { } map || actor.MonsterKind != MonsterKind.None) return;
         var at = HexNavigation.Position(map, actor);
         int radius = actor.Id == world.ControlledCharacterId ? PlayerSight : 1;
-        ObserveGeography(world, actor.Id, map.Tiles.Where(tile => tile.Coord.DistanceTo(at) <= radius));
+        ObserveGeography(world, actor.Id, VisibleTiles(map.Tiles, at, radius));
         if (RegionGeometry.At(map, at)?.Resource == at && world.ExplorationIntelligence is { } state)
         {
             int amount = HerbsAt(world, at);
             if (Known(world, actor.Id, at, IntelligenceField.Herbs) is not { } known || known.Amount != amount || IsStale(world, known))
                 Remember(state, actor.Id, Add(state, new(state.Observations.Count + 1, at, IntelligenceField.Herbs,
                     Now(world), actor.Id, Amount: amount)), Now(world), IntelligenceSource.Direct);
+        }
+    }
+
+    private static IEnumerable<HexTile> VisibleTiles(List<HexTile> tiles, HexCoord at, int radius)
+    {
+        var positions = SightIndexes.GetValue(tiles, static source => new(source));
+        positions.IncludePublishedTiles(tiles);
+        var sight = new List<int>();
+        for (long q = (long)at.Q - radius; q <= (long)at.Q + radius; q++)
+            for (long r = (long)at.R - radius; r <= (long)at.R + radius; r++)
+            {
+                if (q is < int.MinValue or > int.MaxValue || r is < int.MinValue or > int.MaxValue) continue;
+                var candidate = new HexCoord((int)q, (int)r);
+                if (candidate.DistanceTo(at) <= radius && positions.ByCell.TryGetValue(candidate, out int index)) sight.Add(index);
+            }
+        sight.Sort();
+        return sight.Select(index => tiles[index]);
+    }
+
+    private sealed class TileSightIndex
+    {
+        public Dictionary<HexCoord, int> ByCell { get; }
+
+        public TileSightIndex(List<HexTile> tiles)
+        {
+            ByCell = new(tiles.Count);
+            IncludePublishedTiles(tiles);
+        }
+
+        public void IncludePublishedTiles(List<HexTile> tiles)
+        {
+            // Frontier publication appends tiles. Territory changes replace a tile at the same coordinate.
+            for (int index = ByCell.Count; index < tiles.Count; index++) ByCell.Add(tiles[index].Coord, index);
         }
     }
 
@@ -197,7 +237,10 @@ public static partial class ExplorationIntelligence
         var site = map.Sites.Where(site => site.Anchor == tile.Coord)
             .OrderByDescending(site => site.Kind is SiteKind.Town or SiteKind.City)
             .ThenByDescending(site => site.Kind == SiteKind.Village).ThenBy(site => site.Id, StringComparer.Ordinal).FirstOrDefault();
-        return new(tile.Terrain, tile.Mountain, tile.Forest, site?.Name, site?.Kind, site?.Id);
+        return new(tile.Terrain, tile.Mountain, tile.Forest, site?.Name, site?.Kind, site?.Id)
+        {
+            HasLandmark = tile.PlaceId is not null || site is not null
+        };
     }
 
     private static IntelligenceObservation Geography(WorldState world, HexTile tile, string observer, ObservedGeography? details = null)
@@ -273,6 +316,7 @@ public static partial class ExplorationIntelligence
             if (fact.Id != index + 1 || !Enum.IsDefined(fact.Field) || fact.ObservedAt < 0 || fact.ObservedAt > now ||
                 !cells.Contains(fact.Cell) || fact.SmallGame is < 0 ||
                 fact.SmallGame is not null && fact.Field is not (IntelligenceField.Food or IntelligenceField.Wildlife) ||
+                BadWildlifeBreakdown(fact) ||
                 (fact.Field == IntelligenceField.Geography ?
                     fact.Geography is null || fact.Amount is not null || fact.SurveyActionId is not null || !actors.Contains(fact.Observer) && !owners.Contains(fact.Observer) :
                     fact.Geography is not null || fact.Amount is not >= 0 || !actors.Contains(fact.Observer)))
@@ -327,5 +371,12 @@ public static partial class ExplorationIntelligence
                 throw new InvalidDataException("Intelligence receipt disagrees with the ledger");
         }
         if (payments.Count != paid) throw new InvalidDataException("Unbacked intelligence payment");
+    }
+
+    private static bool BadWildlifeBreakdown(IntelligenceObservation fact)
+    {
+        if (fact.Wolves is null && fact.Bandits is null) return false;
+        return fact.Field != IntelligenceField.Wildlife || fact.Wolves is not >= 0 || fact.Bandits is not >= 0 ||
+            (long)fact.Wolves.Value + fact.Bandits.Value > fact.Amount;
     }
 }

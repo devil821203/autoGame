@@ -257,6 +257,8 @@ public partial class Main
                 ulong elapsedFrom = Time.GetTicksMsec();
                 long worldFrom = engine.WorldTimeSeconds ?? 0;
                 long previous = worldFrom;
+                renderSamples = [];
+                renderSnapshotSamples = [];
                 for (int minute = 1; minute <= 10; minute++)
                 {
                     while (Time.GetTicksMsec() - elapsedFrom < (ulong)minute * 60_000)
@@ -270,18 +272,31 @@ public partial class Main
                     previous = current;
                     Press(ControlButton("世界"));
                     Press(ControlButton("區域"));
-                    GD.Print($"UI_ENDURANCE minute={minute} wall_ms={Time.GetTicksMsec() - elapsedFrom} world_delta={current - worldFrom}");
+                    GD.Print(FormattableString.Invariant($"UI_ENDURANCE minute={minute} wall_ms={Time.GetTicksMsec() - elapsedFrom} world_delta={current - worldFrom} renders={renderSamples.Count} render_ms={renderSamples.Sum():F2} snapshot_ms={renderSnapshotSamples.Sum():F2}"));
+                    renderSamples.Clear();
+                    renderSnapshotSamples.Clear();
                 }
                 Press(ControlButton("暫停"));
                 Press(ControlButton("設定"));
+                ulong saveStarted = Time.GetTicksMsec();
                 Press(ControlButton("儲存進度"));
-                string endDigest = WorldCodec.Digest(engine.Snapshot());
+                ulong saveMs = Time.GetTicksMsec() - saveStarted;
+                var finished = engine.Snapshot();
+                string endDigest = WorldCodec.Digest(finished);
+                if (finished.ExplorationIntelligence is { } intelligence)
+                    GD.Print($"INT_ENDURANCE observations={intelligence.Observations.Count} people={intelligence.People.Count} " +
+                        $"personal_refs={intelligence.People.Values.Sum(knowledge => knowledge.Count)} " +
+                        $"town_refs={intelligence.Centers.Values.Sum(archive => archive.Count)} receipts={intelligence.Receipts.Count} " +
+                        $"events={finished.Events.Count} ledger={finished.Ledger.Count}");
+                long savedBytes = new FileInfo(lastSave!).Length;
                 Press(ControlButton("讀取存檔…"));
+                ulong loadStarted = Time.GetTicksMsec();
                 savePicker.EmitSignal(FileDialog.SignalName.FileSelected, lastSave!);
                 savePicker.Hide();
+                ulong loadMs = Time.GetTicksMsec() - loadStarted;
                 if (endDigest != WorldCodec.Digest(engine.Snapshot()))
                     throw new InvalidOperationException("長跑存檔未恢復相同世界。");
-                GD.Print($"UI_ENDURANCE_PASS elapsed_ms={Time.GetTicksMsec() - elapsedFrom} world_delta={previous - worldFrom}");
+                GD.Print($"UI_ENDURANCE_PASS elapsed_ms={Time.GetTicksMsec() - elapsedFrom} world_delta={previous - worldFrom} sqlite_bytes={savedBytes} save_ms={saveMs} load_ms={loadMs}");
             }
             GetTree().Quit();
         }

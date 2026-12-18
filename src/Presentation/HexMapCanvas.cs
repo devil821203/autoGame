@@ -581,7 +581,7 @@ public partial class HexMapCanvas : Control
         {
             foreach (var observation in ExplorationIntelligence.Known(world, player.Id, IntelligenceField.Wildlife))
                 if (observation.Amount is > 0 && IsKnown(observation.Cell) && !ExplorationIntelligence.IsStale(world, observation))
-                    DrawMonster(false, Center(observation.Cell));
+                    DrawMonster(observation.Wolves is > 0, Center(observation.Cell));
         }
         else if (ShowMonsters)
             foreach (var (cell, wolfPresent) in monsterMarkers)
