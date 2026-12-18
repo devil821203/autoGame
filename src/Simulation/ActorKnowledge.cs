@@ -18,6 +18,8 @@ public static class ActorKnowledge
     // The regional gathering site advertises availability for travel planning.
     internal static long Gatherable(WorldState world, CharacterState actor)
     {
+        if (world.ExplorationIntelligence is not null)
+            return RegionalHerbKnowledge(world, actor) is { Amount: > 0 } fact && !ExplorationIntelligence.IsStale(world, fact) ? 1 : 0;
         string? owner = world.HexMap?.Regional is { } regional
             ? regional.Regions.SingleOrDefault(r => r.Id == actor.RegionId)?.ResourceOwner
             : actor.RegionId == "valley" ? "grove" : null;
@@ -47,10 +49,19 @@ public static class ActorKnowledge
                 FormattableString.Invariant($"生命 {target.Health}｜攻擊 {target.Attack}｜防禦 {target.Defense}"));
         foreach (var offer in observation.SocialOffers ?? [])
             Add(DecisionKnowledgeKind.Invitation, offer.Id, offer.Source, Until(offer.ExpiresTick), $"{offer.Kind}｜發起者 {offer.FromId}");
-        Add(DecisionKnowledgeKind.Gathering, "grove", "resource-site:" + observation.Actor.RegionId, expiry,
-            observation.Gatherable > 0 ? "有可採資源" : "目前無可採資源");
+        if (world.ExplorationIntelligence is null)
+            Add(DecisionKnowledgeKind.Gathering, "grove", "resource-site:" + observation.Actor.RegionId, expiry,
+                observation.Gatherable > 0 ? "有可採資源" : "目前無可採資源");
+        else if (RegionalHerbKnowledge(world, observation.Actor) is { } herbs && !ExplorationIntelligence.IsStale(world, herbs))
+            facts.Add(new(DecisionKnowledgeKind.Gathering, "grove", "intelligence:" + herbs.Id, herbs.ObservedAt,
+                herbs.ObservedAt + world.ExplorationIntelligence.Policy.FreshnessSeconds, 1)
+            { Detail = herbs.Amount > 0 ? "上次查見有藥材" : "上次調查未發現藥材" });
         return facts.ToArray();
     }
+
+    private static IntelligenceObservation? RegionalHerbKnowledge(WorldState world, CharacterState actor) =>
+        world.HexMap?.Regional?.Regions.FirstOrDefault(region => region.Id == actor.RegionId) is { } local
+            ? ExplorationIntelligence.Known(world, actor.Id, local.Resource, IntelligenceField.Herbs) : null;
 
     private static long MemoryExpiry(WorldState world, long now) =>
         checked(now + checked(world.Rules.MemoryTicks * DiscreteTime.SecondsPerStep(world)));

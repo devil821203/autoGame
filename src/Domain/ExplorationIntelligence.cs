@@ -2,17 +2,22 @@ using System.Text.Json.Serialization;
 
 namespace Cultivation.Domain;
 
-public enum IntelligenceField { Geography, Food, Wildlife }
+public enum IntelligenceField { Geography, Food, Wildlife, Herbs }
 public enum IntelligenceSource { Direct, Public, Purchased }
 
 public sealed record IntelligencePolicy(int FreshnessSeconds, int ReportReward, int DetailPrice)
 {
     public const string ConfigurationPath = "world/playable-demo-intelligence.json";
+    public int TownSurveyRadius { get; init; } = 1;
 }
 
-public sealed record ObservedGeography(HexTerrain Terrain, bool Mountain, bool Forest, string? SiteName, SiteKind? SiteKind);
+public sealed record ObservedGeography(HexTerrain Terrain, bool Mountain, bool Forest, string? SiteName, SiteKind? SiteKind, string? SiteId = null);
 public sealed record IntelligenceObservation(int Id, HexCoord Cell, IntelligenceField Field, long ObservedAt,
-    string Observer, ObservedGeography? Geography = null, int? Amount = null);
+    string Observer, ObservedGeography? Geography = null, int? Amount = null)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? SmallGame { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? SurveyActionId { get; init; }
+}
 public sealed record IntelligenceReference(int ObservationId, long AcquiredAt, IntelligenceSource Source, string? CenterId = null);
 public sealed record ExplorationCommission(string CenterId, HexCoord Target, long AcceptedAt);
 public sealed record IntelligenceReceipt(string ActionId, string ActorId, string CenterId, int ObservationId,

@@ -60,7 +60,8 @@ public partial class Main
             Press(townButton);
             if (townButton.Disabled || !townButton.Text.Contains(town.Name) || hexMap.Selection != town.Anchor ||
                 beforeTown != WorldCodec.Digest(engine.Snapshot()))
-                throw new InvalidOperationException("最近城鎮定位須選取最近已知城鎮並保持世界狀態。");
+                throw new InvalidOperationException($"最近城鎮定位須選取最近已知城鎮並保持世界狀態。預期 {town.Name} {town.Anchor}，" +
+                    $"按鈕 {townButton.Text}／停用 {townButton.Disabled}／選取 {hexMap.Selection}，摘要相同 {beforeTown == WorldCodec.Digest(engine.Snapshot())}。");
             hexMap.ResetObservation(opening);
             Press(ControlButton("播放"));
             GD.Print($"NORMAL_MAP_DISCOVERY_PASS role={opening.Characters.Single(person => person.Id == opening.ControlledCharacterId).DemoRole?.Id} visible={known.Count} town={town.Name}");

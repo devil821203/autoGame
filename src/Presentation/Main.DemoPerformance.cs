@@ -24,6 +24,7 @@ public partial class Main
             if (worker && !realTimePacing)
                 throw new ArgumentException("The worker probe requires real-time pacing for a comparable workload.");
             var world = PlayableDemoScenario.CreatePerformanceFixture(73419,role,residents);
+            if (options.Contains("--demo-performance-intelligence")) ExplorationIntelligence.Enable(world, GameConfiguration.Find());
             if (world.Characters.Count(actor => actor.Id != world.ControlledCharacterId && actor.MonsterKind == MonsterKind.None) != residents)
                 throw new InvalidOperationException("Unexpected benchmark population");
             ActionIntent? frontierTrip = null;
@@ -127,6 +128,8 @@ public partial class Main
             double lowOnePercentFps = 1000 / frames.TakeLast(tail).Average();
             double p95 = frames[(int)Math.Ceiling(frames.Count * 0.95) - 1];
             var finalWorld = engine.Snapshot();
+            if (finalWorld.ExplorationIntelligence is { } knowledge)
+                GD.Print($"INT_MEASURE observations={knowledge.Observations.Count} people={knowledge.People.Count} personal_refs={knowledge.People.Values.Sum(row => row.Count)} town_refs={knowledge.Centers.Values.Sum(row => row.Count)} receipts={knowledge.Receipts.Count}");
             var finalMap = finalWorld.HexMap!;
             if (updates.Count != steps || engine.WorldTimeSeconds != steps * 600L * multiplier)
                 throw new InvalidOperationException("Performance probe did not run the expected simulation workload");

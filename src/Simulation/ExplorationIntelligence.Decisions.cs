@@ -14,58 +14,97 @@ public static partial class ExplorationIntelligence
             world.Settlements.FirstOrDefault(item => item.Id == assignment.CenterId) is { } commissioningCenter &&
             map.Sites.FirstOrDefault(site => site.Id == commissioningCenter.SiteId) is { } commissioningSite)
         {
-            bool surveyed = Known(world, actor.Id, assignment.Target, IntelligenceField.Food) is { } fact &&
-                fact.Observer == actor.Id && fact.ObservedAt >= assignment.AcceptedAt;
+            bool surveyed = new[] { IntelligenceField.Food, IntelligenceField.Herbs }.Any(field =>
+                Known(world, actor.Id, assignment.Target, field) is { } fact &&
+                fact.Observer == actor.Id && fact.ObservedAt >= assignment.AcceptedAt);
             if (!surveyed && here == assignment.Target)
                 yield return Survey("抵達受委託地塊，實地調查糧食。");
             else if (surveyed && here == commissioningSite.Anchor)
             {
                 foreach (var report in Reports(world, actor, commissioningCenter.Id).Where(report =>
-                             report.Cell == assignment.Target && report.Field == IntelligenceField.Food))
+                             report.Cell == assignment.Target && CommissionField(report.Field)))
                     yield return Intent(world, actor, source, ActionKind.ReportIntelligence, commissioningCenter.Id,
                         report.Version.ToString(CultureInfo.InvariantCulture), report.Reward, "提交委託所需的親自調查結果。");
             }
-            else if (Travel(surveyed ? commissioningSite.Anchor : assignment.Target,
+            else if (Travel(world, actor, source, surveyed ? commissioningSite.Anchor : assignment.Target,
                          surveyed ? "返回任務中心回報實地發現。" : "前往已承接的探索委託區域。") is { } trip)
                 yield return trip;
             yield break;
         }
 
-        if (world.Time?.DemoEssence is not { } essence ||
-            (actor.TestProfession != TestProfession.Cook && (actor.MortalCultivation is null || essence.Current(actor) >= essence.TrainingCost)) ||
-            Inventory.Balance(world, actor.Id, "food") > 0) yield break;
-        if (actor.AutonomousPriorities?.Any(priority => priority.Category == AutonomousActionCategory.Survival && !priority.Enabled) == true)
-            yield break;
+        if (LocalCenter(world, actor) is { } center && source == DecisionSource.Npc)
+            foreach (var report in Reports(world, actor, center.Id).Take(1))
+                yield return Intent(world, actor, source, ActionKind.ReportIntelligence, center.Id,
+                    report.Version.ToString(CultureInfo.InvariantCulture), report.Reward, "將探索途中實際取得的見聞回報任務中心。");
 
-        var center = LocalCenter(world, actor);
-        var food = Known(world, actor.Id, IntelligenceField.Food).Where(fact => fact.Amount > 0 && !IsStale(world, fact))
+        ActionIntent Survey(string reason) => Intent(world, actor, source, ActionKind.SurveyIntelligence,
+            here.ToString(), nameof(IntelligenceField.Food), reason: reason);
+    }
+
+    internal static IEnumerable<ActionIntent> FoodCandidates(WorldState world, CharacterState actor, DecisionSource source)
+    {
+        if (actor.HexPosition is not { } here) yield break;
+        long now = Now(world);
+        var current = Known(world, actor.Id, here, IntelligenceField.Food);
+        var geography = Known(world, actor.Id, here, IntelligenceField.Geography)?.Geography;
+        if (current is not null && !IsStale(world, current))
+        {
+            if (current.Amount is > 0) yield return Intent(world, actor, source, ActionKind.GatherWildFood, here.ToString(), "food",
+                reason: "依近期實地情報採集當地糧食。");
+            if (current.SmallGame is > 0) yield return Intent(world, actor, source, ActionKind.HuntSmallGame, here.ToString(), "food",
+                reason: "依近期實地情報在當地狩獵。");
+        }
+        if (geography is { SiteName: null, Mountain: false, Terrain: not (HexTerrain.Ocean or HexTerrain.Lake) } &&
+            (current is null || IsStale(world, current)))
+            yield return Intent(world, actor, source, ActionKind.SurveyIntelligence, here.ToString(), nameof(IntelligenceField.Food),
+                reason: "實地查明目前能否取得糧食，不先猜測存量。");
+
+        var food = Known(world, actor.Id, IntelligenceField.Food).Where(fact => fact.Cell != here &&
+                (fact.Amount > 0 || fact.SmallGame > 0) && !IsStale(world, fact))
             .OrderBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id).ToArray();
         foreach (var fact in food)
-            if (here != fact.Cell && Travel(fact.Cell, "依本人掌握的近期糧食情報前往查找食材。") is { } trip)
+            if (Travel(world, actor, source, fact.Cell, "依本人掌握的近期糧食情報前往查找食材。") is { } trip)
                 yield return trip;
 
-        if (source == DecisionSource.Npc && center is not null && food.Length == 0)
+        if (source == DecisionSource.Npc && LocalCenter(world, actor) is { } center && food.Length == 0)
         {
             var quote = Catalog(world, actor, center.Id).FirstOrDefault(entry => entry.Field == IntelligenceField.Food && !entry.AlreadyKnown &&
-                now - entry.ObservedAt < state.Policy.FreshnessSeconds);
+                now - entry.ObservedAt < world.ExplorationIntelligence!.Policy.FreshnessSeconds);
             if (quote is not null)
                 yield return Intent(world, actor, source, ActionKind.AcquireIntelligence, center.Id,
                     quote.Version.ToString(CultureInfo.InvariantCulture), quote.Price, "缺少糧食線索，向本鎮任務中心查詢付費情報。");
         }
 
-        ActionIntent Survey(string reason) => Intent(world, actor, source, ActionKind.SurveyIntelligence,
-            here.ToString(), nameof(IntelligenceField.Food), reason: reason);
+        var destinations = Known(world, actor.Id, IntelligenceField.Geography).Where(fact => fact.Cell != here &&
+            fact.Geography is { Mountain: false, Terrain: not (HexTerrain.Ocean or HexTerrain.Lake) });
+        foreach (var place in destinations.Where(place => place.Geography?.SiteKind is SiteKind.Town or SiteKind.City or SiteKind.Village)
+                     .OrderBy(place => here.DistanceTo(place.Cell)).ThenBy(place => place.Id))
+            if (!HexTravelKnowledge.HasArrived(world, actor.Id, place.Cell) &&
+                Travel(world, actor, source, place.Cell, "本地供給不足，前往已知聚落詢問補給。") is { } trip) yield return trip;
 
-        ActionIntent? Travel(HexCoord destination, string reason)
+        foreach (var frontier in destinations.Where(place => place.Geography?.SiteName is null && place.Cell.IsAdjacentTo(here) &&
+                     Known(world, actor.Id, place.Cell, IntelligenceField.Food) is null).OrderBy(place => place.Id))
+            if (Travel(world, actor, source, frontier.Cell, "欠缺資源情報，探索已觀察地形的相鄰地塊。") is { } trip)
+                yield return trip;
+    }
+
+    private static ActionIntent? Travel(WorldState world, CharacterState actor, DecisionSource source, HexCoord destination, string reason)
+    {
+        if (world.HexMap is not { } map || actor.HexPosition is not { } here || destination == here) return null;
+        var known = Known(world, actor.Id, IntelligenceField.Geography).Where(fact => CanWalk(fact.Geography))
+            .Select(fact => fact.Cell).ToHashSet();
+        known.Add(here);
+        if (destination.IsAdjacentTo(here)) known.Add(destination);
+        var tree = RouteTree(here, known);
+        if (!tree.TryGetValue(destination, out var previous)) return null;
+        while (previous != here)
         {
-            if (destination == here) return null;
-            var known = Known(world, actor.Id, IntelligenceField.Geography).Select(fact => fact.Cell).ToHashSet();
-            known.Add(here);
-            if (destination.IsAdjacentTo(here)) known.Add(destination);
-            int burden = DemoTravelLoad.For(world, actor)?.Burden?.StepTicks ?? 0;
-            return HexTravelKnowledge.Waypoint(map, here, destination, known, burden) is { } step && step != here
-                ? new($"intel-travel:{actor.Id}:{world.NextSequence}:{step}", actor.Id, step.ToString(), "travel", 1, 0,
-                    source, ActionKind.Travel, reason) : null;
+            destination = previous;
+            previous = tree[destination];
         }
+        int burden = DemoTravelLoad.For(world, actor)?.Burden?.StepTicks ?? 0;
+        return HexTravelKnowledge.Waypoint(map, here, destination, known, burden) is { } step && step != here
+            ? new($"intel-travel:{actor.Id}:{world.NextSequence}:{step}", actor.Id, step.ToString(), "travel", 1, 0,
+                source, ActionKind.Travel, reason) : null;
     }
 }

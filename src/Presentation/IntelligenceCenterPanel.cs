@@ -10,7 +10,7 @@ public partial class IntelligenceCenterPanel : VBoxContainer
     public Func<WorldState> ReadWorld { get; init; } = null!;
     public event Action<ActionIntent>? Requested;
     private Label status = null!, facts = null!;
-    private Button accept = null!, surveyFood = null!, surveyWildlife = null!, report = null!, acquire = null!;
+    private Button accept = null!, surveyFood = null!, surveyWildlife = null!, surveyHerbs = null!, report = null!, acquire = null!;
     private OptionButton reports = null!, offers = null!;
     private (int Version, long Amount, string Text)[] reportOptions = [], offerOptions = [];
 
@@ -23,6 +23,7 @@ public partial class IntelligenceCenterPanel : VBoxContainer
         accept = AddButton(actions, "承接探索委託", () => Send(ActionKind.AcceptExplorationCommission, "intelligence"));
         surveyFood = AddButton(actions, "調查本站糧食", () => Send(ActionKind.SurveyIntelligence, nameof(IntelligenceField.Food)));
         surveyWildlife = AddButton(actions, "調查本站怪物", () => Send(ActionKind.SurveyIntelligence, nameof(IntelligenceField.Wildlife)));
+        surveyHerbs = AddButton(actions, "調查本站採集材料", () => Send(ActionKind.SurveyIntelligence, nameof(IntelligenceField.Herbs)));
         var reportRow = new HFlowContainer();
         AddChild(reportRow);
         reports = new OptionButton { CustomMinimumSize = new(330, 0) };
@@ -48,30 +49,47 @@ public partial class IntelligenceCenterPanel : VBoxContainer
         if (assignment is not null && ExplorationIntelligence.Now(world) - assignment.AcceptedAt >= state.Policy.FreshnessSeconds)
             assignment = null;
         status.Text = site is null ? "探索情報｜回到聚落任務中心才能回報或取得城鎮情報。" : $"{site.Name}任務中心";
-        status.Text += assignment is not null ? $"\n進行中：調查 {assignment.Target} 的糧食，完成後回原委託地回報。" :
-            target is { } cell ? $"\n探索委託：前往 {cell} 調查糧食。資源與風險未知，合格回報可獲 {state.Policy.ReportReward} 錢財。" : "";
+        status.Text += assignment is not null ? $"\n進行中：調查 {assignment.Target} 的糧食或採集材料，完成後回原委託地回報。" :
+            target is { } cell ? $"\n探索委託：前往 {cell} 調查可採集資源。資源與風險未知，合格回報可獲 {state.Policy.ReportReward} 錢財。" : "";
         accept.Disabled = assignment is not null || target is null;
-        surveyFood.Disabled = surveyWildlife.Disabled = actor.HexPosition is null || world.HexMap?.Journeys.Any(trip => trip.ActorId == actor.Id) == true;
+        surveyFood.Disabled = surveyWildlife.Disabled = surveyHerbs.Disabled = actor.HexPosition is null || world.HexMap?.Journeys.Any(trip => trip.ActorId == actor.Id) == true;
         var submissions = center is null ? [] : ExplorationIntelligence.Reports(world, actor, center.Id);
         var catalog = center is null ? [] : ExplorationIntelligence.Catalog(world, actor, center.Id);
         Populate(reports, ref reportOptions, submissions.Select(entry => (entry.Version, entry.Reward,
             $"{FieldName(entry.Field)}｜{entry.Cell}｜獎勵 {entry.Reward}" )).ToArray(), "無可回報的實地見聞");
         Populate(offers, ref offerOptions, catalog.Where(entry => !entry.AlreadyKnown).Select(entry => (entry.Version, entry.Price,
             entry.PublicDetails is { } details ? $"免費地理｜{details.Cell}｜{details.Geography?.SiteName ?? "地形"}" :
-                $"詳細{FieldName(entry.Field)}｜第 {entry.ObservedAt} 世界秒調查｜{entry.Price} 錢財")).ToArray(), "無新的可取得情報");
+                $"詳細{(entry.Field == IntelligenceField.Herbs ? "採集材料" : FieldName(entry.Field))}｜第 {entry.ObservedAt} 世界秒調查｜{entry.Price} 錢財")).ToArray(), "無新的可取得情報");
         report.Disabled = reportOptions.Length == 0;
         acquire.Disabled = offerOptions.Length == 0;
+        acquire.TooltipText = "購買詳細線索時也可取得任務中心已有的公開路線。";
         var detailsKnown = ExplorationIntelligence.Known(world, actor.Id, IntelligenceField.Food)
             .Concat(ExplorationIntelligence.Known(world, actor.Id, IntelligenceField.Wildlife))
+            .Concat(ExplorationIntelligence.Known(world, actor.Id, IntelligenceField.Herbs))
             .OrderByDescending(entry => entry.ObservedAt).ThenBy(entry => entry.Id).Take(12);
-        facts.Text = "本人近期情報\n" + string.Join("\n", detailsKnown.Select(entry => $"{entry.Cell}｜{Describe(world, entry)}"));
+        facts.Text = "本人近期情報\n" + string.Join("\n", detailsKnown.Select(entry => $"{entry.Cell}｜{Describe(world, entry, actor.Id)}"));
     }
 
-    internal static string Describe(WorldState world, IntelligenceObservation observation) =>
-        $"{FieldName(observation.Field)}：{(observation.Amount == 0 ? "當時未發現" : $"當時觀察到 {observation.Amount}")}｜第 {observation.ObservedAt} 世界秒" +
-        (ExplorationIntelligence.IsStale(world, observation) ? "｜可能過期" : "");
+    internal static string Describe(WorldState world, IntelligenceObservation observation, string actorId)
+    {
+        var reference = ExplorationIntelligence.Reference(world, actorId, observation.Cell, observation.Field);
+        string source = reference?.Source switch
+        {
+            IntelligenceSource.Direct => "親自調查",
+            IntelligenceSource.Purchased => "任務中心購買",
+            IntelligenceSource.Public => "任務中心公開",
+            _ => "來源未知"
+        };
+        return $"{FieldName(observation.Field)}：{(observation.Amount == 0 ? "當時未發現" : $"當時觀察到 {observation.Amount}")}｜觀察第 {observation.ObservedAt} 世界秒" +
+            (observation.SmallGame is int game ? $"｜小型獵物 {game}" : "") +
+            (reference is null ? "" : $"｜{source}，取得第 {reference.AcquiredAt} 世界秒") +
+            (ExplorationIntelligence.IsStale(world, observation) ? "｜可能過期" : "");
+    }
 
-    private static string FieldName(IntelligenceField field) => field == IntelligenceField.Food ? "糧食" : "怪物";
+    private static string FieldName(IntelligenceField field) => field switch
+    {
+        IntelligenceField.Food => "糧食", IntelligenceField.Herbs => "藥材", _ => "怪物"
+    };
 
     private static Button AddButton(Container parent, string text, Action pressed)
     {

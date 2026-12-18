@@ -29,13 +29,14 @@ public static class AutonomousActionCategories
             ActionKind.RedeemContribution or ActionKind.SettlementBuy or ActionKind.SettlementSell or
             ActionKind.ExternalMarketBuy or ActionKind.ExternalMarketSell or ActionKind.PlaceMarketBuy or
             ActionKind.PlaceMarketSell or ActionKind.CancelMarketOrder or ActionKind.SettlementBarter or ActionKind.StoreAtHome or ActionKind.TakeFromHome or
-            ActionKind.StoreInPouch or ActionKind.TakeFromPouch =>
+            ActionKind.StoreInPouch or ActionKind.TakeFromPouch or ActionKind.ReportIntelligence or ActionKind.AcquireIntelligence =>
             AutonomousActionCategory.Trade,
         ActionKind.EquipWeapon or ActionKind.UnequipWeapon or ActionKind.EquipCraftedItem or
             ActionKind.UnequipCraftedItem or ActionKind.Engage or ActionKind.Retreat or ActionKind.PowerStrike or
             ActionKind.AcceptHunt or ActionKind.BoardTurn or ActionKind.SetBoardAutoCombat or
             ActionKind.SetBoardAutoRetreat => AutonomousActionCategory.Combat,
-        ActionKind.Travel or ActionKind.ExploreDungeon => AutonomousActionCategory.Exploration,
+        ActionKind.Travel or ActionKind.ExploreDungeon or ActionKind.SurveyIntelligence or ActionKind.AcceptExplorationCommission =>
+            AutonomousActionCategory.Exploration,
         ActionKind.InviteCooperation or ActionKind.InviteApprentice or ActionKind.InviteRecruit or ActionKind.InviteNonAggression or
             ActionKind.AcceptSocialOffer or ActionKind.DeclineSocialOffer or ActionKind.AssistPartner or
             ActionKind.ApplyToOrganization or ActionKind.LeaveOrganization or ActionKind.InviteParty or

@@ -22,14 +22,22 @@ public static partial class ExplorationIntelligence
         {
             if (map.Sites.FirstOrDefault(site => site.Id == center.SiteId) is not { } site) continue;
             var archive = Archive(world.ExplorationIntelligence, center.Id);
-            foreach (var cell in site.Anchor.Neighbors().Append(site.Anchor))
-                if (map.Tiles.FirstOrDefault(tile => tile.Coord == cell) is { } tile)
-                {
-                    var observation = Geography(world, tile, center.OrganizationId);
-                    archive[Key(cell, IntelligenceField.Geography)] = observation.Id;
-                }
+            var region = RegionGeometry.At(map, site.Anchor)?.Id;
+            foreach (var tile in map.Tiles.Where(tile => tile.Coord.DistanceTo(site.Anchor) <= world.ExplorationIntelligence.Policy.TownSurveyRadius &&
+                         RegionGeometry.At(map, tile.Coord)?.Id == region))
+            {
+                var observation = Geography(world, tile, center.OrganizationId);
+                archive[Key(tile.Coord, IntelligenceField.Geography)] = observation.Id;
+            }
         }
-        ObserveArrival(world, world.Characters.Single(actor => actor.Id == world.ControlledCharacterId));
+        var tiles = map.Tiles.ToDictionary(tile => tile.Coord);
+        foreach (var actor in world.Characters.Where(actor => actor.MonsterKind == MonsterKind.None))
+        {
+            var at = HexNavigation.Position(map, actor);
+            var visible = actor.Id == world.ControlledCharacterId ? map.Tiles.Where(tile => tile.Coord.DistanceTo(at) <= PlayerSight) :
+                at.Neighbors().Append(at).Select(cell => tiles.GetValueOrDefault(cell)).OfType<HexTile>();
+            ObserveGeography(world, actor.Id, visible);
+        }
     }
 
     public static long Now(WorldState world) => world.Time?.DiscreteEvents?.WorldTime ?? 0;
@@ -45,8 +53,12 @@ public static partial class ExplorationIntelligence
     }
 
     public static IntelligenceObservation? Known(WorldState world, string actorId, HexCoord cell, IntelligenceField field) =>
-        world.ExplorationIntelligence is { } state && state.People.TryGetValue(actorId, out var knowledge) &&
-        knowledge.TryGetValue(Key(cell, field), out var reference) ? Find(state, reference.ObservationId) : null;
+        world.ExplorationIntelligence is { } state && Reference(world, actorId, cell, field) is { } reference
+            ? Find(state, reference.ObservationId) : null;
+
+    public static IntelligenceReference? Reference(WorldState world, string actorId, HexCoord cell, IntelligenceField field) =>
+        world.ExplorationIntelligence is { } state && state.People.TryGetValue(actorId, out var knowledge)
+            ? knowledge.GetValueOrDefault(Key(cell, field)) : null;
 
     public static bool IsStale(WorldState world, IntelligenceObservation observation) =>
         observation.Field != IntelligenceField.Geography &&
@@ -61,14 +73,51 @@ public static partial class ExplorationIntelligence
 
     public static HexCoord? CommissionTarget(WorldState world, string centerId)
     {
+        var path = CommissionPath(world, centerId);
+        return path.Count == 0 ? null : path[^1];
+    }
+
+    private static List<HexCoord> CommissionPath(WorldState world, string centerId)
+    {
         if (world.ExplorationIntelligence is not { } state || !state.Centers.TryGetValue(centerId, out var archive) ||
             world.Settlements.FirstOrDefault(center => center.Id == centerId) is not { } center ||
-            world.HexMap?.Sites.FirstOrDefault(site => site.Id == center.SiteId) is not { } site) return null;
-        return archive.Values.Select(id => Find(state, id)).OfType<IntelligenceObservation>()
+            world.HexMap?.Sites.FirstOrDefault(site => site.Id == center.SiteId) is not { } site) return [];
+        var geography = archive.Values.Select(id => Find(state, id)).OfType<IntelligenceObservation>()
+            .Where(fact => fact.Field == IntelligenceField.Geography).ToArray();
+        var passable = geography.Where(fact => CanWalk(fact.Geography)).Select(fact => fact.Cell).ToHashSet();
+        var tree = RouteTree(site.Anchor, passable);
+        var destination = geography
             .Where(fact => fact.Geography is { Terrain: not (HexTerrain.Ocean or HexTerrain.Lake), Mountain: false, SiteName: null } &&
-                fact.Cell.IsAdjacentTo(site.Anchor) && (!archive.TryGetValue(Key(fact.Cell, IntelligenceField.Food), out int report) ||
-                    IsStale(world, state.Observations[report - 1])))
-            .OrderBy(fact => fact.Cell.Q).ThenBy(fact => fact.Cell.R).Select(fact => (HexCoord?)fact.Cell).FirstOrDefault();
+                fact.Cell != site.Anchor && tree.ContainsKey(fact.Cell) && (!archive.TryGetValue(Key(fact.Cell, IntelligenceField.Food), out int report) ||
+                    IsStale(world, state.Observations[report - 1])) && (!archive.TryGetValue(Key(fact.Cell, IntelligenceField.Herbs), out int herbs) ||
+                    IsStale(world, state.Observations[herbs - 1])))
+            .OrderByDescending(fact => fact.Geography!.Forest).ThenBy(fact => fact.Cell.DistanceTo(site.Anchor))
+            .ThenBy(fact => fact.Cell.Q).ThenBy(fact => fact.Cell.R).FirstOrDefault();
+        if (destination is null) return [];
+        return Path(site.Anchor, destination.Cell, tree);
+    }
+
+    private static List<HexCoord> Path(HexCoord origin, HexCoord destination, IReadOnlyDictionary<HexCoord, HexCoord> previous)
+    {
+        if (!previous.ContainsKey(destination)) return [];
+        var path = new List<HexCoord>();
+        for (var step = destination; step != origin; step = previous[step]) path.Add(step);
+        path.Reverse();
+        return path;
+    }
+
+    private static bool CanWalk(ObservedGeography? geography) => geography is { Mountain: false, Terrain: not (HexTerrain.Ocean or HexTerrain.Lake) };
+    private static bool CommissionField(IntelligenceField field) => field is IntelligenceField.Food or IntelligenceField.Herbs;
+
+    private static Dictionary<HexCoord, HexCoord> RouteTree(HexCoord origin, IReadOnlySet<HexCoord> passable)
+    {
+        var previous = new Dictionary<HexCoord, HexCoord> { [origin] = origin };
+        var todo = new Queue<HexCoord>();
+        todo.Enqueue(origin);
+        while (todo.TryDequeue(out var from))
+            foreach (var neighbor in from.Neighbors())
+                if (passable.Contains(neighbor) && previous.TryAdd(neighbor, from)) todo.Enqueue(neighbor);
+        return previous;
     }
 
     public static IReadOnlyList<IntelligenceOffer> Catalog(WorldState world, CharacterState actor, string centerId)
@@ -98,7 +147,7 @@ public static partial class ExplorationIntelligence
         Known(world, actorId, fact.Cell, fact.Field) is not { } existing || existing.Id != fact.Id &&
         (existing.ObservedAt < fact.ObservedAt || existing.ObservedAt == fact.ObservedAt && existing.Id < fact.Id) &&
         (fact.Field == IntelligenceField.Geography ? existing.Geography != fact.Geography :
-            existing.Amount != fact.Amount || IsStale(world, existing));
+            existing.Amount != fact.Amount || existing.SmallGame != fact.SmallGame || IsStale(world, existing));
 
     private static bool CanReport(WorldState world, ExplorationIntelligenceState state, string actorId, string centerId,
         IntelligenceObservation fact)
@@ -108,34 +157,56 @@ public static partial class ExplorationIntelligence
             state.Receipts.Any(receipt => receipt.Report && receipt.ObservationId == fact.Id)) return false;
         return !state.Centers.TryGetValue(centerId, out var archive) || !archive.TryGetValue(Key(fact.Cell, fact.Field), out int id) ||
             state.Observations[id - 1] is { } prior && prior.ObservedAt < fact.ObservedAt &&
-            (prior.Amount != fact.Amount || IsStale(world, prior));
+            (prior.Amount != fact.Amount || prior.SmallGame != fact.SmallGame || IsStale(world, prior));
     }
 
     internal static void ObserveArrival(WorldState world, CharacterState actor)
     {
-        if (world.ExplorationIntelligence is not { } state || world.HexMap is not { } map || actor.MonsterKind != MonsterKind.None) return;
+        if (world.ExplorationIntelligence is null || world.HexMap is not { } map || actor.MonsterKind != MonsterKind.None) return;
         var at = HexNavigation.Position(map, actor);
         int radius = actor.Id == world.ControlledCharacterId ? PlayerSight : 1;
-        foreach (var tile in map.Tiles.Where(tile => tile.Coord.DistanceTo(at) <= radius))
+        ObserveGeography(world, actor.Id, map.Tiles.Where(tile => tile.Coord.DistanceTo(at) <= radius));
+        if (RegionGeometry.At(map, at)?.Resource == at && world.ExplorationIntelligence is { } state)
         {
-            if (Known(world, actor.Id, tile.Coord, IntelligenceField.Geography)?.Geography == Describe(map, tile)) continue;
-            Remember(state, actor.Id, Geography(world, tile, actor.Id), Now(world), IntelligenceSource.Direct);
+            int amount = HerbsAt(world, at);
+            if (Known(world, actor.Id, at, IntelligenceField.Herbs) is not { } known || known.Amount != amount || IsStale(world, known))
+                Remember(state, actor.Id, Add(state, new(state.Observations.Count + 1, at, IntelligenceField.Herbs,
+                    Now(world), actor.Id, Amount: amount)), Now(world), IntelligenceSource.Direct);
         }
+    }
+
+    private static void ObserveGeography(WorldState world, string actorId, IEnumerable<HexTile> tiles)
+    {
+        var state = world.ExplorationIntelligence!;
+        var known = state.People.GetValueOrDefault(actorId);
+        Dictionary<string, IntelligenceReference>? updated = null;
+        foreach (var tile in tiles)
+        {
+            var details = Describe(world.HexMap!, tile);
+            string key = Key(tile.Coord, IntelligenceField.Geography);
+            if (known is not null && known.TryGetValue(key, out var reference) && Find(state, reference.ObservationId)?.Geography == details)
+                continue;
+            updated ??= CopyKnowledge(known);
+            updated[key] = new(Geography(world, tile, actorId, details).Id, Now(world), IntelligenceSource.Direct);
+        }
+        if (updated is not null) state.People[actorId] = updated;
     }
 
     private static ObservedGeography Describe(HexMapState map, HexTile tile)
     {
-        var site = map.Sites.FirstOrDefault(site => site.Anchor == tile.Coord);
-        return new(tile.Terrain, tile.Mountain, tile.Forest, site?.Name, site?.Kind);
+        var site = map.Sites.Where(site => site.Anchor == tile.Coord)
+            .OrderByDescending(site => site.Kind is SiteKind.Town or SiteKind.City)
+            .ThenByDescending(site => site.Kind == SiteKind.Village).ThenBy(site => site.Id, StringComparer.Ordinal).FirstOrDefault();
+        return new(tile.Terrain, tile.Mountain, tile.Forest, site?.Name, site?.Kind, site?.Id);
     }
 
-    private static IntelligenceObservation Geography(WorldState world, HexTile tile, string observer)
+    private static IntelligenceObservation Geography(WorldState world, HexTile tile, string observer, ObservedGeography? details = null)
     {
         var state = world.ExplorationIntelligence!;
         if (state.SharedGeography.Count == 0)
             foreach (var fact in state.Observations)
                 if (fact.Field == IntelligenceField.Geography) state.SharedGeography[fact.Cell] = fact.Id;
-        var details = Describe(world.HexMap!, tile);
+        details ??= Describe(world.HexMap!, tile);
         if (state.SharedGeography.TryGetValue(tile.Coord, out int id) && Find(state, id) is { } existing && existing.Geography == details)
             return existing;
         var observation = Add(state, new(state.Observations.Count + 1, tile.Coord, IntelligenceField.Geography, Now(world), observer, details));
@@ -151,35 +222,55 @@ public static partial class ExplorationIntelligence
 
     private static Dictionary<string, int> Archive(ExplorationIntelligenceState state, string centerId)
     {
-        if (!state.Centers.TryGetValue(centerId, out var archive)) state.Centers.Add(centerId, archive = new(StringComparer.Ordinal));
+        var archive = state.Centers.TryGetValue(centerId, out var existing)
+            ? new Dictionary<string, int>(existing, StringComparer.Ordinal) : new(StringComparer.Ordinal);
+        state.Centers[centerId] = archive;
         return archive;
     }
 
     private static void Remember(ExplorationIntelligenceState state, string actorId, IntelligenceObservation observation, long time,
         IntelligenceSource source, string? centerId = null)
     {
-        if (!state.People.TryGetValue(actorId, out var known)) state.People.Add(actorId, known = new(StringComparer.Ordinal));
+        var known = CopyKnowledge(state.People.GetValueOrDefault(actorId));
         known[Key(observation.Cell, observation.Field)] = new(observation.Id, time, source, centerId);
+        state.People[actorId] = known;
+    }
+
+    private static Dictionary<string, IntelligenceReference> CopyKnowledge(Dictionary<string, IntelligenceReference>? known) =>
+        known is null ? new(StringComparer.Ordinal) : new(known, StringComparer.Ordinal);
+
+    private static void GrantPublicRoute(WorldState world, ExplorationIntelligenceState state, string actor, string centerId,
+        IEnumerable<HexCoord> path)
+    {
+        var archive = state.Centers[centerId];
+        foreach (var cell in path)
+            if (archive.TryGetValue(Key(cell, IntelligenceField.Geography), out int id) && state.Observations[id - 1] is { } geography &&
+                AddsKnowledge(world, actor, geography)) Remember(state, actor, geography, Now(world), IntelligenceSource.Public, centerId);
     }
 
     internal static void ValidateSnapshot(WorldState world, IReadOnlySet<string> actors, IReadOnlySet<string> processed)
     {
         if (world.ExplorationIntelligence is not { } state) return;
         if (world.Time?.DiscreteEvents is null || world.HexMap is null || state.Policy is not
-            { FreshnessSeconds: > 0 and <= 31536000, ReportReward: > 0 and <= 100000, DetailPrice: > 0 and <= 100000 })
+            { FreshnessSeconds: > 0 and <= 31536000, ReportReward: > 0 and <= 100000, DetailPrice: > 0 and <= 100000, TownSurveyRadius: > 0 and <= 8 })
             throw new InvalidDataException($"{IntelligencePolicy.ConfigurationPath}: invalid intelligence policy or clock");
         long now = Now(world);
         var centers = world.Settlements.ToDictionary(center => center.Id, StringComparer.Ordinal);
         var owners = world.Organizations.Select(organization => organization.Id).ToHashSet(StringComparer.Ordinal);
         var cells = world.HexMap.Tiles.Select(tile => tile.Coord).ToHashSet();
+        var surveys = world.Events.Where(entry => entry.Kind == "IntelligenceSurveyed").ToLookup(entry => entry.ActionId);
         for (int index = 0; index < state.Observations.Count; index++)
         {
             var fact = state.Observations[index];
             if (fact.Id != index + 1 || !Enum.IsDefined(fact.Field) || fact.ObservedAt < 0 || fact.ObservedAt > now ||
-                !cells.Contains(fact.Cell) || (fact.Field == IntelligenceField.Geography ?
-                    fact.Geography is null || fact.Amount is not null || !actors.Contains(fact.Observer) && !owners.Contains(fact.Observer) :
+                !cells.Contains(fact.Cell) || fact.SmallGame is < 0 || fact.SmallGame is not null && fact.Field != IntelligenceField.Food ||
+                (fact.Field == IntelligenceField.Geography ?
+                    fact.Geography is null || fact.Amount is not null || fact.SurveyActionId is not null || !actors.Contains(fact.Observer) && !owners.Contains(fact.Observer) :
                     fact.Geography is not null || fact.Amount is not >= 0 || !actors.Contains(fact.Observer)))
                 throw new InvalidDataException("Invalid intelligence observation");
+            if (fact.SurveyActionId is { } proof && (!processed.Contains(proof) || surveys[proof].Count() != 1 ||
+                surveys[proof].Single().Detail != $"{fact.Observer}:{fact.Cell}:{fact.Field}:{fact.Amount}"))
+                throw new InvalidDataException("Missing direct survey evidence");
         }
 
         foreach (var (actor, knowledge) in state.People)

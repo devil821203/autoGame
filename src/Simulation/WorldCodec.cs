@@ -98,10 +98,11 @@ public static class WorldCodec
             {
                 Policy = intelligence.Policy,
                 Observations = new(intelligence.Observations),
-                People = intelligence.People.ToDictionary(pair => pair.Key,
-                    pair => new Dictionary<string, IntelligenceReference>(pair.Value, StringComparer.Ordinal), StringComparer.Ordinal),
-                Centers = intelligence.Centers.ToDictionary(pair => pair.Key,
-                    pair => new Dictionary<string, int>(pair.Value, StringComparer.Ordinal), StringComparer.Ordinal),
+                // Intelligence writes replace each owner index. Only private advance copies share those indexes.
+                People = intelligence.People.ToDictionary(pair => pair.Key, pair => shareTerminalActions ? pair.Value :
+                    new Dictionary<string, IntelligenceReference>(pair.Value, StringComparer.Ordinal), StringComparer.Ordinal),
+                Centers = intelligence.Centers.ToDictionary(pair => pair.Key, pair => shareTerminalActions ? pair.Value :
+                    new Dictionary<string, int>(pair.Value, StringComparer.Ordinal), StringComparer.Ordinal),
                 Commissions = new(intelligence.Commissions, StringComparer.Ordinal),
                 Receipts = new(intelligence.Receipts)
             };

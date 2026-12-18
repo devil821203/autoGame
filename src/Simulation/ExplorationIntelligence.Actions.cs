@@ -24,7 +24,7 @@ public static partial class ExplorationIntelligence
         {
             if (actor.HexPosition is not { } cell || intent.TargetId != cell.ToString() ||
                 map.Journeys.Any(journey => journey.ActorId == actor.Id) ||
-                !Enum.TryParse(intent.ResourceId, out IntelligenceField field) || field is not (IntelligenceField.Food or IntelligenceField.Wildlife))
+                !Enum.TryParse(intent.ResourceId, out IntelligenceField field) || field is not (IntelligenceField.Food or IntelligenceField.Wildlife or IntelligenceField.Herbs))
                 return "需在目前地塊親自調查。";
             if (Known(world, actor.Id, cell, field) is { } known && !IsStale(world, known) &&
                 known.Observer == actor.Id && known.ObservedAt / 3600 == Now(world) / 3600)
@@ -67,9 +67,17 @@ public static partial class ExplorationIntelligence
         {
             var cell = actor.HexPosition!.Value;
             var field = Enum.Parse<IntelligenceField>(intent.ResourceId);
-            int amount = field == IntelligenceField.Food ? DemoForageActions.Available(world, actor.Id, cell) ?? 0 :
-                world.Characters.Count(person => person.MonsterKind != MonsterKind.None && person.Health > 0 && person.HexPosition == cell);
-            var fact = Add(state, new(state.Observations.Count + 1, cell, field, now, actor.Id, Amount: amount));
+            int amount = field switch
+            {
+                IntelligenceField.Food => DemoForageActions.Available(world, actor.Id, cell) ?? 0,
+                IntelligenceField.Herbs => HerbsAt(world, cell),
+                _ => world.Characters.Count(person => person.MonsterKind != MonsterKind.None && person.Health > 0 && person.HexPosition == cell)
+            };
+            var fact = Add(state, new(state.Observations.Count + 1, cell, field, now, actor.Id, Amount: amount)
+            {
+                SmallGame = field == IntelligenceField.Food ? DemoWildHuntingActions.Abundance(world, actor.Id, cell) ?? 0 : null,
+                SurveyActionId = intent.Id
+            });
             Remember(state, actor.Id, fact, now, IntelligenceSource.Direct);
             ObserveArrival(world, actor);
             ActionExecutor.Emit(world, intent.Id, "IntelligenceSurveyed", $"{actor.Id}:{cell}:{field}:{amount}");
@@ -80,7 +88,9 @@ public static partial class ExplorationIntelligence
         var center = world.Settlements.Single(item => item.Id == intent.TargetId);
         if (intent.Kind == ActionKind.AcceptExplorationCommission)
         {
-            state.Commissions[actor.Id] = new(center.Id, CommissionTarget(world, center.Id)!.Value, now);
+            var path = CommissionPath(world, center.Id);
+            state.Commissions[actor.Id] = new(center.Id, path[^1], now);
+            GrantPublicRoute(world, state, actor.Id, center.Id, path);
             ActionExecutor.Emit(world, intent.Id, "ExplorationCommissionAccepted", $"{actor.Id}:{center.Id}");
             EventDecisions.Request(world, actor.Id, DecisionTrigger.StateChanged);
             return;
@@ -89,7 +99,7 @@ public static partial class ExplorationIntelligence
         var observation = state.Observations[int.Parse(intent.ResourceId, CultureInfo.InvariantCulture) - 1];
         bool report = intent.Kind == ActionKind.ReportIntelligence;
         bool commission = report && state.Commissions.TryGetValue(actor.Id, out var assignment) && assignment.CenterId == center.Id &&
-            assignment.Target == observation.Cell && observation.Field == IntelligenceField.Food && observation.ObservedAt >= assignment.AcceptedAt;
+            assignment.Target == observation.Cell && CommissionField(observation.Field) && observation.ObservedAt >= assignment.AcceptedAt;
         int amountPaid = report ? state.Policy.ReportReward : Price(state, observation);
         if (amountPaid > 0)
             ActionExecutor.Transfer(world, intent with { ResourceId = "spirit-stone", Quantity = amountPaid },
@@ -100,10 +110,23 @@ public static partial class ExplorationIntelligence
             Archive(state, center.Id)[Key(observation.Cell, observation.Field)] = observation.Id;
             if (commission) state.Commissions.Remove(actor.Id);
         }
-        else Remember(state, actor.Id, observation, now, amountPaid > 0 ? IntelligenceSource.Purchased : IntelligenceSource.Public, center.Id);
+        else
+        {
+            Remember(state, actor.Id, observation, now, amountPaid > 0 ? IntelligenceSource.Purchased : IntelligenceSource.Public, center.Id);
+            if (amountPaid > 0 && actor.HexPosition is { } at)
+            {
+                var passable = state.Centers[center.Id].Values.Select(id => state.Observations[id - 1])
+                    .Where(fact => CanWalk(fact.Geography)).Select(fact => fact.Cell).ToHashSet();
+                GrantPublicRoute(world, state, actor.Id, center.Id, Path(at, observation.Cell, RouteTree(at, passable)));
+            }
+        }
 
         state.Receipts.Add(new(intent.Id, actor.Id, center.Id, observation.Id, now, amountPaid, report, commission));
         ActionExecutor.Emit(world, intent.Id, report ? "IntelligenceReported" : "IntelligenceAcquired", $"{actor.Id}:{center.Id}:{observation.Id}:{amountPaid}");
         EventDecisions.Request(world, actor.Id, DecisionTrigger.StateChanged);
     }
+
+    private static int HerbsAt(WorldState world, HexCoord cell) => world.HexMap is { } map &&
+        RegionGeometry.At(map, cell) is { } region && region.Resource == cell
+            ? (int)Math.Clamp(Inventory.Balance(world, region.ResourceOwner, "herb"), 0, int.MaxValue) : 0;
 }

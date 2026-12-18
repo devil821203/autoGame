@@ -63,6 +63,12 @@ internal static class DemoEssenceActions
                                  ? Benefit(quote.Item) / quote.Sell : Benefit(quote.Item)).ThenBy(quote => quote.Sell))
                     yield return Intent(ActionKind.SettlementBuy, settlement.Id, quote.Item, "精元不足，向所在地商舖購買食物。");
 
+        if (world.ExplorationIntelligence is not null)
+        {
+            foreach (var candidate in ExplorationIntelligence.FoodCandidates(world, actor, source)) yield return candidate;
+            yield break;
+        }
+
         yield return Intent(ActionKind.GatherWildFood, here.ToString(), "food", "精元不足，在當前地塊尋找可食用食物。");
         yield return Intent(ActionKind.HuntSmallGame, here.ToString(), DemoWildHuntingActions.Resource, "精元不足，在當前地塊狩獵食材。");
 

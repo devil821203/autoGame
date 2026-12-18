@@ -1,5 +1,6 @@
 {
   "FreshnessSeconds": 259200,
   "ReportReward": 6,
-  "DetailPrice": 3
+  "DetailPrice": 3,
+  "TownSurveyRadius": 7
 }
