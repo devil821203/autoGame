@@ -96,6 +96,18 @@ public static class HexTravelKnowledge
         return world.Events.Any(entry => Arrival(entry, prefix) == target);
     }
 
+    internal static IEnumerable<(string ActorId, HexCoord Cell)> PastArrivals(WorldState world)
+    {
+        foreach (var entry in world.Events)
+        {
+            if (entry.Kind != "HexArrived") continue;
+            int marker = entry.Detail.LastIndexOf(":hex:", StringComparison.Ordinal);
+            if (marker <= 0) continue;
+            if (Arrival(entry, entry.Detail[..(marker + 5)]) is { } cell)
+                yield return (entry.Detail[..marker], cell);
+        }
+    }
+
     private static HexCoord? Arrival(WorldEvent entry, string prefix)
     {
         if (entry.Kind != "HexArrived" || !entry.Detail.StartsWith(prefix, StringComparison.Ordinal)) return null;

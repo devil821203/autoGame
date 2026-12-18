@@ -10,7 +10,7 @@ public partial class IntelligenceCenterPanel : VBoxContainer
     public Func<WorldState> ReadWorld { get; init; } = null!;
     public event Action<ActionIntent>? Requested;
     private Label status = null!, facts = null!;
-    private Button accept = null!, surveyFood = null!, surveyWildlife = null!, surveyHerbs = null!, report = null!, acquire = null!;
+    private Button accept = null!, surveyFood = null!, surveyWildlife = null!, surveyHerbs = null!, surveySpirit = null!, report = null!, acquire = null!;
     private OptionButton reports = null!, offers = null!;
     private (int Version, long Amount, string Text)[] reportOptions = [], offerOptions = [];
 
@@ -24,6 +24,7 @@ public partial class IntelligenceCenterPanel : VBoxContainer
         surveyFood = AddButton(actions, "調查本站糧食", () => Send(ActionKind.SurveyIntelligence, nameof(IntelligenceField.Food)));
         surveyWildlife = AddButton(actions, "調查本站怪物", () => Send(ActionKind.SurveyIntelligence, nameof(IntelligenceField.Wildlife)));
         surveyHerbs = AddButton(actions, "調查本站採集材料", () => Send(ActionKind.SurveyIntelligence, nameof(IntelligenceField.Herbs)));
+        surveySpirit = AddButton(actions, "調查本站靈氣", () => Send(ActionKind.SurveyIntelligence, nameof(IntelligenceField.Spirit)));
         var reportRow = new HFlowContainer();
         AddChild(reportRow);
         reports = new OptionButton { CustomMinimumSize = new(330, 0) };
@@ -53,6 +54,8 @@ public partial class IntelligenceCenterPanel : VBoxContainer
             target is { } cell ? $"\n探索委託：前往 {cell} 調查可採集資源。資源與風險未知，合格回報可獲 {state.Policy.ReportReward} 錢財。" : "";
         accept.Disabled = assignment is not null || target is null;
         surveyFood.Disabled = surveyWildlife.Disabled = surveyHerbs.Disabled = actor.HexPosition is null || world.HexMap?.Journeys.Any(trip => trip.ActorId == actor.Id) == true;
+        surveySpirit.Visible = world.HexMap?.DemoSpiritField is not null;
+        surveySpirit.Disabled = surveyFood.Disabled;
         var submissions = center is null ? [] : ExplorationIntelligence.Reports(world, actor, center.Id);
         var catalog = center is null ? [] : ExplorationIntelligence.Catalog(world, actor, center.Id);
         Populate(reports, ref reportOptions, submissions.Select(entry => (entry.Version, entry.Reward,
@@ -66,6 +69,7 @@ public partial class IntelligenceCenterPanel : VBoxContainer
         var detailsKnown = ExplorationIntelligence.Known(world, actor.Id, IntelligenceField.Food)
             .Concat(ExplorationIntelligence.Known(world, actor.Id, IntelligenceField.Wildlife))
             .Concat(ExplorationIntelligence.Known(world, actor.Id, IntelligenceField.Herbs))
+            .Concat(ExplorationIntelligence.Known(world, actor.Id, IntelligenceField.Spirit))
             .OrderByDescending(entry => entry.ObservedAt).ThenBy(entry => entry.Id).Take(12);
         facts.Text = "本人近期情報\n" + string.Join("\n", detailsKnown.Select(entry => $"{entry.Cell}｜{Describe(world, entry, actor.Id)}"));
     }
@@ -80,7 +84,9 @@ public partial class IntelligenceCenterPanel : VBoxContainer
             IntelligenceSource.Public => "任務中心公開",
             _ => "來源未知"
         };
-        return $"{FieldName(observation.Field)}：{(observation.Amount == 0 ? "當時未發現" : $"當時觀察到 {observation.Amount}")}｜觀察第 {observation.ObservedAt} 世界秒" +
+        string measurement = observation.Amount == 0 ? "當時未發現" : observation.Field == IntelligenceField.Spirit ?
+            $"當時靈氣等級 {observation.Amount}" : $"當時觀察到 {observation.Amount}";
+        return $"{FieldName(observation.Field)}：{measurement}｜觀察第 {observation.ObservedAt} 世界秒" +
             (observation.SmallGame is int game ? $"｜小型獵物 {game}" : "") +
             (observation.Wolves is > 0 ? $"｜狼 {observation.Wolves}" : "") +
             (observation.Bandits is > 0 ? $"｜盜匪 {observation.Bandits}" : "") +
@@ -90,7 +96,7 @@ public partial class IntelligenceCenterPanel : VBoxContainer
 
     private static string FieldName(IntelligenceField field) => field switch
     {
-        IntelligenceField.Food => "糧食", IntelligenceField.Herbs => "藥材", _ => "怪物"
+        IntelligenceField.Food => "糧食", IntelligenceField.Herbs => "藥材", IntelligenceField.Spirit => "靈氣", _ => "怪物"
     };
 
     private static Button AddButton(Container parent, string text, Action pressed)

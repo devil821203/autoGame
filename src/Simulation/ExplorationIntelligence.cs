@@ -33,9 +33,12 @@ public static partial class ExplorationIntelligence
             }
         }
         var tiles = map.Tiles.ToDictionary(tile => tile.Coord);
+        var visited = HexTravelKnowledge.PastArrivals(world).ToLookup(arrival => arrival.ActorId, arrival => arrival.Cell);
         foreach (var actor in world.Characters.Where(actor => actor.MonsterKind == MonsterKind.None))
         {
             var at = HexNavigation.Position(map, actor);
+            ObserveGeography(world, actor.Id, visited[actor.Id].Distinct().Select(cell => tiles.GetValueOrDefault(cell)).OfType<HexTile>(),
+                terrainOnly: true);
             var visible = actor.Id == world.ControlledCharacterId ? map.Tiles.Where(tile => tile.Coord.DistanceTo(at) <= PlayerSight) :
                 at.Neighbors().Append(at).Select(cell => tiles.GetValueOrDefault(cell)).OfType<HexTile>();
             ObserveGeography(world, actor.Id, visible);
@@ -215,14 +218,16 @@ public static partial class ExplorationIntelligence
         }
     }
 
-    private static void ObserveGeography(WorldState world, string actorId, IEnumerable<HexTile> tiles)
+    private static void ObserveGeography(WorldState world, string actorId, IEnumerable<HexTile> tiles, bool terrainOnly = false)
     {
         var state = world.ExplorationIntelligence!;
         var known = state.People.GetValueOrDefault(actorId);
         Dictionary<string, IntelligenceReference>? updated = null;
         foreach (var tile in tiles)
         {
-            var details = Describe(world.HexMap!, tile);
+            // Legacy arrivals record a visited coordinate but never captured its site or resources.
+            var details = terrainOnly ? new ObservedGeography(tile.Terrain, tile.Mountain, tile.Forest, null, null) { TerrainOnly = true }
+                : Describe(world.HexMap!, tile);
             string key = Key(tile.Coord, IntelligenceField.Geography);
             if (known is not null && known.TryGetValue(key, out var reference) && Find(state, reference.ObservationId)?.Geography == details)
                 continue;
@@ -239,7 +244,8 @@ public static partial class ExplorationIntelligence
             .ThenByDescending(site => site.Kind == SiteKind.Village).ThenBy(site => site.Id, StringComparer.Ordinal).FirstOrDefault();
         return new(tile.Terrain, tile.Mountain, tile.Forest, site?.Name, site?.Kind, site?.Id)
         {
-            HasLandmark = tile.PlaceId is not null || site is not null
+            HasLandmark = tile.PlaceId is not null || site is not null,
+            HasRoad = RegionGeometry.HasRoad(map, tile)
         };
     }
 

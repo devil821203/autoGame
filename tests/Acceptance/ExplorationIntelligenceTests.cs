@@ -8,16 +8,18 @@ internal static class ExplorationIntelligenceTests
     internal static readonly (string Name, Action Body)[] Cases =
     [
         ("INT normal commission discovers, reports, and sells without exposing its location before purchase", CommissionAndTrade),
+        ("INT autonomous buyer hunts and receives food at the place in the player's report", AutonomousHunt),
         ("INT free public map acquisition changes one character without currency or resource knowledge", PublicAccess),
-        ("INT observation and catalog references survive JSON and SQLite without exposing live values", SnapshotAndPersistence)
+        ("INT observation and catalog references survive JSON and SQLite without exposing live values", SnapshotAndPersistence),
+        ("INT legacy travel preserves visited terrain without exposing an unseen site's details", LegacyTravel)
     ];
 
-    private static WorldState Opening()
+    private static WorldState Opening(bool enable = true)
     {
         var config = GameConfiguration.Find();
         var role = config.Read<DemoStartingRole[]>(PlayableDemoScenario.RolesPath).Single(item => item.Id == "wanderer");
         var world = PlayableDemoScenario.Create("行者", 12345, role, config);
-        ExplorationIntelligence.Enable(world, config);
+        if (enable) ExplorationIntelligence.Enable(world, config);
         return world;
     }
 
@@ -64,6 +66,10 @@ internal static class ExplorationIntelligenceTests
             entry.From == center.OrganizationId && entry.To == actor.Id) == 1, "Report was not paid from the actual treasury");
         Require(after.ExplorationIntelligence.Centers.Where(pair => pair.Key != center.Id).All(pair =>
             !pair.Value.ContainsValue(receipt.ObservationId)), "A report was copied to another town");
+        var reporter = after.Characters.Single(person => person.Id == actor.Id);
+        var repeated = ExplorationIntelligence.Intent(after, reporter, DecisionSource.Player, ActionKind.ReportIntelligence,
+            center.Id, receipt.ObservationId.ToString(CultureInfo.InvariantCulture), receipt.Amount);
+        Require(ExplorationIntelligence.Validate(after, reporter, repeated) is not null, "An already paid observation could be reported again");
         var reported = after.ExplorationIntelligence.Observations[receipt.ObservationId - 1];
         var field = reported.Field;
 
@@ -125,6 +131,74 @@ internal static class ExplorationIntelligenceTests
         Require(!engine.ExecutePlayerActivity(buy).Accepted, "Replayed free acquisition was accepted");
     }
 
+    private static void AutonomousHunt()
+    {
+        var world = Opening();
+        var actor = world.Characters.Single(person => person.Id == world.ControlledCharacterId);
+        var center = ExplorationIntelligence.LocalCenter(world, actor)!;
+        var engine = new SimulationEngine(world);
+        Require(engine.ExecutePlayerActivity(ExplorationIntelligence.Intent(world, actor, DecisionSource.Player,
+            ActionKind.AcceptExplorationCommission, center.Id, "intelligence")).Accepted, "Cannot accept the regular town commission");
+        engine.SetPlayerAutonomy(true);
+        int daySeconds = world.Time!.ActionDriven!.MinutesPerDay!.Value * 60;
+        for (int day = 1; day <= 7; day++)
+        {
+            engine.AdvanceTo(day * (long)daySeconds, autonomous: true);
+            var after = engine.Snapshot();
+            var intel = after.ExplorationIntelligence!;
+            var report = intel.Receipts.FirstOrDefault(proof => proof.ActorId == actor.Id && proof.Report && proof.Commission);
+            if (report is null) continue;
+            var observed = intel.Observations[report.ObservationId - 1];
+            var buyers = intel.Receipts.Where(proof => !proof.Report && proof.Amount > 0 &&
+                proof.ObservationId == report.ObservationId && proof.ActorId != actor.Id);
+            long step = DiscreteTime.SecondsPerStep(after);
+            foreach (var buyer in buyers)
+            {
+                var hunts = after.HexMap!.DemoWildHunting!.Hunts.Where(hunt => hunt.ActorId == buyer.ActorId &&
+                    hunt.Site == observed.Cell && hunt.Caught && hunt.Tick * step >= buyer.SettledAt);
+                var food = hunts.FirstOrDefault(hunt => after.Ledger.Any(row => row.ActionId == hunt.ActionId &&
+                    row.To == buyer.ActorId && row.ResourceId == "food" && row.Reason == "WildGameHarvested"));
+                if (food is null) continue;
+                Require(after.Events.Any(entry => entry.Kind == "HexArrived" && entry.Detail == $"{buyer.ActorId}:{observed.Cell}" &&
+                    entry.Tick * step >= buyer.SettledAt), "The buyer did not reach the purchased site after the transaction");
+                Console.WriteLine($"INT_AUTONOMOUS_HUNT_PASS seed=12345 day={day} buyer={buyer.ActorId} version={report.ObservationId} action={food.ActionId}");
+                return;
+            }
+        }
+        throw new InvalidOperationException("No autonomous buyer reached and collected food at the player's reported site");
+    }
+
+    private static void LegacyTravel()
+    {
+        var legacy = Opening(enable: false);
+        var player = legacy.Characters.Single(person => person.Id == legacy.ControlledCharacterId);
+        var home = player.HexPosition!.Value;
+        var destination = legacy.HexMap!.Tiles.First(tile => home.DistanceTo(tile.Coord) == 4 &&
+            HexNavigation.Path(legacy.HexMap, home, tile.Coord, out _) is { Count: > 0 }).Coord;
+        var engine = new SimulationEngine(legacy);
+        Travel(destination);
+        Travel(home);
+        var oldSave = engine.Snapshot();
+        Require(oldSave.ExplorationIntelligence is null && HexTravelKnowledge.Observe(oldSave, player.Id, 3).Contains(destination),
+            "Legacy journey did not create actual arrival evidence");
+        ExplorationIntelligence.Enable(oldSave, GameConfiguration.Find());
+        Require(ExplorationIntelligence.Known(oldSave, player.Id, destination, IntelligenceField.Geography)?.Geography is
+                { TerrainOnly: true, SiteName: null } &&
+            ExplorationIntelligence.Known(oldSave, player.Id, destination, IntelligenceField.Food) is null &&
+            ExplorationIntelligence.Known(oldSave, player.Id, destination, IntelligenceField.Wildlife) is null,
+            "Legacy exploration either lost visited terrain or granted unobserved details");
+
+        void Travel(HexCoord target)
+        {
+            var intent = new ActionIntent($"legacy-int-travel:{target}", player.Id, target.ToString(), "travel", 1, 0,
+                DecisionSource.Player, ActionKind.Travel);
+            Require(engine.ExecutePlayerActivity(intent).Accepted, $"Legacy travel command rejected for {target}");
+            engine.AdvanceTo(engine.WorldTimeSeconds!.Value + 12_000, autonomous: false);
+            Require(engine.Snapshot().Characters.Single(person => person.Id == player.Id).HexPosition == target,
+                $"Legacy journey did not reach {target}");
+        }
+    }
+
     private static void SnapshotAndPersistence()
     {
         var world = Opening();
@@ -149,15 +223,24 @@ internal static class ExplorationIntelligenceTests
                 { Amount: >= 0, SmallGame: >= 0 } &&
             ExplorationIntelligence.Known(surveyed, actor.Id, cell, IntelligenceField.Food)?.Id == known!.Id,
             "Wildlife survey should update only its own field");
+        var expectedSpirit = DemoSpiritField.AtCurrentPosition(surveyed, actor)?.EffectiveLevel;
+        Require(expectedSpirit is not null && ExplorationIntelligence.Known(surveyed, actor.Id, cell, IntelligenceField.Spirit) is null,
+            "Uninvestigated spiritual energy was exposed");
+        Require(engine.ExecutePlayerActivity(ExplorationIntelligence.Intent(surveyed, actor, DecisionSource.Player,
+            ActionKind.SurveyIntelligence, cell.ToString(), nameof(IntelligenceField.Spirit))).Accepted, "Local spiritual energy survey rejected");
+        var saved = engine.Snapshot();
+        Require(ExplorationIntelligence.Known(saved, actor.Id, cell, IntelligenceField.Spirit)?.Amount == expectedSpirit &&
+            ExplorationIntelligence.Known(saved, actor.Id, cell, IntelligenceField.Food)?.Id == known!.Id,
+            "A spiritual energy survey must capture the local level and preserve other observations");
         foreach (string extension in new[] { ".json", ".sqlite" })
         {
             string path = Path.Combine(Path.GetTempPath(), $"int-test-{Guid.NewGuid():N}{extension}");
             var store = WorldStores.ForPath(path);
             try
             {
-                store.Save(path, surveyed);
+                store.Save(path, saved);
                 var restored = store.Load(path);
-                Require(WorldCodec.Digest(surveyed) == WorldCodec.Digest(restored), "Intelligence changed through " + extension);
+                Require(WorldCodec.Digest(saved) == WorldCodec.Digest(restored), "Intelligence changed through " + extension);
             }
             finally { if (File.Exists(path)) File.Delete(path); }
         }

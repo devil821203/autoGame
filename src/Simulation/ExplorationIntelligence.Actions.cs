@@ -24,7 +24,9 @@ public static partial class ExplorationIntelligence
         {
             if (actor.HexPosition is not { } cell || intent.TargetId != cell.ToString() ||
                 map.Journeys.Any(journey => journey.ActorId == actor.Id) ||
-                !Enum.TryParse(intent.ResourceId, out IntelligenceField field) || field is not (IntelligenceField.Food or IntelligenceField.Wildlife or IntelligenceField.Herbs))
+                !Enum.TryParse(intent.ResourceId, out IntelligenceField field) ||
+                field is not (IntelligenceField.Food or IntelligenceField.Wildlife or IntelligenceField.Herbs or IntelligenceField.Spirit) ||
+                field == IntelligenceField.Spirit && map.DemoSpiritField is null)
                 return "需在目前地塊親自調查。";
             if (Known(world, actor.Id, cell, field) is { } known && !IsStale(world, known) &&
                 known.Observer == actor.Id && known.ObservedAt / 3600 == Now(world) / 3600)
@@ -74,6 +76,7 @@ public static partial class ExplorationIntelligence
             {
                 IntelligenceField.Food => DemoForageActions.Available(world, actor.Id, cell) ?? 0,
                 IntelligenceField.Herbs => HerbsAt(world, cell),
+                IntelligenceField.Spirit => DemoSpiritField.AtCurrentPosition(world, actor)?.EffectiveLevel ?? 0,
                 _ => threats.Length
             };
             var fact = Add(state, new(state.Observations.Count + 1, cell, field, now, actor.Id, Amount: amount)

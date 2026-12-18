@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Cultivation.Domain;
 
-public enum IntelligenceField { Geography, Food, Wildlife, Herbs }
+public enum IntelligenceField { Geography, Food, Wildlife, Herbs, Spirit }
 public enum IntelligenceSource { Direct, Public, Purchased }
 
 public sealed record IntelligencePolicy(int FreshnessSeconds, int ReportReward, int DetailPrice)
@@ -15,6 +15,8 @@ public sealed record ObservedGeography(HexTerrain Terrain, bool Mountain, bool F
     string? SiteId = null)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool HasLandmark { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool TerrainOnly { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool HasRoad { get; init; }
 }
 public sealed record IntelligenceObservation(int Id, HexCoord Cell, IntelligenceField Field, long ObservedAt,
     string Observer, ObservedGeography? Geography = null, int? Amount = null)

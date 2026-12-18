@@ -318,6 +318,15 @@ public partial class Main
         var target = ExplorationIntelligence.CommissionTarget(opening, center.Id) ?? throw new InvalidOperationException("城鎮未發布探索委託。");
         if (ExplorationIntelligence.Known(opening, player, target, IntelligenceField.Food) is not null)
             throw new InvalidOperationException("探索委託曝光未取得的糧食情報。");
+        if (DemoSpiritField.AtCurrentPosition(opening, actor) is { } actualSpirit)
+        {
+            var at = actor.HexPosition!.Value;
+            if (ExplorationIntelligence.Known(opening, player, at, IntelligenceField.Spirit) is not null)
+                throw new InvalidOperationException("地圖視野公開了未調查的靈氣。");
+            press(button("調查本站靈氣"));
+            if (ExplorationIntelligence.Known(engine.Snapshot(), player, at, IntelligenceField.Spirit)?.Amount != actualSpirit.EffectiveLevel)
+                throw new InvalidOperationException("正常介面未記錄本站靈氣觀察。");
+        }
         press(button("承接探索委託"));
         if (!engine.Snapshot().ExplorationIntelligence!.Commissions.ContainsKey(player))
             throw new InvalidOperationException("正式 UI 承接探索委託失敗。" + notice.Text);

@@ -671,11 +671,14 @@ public partial class HexMapPanel : VBoxContainer
                 {
                     HexTerrain.Ocean => "海洋", HexTerrain.Lake => "湖泊", HexTerrain.Desert => "沙漠", _ => "平原"
                 };
-                details.Text = $"{tile.Coord}｜{terrain}｜{geography.SiteName ?? "野外"}";
+                details.Text = $"{tile.Coord}｜{terrain}｜{geography.SiteName ?? (geography.TerrainOnly ? "地點未確認" : "野外")}";
                 foreach (var (field, label) in new[] { (IntelligenceField.Food, "糧食"), (IntelligenceField.Wildlife, "怪物"),
-                             (IntelligenceField.Herbs, "藥材") })
+                             (IntelligenceField.Herbs, "藥材"), (IntelligenceField.Spirit, "靈氣") })
+                {
+                    if (field == IntelligenceField.Spirit && w.HexMap?.DemoSpiritField is null) continue;
                     details.Text += "\n" + (ExplorationIntelligence.Known(w, w.ControlledCharacterId, tile.Coord, field) is { } fact
                         ? IntelligenceCenterPanel.Describe(w, fact, w.ControlledCharacterId) : $"{label}：未知");
+                }
             }
             else details.Text = $"選取 {tile.Coord}｜未知";
             RefreshBookmarks(w, tile.Coord);

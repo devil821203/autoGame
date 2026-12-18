@@ -473,10 +473,17 @@ public partial class HexMapCanvas : Control
             bool inSight = KnownCells is null || position.DistanceTo(tile.Coord) <= SightRadius;
             var color = !IsKnown(tile.Coord) ? new Color("27302e") : !inSight && !intelligenceView || !ShowTerrain ? new Color("53605c") :
                 TerrainColor(tile,daylight);
-            if (!intelligenceView && ShowSpiritField && IsKnown(tile.Coord) && inSight &&
-                DemoSpiritField.At(world, tile.Coord) is { EffectiveLevel: > 0 } spirit)
+            int? spiritLevel = null;
+            if (ShowSpiritField && IsKnown(tile.Coord))
             {
-                float intensity = Mathf.Clamp((float)spirit.EffectiveLevel / map.DemoSpiritField!.Rules.VeinGrade, 0, 1);
+                if (!intelligenceView && inSight) spiritLevel = DemoSpiritField.At(world, tile.Coord)?.EffectiveLevel;
+                else if (intelligenceView && ExplorationIntelligence.Known(world, player.Id, tile.Coord, IntelligenceField.Spirit)
+                             is { } spirit && !ExplorationIntelligence.IsStale(world, spirit))
+                    spiritLevel = spirit.Amount;
+            }
+            if (spiritLevel is > 0 && map.DemoSpiritField is { } field)
+            {
+                float intensity = Mathf.Clamp((float)spiritLevel.Value / field.Rules.VeinGrade, 0, 1);
                 color = color.Lerp(new Color("65e5bb"), 0.10f + 0.28f * intensity);
             }
             DrawColoredPolygon(polygon, color);
@@ -516,6 +523,8 @@ public partial class HexMapCanvas : Control
                         !RegionGeometry.HasRoad(map,adjacent) || !RegionGeometry.Allows(map,tile.Coord,next)) continue;
                     DrawLine(p,(p + Center(next)) / 2,new Color("bbac87"),2 * zoom,true);
                 }
+            if (intelligenceView && ShowRoutes && geography is { HasRoad: true })
+                DrawLine(p - new Vector2(6, 2) * zoom, p + new Vector2(6, 2) * zoom, new Color("bbac87"), 2 * zoom, true);
             if (!intelligenceView && ShowInfluence && SettlementInfluence.ContainsKey(tile.Coord))
                 DrawCircle(p + new Vector2(-12, 11) * zoom, 4 * zoom, Colors.Violet);
             if (!intelligenceView && ShowControl && tile.LocalOrganizationId is not null)
@@ -549,6 +558,10 @@ public partial class HexMapCanvas : Control
                     tile.PlaceId == "grove" || regionalResourceMarkers.Contains(tile.Coord);
                 if (ShowResources && resourceKnown)
                     DrawCircle(p + new Vector2(11, 10) * zoom, 3 * zoom, new Color("#b8d67f"));
+                if (ShowResources && intelligenceView &&
+                    ExplorationIntelligence.Known(world, player.Id, tile.Coord, IntelligenceField.Herbs) is { Amount: > 0 } herbs &&
+                    !ExplorationIntelligence.IsStale(world, herbs))
+                    DrawCircle(p + new Vector2(17, 10) * zoom, 3 * zoom, new Color("#75d8bf"));
             }
             else if (icon.Length > 0) Text(p + new Vector2(-8, 5), icon, Colors.White);
             if (!intelligenceView && ShowFreshWater)
