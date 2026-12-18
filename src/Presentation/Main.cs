@@ -1755,7 +1755,11 @@ public partial class Main : Control
         hexMap.Refresh(after);
         hexMap.Canvas.ShowSettledWork(pose);
     }
-    private void Render() => Render(visiblePanelsOnly: false);
+    private void Render()
+    {
+        if (normalGame) FinishGameStep(wait: true);
+        Render(visiblePanelsOnly: false);
+    }
 
     private void Render(bool visiblePanelsOnly, WorldState? observed = null)
     {
