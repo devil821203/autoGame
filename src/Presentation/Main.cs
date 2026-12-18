@@ -1333,6 +1333,11 @@ public partial class Main : Control
     {
         refreshElapsed += delta;
         if (performanceAdvance is { IsCompleted: false }) return;
+        if (normalGame)
+        {
+            ProcessGameTime(delta);
+            return;
+        }
         var observed = AdvanceSimulation(delta);
         if (refreshElapsed >= 0.2) { refreshElapsed = 0; Render(visiblePanelsOnly: true, observed: observed); }
     }
@@ -1356,6 +1361,8 @@ public partial class Main : Control
     }
     private void TogglePause()
     {
+        bool resume = paused;
+        if (normalGame) FinishGameStep(wait: true);
         if (engine.RequiresControlSelection)
         {
             paused = true;
@@ -1363,9 +1370,9 @@ public partial class Main : Control
         }
         else
         {
-            if (normalGame && paused && !engine.Snapshot().PlayerAutoSchedule)
+            if (normalGame && resume && !engine.Snapshot().PlayerAutoSchedule)
                 engine.SetPlayerAutonomy(true);
-            paused = !paused;
+            paused = !resume;
         }
 
         hexMap.Canvas.SetWorldPaused(paused);
