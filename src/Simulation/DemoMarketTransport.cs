@@ -4,6 +4,82 @@ namespace Cultivation.Simulation;
 
 internal static class DemoMarketTransport
 {
+    internal static ActionIntent? MerchantTrade(WorldState world, CharacterState actor, DecisionSource source)
+    {
+        if (source != DecisionSource.Player || world.ExplorationIntelligence is null ||
+            actor is not { DemoRole.Id: "merchant", HexPosition: { } here, Hostile: false } ||
+            world.Time?.MarketOrders is not { } market || world.HexMap?.Regional is not { } topology)
+            return null;
+
+        long now = MarketOrders.Now(world);
+        var local = market.Settings.Rules.Venues.FirstOrDefault(venue => MarketOrders.IsAtVenue(world, actor, venue));
+        var known = market.Knowledge.GetValueOrDefault(actor.Id);
+        if (local is not null)
+        {
+            var open = market.Orders.Values.Where(order => order.VenueId == local.Id && order.Phase == MarketOrderPhase.Open &&
+                order.ExpiresAt > now && order.OwnerId != actor.Id).ToArray();
+            foreach (string item in open.Select(order => order.ResourceId).Distinct(StringComparer.Ordinal))
+                if (known?.GetValueOrDefault(local.Id + ":" + item)?.ObservedAt != now)
+                    MarketOrders.Observe(world, actor.Id, local.Id, item);
+            known = market.Knowledge.GetValueOrDefault(actor.Id);
+            foreach (var bid in open.Where(order => order.Side == MarketOrderSide.Buy).OrderByDescending(order => order.LimitPrice)
+                         .ThenBy(order => order.Sequence))
+            {
+                if (Surplus(bid.ResourceId) <= 0 || !EligibleCargo(bid.ResourceId)) continue;
+                long acquisition = LatestAcquisitionPrice(bid.ResourceId);
+                if (bid.LimitPrice <= acquisition) continue;
+                if (Offer(ActionKind.PlaceMarketSell, bid.ResourceId, bid.LimitPrice,
+                        "依現場買盤出售自用以外的貨物。") is { } sale)
+                    return sale;
+            }
+        }
+        if (known is null) return null;
+
+        foreach (var quote in known.Values.Where(quote => quote.VenueId != local?.Id &&
+                     quote.CrossRegionExpiresAt > now && EligibleCargo(quote.ResourceId))
+                 .OrderByDescending(quote => quote.ObservedAt).ThenBy(quote => quote.ResourceId, StringComparer.Ordinal))
+        {
+            var bid = quote.Bids.FirstOrDefault();
+            var region = topology.Regions.FirstOrDefault(region => region.Id == quote.RegionId);
+            if (bid is null || region is null || here == region.Town ||
+                ExplorationIntelligence.Known(world, actor.Id, region.Town, IntelligenceField.Geography) is null ||
+                quote.CrossRegionExpiresAt!.Value - now <=
+                    (long)here.DistanceTo(region.Town) * DiscreteTime.SecondsPerStep(world) + MarketOrders.Duration(world))
+                continue;
+            if (Surplus(quote.ResourceId) > 0)
+            {
+                if (bid.Price > LatestAcquisitionPrice(quote.ResourceId) &&
+                    ExplorationIntelligence.TravelToward(world, actor, source, region.Town,
+                        $"載運自有貨物前往本人掌握有效買盤的市集（{quote.ResourceId}）。") is { } trip &&
+                    ActionValidator.Validate(world, trip) is null)
+                    return trip;
+                continue;
+            }
+            if (local is not null &&
+                MarketOrderDecisions.BuyAvailableMaterial(world, actor, source, quote.ResourceId, 1, bid.Price - 1) is { } buy)
+                return buy with { DecisionDetail = "依本人兩地見聞按價差採購一份貨物，再決定運送或保留。" };
+        }
+        return null;
+
+        bool EligibleCargo(string item) => item is not ("food" or "spirit-stone" or "spirit-crystal" or "contribution" or "pill") &&
+            world.Time?.DemoEssence?.Food.ContainsKey(item) != true;
+        long Surplus(string item) => Inventory.Balance(world, actor.Id, item) -
+            Math.Max(InventoryGoal.MinimumHeld(actor, item), item == "herb" ? world.LifeSkillRules?.TreatmentHerbs ?? 0 : 0);
+        long LatestAcquisitionPrice(string item) => MarketOrders.RecentPersonalFills(world, actor.Id, item)
+            .Where(fill => market.Orders[fill.BuyOrderId].OwnerId == actor.Id)
+            .MaxBy(fill => fill.AtSeconds)?.UnitPrice ?? 0;
+
+        ActionIntent? Offer(ActionKind kind, string item, long price, string reason)
+        {
+            if (local is null || market.Orders.Values.Any(order => order.OwnerId == actor.Id && order.VenueId == local.Id &&
+                    order.ResourceId == item && order.Side == MarketOrderSide.Sell && order.Phase is MarketOrderPhase.Open or MarketOrderPhase.Submitting))
+                return null;
+            var intent = new ActionIntent($"merchant-route:{actor.Id}:{world.NextSequence}:{kind}", actor.Id, local.Id, item,
+                1, 0, source, kind, reason, LimitPrice: price);
+            return ActionValidator.Validate(world, intent) is null ? intent : null;
+        }
+    }
+
     internal static ActionIntent? SectHerbMarketVisit(WorldState world, CharacterState actor, DecisionSource source,
         MarketOrderState market, MarketVenue venue, long surplus = 0)
     {
