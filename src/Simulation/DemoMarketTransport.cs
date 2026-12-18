@@ -80,6 +80,15 @@ internal static class DemoMarketTransport
                     return shopBuy;
             }
         }
+        if (local is not null && known.Values.Any(quote => quote.VenueId != local.Id))
+            foreach (string item in world.Items.Select(definition => definition.Id).Order(StringComparer.Ordinal))
+            {
+                if (!EligibleCargo(item) || Surplus(item) <= 0 || !MarketOrders.Tradable(world, item)) continue;
+                long price = checked((long)decimal.Ceiling(MarketOrders.Reference(world, local.Id, item)));
+                if (price <= LatestAcquisitionPrice(item)) continue;
+                if (Offer(ActionKind.PlaceMarketSell, item, price, "把自有餘貨在已抵達的市集掛售，等待其他角色出價。") is { } listing)
+                    return listing;
+            }
         return null;
 
         bool EligibleCargo(string item) => item is not ("food" or "spirit-stone" or "spirit-crystal" or "contribution" or "pill") &&
