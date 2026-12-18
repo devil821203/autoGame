@@ -18,7 +18,11 @@ internal static class DemoMarketTransport
         {
             var open = market.Orders.Values.Where(order => order.VenueId == local.Id && order.Phase == MarketOrderPhase.Open &&
                 order.ExpiresAt > now && order.OwnerId != actor.Id).ToArray();
-            foreach (string item in open.Select(order => order.ResourceId).Distinct(StringComparer.Ordinal))
+            var itemsToCheck = open.Select(order => order.ResourceId).Concat(known?.Values
+                    .Where(quote => quote.VenueId == local.Id && quote.Bids.Length > 0 && Surplus(quote.ResourceId) > 0)
+                    .Select(quote => quote.ResourceId) ?? [])
+                .Distinct(StringComparer.Ordinal).ToArray();
+            foreach (string item in itemsToCheck)
                 if (known?.GetValueOrDefault(local.Id + ":" + item)?.ObservedAt != now)
                     MarketOrders.Observe(world, actor.Id, local.Id, item);
             known = market.Knowledge.GetValueOrDefault(actor.Id);
@@ -35,29 +39,40 @@ internal static class DemoMarketTransport
         }
         if (known is null) return null;
 
-        foreach (var quote in known.Values.Where(quote => quote.VenueId != local?.Id &&
-                     quote.CrossRegionExpiresAt > now && EligibleCargo(quote.ResourceId))
+        foreach (var quote in known.Values.Where(quote => quote.VenueId != local?.Id && EligibleCargo(quote.ResourceId))
                  .OrderByDescending(quote => quote.ObservedAt).ThenBy(quote => quote.ResourceId, StringComparer.Ordinal))
         {
             var bid = quote.Bids.FirstOrDefault();
             var region = topology.Regions.FirstOrDefault(region => region.Id == quote.RegionId);
             if (bid is null || region is null || here == region.Town ||
-                ExplorationIntelligence.Known(world, actor.Id, region.Town, IntelligenceField.Geography) is null ||
-                quote.CrossRegionExpiresAt!.Value - now <=
-                    (long)here.DistanceTo(region.Town) * DiscreteTime.SecondsPerStep(world) + MarketOrders.Duration(world))
+                ExplorationIntelligence.Known(world, actor.Id, region.Town, IntelligenceField.Geography) is null)
                 continue;
+            long minimumTravelTime = (long)here.DistanceTo(region.Town) * DiscreteTime.SecondsPerStep(world) +
+                MarketOrders.Duration(world);
+            bool currentQuote = quote.CrossRegionExpiresAt is { } expires && expires - now > minimumTravelTime;
             if (Surplus(quote.ResourceId) > 0)
             {
                 if (bid.Price > LatestAcquisitionPrice(quote.ResourceId) &&
                     ExplorationIntelligence.TravelToward(world, actor, source, region.Town,
-                        $"載運自有貨物前往本人掌握有效買盤的市集（{quote.ResourceId}）。") is { } trip &&
+                        currentQuote ? $"載運自有貨物前往本人掌握有效買盤的市集（{quote.ResourceId}）。" :
+                        $"攜帶原有餘貨查訪曾見需求的市集，抵達再確認報價（{quote.ResourceId}）。") is { } trip &&
                     ActionValidator.Validate(world, trip) is null)
                     return trip;
                 continue;
             }
-            if (local is not null &&
+            if (local is not null && currentQuote &&
                 MarketOrderDecisions.BuyAvailableMaterial(world, actor, source, quote.ResourceId, 1, bid.Price - 1) is { } buy)
                 return buy with { DecisionDetail = "依本人兩地見聞按價差採購一份貨物，再決定運送或保留。" };
+            if (local is not null && currentQuote && ExplorationIntelligence.LocalCenter(world, actor) is { } center &&
+                world.SettlementRules?.Prices.FirstOrDefault(price => price.Item == quote.ResourceId) is { Sell: > 0 } shelfPrice)
+            {
+                var shopBuy = new ActionIntent($"merchant-shop:{actor.Id}:{world.NextSequence}", actor.Id,
+                    center.Id, quote.ResourceId, 1, 0, source, ActionKind.SettlementBuy,
+                    "比較已見的外地買單與本地商舖成本後補貨。");
+                if ((Int128)shelfPrice.Sell + (SettlementShopTaxes.PurchaseQuote(world, shopBuy)?.Tax ?? 0) < bid.Price &&
+                    ActionValidator.Validate(world, shopBuy) is null)
+                    return shopBuy;
+            }
         }
         return null;
 
@@ -65,9 +80,17 @@ internal static class DemoMarketTransport
             world.Time?.DemoEssence?.Food.ContainsKey(item) != true;
         long Surplus(string item) => Inventory.Balance(world, actor.Id, item) -
             Math.Max(InventoryGoal.MinimumHeld(actor, item), item == "herb" ? world.LifeSkillRules?.TreatmentHerbs ?? 0 : 0);
-        long LatestAcquisitionPrice(string item) => MarketOrders.RecentPersonalFills(world, actor.Id, item)
-            .Where(fill => market.Orders[fill.BuyOrderId].OwnerId == actor.Id)
-            .MaxBy(fill => fill.AtSeconds)?.UnitPrice ?? 0;
+        long LatestAcquisitionPrice(string item)
+        {
+            var trade = market.Fills.LastOrDefault(fill => fill.ResourceId == item && market.Orders[fill.BuyOrderId].OwnerId == actor.Id);
+            var shop = world.Ledger.LastOrDefault(row => row.To == actor.Id && row.ResourceId == item &&
+                row.Reason == "SettlementShopGoods" && row.ActionId.StartsWith("merchant-shop:", StringComparison.Ordinal));
+            if (shop is null || trade is not null && trade.AtSeconds > shop.Tick * DiscreteTime.SecondsPerStep(world))
+                return trade?.UnitPrice ?? 0;
+            return world.Ledger.Where(row => row.ActionId == shop.ActionId && row.From == actor.Id &&
+                row.ResourceId == "spirit-stone" && row.Reason is "SettlementShopPayment" or SettlementShopTaxes.PaymentReason)
+                .Sum(row => row.Quantity);
+        }
 
         ActionIntent? Offer(ActionKind kind, string item, long price, string reason)
         {
