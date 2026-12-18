@@ -1,5 +1,6 @@
 using Cultivation.Domain;
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -14,6 +15,8 @@ public static class DemoWildHuntingActions
     internal const string Resource = "food";
     internal const string Hide = "beast-hide";
     internal const string Reward = "WildGameHarvested";
+    private static readonly ConditionalWeakTable<DemoWildHuntReceipt, RareHideSample> VerifiedHideSamples = new();
+    private sealed record RareHideSample(ulong Seed, int Roll);
 
     public static int? Abundance(WorldState world, string actorId, HexCoord cell)
     {
@@ -112,7 +115,7 @@ public static class DemoWildHuntingActions
             var last = bySite.GetValueOrDefault(hunt.Site);
             if (!tiles.TryGetValue(hunt.Site, out var tile) || !IsHuntingGround(tile))
                 throw new InvalidDataException("Invalid wild hunting ground.");
-            var (rareRoll, bonus) = RareHide(world, tile, state.Rules, hunt.ActionId, hunt.Tick, hunt.Caught);
+            var (rareRoll, bonus) = ValidateRareHide(world, tile, state.Rules, hunt);
             var huntEvents = events[hunt.ActionId];
             if (!actors.Contains(hunt.ActorId) ||
                 !ids.Add(hunt.ActionId) || !processedIntents.Contains(hunt.ActionId) || hunt.Tick < (last?.Tick ?? 0) ||
@@ -150,10 +153,27 @@ public static class DemoWildHuntingActions
         string actionId, long tick, bool caught)
     {
         if (!caught || !RareHideEligible(rules, tile) || world.HexMap?.Regional is not { } regional) return (null, 0);
-        string key = FormattableString.Invariant($"demo-rare-hide:1:{regional.Seed}:{tile.Coord.Q}:{tile.Coord.R}:{tick}:{actionId}");
-        uint sample = BinaryPrimitives.ReadUInt32LittleEndian(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
-        int roll = (int)((ulong)sample * 100 >> 32);
+        int roll = ComputeRareHideRoll(regional.Seed, tile.Coord, actionId, tick);
         return (roll, roll < rules.RareForestHide!.ChancePercent ? rules.RareForestHide.ExtraHide : 0);
+    }
+
+    private static (int? Roll, int Bonus) ValidateRareHide(WorldState world, HexTile tile, DemoWildHuntingRules rules,
+        DemoWildHuntReceipt hunt)
+    {
+        if (!hunt.Caught || !RareHideEligible(rules, tile) || world.HexMap?.Regional is not { } regional) return (null, 0);
+        // Transaction clones share immutable receipts. An independently loaded receipt still recomputes its sample.
+        if (!VerifiedHideSamples.TryGetValue(hunt, out var sample))
+            sample = VerifiedHideSamples.GetValue(hunt, receipt =>
+                new(regional.Seed, ComputeRareHideRoll(regional.Seed, receipt.Site, receipt.ActionId, receipt.Tick)));
+        int roll = sample.Seed == regional.Seed ? sample.Roll : ComputeRareHideRoll(regional.Seed, hunt.Site, hunt.ActionId, hunt.Tick);
+        return (roll, roll < rules.RareForestHide!.ChancePercent ? rules.RareForestHide.ExtraHide : 0);
+    }
+
+    private static int ComputeRareHideRoll(ulong seed, HexCoord cell, string actionId, long tick)
+    {
+        string key = FormattableString.Invariant($"demo-rare-hide:1:{seed}:{cell.Q}:{cell.R}:{tick}:{actionId}");
+        uint sample = BinaryPrimitives.ReadUInt32LittleEndian(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
+        return (int)((ulong)sample * 100 >> 32);
     }
 
     private static bool ValidRewards(DemoWildHuntReceipt hunt, IEnumerable<LedgerEntry> rewards)
