@@ -75,9 +75,49 @@ Windows `1c6fc35` 已完成封包自動化 62／62、核心 872／872，其中�
 - Windows `b09c659` 同期另完成 4× 正常長跑。牆鐘 603.780 秒，實際推進 3,678,600 世界秒，末 60 筆平均 59.10 FPS（41–60），41 次取樣中的工作集峰值 820,355,072 bytes。230,549 筆事件、8,366 筆帳目、6,873 份觀察、12,633 份個人參照。SQLite 64,356,352 bytes，存檔 1,018 ms、讀檔 992 ms，存讀摘要一致。證據同版 `endurance-stdout.log`、`endurance-process.csv`。
 - `4ae1907` 在種子 73419 讓醫師及藥師受正值藥材觀察吸引，在 `hex:5:3` 與 `hex:4:4` 反覆走 37 次。現場依原有規則需要宗門差事，所以無法採藥。`e5bb57c` 共用相同採集資格，讓專職優先利用在地商舖、合法的已知藥地或情報，並保留醫師的現場值勤。修正後同種子醫師第 1 日恢復 27 錢服務收入。藥師正常買入藥材，7 日製作 11 批止血散、收入 187 錢及 110 經驗，10 批在首筆補貨後收費。實際交割與收款由 `NaturalPharmacistRefill` 核對。證據 `roles/specialist-73419.log`、`roles/lawful-supply-physician.log`、`roles/lawful-supply-pharmacist.log` 及 `refill-int.log`。
 - 補貨修正版改變正常供需軌跡。相同 30 日，種子 2 仍跨區行走、在本地實際成交四筆，第二市場還未成交。種子 14 在正常新局第 25 日於青石原實際成交一把鐵劍，收款 20 錢。`roles/lawful-supply-merchant-2.log`、`roles/lawful-supply-merchant-14.log` 保存兩種子。同版單種子測試的原始失敗保留在 `lawful-supply-int.log`。回歸兩組都要實際跨區，完整付款、交割及買家裝備仍逐一驗證。新版套件待重跑。
+- `47d12f3` 修正情報動作的自動排程。前一版有正常決策記錄顯示已選中查礦，但通用排程參數在執行驗證時被拒。修正後種子 73419 自主查見商舖當時礦料為 0，之後以實際貨幣購買補貨的礦料。第 7 日有 5 次熔煉、3 把鐵劍、1 件皮甲、83 錢工作收入及 90 鍛造經驗。第 30 日有 4 份礦料觀察、8 次熔煉及 120 鍛造經驗。首版測試預期查詢時有庫存，實際連續快照確認是已知零庫存，測試改為驗證零、後續付費補貨、熔煉及有償製劍。證據 `roles/ore-trace-smith.log`、`roles/ore-facts-smith.log`、`roles/valid-schedule-smith.log`、`smith-cycle-int.log`。
+- `c31e2be` 的 500 NPC、1920×1080、4×、種子 73419 視窗量得 59.71 FPS、P99 22.03 ms、平均核心 68.47 ms，推進 19,200 世界秒。SQLite 4,435,968 bytes、存檔 104.82 ms、讀檔 151.89 ms、存讀摘要一致。證據 `.tools/ui-v1/c31e2be/performance-500-4x-worker-1080p.log`。同版 SQLite 相容專項 21／21，證據 `.tools/occupation-v2/valid-schedule-sqlite.log`。
+- `c31e2be` Windows x64 封包 62／62，含 1280×720、1920×1080 正常新局、策略、地圖情報、倍率及存讀檔。ZIP SHA-256 `5AB4225CE4797439050908335A71E53AF32B16CB679B40CA7F42493DF632C4F5`。同版 1,000 NPC 探針在 1920×1080、4× 下為 59.71 FPS、P99 25.27 ms，模擬平均 103.35 ms，推進 19,200 世界秒，存讀摘要一致。證據 `.tools/ui-v1/c31e2be/verify.log`、`performance-1000-4x-worker-1080p.log`。
+- `e742d0b` 的情報專項 16／16。種子 2、14 都有青石原由自然到訪開始的售劍、20 錢入帳及買家裝備，種子 73419 含藥師及鍛造師真實補貨後復工。證據 `.tools/occupation-v2/smith-confirm-int.log`。
+- `c31e2be` 的正常 1280×720 Windows 視窗以 4× 運行 603.355 秒，前進 3,648,000 世界秒。最後 60 筆取樣平均 59.35 FPS（58–61），對照舊候選 `f38ab7f` 的 3.10 FPS 及 3,639,600 世界秒。取樣工作集峰值 812,040,192 bytes，世界有 220,742 筆事件、8,746 筆帳本列、6,849 份觀察、12,424 份個人參照。SQLite 為 62,275,584 bytes，存檔 992 ms、讀檔 899 ms，校驗同一世界摘要。證據 `.tools/ui-v1/c31e2be/endurance-stdout.log`、`endurance-process.csv`。本機為 Windows、Godot 4.7.2 .NET、.NET SDK 8.0.428、RTX 3070 Ti。`valid-schedule-core.log` 的同版程式完整回歸 876／876。
+
+### 實際執行指令
+
+| 實際入口 | 證據位置 |
+| --- | --- |
+| `dotnet build tests/Acceptance/Acceptance.csproj -c Release -o .tools/occupation-v2/valid-schedule-bin` | `.tools/occupation-v2/valid-schedule-build.log` |
+| `dotnet .tools/occupation-v2/valid-schedule-bin/Acceptance.dll` | `.tools/occupation-v2/valid-schedule-core.log` |
+| `dotnet .tools/occupation-v2/valid-schedule-bin/Acceptance.dll --sqlite-only` | `.tools/occupation-v2/valid-schedule-sqlite.log` |
+| `dotnet .tools/occupation-v2/smith-confirm-bin/Acceptance.dll --int-only` | `.tools/occupation-v2/smith-confirm-int.log` |
+| `dotnet .tools/occupation-v2/roles/valid-schedule-bin/RoleAudit.dll <config路徑> 73419 smith` | `.tools/occupation-v2/roles/valid-schedule-smith.log` |
+| `tests/WindowsDemo/ExportPackage.ps1 -Archive <ZIP> -EvidenceDirectory <export目錄> -ProjectDirectory <乾淨來源/src/Presentation> -ExportAppData <隔離資料目錄>` 與 `VerifyPackage.ps1 -Archive <ZIP> -EvidenceDirectory <verify目錄> -VerifyDisplayPreferences` | `.tools/ui-v1/c31e2be/export/`、`verify.log`、`verify/normal-game-1280x720.png`、`verify/normal-game-1920x1080.png` |
+| `CultivationDemo.exe --resolution 1280x720 --print-fps -- --normal-game-smoke --ui-v1-endurance` | `.tools/ui-v1/<候選SHA>/endurance-stdout.log`、`endurance-process.csv` |
+
+### 異動範圍
+
+完整路徑以 `git -c core.quotePath=false diff --name-status 59e2d7d..HEAD` 核對。上游合併的獨立差異以 `git diff --name-status 59e2d7d edd155d` 查核，職業、介面、效能與管理的本期實作以 `git diff --name-status edd155d..HEAD` 查核。
+
+| 路徑 | 異動 | 影響 |
+| --- | --- | --- |
+| `src/Simulation/AutonomousDecisions.cs`、`ExplorationIntelligence.Decisions.cs`、`DemoSettlementExploration.cs`、`TravelActions.cs`、`ActionValidator.cs` | 修改 | 情報排程、專職策略、探索、通行與合法採集 |
+| `src/Simulation/DemoEssenceActions.cs`、`MarketOrderDecisions.cs`、`DemoMarketTransport.cs`、`OrganizationLaborDecisions.cs`、`LifeActions.cs` | 修改 | 仙廚、採購、以實際市場運送售貨、裝備及工作收入 |
+| `src/Presentation/Main.NormalGameTime.cs`、`Main.NormalGame.cs`、`Main.NormalGameSmoke.cs` | 新增背景推進檔並修改接線 | 主視窗、速度、快取與驗收入口 |
+| `src/Presentation/EventJournalPanel.cs`、`HexMapPanel.cs`、`IntelligenceCenterPanel.cs`、`KnownWorldOverview.cs` | 修改 | 真實決策訊息、個人情報與已知視圖 |
+| `src/Domain/ExplorationIntelligence.cs`、`HexMap.cs`、`RegionalWorld.cs`、`src/Simulation/ExplorationIntelligence.cs`、`ExplorationIntelligence.Actions.cs`、`DemoForageActions.cs`、`src/Presentation/Main.cs`、`Main.PlayableDemo.cs` | 修改 | 地形及見聞資料、現場觀察、合法資源來源及正常入口 |
+| `src/Simulation/WorldCodec.cs`、`ActionRuntimeIntegrity.cs`、`HexIntegrity.cs`、`DemoWildHuntingActions.cs` | 修改 | 複製、稀有收據驗證與路徑驗證成本 |
+| `tests/Acceptance/ExplorationIntelligenceTests.cs`、`tools/git/branch-policy.json` | 修改 | 正常新局回歸、分支投影分類 |
+| `開發方案/Demo/Windows_Demo_操作說明.md`、`開發方案/Demo/正常遊戲流程.md`、`開發進度/` 中本期記錄 | 修改 | 實際遊玩流程、驗收證據與續作位置 |
+
+### 人工與目標機驗收
+
+| 驗收項目 | 步驟 | 預期 | 既有自動證據 |
+| --- | --- | --- | --- |
+| 正常啟動及存讀 | 在目標 Windows 解壓候選版，直接啟動，選凡人或散修。以兩種解析度開局，暫停切視圖、調策略、另存後重啟讀取。 | 版面和按鈕可操作，世界狀態保留，載入後可恢復原倍率。 | 原生兩解析度截圖、正常新局、暫停倍率與進程重啟存讀檔。 |
+| 職業循環及遊玩感受 | 散修調查後回鎮查看紀事，在任務中心對照本人情報與待售目錄。商人及鍛造師另外開局，觀察實際賣貨或查礦、訂單、熔煉及收入。 | 隱藏資料依個人知識揭露，可從事件追到實際行動與帳務，無須手動補發資源。 | 正式種子的跨區貨款與裝備、散修回報、仙廚及藥師多輪生產、鍛造查礦與付款。 |
+| 目標機長時間運行 | 1920×1080 正常新局選 4×，持續運行並在後期儲存、讀回。 | 世界持續推進，視圖及控制可操作，重讀同一世界；回報 FPS、暫停回應及硬體差異。 | 本機原生 4× 十分鐘與同機 500 NPC 探針，含各版本證據。 |
 
 ### Git 及續作檢查點
 
 - `31639eb` 補齊 19 個既有路徑的發行分類。`GitStages plan --target dev` 由 19 個未分類降至零，隔離的 `Test-GitStages.ps1` 共 12 組通過。待推歷史的獨立檔名與容量檢查共 3,059 個新增或修改路徑，限制檔名及超過 50 MiB 的 blob 均為零。完整內容與簽章仍由既有推送程序檢查。證據 `.tools/occupation-v2/git-stage-policy-plan.log`、`git-stage-fixtures.log`、`git-range-metadata.log`。
 - `origin/dev` 基準 `0980d4e` 仍為本地祖先。政策沒有已核准的機器金鑰指紋，缺綁定本次待推範圍的 `dev-result` RSA-PSS 簽章。遠端推送及 SIT／UAT 晉升保持待辦，需取得經確認的 CI 公鑰及其簽署產物。目標 Windows 實機及人工遊玩結果各自待驗。
-- 從 `e5bb57c` 後的 `src/Simulation/ExplorationIntelligence.Decisions.cs` 的鍛造補貨及 `tests/Acceptance/ExplorationIntelligenceTests.cs` 接續。核對 `.tools/occupation-v2/roles/ore-smith-73419.log` 與 `complete-cycle-{build,int,core}.log`。以正式種子確認新接的鍛造師缺料時到本人已知市集查詢、取得礦料及復工。醫藥補貨、跨區商人、仙廚週轉及已知危險繞行分別使用對應自然證據及驗收入口。
+- 續作先以 `c31e2be` ZIP 與 `e742d0b` 情報驗收重新核對目前 `origin/dev` 與受信機器公鑰。取得核准的公鑰指紋與綁定實際待推範圍的 CI 簽章後，用 `GitStages plan`、`push-dev` 接續，再從已推送固定來源建立 SIT 候選。正式雙種子 L3、SIT 與人工 UAT 履行原晉升驗收。專職跨區補貨可從 `src/Simulation/ExplorationIntelligence.Decisions.cs` 與 `roles/valid-schedule-{physician,pharmacist,smith}.log` 接續，依實際耗盡再續進貨及復工的證據。這組正式種子的醫師、藥師與鍛造師在地完成職業目標，長途補給的實際觸發仍待驗。
