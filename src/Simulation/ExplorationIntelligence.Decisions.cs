@@ -163,24 +163,27 @@ public static partial class ExplorationIntelligence
     private static bool ControlsOwnSchedule(WorldState world, CharacterState actor, DecisionSource source) =>
         source == DecisionSource.Player && world.PlayerAutoSchedule && actor.Id == world.ControlledCharacterId;
 
-    internal static IEnumerable<ActionIntent> HerbCandidates(WorldState world, CharacterState actor, DecisionSource source)
+    internal static IEnumerable<ActionIntent> HerbCandidates(WorldState world, CharacterState actor, DecisionSource source,
+        bool exploreWithoutLead = true)
     {
-        if (actor.HexPosition is not { } here) yield break;
+        if (actor.HexPosition is not { } here || world.HexMap is not { } map) yield break;
+        // A sighting records the stock, while public gathering access follows the existing regional rules.
+        bool CanGatherAt(HexCoord cell) => !TravelActions.RequiresGatheringAssignment(world, RegionGeometry.At(map, cell)?.Id);
         foreach (var fact in Known(world, actor.Id, IntelligenceField.Herbs)
-                     .Where(fact => fact.Amount > 0 && !IsStale(world, fact))
+                     .Where(fact => fact.Amount > 0 && !IsStale(world, fact) && CanGatherAt(fact.Cell))
                      .OrderBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
         {
             if (fact.Cell == here)
                 yield return Intent(world, actor, source, ActionKind.Gather, "grove", "herb",
                     reason: "依本人所見在當地採集所需藥材。");
-            else if (Travel(world, actor, source, fact.Cell, "沿已知路線前往有近期藥材情報的地點。") is { } trip)
+            else if (TravelToward(world, actor, source, fact.Cell, "沿已知路線前往有近期藥材情報且可採取的地點。") is { } trip)
                 yield return trip;
         }
         if (PurchaseCandidate(world, actor, source, IntelligenceField.Herbs, "目前缺藥材，查詢本地任務中心的近況。") is { } purchase)
             yield return purchase;
 
         var forests = Known(world, actor.Id, IntelligenceField.Geography)
-                     .Where(fact => fact.Geography is { Forest: true, Mountain: false } &&
+                     .Where(fact => CanGatherAt(fact.Cell) && fact.Geography is { Forest: true, Mountain: false } &&
                          (Known(world, actor.Id, fact.Cell, IntelligenceField.Herbs) is not { } known ||
                           IsStale(world, known)))
                      .OrderByDescending(fact => fact.Geography!.HerbGroveLandmark)
@@ -188,11 +191,12 @@ public static partial class ExplorationIntelligence
         const string trailReason = "沿親眼看到的藥林步道前往尚未調查的路段，實地確認藥材。";
         foreach (var terrain in forests.Where(fact => fact.Geography!.HerbGroveLandmark))
             if (ExploreForest(terrain) is { } landmark) yield return landmark;
-        if (ExploreFrontier(world, actor, source, trailReason, preferHerbTrail: true) is { } trail)
+        if (CanGatherAt(here) && ExploreFrontier(world, actor, source, trailReason, preferHerbTrail: true) is { } trail)
             yield return trail;
         foreach (var terrain in forests.Where(fact => !fact.Geography!.HerbGroveLandmark))
             if (ExploreForest(terrain) is { } forest) yield return forest;
-        if (ExploreFrontier(world, actor, source, "既有見聞沒有可用藥地，沿已知道路探索尚未觀察的鄰地。") is { } frontier)
+        if (exploreWithoutLead &&
+            ExploreFrontier(world, actor, source, "既有見聞沒有可用藥地，沿已知道路探索尚未觀察的鄰地。") is { } frontier)
             yield return frontier;
 
         ActionIntent? ExploreForest(IntelligenceObservation terrain)
@@ -251,7 +255,18 @@ public static partial class ExplorationIntelligence
         if (outlinedNeed <= 0) return null;
         long held = Inventory.Balance(world, actor.Id, "herb");
         if (held < outlinedNeed)
-            return HerbCandidates(world, actor, source).FirstOrDefault(intent => ActionValidator.Validate(world, intent) is null);
+        {
+            var center = LocalCenter(world, actor);
+            if (center is not null)
+            {
+                var buy = Intent(world, actor, source, ActionKind.SettlementBuy, center.Id, "herb",
+                    reason: "向所在地商舖補足診療或製藥的藥材。");
+                if (ActionValidator.Validate(world, buy) is null) return buy;
+            }
+            bool hasLocalDuty = center is not null && DemoMarketTransport.LocalDuty(world, actor, source);
+            return HerbCandidates(world, actor, source, exploreWithoutLead: false).FirstOrDefault(intent =>
+                (!hasLocalDuty || intent.Kind != ActionKind.Travel) && ActionValidator.Validate(world, intent) is null);
+        }
         if (LocalCenter(world, actor) is not null ||
             Known(world, actor.Id, here, IntelligenceField.Herbs) is null) return null;
 

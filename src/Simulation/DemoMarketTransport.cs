@@ -314,7 +314,7 @@ internal static class DemoMarketTransport
         }
     }
 
-    private static bool LocalDuty(WorldState world, CharacterState actor, DecisionSource source) =>
+    internal static bool LocalDuty(WorldState world, CharacterState actor, DecisionSource source) =>
         (actor.TestProfession == TestProfession.Physician &&
             (DuringWorkShift(world) || world.Characters.Any(patient => patient.Id != actor.Id && !patient.Hostile &&
                 (patient.SeverelyInjured || patient.Health is > 0 and < 80) && PaidLifeServices.Present(actor, patient)))) ||

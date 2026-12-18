@@ -118,7 +118,9 @@ public static class ActionValidator
         if (HexBuildingActions.Handles(intent.Kind)) return HexBuildingActions.Validate(world, intent,checkLocation);
         if (intent.Kind == ActionKind.Transfer && intent.ResourceId == "contribution") return "Contribution is non-transferable";
         bool mining = HexBuildingActions.CanMine(world, intent) || DemoSpiritDeposits.CanGather(world, actor, intent);
-        if (!mining && world.SectFacilities is not null && (intent.Kind is ActionKind.Gather or ActionKind.Brew) && !(intent.Kind==ActionKind.Gather&&world.HexMap?.Regional is {} topology&&actor.RegionId!=topology.Regions[0].Id)) return "Sect facilities require accepted sect work";
+        if (!mining && (intent.Kind == ActionKind.Brew && world.SectFacilities is not null ||
+            intent.Kind == ActionKind.Gather && TravelActions.RequiresGatheringAssignment(world, actor.RegionId)))
+            return "Sect facilities require accepted sect work";
         if (checkLocation && world.DemoMapEnabled && TravelActions.RequiredLocation(intent.Kind) is { } location &&
             actor.DemoLocationId != location &&
             !mining && !HexBuildingActions.HasService(world, actor, location)) return "Action requires demo location: " + location;

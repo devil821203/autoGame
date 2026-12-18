@@ -4,6 +4,9 @@ namespace Cultivation.Simulation;
 
 internal static class TravelActions
 {
+    internal static bool RequiresGatheringAssignment(WorldState world, string? regionId) => world.SectFacilities is not null &&
+        (world.HexMap?.Regional is not { } topology || regionId == topology.Regions[0].Id);
+
     internal static string? RequiredLocation(ActionKind kind) => kind switch
     {
         ActionKind.Gather => "grove",
