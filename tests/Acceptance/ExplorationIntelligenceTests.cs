@@ -13,6 +13,7 @@ internal static class ExplorationIntelligenceTests
         ("INT a normal town cook buys herbs from a resident, cooks soup and receives shop income", NaturalCookSupply),
         ("INT a normal mortal autonomously earns the town's investigation wage", NaturalMortalWork),
         ("INT a normal disciple completes the sect's paid starter work without manual actions", NaturalDiscipleWork),
+        ("INT a normal wanderer autonomously discovers and sells an uncommissioned observation", NaturalWandererReport),
         ("INT the default merchant strategy avoids alternating between border gates", MerchantBorderTravel),
         ("INT route planning avoids known threats and advances toward lawful distant leads", RiskRoutes),
         ("INT free public map acquisition changes one character without currency or resource knowledge", PublicAccess),
@@ -289,6 +290,27 @@ internal static class ExplorationIntelligenceTests
         }
         Require(engine.WorldTimeSeconds == 10L * daySeconds && arrivals.Distinct().Count() > 29,
             "The merchant failed to keep travelling beyond the former cycle within ten simulated days");
+    }
+
+    private static void NaturalWandererReport()
+    {
+        var world = Opening();
+        var engine = new SimulationEngine(world);
+        var role = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId).DemoRole!;
+        engine.SavePlayerStrategy(world.ControlledCharacterId, AutonomousPriority.Preset(role.PriorityFocus), null);
+        engine.SetPlayerAutonomy(true);
+        int daySeconds = world.Time!.ActionDriven!.MinutesPerDay!.Value * 60;
+        AdvanceNormalWorld(engine, 7L * daySeconds);
+        var after = engine.Snapshot();
+        var intelligence = after.ExplorationIntelligence!;
+        var report = intelligence.Receipts.FirstOrDefault(receipt => receipt.ActorId == world.ControlledCharacterId &&
+            receipt.Report && !receipt.Commission && receipt.Amount > 0);
+        Require(report is not null && intelligence.Observations[report.ObservationId - 1] is { } fact &&
+            fact.Field != IntelligenceField.Geography && fact.Observer == report.ActorId &&
+            HexTravelKnowledge.PastArrivals(after).Any(arrival => arrival.ActorId == report.ActorId && arrival.Cell == fact.Cell) &&
+            after.Ledger.Count(row => row.ActionId == report.ActionId &&
+                row.To == report.ActorId && row.Quantity == report.Amount && row.Reason == "IntelligenceReportReward") == 1,
+            "The wanderer did not physically discover and sell an independent observation");
     }
 
     private static void CookPortfolio()
