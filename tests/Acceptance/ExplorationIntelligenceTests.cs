@@ -227,6 +227,8 @@ internal static class ExplorationIntelligenceTests
     {
         var world = Opening(roleId: "mortal");
         var engine = new SimulationEngine(world);
+        var role = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId).DemoRole!;
+        engine.SavePlayerStrategy(world.ControlledCharacterId, AutonomousPriority.Preset(role.PriorityFocus), null);
         engine.SetPlayerAutonomy(true);
         int daySeconds = world.Time!.ActionDriven!.MinutesPerDay!.Value * 60;
         for (int day = 1; day <= 7; day++)
@@ -250,6 +252,8 @@ internal static class ExplorationIntelligenceTests
     {
         var world = Opening(roleId: "disciple");
         var engine = new SimulationEngine(world);
+        var role = world.Characters.Single(actor => actor.Id == world.ControlledCharacterId).DemoRole!;
+        engine.SavePlayerStrategy(world.ControlledCharacterId, AutonomousPriority.Preset(role.PriorityFocus), null);
         engine.SetPlayerAutonomy(true);
         int daySeconds = world.Time!.ActionDriven!.MinutesPerDay!.Value * 60;
         AdvanceNormalWorld(engine, daySeconds);
