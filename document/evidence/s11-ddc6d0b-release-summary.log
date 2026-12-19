@@ -1,8 +1,0 @@
-2026-12-14 Asia/Taipei，調整01 S11 T25／S10 T21。純 Git ddc6d0b，上一份已驗證 Windows 候選 92e07e5。
-Windows x64 document/evidence/CultivationDemo-Adjustment01-Git-ddc6d0b-Windows-x64.zip，93,458,533 bytes，SHA256 F65DBC20556F8999DB5F4327BF7F9DC81DE739F1A8FD68C24CAE42CE568A5FCF。Godot 4.7.2 stable mono，.NET SDK 8.0.428。
-指令：git archive --format=zip -o <source.zip> ddc6d0b；powershell -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/ExportPackage.ps1 -Archive <zip> -EvidenceDirectory <export> -ProjectDirectory <純 checkout/src/Presentation> -GodotExecutable <Godot console> -ExportAppData <隔離目錄>；VerifyPackage.ps1 -Archive <zip> -EvidenceDirectory <verified> -VerifyDisplayPreferences。51/51 失敗0，純核心762/762、工作樹777/777。
-powershell -NoProfile -ExecutionPolicy RemoteSigned -File .tools/Run-NativeReleasePerformance.ps1 -Revision ddc6d0b。兩場實際前景 1080p、RTX 3070 Ti、59.95Hz、VSync Enabled，動態更新和 SQLite 存讀 2/2；全程焦點與繪圖 224/224（500）及197/197（1000）。
-500 NPC 平均55.96 FPS、p95/p99/max 16.87/36.38/187.61 ms，1% low 10.01，CPU2078.12 ms，存讀峰值538,968,064 bytes，寫讀102.51/105.50 ms；摘要 38507C2CC32A8C7CD92EB9ECD35AE6F69E5098A11329E4D9C1D03822ACB685A3。
-1000 NPC 四速平均49.21 FPS、p95/p99/max 17.44/125.07/325.90 ms，1% low 4.43，CPU2859.38 ms，存讀峰值544,829,440 bytes，寫讀71.46/154.77 ms，實際擴張至4352格；摘要 C7ACA68CD183DE93D7C328452EF2051EC8CD0400F9F8A6913DF17C4F204D651F。
-樣本受同機背景長測影響。這次未達 500 NPC 60 FPS，仍需指定最低目標機及原人工程序。原始 .tools/s11-pure-ddc6d0b/{export-command,verify-command}.log、.tools/s11-ddc6d0b-performance/{500-out,1000-out,summary}.log。
-同版 Headless 以唯讀比對新版預設 seed73419 十年快照通過，原長檔未改寫。15:41:49 新版預設十年後的等候主管換至 PID6848 及 ddc6d0b 源碼，既有 19164 十年主管及其實際工作程序繼續。原始 .tools/s10-processed-validation/73419-year10-current-checkpoint.log、.tools/s02-meditation-mindset/post-ten-status.log。

@@ -1,8 +1,0 @@
-2026-12-14 Asia/Taipei | 調整01 S11/D12 | Windows c56464f
-git archive c56464f 隔離來源，.NET SDK 8.0.428，Godot 4.7.2 Mono。
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/ExportPackage.ps1 -Archive <zip> -EvidenceDirectory <export> -ProjectDirectory <isolated-checkout>/src/Presentation -GodotExecutable <Godot console> -ExportAppData <isolated export profile>
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/VerifyPackage.ps1 -Archive <zip> -EvidenceDirectory <verified> -VerifyDisplayPreferences，50/50，0 失敗，0 跳過。
-ZIP document/evidence/CultivationDemo-Adjustment01-Git-c56464f-Windows-x64.zip，92117121 bytes。SHA256 BDC4EB8A477DF5DC3CA39BA2F6795AAB32778BD73BA072BBD530FEA7BD7593E4。
-封裝內 Windows_Demo_操作說明.md 與來源 SHA256 均為 8A1FFD0CA89097F73A3FDE7E3D9219A5B0B147C30679ABE3A6AE7AA504869FAD。
-完整輸出 .tools/s11-pure-c56464f/{export-command,verify-command,guide-audit}.log 及 verified/。
-人工 3–5 小時遊玩及指定硬體、正式素材仍待。查提交：git log -1 --format=%H -- document/evidence/s11-c56464f-windows-summary.log。

@@ -1,4 +1,0 @@
-2026-12-13 S10 缺糧改道使用行動者已知鄰格，不必為相鄰格重建長事件歷史。遠端格只搜尋該人物造訪紀錄，持有補給的行動者不做多餘查詢。
-測試指令 dotnet .tools/s05-building-maintenance/shared-worker-core/Acceptance.dll --hex-geometry-only 68/68，dotnet .tools/s05-building-maintenance/shared-worker-core/Acceptance.dll 736/736，失敗 0。
-以實際 Seed 73419 第 120 日和 825,110 筆事件執行 Probe.csproj，對同一路徑各查詢 30 次。原查法 1064.542 ms／23,168 B，新查法 0.038 ms／128 B。
-量測 .tools/s10-route-knowledge/measure-final.log，測試 .tools/s05-building-maintenance/shared-worker-{w7,full}.log。範圍限已知鄰格查詢，實際整體 FPS 與長跑仍待驗證。

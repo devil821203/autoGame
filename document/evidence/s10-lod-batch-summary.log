@@ -1,5 +1,0 @@
-調整01-20261213 S10，2026-12-13，基準 287f144，Windows x64、.NET SDK 8.0.428、Godot 4.7.2 Mono、RTX 3070 Ti。只在原自治批次重用已索引的受控角色及同一次 LOD 分類；順序、寫入、週期均由原規則負責。新增顯示環境量測。
-在 .tools/s10-lod-batch/checkout 執行 dotnet build tests/Acceptance/Acceptance.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o ../core -v:q，0 警告 0 錯誤。dotnet ../core/Acceptance.dll 完整 713/713。
-以 Godot --path <baseline 或 checkout/src/Presentation> --resolution 1920x1080 -- --playable-demo --demo-performance；1000 人另加 --stress-1000 --demo-performance-4x。種子 73419、240 幀、8 次更新。59.95 Hz、VSync 開、引擎無幀率上限。基準／候選 500 人 57.10／57.56 FPS，P99 34.03／30.04 ms，候選峰值 526880768 B；1000 人 53.49／52.90 FPS，P99 61.18／68.98 ms，候選峰值 498196480 B。此環境正式 60 FPS 未驗達。
-另用 --disable-vsync 及 --demo-performance-real-time 保留固定實時約四秒、8 次更新。500 人基準／候選 292.47／293.08 FPS、P99 15.97／16.10 ms、候選峰值 487505920 B、尖峰 160.63 ms；1000 人 207.41／211.92 FPS、P99 37.40／36.88 ms、候選峰值 497438720 B、尖峰 294.14 ms。兩組各自的最終世界摘要完全相同，模擬 4800／19200 秒。
-測得與負載有關的混合差異，未宣稱所有情境均改善。原長測與候選長測持續執行，另需目標機驗收。

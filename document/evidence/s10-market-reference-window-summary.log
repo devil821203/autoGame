@@ -1,9 +1,0 @@
-2026-12-14 Asia/Taipei | 調整01 S10/S06 | dev 68d9d7c
-前置現行 R5 以在地成交、指定近期筆數、實際數量加權的行情。反向掃讀單一清單並累計，保留原指標、無成交回退及相同視野邊界。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-market-reference-window/final；0 警告、0 錯誤。
-dotnet .tools/s10-market-reference-window/final/Acceptance.dll --hex-geometry-only；82/82；無參數完整 770/770。
-雙種子第 120 日 SQLite，各 32 列市集商品的參考價、最佳買／賣與末次成交時點逐列與舊版相同。近期取樣排除不同市集與資源另有針對性回歸。
-同程序交錯測試 baseline 舊公式與新實際 API，兩種子各 12 筆每輪 16000 次採樣、暖機 4 批。73419 中位數 16.9086→11.4239 ms，6684000→0 bytes；73420 17.196→5.4372 ms，6808000→0 bytes。
-不同程序的第一組四輪有較大時間差，有一個種子新版單次耗時較高；保留 round-*.jsonl 與 final-*.jsonl，以同程序交錯統計補核。
-原始 `.tools/s10-market-window-comparison/paired.jsonl` 與 `.tools/s10-market-reference-window/{final-build,final-region,final-full,market-*}`。只證明查詢，非整個世界效能。
-查提交 git log -1 --format=%H -- document/evidence/s10-market-reference-window-summary.log，Windows 獨立版後續驗。

@@ -1,6 +1,0 @@
-調整01-20261213 S04／D02，2026-12-13，沿用 dev 97d83b3 的 S02 程式，Windows x64、.NET SDK 8.0.428、Godot 4.7.2 Mono。
-沿用既有河界作為相容資料，兩側相接陸格算為河流地格。依湖、海與既有河岸計算三級淡水，重疊取最高。海洋附加地形類型，不改舊地格編號。湖海不可步行或做陸地、山地建築。橋梁資料可選，同一河界雙向免渡河成本，重複、非河界及不可通行端點拒絕。
-可觀察地格面板顯示淡水。未知格仍隱藏，實際讀取未改變世界。海洋圖示及底色使用同一地形模型。
-dotnet build .tools/s04-adjustment-water/checkout/tests/Acceptance/Acceptance.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o .tools/s04-adjustment-water/candidate -v:q，建置 0 警告 0 錯誤。Acceptance.dll --hex-geometry-only 48/48、無參數 703/703。固定 Seed 73419 驗橋梁雙向免額外消耗與 SQLite 讀回，隔離格驗湖海通行及淡水級距。
-Godot --path <隔離 Presentation> --resolution <1280x720 或 1920x1080> -- --developer-mode --map-daylight-smoke，2/2。固定 Seed 73420，視窗查可見格、隱藏格及世界摘要，並保留原日夜、水面及迷霧檢查。
-海洋地形及河橋資料已接進查詢、尋路、驗證與存讀。山源流向、匯流、程序化海洋／橋梁配置、體力扣抵、補給、負重與生產掛接仍待完成。

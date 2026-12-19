@@ -1,7 +1,0 @@
-dotnet : Could not find a part of the path 'G:\git\autoGame\.tools\s10-adjustment-performance\soak\seed-73419\seed-7341
-9\day-000001.json'.
-位於 線路:4 字元:2
-+  dotnet "$r/headless/Headless.dll" --demo-soak-audit "$r/soak/seed-$s ...
-+  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    + CategoryInfo          : NotSpecified: (Could not find ...y-000001.json'.:String) [], RemoteException
-    + FullyQualifiedErrorId : NativeCommandError

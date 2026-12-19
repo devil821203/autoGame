@@ -1,6 +1,0 @@
-2026-12-14 Asia/Taipei; baseline 76353c0 and e78a8ed; .NET SDK 8.0.428; Godot 4.7.2 stable mono.
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s05-known-village/core; dotnet .tools/s05-known-village/core/Acceptance.dll --board-battle-only 20/20. Raw .tools/s05-known-village/{build,current-board}.log; includes S05 known village source.
-Original package 76353c0 stopped at demo-den-smoke after eight passes, raw .tools/s11-pure-76353c0/{verify-command.log,verified/demo-den-smoke.log}. Restore automatic round display as default, make manual commands opt-in, retain original den smoke assertions.
-dotnet build src/Presentation/CultivationGame.csproj -p:NuGetAudit=false. Native two resolutions 1280x720 and 1920x1080: demo-board-channels, demo-den, expedition, demo-earth-step, and board-battle smokes 10/10. Raw .tools/s08-known-weakness/retry-*.log; each launch reached required markers.
-Initial weak-spot fixture killed its target before examining verified third hit, corrected only fixture wolf health and added explicit survival assertion. Initial board.log and channels-1280x720-err.log, rebuild.log records nullable test diagnostic. Core tests actual damage, known-only, channel matching, counters together and SQLite.
-Full checkout regression and fresh Windows packaging pending at this checkpoint.

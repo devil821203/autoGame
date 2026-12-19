@@ -1,1 +1,0 @@
-{"rows":6350,"balance":1000,"loops":120,"timing":[{"reuse":false,"ms":174.1226,"bytes":13822080},{"reuse":true,"ms":0.9777,"bytes":6418560},{"reuse":true,"ms":0.559,"bytes":6418560},{"reuse":false,"ms":122.4448,"bytes":13822080}]}

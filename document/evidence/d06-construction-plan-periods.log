@@ -1,5 +1,0 @@
-PASS R1 independent same-second phases survive budget interruption
-PASS R1 independent daily events resume from a blocked snapshot without compatibility ticks
-PASS R1 settlement daily boundary posts consumption once across a snapshot
-PASS R1 validation requires one current event at each exact period, invitation and release deadline
-4/4 passed

@@ -1,3 +1,0 @@
-調整01-20261213 S04 北部海岸，2026-12-13，基準 9b00c13，Windows x64、.NET SDK 8.0.428。正式 Demo 散修 Seed 73419。
-正常邊界揭露沿固定 Seed 與絕對座標生成北方地塊。原初三相水域規則保持，新增海格標示海洋且不能徒步通過，緊鄰海岸陸地取得一般淡水或更高等級來源。新局保存海岸深度候選值，讀回保持已發布地形，舊規則缺欄位時原生成方式保持。
-世界路徑同時驗證四向都能揭露第一個鄰格，反向發布兩塊新增地圖後逐格一致，SQLite 原摘要保留。尚未接山地產流、下坡與匯流。測試程式為 tests/Acceptance/HexWorldTests.cs，隔離 .tools/s04-deterministic-coast/checkout 執行 dotnet build tests/Acceptance/Acceptance.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o ../final-moved -v:q，0 警告、0 錯誤。dotnet ../final-moved/Acceptance.dll --hex-geometry-only 51/51，完整 712/712。

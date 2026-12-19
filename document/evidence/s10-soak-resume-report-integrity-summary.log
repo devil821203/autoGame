@@ -1,9 +1,0 @@
-2026-12-14 Asia/Taipei | 調整01 S10／T20 | dev c10f0e7
-前置 S01 分段原子保存，與既有 --demo-checkpoint-audit 的一致性檢查。
-修改 src/Headless/{DemoSoak,DemoSoakAudit}.cs 及 tests/Acceptance/SqlitePersistenceTests.cs，沿用同一完整報告比較，無存檔格式變更。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-soak-report-resume-integrity/out；0 警告、0 錯誤。
-dotnet .tools/s10-soak-report-resume-integrity/out/Acceptance.dll --sqlite-only；19/19；無參數完整 769/769。
-初兩輪 18/19 保存於 sqlite-first.log、sqlite-second.log。初次測試重複刪除隔離障礙，第二次現存修改樣本被階段垃圾檢查誤判；修正測試資料位置並由正式案例重跑。
-兩組原版 d120 SQLite 複本各用 Headless.dll --demo-soak .tools/s10-soak-report-resume-integrity/real-day120 <73419|73420> 1。正確原報告退出 0；僅變更 LivingResidents 的同日報告各退出 1，原檔雜湊及回報保留。
-實存 d120 73419 SHA 34D881B23D6FC8C3F58210A926178EA4649DE25D952CBAD2DCEAA7C9BA33CCB8，73420 SHA C853FB8BF7DB9239C8FA5F0B9400D43E05F9F7ACEB8BA7CF33FA3759F285BE60。
-證據 .tools/s10-soak-report-resume-integrity/{build,sqlite,full,valid-*,invalid-*}；查提交 git log -1 --format=%H -- document/evidence/s10-soak-resume-report-integrity-summary.log。長年及正式效能仍待，混合分支未推送。

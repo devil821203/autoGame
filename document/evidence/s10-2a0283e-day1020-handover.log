@@ -1,4 +1,0 @@
-2026-12-14 S10 T20 seed73420，純8d65359與2a0283e二次實際自然運行，自第840日到1020日 181 份實際逐日 JSON SHA-256 逐份相同。
-第1020日已落盤 SQLite 4463300608 bytes，兩實檔 SHA256 13B14DEB0D0C9ABD2D08105156E2EBF8F14834CFC7AB2606F3B4B5C408079209。兩分段查核輸出同為 payload 4458386479 bytes，SHA256 6181E5A183028A2B6073EA0E37C440E5B5B2B0E3808091DE6AD80AC6110BBC15。
-dotnet .tools/s10-2a0283e-pure/out/Headless.dll --demo-segmented-payload-audit <older.sqlite|newer.sqlite> 2/2。PowerShell Get-FileHash -Algorithm SHA256 181/181 日報、1/1 實體檔比對。原始 .tools/s10-2a0283e-day1020-overlap/{verified.log,report-match.log,older-structure.log,newer-structure.log,older.sqlite,newer.sqlite}。
-已在第1037日安全收束本次舊版 PID 26988，保有舊實際報告與完整已落盤檢查點。新2a0283e PID9700 繼續100遊戲年，seed73419 PID24456 繼續50遊戲年。兩者實際十年等待 .tools/s10-current-d1200/status.log。舊 d87b9b5 seed73420 歷史候選 PID10800 另在第1232日完成收束，先證明原始十年檔與已稽核複本全檔一致。

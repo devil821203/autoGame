@@ -1,6 +1,0 @@
-2026-12-14 Asia/Taipei，調整01 S05 H09。隔離工資 3＋缺水農產 0.96，純 Git 3f10b62 從各自第 120 日實際續跑至第 360 日，Seed 73419／73420。照同種子、同日期比較隔離 0.92。
-兩種子 0.92→0.96 結果均為糧食購買 49,680→51,840、木材購買 45,210→43,050；木材短缺同為 186 村日，缺量 2,592→2,622；庫存足夠仍短缺部分 2,502→2,532。兩組皆無糧食短缺、無未付班次，均付工資 94,680。
-同種子市場末成交均為第 236／246 日，候選沒有延長成交。人口 126→121，出生 6→1，產幣 8,972→8,706，公庫 14,569→14,301。0.96 只有青雲有一筆出生；同牽涉成長的有限住戶資金先按設定購糧，較多糧不抵銷缺木造成的配對缺口。
-0.96 驗收資料通過，校準結果低於 0.92，留存快照並結束此隔離候選。兩者都未採為正式設定。0.88 十年對照仍在進行，市場參考價另外單變項校準。
-0.96 雙種子日報、SQLite 讀回、財政與原始收據 8/8。指令：dotnet <Headless> --demo-soak <root> <seed> 10 --checkpoint-days 120 --stop-after-day 360、--demo-soak-audit <root> <seed> 360、--demo-checkpoint-audit <sqlite> <報表>、dotnet .tools/s05-long-population-audit/fiscal/Probe.dll <sqlite>、dotnet .tools/s05-h09-day600-comparison/out/Probe.dll <sqlite> 360。
-原始 .tools/s05-h09-wage3-water96/{continuation-status,73419-year3-*,73420-year3-*}.log、.tools/s05-h09-water96-three-year-audit/*-demand.json。0.92 源自 .tools/s05-h09-wage3-water92/ 的第 360 日已核對輸出及 .tools/s05-h09-deficit-comparison/92-*.json。

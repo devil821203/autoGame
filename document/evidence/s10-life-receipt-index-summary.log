@@ -1,7 +1,0 @@
-調整01-20261213 S10 | 2026-12-14 Asia/Taipei | dev e7415c9
-修改 src/Simulation/LifeSystemIntegrity.cs、tests/Acceptance/LifeSystemTests.cs。以固定過濾先索引真實生活製作輸出、待驗收據與工作行動。以原始已處理資料的交集核對，保留重複、來源、數量、時間、所有權及配方檢查。測試缺少已處理 ID 或實際產出帳目會拒收。
-dotnet build src/Headless/Headless.csproj -c Release -p:NuGetAudit=false -m:1、dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-life-receipt-index/full-core → 0 警告 0 錯誤；dotnet .tools/s10-life-receipt-index/full-core/Acceptance.dll → 768/768。
-兩個純 69476e5 第120日（10368000 秒）真實 SQLite，以新版 Headless --demo-checkpoint-audit <year-1.sqlite> <day-000120.json> 通過 2/2。原始 .tools/s10-life-receipt-index/checkpoint-{73419,73420}.log。
-同一探針在載入後預建 Inventory.BeginFrame，以模擬正常帳本幀測八次。同一 73419（8051 帳項／87266 已處理／158 收據）335.31→66.88 ms，5,877,896→6,083,880 bytes；73420（7953／87201／153）330.51→72.33 ms，5,673,288→5,876,232 bytes。工時減少 80.1%／78.1%；系統同時有長跑負載，數值為該工作站實測。原始 .tools/s10-life-receipt-index/frame-{baseline,candidate}-{73419,73420}.log、Probe.csproj 與 frame-source/Program.cs。
-第一次探針重用增量輸出誤載基準 DLL，依 SHA 核對後改以相同 Probe 複製已知 DLL。冷態無帳本幀測得 5220.51→6925.31／7568.00→4777.38 ms，未見一致改善。數字不外推完整存檔載入。
-狀態測試中。尚待整體較長運行受益與最新版封裝。

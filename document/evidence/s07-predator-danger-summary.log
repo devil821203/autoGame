@@ -1,7 +1,0 @@
-2026-12-13 | S07 清剿真野狼後降低同格危險
-基準 6d6d376 及同批已有 S08 自動技法局部程式。未包含後續 S03。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s07-predator-danger/core
-dotnet .tools/s07-predator-danger/core/Acceptance.dll --hex-geometry-only：63/63。
-dotnet .tools/s07-predator-danger/core/Acceptance.dll：731/731。
-正常狩獵失敗進入戰棋，開打危險值不變。讀檔後擊敗野狼時只降低戰鬥所在的地塊 8 點，鄰地、同場次數和儲存摘要一致。
-零失敗。原始 .tools/s07-predator-danger/{build,hex,full}.log。仍待整合封裝及長期分布。

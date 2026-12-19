@@ -1,5 +1,0 @@
-2026-12-14 | S11 原始碼純 Git 重建 b3f4fcc，含自動撤退授權、鏡頭修正、NPC 招募及帳本驗證。
-git archive --format=zip -o .tools/s11-pure-b3f4fcc/source.zip b3f4fcc。隔離 checkout 的 dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false 及 Acceptance.dll，735/735。
-Windows 使用 Godot 4.7.2 Mono 的 ExportPackage.ps1 和 VerifyPackage.ps1 -VerifyDisplayPreferences，48/48。原 f089916 的榜樣相機幀次問題已回歸。BOARD_CAMERA_PASS 與 DEMO_BOARD_RETREAT_PASS optional_authorization=true 同時出現。
-交付 document/evidence/CultivationDemo-Adjustment01-Git-b3f4fcc-Windows-x64.zip，91683305 B，SHA256 0F7EBCAFABEB6D441D67636A86A4909720BB1C9679AA9FCD8D6EC009163A786D。
-原始 .tools/s11-pure-b3f4fcc/{core-full.log,export-command.log,verify-command.log,verified}。仍需最低規格目標機、3–5小時人工及新版技能驗收。

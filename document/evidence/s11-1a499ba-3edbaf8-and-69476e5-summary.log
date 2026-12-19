@@ -1,6 +1,0 @@
-2026-12-14 Asia/Taipei | S11 | 3 clean Windows x64 archives, Godot 4.7.2 Mono / .NET 8.0.428.
-Each tests/WindowsDemo/ExportPackage.ps1 and VerifyPackage.ps1 -VerifyDisplayPreferences: 50/50, 150 total. Raw .tools/s11-pure-{1a499ba,3edbaf8,69476e5}/{export-command.log,verify-command.log,verified/}.
-1a499ba ZIP 91916236 bytes, SHA256 CE1E879B82306E5164FF5F48D74EBD93056CC764233681BA8908BFB0D137E138. Required MAP_ACTIVITY_POSES_PASS in package.
-3edbaf8 ZIP 91919327 bytes, SHA256 84C1A5EB879D26A9032C7D48A388F653450E7B4D39EDC8BBC6AF100ED2CE6854. Required MAP_MEAL_POSE_PASS in package.
-69476e5 ZIP 91922651 bytes, SHA256 CEE5E63089EDF79B93F861F12ADE8094D16D111B7E1382E7EBCF2535B5AC8872. Required both MAP markers and CHARACTER_JOURNAL_PAGE_PASS with 300 rows, 120 refreshes, 503040 allocated bytes, 0.79 ms. The journal fixture supplies 311 recent events plus the opening line and retains 300; this corrects the 350+ fixture count phrasing in commit body 69476e5.
-Windows files at document/evidence/CultivationDemo-Adjustment01-Git-<shortSha>-Windows-x64.zip. Manual play, minimum target equipment, art and listening review remain pending.

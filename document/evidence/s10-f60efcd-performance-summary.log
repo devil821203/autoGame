@@ -1,9 +1,0 @@
-2026-12-14 Asia/Taipei | 調整01 S10／T21 | Windows f60efcd
-純 Git f60efcd ZIP SHA E6A244416206F72F9DA6A36CAB8786ED544765BB49768E63298851A717DB83FC；RTX 3070 Ti，顯示環境 59.95 Hz，VSync Enabled，MaxFPS 0，仍有背景長測。
-CultivationDemo.exe --resolution 1920x1080 --position 0,0 --log-file <log> -- --playable-demo --demo-performance --demo-performance-real-time --demo-performance-save；1000 人另帶 --stress-1000 --demo-performance-4x。
-Seed 73419，四次程序及 SQLite 往返均成功。500 人 P95 3.65–4.78 ms，P99 19.16–23.32 ms，最大 164.74–217.36 ms，低 1% 18.77–22.74 FPS。保存 2756608 bytes，存 57.61–74.42 ms，讀 108.85–119.54 ms，最高 457990144 bytes。
-1000 人 P95 5.27–6.00 ms，P99 63.50–66.04 ms，最大 375.38–423.96 ms，低 1% 7.37–8.19 FPS。保存 6217728 bytes，存 110.09–112.90 ms，讀 88.10–93.04 ms，最高 451903488 bytes。
-500 與 1000 人的存讀與 A/B 邏輯摘要皆與 b541754 對應組一致，分別是 EF02747541B14A701BC09F035FE94BD417921B5F105CB28A3EA48CDCE71D0DC7、8E4665EE2F5AC55E448B4B8A73F4C9D416CA0A537A0FAE276FDF00E5219192C4。
-另用 `.tools/s10-startup-roster-comparison` 的 Creation.dll 以相同純基準和新建世界流程測完整新局，兩規模四輪的完整摘要都一致。500 人中位基準 150.43–171.90、新 77.78–183.62 ms；1000 人基準 187.47–225.09、新 70.22–197.73 ms。全流程時間波動，不用佇列微基準推論整體畫格。
-原始前景驗收 `.tools/s10-f60efcd-performance/measurements.log` 及四份 Godot log；完整新局 `creation-*.jsonl`。仍待正式目標機及 60 FPS。
-相關需求 T21。查提交 git log -1 --format=%H -- document/evidence/s10-f60efcd-performance-summary.log。

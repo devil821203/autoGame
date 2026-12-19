@@ -1,8 +1,0 @@
-2026-12-14 S10 T20、H06 與 S06/S07。兩個現行自然世界以預設關閉餘藥的規則，由 d3a71b7 原始新局經各自原字節等效接續至 2a0283e，兩個真正第1200日均由程序正常發佈。依原版各註明來源接合逐日證據。
-73419：第1200日103680000秒，SQLite 5262512128 bytes，SHA256 C79274F91626335C15B01D52BD135FB0F772C248D388BE1CCE7C4C5496E88F88；payload 5256719871 bytes SHA256 196B5CCDC55601A8CD1D8974ED3740408B82667B9CFF6E46D716CC57533FFCEC。
-73420：第1200日103680000秒，SQLite 5240999936 bytes，SHA256 FBDB1844D2D557C79A997019F18CFDB26017F0D8EEC28F79D5A31BA0A30851FE；payload 5235231998 bytes SHA256 FE0110E8D9FCFFC1C344143C723FC5B545B91C2F7291E2E7EDE9D28FDE76C0FC。
-兩組1200日各2073612次決策，每日有決策。常住居民皆300、聚落人口皆120。各有8個正存量狼群及9個已記錄巢穴，首段29日無正存量，十年未見妖狼階級提升。
-市場 73419／73420 共99／101筆撮合、138／140單位，末次第294／275日；收尾906／925日無撮合。主市集正在買12／6單位藥材，已託管48／24，沒有賣單。當地來源各2，宗門庫各10254。歷史開啟候選在 `s10-d87b9b5-actual-ten-year-comparison.log` 另有稽核，仍見長空窗。
-dotnet .tools/s10-2a0283e-pure/out/Headless.dll --demo-segmented-payload-audit <archive>、--demo-soak-audit .tools/s10-current-d1200 <seed> 1200、--demo-checkpoint-audit <archive> <day-001200.json>、--demo-market-audit <archive>、--demo-ecology-audit <archive>。兩種子5/5，共10/10，失敗0。原始 `.tools/s10-current-d1200/{status.log,seed-*/,73419-*,73420-*}`。
-73419 純015ce83 自真正第1200日續跑，和原2a0283e 第1200–1230日31份 JSON 逐字一致，第1230日 SQLite 5392904192 bytes 全檔 SHA256 41B892149A8A7F631B1026066311BD53DE190D3BB6F920B209052A5715EC9902；兩次分段查核 payload 5386968670 bytes SHA256 095247EE32BB146D714526F800A1E3263A9231E17D6657BD734DBB404383D9D7。舊程序在安全點收束。73420新版已從官方第1200日啟動，舊程序留待同樣第1230日對照。
-自然50／100年及無無界成長仍待。現有市場長期流通、正式機效能與人工驗收尚未達成。

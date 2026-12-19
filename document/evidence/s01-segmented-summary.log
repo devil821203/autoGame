@@ -1,9 +1,0 @@
-調整01-20261213 S01／D11。2026-12-13，dev 基準 59a5b14，S00 ad29a33。Windows x64、.NET SDK 8.0.428、Godot 4.7.2 Mono、WinSQLite 3.53.4。
-基準日界線證據 d11-json-utf8-read-day264-{73419,73420}.log。超過單筆上限的資料主要是歷史事件（約 806 MB）、其中 Decision 約 545 MB、ActionPhaseChanged 約 153 MB；另外行動生命週期約 147 MB。此變更保留歷史並將同一份 UTF-8 快照分段；容量仍隨歷史成長。
-小檔沿用容器 1，超過 4 MiB 時使用容器 2。原子提交並且有連續序號、段長、總長及全檔 SHA256 檢查。讀檔唯讀；缺段、損毀、額外段、中途與提交後中斷、重試均有斷言。
-dotnet build .tools/s01-adjustment-sqlite/checkout/tests/Acceptance/Acceptance.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o .tools/s01-adjustment-sqlite/final -v:q，建置零警告零錯誤。
-dotnet .tools/s01-adjustment-sqlite/final/Acceptance.dll --sqlite-only：19/19；--w9-only：5/5，驗證分段檔正常旅行、施工、採集和戰中存讀，原接續結果一致；無參數 700/700。
-首次 CLI 診斷發現隔離版 HEAD 程式只走 JSON，拒絕把該 .sqlite 副檔名輸出當作 SQLite 證據。隔離副本補入現有工作樹的 Headless/Program.cs 副檔名接線，重新建置後使用 --ticks 0 --load <day264.json> --save <new.sqlite>，查驗 SQLite 檔頭，再以 --ticks 0 --load <new.sqlite> 讀回。兩 Seed 摘要與基準一致，JSON 來源雜湊保持。實際輸出為 1,001,992,192 與 1,001,844,736 bytes。
-tests/WindowsDemo/ExportPackage.ps1 及 VerifyPackage.ps1 -VerifyDisplayPreferences 從隔離來源匯出、解壓及執行視窗，43/43，保留暫存目錄 0。CultivationDemo-SegmentedSaves-Windows-x64.zip SHA256 D215DC380C497BC5471112C7D71C1BDA1FC42D560C6B6FC8E4FA8750350954F3。
-dotnet .tools/s01-adjustment-sqlite/replay/Probe.dll <day264.json 或 segmented-day264.sqlite> 對照兩 Seed 自第 264 日各續跑 1200 秒，分別處理 27／20 事件，無丟棄；各 Seed 的 JSON／SQLite 世界摘要及帳本一致。證據為 s01-segmented-replay-{73419,73420}.log。
-第 264 日能寫讀已驗證；完整 S10 多年里程碑、記憶體上限、純 Git 發行及目標機人工驗收仍需實測。

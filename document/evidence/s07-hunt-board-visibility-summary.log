@@ -1,5 +1,0 @@
-調整01-20261213 S07 / S09 | 2026-12-14 Asia/Taipei | dev 7089dbc
-修改 src/Simulation/ExpeditionObservations.cs、src/Presentation/{ExpeditionPanel,Main}.cs。玩家版與 AI 使用共用清剿公告的可見性。離地仍可檢視已接任務，其他一般公告遵守公告點位置。送出時依當前規則重新核對。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s07-hunt-board-visibility-final/core → 0 警告 0 錯誤；dotnet <out>/Acceptance.dll --hex-geometry-only → 80/80。
-dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false -m:1 → 0 警告 0 錯誤；Godot 4.7.2 --path src/Presentation --resolution <1280x720|1920x1080> --position 0,0 -- --playable-demo --expedition-smoke → 2/2。兩窗均有 EXPEDITION_PLAYER_VISIBILITY_PASS、DEMO_HUNT_BOARD_PASS 及原 EXPEDITION_UI_SMOKE_PASS。
-首輪本地指令漏下播放器模式旗標，清剿公告驗證已通過，但要求的舊玩家權限標記在無該功能旗標的開發方案不出現。按正式可玩模式重測兩窗均取得全標記。原始 .tools/s07-hunt-board-visibility-final/{geometry,1280x720-out,1920x1080-out}.log。全量回歸另行跑，人工待驗。

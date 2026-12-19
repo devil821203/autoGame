@@ -1,5 +1,0 @@
-2026-12-13 S02 回力及復元接通正常休息與現有狀態面板。相依既有有效屬性公式、環境／昏厥恢復及生命狀態。
-以有效屬性與候選基準值 10 的比例調整原每步恢復，分別作用於體力與氣血，進位採向下取整，啟用的恢復量限 1–100。原本停用氣血恢復維持零，舊快照沒有參考值沿原速率。
-正式休息用回力加倍、復元減半情境，校驗 UI 狀態數字、實際回復與中途讀檔後繼續；舊版同一人物的速率維持不變。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s02-character-recovery/core：0 警告、0 錯誤。dotnet .tools/s02-character-recovery/core/Acceptance.dll：737/737，失敗 0。
-原始輸出 .tools/s02-character-recovery/{build,full}.log。其他資源效率、恢復與兩護盾成長仍待各自連動。

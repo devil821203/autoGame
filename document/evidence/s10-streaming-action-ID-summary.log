@@ -1,7 +1,0 @@
-2026-12-14 Asia/Taipei，調整01 S10／S01，T20。程式前置 9e2e9f5。
-同一實際 seed 73420 第840日 SQLite 3,694,362,624 bytes，獨立測試副本。581,687 個索引內的動作字串全部由同值索引鍵共用，動作及索引文字保持逐值一致。世界 SHA256 A4FDCD6DB1D8D0CCEB248105820256B02B4F4D30537EB26BBEE49B5EFE49206D，決策／事件／帳本歷史保留。
-基準交錯三次與最後選用方案兩次，以各組中位數比較：GC 後受控記憶體 1,378,947,192→1,319,976,740 bytes，減 58,970,452（4.28%）；峰值工作集 1,583,837,184→1,534,738,432 bytes，減 49,098,752（3.10%）。含 SQLite 驗證的載入 22.939→23.292 秒，增加約 0.353 秒，沒有量測到載入變快。
-已捨棄的字典整段轉換候選雖也共用 ID，峰值工作集約 2.069 GB；第一輪比較意外讀到相同組件，重新校驗兩組 Simulation.dll SHA256 並用獨立目錄重測。最終採用既有平台字典串流，僅重用同值的讀入字串。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o <out> -v:q；dotnet <out>/Acceptance.dll --sqlite-only，及無旗標完整回歸。純版 SQLite19/19、完整762/762，工作樹 SQLite19/19、完整777/777，建置零警告零錯誤。
-實測：dotnet .tools/s10-snapshot-memory-shape/<baseline-verified|ordered>/Probe.dll .tools/s10-snapshot-memory-shape/copy/day840.sqlite。輸出 compare-baseline-verified-{3,4,5}.json、compare-ordered-{1,2}.json，組件校驗 verified-ordered-assemblies.log。Windows 封裝及更長世代驗收仍待。
-新群 seed 73419 第1080日原日報已完成稽核，1,866,252 決策、零空白日、關閉市場823日；SQLite 進一步核對由 .tools/s10-d1080-audit 留存。

@@ -1,8 +1,0 @@
-2026-12-14 S10 H06 bounded runner supervision, Asia/Taipei.
-Earlier PowerShell supervisor read an unavailable exit property without opening the process handle, then treated its empty value as failure. The actual seed 73419 new profile had a valid day 360 report, SQLite and D11_PAUSED marker.
-Operational fix in the isolated local Drive.ps1 / ContinueNewCohort.ps1: open own process handle before WaitForExit, preserve status, avoid post-exit refresh, explicitly require actual new exit code. A local child exiting 7 returned exact 7 under the fixed path.
-Two obsolete supervisors 28080 / 3296 were stopped at 13:55:39. Existing dotnet workers 27084 / 19836 stayed alive. Replacement supervisors 22396 and 24412 attached to their existing bounded runs.
-Original-cohort 73419 produced actual game day 2070 and D11_PAUSED, then supervisor started 73420 at day 1800 (PID 31544, target 2040), already verified prior-day replay output as normal progress.
-New-cohort seeds 73419 and 73420 produced day 360 and D11_PAUSED. Supervisor started 73419 PID 23032 to day 600; actual new daily reports observed.
-dotnet .tools/s02-meditation-mindset/pure/Headless.dll --demo-segmented-payload-audit <SQLite>, structural 2/2. Old 73419 D2070 9019088896 logical file bytes, payload 9009174585 SHA256 F2B9808C29ADDF700BB05142BB57477D128D95B0E6F11F6001FA72F24438BDDE. New 73420 D360 1579130880 logical file bytes, payload 1577380706 SHA256 A0533B4324374A468B33CC00A845A8393DCC81BA099382F08A2CF5C65188C3B0.
-Status logs .tools/s10-bounded-live-4c63823/status.log and .tools/s02-meditation-mindset/new-cohort-status.log. Probe evidence .tools/s10-driver-adopt-proof. Pending Milestones H06 50/100 and new profile day 1200.

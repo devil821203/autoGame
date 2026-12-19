@@ -1,5 +1,0 @@
-2026-12-14 Asia/Taipei | S11 | clean git archives 6eba0f5 and ef6d49d Windows x64, Godot 4.7.2 Mono and .NET 8.0.428.
-For each git archive run tests/WindowsDemo/ExportPackage.ps1 then tests/WindowsDemo/VerifyPackage.ps1 -VerifyDisplayPreferences: 50/50 for each, 100 total. Logs .tools/s11-pure-{6eba0f5,ef6d49d}/{export-command.log,verify-command.log,verified/}. The ef6d49d package verifies BOARD_WOLF_POSES_PASS, preserved water guidance and the save/relaunch/display cases.
-document/evidence/CultivationDemo-Adjustment01-Git-6eba0f5-Windows-x64.zip 91773037 bytes, SHA256 EA1B5A700C3BDDF289B670E903A84D423B5C977385BB63929924922529CF818F.
-document/evidence/CultivationDemo-Adjustment01-Git-ef6d49d-Windows-x64.zip 91848232 bytes, SHA256 48B5AB915C3A79A1E0706E0D961E07FE9B16AC7B814F349ECEB58F969B995A7A.
-Human gameplay, visual/licensing review and minimum target machine are pending. New wanderer map poses are a later source revision.

@@ -1,5 +1,0 @@
-2026-12-14 S06，專職從自己已親到並看見買單的外區市集規劃攜帶實有餘料。查詢絕對地格、實際開放路段及角色負重；離場後不讀遠端真值。交易回到目的市集以現行掛單核對及交易。
-新 Demo 跨區報價選用最多 120 ticks，亦不能晚於親見真實買單期限；一般本地資訊仍沿原期限。舊快照無選用欄位繼續本地運送。
-第一輪測試發現一般 20 ticks 市集觀察對正常跨區路程不足，保留獨立的有效期限；第二輪發現範例口糧在非第零日用 genesis 被正確拒絕，改為合法開局測試資產。實際商人已親見買單、過區、驗證未遠端成交，到場以相同買單付費完成。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s06-s07-cross-region/retest-core：成功。dotnet .tools/s06-s07-cross-region/retest-core/Acceptance.dll --hex-geometry-only：68/68；完整回歸 739/739，失敗 0。
-原始輸出 .tools/s07-travel-encounter/combined-w7.log 與 .tools/s06-s07-cross-region/{w7,retest-build,retest-w7,retest-full}.log。多方商隊、常態區域互補需後續驗收。

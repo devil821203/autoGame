@@ -1,8 +1,0 @@
-2026-12-13 | S04 野外狩獵補給
-基準 d550b6c 與工作樹，回歸候選另帶未提交 S08 核心初步接線。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s04-wild-provisions/recheck-core
-dotnet .tools/s04-wild-provisions/recheck-core/Acceptance.dll --hex-geometry-only：63/63。
-dotnet .tools/s04-wild-provisions/recheck-core/Acceptance.dll：730/730。
-正常行動保留原途，在現有狩獵點執行一次與原定路線相關的狩獵。野外食物確實產出、走格後實際扣一份，商店分支仍付款。
-首次建置 62/63，原因為共址非聚落識別誤選。已修正，最終零失敗。
-原始證據 .tools/s04-wild-provisions/{hex,recheck-build,recheck-hex,recheck-full}.log。採集、遠途改道、較新發行版未驗。

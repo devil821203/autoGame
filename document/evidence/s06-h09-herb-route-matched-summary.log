@@ -1,7 +1,0 @@
-2026-12-14 Asia/Taipei，調整01 S06／S10 H09、T11／T20。純 Git 416bb67 從現行預設兩份真實首年檔重播日 121–360，逐日比對先前發布的日報，共 480 日相同。兩份新建 SQLite 逐欄讀回通過，對照參考價 3／4／5 同為第 360 日。
-基準 4：Seed 73419／73420 主市集草藥有資金買量 11／9、託管 44／36、賣量 0。兩組各成交 97／99 筆、136／138 單位，和原歷史市場紀錄一致。
-主市集非敵對且存活的草藥持有人，價格 3 兩種子為 2／3 人、各持 5 份；價格 4 為 1／1 人、各持 1 份；價格 5 為 0／1 人、持 0／1 份。逐人依既有生產／治療規則核對：在場持有人均未超過自用保留量。
-價格 3／4／5 的場外非敵對持貨人數為 16／14、13／11、7／12，六份快照中這些角色的主市集有效跨區草藥報價及赴市運輸候選均為 0。每份快照有 12 名場外健康且缺錢的求財一般角色，這些角色的已知主市集路線為 0。價格校準有區域成交變化，主城停滯涉及可出售的餘料、本人已知路線與報價。
-驗證 18/18。基準兩種子嚴格重播、SQLite 讀回、市場稽核 6/6。針對六份世界讀個人已知路線 6/6，另依既有引擎在記憶體評估持貨／生產保留／運輸候選 6/6。呈報斷面結果，候選市場沒有代替正常模擬主動成交。
-命令：dotnet <Headless> --demo-soak <隔離基準> <seed> 10 --checkpoint-days 120 --stop-after-day 360、--demo-checkpoint-audit <sqlite> <日報>、--demo-market-audit <sqlite>；dotnet .tools/s06-h09-herb-day360-matched/measure-out/Probe.dll <sqlite> 360；dotnet .tools/s06-h09-herb-day360-matched/eligibility-out/Probe.dll <sqlite>。
-原始檔 .tools/s06-h09-herb-day360-matched/{status,*-strict-replay,*-day360-market,*-day360-readback}.log 與 *-routes.json、*-herb-eligibility.json。已確認現行規則內的價格候選，未改正式設定、團隊資產或交流授權。

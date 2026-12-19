@@ -1,8 +1,0 @@
-2026-12-14 S04/S11 Windows x64 pure Git c952e4c: ExportPackage.ps1 and VerifyPackage.ps1 -VerifyDisplayPreferences 51/51 passed, 0 failed.
-document/evidence/CultivationDemo-Adjustment01-Git-c952e4c-Windows-x64.zip | 92127194 bytes | 8354CED22C337FF267C0CD204125AAE22FC9BD048E4FC942F5B731456AE4D72D
-Guide inside ZIP matches source c952e4c SHA-256 1CF4885D0F1D6447D4D13B2212DC4066A588E4DC692FC87B7C29E31BBF5C9A28.
-Core and configuration/Acceptance sources unchanged vs 7e89857 (755/755). Source-scope diff empty.
-Raw .tools/s11-pure-c952e4c/{export-command.log,verify-command.log,verified/map-daylight-smoke.log}. Latest package includes verified female/male carrying and freshwater. Manual targets pending.
-MAP_FRESHWATER_LAYER_PASS grade=true toggle=true known_remote_hidden=true unknown_hidden=true unchanged_world=true
-MAP_DELIVERY_POSE_PASS accepted=true paused=true restored=true settled_once=true idle_after=true left_mirror=true
-MAP_FEMALE_ACTIVITY_POSES_PASS slots=6 accepted=true paused=true restored=true settled_once=true idle_after=true left_mirror=true

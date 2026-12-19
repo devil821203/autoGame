@@ -1,8 +1,0 @@
-2026-12-14 Asia/Taipei，調整01-20261213 S10／D11、H09、A01／A19／A20。基準 4a26e7c，遊戲程式與 20d6068 相同。
-真實種子 73419 第 1,200 日再讀，837480 筆行動（779853 筆已完成凡人訓練）、8273708 筆事件、92983 筆帳本、14400 筆村落消耗。`.tools/s10-action-distribution/result.log`。
-`ActionRuntimeIntegrity` 將委派捕捉的行動值移到需要查工作或收據的分支。作用域調整之外，依正規化 Git Diff 核對逐筆驗收條件、訊息及執行順序相同；存檔格式與模擬規則維持。
-先後採基準、候選、候選、基準，每次同一 SQLite 先讀入，再量五次完整 `WorldIntegrity.ValidateLoadedSnapshot`。中位配置量 145009568→124909896 bytes（降低 20099672 bytes，13.86%）；中位牆鐘 1258.42585→1251.0675 ms、CPU 1250→1234.375 ms。短測沒有足夠證據判定牆鐘穩定提升。
-兩版四次都取得相同世界摘要 7F963575AAE779BA019EBCDA82DF106194A61217E520803CADDFE431F74BCA18。初始量測腳本誤以另一份第 1200 日檔案摘要硬比本次存檔，基準讀回成功，後改用本次同一檔案的基準摘要比較，沒有修改存檔。
-命令：`dotnet build tests/Acceptance/Acceptance.csproj -c Release`；`dotnet <Acceptance.dll>` 純 Git 763/763、含原有工作區修改 778/778；純 Git `--action-lifecycle-only` 21/21、`--r301-only` 50/50、`--sqlite-only` 19/19。各組失敗 0。以上專項是全套子集。
-候選另外 `dotnet <Headless.dll> --demo-checkpoint-audit <old-73419.sqlite> <day-002880.json>`，第 2880 日（248832000 秒）讀回 1/1。更多長測仍在進行。
-原始輸出 `.tools/s10-action-local-capture/{pure-*,worktree-*,measure-1.json,measure-2.json,measure-3.json,measure-4.json}`、`.tools/s10-action-local-checkpoints/old-73419-2880-checkpoint.log`。

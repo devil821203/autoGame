@@ -1,9 +1,0 @@
-﻿dotnet .tools/d11-read-utf8/acceptance/Headless.dll --load .tools/d11-regional-cell-checkpoint/day263-73419.sqlite --save .tools/d11-read-json-utf8/day263-73419.json --ticks 0
-Tick=37872 Scheduled=0 Ledger=20073
-SHA256=A748551367BA5E97D67369DBBD7C7C3524FCC1FC1C249F4644273811830E9021
-Mission=sect-auto:sect:herb:2880 Status=Expired Delivered=0/5 Paid=0/20 Participants=0
-Mission=sect-auto:sect:beast-hide:2880 Status=Expired Delivered=0/5 Paid=0/75 Participants=0
-Mission=sect-auto:sect:herb:20160 Status=Expired Delivered=0/5 Paid=0/20 Participants=0
-Mission=sect-auto:sect:beast-hide:20160 Status=Expired Delivered=0/5 Paid=0/75 Participants=0
-Mission=sect-auto:sect:herb:37440 Status=Active Delivered=0/5 Paid=0/20 Participants=0
-Mission=sect-auto:sect:beast-hide:37440 Status=Active Delivered=0/5 Paid=0/75 Participants=0

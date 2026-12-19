@@ -1,8 +1,0 @@
-﻿
-
-Algorithm : SHA256
-Hash      : ED28D5C6440942CB399195B38FF83101C3D76FE77D48D5C671950CA946394699
-Path      : G:\git\autoGame\src\Presentation\.godot\mono\temp\bin\Debug\CultivationGame.dll
-
-
-

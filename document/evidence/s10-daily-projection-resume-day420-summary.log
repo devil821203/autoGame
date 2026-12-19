@@ -1,8 +1,0 @@
-2026-12-14 S10 首次真實日報最佳化恢復對照。基底相同 d87b9b5，改良僅採日報三個程式檔，擷取實作來源 7e89857。
-Starting day 390 SQLite SHA-256 05E53D92A579BEA1AAD8D369E0AA7028F2B42168547EA280C494481F30EC9F3A.
-Seed 73419 daily JSON days 390–420 exact file SHA-256 31/31. Separate archived SQLite copies at day 420, size 1849741312 bytes each.
-Both copies pass --demo-segmented-payload-audit (2/2) and --demo-checkpoint-audit versus their original native daily JSON (2/2). Total 35 passed, 0 failed.
-Raw .tools/s10-d87b9b5-projection-same-checkpoint. Concurrent execution timings are uncontrolled and not used to claim whole-run throughput.
-PASS 31 daily SHA256 matches and identical serialized day-420 world: D11_SEGMENTED_PAYLOAD_AUDIT_PASS bytes=1847692314 sha256=BABE49A30A411AA5B901D9BBBDCBED22DCAE579DCC32B4C4A239A66621694FDA
-D11_CHECKPOINT_AUDIT_PASS seed=73419 day=420 world_seconds=36288000
-D11_CHECKPOINT_AUDIT_PASS seed=73419 day=420 world_seconds=36288000

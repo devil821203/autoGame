@@ -1,6 +1,0 @@
-2026-12-14 Asia/Taipei; working tree after e3eecfd including S06 later committed as dbac521; .NET SDK 8.0.428; Godot 4.7.2.stable.mono.
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s06-pharmacy-offer/current; dotnet .tools/s06-pharmacy-offer/current/Acceptance.dll: 754/754, raw current-full.log.
-dotnet build src/Presentation/CultivationGame.csproj -p:NuGetAudit=false: 0 warnings, 0 errors. Raw .tools/s07-travel-risk/build.log.
-Godot --path src/Presentation --resolution 1280x720|1920x1080 -- --developer-mode --hex-world-smoke: 2/2. Raw .tools/s07-travel-risk/{1280x720,1920x1080}.log.
-TRAVEL_RISK_UI_PASS nearby=true unseen_hidden=true unchanged_world=true. Existing SITE_CAMERA_PASS and HEX_WORLD_UI_SMOKE_PASS also present both sizes. The system certificate warning was observed on 720p.
-The forecast covers current terrain risk per traversed cell. Actual battles still use individual eligibility, daily action budgets and random draws. Legacy snapshots without path encounters omit the display.

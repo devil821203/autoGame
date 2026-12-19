@@ -1,9 +1,0 @@
-Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
-OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
-
-PLAYER_ECONOMY_SCOPE_PASS
-PLAYER_SOCIAL_SCOPE_PASS
-PLAYER_GOVERNANCE_SCOPE_PASS
-PLAYER_FACILITY_SCOPE_PASS
-TRAINING_VISIBILITY_PASS progress=public diagnostics=developer
-PLAYER_PANELS_PASS original=437 adjusted=389 restored_offset=159

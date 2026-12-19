@@ -1,6 +1,0 @@
-2026-12-14 | 調整01 S08 T18 | 單人棋盤撤退。
-Demo 可用同一回合指令嘗試撤退；採用當前雙方迅捷、距離及林地掩護。配置候選基礎40%、每速度點2、額外格5、林地10，結果5–95%。魂擾使整輪行動失效，失敗消耗該回合。
-成功記為既有 CombatStatus.Retreated，留下生還狼與原本存量，沒有戰利品、清剿或勝利；戰鬥時間仍用既有結算。多人成隊撤退、敵方追擊動作及玩家自動撤退授權留待後續。
-專項用正常交戰及排隊，SQLite 復接後成功／失敗結果一致。兼有攻擊及撤退拒絕，魂擾時不得逃離。Acceptance.dll --board-battle-only 15/15，完整 750/750，Release 建置成功。
-Godot --playable-demo --demo-board-retreat-smoke 1280x720 與 1920x1080 均通過，驗按鈕、戰鬥結果與無戰利品。Presentation Debug 成功。
-證據 .tools/s08-board-retreat/{final-build,final-board,final-full,presentation,gui-1280x720,gui-1920x1080}.log；需新版 Windows 48 項及人工操作確認。

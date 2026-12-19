@@ -1,5 +1,0 @@
-Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
-OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
-
-SECT_FACILITY_UI_SMOKE_FAIL: System.InvalidOperationException: Work UI ownership or points failed
-   at Cultivation.Presentation.Main.SectFacilitySmokeTest() in G:\git\autoGame\src\Presentation\Main.cs:line 723

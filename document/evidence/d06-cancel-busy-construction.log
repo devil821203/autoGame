@@ -1,8 +1,0 @@
-PASS W3 isolated mine builds, extracts its finite deposit and cannot issue twice
-PASS R2 historical construction remains in old mode
-PASS R2 construction suspension preserves funds and resumes
-PASS R2 construction JSON and SQLite continuation
-PASS R2 construction reserves funds and completes once
-PASS R2 construction cancellation refunds and invalidates completion
-PASS R2 construction rejects missing reservation
-7/7 passed

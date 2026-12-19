@@ -1,6 +1,0 @@
-2026-12-14 Asia/Taipei | S09 battle sound | Godot 4.7.2 Mono on Windows, RTX 3070 Ti
-dotnet build src/Presentation/CultivationGame.csproj -p:NuGetAudit=false -m:1 (0 warnings, 0 errors)
-Godot console --path src/Presentation --resolution 1280x720 / 1920x1080 --position 0,0 -- --playable-demo --demo-sound-smoke (2 passed, 0 failed, both exit 0)
-1280x720 7680 mixed opening frames; peak .00584. 1920x1080 7680 frames; peak .00507. Each checked effect playback selection, baseline cues, unrelated and refused actions, mute and refresh/load.
-The first asynchronous runner printed the 1280 PASS marker but classified it as a failed run when the process wrapper supplied no valid exit status. The direct invocation verified exit 0 at both sizes. Godot reports its existing certificate-store diagnostic.
-Raw: .tools/s09-battle-sound/{build.log,direct-1280x720-out.log,direct-1280x720-err.log,1920x1080-out.log,1920x1080-err.log}. Human listening and exact Windows package pending.

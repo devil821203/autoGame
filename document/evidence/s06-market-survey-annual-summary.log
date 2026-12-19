@@ -1,6 +1,0 @@
-調整01-20261213 S06／S10，2026-12-13，來源候選 287f144，Windows x64、.NET SDK 8.0.428。
-真實可玩散修兩組 Seed 73419／73420，使用 .tools/s06-market-survey/headless/Headless.dll --demo-soak .tools/s06-market-survey/soak <Seed> 1。已發布首年 SQLite 與完整 120 天報表。--demo-checkpoint-audit <year-1.sqlite> <day-000120.json> 兩組逐欄均過。--demo-soak-audit <共同根目錄> <Seed> 120、--demo-market-audit <year-1.sqlite>、--demo-ecology-audit <year-1.sqlite> 結果保留。
-兩組都是 37 筆成交、56 件，相較沒有自發詢價版各 26 筆、34 件。第 1 日獸皮需求完成，整體末次均第 11 日，之後仍 109 日無成交。兩組主市集最後有 6 份藥草與 4 份鐵材買量，出價各 4／5。主市集居民藥草 5、場外 48，以 .tools/s06-refining-audit/binprobe/Audit.dll 唯讀確認其中 40 份為醫師 npc:01 個人所有，另有市場公庫 50、藥園 10000。
-居民鐵材均為 0，原料礦材也未在本區私人及組織帳找到，消耗池有鐵材 28。兩組各 4 個地區危險度報告，狼巢均已結案。續驗醫師實際運輸及有限原料加工，廣義市場停滯及生態風險維持測試中。
-Seed 73419 year-1.sqlite bytes=556498944 sha256=B256C06615DD1AD3F011AB6AD251AF99C4236D4FA2303C225733DF9B4918E763
-Seed 73420 year-1.sqlite bytes=556756992 sha256=AA2905D1F441B98C7C581C33313E73F2649E1EBF4AEAA74BD0C60AF8F518E902

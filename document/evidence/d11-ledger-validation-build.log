@@ -1,7 +1,0 @@
-﻿dotnet build tests/Acceptance/Acceptance.csproj -p:NuGetAudit=false -o .tools/d11-ledger-sequence/verified-tests -v:q
-
-建置成功。
-    0 個警告
-    0 個錯誤
-
-經過時間 00:00:08.84

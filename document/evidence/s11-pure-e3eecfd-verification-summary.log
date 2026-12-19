@@ -1,5 +1,0 @@
-2026-12-14 Asia/Taipei, clean git archive e3eecfd, Windows x64, .NET SDK 8.0.428 and Godot 4.7.2 stable mono.
-tests/WindowsDemo/ExportPackage.ps1 then VerifyPackage.ps1 -VerifyDisplayPreferences; 50/50 passed; raw .tools/s11-pure-e3eecfd/verify-command.log
-Native smoke .tools/s11-pure-e3eecfd/verified/demo-earth-step-smoke.log: DEMO_EARTH_STEP_PASS. board-battle-smoke.log: BOARD_CAMERA_PASS.
-document/evidence/CultivationDemo-Adjustment01-Git-e3eecfd-Windows-x64.zip, 91709909 bytes; SHA256 72A89BD275F7195D2D00B8E783E8C632D1217667FA7B1FCC556E31523796328F
-Minimum target machine and 3–5 hour manual play pending.

@@ -1,6 +1,0 @@
-Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
-OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
-
-D11_MAP cells=4352 frontier_chunks=1 simulation_multiplier=4
-D11_FRAME_COST renders=24 render_sum_ms=432.49 render_snapshot_sum_ms=387.43 simulation_clone_sum_ms=92.74 validation_sum_ms=147.80
-D11_MEASURE residents=1000 seed=73419 resolution=1920x1080 renderer=NVIDIA GeForce RTX 3070 Ti frames=240 avg_fps=40.42 p99_frame_ms=180.62 max_frame_ms=622.99 simulation_mean_ms=225.11 simulation_max_ms=617.41 world_seconds=19200 peak_working_bytes=530399232

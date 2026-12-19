@@ -1,8 +1,0 @@
-調整01-20261213 S05 / E29 | dev 0a3af77 | 2026-12-14 Asia/Taipei
-前置：實物庫存、宗門治理、玩家知識權限、既有行動點及離散結算。
-修改：config/organizations/playable-demo-member-welfare.json；src/Domain/SocialModels.cs；src/Simulation/{PlayableDemoScenario,SocialIntegrity,GovernanceActions}.cs；src/Presentation/{GovernancePanel,Main}.cs；tests/Acceptance/GovernanceTests.cs；tests/WindowsDemo/VerifyPackage.ps1。
-建置：dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s05-member-welfare/core → 0 警告 0 錯誤；dotnet .tools/s05-member-welfare/core/Acceptance.dll → 766/766。
-視窗：dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false -m:1 → 0 警告 0 錯誤；Godot 4.7.2 Mono --path src/Presentation --resolution 1280x720 或 1920x1080 -- --developer-mode --governance-smoke → 2/2，均 DEMO_MEMBER_WELFARE_PASS、GOVERNANCE_UI_SMOKE_PASS。
-首次完整 765/766，首次視窗在結算前檢查庫存失敗。確認治理沿用需等待一個行動步驟。修正測試等待，仍驗證實際庫存、成員收到一份、合法關係、舊格式不增加福利與重送不重複。
-原始：.tools/s05-member-welfare/{build,full,presentation-build,1280x720-out,1920x1080-out}.log。環境已知開發用憑證庫告警，兩次視窗程式退出 0。
-狀態：測試中。人工遊玩與實物福利自動派發規則待確認，沒有遠端發布。

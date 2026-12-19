@@ -1,8 +1,0 @@
-2026-12-14 Asia/Taipei 調整01 S10／T20–T21，程式前置 bfb889d、純組件基準 92e07e5。
-全世界驗證在既有同一已處理意圖集合上核對耐久裝備、外部市場、凡人訓練、組織招募、人口投資與延遲 AP 資料。保留對重複、偽造意圖與資源等原本的檢查。
-同一個真實 seed73420 第840日的測試副本，交錯順序兩個基準／兩個候選程序，每次暖身後重複完整 WorldIntegrity.ValidateLoadedSnapshot 五次。10/10 次各組；世界摘要均 A4FDCD6DB1D8D0CCEB248105820256B02B4F4D30537EB26BBEE49B5EFE49206D。
-驗證中位牆鐘 957.529→907.202 ms，少 5.26%；程序 CPU 984.375→937.500 ms，少 4.76%；當前執行緒分配 108,392,136→108,391,912 bytes。持續長測共享主機，兩組結果僅適用此快照的完整資料檢查。未由此推估 Windows FPS。
-隔離候選首輪編譯缺會員驗證所需集合參數，單一編譯錯誤已修正，後續建置 0 警告 0 錯誤。純版 SQLite 專項 19/19、完整762/762，工作樹777/777。
-指令：dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o <out> -v:q；dotnet <out>/Acceptance.dll --sqlite-only 及不加旗標完整回歸；dotnet .tools/s10-processed-validation/<base-probe|candidate-probe>/Probe.dll .tools/s10-snapshot-memory-shape/copy/day840.sqlite。原始輸出 .tools/s10-processed-validation/{base-probe-1,base-probe-2,candidate-probe-1,candidate-probe-2}.json 及測試日誌。
-新版預設 73419 第1200日已完成五項必驗。5,257,666,560 bytes SQLite SHA256 4446C832C534CFE8781DC2818410491B3E5F616ACF5A4AE7B68E75B14D7FC726，分段有效內容 5,251,877,014 bytes SHA256 1CB2384DB9DDBBC3F48815534F8558824CA7EF0221A379E87CE9C57D29099600。2073612 決策、300 居民、120 聚落人口，8 正數族群，97 成交 136 單位，末次第257日、期末空窗943日。73420 按原計畫接續。
-舊設定 73419 第2310日，10,051,084,288 bytes SQLite 亦已用 92e07e5 完整讀回，相同日報逐欄核對通過且原檔未變。證據 .tools/s10-d2040-d2070-daily/73419-day2310-checkpoint.log。

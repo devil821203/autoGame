@@ -1,5 +1,0 @@
-2026-12-14　OpenAI ImageGen，工具未回傳模型版本。
-用途為 Demo 開發占位。延續專案既有男女行者服裝、髮型、三分之四側向、墨線與平塗。
-使用 wanderer_activities_placeholder_v04.png 及 wanderer_female_activities_placeholder_v04.png 為參考。
-生成透明背景 2×2 四格，男性在上，女性在下，左格同一側臥腳底基準與細微呼吸姿勢，右格同一腳底基準與木匙舉至碗上／嘴前。四格全身輪廓分離，不加背景、地面、文字或裝飾。
-保留生成母版。使用 build_wanderer_crafting_activity_atlases.ps1 -IncludeRestAlternate 將新增兩格接於既有 v04，正式授權及人工觀感待驗。

@@ -1,4 +1,0 @@
-調整01-20261213 S04／D02，2026-12-13。由 e3bc21a 同版首次突破與設定隔離來源繼續，Windows x64，.NET SDK 8.0.428。
-Demo 以候選渡河體力 1 接入正常六角旅行。抵達該步才扣體力，已設定橋梁或沿河移動無額外體力。無法同時負擔過河與原旅行成本時停在原岸，沿用旅行中斷及計畫重評。舊檔缺欄沿用原有體力規則。
-dotnet build .tools/s04-adjustment-river-stamina/checkout/tests/Acceptance/Acceptance.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o .tools/s04-adjustment-river-stamina/candidate -v:q，0 警告 0 錯誤。Acceptance.dll --hex-geometry-only 49/49，無參數 709/709。Seed 73419 經實際旅行入口比對渡河、橋梁及體力不足停在原岸，既有 SQLite 河橋／旅行案例通過。
-同實作另有 Godot 500／1000 人正常地圖取樣，見 S10 證據。世界匯流、橋梁生成、負重、缺糧與旅途自動邊走邊補給尚未結案。

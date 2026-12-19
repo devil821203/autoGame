@@ -1,5 +1,0 @@
-2026-12-14 S11 T25 git archive 純 de0b574，Godot 4.7.2 Mono、.NET SDK 8.0.428。Windows x64 ZIP 92800050 bytes SHA256 B2654894DCF409313C276F2D8526B5B33D5C3057465C4D5BC701D892EBF13E11。
-powershell -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/ExportPackage.ps1 -Archive <zip> -EvidenceDirectory <export> -ProjectDirectory <checkout/src/Presentation> -GodotExecutable <Godot4.7.2-console> -ExportAppData <isolated-profile>；VerifyPackage.ps1 -Archive <zip> -EvidenceDirectory <verified> -VerifyDisplayPreferences：51/51，失敗0。
-dotnet build <checkout/tests/Acceptance/Acceptance.csproj> -c Release -p:NuGetAudit=false -m:1 -o <acceptance>，dotnet <acceptance/Acceptance.dll>：758/758。來源 .tools/s11-pure-de0b574/{export-command.log,verify-command.log,acceptance-build.log,acceptance-full.log,verified}。
-S10 T20 純636cda7 使用真實73419第750日快照、正常自主推進與原始 Headless 日報序列器。750–780日31份 JSON 逐份原字節相同，SQLite 3430088704 bytes，SHA256 51A72DA9AAF749412B573D11CE9F22B116F36C636A84BBB0817D79D8EBB3BFF7。原始 .tools/s10-636cda7-replay750-780/{build.log,replay.log,hash.log,day780.sqlite,Program.cs}。這個重播沒有另計自然年限。
-正式最低硬體效能、3–5小時遊玩、人工圖音及素材審核維持待驗。

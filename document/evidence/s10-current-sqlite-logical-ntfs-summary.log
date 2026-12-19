@@ -1,5 +1,0 @@
-2026-12-14 19:12 Asia/Taipei，調整01 S10／D11、T20、A09。只以 Windows `compact.exe /Q <SQLite>` 查四份已驗存檔的 NTFS 狀態及資料配置量，4/4，無失敗。
-現行 73419，第 1200 日 `year-10.sqlite`：邏輯 5257666560 bytes，實體配置資料 1687162880 bytes；第 2160 日 `d11-current.sqlite`：邏輯 9388740608 bytes，實體 2973872128 bytes。
-現行 73420，第 1200 日 `year-10.sqlite`：邏輯 5259694080 bytes，實體 1679368192 bytes；第 2040 日 `d11-current.sqlite`：邏輯 8884592640 bytes，實體 2804711424 bytes。
-各首尾測得邏輯長度增幅平均約 4303202 和 4315355 bytes／日；中間存檔觀察到約 3.16／3.17:1 NTFS 透明壓縮。同時點 G: 可用 123517153280 bytes。這些值是已測區間的斜率及個別檔案配置，長期上界仍須實測。
-樣本位置 `.tools/s02-meditation-mindset/new-profile/seed-{73419,73420}`。SQLite 軟體讀寫格式相同，下兩個正式驗收日仍為 6000／12000；監督 14368 正等待原 worker 21668 寫完第 2160 日。

@@ -1,6 +1,0 @@
-PASS Social seconds off-grid invitation gets a full lifetime and expires exactly once
-PASS Social seconds accepted and declined invitations invalidate expiration
-PASS Social seconds response completing at deadline is rejected
-PASS Social seconds boundary stop and latest stores preserve expiration
-PASS Social seconds reject missing or duplicate expiration events
-5/5 passed

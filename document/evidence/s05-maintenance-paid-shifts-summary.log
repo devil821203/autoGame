@@ -1,7 +1,0 @@
-2026-12-13 S05 停工設施可使用未支薪班次維修，移民媒合只採可營運職缺。
-相依 S05 耐久營運與既有聚落日結、人口及薪資收據。已派駐但當日未參與生產的居民可從事修繕，從日結回執排除當日已付酬班次與正式勞工。
-正常日結回歸使用只有一名工作人口且已全部配置給停工農場的情境，耗用木材、支付薪資，次日恢復。
-dotnet .tools/s05-building-maintenance/shared-worker-core/Acceptance.dll --hex-geometry-only：68/68 passed。
-dotnet .tools/s05-building-maintenance/shared-worker-core/Acceptance.dll：736/736 passed。
-建置及原始輸出 .tools/s05-building-maintenance/shared-worker-{build,w7,full}.log，失敗 0。
-驗收仍需 S05 完整人口設施規格與目標機操作。

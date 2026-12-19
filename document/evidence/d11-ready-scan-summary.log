@@ -1,6 +1,0 @@
-2026-12-11 D11 T23 isolated runtime candidate, dev 679135acdfcd3ea0106f5e46a235fba008165406.
-Using the D08 evidence overlay, baseline and candidate built with dotnet build .tools/d11-ready-scan/checkout/tests/DecisionProbe/Probe.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o <baseline or candidate> -v:q, zero warnings and errors.
-Ran dotnet ../baseline/Probe.dll stress and dotnet ../candidate/Probe.dll stress from the checkout in baseline-candidate-candidate-baseline order. Seed 73419, 1000 residents, 8 advances of 2400 world seconds, 2 measured runs per process after warmup.
-All 48 comparisons against the baseline sample agree on digests, event counts, discards, ledgers and training counts.
-Baseline 130.12 / 89.72 ms, candidate 117.06 / 103.53 ms. Mean allocation delta -606 to +502 bytes per step, against about 12.56 MB total.
-Candidate avoided building the whole character dictionary in ScheduleReadyDecisions. The change had no reproducible timing gain and was not adopted. This measures Headless CPU only. Latest Windows benchmark and T23 acceptance status are unchanged.

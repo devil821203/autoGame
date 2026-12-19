@@ -1,7 +1,0 @@
-2026-12-14 Asia/Taipei，調整01 S05／S10 T09／T20。基準 dev e4794c8，量測基準 3f10b62 與當次純 Git 疊加三檔。
-WorldIntegrity 將同一個依序號檢查的帳本傳給聚落驗證與財產守恆。正常已排序帳本直接讀；合法亂序舊檔只需排序一次。同一套常規恢復、庫存、預算和驗證門檻；未改模型、設定、存檔、規則。
-新增案例由 Demo 真實一日結算建成住戶付款，顛倒帳本後仍通過，改寫期初庫存後拒絕。dotnet build tests/Acceptance/Acceptance.csproj -c Release；dotnet <Acceptance.dll> --settlement-daily-only 158/158、--sqlite-only 19/19、純來源 763/763、使用者工作樹 778/778。
-同一個真實第 1,200 日、Seed 73419 的 SQLite，93,165 筆分錄與 14,400 份消費收據。各 10 份（基準／候選／候選／基準，每輪 5 次），完整讀回驗證中位 1545.4981→1409.86495 ms、CPU 1546.875→1429.6875 ms、執行緒配置 147,766,080→145,085,032 bytes。四次摘要均為 9A331C0FB46E146847F60F873BE8A7B16763030F0FB43E4A318B031064C6F531。
-量測指令 dotnet .tools/s10-ledger-sequence-audit/{base,candidate}-probe/Probe.dll .tools/s02-meditation-mindset/new-profile/seed-73419/year-10.sqlite。設定取實際存檔，執行前核對組件雜湊。原始 .tools/s10-ledger-sequence-audit/{base,candidate}-measure.jsonl、pure-*.log、worktree-*.log。
-新版預設 Seed 73419 真實第 1,680 日，日報 1,680 份、2,903,052 決策，末成交 257 日／空窗 1,423 日。SQLite 7,328,038,912 bytes，分段有效 7,319,978,741 bytes SHA256 B9CA5D4A0062A293980E2ADA28B8D0E905F2DDBEF3908349863D39A3435B5EFB。
-第 1,680 日日報與分段由 2dffa49 驗，完整 SQLite 讀回及逐欄日報用此候選純來源驗，共 3/3。dotnet <Headless.dll> --demo-soak-audit <root> 73419 1680、--demo-segmented-payload-audit <sqlite>、--demo-checkpoint-audit <sqlite> <day-001680.json>。原始 .tools/s10-revised-d1680/；另種子向 1,680 日續跑。

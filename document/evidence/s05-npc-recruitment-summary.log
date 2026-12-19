@@ -1,5 +1,0 @@
-2026-12-14 | 調整01 S05 NPC 自主邀請、T09 部分。
-本人已到聚落、組織政策允許招募，且人數低於政策上限與候選目標4時可提出邀請。保留60組織周轉金與完整支付費用，不用遠端聚落名額。舊快照缺 NpcPlanning 同原規則。
-組織管理決策沿用正常 招募／同意／居民轉為NPC及付款結算，與玩家使用同一聚落名額。閉門、預算不足、尚未抵達各拒絕，實際自主排程接受及記帳。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false；Acceptance.dll --organization-labor-only 122/122、完整 750/750。證據 .tools/s05-npc-recruitment/{build,labor,full}.log。
-下一段處理外地目的地選擇、可見候選人情報與管理政策；正式人工仍待。

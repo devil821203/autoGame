@@ -1,7 +1,0 @@
-2026-12-14 | 調整01-20261213 S02 凝神、斂炁（S08 共用戰棋）。
-Demo 候選參考10，依有效對應屬性調整消耗，最低1、最高基礎消耗2倍。凝神20消耗4神元，斂炁5消耗16真元；各自計算。正常戰棋指令、出手計價、自主保留及提示沿用同一來源。
-新規則所存的戰鬥累計檢查輪數與最大耗能；舊儲存省略欄位仍採固定消耗與原驗證。以既有戰棋測試驗證施法、保留、中斷後重播及不足判斷。
-第一次建置有可選 decimal 資源作整數的型別錯誤，已修正並保留 .tools/s02-casting-efficiency/initial-build.log。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false；Acceptance.dll --board-battle-only 14/14，完整 743/743。dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false 0 警告 0 錯誤。
-實際 Godot --board-battle-smoke，1280x720 與 1920x1080 各4項標記成功。證據 .tools/s02-casting-efficiency/{final-board,final-full,presentation,board-1280x720,board-1920x1080}.log。
-提示在選定目標與對應通道時顯示；本次視窗自動化覆蓋既有戰棋正常操作，單位消耗使用核心專項檢查，人工閱讀仍待。

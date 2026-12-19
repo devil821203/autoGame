@@ -1,7 +1,0 @@
-2026-12-14 Asia/Taipei | 調整01 S11 Windows 驗證
-前置已驗 ZIP c56464f，SHA256 BDC4EB8A477DF5DC3CA39BA2F6795AAB32778BD73BA072BBD530FEA7BD7593E4。
-tests/WindowsDemo/VerifyPackage.ps1 在同一隔離目錄以 .NET ZipFile.ExtractToDirectory 解壓。保留原有結束碼、要求的檔案、50 個視窗測試與人工界線。
-在 `.tools/s11-verifier-native-extract` 同 ZIP 同磁碟前後對照，Expand-Archive 53.515／18.012 秒，.NET 13.015／3.682 秒。四次皆為 340 個檔案，額外一次逐檔內容以 SHA-256 比對 340/340。
-PowerShell parser 語法通過。powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/VerifyPackage.ps1 -Archive <c56464f ZIP> -EvidenceDirectory .tools/s11-verifier-native-extract/verified -VerifyDisplayPreferences；50/50、0 失敗、0 跳過，完整驗證約 209.912 秒。
-度量時背景長測運行，時間屬此工作站。原始 compare-times.json、verify-command.log、session-summary.log 及 50 項輸出在 .tools/s11-verifier-native-extract。
-查提交 git log -1 --format=%H -- document/evidence/s11-native-verifier-extract-summary.log。人工及正式指定硬體維持待驗。

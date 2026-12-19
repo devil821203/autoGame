@@ -1,9 +1,0 @@
-Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
-OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
-
-ERROR: Failed to read the root certificate store.
-   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2582)
-CONSTRUCTION_COUNTDOWN_PASS real_schedule=true refresh=true unchanged_world=true
-D09_SCAFFOLD_PASS active, suspended, completed, cancelled
-D09_BUILDING_LAYERS_PASS roof=true walls=true interior=true unchanged_world=true
-W8_CONSTRUCTION_UI_SMOKE_PASS: preview, publish once, submit, materials and completion

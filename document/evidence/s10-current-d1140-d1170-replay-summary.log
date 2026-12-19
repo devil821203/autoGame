@@ -1,4 +1,0 @@
-2026-12-14 S10／T20。用 `871e06b` 相同核心來源（`cf71768` 隔離追蹤樹加已提交的 `WorldEventText.cs`）從純 `2a0283e` 現行自然 seed73419 真實第1140日 SQLite 重播至第1170日。
-第1140日檔案分段實測 payload 4996215005 bytes SHA256 3B82EAEF1A46AC26841165154049C12410991663EA8924139CEE13A519C86457。採相同 Headless 序列器逐日比對原始報告第1140–1170日31/31，失敗0。實際 SQLite 兩檔均5132312576 bytes、SHA256 07806017AE0E26AD179A0A7E7E25DB01590F49F585CE06A968536F6EDF33B9F8。
-dotnet build <checkout/src/Headless/Headless.csproj> -c Release -p:NuGetAudit=false -m:1 -o <headless>；dotnet build <runner/Replay.csproj> -c Release -p:NuGetAudit=false -m:1 -p:HeadlessOutput=<headless> -o <replay-out>。dotnet <replay-out/Replay.dll> <actual-day1140.sqlite> <actual daily-report directory> <replayed-1170.sqlite>。使用正常 Engine.AdvanceTo 與 SqliteWorldStore.Save。證據 `.tools/s10-current-d1140-replay/{runner-build.log,baseline-structure.log,replay.log,parity.log,baseline-1170.sqlite,replayed-1170.sqlite}`。
-這是現行真實自然世界的重播驗證，原始長測另於已正式發佈的十年檢查點續行，50／100 年與原有容量門檻仍待。

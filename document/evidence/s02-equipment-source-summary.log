@@ -1,4 +1,0 @@
-調整01-20261213 S02／S11，2026-12-13，基準 3c1a54e，Windows x64、.NET 8.0.428、Godot 4.7.2 Mono。
-角色屬性的物理兩值使用既有真實裝備加成，重用一般武器狀態查詢，鍛造裝備使用已結算欄位。用實際物品穿戴、解除穿戴及損壞狀態檢查；讀檔保持正確具名來源，無額外屬性長期記錄。
-在 .tools/s02-equipment-source/checkout 執行 dotnet build tests/Acceptance/Acceptance.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o ../core -v:q，0 警告 0 錯誤。dotnet ../core/Acceptance.dll --mortal-only 234/234，完整 715/715。
-Windows 從 .tools/s02-equipment-source/integrated 匯出，包含 S03 連續修練與 S10 決策查找。Godot --path src/Presentation --resolution 1280x720 或 1920x1080 -- --developer-mode --character-attributes-smoke 兩次通過，使用正式裝備指令後顯示具名加值。Windows PowerShell ExportPackage.ps1 與 VerifyPackage.ps1 -VerifyDisplayPreferences 實際 43/43。ZIP 維持既有本機交付位置。SHA256 B7CB7D3CC71A0D0803554AEADF2816220287AEAA9436B64B6652FBDACB7DD892。

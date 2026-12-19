@@ -1,7 +1,0 @@
-2026-12-14 Asia/Taipei，調整01 S05／S10，T06／T09／T20／T21。基準 dev d623100，純 Git來源只疊入本次 src/Simulation/SettlementIntegrity.cs。
-聚落驗證對同次呼叫建置領土座標索引，再查地格及建物。空聚落仍檢查已存在的建築規則；地格缺失與同座標建物的驗證持續。沒有資料模型、設定、存檔格式及正式版規則變更。
-同一實際第120日快照，固定 4096 格、6 村鎮。兩輪各 200 次驗證，原始耗時 388.6389／411.1301 ms，選用方案 31.3673／31.3106 ms。每輪配置 4,846,144→4,690,944 bytes。四次存檔摘要相同 9ADDF494C1872DFB3A20B7D97586347D96627FACE1B3E21DF1CE4E38C728F513。
-全地格索引試作每輪配置 102,187,984 bytes，已改為只收錄聚落領土覆蓋座標。初次量測因 MSBuild 參考輸出不符 SHA 被拒絕；實際執行前已驗 DLL SHA。共享主機單項耗時不作整體 FPS 結論。
-命令：dotnet build tests/Acceptance/Acceptance.csproj -c Release；dotnet <Acceptance.dll> --settlements-only（201/201）、--settlement-population-only（150/150）、--hex-geometry-only（72/72）、--sqlite-only（19/19）、無參數（純來源 762/762）。
-量測：dotnet .tools/s10-settlement-tile-audit/{base,candidate}-probe/Probe.dll .tools/s05-h09-wage3-water92/worlds/seed-73419/year-1.sqlite。兩套組件的 SHA 核對、原始量測、建置、回歸在 .tools/s10-settlement-tile-audit/。Windows 前景回歸另行記錄。
-工作樹保留使用者既有疊加變更，完整回歸 777/777。兩次建置均 0 錯誤、0 警告。

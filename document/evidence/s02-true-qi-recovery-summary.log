@@ -1,5 +1,0 @@
-2026-12-14 S02／S03，真元回復接入一般休息操作、獨立休息事件與自主決策。相依首次突破已建立的真元欄位、有效真元上限、聚炁及 S02 休息。
-新 Demo 真元休息係數 0.2，聚炁有效值乘候選係數取得每次恢復，最多至當前真元上限。集中復原事件仍按原時鐘，戰中禁止恢復，未開啟真元的凡人沒有資格，舊版沒有選用係數亦無變動。
-正常第一境真元 2→4 之後讀檔，使用四次恢復至 10，氣血、體力維持原滿值，結束不再排程；另外核對舊快照及凡人。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s02-true-qi-recovery/core：成功。dotnet .tools/s02-true-qi-recovery/core/Acceptance.dll：738/738，失敗 0。
-證據 .tools/s02-true-qi-recovery/{build,full}.log。下一版 Windows 尚待納入本項，其他資源效率與護盾屬性持續開發。

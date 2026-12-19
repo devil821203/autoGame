@@ -1,5 +1,0 @@
-2026-12-14 S09 T19。兩種行者沿用 v04 原始 245760 像素各一份，透明 v05 384x768。新增睡眠呼吸 2 FPS 和真實口糧吞食 4 FPS 的第二幀，四格皆維持最低不透明腳底 y=118。既有採集、施工、製藥、鍛造圖格與座標相同。
-OpenAI ImageGen 母版 `source_art/qingyun_demo/wanderer_rest_meal_alternate_v01.png` SHA256 353DB50A5E7A581675E636104B25FDF1D8E08590DDDA7C0A47A4A243FB33331A。參考及姿勢提示在同目錄 prompt v01。執行男 19CC18B4234ADBBFE0E0F11C3058242EC9BFAE585D1F1245D7C1428D91289820；女 59CEAD647F2320CC716BC65FB101D82BF49001CCB46290A9E70A6782C2B948E3。
-powershell -NoProfile -ExecutionPolicy RemoteSigned -File source_art/qingyun_demo/build_wanderer_crafting_activity_atlases.ps1 -IncludeRestAlternate。隔離 dotnet build <checkout/src/Presentation/CultivationGame.csproj> -c Debug -m:1 -p:NuGetAudit=false，最終0警告0錯誤。
-Godot 4.7.2 --path <checkout/src/Presentation> --resolution <1280x720|1920x1080> -- --playable-demo --map-daylight-smoke。男女×睡眠／進食×兩尺寸8/8。正常 Rest、旅程扣一份口糧、實際幀播放和暫停、存檔核對、進食完成不重播。整個地圖回歸2/2。首次有測試區域變數同名，第二次轉換性別後驗證保留舊 Sprite，修正後重跑。原始 .tools/s09-rest-meal-cycle/{build.log,build-final.log,*-1280x720.*,final-1920x1080.*,pixels.log,profile-final-*}。
-素材為 Demo 用候選，正式授權與人工觀感尚待。未改休息、口糧、時間及存檔狀態。

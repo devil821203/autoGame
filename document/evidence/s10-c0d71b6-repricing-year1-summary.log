@@ -1,7 +1,0 @@
-2026-12-14 Asia/Taipei | S06/S10 repricing | clean c0d71b6 / .NET 8.0.428
-dotnet .tools/s10-medicine-reprice-c0d71b6/headless/Headless.dll --demo-soak <root> <seed> 1 --checkpoint-days 30. Seed73419 root .tools/s10-medicine-reprice-c0d71b6/seed-73419; seed73420 root .tools/s10-medicine-reprice-c0d71b6/soak. Both completed exact 120 days and 10368000 seconds.
-Run --demo-soak-audit <root> <seed> 120, --demo-checkpoint-audit <year-1.sqlite> <day-000120.json>, --demo-market-audit <year-1.sqlite>, --demo-ecology-audit <year-1.sqlite>: 8 passed / 0 failed. Raw .tools/s10-medicine-reprice-c0d71b6/year1-<seed>-<audit>.log.
-Seed73419: 207372 decisions, 27 fill days, 73 fills / 112 units, last D117, ending gap3, longest18, four fulfilled and 51 expired ointment asks. Seed73420: 207372 decisions, 24 fill days, 70 fills / 109 units, last D119, ending gap1, longest12, four fulfilled and 51 expired.
-Prior seven-day-only candidate had 69/73 fills, 105/113 units, ending gaps4/5 and longest14/17. Other behavior also changed on the new source; results are branch comparisons and do not isolate repricing.
-At both stops the three regional venues had zero open ointment sell units. NPCs able to cover the reference 12 coin public price were 0/0/0 and 1/0/0 across the outer venues. Actual access remains limited.
-For the new continuing seed73419 use same first-year root and --demo-soak <root> 73419 10 --checkpoint-days 30. Runtime PID/checkpoints in .tools/s10-medicine-reprice-c0d71b6/processes.log. Exact D360 and human balance still unverified.

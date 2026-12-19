@@ -1,6 +1,0 @@
-調整01-20261213 S11/S09 | 2026-12-14 Asia/Taipei | 失敗純封裝 e564c01
-純 Windows 測試首輪通過 34 個命名案例，board-battle-smoke exit 1，餘 15 個當輪未執行。原始 .tools/s11-pure-e564c01/{verify-command.log,verified/board-battle-smoke.log}。ObjectDisposedException at trail.Position.X。
-修正 src/Presentation/Main.cs 的 BoardBattleSmokeTest。只在 VerifyWolfBoardIcon 的人工快照範圍停用 Main 自動 Render，finally 恢復，動畫步進、方向、圖格、更換、過期及同回合不重播仍依原檢查。
-dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false -m:1 → 0 警告 0 錯誤。Godot 4.7.2 --path src/Presentation --resolution <1280x720|1920x1080> --position 0,0 -- --developer-mode --board-battle-smoke 各兩次，4/4 程序退出 0，合計 36/36 測試標記。原始 .tools/s09-board-smoke-probe-isolation/{build,1-out,2-out,3-out,4-out}.log。
-同一候選純 Git e564c01 執行 dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o <out> 與 dotnet <out>/Acceptance.dll → 751/751，完整實際紀錄 .tools/s11-e564c01-core-test/full.log。工作樹的 766/766 涵蓋額外的既有未提交測試。
-待修正版本全套 Windows 重封裝與後續人工驗收。

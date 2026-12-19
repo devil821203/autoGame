@@ -1,8 +1,0 @@
-2026-12-14 S11 D12-R01 純本地提交重建已驗證。完整 Git SHA 41858c98494254f75a212d6185e1e906cb580437。
-git archive --format=zip -o .tools/s11-pure-41858c9/source.zip 41858c9。Windows tar 對其中一個檔名回報無法解碼，保留初始目錄；另以 .NET ZipFile 完整解壓到 verified-checkout，確認既有 Windows 操作說明及來源均在。
-沒有覆蓋目前原工作樹，也未補拷使用者工作樹檔案至重新匯出的來源。
-在該匯出執行 dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false，dotnet ../core/Acceptance.dll：723/723，失敗 0。
-實際 Godot .NET 匯入、Windows ExportPackage.ps1 及 VerifyPackage.ps1 -VerifyDisplayPreferences：45/45，失敗 0。八身分、庭院、靈石、戰棋與存讀均由純提交匯出的獨立候選執行。
-ZIP document/evidence/CultivationDemo-Adjustment01-Git-41858c9-Windows-x64.zip
-SHA256 694FDE395DB3B42248B0C9FC39AF5F6DD8D7BCEABC9C568F887768BDF5D55889
-原始輸出 .tools/s11-pure-41858c9/{baseline.txt,build.log,full.log,import.log,export.log,windows.log}。D12-R01 純來源缺漏已排除，整體 S11 最低規格機及長時正式人工驗收待進行。

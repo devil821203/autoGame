@@ -1,8 +1,0 @@
-2026-12-14 Asia/Taipei | 調整01 S09/D10 | dev 5666f4e
-前置為既有查詢面板、通知、事件定位與玩家知識。以目前可讀事件建立類型選單，篩選與搜尋仍在同一面板，加入 Windows 防洩漏標記。
-dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false -m:1；0 警告、0 錯誤。
-Godot 4.7.2 Mono --path src/Presentation --resolution <1280x720|1920x1080> --position 0,0 -- --playable-demo [--developer-mode] <smoke>；每項隔離 APPDATA。
-玩家及開發模式 --journal-visibility-smoke 各通過 JOURNAL_EVENT_KIND_SCOPE_PASS；訊息未送達的類型只在開發模式顯示。
---world-events-smoke 真實再生兩次、使用下拉與搜尋合併查詢、既有存讀流程及 --journey-journal-smoke 本人抵達、近百筆與定位通過。四個程序均退出 0。
-原始 `.tools/s09-journal-event-kinds/{build,player,developer,actual-filter,journey}.log`。共 4/4。屬呈現變更，沿用最近核心 769/769。新版封裝與人工未驗。
-查提交 git log -1 --format=%H -- document/evidence/s09-journal-event-kinds-summary.log。

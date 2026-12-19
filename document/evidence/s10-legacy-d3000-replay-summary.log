@@ -1,6 +1,0 @@
-2026-12-15 00:23 Asia/Taipei，調整01 S10／T20，舊設定 H06 對照種子 73420。原程式基準 2dffa49 由已核對第 2880 日恢復，對照同一份已發布的第 2881～2992 日日報，112 日重播一致，再擴充至第 3000 日正常停點。
-259200000 真實世界秒、3000 份日報、5184012 次決策，無整日無決策。末成交第 275 日，結尾無成交 2725 日。
-SQLite 13017411584 bytes，分段 13003106045 bytes，SHA256 3D99AAF096F3EF390725B5F0DDD60BD0F6B2E2A5E7227DC2795445A6F6D7E26C；NTFS 實際資料配置 4091768832 bytes。第 2880～3000 日平均約 4.42 MB／日邏輯成長。
-`dotnet <2dffa49 Headless.dll> --demo-soak <legacy-run> 73420 50 --checkpoint-days 120 --stop-after-day 3000`；`dotnet <4f2079f Headless.dll> --demo-soak-audit <合併日報目錄> 73420 3000`、`--demo-segmented-payload-audit <sqlite>`、`--demo-resume-audit <legacy-run> 73420`。第 3000 日日報、分段及完整讀回 3/3，失敗 0。
-舊設定兩種子現可分別由第 3030／3000 日恢復。現階段優先推進現行預設至第 6000／12000 日。舊設定獨立保存。現行第 2640 日仍在跑。
-原始 `.tools/s10-legacy-resume-2319/{status,73420-to-day3000,day3000-daily,day3000-payload,legacy-day3000-check}.log`；用 `.tools/s10-current-d1200` 的第 1～1199 日與舊設定自身的第 1200～3000 日合併稽核。

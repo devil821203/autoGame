@@ -1,8 +1,0 @@
-2026-12-13 | S08/S09 自動靈魂與術法
-基準 6d6d376，沿既有雙方共同棋盤，角色目標繼續使用已知視野與射程。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s08-combat-autonomy/core
-dotnet .tools/s08-combat-autonomy/core/Acceptance.dll --board-battle-only：14/14。
-dotnet .tools/s08-combat-autonomy/core/Acceptance.dll：731/731。
-自動控制實際排入攻擊，強項優先，保留最後一次施法；仍可手動使用，場景持久化與既有普攻測試保留。
-零最終失敗。原始 .tools/s08-combat-autonomy/{build,board,full}.log。
-新版自動策略獨立包、較長對戰平衡、可調策略待驗。

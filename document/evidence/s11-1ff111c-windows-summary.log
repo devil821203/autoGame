@@ -1,6 +1,0 @@
-調整01-20261213 S11 | 2026-12-14 Asia/Taipei | 純 1ff111c Windows x64
-git archive --format=zip 1ff111c，解到隔離 checkout。Windows 專案由 Godot 4.7.2 stable Mono、.NET 8.0.428 建置。
-tests/WindowsDemo/ExportPackage.ps1 -Archive <zip> -EvidenceDirectory <export> -ProjectDirectory <checkout/src/Presentation> -GodotExecutable <console> -ExportAppData <profile>；tests/WindowsDemo/VerifyPackage.ps1 -Archive <zip> -EvidenceDirectory <verified> -VerifyDisplayPreferences → 50/50、0 失敗、0 未執行命名案例。
-PLAYABLE_DEMO_APPEARANCE_PASS preview=true four_way=true portrait=true json=true sqlite=true restart=true；MAP_FEMALE_ACTIVITY_POSES_PASS slots=6 accepted=true paused=true restored=true settled_once=true idle_after=true。原始 .tools/s11-pure-1ff111c/{export-command,verify-command}.log、verified/。
-document/evidence/CultivationDemo-Adjustment01-Git-1ff111c-Windows-x64.zip｜92004459 bytes｜SHA-256 57175442771AEEC2F8B81D12D20FE1D63BFD379308334C6F8BC7DF80C7CAB094。
-已封裝男性及女性整套外觀、同外觀四向及各自占位活動、宗門福利與狼退避。後續的福利失敗提示及 S06 易物另包。人工觀感、完整遊玩、素材授權與最低硬體驗證仍待。

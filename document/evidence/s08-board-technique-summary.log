@@ -1,6 +1,0 @@
-2026-12-14 | 調整01 S08 招式接線，T15/T16 的既有武技部分。
-沿用既有柳溪劍法學習與已設定的物理倍率、迅捷係數及體力。Demo允許列表單列該招，實際合法近戰回合可施展；已學與冷卻及體力在核准和出手時確認，使用後耗能，實際傷害才增加既有熟練。
-使用既有耐力換算、三系傷害及控制。已知招式可由玩家戰棋介面選擇；有授權的自動普攻可在保留疲勞門檻的情況用此已學招式。舊快照缺列表延用原戰棋。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false；Acceptance.dll --board-battle-only 16/16、完整751/751。實際閱讀秘笈，未學及體力不足拒絕，近戰傷害、耗能、未命中不增熟練及序列化重播通過。
-Godot --playable-demo --demo-board-technique-smoke 與 --developer-mode --board-battle-smoke 各兩解析度，4/4。首次 Presentation 建置變數同名，修正後0警告0錯誤。
-原始 .tools/s08-board-technique/{final-build,final-board,final-full,initial-presentation,presentation,technique-1280x720,technique-1920x1080,camera-1280x720,camera-1920x1080}.log。需新版 Windows 49項及首次境界的其他環境術法。

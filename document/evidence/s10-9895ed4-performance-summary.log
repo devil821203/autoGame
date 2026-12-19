@@ -1,7 +1,0 @@
-2026-12-14 Asia/Taipei S10 T21. Latest pure `9895ed4` Windows package, RTX 3070 Ti, 1920x1080 actual foreground, 59.95 Hz, VSync Enabled, isolated APPDATA profiles.
-CultivationDemo.exe --resolution 1920x1080 --position 0,0 -- --playable-demo --demo-performance --demo-performance-real-time --demo-performance-save; 1000 NPC adds --stress-1000 --demo-performance-4x.
-500 NPC: 228/228 focused and drawn, FPS 56.96, p95 16.91, p99 36.48, max 177.35 ms, low 1% 10.98 FPS, CPU 1906.25 ms, simulation avg/max 41.51/153.20 ms, sqlite write/load 100.49/101.88 ms, peak with SQLite 538505216 bytes.
-1000 NPC: 199/199 focused and drawn, 4352 cells including one actually published frontier chunk, 4x, FPS 49.71, p95 32.46, p99 126.42, max 286.92 ms, low 1% 4.84 FPS, CPU 2640.62 ms, simulation avg/max 105.19/281.88 ms, write/load 70.25/153.83 ms, SQLite peak 550670336 bytes.
-Each actual round-trip retains the pre-save digest. 500 38507C2CC32A8C7CD92EB9ECD35AE6F69E5098A11329E4D9C1D03822ACB685A3; 1000 C7ACA68CD183DE93D7C328452EF2051EC8CD0400F9F8A6913DF17C4F204D651F.
-Measurement and SQLite checks 2/2; existing actual natural H06 workers were running concurrently. Original logs .tools/s11-9895ed4-performance.
-Target minimum PC, formal 60 FPS at default settings and manual acceptance remain open.

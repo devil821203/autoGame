@@ -1,8 +1,0 @@
-Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
-OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
-
-CANDIDATE_START_DIAGNOSTIC 建立世界失敗：items/currencies.json: SpiritStone.Enabled/ResourceId must remain disabled/null until rules are confirmed
-JOURNEY_JOURNAL_HISTORY_PASS count=104 displayed=100 foreign_hidden=true
-JOURNEY_JOURNAL_FAIL: System.InvalidOperationException: Known arrival cannot be bookmarked: selected=hex:3:3 destination=hex:3:3 visible=False known= regional=False message=指令已執行，請查看結果並下達下一個指令。
-   at Cultivation.Presentation.Main.VerifyMapBookmarks(HexCoord origin, HexCoord destination) in G:\git\autoGame\.tools\d12-pure-726f9b3\tracked\src\Presentation\Main.MapBookmarksSmoke.cs:line 34
-   at Cultivation.Presentation.Main.JourneyJournalSmokeTest() in G:\git\autoGame\.tools\d12-pure-726f9b3\tracked\src\Presentation\Main.cs:line 824

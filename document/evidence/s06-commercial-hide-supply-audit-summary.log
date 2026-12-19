@@ -1,7 +1,0 @@
-2026-12-13 S06 市場稽核增加實際商業狩獵來源統計，檔案 src/Headless/DemoSoakAudit.cs 及原有 BatchMeasurementTests.cs。依狩獵回執逐格列嘗試、成功、實物獸皮、最後時間與當時餘量。未開啟狩獵時保持無報表段，空獵場不捏造回執。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s06-market-supply-audit/core：成功。dotnet .tools/s06-market-supply-audit/core/Acceptance.dll：736/736，失敗 0。
-同一 Headless 二進位（b75affe 內容）Seed 73419 以兩份隔離設定各 120 日、各 207372 決策。標準無門檻欄位，實際用 1；候選用 30。有效兩組各完成 SQLite 檢查點、年度市場與 120 日日報稽核，合計 6/6。
-標準：238 狩獵、8 成功、230 落空、最後一次餘量 0。全市場 55 筆成交、92 單位，最後第 34 日、最長與期末停滯 86 日，期末谷地獸皮買單 4 單位。
-候選：4 狩獵、2 成功、2 落空、最後一次餘量 25。全市場 69 筆成交、105 單位，最後第 117 日、最長停滯 11 日、期末 3 日，期末谷地獸皮買單 2 單位。
-2 與 8 為商業狩獵來源的實際獸皮，並非所有來源。總市場結果僅能描述此 Seed 的同版本差異，多 Seed／長期及一切市場通路仍按原驗收。
-實際指令 Headless.dll --demo-market-audit <year-1.sqlite>，--demo-checkpoint-audit <year-1.sqlite> <day-000120.json>，--demo-soak-audit <folder> 73419 120。原始輸出 .tools/s06-market-supply-audit/{build,full,old-73419-market,pair-resting-*,pair-control-*}.log。

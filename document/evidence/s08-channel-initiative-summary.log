@@ -1,5 +1,0 @@
-2026-12-14 | 調整01 S08 戰棋三系先攻及速度（對應 S02 屬性用途）。
-每回合開始對存活參戰者計有效先攻，有合法靈魂攻擊用神速，合法術法攻擊用運炁，普攻與其他動作用迅捷。按既有角色 ID 順序處理同速，該回合先攻凍結。既有存檔缺旗標沿原戰棋速度。
-同一場獲授權戰鬥的神速 30 力壓對手，下一輪術法運炁 1 排後；正常扣各自消耗，回合間序列化保留。現有戰棋補充舊旗標的固定先攻回歸。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false；Acceptance.dll --board-battle-only 14/14，完整 746/746；dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false 成功。
-原始證據 .tools/s08-channel-initiative/{build,board,full,presentation}.log。下一候選 Windows 需納入此提交，完整 S08 技能、地形、弱點及人工驗收仍待。

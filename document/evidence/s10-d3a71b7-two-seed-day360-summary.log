@@ -1,8 +1,0 @@
-2026-12-14 S10/T20 pure d3a71b7 actual day360 for parallel natural seed 73419 (50-year target) and 73420 (100-year target). Both 622092 decisions, no missing decision days; days without positive ecology group 29 both. Market fills 99/101, units 138/140. Final fill days 294/275, closing inactivity 66/85.
-Each day360 SQLite independently passed --demo-segmented-payload-audit, --demo-soak-audit, --demo-checkpoint-audit, --demo-market-audit: 8 passed, 0 failed.
-Compared whole original day-000001 to day-000360 JSON against d87b9b5 control with passive flag false. All 720 exact SHA-256 file checks matched. This compares report contents, not the SQLite schema metadata or unreported state.
-Raw .tools/s10-d3a71b7-day360/; day600 watchers remain active.
-pure d3a71b7 seed=73419 day=360 audited=4/4 SHA=16808CBCFF3900CB320970DEB7AECA91403BEED1338C0747C01582538F82589D
-pure d3a71b7 seed=73420 day=360 audited=4/4 SHA=8E4483899E4CC6B5122CC5F86F82704162614E7F4BC83190EEA37678C5847D4D
-seed=73419 actual_daily_json_checks=360 matching=360 differences=
-seed=73420 actual_daily_json_checks=360 matching=360 differences=

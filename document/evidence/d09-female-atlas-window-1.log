@@ -1,6 +1,0 @@
-Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
-OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
-
-ART_DEMO_FEMALE_ATLAS_PASS directions=4 walk_frames=6 shared=true fallback=true
-PATROL_RENDER frames=120 visible_npcs=2 animated_npcs=2 viewport=(1920.0, 1080.0) fps=60.2489789053263 engine_static_bytes=71685353.0
-ART_DEMO_SMOKE_PASS actors=3 animation=four-way-idle-walk maps=3 portals=roundtrip gather=settled buy=settled autonomy=return-continue-stop layouts=1280x720,1920x1080

@@ -1,6 +1,0 @@
-2026-12-13 S07／S06。相依本地獸皮買單與真實狩獵收據。舊候選雙 Seed 的獵人都在 hex:1:3 狩獵，73419 為 238 次（229 落空），73420 為 234 次（219 落空），第 120 日兩邊地格豐富度皆為 0。
-商業獵人在有本人所見買單的前提下，到達野地才檢查豐富度。Demo 候選門檻為 30，低於門檻折返，使自然恢復得以累積。主動狩獵、口糧狩獵和無新欄位舊快照維持原行為。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s07-commercial-hunt-rest/core：成功。
-dotnet .tools/s07-commercial-hunt-rest/core/Acceptance.dll --hex-geometry-only：67/67，完整回歸 736/736，失敗 0。
-活動診斷 .tools/s06-market-diagnosis/{activity-73419,activity-73420}.log，測試 .tools/s07-commercial-hunt-rest/{build,w7,full}.log。
-同一 Headless 二進位進行隔離同種子 A/B，有欄位 30 與缺欄位兩個設定。第一個控制執行發現程式優先讀取內附設定，已停止該次自身背景測試，保留產物並在獨立控制目錄重開。兩個有效組仍執行中。

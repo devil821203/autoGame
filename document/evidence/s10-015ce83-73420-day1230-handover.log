@@ -1,5 +1,0 @@
-2026-12-14 S10／H06。現行種子73420自正常發佈第1200日（`2a0283e`）接續至純 `015ce83` 候選，再執行真實第1200日到第1230日。31份原始日報 JSON SHA256 逐份一致。
-第1230日兩份真實 SQLite 均5370585088 bytes，SHA256 8694F029ED0956B0CC351968CA6106818E99971D861F3FE4100D8FCD7A633766。分段查核兩份均 payload5364672756 bytes，SHA256 BD949AB2D0A1A33A683F1190A98B95BBBCED3588D06AB6BE8FB98BB3C0B36ABC。
-dotnet .tools/s10-2a0283e-pure/out/Headless.dll --demo-segmented-payload-audit <older.sqlite|newer.sqlite> 2/2。Get-FileHash -Algorithm SHA256 31份報告及1次全檔對照。原始 `.tools/s10-015ce83-73420-day1230-overlap/{verified.log,report-match.log,older-structure.log,newer-structure.log,older.sqlite,newer.sqlite}`。
-只在確認落盤證據後收束自身舊程序9700，已發佈到實際第1262日；所有原導出原檔及報告維持。新版015ce83 PID25992正式接續到100年，seed73419 PID31544維持50年，均沿用30日檢查點。
-本機守候 `.tools/s10-h06-milestones/status.log`，正式第6000／12000日必須真實發佈才稽核。另以 `.tools/s10-h06-milestones/73419-after50.log` 等第6000日與程序正常退出後，沿同一世界再跑至100年。當前未取得50或100年證據，歷史容量政策仍待。

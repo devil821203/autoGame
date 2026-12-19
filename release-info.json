@@ -1,0 +1,13 @@
+{
+  "source": "3849d040aab4eb08aebeb4eed852c29dd46b2730",
+  "policyHash": "b8ea08a01bd2e905edb6d77c34490d2b7a7158f0d7468a1a78873f568b43788c",
+  "commonHash": "e4c598d5ccc80d034fd04c8e6ea3a131c2ed3fc8b1246abfa0c5f7dd18af85f0",
+  "candidate": "56240008f36a8e754d6f7f455e6e9a9c5b9fffd2b6cde911859ef400180e0acb",
+  "profile": "demo-candidate",
+  "target": "sit",
+  "operation": "bc4720bd5fbd2692f63d7c6a80acc6517498f2985e912f14cb76db4d785d58e7",
+  "expected": null,
+  "previousStageCommit": null,
+  "version": null,
+  "artifactHash": null
+}

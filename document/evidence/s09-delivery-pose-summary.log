@@ -1,7 +1,0 @@
-調整01-20261213 S09 | dev 4443252 | 2026-12-14 Asia/Taipei
-修改 src/Presentation/{HexMapCanvas,Main.MapDaylightSmoke}.cs 與 tests/WindowsDemo/VerifyPackage.ps1。既有男行者六格資產不需重製。
-dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false -m:1 → 0 警告 0 錯誤。
-Godot 4.7.2 Mono --path src/Presentation --resolution 1280x720 或 1920x1080 -- --playable-demo --map-daylight-smoke → 各 12/12 指定標記，原生程序退出 0。
-MAP_DELIVERY_POSE_PASS accepted=true paused=true restored=true settled_once=true idle_after=true。實際已接受委託與同一交付收據，讀檔摘要一致，既有進食、地圖及降級標記維持。
-原始 .tools/s09-delivery-pose/{presentation-build,1280x720-out,1920x1080-out}.log。核心不變，適用 4443252 766/766 完整回歸。
-狀態測試中。人工多幀、不同外觀與正式素材仍待，候選 Windows 需重封裝。

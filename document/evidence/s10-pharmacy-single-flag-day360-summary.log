@@ -1,8 +1,0 @@
-2026-12-14 S06/S10 H09 isolated single-setting comparison at day 360. Seed 73420. Both use d87b9b5 economic and simulation rules, frozen flag false vs true; false uses equivalent daily projection reporting only.
-Both 360 days / 31104000 seconds / 622092 decision evaluations, no days without decisions.
-False → true: all fills 101→98, units 140→137, active days 54→50, last fill day 275→247, end and max gap 85→113 days.
-Main town herb 43→46 units and ointment 1→1 (first 46800→28200 seconds). No positive ecology population counted on 29→28 days.
-False actual dotnet --demo-checkpoint-audit, --demo-soak-audit <soak> 73420 360, --demo-market-audit: 3 passed, 0 failed. True independently verified 3/3 beforehand.
-Control raw .tools/s10-surplus-pharmacy-control-day360/day360; enabled raw .tools/s10-surplus-pharmacy-d87b9b5/day360.
-One seed at three years; both seed first-year records preserved. No claim of improved stable trade. Continued second seed and retain current candidate policy while testing.
-control seed=73420 day=360 audits=3/3 bytes=1577615360 sha=DD023FE7A44402199234E8ABB315BAE21E6330C069BF6136B27EC463257DA2AA

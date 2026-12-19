@@ -1,6 +1,0 @@
-2026-12-14 Asia/Taipei，調整01 S06／S10 H09。純 Git 416bb67 的隔離開局 Seed 73419／73420，測試副本 config/life/service-prices.json 的 MaterialPrices.herb 4→3。訂單簿回退參考與服務材料價格一同讀用該設定，正式 Demo 仍用 4。
-至第 360 日，價格 4→3 時全市場成交 97／99→104／113 筆、136／138→143／151 單位、成交日 51／51→50／52。末成交日 257／277→270／255，尾段空窗 103／83→90／105。末次的變化來自獸皮，兩種子方向不同。
-草藥跨全區 38／38→45／51 筆，71／71→78／84 份，實際成交金額 284／284→234／252。主市集草藥仍各 16 筆、43 份，末次第 3 日。第 360 日兩組都有主市集草藥買單 7 份、託管 21，賣單 0；各約 5 份 NPC 帳上的藥草在場、8 份場外，持有量依 NPC 帳上實物計數。
-價格 3 讓外區量增加，主市集草藥停滯未改善；維持隔離。價格 4 另由兩份已驗第 120 日快照重播固定 Seed 至 360 日，比對已發布日報，再核對三點的實際報價、持貨及本人已知路線。
-實際 8/8。兩個種子各執行 dotnet <Headless> --demo-soak <root> <seed> 10 --checkpoint-days 120 --stop-after-day 360；--demo-soak-audit <root> <seed> 360、--demo-checkpoint-audit <sqlite> <報表>、--demo-market-audit <sqlite>，以及 dotnet .tools/s06-h09-herb-reference-five/measure-fixed-out/Probe.dll <year-1.sqlite> 3 讀回價格。
-原始 .tools/s06-h09-herb-reference-three/{status,*-daily,*-checkpoint,*-market}.log 與 candidate-*-year1-price-verified.json。基準同日報表及原始市場用價格 5 報告的證據入口。基準重播另見 .tools/s06-h09-herb-day360-matched/status.log。

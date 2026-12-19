@@ -1,6 +1,0 @@
-2026-12-14 S06/H09 single-variable three-year balance. Frozen d87b9b5 economic source with equal initial seeds, only solvent pharmacist passive listing flag differs.
-Seed 73419 off/on: fills 99/98, units 138/136, active days 52/49, last fill 294/279, closing gap 66/81, principal town herb 43/44 and ointment 1/1 units. Seed 73420 off/on: 101/98 fills, 140/137 units, active days 54/50, last fill 275/247, closing gap 85/113; herb 43/46, ointment 1/1. Both first ointment timestamps 46800 off/28200 on.
-Both seed day360 runs 622092 autonomous evaluations. Two same-flag-off day360 checkpoint, daily and market checks 6/6 and previously verified flag-on checkpoints 6/6. No scripted demand.
-New Demo candidate default false. Existing saves retain frozen setting, familiar insufficient-cash/restock and funded local buyer preserve existing behavior. Specialized test still exercises explicit true and now verifies new default.
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1; --hex-geometry-only 83/83 and full suite 771/771. No new schema or formal rule changes. Windows package and longer balance pending.
-Raw .tools/s10-surplus-pharmacy-control-day360/{day360,day360-73419}, .tools/s10-surplus-pharmacy-d87b9b5/day360, .tools/s06-disable-passive-medicine-default.

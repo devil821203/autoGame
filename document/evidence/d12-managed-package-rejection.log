@@ -1,6 +1,0 @@
-Windows Demo 封裝缺少必要檔案：data_CultivationGame_windows_x86_64/CultivationGame.dll
-At G:\git\autoGame\tests\WindowsDemo\VerifyPackage.ps1:19 char:9
-+         throw "Windows Demo 封裝缺少必要檔案：$file"
-+         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    + CategoryInfo          : OperationStopped: (Windows Demo 封裝...ivationGame.dll:String) [], RuntimeException
-    + FullyQualifiedErrorId : Windows Demo 封裝缺少必要檔案：data_CultivationGame_windows_x86_64/CultivationGame.dll

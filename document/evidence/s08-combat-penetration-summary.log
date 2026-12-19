@@ -1,6 +1,0 @@
-2026-12-13 S08 G08 三系穿透，沿用既有戰棋與 G05 遞減減傷、G07 會心。
-物理、靈魂和術法各自的 Demo 穿透候選均為 10%，僅減去同系防禦的對應百分比，仍由原曲線與同系護盾結算。未配置舊檔保持原值。
-真正戰棋回合以相同對手逐系核對零穿透、同系 100%、其他兩系 100%，並查靈魂及術法吸收回執無繞過護盾。既有 SQLite 戰中重播保持一致。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s08-penetration/core：0 錯誤及 0 警告。
-dotnet .tools/s08-penetration/core/Acceptance.dll --board-battle-only：14/14；完整回歸 736/736，失敗 0。
-證據 .tools/s08-penetration/{build,board,full}.log。沒有新增技能穿透，G09、G10 及後續會合另依規格。

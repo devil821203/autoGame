@@ -1,9 +1,0 @@
-2026-12-14 Asia/Taipei | 調整01 S11/D12 | 來源 b541754
-git archive --format=zip b541754；隔離來源，Godot 4.7.2 Mono 及 .NET SDK 8.0.428。
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/ExportPackage.ps1 -Archive <zip> -EvidenceDirectory <export> -ProjectDirectory <isolated-checkout>/src/Presentation -GodotExecutable <Godot console> -ExportAppData <isolated export profile>
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/VerifyPackage.ps1 -Archive <zip> -EvidenceDirectory <verified> -VerifyDisplayPreferences
-50/50 通過、0 失敗；市場案例強制驗證原匯率、最近真實成交趨勢、離場隱藏及掛取消單。原始 `.tools/s11-pure-b541754/{export-command,verify-command}.log` 及 verified/。
-Windows ZIP document/evidence/CultivationDemo-Adjustment01-Git-b541754-Windows-x64.zip 92114235 bytes。
-候選 SHA256 5723B714E4D2AE18AAB9AC87907B43280624C2EE362E780CE841333FB11379C0。
-候選含兩項最新 S06 市場行為。真正市場平衡、3–5 小時人工遊玩、正式素材及目標硬體另待。
-提交識別碼查詢 git log -1 --format=%H -- document/evidence/s11-b541754-windows-summary.log；來源已本地提交，混合分支待各階段驗收，未推送。

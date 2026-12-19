@@ -1,6 +1,0 @@
-調整01-20261213 S10／D11，2026-12-13，基準 d8b8ac0。Godot 4.7.2 Mono、.NET SDK 8.0.428、Windows x64、NVIDIA RTX 3070 Ti。保留各 240 幀、1920×1080、Seed 73419、8 次受控模擬更新；來源視窗取樣，目標機前景條件未驗。
-以 Godot --path <隔離 Presentation> --resolution 1920x1080 -- --playable-demo --demo-performance，壓測另加 --stress-1000 --demo-performance-4x。記平均與最慢 1% 幀的 FPS、P95、P99、模擬時間、程序 CPU 時間及峰值工作集。
-調整低配置曆年讀取前後：500 人平均 57.56／57.79 FPS，後測 P95 16.83 ms、P99 45.79 ms、1% low 12.44 FPS、程序 CPU 2062.50 ms、峰值 481,488,896 bytes。1000 人四倍速 53.89／54.10 FPS，後測 P95 18.94 ms、P99 64.26 ms、1% low 7.36 FPS、程序 CPU 2593.75 ms、峰值 500,109,312 bytes，兩版各擴張一分區。
-500 人平均 FPS 仍低於 60，峰值均低於 4 GB。少量樣本只能記為觀察，未證明組間差距可重複。後測 500 人的 Godot 離場記錄兩個 ObjectDB 警告，取樣與程序結束成功。完整 Acceptance 核心 709/709。
-dotnet .tools/s10-adjustment-performance/headless/Headless.dll --demo-soak .tools/s10-adjustment-performance/soak <73419 或 73420> 10 由正常可玩散修新局啟動。兩組第 32 日唯讀稽核各 55308 筆決策，每日皆有，最長各 21 日無成交，皆有 31 日無正數族群。背景程序 22264／23272 保留運作，正式 1／10／50／100 年新版全範圍驗收仍待其餘系統及里程碑。
-既有驗證 ZIP 為 CultivationDemo-FirstRealm-Verified-Windows-x64.zip。另一次匯出納入渡河體力，720p 八身分測試重現測試腳本只按 AP 決定休息，體力不足時未休息。失敗證據 s10-adjustment-windows-playable-before-rest.log。

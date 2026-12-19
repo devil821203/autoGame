@@ -1,4 +1,0 @@
-調整01-20261213 S08，2026-12-13，基準 484582a，Windows x64、.NET SDK 8.0.428。
-Demo 新局保存物理防禦候選值 K=100，原始物理量依有效防禦遞減，扣減直接氣血。戰棋、一般戰鬥、隊伍及離屏共用相同函式，AI 估算也採已見攻防與同一規則。舊快照缺候選值時仍走原傷害算式，不更改樣本或存檔。
-100 原始傷在 0／100／200／300 防禦下驗為 100／50／33／25，並驗既有強擊倍率、傷害浮動與歷史公式。兩種戰鬥模式使用正式散修 Seed 73419，狼巢可見前景與離屏的首擊、整場攻擊列、有效傷亡與戰利品一致。原捕獵與戰鬥測試保留。
-在 .tools/s08-physical-defense/checkout 執行 dotnet build tests/Acceptance/Acceptance.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -o ../core -v:q，0 警告、0 錯誤。dotnet ../core/Acceptance.dll 完整 713/713。其餘傷害類型、護盾、五行、技能與再平衡仍待。

@@ -1,5 +1,0 @@
-2026-12-14 S06 靈氣存量，沿用基礎靈脈最高值與每格距離衰減。新 Demo 四品中心設在既有區域資源點，常態容量 100、每級額外 100、每日回復 20、單次打坐耗 1、每個有效等級增加 20% 炁功練習。級別隨專用實際存量下降。
-靈氣存量使用稀疏持久狀態，舊檔無欄位保留原打坐。本人所在地靈氣使用出入口相同來源顯示，不外洩他處。
-同一格兩人真正打坐，第一個耗用最後一份，第二個沒有獲得修練經驗。當前等級確實改變經驗；中途讀檔後依既有日曆恢復，已耗次數沒有增加。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s06-spirit-field/final-core：成功。dotnet .tools/s06-spirit-field/final-core/Acceptance.dll --mortal-only：238/238；完整回歸 741/741，失敗 0。
-原始輸出 .tools/s06-spirit-field/{final-build,mortal,final-full}.log。產生器、靈石礦與跨區地理再生仍待後續接線。

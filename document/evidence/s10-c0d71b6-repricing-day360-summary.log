@@ -1,7 +1,0 @@
-2026-12-14 Asia/Taipei | S06/S10 | exact c0d71b6 day360
-Both real snapshots at 31104000 seconds and 622092 decisions. dotnet .tools/s10-medicine-reprice-c0d71b6/headless/Headless.dll --demo-soak-audit <campaign-root> <seed> 360, --demo-checkpoint-audit <exact-day360.sqlite> <day-000360.json>, --demo-market-audit <exact-day360.sqlite>: 6/6.
-73419: 52 fill-days, 99 fills/138 units, last D294, longest/closing66. Ointment sells four filled and 153 expired. Primary market herbs 12 funded buy units, zero asks, two owned units.
-73420: 54 fill-days, 101 fills/140 units, last D275, longest/closing85. Ointment sells four filled and 153 expired. Primary market herbs 8 funded buy units, zero asks, six owned units.
-615a4b2 comparator 98/99 fills, 134/139 units, closing gaps63/131. c0d71b6 includes other changes, repeated medicine listings reduced relative to older dbac521 baseline; the data does not isolate price change or establish constant liquidity.
-Raw .tools/s10-medicine-reprice-c0d71b6/day360/{status.log,73419-*.log,73420-*.log,seed-*-day360.sqlite}; continued source-owned snapshots kept in first-year roots.
-Older 615a4b2 seed73419 was also paused safely after report598, 2496110592-byte committed candidate D570. Identity and timestamp trace .tools/s10-medicine-interval-615a4b2/seed73419-paused-for-latest.log. Snapshot independence audit pending. Next pure market build includes the scoped new S06 transport work.

@@ -1,8 +1,0 @@
-2026-12-14 Asia/Taipei，調整01 S11 T25／S10 T21，純 Git 2dffa49。
-Windows x64 document/evidence/CultivationDemo-Adjustment01-Git-2dffa49-Windows-x64.zip，93,459,134 bytes，SHA256 86497E46F38AE0C3B273D574AB5580CA15DA157F7A866461AB65C85D378E7605。Godot 4.7.2 stable mono，.NET SDK 8.0.428。
-指令：git archive --format=zip -o <source.zip> 2dffa49；powershell -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/ExportPackage.ps1 -Archive <zip> -EvidenceDirectory <export> -ProjectDirectory <純 checkout/src/Presentation> -GodotExecutable <Godot console> -ExportAppData <隔離目錄>；VerifyPackage.ps1 -Archive <zip> -EvidenceDirectory <verified> -VerifyDisplayPreferences。51/51 失敗0，純核心762/762、工作樹777/777。
-powershell -NoProfile -ExecutionPolicy RemoteSigned -File .tools/Run-NativeReleasePerformance.ps1 -Revision 2dffa49。兩場實際前景 1080p、RTX 3070 Ti、59.95Hz、VSync Enabled，動態更新和 SQLite 存讀 2/2，焦點與繪圖 225/225 及191/191。
-500 NPC 平均56.21 FPS、p95/p99/max 16.84/48.09/198.76 ms，1% low 9.67，CPU1953.12 ms，存讀峰值532,443,136 bytes、寫讀67.49/98.61 ms；摘要 38507C2CC32A8C7CD92EB9ECD35AE6F69E5098A11329E4D9C1D03822ACB685A3。
-1000 NPC 四速平均47.72 FPS、p95/p99/max 20.69/143.63/367.30 ms，1% low 3.91，CPU2796.88 ms，存讀峰值538,054,656 bytes、寫讀106.84/158.66 ms，擴張至4352格；摘要 C7ACA68CD183DE93D7C328452EF2051EC8CD0400F9F8A6913DF17C4F204D651F。
-背景有真實長測與測試快照壓縮，共用主機。500 NPC 前景仍低於60 FPS，指定最低機及3–5小時人工仍待。原始 .tools/s11-pure-2dffa49/{export-command,verify-command}.log、.tools/s11-2dffa49-performance/{500-out,1000-out,summary}.log。
-已將吃重的長測輪次接到同版 Headless。舊組主管5672 待73420第2280日完成後於16:01:30啟動73419 PID21036，目標2550日；新組主管29192等73419 PID21416安全保存1440日後核對兩種子再輪替。原始 .tools/s10-bounded-live-4c63823/status.log、.tools/s02-meditation-mindset/post-ten-status.log。

@@ -1,7 +1,0 @@
-2026-12-14 S10 D07/D11 paid service settlement validation uses shared per-action receipt index and processed intent set. Baseline ddf3fff, owns two Simulation source paths.
-dotnet build <isolated checkout>/tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-paid-service-index/out -v:q -> zero warnings/errors. dotnet <Acceptance.dll> --mortal-only 246/246, --sqlite-only 19/19, no filter 762/762.
-Actual prior two independent day-360 SQLite checkpoints, dotnet .tools/s10-paid-service-index/<baseline|candidate>/Probe.dll <SQLite>, ten timed validations per version/seed after two warmups. Full world digest before and after validation conserved.
-73419 baseline/candidate median 2346.018/2208.604 ms, allocated 50075208/49827264 bytes, equal digest E91F8A2CACA997A65B358DB33B9513FE11B7BC9560ED51AED43615C613ACE423.
-73420 baseline/candidate median 2328.220/2264.224 ms, allocated 49980048/49734240 bytes, equal digest 0092940B1A375C265FE031B54C360604DBDF83A00A56B5DFD89C647F6B7855F7.
-Receipt predicates, terminal escrow balance checks and gameplay are unchanged. Real host concurrently ran isolated long soak jobs. No claim for formal 60 FPS or unknown 50/100-year acceptance.
-Raw .tools/s10-paid-service-index. New-profile scheduler observed seed 73419 D11_PAUSED Day600 and actual exit=0 at 14:18:16, before launching seed 73420 PID 21632 from Day360.

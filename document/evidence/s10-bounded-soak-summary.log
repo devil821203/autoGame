@@ -1,9 +1,0 @@
-調整01-20261213 S10 H06 bounded soak runner, 2026-12-14 Asia/Taipei
-Dependencies: S01 segmented SQLite, H06 daily replay and previously verified milestones.
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-bounded-soak/out -v:q: 0 warnings, 0 errors.
-dotnet .tools/s10-bounded-soak/out/Acceptance.dll --batch-only: 210/210 (including scheduled bounded day 118, idempotent same day, past bound rejected, intermediate checkpoint day 120, replay end day 121).
-dotnet .tools/s10-bounded-soak/out/Acceptance.dll: 775/775, no failures.
-CLI for both 73419 and 73420 copies of real SQLite year-1 checkpoint: dotnet .tools/s10-bounded-soak/out/Headless.dll --demo-soak <isolated-root> <seed> 10 --stop-after-day 122; independent path stop at day 121 then 122 with --checkpoint-days 30 before --stop-after-day.
-Checked zero day-122 reports before resume, and SHA-256 exact for final SQLite & days 120–122, 8/8 comparisons. Per-seed logs and hashes under .tools/s10-bounded-soak/cli-*.log.
-The in-memory live engine reference is released before full milestone load; continued simulation uses the SQLite state already verified against the detached snapshot digest.
-Save schema and gameplay parameters retain existing implementations. Actual live 50/100-year tests and manual gates remain open.

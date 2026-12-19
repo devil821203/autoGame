@@ -1,7 +1,0 @@
-2026-12-14 S10/T20 WorldIntegrity sequence-validation loop in src/Simulation/WorldIntegrity.cs. Base 34db761. Same sources, uniqueness, range and sparse/dense fallback, no serialization changes.
-Affected regression: dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1, dotnet Acceptance.dll --sqlite-only 19/19, and full worktree 772/772.
-Exact old implementation was extracted from 34db761, new method delegate measured within the same process over actual loaded d3a71b7 day360 states, 9 alternating runs with warmup. Valid dense and sparse accepted; zero, duplicate across tables and upper bound all rejected in both implementations. Scope timing kernel only, no FPS claim.
-Raw .tools/s10-sequence-validation/{Probe.csproj,Program.cs,bench.log}; .tools/s10-sequence-validation-regression/{sqlite.log,full.log,build.log}.
-synthetic valid dense and sparse; rejected six matching invalid cases (zero, duplicate across tables, upper bound)
-file=seed-73419-day360.sqlite events=2477351 ledger=28445 samples=9 baseline_p50_ms=88.984 direct_p50_ms=44.582 baseline_alloc=348760 direct_alloc=348288
-file=seed-73420-day360.sqlite events=2470635 ledger=28141 samples=9 baseline_p50_ms=97.043 direct_p50_ms=47.581 baseline_alloc=347728 direct_alloc=347256

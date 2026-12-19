@@ -1,6 +1,0 @@
-2026-12-14 Asia/Taipei; .NET SDK 8.0.428 and Godot 4.7.2.stable.mono; Windows x64.
-Clean git archive fb98643, dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false and dotnet .tools/s11-pure-fb98643/core/Acceptance.dll: 743/743, raw .tools/s11-pure-fb98643/core-full.log.
-fb98643 and 8e48555 each use tests/WindowsDemo/ExportPackage.ps1 then VerifyPackage.ps1 -VerifyDisplayPreferences, each 50/50. Raw .tools/s11-pure-{fb98643,8e48555}/{verify-command.log,verified/}.
-document/evidence/CultivationDemo-Adjustment01-Git-fb98643-Windows-x64.zip 91744117 bytes, SHA256 8FB882ED8922F1EF55FC97B3DE95617B52B36F214567C11C07EF3FAC664B3E7F.
-document/evidence/CultivationDemo-Adjustment01-Git-8e48555-Windows-x64.zip 91753019 bytes, SHA256 FB512F1D4B2FA8FC2972DFF27F752F5D0CDBF9DF28D3B463BD0A09984F1E2E67. Includes DEMO_BOARD_MEDICINE_PASS and DEMO_VILLAGE_ASSESSMENT_PASS, preserves DEMO_DEN_UI_PASS.
-Target machine and 3–5 hour player acceptance remain pending.

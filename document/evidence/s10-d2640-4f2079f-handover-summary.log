@@ -1,9 +1,0 @@
-2026-12-15 00:34 Asia/Taipei，調整01-20261213 S10／D11／T20。現行預設種子 73419 第 2640 日由 bb42caa 照常推進，4f2079f 核對日報、SQLite 分段與完整讀回共 3/3，失敗 0。
-228096000 世界秒、2640 份日報、4561932 次決策，未見整日無決策，狼群尚未出現仍只有開局 29 日。最後成交第 257 日，期末 2383 日持續無成交。
-SQLite 11466584064 bytes，分段 11453980365 bytes、SHA256 BEA2DA5DAF4584C9926FFB64656F39B8FDE5F6F548B1840790238CE0CE39E821。NTFS 透明壓縮配置 3616702464 bytes（compact.exe /Q）。從第 2520 日平均約 4.34 MB／日的邏輯成長。
-`dotnet <Headless.dll> --demo-soak-audit <root> 73419 2640`、`--demo-segmented-payload-audit <sqlite>`、`--demo-resume-audit <root> 73419`。原始 `.tools/s10-current-day2640-audit/{status,daily,payload}.log`。
-監督 32436 用 4f2079f 依序一次讀回種子 73420 第 2160 日及種子 73419 第 2640 日，2/2（後者也是上述 3/3 的完整讀回項）。00:34:15 由 worker 29256 啟動 73420 往第 2400 日，`post-ten-status.log`、`post-ten-{73419,73420}-resume-audit.log`。
-舊設定對照停在已保存第 3030／3000 日。現行雙種子的第 6000／12000 日與體積上界仍未驗，持續正常推進。
-2026-12-15 00:36 在可用提交量約 38.78 GB、可用實體約 19.00 GB 的量測後嘗試兩種子並行。監督 22416 分別接手 73420 worker 29256（目標第 2400 日）與啟動 73419 worker 31492（目標第 2760 日）。兩者使用不同種子目錄與不同寫入鎖；前一個監督正常交接。
-00:39 已觀察到 73419 第 2644 日及 73420 第 2180 日的正常日報。最近已驗 SQLite 仍為第 2640／2160 日。追 `.tools/s02-meditation-mindset/{handover-4f2079f-parallel,post-ten-73419-parallel-to-day2760,post-ten-73420-to-day2400,post-ten-status}.log`。
-在 `.tools/s10-current-day2280-audit/status.log`／`.tools/s10-current-day2760-audit/status.log` 各等待指定的實際停點後再執行檢查。首次排程因路徑為空而指向磁碟根目錄，已立即修正並驗證兩份排程日誌都在各自工作區內，原始存檔及 worker 不受影響。

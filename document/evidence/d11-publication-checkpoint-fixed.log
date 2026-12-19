@@ -1,2 +1,0 @@
-D11_SOAK seed=73419 start=0 target=10368000 day_seconds=86400 days_per_year=120
-Exit=1 checkpoint_or_report_staging_files=0

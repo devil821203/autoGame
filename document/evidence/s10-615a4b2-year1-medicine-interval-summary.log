@@ -1,6 +1,0 @@
-2026-12-14 Asia/Taipei; clean 615a4b2 vs clean dbac521; identical seeds 73419 and 73420 and normal wanderer fresh profiles.
-dotnet Headless.dll --demo-soak <dir> <seed> 1 --checkpoint-days 30, then --demo-soak-audit, --demo-checkpoint-audit, --demo-market-audit and --demo-ecology-audit: 8/8. Raw .tools/s10-medicine-interval-615a4b2/year1-* and original soak output.
-73419: 207372 decisions, 69 fills /105 units vs 76/112, fill days 23, last day 116, closing 4 days, longest gap 14. Ointment sells filled 4/4, expired 328→51. SQLite SHA256 299ED8C1998D863CD51EB3143776C76E51278E87EABFA939E442484C0AE4D5C2.
-73420: 207372 decisions, 73 fills /113 units vs 74/114, fill days 27, last 115, closing 5 days, longest gap 17. Ointment sells filled 4/4, expired 326→51. SQLite SHA256 5F1B40281B10500805F4431F66CA9520BB4A3AE5F86C568166B5CD1519DB3DE1.
-Both seeds 29 days without positive named ecology, eight recorded dens each. Candidate reduced expiry but did not improve first-year total trade.
-Both original clean candidates resumed at day 120 from d11-current.sqlite to target 10 years, --checkpoint-days 30, PIDs 9484/11116. Day 360 and century criteria remain pending.

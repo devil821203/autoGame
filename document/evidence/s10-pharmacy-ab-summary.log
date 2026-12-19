@@ -1,9 +1,0 @@
-2026-12-14 Asia/Taipei | 調整01 S06、S10 | 餘藥供給單變項 A/B
-共同 git d87b9b5 和編譯二進位。複製 runtime，SHA256 核對兩個 Headless.dll 相同；僅從控制 runtime/config/economy/playable-demo-pharmacist-surplus-listings.json 把 true 改 false。原候選、新遊戲與其他設定變更為零。
-dotnet <同版 Headless.dll> --demo-soak <分組目錄> <73419|73420> 1 --checkpoint-days 3。兩組都是 120 日、10368000 秒、207372 決策。
-控制組各執行 --demo-soak-audit、--demo-checkpoint-audit、--demo-market-audit，6/6 通過；實驗組沿用 8/8 紀錄。
-73419 false/true 全市場 73/78 筆、112/116 份，有成交 27/30 日，最長空窗 18/18 日，最後成交第 117/119 日，主城藥草 43/44 份。
-73420 false/true 全市場 70/74 筆、109/113 份，有成交 24/26 日，最長空窗 12/22 日，最後成交第 119/120 日，主城藥草 43/46 份。
-兩種子主城藥膏各成交 1 份，成交時間 46800/28200 秒；兩組 false/true 各 0/16 筆一份掛單過期未成交。
-原始對照 `.tools/s10-surplus-pharmacy-control/comparison.json` 與同目錄 6 份稽核及兩份實際運行輸出；啟用組 `.tools/s10-surplus-pharmacy-d87b9b5/`。
-僅判定首年與兩種子；藥膏流轉頻率未提升，需繼續觀察。查提交 git log -1 --format=%H -- document/evidence/s10-pharmacy-ab-summary.log。

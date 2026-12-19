@@ -1,9 +1,0 @@
-﻿2026-12-12, dev base 0d50bef. Reused the verified SavePicker source overlay.
-dotnet build .tools/d10-observer-dialogs/checkout/src/Presentation/CultivationGame.csproj -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=true -v:q built with zero warnings and errors.
-Godot --path .tools/d10-observer-dialogs/checkout/src/Presentation --resolution 1280x720 -- --playable-demo --world-toolbar-smoke reproduced three clipped windows at 150% in the live Wanderer world. Logical viewport 853.33x480; character attributes 620x650, journal 560x520 and settlement management 1000x700.
-PopupViewportLayout.cs shares the same size constraint with the save picker. The three windows open via the two toolbar buttons and the settlement command. Their bounds then fit the viewport, and the normal close signal hides each. At 1280x720 and 150%, settlement fits at 767x432, attributes at 620x432 and journal at 560x432.
-ExportPackage.ps1 exported Windows x64 using Godot 4.7.2 Mono. VerifyPackage.ps1 -VerifyDisplayPreferences passed 43/43 real windows and retained zero temporary directories. The viewport check covered three popup types and three sizes. The separate player/developer privacy and settlement checks still passed.
-Core 685/685 from 679135a and the map benchmark from the WorldToolbar build remain applicable, since these popups stay closed there.
-SHA256 CE26BD238765CBF53955E987350ED3A173773EBABB4ABE4DE617FA1BF1B89A0D. Artifact document/evidence/CultivationDemo-ObserverDialogs-Verified-Windows-x64.zip.
-A separate read-only Headless.dll --demo-soak-audit document/evidence/d11-town-services 73419 187 run exited 0. Since day 1 there have been 186 consecutive days without an order fill, 186 days without a positive ecology population, and no days without decisions.
-Target-machine visual review, readability and scroll operation by humans, other panels and pure Git reproduction remain pending.

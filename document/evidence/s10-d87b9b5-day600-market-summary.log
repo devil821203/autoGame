@@ -1,6 +1,0 @@
-2026-12-14 S06/S10 d87b9b5 two enabled natural five-year worlds. Seed 73419 uses verified projection-only handover and 73420 uses original pure code. Both seed reports at day600 world seconds 51840000, 1036812 actual AI evaluations, zero days without decisions.
-Original data: both 98 fills, quantities 136/137, last fills on days 279/247, closing gaps 321/353 and 28 early days without positive ecology. Main market herb bids: 12/9 units backed by 48/36 coin, no herb asks, residents at venue 2/5 units, sect inventory 6555/6635 above 10 held as reserve. Natural herb map supply 3581/3501, subject to existing permission checks.
-Per seed `--demo-segmented-payload-audit`, `--demo-soak-audit`, `--demo-checkpoint-audit` and `--demo-market-audit`, eight passed, zero failed. Two independent rechecks with latest pure d3a71b7 market coverage report, two passed with equal fill totals.
-Raw .tools/s10-surplus-pharmacy-d87b9b5/day600. Existing worlds preserve enabled flag, new candidate off tested separately.
-seed=73419 day=600 verified=4/4 bytes=2641227776 sha=160D4A131C6F4539114112A90690C7E168D074B458338E814BCE9217A9981153
-seed=73420 day=600 verified=4/4 bytes=2637090816 sha=91AA801DA06800EB148C695F5749C18E58ED95301122EE715034C73E4E6D7ABB

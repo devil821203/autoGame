@@ -1,7 +1,0 @@
-調整01-20261213 S06 / F10 | 2026-12-14 Asia/Taipei | dev cd29028
-設定 config/settlements/playable-demo-barter.json；Domain Models/SettlementEconomy；Simulation ActionValidator/PlayableDemoScenario/SettlementActions/WorldIntegrity；Presentation SettlementPanel/SettlementPanel.Queries/Main.SettlementManagementSmoke；tests/Acceptance/SettlementEconomyTests.cs 及 tests/WindowsDemo/VerifyPackage.ps1。
-聚落本地商鋪沿既有售價與收購價接受兩種存量，雙向同次結算。有效額以 Int128 核算，無貨幣、新發行或部分成交。兩腿收據與舊快照均驗證，舊檔未啟用此功能。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s06-settlement-barter-final/core → 0 警告 0 錯誤；dotnet .tools/s06-settlement-barter-final/core/Acceptance.dll → 768/768。
-dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false -m:1 → 0 警告 0 錯誤；Godot 4.7.2 Mono --path src/Presentation --resolution <1280x720|1920x1080> --position 0,0 -- --developer-mode --settlement-management-smoke → 2/2，玩家限制、報價、持有庫存、兩腿結算與正常反饋。
-原始 .tools/s06-settlement-barter-final/{core-build,full,presentation-build,1280x720-out,1920x1080-out}.log；首輪實作 768/768，之後增加單邊收據損壞拒讀再完整重跑。
-狀態測試中。商鋪易物可用，人工及此版本重新封裝待驗，F03 鑄幣配方與授權仍待規則。

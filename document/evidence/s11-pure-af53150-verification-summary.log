@@ -1,5 +1,0 @@
-2026-12-14 Asia/Taipei; clean git archive af53150; Windows x64; .NET SDK 8.0.428 and Godot 4.7.2 stable mono.
-tests/WindowsDemo/ExportPackage.ps1 and VerifyPackage.ps1 -VerifyDisplayPreferences: 50/50. Raw .tools/s11-pure-af53150/{export-command,verify-command}.log.
-Native .tools/s11-pure-af53150/verified/hex-world-smoke.log: TRAVEL_RISK_UI_PASS, SITE_CAMERA_PASS, HEX_WORLD_UI_SMOKE_PASS.
-document/evidence/CultivationDemo-Adjustment01-Git-af53150-Windows-x64.zip, 91714602 bytes; SHA256 C443A1D4D02B48A8C062E6FD54ED5405F885D8C1D7BD4A235B4911B07CA2B3F2
-Human 3–5 hour play, minimum-spec target and final performance acceptance pending.

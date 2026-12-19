@@ -1,8 +1,0 @@
-2026-12-13 S11 Windows x64 獨立執行候選，版本內容 eaa8e3c。
-來源為前一版已驗證的隔離原始碼候選套用已提交 S04/S05/S06 修改。HexMapPanel 無法直接套用後以 panel-comparison.patch 核對，只有已提交的獸皮標籤與採集差異。原始碼閉包 D12-R01 仍待處理。
-在隔離 checkout 執行 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/ExportPackage.ps1 與 tests/WindowsDemo/VerifyPackage.ps1。匯出成功，Windows 專項 45/45，失敗 0。
-已核對 MAP_FORAGE_ENTRY_PASS 與 SETTLEMENT_MAINTENANCE_UI_PASS。
-原始輸出位於 .tools/s11-maintenance-forage-windows/{export.log,windows.log,panel-comparison.patch}。
-交付候選 document/evidence/CultivationDemo-Adjustment01-Maintenance-Forage-Windows-x64.zip
-SHA256 DA93B8F7A6F593DD5B3D62EAEFAB50F3DBD4BA3D6C4EFD151F2AC55E2D3DEF05
-人工正式遊玩、最低規格目標 Windows 機與純提交重建待驗收。

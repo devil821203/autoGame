@@ -1,6 +1,0 @@
-2026-12-14 S06 F24。產生器是正常宗門庭院藍圖，使用已有施工、錢財及木材／礦物預留與結算。只有已完工且仍控制其地格的機器在日結取共用靈氣。
-Demo 每台每日最多 15 靈氣，5 靈氣換一顆正式靈石，保留全數不足兌一顆的餘量，只在實際可收取時結算。候選最低保留 20 單位，可至該格容量。舊快照無選用產生器欄位沿原行為。
-正常庭院驗收首日 20 單位不發，次日 40 取 15、剩 25、實收 3 顆。實際 SQLite 當日續作摘要完全相同，偽造第 4 顆拒絕。
-修正階段保留新建築服務尚未登錄、試用材料類別非法、需庭院正常藍圖與產出帳戶待登錄的原始測試輸出。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s06-spirit-generator/sqlite-core：成功。dotnet .tools/s06-spirit-generator/sqlite-core/Acceptance.dll --hex-geometry-only：69/69，完整回歸 742/742，失敗 0。
-證據 .tools/s06-spirit-generator/{w7,retest-w7,final-w7,normal-w7,sqlite-build,sqlite-w7,sqlite-full}.log。專職政策調整、多設備併置完整行為及礦藏仍有後續範圍。

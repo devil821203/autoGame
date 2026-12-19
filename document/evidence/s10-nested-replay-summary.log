@@ -1,6 +1,0 @@
-2026-12-14 Asia/Taipei，調整01 S10／T20，程式前置 2f9bcfe。
-以新版正常 seed 73419 第120日真實 SQLite 與日報複本，將 Resources 第一項插入重複 Item。原版的 --demo-checkpoint-audit 回報 .NET 原始 ArgumentException，Key: Item；修正版回報 Invalid daily report property 並給實際日報路徑，錯誤回傳 1。未變更實際日報或原 SQLite。
-同 SQLite 與真實日報執行 --demo-checkpoint-audit，D11_CHECKPOINT_AUDIT_PASS。兩個 CLI 情境 2/2。
-擴充既有批次回歸確認巢狀重複欄在重播中也被拒絕，且不覆寫報表、不改 SQLite、不發布下一天。工作樹批次210/210、SQLite19/19、完整777/777，純程式完整762/762。
-指令：dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o <out> -v:q；dotnet <out>/Acceptance.dll --batch-only／--sqlite-only／無旗標；dotnet <out>/Headless.dll --demo-checkpoint-audit <SQLite> <日報>。
-原始輸出 .tools/s10-replay-integrity/nested-before.log；.tools/s10-nested-replay/{verified-malformed-error,valid,batch,sqlite,full,pure-full}.log。長測及人工驗收屬原各工作包。

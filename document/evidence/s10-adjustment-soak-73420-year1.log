@@ -1,3 +1,0 @@
-dotnet .tools/s10-adjustment-performance/headless/Headless.dll --demo-checkpoint-audit .tools/s10-adjustment-performance/soak/seed-73420/year-1.sqlite .tools/s10-adjustment-performance/soak/seed-73420/day-000120.json
-D11_CHECKPOINT_AUDIT_PASS seed=73420 day=120 world_seconds=10368000
-year-1 bytes=462401536 sha256=429027A3987134B9812645F5C19FE617C3F4D7F00DDD36F2DE189CA33768930E

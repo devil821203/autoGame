@@ -1,4 +1,0 @@
-Source document/evidence/d11-indexed-current/seed-73420/d11-current.sqlite
-SHA256 C3B1E751C3F1065DC3594864A169D88BB8C6778455785213C87D8DB5643BC0E2 unchanged
-Continuation digest and counts match historical baseline.
-{"seed":73420,"initial":22723200,"target":22724400,"Processed":23,"Discarded":0,"ledger":20064,"digest":"08C4F4D1BB69118DF55F38284ECEF89280B34ADB7CF13334F86A7F0F62F0C9BA"}

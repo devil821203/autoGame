@@ -1,6 +1,0 @@
-調整01-20261213 S02 T03, 2026-12-14 Asia/Taipei. C21 Demo mindset and confirmed meditation recovery. Source base 52a90a3.
-New Demo characters/playable-demo-mindset.json: optional MeditationRecovery=2 points per completed existing meditation segment, capped by existing RestTarget=50. Stat training and work keep TrainingCost/WorkCost. Provisional value matches existing per-step rest recovery.
-Existing Demo snapshots omit the field and retain TrainingCost for meditation; unchanged serialization when optional value is absent. No migration or formal gameplay setting change.
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s02-meditation-mindset/out -v:q: 0 warning/error.
-dotnet .tools/s02-meditation-mindset/out/Acceptance.dll --mortal-only 246/246: no recovery before completion, both segments credit at completion, cap, SQLite halfway replay digest and an old-compatible missing-field SQLite snapshot keep the old behavior.
-Pure full logs and two actual new-cohort first-year runs under .tools/s02-meditation-mindset. T03 specific collapse actions and entertainment decision remain open.

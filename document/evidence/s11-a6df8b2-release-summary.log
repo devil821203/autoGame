@@ -1,6 +1,0 @@
-2026-12-14 Asia/Taipei，調整01 S09 T19／S11 T22、原 Demo T25。純 Git a6df8b2 匯出。
-Windows x64 document/evidence/CultivationDemo-Adjustment01-Git-a6df8b2-Windows-x64.zip，93,460,831 bytes，SHA256 507B0DE646C7B7CF262DCD86F571726539CCD0FB10D0A07848CD84CC2E1EA8E5。Godot 4.7.2 stable mono，.NET SDK 8.0.428。
-git archive --format=zip -o <source.zip> a6df8b2；powershell -NoProfile -ExecutionPolicy RemoteSigned -File tests/WindowsDemo/ExportPackage.ps1 -Archive <zip> -EvidenceDirectory <export> -ProjectDirectory <純 checkout/src/Presentation> -GodotExecutable <Godot console> -ExportAppData <隔離目錄>；VerifyPackage.ps1 -Archive <zip> -EvidenceDirectory <verified> -VerifyDisplayPreferences。51/51，失敗0。
-獨立包 demo-sound-smoke 實際開場 7680 frames，master 峰值0.00693，PCM最大20670。原聲音播放、工作、戰鬥、通知權限、靜音及讀檔測試依序通過。原始 .tools/s11-pure-a6df8b2/verified/demo-sound-smoke.log。
-聲音波形驗收變更限採用 --demo-sound-smoke 時的測試程式。沿用 2dffa49 相同核心 762/762／工作樹777/777，以及一般場景前景證據。500／1000 NPC 同步平均56.21／47.72 FPS。指定機性能、主觀音量／美術與3–5小時遊玩維持待驗。
-匯出與封裝完整證據 .tools/s11-pure-a6df8b2/{export-command,verify-command}.log。T25 已更新至該 ZIP；前景數據見 document/evidence/s11-2dffa49-release-summary.log。

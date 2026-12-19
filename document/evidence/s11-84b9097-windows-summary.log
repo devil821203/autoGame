@@ -1,5 +1,0 @@
-2026-12-14 S04/S06/S11 clean Git 84b9097. ExportPackage.ps1 / VerifyPackage.ps1 -VerifyDisplayPreferences 51 pass, 0 fail. Exact pure Release Acceptance 756 pass, 0 fail.
-document/evidence/CultivationDemo-Adjustment01-Git-84b9097-Windows-x64.zip | 92134635 bytes | 11A744CAB57A29CD81637936818AE0BD24F82F5BF260EFC743C4589E8AE8681F
-Exact guide packaged and source SHA 0A8CC9226C5B807EB49BDFC11804976BAC8ED023D22E34C31DE43A96DED5225B. Native route policy, true config opt-in behavior and default off verified.
-Raw .tools/s11-pure-84b9097/{verify-command.log,core-full.log,verified/map-daylight-smoke.log}. Manual and target condition remain open.
-MAP_TRAVEL_POLICY_PASS default_available=true insufficient_blocked=true supplied_available=true readonly=true

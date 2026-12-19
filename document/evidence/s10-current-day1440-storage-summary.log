@@ -1,5 +1,0 @@
-2026-12-14 S10 T20。兩個現行自然世界（正式十年後經已驗 `015ce83` 接續）均發佈第1440日，124416000世界秒。此為真實第12年取樣，T20 50／100兩個正式里程碑仍續行。
-73419 SQLite 6302236672 bytes；分段資料 6295303353 bytes，SHA256 AC0EFC20B27441274AE475658245D8167410942E84A1F5FFA4C7BB51278B157C。相對同世界第1200日增加1039724544 bytes，約4.33 MB／日。
-73420 SQLite 6274822144 bytes；分段資料 6267916951 bytes，SHA256 75B656A299C24B9F4D8C9FED7A28AD7EF5308E7BC8E4134FBAC3EA1BA85F4D13。相對同世界第1200日增加1033822208 bytes，約4.31 MB／日。
-dotnet .tools/s11-pure-015ce83/headless/Headless.dll --demo-segmented-payload-audit <正式當前d11-current.sqlite>，確認兩個第1440日原日報已發佈且未達下一輪覆寫窗口後採樣；2/2，失敗0。原始 `.tools/s10-current-day1440/{status.log,73419-structure.log,73420-structure.log}`，自然主程序與已耐久歷史保留。
-另在自行產出的隔離真實第1230日對照複本上執行 Windows `compact.exe /C /Q <older.sqlite>` 以減少測試檔的物理磁碟用量。5,370,585,088→1,723,478,016 bytes，前後檔案 SHA256 8694F029ED0956B0CC351968CA6106818E99971D861F3FE4100D8FCD7A633766，證據 `.tools/s10-015ce83-73420-day1230-overlap/archive-ntfs-{check,compact}.log`。這是檔案系統屬性，遊戲存檔格式、原始測試數值與正式容量驗收依原規格。

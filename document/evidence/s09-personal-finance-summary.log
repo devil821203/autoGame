@@ -1,8 +1,0 @@
-2026-12-14 Asia/Taipei | 調整01 S09／D10 | dev 712e84b
-前置既有貨幣定義、當前角色完整屬性及資訊隔離。入出帳不互相淨額抵消，不混同貨幣。
-dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false -m:1；0 警告、0 錯誤。
-Godot --path src/Presentation --resolution <1280x720|1920x1080> --position 0,0 --log-file <隔離日誌> -- --playable-demo --player-panels-smoke。
-兩個視窗各含 PLAYER_PERSONAL_FINANCE_PASS、PLAYER_PANELS_PASS、PLAYER_ECONOMY_SCOPE_PASS、PLAYER_HISTORICAL_COMBAT_SCOPE_PASS。指定 8/8，皆退出 0。
-真實資產表的自身入出帳與他人獨立的測試種子款分開顯示；玩家可觀察附近 NPC 而看不到私人帳務。既有角色保存與戰鬥資訊邊界一併驗證。
-初版視窗經本功能標記後，既有歷史戰鬥保存無法寫入預設 APPDATA；用 `.tools/s09-personal-finance/profile` 隔離後通過，原失敗 native-1280x720-first.log。
-核心無改動，沿用 68081d0 完整 769/769。封裝確認與人工仍待。原始證據 .tools/s09-personal-finance/。查提交 git log -1 --format=%H -- document/evidence/s09-personal-finance-summary.log。

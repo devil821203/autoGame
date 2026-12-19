@@ -1,8 +1,0 @@
-2026-12-13 | S04 自主購糧及保持原目的地
-基準 2194818 及已存在的本地工作樹。無不可逆資料操作。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s04-local-provisions/resume-core
-dotnet .tools/s04-local-provisions/resume-core/Acceptance.dll --hex-geometry-only：62/62。
-dotnet .tools/s04-local-provisions/resume-core/Acceptance.dll：729/729。
-驗收經既有聚落交易實際扣款並交付食物。未見路線不補給，買完走原定目的地，只吃一份。讀檔使用 WorldCodec，採用既有自動決策排程，續行後清除新計畫欄位。
-購入若超重、改變路段負重檔位、需用非本地店家或現金與餘量不足，沿既有決策重評。新版本地補給尚未封裝驗收。
-原始紀錄 .tools/s04-local-provisions/{resume-build,resume-hex,resume-full}.log。

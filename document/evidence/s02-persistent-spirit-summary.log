@@ -1,6 +1,0 @@
-2026-12-14 | 調整01 S02 T02 神元存續。
-新 Demo 首次實際施展靈魂攻擊時保存剩餘神元。正常驗證、實扣及自主保留均使用時價存量，戰鬥之間維持絕對餘量；靈氣／真元來源獨立。缺規則的既有存檔維持舊回合資源。
-既有休息事件依有效養神及候選0.1倍率回復神元，併入正常自主休息。若超出現上限，休息時將值保至上限。人物面板顯示實際存量。
-實際戰棋花費後神元2、真元16；成功撤退，SQLite 復接再交戰，神元不足而術法可用。另一支從同檔休息，神元增加並受上限10約束，真元仍16。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false。Acceptance.dll --board-battle-only 17/17、完整752/752。Presentation Debug 建置及 Godot --playable-demo --demo-board-channels-smoke 1280x720、1920x1080各通過。
-首次建置調整保留舊 NeedsTrueQiRest 探查介面，證據 .tools/s02-persistent-spirit/{initial-build,build,board,full,presentation,gui-1280x720,gui-1920x1080}.log。神障、炁障恢復另待與已確認功法效果接續。

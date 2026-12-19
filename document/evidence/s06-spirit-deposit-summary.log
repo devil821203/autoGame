@@ -1,7 +1,0 @@
-2026-12-14 Asia/Taipei | 調整01-20261213 S06 天然有限靈石礦 | cf36fc5 + 本提交差異
-設定 world/playable-demo-spirit-deposits.json：二品起始 500，每品乘 3。依實際地質山體，使用相鄰可通行山麓；既有存檔維持原靈脈與欠缺礦藏資料的相容路徑。
-正常 Gather 驗證位置、使用既有預留／體力／行動點、開採完成入帳。測試中途 JSON 存檔往返；數量到零後跨日仍為零。一般轉帳不得寫入天然礦藏。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s06-spirit-deposit/settled-core：0 警告 0 錯誤；執行 Acceptance.dll --hex-geometry-only 70/70，完整 743/743。
-dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false：成功。Godot Windows --resolution 1280x720 與 1920x1080 -- --demo-spirit-deposit-smoke：2/2，remote_hidden=true owned_stock=true finite_withdrawal=true。
-首次以山體當可行走工作地點失敗，改採真實山麓。第一次完成時誤取可選秒數，改同時支援舊的刻與秒期限。settled-* 為修正後證據，詳細資料在 .tools/s06-spirit-deposit。
-尚待純提交 Windows 匯出回歸、新版多種子經濟及人工驗收。

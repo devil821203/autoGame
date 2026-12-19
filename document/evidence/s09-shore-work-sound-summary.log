@@ -1,5 +1,0 @@
-2026-12-14 S09/D09 work sound on successful locally owned shore forage settlement.
-Presentation Debug build 0 warnings, 0 errors. Native Godot 4.7.2 Mono --playable-demo --demo-sound-smoke at 1280x720 and 1920x1080, 2 passed, 0 failed. Existing music captured real mixed PCM, actual engine GatherWildFood settlement triggered owned cue, identical snapshot refresh did not repeat it. Existing mute, battle and delivered-only checks all passed within the same test.
-No new waveform/stock, rule or save changes. Raw .tools/s09-shore-sound/{build.log,native-*.log}. Human sound review pending.
-native-1280x720.log DEMO_SOUND_PASS music_frames=7680 peak=0.00241 operation ambience work shore-work battle technique element channel earth-step protection medicine local-only delivered-event mute load
-native-1920x1080.log DEMO_SOUND_PASS music_frames=7680 peak=0.00402 operation ambience work shore-work battle technique element channel earth-step protection medicine local-only delivered-event mute load

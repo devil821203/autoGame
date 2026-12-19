@@ -1,4 +1,0 @@
-2026-12-14 Asia/Taipei | S07/S08 | ranked wolf tactical withdrawal
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s07-ranked-wolf-withdrawal/core (0 warnings / 0 errors). --board-battle-only 23/23 and full 765/765; raw .tools/s07-ranked-wolf-withdrawal/{build,board,full}.log.
-Actual normal Engage, saved active board and ecology reservation, seeded replay, NPC's real retreat action at 100% test fixture probability. Released reservation, counted one surviving wolf, retained its reduced HP, emitted no combat loot. Old style snapshot has no automatic ranked retreat.
-Fresh Demo ranked wolf retreat threshold candidate 25% actual configured maximum HP; applies grade two and above in existing solo combat only. Live success calculation unchanged. Exact package and natural ecology study remain under test.

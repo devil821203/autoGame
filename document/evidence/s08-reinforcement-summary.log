@@ -1,6 +1,0 @@
-2026-12-14 Asia/Taipei, baseline 09e86fd, .NET 8.0.428, Godot 4.7.2 stable mono.
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -o .tools/s08-reinforcement/core; dotnet .tools/s08-reinforcement/core/Acceptance.dll --board-battle-only 19/19 (board-retry.log); no flags 755/755 (full.log).
-Initial board.log 18/19; using a 26 attack fixture makes the real integer physical defense effect measurable without changing thresholds. First native-build.log recorded CS0136, corrected final native-rebuild.log 0/0 warnings/errors.
-dotnet build src/Presentation/CultivationGame.csproj -p:NuGetAudit=false; Godot --path src/Presentation --resolution 1280x720|1920x1080 -- --playable-demo --demo-earth-step-smoke (two resolutions), and -- --developer-mode --board-battle-smoke (two resolutions). 4/4 launches, three markers per resolution.
-Raw .tools/s08-reinforcement/{skill,camera}-{1280x720,1920x1080}.log. DEMO_REINFORCEMENT_PASS, DEMO_EARTH_STEP_PASS and BOARD_CAMERA_PASS.
-Core verifies stage guard, legacy snapshot disabled, independent action, actual defense, recorded targets and SQLite replay through expiry. Triggered effects use the normal physical defense path. Whole project and manual release gates pending.

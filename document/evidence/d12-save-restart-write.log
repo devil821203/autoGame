@@ -1,6 +1,0 @@
-Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
-OpenGL API 3.3.0 NVIDIA 610.88 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3070 Ti
-
-ERROR: Failed to read the root certificate store.
-   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2582)
-SAVE_RESTART_WRITE_PASS seed=73421 formats=json,sqlite seconds=2400 digest=493BF5E5FFA9DF818916FCD74ED86D66C4A8523AC8204B807573F2D451446DC0

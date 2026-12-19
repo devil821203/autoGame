@@ -1,7 +1,0 @@
-2026-12-15 00:01 Asia/Taipei，調整01-20261213 S10／D11／T20。現行種子 73419 第 2520 日由 bb42caa 推進，4f2079f 執行日報、SQLite 分段、跨機用完整讀回指令，3/3 失敗 0。
-217728000 真實世界秒、2520 份日報、4354572 次決策，沒有整日無決策。29 日無正數狼群（此前已確定是開局第 1～29 日），末成交第 257 日，結尾無成交 2263 日。
-SQLite 10945699840 bytes，分段 10933670898 bytes，SHA256 7EEBADFD364F7159B37EF13F43E216A4DF99B1B04FAB2D73D8451D32341A0602。
-`compact.exe /Q <SQLite>` 查到 NTFS 實際配置 3455668224 bytes。第 2400 至 2520 日邏輯增加 520253440 bytes，平均約 4.34 MB／日。存檔資料格式維持，未取得第 6000／12000 日的容量上界。
-重現 `dotnet <4f2079f Headless.dll> --demo-soak-audit <root> 73419 2520`、`--demo-segmented-payload-audit <sqlite>`、`--demo-resume-audit <root> 73419`。原始 `.tools/s10-current-day2520-audit/{status,daily,payload,readback}.log`。
-現行監督 32436 已從舊監督接手，保留原 worker 23380 到第 2640 日，切換使用 4f2079f 的單次讀回後再接續另一種子。查 `.tools/s02-meditation-mindset/{handover-4f2079f,post-ten-status}.log`。
-舊設定 73420 自已驗第 2880 日續到第 3000 日，worker 25076，按已發布日報核對重播。查 `.tools/s10-legacy-resume-2319/status.log`。現行 73420 第 2160 日仍是最近已驗保存日，第 6000／12000 日未驗。

@@ -1,4 +1,0 @@
-2026-12-14 S10 T20。行動完整性從既有資源預留和容量各自驗證的入口，執行對終止行動的檢查，不對每段已結束歷史重掃全部預留與容量。命令收據只保留需要的結果事件，生命週期歷史仍直接查驗。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-terminal-reservation-final/out，0警告0錯誤；dotnet <out>/Acceptance.dll --action-lifecycle-only：21/21，完整775/775。專項以真正完成的修練行動發現未釋放預留與仍保留容量的兩個獨立負例。
-真實 d3a71b7 第360日快照，dotnet .tools/s10-terminal-reservation-{integrity,final}/probe-{before,after}/Probe.dll <SQLite>，先暖測一次，7 次獨立行動完整性採樣。73419 248651 項行動、371 筆預留，233.479→215.618 ms；73420 248394 項、370 筆預留，242.708→206.951 ms。兩種子完整世界摘要各自一致，配置量同組未見差異。
-原始 .tools/s10-terminal-reservation-integrity/{73419-before.log,73420-before.log} 與 .tools/s10-terminal-reservation-final/{build.log,action.log,full.log,73419-after.log,73420-after.log}。本機另有真實長測並行。現行兩自然世界繼續 50／100 年，磁碟容量門檻維持待驗。

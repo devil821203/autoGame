@@ -1,5 +1,0 @@
-2026-12-14 Asia/Taipei, clean git archive 1d48de2, Windows x64, .NET 8.0.428, Godot 4.7.2 stable mono.
-tests/WindowsDemo/ExportPackage.ps1 and VerifyPackage.ps1 -VerifyDisplayPreferences: 50/50. Raw .tools/s11-pure-1d48de2/{export-command,verify-command}.log.
-Native verified/demo-earth-step-smoke.log contains DEMO_REINFORCEMENT_PASS and DEMO_EARTH_STEP_PASS; verified/hex-world-smoke.log contains TRAVEL_RISK_UI_PASS.
-document/evidence/CultivationDemo-Adjustment01-Git-1d48de2-Windows-x64.zip, 91719868 bytes; SHA256 98B5031A7FA2C70C044373380CB37422553A9860A8E59BF21A7BEC35C22016FB.
-Minimum-spec hardware and manual 3–5 hours remain to be verified.

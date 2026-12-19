@@ -1,5 +1,0 @@
-2026-12-14 19:08 Asia/Taipei，調整01 S10／T20，現行預設種子 73420 第 2040 日。20d6068 正常跑出存檔，bb42caa 完成日報、分段、完整讀回 3/3，失敗 0。
-實際 176256000 秒，2040 份日報、3525132 次決策，末成交第 277 日，末段空窗 1763 日。SQLite 8884592640 bytes，分段 8874822663 bytes、SHA256 C75F6C9C20EA4ACAA08252977072D793B45BAFD9B6F878734486E60C96BCA565。
-命令 `dotnet <bb42caa Headless.dll> --demo-soak-audit <root> 73420 2040`、`--demo-segmented-payload-audit <sqlite>`、`--demo-checkpoint-audit <sqlite> <report>`。原始 `.tools/s10-action-local-checkpoints/new-73420-2040-{daily,structure,checkpoint}.log`。
-19:07 以 bb42caa 監督 14368 接手 17720；同一 worker 21668 保持原進程寫至 2160，原監督已退出。新版監督已記錄正等待 worker，讀回成功後交替從兩個已驗存檔續跑。交接記錄 `.tools/s02-meditation-mindset/handover-bb42caa.log` 與 `post-ten-status.log`。
-舊設定 73419 第 2880 日由 bb42caa 獨立正常讀回 1/1（同一專項先前已列入 s10-action-local-capture-summary.log），持續往 3030；另一種子 73420 仍保全第 2760 日。現行第 6000／12000 日仍未達。

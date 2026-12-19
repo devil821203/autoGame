@@ -1,4 +1,0 @@
-2026-12-14 S10 T20。以本次有效工作 ID 及行動種類核對歷史行動的終止／持續狀態。維持原維修、市集命令、修練、製作和旅行關聯，排程與延期依 ID 及種類匹配，已驗角色索引供休息查找使用。
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1 -o .tools/s10-active-work-integrity/out；dotnet <out>/Acceptance.dll --action-lifecycle-only 21/21，完整 775/775。現有工作缺失、種類不符、終止仍持有資產等測試均保留。
-真實 d3a71b7 兩個第360日 SQLite，7次同範圍驗證。73419 約24.86萬項行動，配置105656000→6195936 bytes，中位200.903→195.536 ms。73420約24.84萬項，配置95610160→6188664 bytes，中位248.268→197.534 ms。兩種子完整世界摘要各自維持一致。`dotnet .tools/s10-active-work-integrity/probe-{before,after}/Probe.dll <SQLite>`，原始 `.tools/s10-active-work-integrity/{73419-*.log,73420-*.log,build.log,full.log,action.log}`。
-首輪探針平行建置尚未產生 Persistence.dll，等核心建置完成再跑取得數值。運行中的現行 seed73419 第1560日原已落盤快照另留 `.tools/s10-015ce83-seed73419-d1560`，供大型續作一致性。正式50／100年及容量條件仍續行。

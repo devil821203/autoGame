@@ -1,5 +1,0 @@
-調整01-20261213 S05 / E29 | 2026-12-14 Asia/Taipei | dev 1ff111c
-修改 src/Presentation/{GovernancePanel,Main}.cs，正常玩家治理權限內使用既有行動驗證結果提示原因。修正後清除先前提示，舊開發者治理命令與領取規則不變。
-dotnet build src/Presentation/CultivationGame.csproj -c Debug -p:NuGetAudit=false -m:1 → 0 警告 0 錯誤。
-Godot 4.7.2 --path src/Presentation --resolution <1280x720|1920x1080> --position 0,0 -- --developer-mode --governance-smoke → 2/2，均 DEMO_MEMBER_WELFARE_PASS player_scope=true actual_stock=true invalid_feedback=true one_delivery=true，及原 GOVERNANCE_UI_SMOKE_PASS。
-原始 .tools/s05-welfare-feedback/{build,1280x720-out,1920x1080-out}.log。沿用 f6b71eb 完整 767/767，核心無改。工作包測試中，待人工。

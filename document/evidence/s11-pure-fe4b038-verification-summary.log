@@ -1,6 +1,0 @@
-2026-12-14 | 調整01 S11 | 純 Git fe4b038。
-git archive --format=zip -o .tools/s11-pure-fe4b038/source.zip fe4b038，解至隔離 checkout。dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false；執行 Acceptance.dll 完整 734/734。
-隔離 checkout/tests/WindowsDemo/ExportPackage.ps1、VerifyPackage.ps1 -VerifyDisplayPreferences；獨立 Windows 47/47，實際招募標記 DEMO_VILLAGE_RECRUITMENT_PASS local_quota=true consent_feedback=true resident_transfer=true。
-產物 document/evidence/CultivationDemo-Adjustment01-Git-fe4b038-Windows-x64.zip，91671512 B，SHA256 9494C9DF49997CEDA844F5A409885DD66235C2EB76994599505CF24F3E54EF01。
-原始 .tools/s11-pure-fe4b038/{core-full.log,export-command.log,verify-command.log,verified}。純來源的測試數與本地工作樹含使用者既有額外測試的749不同；兩者均全過。
-目標機、3–5小時人工、最新撤退與下一版自主招募仍待。

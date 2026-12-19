@@ -1,7 +1,0 @@
-2026-12-14 S10/S11 exact pure Git 2a0283e Windows x64, including market quote deadline and memory-sharing fix.
-git archive --format=zip; tests/WindowsDemo/ExportPackage.ps1; tests/WindowsDemo/VerifyPackage.ps1 -VerifyDisplayPreferences 51 passed, 0 failed.
-dotnet build tests/Acceptance/Acceptance.csproj -c Release -p:NuGetAudit=false -m:1, 0 warnings and 0 errors; exact tracked complete Acceptance 758 passed, 0 failed.
-document/evidence/CultivationDemo-Adjustment01-Git-2a0283e-Windows-x64.zip 92531630 bytes SHA256 E44BC7486A8A3B03B1F595313D1F0A78A2BBA49446A003011FED1DFC0DF86BC7.
-Seed73419 actual snapshot from pure 5845dce at Day750. Pure 2a0283e restored and wrote actual Day780 with original Daily 31 files from 750 through 780 byte-identical. Original and new full Day780 SQLite SHA256 51A72DA9AAF749412B573D11CE9F22B116F36C636A84BBB0817D79D8EBB3BFF7.
-Runtime flags --demo-soak <root> 73419 50 --checkpoint-days 30. Raw .tools/s10-2a0283e-seed73419/{day750-780-comparison,day780-hashes,process}.log and corresponding isolated checkpoints.
-Raw exact package .tools/s11-pure-2a0283e/{export-command,verify-command}.log, compiled tests .tools/s10-2a0283e-pure/{build,full}.log. Human acceptance, hardware, long milestones and bounded storage still pending.
