@@ -13,6 +13,8 @@ internal static class ExplorationIntelligenceTests
         ("INT a normal town cook buys herbs from a resident, cooks soup and receives shop income", NaturalCookSupply),
         ("INT a normal pharmacist buys fresh material and completes further paid batches", NaturalPharmacistRefill),
         ("INT a normal smith surveys local ore, buys it and returns to paid forging", NaturalSmithRefill),
+        ("INT stocked specialists return through a known border to their last paid workplace", SpecialistWorkplaceReturn),
+        ("INT a specialist uses only affordable, current and personally known cross-region offers", SpecialistMarketLead),
         ("INT a normal mortal autonomously earns the town's investigation wage", NaturalMortalWork),
         ("INT a normal disciple completes the sect's paid starter work without manual actions", NaturalDiscipleWork),
         ("INT a normal wanderer autonomously discovers and sells an uncommissioned observation", NaturalWandererReport),
@@ -285,6 +287,76 @@ internal static class ExplorationIntelligenceTests
                 entry.ActionId == receipt.ActionId && entry.To == id && entry.Reason == "PaidServicePayment" && entry.Quantity > 0)),
             "The smith did not refine the purchased ore and return to paid sword making");
         Console.WriteLine($"INT_SMITH_REFILL_PASS seed=73419 survey={observation!.Id} purchase={ore!.ActionId} refine={refinery!.ActionId}");
+    }
+
+    private static void SpecialistWorkplaceReturn()
+    {
+        foreach (string role in new[] { "physician", "pharmacist", "smith" })
+        {
+            var world = Opening(seed: 2, roleId: role);
+            var actor = world.Characters.Single(person => person.Id == world.ControlledCharacterId);
+            var border = world.HexMap!.Regional!.Routes.Single(route => route.FromRegion == "valley" && route.ToRegion == "greenland");
+            var atWork = actor with { HexPosition = border.From, RegionId = border.FromRegion, DemoLocationId = border.From.ToString() };
+            var returning = actor with { HexPosition = border.To, RegionId = border.ToRegion, DemoLocationId = border.To.ToString() };
+            ExplorationIntelligence.ObserveArrival(world, atWork);
+            ExplorationIntelligence.ObserveArrival(world, returning);
+            world.Characters[world.Characters.FindIndex(person => person.Id == actor.Id)] = returning;
+            world.PlayerAutoSchedule = true;
+            world.PaidServiceReceipts.Add(new("fixture-service", new("fixture-client", actor.Id, ServiceMaterialSource.Provider,
+                role == "physician" ? "medical" : role == "smith" ? "iron-sword" : "bleeding-powder",
+                1, 0, atWork.DemoLocationId, border.From), true, 0, null));
+            string supply = role == "smith" ? "mineral" : "herb";
+            long quantity = DemoMarketTransport.MaterialRequirements(world, actor, world.LifeSystem!).GetValueOrDefault(supply, 1);
+            world.Ledger.Add(new(world.NextSequence++, 0, "fixture-stock", "$genesis", actor.Id, supply, quantity, "Genesis"));
+            if (role == "smith")
+            {
+                long openingIron = Inventory.Balance(world, actor.Id, "iron-material");
+                world.Ledger.Add(new(world.NextSequence++, 0, "fixture-used-iron", actor.Id, "consumed", "iron-material", openingIron, "Fixture"));
+            }
+
+            Require(ExplorationIntelligence.Known(world, returning.Id, border.To, IntelligenceField.Herbs) is null,
+                "Fixture requires an ordinary transit cell without a personal herb record");
+            var trip = ExplorationIntelligence.SpecialistProcurement(world, returning, DecisionSource.Player, new WorldSpatialIndex(world));
+            Require(trip is { Kind: ActionKind.Travel } && trip.TargetId == border.From.ToString() &&
+                ActionValidator.Validate(world, trip) is null, $"{role} did not return across the lawful border after procuring supplies");
+        }
+    }
+
+    private static void SpecialistMarketLead()
+    {
+        var world = Opening(seed: 2, roleId: "physician");
+        var actor = world.Characters.Single(person => person.Id == world.ControlledCharacterId);
+        var map = world.HexMap!;
+        var border = map.Regional!.Routes.Single(route => route.FromRegion == "valley" && route.ToRegion == "greenland");
+        var marketRegion = map.Regional.Regions.Single(region => region.Id == border.ToRegion);
+        var path = HexNavigation.Path(map, border.From, marketRegion.Town, out _) ??
+            throw new InvalidOperationException("Missing fixture route to the neighboring market");
+        var sellerLead = new KnownOrderBook(actor.Id, marketRegion.MarketOwner, marketRegion.Id, "herb", 0, 86400,
+            "fixture-visit", 1, [], [new PublicOrderQuote(1, 1)], CrossRegionExpiresAt: 86400);
+        var market = world.Time!.MarketOrders!;
+        string key = marketRegion.MarketOwner + ":herb";
+        var traveler = actor with { HexPosition = border.From, RegionId = border.FromRegion, DemoLocationId = border.From.ToString() };
+        world.Characters[world.Characters.FindIndex(person => person.Id == actor.Id)] = traveler;
+        world.PlayerAutoSchedule = true;
+        long openingHerbs = Inventory.Balance(world, actor.Id, "herb");
+        world.Ledger.Add(new(world.NextSequence++, 0, "fixture-used-herbs", actor.Id, "consumed", "herb", openingHerbs, "Fixture"));
+        foreach (var cell in path.Prepend(border.From))
+            ExplorationIntelligence.ObserveArrival(world, traveler with { HexPosition = cell, RegionId = RegionGeometry.At(map, cell)!.Id });
+
+        ActionIntent? Procurement() => ExplorationIntelligence.SpecialistProcurement(world, traveler, DecisionSource.Player,
+            new WorldSpatialIndex(world));
+        bool FollowsOffer(ActionIntent? action) => action is { Kind: ActionKind.Travel } &&
+            action.DecisionDetail?.Contains("可負擔供應", StringComparison.Ordinal) == true;
+
+        Require(!FollowsOffer(Procurement()), "A specialist planned around a quote they never observed");
+        market.Knowledge[actor.Id] = new(StringComparer.Ordinal) { [key] = sellerLead with { CrossRegionExpiresAt = 0 } };
+        Require(!FollowsOffer(Procurement()), "A specialist followed an expired cross-region quote");
+        market.Knowledge[actor.Id][key] = sellerLead with { Asks = [new(long.MaxValue, 1)] };
+        Require(!FollowsOffer(Procurement()), "A specialist followed an unaffordable cross-region quote");
+        market.Knowledge[actor.Id][key] = sellerLead;
+        var trip = Procurement();
+        Require(FollowsOffer(trip) && trip!.TargetId == border.To.ToString() && ActionValidator.Validate(world, trip) is null,
+            "A current shop lead in another region did not produce a lawful first step");
     }
 
     private static void NaturalMortalWork()

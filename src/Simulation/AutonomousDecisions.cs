@@ -190,7 +190,7 @@ internal static class AutonomousDecisions
                 ];
                 foreach (var option in options.OfType<ActionIntent>())
                     Offer(new(option, 0, option.DecisionDetail ?? "Autonomous work"));
-                if (ExplorationIntelligence.SpecialistProcurement(w, actor, source) is { } supplies)
+                if (ExplorationIntelligence.SpecialistProcurement(w, actor, source, spatial) is { } supplies)
                 {
                     var purpose = supplies.Kind is ActionKind.Travel or ActionKind.SurveyIntelligence
                         ? actor.TestProfession == TestProfession.Pharmacist ? AutonomousActionCategory.Gathering : AutonomousActionCategory.Work
@@ -203,7 +203,7 @@ internal static class AutonomousDecisions
             else if ((MarketOrderDecisions.SectHerbOrder(w, actor, source) ?? DemoMarketTransport.SectHerbReplenishment(w, actor, source) ??
                 MarketOrderDecisions.LocalMaterialOrder(w, actor, source) ??
                 MarketOrderDecisions.RestockHerbs(w, actor, source) ?? DemoMarketTransport.Choose(w, actor, source) ??
-                DemoMarketTransport.Survey(w, actor, source) ?? ExplorationIntelligence.SpecialistProcurement(w, actor, source) ??
+                DemoMarketTransport.Survey(w, actor, source) ?? ExplorationIntelligence.SpecialistProcurement(w, actor, source, spatial) ??
                 DemoSmallGameDecisions.Choose(w, actor, source)) is { } materialOrder &&
                 Offer(new(materialOrder, 0, materialOrder.DecisionDetail!)))
             {

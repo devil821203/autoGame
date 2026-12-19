@@ -243,32 +243,38 @@ public static partial class ExplorationIntelligence
         }
     }
 
-    internal static ActionIntent? SpecialistProcurement(WorldState world, CharacterState actor, DecisionSource source)
+    internal static ActionIntent? SpecialistProcurement(WorldState world, CharacterState actor, DecisionSource source, WorldSpatialIndex spatial)
     {
         if (world.ExplorationIntelligence is null || source != DecisionSource.Npc && !ControlsOwnSchedule(world, actor, source) ||
             world.LifeSystem is not { } life || actor.HexPosition is not { } here)
             return null;
         if (actor.TestProfession == TestProfession.Smith)
-            return OreCandidates(world, actor, source, life).FirstOrDefault(intent => ActionValidator.Validate(world, intent) is null);
+            return OreCandidates(world, actor, source, life, spatial).FirstOrDefault(intent => ActionValidator.Validate(world, intent) is null);
         if (actor.TestProfession is not (TestProfession.Pharmacist or TestProfession.Physician)) return null;
-        long outlinedNeed = DemoMarketTransport.MaterialRequirements(world, actor, life).GetValueOrDefault("herb");
+        var materials = DemoMarketTransport.MaterialRequirements(world, actor, life);
+        long outlinedNeed = materials.GetValueOrDefault("herb");
         if (outlinedNeed <= 0) return null;
         long held = Inventory.Balance(world, actor.Id, "herb");
+        var center = LocalCenter(world, actor);
+        bool hasLocalDuty = center is not null && DemoMarketTransport.LocalDuty(world, actor, source);
         if (held < outlinedNeed)
         {
-            var center = LocalCenter(world, actor);
             if (center is not null)
             {
                 var buy = Intent(world, actor, source, ActionKind.SettlementBuy, center.Id, "herb",
                     reason: "向所在地商舖補足診療或製藥的藥材。");
                 if (ActionValidator.Validate(world, buy) is null) return buy;
             }
-            bool hasLocalDuty = center is not null && DemoMarketTransport.LocalDuty(world, actor, source);
+            if (SpecialistMarketSupply(world, actor, source, here, "herb", outlinedNeed - held, !hasLocalDuty) is { } supply)
+                return supply;
             return HerbCandidates(world, actor, source, exploreWithoutLead: false).FirstOrDefault(intent =>
                 (!hasLocalDuty || intent.Kind != ActionKind.Travel) && ActionValidator.Validate(world, intent) is null);
         }
-        if (LocalCenter(world, actor) is not null ||
-            Known(world, actor.Id, here, IntelligenceField.Herbs) is null) return null;
+        if (actor.TestProfession == TestProfession.Physician && SpecialistMarketSupply(world, actor, source, here,
+                "ointment", materials.GetValueOrDefault("ointment") - Inventory.Balance(world, actor.Id, "ointment"), !hasLocalDuty) is { } treatmentSupply)
+            return treatmentSupply;
+        if (ReturnToWork(world, actor, source, here, spatial) is { } returnTrip) return returnTrip;
+        if (center is not null || Known(world, actor.Id, here, IntelligenceField.Herbs) is null) return null;
 
         foreach (var town in Known(world, actor.Id, IntelligenceField.Geography)
                      .Where(fact => fact.Geography?.SiteKind is SiteKind.Town or SiteKind.City or SiteKind.Village)
@@ -278,7 +284,8 @@ public static partial class ExplorationIntelligence
         return null;
     }
 
-    private static IEnumerable<ActionIntent> OreCandidates(WorldState world, CharacterState actor, DecisionSource source, LifeSystemState life)
+    private static IEnumerable<ActionIntent> OreCandidates(WorldState world, CharacterState actor, DecisionSource source, LifeSystemState life,
+        WorldSpatialIndex spatial)
     {
         if (actor.HexPosition is not { } here || life.Recipes.FirstOrDefault(recipe => recipe.Id == "refine-iron") is not { } refinement ||
             !LifeActions.MeetsRecipeSkill(world, actor, refinement) ||
@@ -288,7 +295,11 @@ public static partial class ExplorationIntelligence
         if (outputTarget > 0 && Inventory.Balance(world, actor.Id, refinement.Output) >= outputTarget) yield break;
         var ore = Known(world, actor.Id, here, IntelligenceField.Ore);
         long shortage = required - Inventory.Balance(world, actor.Id, "mineral");
-        if (shortage <= 0) yield break;
+        if (shortage <= 0)
+        {
+            if (ReturnToWork(world, actor, source, here, spatial) is { } returnTrip) yield return returnTrip;
+            yield break;
+        }
         if (LocalCenter(world, actor) is { } center)
         {
             if (ore is null || IsStale(world, ore))
@@ -300,6 +311,8 @@ public static partial class ExplorationIntelligence
             if (PurchaseCandidate(world, actor, source, IntelligenceField.Ore, "熔煉材料不足，向任務中心詢問礦料商情。") is { } lead)
                 yield return lead;
         }
+        if (SpecialistMarketSupply(world, actor, source, here, "mineral", shortage, allowTravel: true) is { } supply)
+            yield return supply;
         foreach (var fact in Known(world, actor.Id, IntelligenceField.Ore).Where(fact => fact.Cell != here &&
                      fact.Amount > 0 && !IsStale(world, fact)).OrderBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
             if (TravelToward(world, actor, source, fact.Cell, "前往本人有礦料情報的聚落補足熔煉材料。") is { } trip)
@@ -311,6 +324,41 @@ public static partial class ExplorationIntelligence
                      .OrderBy(fact => here.DistanceTo(fact.Cell)).ThenBy(fact => fact.Id))
             if (TravelToward(world, actor, source, market.Cell, "缺礦時到本人已知的市集查問近期存量。") is { } surveyTrip)
                 yield return surveyTrip;
+    }
+
+    private static ActionIntent? SpecialistMarketSupply(WorldState world, CharacterState actor, DecisionSource source,
+        HexCoord here, string item, long shortage, bool allowTravel)
+    {
+        if (shortage <= 0 || world.Time?.MarketOrders is not { } market || world.HexMap?.Regional is not { } topology ||
+            !market.Settings.BasePrices.TryGetValue(item, out long unitLimit) || unitLimit <= 0)
+            return null;
+        var local = MarketOrderDecisions.BuyAvailableMaterial(world, actor, source, item, shortage, unitLimit);
+        if (local is not null || !allowTravel || !market.Knowledge.TryGetValue(actor.Id, out var known)) return local;
+
+        long now = MarketOrders.Now(world);
+        long budget = Inventory.Balance(world, actor.Id, "spirit-stone") - InventoryGoal.MinimumHeld(actor, "spirit-stone");
+        foreach (var quote in known.Values.Where(quote => quote.ResourceId == item &&
+                     quote.Asks.Any(ask => ask.Quantity > 0 && ask.Price > 0 && ask.Price <= Math.Min(unitLimit, budget)))
+                     .OrderByDescending(quote => quote.ObservedAt).ThenBy(quote => quote.VenueId, StringComparer.Ordinal))
+        {
+            var region = topology.Regions.FirstOrDefault(region => region.Id == quote.RegionId && region.MarketOwner == quote.VenueId);
+            if (region is null || region.Town == here || Known(world, actor.Id, region.Town, IntelligenceField.Geography) is null) continue;
+            long expires = region.Id == actor.RegionId ? quote.ExpiresAt : quote.CrossRegionExpiresAt ?? 0;
+            long minimumTime = (long)here.DistanceTo(region.Town) * DiscreteTime.SecondsPerStep(world) + MarketOrders.Duration(world);
+            if (expires - now <= minimumTime) continue;
+            if (TravelToward(world, actor, source, region.Town, $"前往本人曾查到可負擔供應的市集（{item}）。") is { } trip &&
+                ActionValidator.Validate(world, trip) is null) return trip;
+        }
+        return null;
+    }
+
+    private static ActionIntent? ReturnToWork(WorldState world, CharacterState actor, DecisionSource source, HexCoord here, WorldSpatialIndex spatial)
+    {
+        if (spatial.LastPaidWorkplace(actor.Id) is not { } workplace || workplace == here ||
+            Known(world, actor.Id, workplace, IntelligenceField.Geography) is null)
+            return null;
+        return TravelToward(world, actor, source, workplace, "帶補妥的材料返回上次完成有償工作的地點。") is { } trip &&
+            ActionValidator.Validate(world, trip) is null ? trip : null;
     }
 
     internal static ActionIntent? TravelToward(WorldState world, CharacterState actor, DecisionSource source,
