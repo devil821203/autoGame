@@ -317,9 +317,17 @@ internal static class ExplorationIntelligenceTests
 
             Require(ExplorationIntelligence.Known(world, returning.Id, border.To, IntelligenceField.Herbs) is null,
                 "Fixture requires an ordinary transit cell without a personal herb record");
-            var trip = ExplorationIntelligence.SpecialistProcurement(world, returning, DecisionSource.Player, new WorldSpatialIndex(world));
+            var spatial = new WorldSpatialIndex(world);
+            var trip = ExplorationIntelligence.SpecialistProcurement(world, returning, DecisionSource.Player, spatial);
             Require(trip is { Kind: ActionKind.Travel } && trip.TargetId == border.From.ToString() &&
                 ActionValidator.Validate(world, trip) is null, $"{role} did not return across the lawful border after procuring supplies");
+            var receipt = world.PaidServiceReceipts[^1];
+            var recent = receipt with { ActionId = "fixture-recent-service", Contract = receipt.Contract with { Position = border.To } };
+            world.PaidServiceReceipts.Add(recent with { ActionId = "fixture-failed-service", Success = false });
+            Require(spatial.LastPaidWorkplace(actor.Id) == border.From, "An unsuccessful service changed the workplace");
+            world.PaidServiceReceipts.Add(recent);
+            Require(new WorldSpatialIndex(world).LastPaidWorkplace(actor.Id) == border.To,
+                "The next decision batch did not see the newly completed workplace");
         }
     }
 
@@ -390,7 +398,9 @@ internal static class ExplorationIntelligenceTests
     {
         var world = Opening(seed: 2, roleId: "physician");
         string id = world.ControlledCharacterId;
-        var role = world.Characters.Single(actor => actor.Id == id).DemoRole!;
+        var player = world.Characters.Single(actor => actor.Id == id);
+        var role = player.DemoRole!;
+        int daySeconds = world.Time!.ActionDriven!.MinutesPerDay!.Value * 60;
         var engine = new SimulationEngine(world);
         var preset = AutonomousPriority.Preset(role.PriorityFocus);
         engine.SavePlayerStrategy(id, preset, null);
@@ -401,9 +411,24 @@ internal static class ExplorationIntelligenceTests
         engine.SavePlayerStrategy(id, explore, null);
         Require(PursuesExploration(engine.Snapshot()), "The saved exploration preference did not enable a lawful scouting candidate");
         engine.SetPlayerAutonomy(true);
-        AdvanceNormalWorld(engine, world.Time!.ActionDriven!.MinutesPerDay!.Value * 60L);
+        AdvanceNormalWorld(engine, daySeconds);
         Require(HexTravelKnowledge.PastArrivals(engine.Snapshot()).Any(arrival => arrival.ActorId == id),
             "The normal player never traveled after prioritizing exploration");
+        AdvanceNormalWorld(engine, 7L * daySeconds);
+        var abroad = engine.Snapshot();
+        Require(abroad.Characters.Single(actor => actor.Id == id).RegionId == "greenland" &&
+            abroad.Time!.MarketOrders!.Knowledge[id].Values.Any(quote => quote.RegionId == "greenland"),
+            "The physician did not physically scout the neighboring market");
+
+        engine.SavePlayerStrategy(id, preset, null);
+        AdvanceNormalWorld(engine, 30L * daySeconds);
+        var home = engine.Snapshot();
+        Require(home.PaidServiceReceipts.Any(receipt => receipt.Success && receipt.Contract.ProviderId == id &&
+                receipt.Contract.Position == player.HexPosition) &&
+            home.Ledger.Any(entry => entry.To == id && entry.ResourceId == "herb" && entry.Reason == "Gathered" &&
+                entry.Tick * DiscreteTime.SecondsPerStep(home) >= 7L * daySeconds) &&
+            home.Characters.Single(actor => actor.Id == id).HexPosition == player.HexPosition,
+            "The physician did not gather a fresh herb and return to the established paid workplace");
 
         engine.SavePlayerStrategy(id, explore.Select(priority => priority.Category == AutonomousActionCategory.Exploration ?
             priority with { Enabled = false } : priority).ToArray(), null);
