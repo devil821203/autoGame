@@ -1,6 +1,9 @@
 ﻿[CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidatePattern('^[a-f0-9]{40}$')][string]$SitCommit,
+    [Parameter(Mandatory,ParameterSetName='Sit')][ValidatePattern('^[a-f0-9]{40}$')][string]$SitCommit,
+    [Parameter(Mandatory,ParameterSetName='Dev')][ValidatePattern('^[a-f0-9]{40}$')][string]$DevCommit,
+    [Parameter(Mandatory,ParameterSetName='Dev')][ValidatePattern('^[a-f0-9]{40}$')][string]$ExpectedDev,
+    [Parameter(ParameterSetName='Dev')][ValidateSet('demo-candidate','management-stage')][string]$Profile = 'demo-candidate',
     [Parameter(Mandatory)][string]$EvidenceDirectory,
     [Parameter(Mandatory)][string]$Git,
     [Parameter(Mandatory)][string]$Godot,
@@ -12,21 +15,30 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $repoPath = (Resolve-Path -LiteralPath $Repo).Path
+$Cli = (Resolve-Path -LiteralPath $Cli).Path
+$dev = $PSCmdlet.ParameterSetName -eq 'Dev'
+$testedCommit = if ($dev) { $DevCommit } else { $SitCommit }
 $output = (New-Item -ItemType Directory -Path $EvidenceDirectory).FullName
-$metadata = & $Git -C $repoPath show "$($SitCommit):release-info.json"
-if ($LASTEXITCODE) { throw 'SIT commit has no release manifest' }
-$releaseSource = (($metadata -join [char]10) | ConvertFrom-Json).source
-$proof = & $DotNet $Cli verify --target sit --commit $SitCommit --source $releaseSource --repo $repoPath --git $Git
-if ($LASTEXITCODE) { throw 'SIT candidate verification failed' }
-$candidate = ($proof -join [char]10) | ConvertFrom-Json
-$parents = & $Git -C $repoPath show -s --format=%P $SitCommit
-$expected = if ($candidate.expected) { $candidate.expected } else { $candidate.source }
-if ($LASTEXITCODE -or $parents -ne $expected) { throw 'Use the actual SIT candidate commit, before report commits' }
+if ($dev) {
+    $proof = & $DotNet $Cli plan --target dev --source $DevCommit --expected $ExpectedDev --profile $Profile --repo $repoPath --git $Git
+    if ($LASTEXITCODE) { throw 'Dev candidate classification failed' }
+    $candidate = ($proof -join [char]10) | ConvertFrom-Json
+} else {
+    $metadata = & $Git -C $repoPath show "$($SitCommit):release-info.json"
+    if ($LASTEXITCODE) { throw 'SIT commit has no release manifest' }
+    $releaseSource = (($metadata -join [char]10) | ConvertFrom-Json).source
+    $proof = & $DotNet $Cli verify --target sit --commit $SitCommit --source $releaseSource --repo $repoPath --git $Git
+    if ($LASTEXITCODE) { throw 'SIT candidate verification failed' }
+    $candidate = ($proof -join [char]10) | ConvertFrom-Json
+    $parents = & $Git -C $repoPath show -s --format=%P $SitCommit
+    $expected = if ($candidate.expected) { $candidate.expected } else { $candidate.source }
+    if ($LASTEXITCODE -or $parents -ne $expected) { throw 'Use the actual SIT candidate commit, before report commits' }
+}
 $temp = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ('git-stages-sit-' + [guid]::NewGuid().ToString('N')))
 $zip = Join-Path $temp.FullName 'source.zip'
 $source = Join-Path $temp.FullName 'source'
-& $Git -C $repoPath archive --format=zip "--output=$zip" $SitCommit
-if ($LASTEXITCODE) { throw 'Cannot archive the exact SIT commit' }
+& $Git -C $repoPath archive --format=zip "--output=$zip" $testedCommit
+if ($LASTEXITCODE) { throw 'Cannot archive the exact tested commit' }
 Expand-Archive -LiteralPath $zip -DestinationPath $source
 $package = Join-Path $output 'Windows-x64.zip'
 $records = [Collections.Generic.List[object]]::new()
@@ -130,6 +142,8 @@ try {
     }
     if ($candidate.profile -eq 'demo-candidate') {
         Execute 'sqlite-compatibility' $DotNet @('run','-c','Release','--project','tests/Acceptance','--','--sqlite-only') | Out-Null
+    }
+    if (!$dev -and $candidate.profile -eq 'demo-candidate') {
         if ($exportCode -eq 0) {
             $game = Join-Path $temp.FullName 'performance'
             Expand-Archive -LiteralPath $package -DestinationPath $game
@@ -147,11 +161,13 @@ try {
     }
 } finally { Pop-Location }
 $result = if ($records.outcome -contains 'failed') { 'failed' } elseif ($records.outcome -contains 'blocked') { 'blocked' } else { 'passed' }
-$unsigned = [ordered]@{kind='sit-result';candidate=$candidate.candidate;testedCommit=$SitCommit;profile=$candidate.profile
-    result=$result;recordedAt=[DateTimeOffset]::UtcNow.ToString('o');actor='SIT runner'
+$kind = if ($dev) { 'dev-result' } else { 'sit-result' }
+$reference = if ($dev) { "range:$ExpectedDev..$DevCommit" } else { '實際受測 Git 提交及外部證據目錄' }
+$unsigned = [ordered]@{kind=$kind;candidate=$candidate.candidate;testedCommit=$testedCommit;profile=$candidate.profile
+    result=$result;recordedAt=[DateTimeOffset]::UtcNow.ToString('o');actor=$(if($dev){'Dev runner'}else{'SIT runner'})
     environment="Windows $([Environment]::OSVersion.Version); dotnet $(& $DotNet --version)"
-    reference='實際受測 Git 提交及外部證據目錄'; tests=$records.ToArray(); version=$null;package=$null}
+    reference=$reference; tests=$records.ToArray(); version=$null;package=$null}
 $report = Join-Path $output 'test-results.unsigned.json'
 [IO.File]::WriteAllText($report, ($unsigned | ConvertTo-Json -Depth 8), [Text.UTF8Encoding]::new($false))
-Write-Output "$result $SitCommit $report"
+Write-Output "$result $testedCommit $report"
 if ($result -ne 'passed') { exit 2 }

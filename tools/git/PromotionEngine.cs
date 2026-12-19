@@ -35,14 +35,27 @@ internal sealed partial class PromotionEngine(GitRepository git, PromotionPolicy
         return projection with { Changes = changes.OrderBy(change => change.Path, Utf8PathComparer.Instance).ToArray() };
     }
 
-    public async Task<ApplyResult> PushDev(Projection plan, byte[] raw, byte[] signature, string key, string artifacts)
+    public async Task<ApplyResult> PushDev(Projection plan, byte[] raw, string artifacts)
     {
-        var proof = StageEvidence.Verify(raw, signature, key, "dev-result", plan, plan.Source, policy, artifacts);
+        var proof = StageEvidence.ReadDevResult(raw, plan, policy, artifacts);
         string origin = plan.Expected ?? throw new InvalidOperationException("dev 初始化須先核對原專案基準");
-        if (plan.Problems.Length != 0 || proof.Record.Result != "passed" || proof.Record.Reference != $"range:{origin}..{plan.Source}" ||
+        if (proof.Result != "passed" || proof.Reference != $"range:{origin}..{plan.Source}")
+            throw new InvalidOperationException("dev 階段必要測試未全數通過或證據範圍不符");
+        await CheckDev(plan);
+        bool pushed = await Push("dev", plan.Source, origin, Scratch());
+        return new(pushed ? "applied" : "already-applied", plan.Source, "dev", plan.Operation);
+    }
+
+    public async Task CheckDev(Projection plan)
+    {
+        string origin = plan.Expected ?? throw new InvalidOperationException("dev 初始化須先核對原專案基準");
+        if (plan.Problems.Length != 0 ||
             !await git.Ancestor(origin, plan.Source) || await git.Local(Head("dev")) != plan.Source ||
             Identity.Hash(await git.Run(["show", plan.Source + ":" + PromotionPolicy.VersionedPath])) != plan.PolicyHash)
-            throw new InvalidOperationException("dev 階段未通過、待推祖先範圍未核准或來源版本不符");
+            throw new InvalidOperationException("dev 分類、待推祖先範圍或來源版本不符");
+        var remote = await git.Remote(Head("dev"));
+        if (remote != origin && remote != plan.Source)
+            throw new InvalidOperationException("origin/dev 已改變，需重新核對待推範圍");
         // Scan every newly introduced blob, including objects removed again before the final SHA.
         string[] revisions = (await git.Text("rev-list", plan.Source, "^" + origin))
             .Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -62,8 +75,6 @@ internal sealed partial class PromotionEngine(GitRepository git, PromotionPolicy
             }
         }
         await Scan(toScan);
-        bool pushed = await Push("dev", plan.Source, origin, Scratch());
-        return new(pushed ? "applied" : "already-applied", plan.Source, "dev", plan.Operation);
     }
 
     private async Task AssertSource(Projection plan)

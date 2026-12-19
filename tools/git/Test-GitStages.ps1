@@ -109,6 +109,7 @@ function Proof($kind, $tested, $result, $key, $tests = $null, $version = $null, 
         recordedAt=[DateTimeOffset]::UtcNow.ToString('o');actor='isolated fixture';environment='temporary bare remote'
         reference=$reference;tests=$tests;version=$version;package=$package}
     Put $file ($record | ConvertTo-Json -Depth 8)
+    if ($kind -eq 'dev-result') { return @('--evidence',$file,'--artifacts',$artifacts) }
     & $OpenSsl dgst -sha256 -sign $key.Private -sigopt rsa_padding_mode:pss -out "$file.sig" $file
     if ($LASTEXITCODE) { throw 'fixture signing failed' }
     @('--kind',$kind,'--evidence',$file,'--signature',"$file.sig",'--machine-key',$machine.Public,
@@ -168,12 +169,15 @@ RepoGit commit -qm '[fixture][dev][CHECKPOINT][未測試] staged progress'
 $nextDev = RepoGit rev-parse HEAD
 $devOptions = @('--source',$nextDev,'--target','dev','--expected',$sha,'--profile','fixture')
 $plan = Run 0 (@('plan') + $devOptions)
+if ((Run 0 (@('check-dev') + $devOptions)).result -ne 'passed' -or
+    (RepoGit ls-remote --heads origin refs/heads/dev) -notlike "$sha*") {throw 'dev preflight changed remote or failed'}
 $devProof = Proof 'dev-result' $nextDev 'failed' $machine $failTests $null $null "range:$sha..$nextDev"
 Apply 'push-dev' $devOptions 2 $devProof | Out-Null
+Apply 'push-dev' $devOptions 2 (Proof 'dev-result' $nextDev 'passed' $machine $tests $null $null "range:$nextDev..$nextDev") | Out-Null
 if ((RepoGit ls-remote --heads origin refs/heads/dev) -notlike "$sha*") {throw 'failed stage escaped to dev'}
 $devProof = Proof 'dev-result' $nextDev 'passed' $machine $tests $null $null "range:$sha..$nextDev"
 if ((Apply 'push-dev' $devOptions 0 $devProof).commit -ne $nextDev) {throw 'verified dev could not advance'}
-Write-Output 'PASS GT07/08 failing stage stays local and verified dev advances'
+Write-Output 'PASS GT07/08 unsigned exact-range dev check succeeds and failed or wrong-range evidence stays local'
 
 function Fixture-Release($source, $version) {
     $priorSource=$script:sha

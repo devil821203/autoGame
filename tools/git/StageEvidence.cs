@@ -15,21 +15,32 @@ internal static class StageEvidence
     public static VerifiedEvidence Verify(byte[] raw, byte[] signature, string publicKey,
         string kind, Projection plan, string testedCommit, PromotionPolicy policy, string? artifactRoot)
     {
-        var record = JsonSerializer.Deserialize<Evidence>(raw, Identity.Json) ?? throw new InvalidDataException("證據無資料");
-        bool machine = kind is "sit-result" or "preprod-result" or "dev-result";
+        bool machine = kind is "sit-result" or "preprod-result";
+        if (!machine && kind is not ("uat-approval" or "prod-approval"))
+            throw new InvalidDataException("不支援的下游證據種類");
         using var rsa = RSA.Create();
         rsa.ImportFromPem(publicKey);
         string fingerprint = Identity.Hash(rsa.ExportSubjectPublicKeyInfo());
         if (rsa.KeySize < 2048 || !(machine ? policy.Rules.MachineKeys : policy.Rules.OwnerKeys).Contains(fingerprint) ||
             !rsa.VerifyData(raw, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pss))
             throw new InvalidDataException("證據無可信來源簽章");
+        return new(Validate(raw, kind, plan, testedCommit, policy, artifactRoot), raw, signature, fingerprint);
+    }
+
+    internal static Evidence ReadDevResult(byte[] raw, Projection plan, PromotionPolicy policy, string artifactRoot) =>
+        Validate(raw, "dev-result", plan, plan.Source, policy, artifactRoot);
+
+    private static Evidence Validate(byte[] raw, string kind, Projection plan, string testedCommit,
+        PromotionPolicy policy, string? artifactRoot)
+    {
+        var record = JsonSerializer.Deserialize<Evidence>(raw, Identity.Json) ?? throw new InvalidDataException("證據無資料");
         if (record.Kind != kind || record.Candidate != plan.Candidate || record.TestedCommit != testedCommit ||
             record.Profile != plan.Profile || record.RecordedAt == default ||
             record.RecordedAt > DateTimeOffset.UtcNow.AddMinutes(5) ||
             string.IsNullOrWhiteSpace(record.Actor) || string.IsNullOrWhiteSpace(record.Reference) ||
             string.IsNullOrWhiteSpace(record.Environment) || PromotionPolicy.SecretContent().IsMatch(GitRepository.Decode(raw)))
             throw new InvalidDataException("證據候選、版本、時間或範圍不符");
-        if (machine)
+        if (kind is "dev-result" or "sit-result" or "preprod-result")
         {
             var profile = policy.Profile(plan.Profile);
             var required = kind switch
@@ -54,7 +65,7 @@ internal static class StageEvidence
         }
         else if (record.Result is not ("accepted" or "rejected" or "revoked") || record.Tests is not null)
             throw new InvalidDataException("人工驗收結論或範圍不符");
-        return new(record, raw, signature, fingerprint);
+        return record;
     }
 
     public static void CheckArtifact(Artifact artifact, string? root)

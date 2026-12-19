@@ -5,7 +5,7 @@ try
 {
     if (args.Length == 0 || args[0] is "--help" or "-h")
     {
-        Console.WriteLine("GitStages audit | plan | push-dev | initialize | promote | verify | record | resume");
+        Console.WriteLine("GitStages audit | plan | check-dev | push-dev | initialize | promote | verify | record | resume");
         Console.WriteLine("共同參數 --repo <路徑> --git <執行檔> --policy <路徑>");
         Console.WriteLine("投影參數 --source <完整SHA> --target <分支> --expected <完整SHA或absent> --profile <驗收範圍>");
         Console.WriteLine("正式寫入使用 --apply <計畫operation>，證據用 --evidence、--signature、--machine-key、--owner-key、--artifacts。");
@@ -38,7 +38,7 @@ try
     }
     string target = Get("target");
     if (!PromotionPolicy.Targets.Contains(target) && target != "dev") throw new ArgumentException("無效的晉升目標");
-    if (target == "dev" && args[0] is not ("plan" or "push-dev" or "resume"))
+    if (target == "dev" && args[0] is not ("plan" or "check-dev" or "push-dev" or "resume"))
         throw new ArgumentException("dev 僅使用階段推送流程");
     byte[] policyBytes;
     if (Opt("policy") is { } explicitPolicy) policyBytes = File.ReadAllBytes(explicitPolicy);
@@ -59,6 +59,12 @@ try
     string? expected = Get("expected") is "absent" ? null : Identity.Commit(Get("expected"));
     var plan = await engine.Plan(Identity.Commit(Get("source")), target == "dev" ? "sit" : target, expected, Get("profile"));
     if (target == "dev") plan = plan with { Target = target, Operation = Identity.Digest(new { target, plan.Operation }) };
+    if (args[0] == "check-dev" && target == "dev")
+    {
+        await engine.CheckDev(plan);
+        Print(new { plan.Source, plan.Expected, plan.Operation, Result = "passed" });
+        return 0;
+    }
     if (args[0] is not ("plan" or "push-dev" or "initialize" or "promote" or "record" or "resume") ||
         args[0] == "push-dev" && target != "dev")
         throw new ArgumentException("未知的操作");
@@ -71,8 +77,7 @@ try
     if (apply != plan.Operation) throw new InvalidOperationException("Apply 必須符合已核對的操作識別碼");
     using var operationLock = await engine.Lock();
     if (target == "dev")
-        Print(await engine.PushDev(plan, File.ReadAllBytes(Get("evidence")), File.ReadAllBytes(Get("signature")),
-            Key("machine-key") ?? throw new InvalidOperationException("缺少機器證據公鑰"), Get("artifacts")));
+        Print(await engine.PushDev(plan, File.ReadAllBytes(Get("evidence")), Get("artifacts")));
     else if (args[0] == "record" || args[0] == "resume" && Opt("kind") is not null)
     {
         if (target != "sit") throw new InvalidOperationException("驗收報告與人工核准只能記入 SIT 台帳");
