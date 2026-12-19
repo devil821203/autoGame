@@ -343,12 +343,31 @@ public static partial class ExplorationIntelligence
         {
             var region = topology.Regions.FirstOrDefault(region => region.Id == quote.RegionId && region.MarketOwner == quote.VenueId);
             if (region is null || region.Town == here || Known(world, actor.Id, region.Town, IntelligenceField.Geography) is null) continue;
-            long expires = region.Id == actor.RegionId ? quote.ExpiresAt : quote.CrossRegionExpiresAt ?? 0;
+            long expires = quote.ExpiresAt;
+            if (region.Id != actor.RegionId)
+            {
+                if (market.Settings.Rules.DemoCrossRegionQuoteTicks is not int travelTicks) continue;
+                // CrossRegionExpiresAt tracks bids. A seller's historical ask is a lead to recheck at the market.
+                long travelWindow = (long)travelTicks * DiscreteTime.SecondsPerStep(world);
+                expires = quote.ObservedAt + Math.Min(expires - quote.ObservedAt, travelWindow);
+            }
             long minimumTime = (long)here.DistanceTo(region.Town) * DiscreteTime.SecondsPerStep(world) + MarketOrders.Duration(world);
             if (expires - now <= minimumTime) continue;
             if (TravelToward(world, actor, source, region.Town, $"前往本人曾查到可負擔供應的市集（{item}）。") is { } trip &&
                 ActionValidator.Validate(world, trip) is null) return trip;
         }
+
+        // An unfilled order can justify asking at another known market, without assuming that it has stock.
+        if (budget < unitLimit || market.Settings.Rules.DemoCrossRegionQuoteTicks is null ||
+            !market.Orders.Values.Any(order => order.OwnerId == actor.Id && order.ResourceId == item &&
+                order.Side == MarketOrderSide.Buy && order.Phase == MarketOrderPhase.Expired && order.Remaining > 0))
+            return null;
+        foreach (var region in topology.Regions.Where(region => region.Town != here &&
+                     Known(world, actor.Id, region.Town, IntelligenceField.Geography) is not null &&
+                     (!known.TryGetValue(region.MarketOwner + ":" + item, out var quote) || quote.ExpiresAt <= now))
+                     .OrderBy(region => here.DistanceTo(region.Town)).ThenBy(region => region.Id, StringComparer.Ordinal))
+            if (TravelToward(world, actor, source, region.Town, $"補貨訂單到期，前往已知市集詢問供應（{item}）。") is { } inquiry &&
+                ActionValidator.Validate(world, inquiry) is null) return inquiry;
         return null;
     }
 

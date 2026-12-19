@@ -331,12 +331,21 @@ internal static class ExplorationIntelligenceTests
         var marketRegion = map.Regional.Regions.Single(region => region.Id == border.ToRegion);
         var path = HexNavigation.Path(map, border.From, marketRegion.Town, out _) ??
             throw new InvalidOperationException("Missing fixture route to the neighboring market");
-        var sellerLead = new KnownOrderBook(actor.Id, marketRegion.MarketOwner, marketRegion.Id, "herb", 0, 86400,
-            "fixture-visit", 1, [], [new PublicOrderQuote(1, 1)], CrossRegionExpiresAt: 86400);
         var market = world.Time!.MarketOrders!;
         string key = marketRegion.MarketOwner + ":herb";
+        int actorIndex = world.Characters.FindIndex(person => person.Id == actor.Id);
+        world.Characters[actorIndex] = actor with { HexPosition = marketRegion.Town, RegionId = marketRegion.Id, DemoLocationId = "town" };
+        market.Orders.Add("fixture-ask", new MarketOrder
+        {
+            Id = "fixture-ask", ActorId = "fixture-supplier", OwnerId = "fixture-supplier", VenueId = marketRegion.MarketOwner,
+            ResourceId = "herb", Side = MarketOrderSide.Sell, Phase = MarketOrderPhase.Open, LimitPrice = 1,
+            Quantity = 1, Remaining = 1, ExpiresAt = 86400
+        });
+        var sellerLead = MarketOrders.Observe(world, actor.Id, marketRegion.MarketOwner, "herb");
+        Require(sellerLead is { Asks.Length: 1, CrossRegionExpiresAt: null }, "Expected a first-hand sell-only market quotation");
+        market.Orders["fixture-ask"].Phase = MarketOrderPhase.Expired;
         var traveler = actor with { HexPosition = border.From, RegionId = border.FromRegion, DemoLocationId = border.From.ToString() };
-        world.Characters[world.Characters.FindIndex(person => person.Id == actor.Id)] = traveler;
+        world.Characters[actorIndex] = traveler;
         world.PlayerAutoSchedule = true;
         long openingHerbs = Inventory.Balance(world, actor.Id, "herb");
         world.Ledger.Add(new(world.NextSequence++, 0, "fixture-used-herbs", actor.Id, "consumed", "herb", openingHerbs, "Fixture"));
@@ -348,15 +357,32 @@ internal static class ExplorationIntelligenceTests
         bool FollowsOffer(ActionIntent? action) => action is { Kind: ActionKind.Travel } &&
             action.DecisionDetail?.Contains("可負擔供應", StringComparison.Ordinal) == true;
 
+        market.Knowledge[actor.Id].Remove(key);
         Require(!FollowsOffer(Procurement()), "A specialist planned around a quote they never observed");
-        market.Knowledge[actor.Id] = new(StringComparer.Ordinal) { [key] = sellerLead with { CrossRegionExpiresAt = 0 } };
+        market.Knowledge[actor.Id][key] = sellerLead! with { ExpiresAt = 0 };
         Require(!FollowsOffer(Procurement()), "A specialist followed an expired cross-region quote");
-        market.Knowledge[actor.Id][key] = sellerLead with { Asks = [new(long.MaxValue, 1)] };
+        market.Knowledge[actor.Id][key] = sellerLead! with { Asks = [new(long.MaxValue, 1)] };
         Require(!FollowsOffer(Procurement()), "A specialist followed an unaffordable cross-region quote");
-        market.Knowledge[actor.Id][key] = sellerLead;
+        market.Knowledge[actor.Id][key] = sellerLead!;
         var trip = Procurement();
         Require(FollowsOffer(trip) && trip!.TargetId == border.To.ToString() && ActionValidator.Validate(world, trip) is null,
             "A current shop lead in another region did not produce a lawful first step");
+
+        string homeMarket = map.Regional.Regions.Single(region => region.Id == border.FromRegion).MarketOwner;
+        market.Knowledge[actor.Id].Remove(key);
+        market.Knowledge[actor.Id][homeMarket + ":herb"] = sellerLead! with
+        {
+            VenueId = homeMarket, RegionId = border.FromRegion, Asks = [], Source = "observed:orderbook:" + homeMarket
+        };
+        market.Orders.Add("fixture-unfilled", new MarketOrder
+        {
+            Id = "fixture-unfilled", ActorId = actor.Id, OwnerId = actor.Id, VenueId = homeMarket,
+            ResourceId = "herb", Side = MarketOrderSide.Buy, Phase = MarketOrderPhase.Expired, Quantity = 1, Remaining = 1
+        });
+        var inquiry = Procurement();
+        Require(inquiry is { Kind: ActionKind.Travel } && inquiry.TargetId == border.To.ToString() &&
+            inquiry.DecisionDetail?.Contains("詢問供應", StringComparison.Ordinal) == true && ActionValidator.Validate(world, inquiry) is null,
+            "The expired order did not lead to a lawful visit to a known alternate market");
     }
 
     private static void NaturalMortalWork()
