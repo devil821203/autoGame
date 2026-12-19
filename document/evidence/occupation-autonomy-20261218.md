@@ -1,5 +1,38 @@
 # 職業自主循環與長時間效能
 
+## 從 cbb5e4d 接續的專職補貨與返工
+
+本輪沿 `dev cbb5e4d`、`origin/dev 0980d4e` 接續。保留原工作樹，沿用既有 `c31e2be` 長跑、封包與核心證據。`66212f1` 指定本地開發與正式發行各自推進，GitStages 與簽章規則依現行政策執行。`dcb3247` 接上正常自主排程的跨區補貨及返工。
+
+| 環節 | 既有正常新局證據及此次接線 |
+| --- | --- |
+| 需求與庫存 | 醫師沿普通與嚴重治療耗材，藥師沿可用配方，鍛造師沿熔煉及可用產物目標。以實際庫存判定缺額，保留診療值勤。 |
+| 情報與選址 | 沿用藥地及商舖礦料調查。增加已知市集的材料賣盤，依本人報價、時效、預算、已知地理及合法通行評估。現地買入重查當地報價。 |
+| 跨區旅行與材料取得 | 既有藥材採集與市場交易繼續使用資格驗證及真實帳本。已知報價發出可行的首段路線後，每段重新評估時效、預算及威脅。 |
+| 返回工作地 | 以本人最近成功的有償服務位置作返程目標。途中以及其他市集可以繼續返程，沿用個人地理與通行規則。三種專職均接上返程，工作收據沿用原有格式。 |
+| 復工與結算 | 沿用診療、製藥、熔煉、製劍、交付、工作收入及成長。既有種子 73419 已有藥師與鍛造師付費補料後復工的端到端證據。 |
+
+改動 `AutonomousDecisions.cs`、`ExplorationIntelligence.Decisions.cs` 及 `WorldSpatialIndex.cs`。一次自主決策批次共用最近付費工作位置索引。刻意避免每個有庫存的專職各掃一次全部收據。`tests/Acceptance/ExplorationIntelligenceTests.cs` 增加三種專職過關返回工作位置及報價合法性用例，採隔離場景定位決策條件，與正式新局證據分列。
+
+有償工作位置、真正的異地缺貨、本人已知報價、跨區有效期、預算、通行、醫師值勤、當地是否已補料，均可決定是否自然啟程。尚待驗證正常新局的三種專職各自由異地成交直到返回及復工。已有正常新局、候選與執行紀錄依 `.tools/occupation-continuity/` 核對。人工、受信簽章及正式分支晉升獨立列管。
+
+- `4794670` 找到原跨區期限只由買盤計算，純賣盤雖能實地觀察，仍無法作異地補貨線索。現在以本人觀察的時效及既有跨區查價時距規劃，在現場重驗交易。材料買單未成交到期後，可沿已知路線查訪另一個已知市集。回歸透過真正的 `MarketOrders.Observe` 取得純賣盤，在原掛單狀態改變後仍使用既有個人記憶，另驗過期、超預算及沒有該項個人情報。
+- `92cff5e` 讓正常「自主策略」提高探索後能啟用專職的探索候選，低優先的預設與關閉探索的策略照實執行。種子 2 的醫師用正常介面等價的 `SavePlayerStrategy` 設定探索，第 7 日已跨到青石原、抵達 37 個不同地塊，並留下兩地的個人市況。第 7 日恢復醫師策略後實際採得一份藥材，第 30 日抵達最初在青雲鎮完成付費診療的位置。該旅程有野外補給和返程，未發生異地買入或第二筆診療收入。證據 `.tools/occupation-continuity/scout-physician-2.log`。
+- 種子 2 的三個預設職業各跑到第 30 日，個人市況紀錄均只有本地市場。醫師工作收入 27 錢，藥師共 8 批止血散，鍛造師共 6 次熔煉、2 把鐵劍和 1 件皮甲。依該組實際供應與策略，持續在地工作。證據 `.tools/occupation-continuity/seed-2-{physician,pharmacist,smith}.log`。本輪尚需取得藥師、鍛造師的自然異地材料交割、返程及復工，以及醫師返工後有客戶的再次診療證據。
+- 同樣在種子 2 用正常策略提高探索後再恢復原範本，藥師和鍛造師也都在第 7 日位於青石原，並在第 30 日回抵最初工作的青雲鎮。藥師第 7 日後有 5 筆採藥並再製作一批止血散。鍛造師第 7 日後實付購買 5 批礦料，完成 4 次熔煉。兩案例的有償工作收入都在探索前入帳，尚缺旅程後的新客戶付款證據。種子 12345 的新版仙廚 30 日實測，起點三名專職仍各製作兩批草湯，全局 36 次料理收款。證據 `.tools/occupation-continuity/scout-{pharmacist,smith}-2.log`、`cook-12345.log`。
+- 同版 Windows 1920×1080、4× 的 500 NPC 測得 59.46 FPS、P99 22.96 ms、推進 19,200 世界秒，存讀摘要一致。舊 3.10 FPS 問題的直接前後對照仍以 `f38ab7f` 與 `c31e2be` 的同規格正常視窗十分鐘為準，後者為 59.35 FPS。證據 `.tools/ui-v1/92cff5e/performance-500-4x-worker-1080p.log` 及上一輪長跑記錄。此次 500 NPC 短測未用來推定十分鐘後的表現。
+- 以同一份 `c31e2be` 第 3,737,400 世界秒、220,742 筆事件的 SQLite 先暖機三步，再依 A/B/B/A 各推進 24×600 秒。前後版平均每步 214.12 → 219.21 ms，各版自己的重播摘要可重現。職業行為修正後，兩版的世界摘要有差異。另隔離試作按收據列表維護增量索引，和本輪決策批次索引配對量得 213.91 → 223.12 ms，世界摘要相同。此試作已撤回。兩組原 SQLite 檔雜湊一致，證據 `.tools/occupation-continuity/late-replay.log`、`indexed-late.log`。
+- `92cff5e` 完整核心 880／880、Windows 封包 62／62，包含 1280×720、1920×1080 正常開局與存讀檔。封包 SHA-256 `ED34404E9A87B9C76F7246B1F019F109897FD79D951C4991893A714E20EF989C`。`d190334` 擴充正常醫師 30 日回歸，情報專項 19／19，沿用 `92cff5e` 執行時程式。`c31e2be` 候選實體與既有量測保留。
+
+| 執行入口 | 本輪證據 |
+| --- | --- |
+| `dotnet build tests/Acceptance/Acceptance.csproj -c Release -o .tools/occupation-continuity/explore-bin` | `.tools/occupation-continuity/explore-build.log` |
+| `dotnet .tools/occupation-continuity/explore-bin/Acceptance.dll --int-only` | `.tools/occupation-continuity/explore-int.log` |
+| `dotnet .tools/occupation-continuity/explore-bin/Acceptance.dll` | `.tools/occupation-continuity/explore-core.log` |
+| `dotnet .tools/occupation-continuity/verified-bin/Acceptance.dll --int-only` | `.tools/occupation-continuity/verified-int.log` |
+| `dotnet .tools/occupation-continuity/scout-bin/RoleAudit.dll <config> 2 physician` | `.tools/occupation-continuity/scout-physician-2.log` |
+| `VerifyPackage.ps1 -Archive <92cff5e ZIP> -EvidenceDirectory <隔離目錄> -VerifyDisplayPreferences` | `.tools/ui-v1/92cff5e/verify.log`、`verify/normal-game-1280x720.png`、`verify/normal-game-1920x1080.png` |
+
 開發基準為本地 `dev 59e2d7d`、`origin/dev 0980d4e`。正常新局與長跑基準為 Windows `f38ab7f`。保留原工作樹的未提交變更，並用獨立工作樹核對及合併遠端五筆提交。
 
 | 分類 | 實際缺口 | 現行處理 |
