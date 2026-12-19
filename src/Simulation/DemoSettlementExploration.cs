@@ -7,8 +7,11 @@ internal static class DemoSettlementExploration
 {
     internal static IEnumerable<ScoredAction> Evaluate(WorldState world, CharacterState actor, DecisionSource source)
     {
-        if (source != DecisionSource.Player || actor.DemoRole?.PriorityFocus?.Contains(AutonomousActionCategory.Exploration) != true ||
-            world.HexMap is not { Regional.Frontier: not null } map)
+        if (source != DecisionSource.Player || world.HexMap is not { Regional.Frontier: not null } map)
+            yield break;
+        var priority = actor.AutonomousPriorities?.FirstOrDefault(item => item.Category == AutonomousActionCategory.Exploration);
+        bool roleExplores = actor.DemoRole?.PriorityFocus?.Contains(AutonomousActionCategory.Exploration) == true;
+        if (priority?.Enabled == false || !roleExplores && priority?.Level is not (>= AutonomousPriority.FocusLevel))
             yield break;
 
         var here = HexNavigation.Position(map, actor);

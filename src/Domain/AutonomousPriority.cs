@@ -22,12 +22,14 @@ public sealed record InventoryGoal(InventoryGoalHorizon Horizon, string Resource
 
 public sealed record AutonomousPriority(AutonomousActionCategory Category, int Level, int Order, bool Enabled = true)
 {
+    public const int FocusLevel = 3;
+
     public static AutonomousPriority[] Preset(IReadOnlyList<AutonomousActionCategory>? focus = null)
     {
         var categories = Enum.GetValues<AutonomousActionCategory>();
         focus ??= [];
         ValidateFocus(focus);
-        return focus.Select((category, index) => new AutonomousPriority(category, 3, index))
+        return focus.Select((category, index) => new AutonomousPriority(category, FocusLevel, index))
             .Concat(categories.Except(focus).Select((category, index) => new AutonomousPriority(category, 2, focus.Count + index)))
             .ToArray();
     }

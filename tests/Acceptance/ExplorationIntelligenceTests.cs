@@ -7,6 +7,7 @@ internal static class ExplorationIntelligenceTests
 {
     internal static readonly (string Name, Action Body)[] Cases =
     [
+        ("INT the player's saved exploration priority enables scouting outside the role preset", ExplorationStrategy),
         ("INT normal commission discovers, reports, and sells without exposing its location before purchase", CommissionAndTrade),
         ("INT autonomous buyer hunts and receives food at the place in the player's report", AutonomousHunt),
         ("INT a cook meets demand for a second recipe and collects shop income", CookPortfolio),
@@ -383,6 +384,34 @@ internal static class ExplorationIntelligenceTests
         Require(inquiry is { Kind: ActionKind.Travel } && inquiry.TargetId == border.To.ToString() &&
             inquiry.DecisionDetail?.Contains("詢問供應", StringComparison.Ordinal) == true && ActionValidator.Validate(world, inquiry) is null,
             "The expired order did not lead to a lawful visit to a known alternate market");
+    }
+
+    private static void ExplorationStrategy()
+    {
+        var world = Opening(seed: 2, roleId: "physician");
+        string id = world.ControlledCharacterId;
+        var role = world.Characters.Single(actor => actor.Id == id).DemoRole!;
+        var engine = new SimulationEngine(world);
+        var preset = AutonomousPriority.Preset(role.PriorityFocus);
+        engine.SavePlayerStrategy(id, preset, null);
+        Require(!PursuesExploration(engine.Snapshot()), "A normal physician preset should keep its local work focus");
+
+        var explore = preset.Select(priority => priority.Category == AutonomousActionCategory.Exploration ?
+            priority with { Level = 4 } : priority).ToArray();
+        engine.SavePlayerStrategy(id, explore, null);
+        Require(PursuesExploration(engine.Snapshot()), "The saved exploration preference did not enable a lawful scouting candidate");
+        engine.SetPlayerAutonomy(true);
+        AdvanceNormalWorld(engine, world.Time!.ActionDriven!.MinutesPerDay!.Value * 60L);
+        Require(HexTravelKnowledge.PastArrivals(engine.Snapshot()).Any(arrival => arrival.ActorId == id),
+            "The normal player never traveled after prioritizing exploration");
+
+        engine.SavePlayerStrategy(id, explore.Select(priority => priority.Category == AutonomousActionCategory.Exploration ?
+            priority with { Enabled = false } : priority).ToArray(), null);
+        Require(!PursuesExploration(engine.Snapshot()), "A disabled exploration preference still built a scouting candidate");
+
+        bool PursuesExploration(WorldState state) => DemoSettlementExploration.Evaluate(state,
+            state.Characters.Single(actor => actor.Id == id), DecisionSource.Player)
+            .Any(candidate => ActionValidator.Validate(state, candidate.Intent) is null);
     }
 
     private static void NaturalMortalWork()
